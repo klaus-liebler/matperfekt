@@ -43,7 +43,7 @@ export class Simulator {
   }
 
   private ctx(n: Node, t: number, x: Float64Array, dx: Float64Array): BlockContext {
-    return { t, u: n.u, y: n.y, x: x.subarray(n.xOff, n.xOff + n.nx), dx: dx.subarray(n.xOff, n.xOff + n.nx), p: n.p };
+    return { id: n.id, t, u: n.u, y: n.y, x: x.subarray(n.xOff, n.xOff + n.nx), dx: dx.subarray(n.xOff, n.xOff + n.nx), p: n.p };
   }
 
   private outputs(t: number, x: Float64Array, dx: Float64Array) {
@@ -63,7 +63,7 @@ export class Simulator {
   run(): SimResult {
     const { stopTime, step: h } = this.model;
     let x = new Float64Array(this.nx);
-    for (const n of this.nodes) n.bt.init?.(x.subarray(n.xOff, n.xOff + n.nx), n.p);
+    for (const n of this.nodes) n.bt.init?.(x.subarray(n.xOff, n.xOff + n.nx), n.p, n.id);
     const res: SimResult = { t: [], scopes: new Map() };
     const scopes = this.nodes.filter(n => n.bt.type === 'Scope');
     scopes.forEach(s => res.scopes.set(s.id, s.u.length ? Array.from(s.u, () => []) : []));

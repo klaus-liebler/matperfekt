@@ -18,3 +18,4 @@ main{flex:1;display:flex;min-height:0}
 .blk .lbl{font-size:10px;fill:#667}.port{fill:#3b4252;cursor:crosshair}.port:hover{fill:#3a6df0}
 .line{fill:none;stroke:#3b4252;stroke-width:1.5}.line.sel{stroke:#3a6df0;stroke-width:2.5}.tmp{fill:none;stroke:#3a6df0;stroke-dasharray:4}
 #props{overflow:auto}#hwparams{margin-top:16px;border-top:1px solid #d6d9e0;padding-top:8px}.tune input[type=range]{width:100%}
+#tab-code.on{display:flex;flex-direction:column}#tab-code #monaco{flex:1;height:auto;min-height:0}.cstool{display:flex;gap:10px;align-items:center;padding:4px 8px;border-bottom:1px solid #e3e6ec}#csstatus{color:#556;font-size:12px}#palette div.item.cs{border-color:#7b5cd6;background:#f5f1ff}

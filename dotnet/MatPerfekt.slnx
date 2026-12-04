@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="MatPerfekt.Compiler/MatPerfekt.Compiler.csproj" />
+  <Project Path="MatPerfekt.Wasm/MatPerfekt.Wasm.csproj" />
+  <Project Path="MatPerfekt.Tests/MatPerfekt.Tests.csproj" />
+</Solution>
