@@ -4,4 +4,6 @@ export default defineConfig({
   // @klaus-liebler/ui-shell kommt per file:-Link aus ../../npm-packages: lit nur einmal bündeln
   resolve: { dedupe: ['lit', 'lit-html', '@lit/reactive-element'] },
   build: { target: 'es2022', chunkSizeWarningLimit: 5000 },
+  // Der Skript-Worker lädt dotnet.js per dynamischem import(): nur mit ES-Modul-Workern möglich
+  worker: { format: 'es' },
 });
