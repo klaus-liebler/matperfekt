@@ -8,6 +8,7 @@ import type { Model } from './engine/model';
 import { DiagramEditor } from './ui/diagram';
 import { drawScope } from './ui/scope';
 import { sampleCs } from './sample.cs';
+import { Monitor } from './ui/monitor';
 
 (self as any).MonacoEnvironment = { getWorker: () => new EditorWorker() };
 const $ = <T extends HTMLElement>(s: string) => document.querySelector(s) as T;
@@ -87,22 +88,8 @@ document.querySelectorAll<HTMLButtonElement>('#bottom nav button').forEach(btn =
   if (btn.dataset.tab === 'scope') drawScope($('#scope') as HTMLCanvasElement, last.t, last.s, last.n);
 });
 
-// Monitor & Tune (Web Serial) – Protokollentwurf: Gerät sendet "S <t> <v1> <v2>\n", Browser sendet "P <name> <wert>\n"
-$('#hw').onclick = async () => {
-  const serial = (navigator as any).serial;
-  if (!serial) { log('Web Serial wird von diesem Browser nicht unterstützt (Chrome oder Edge nötig).'); return; }
-  try {
-    const port = await serial.requestPort();
-    await port.open({ baudRate: 115200 });
-    log('Verbunden. Warte auf Zeilen im Format "S <t> <v1> <v2>" …');
-    const reader = port.readable.pipeThrough(new TextDecoderStream()).getReader();
-    let buf = '';
-    for (;;) {
-      const { value, done } = await reader.read(); if (done) break;
-      buf += value; const lines = buf.split('\n'); buf = lines.pop()!;
-      for (const l of lines) log(l.trim());
-    }
-  } catch (e) { log('Hardware: ' + (e as Error).message); }
-};
+// Monitor & Tune über WebUSB (Protokoll: docs/protocol.md)
+new Monitor($('#hw') as HTMLButtonElement, $('#live') as HTMLCanvasElement, $('#hwparams'), log,
+  () => $('#tab-live').classList.contains('on'));
 
 run();
