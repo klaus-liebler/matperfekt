@@ -1,11 +1,8 @@
 using System.Diagnostics;
-using System.Collections.Immutable;
 using System.Reflection;
-using System.Reflection.Metadata;
-using System.Reflection.Metadata.Ecma335;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.CodeAnalysis.Emit;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace MatPerfekt.Compiler;
 
@@ -31,37 +28,47 @@ public sealed class ScriptRunner
     private static readonly CSharpParseOptions ParseOptions = new(LanguageVersion.Latest);
     private int generation;
 
+    private CSharpCompilation CreateCompilation(SyntaxTree script) => CSharpCompilation.Create(
+        $"MatPerfekt.Script{++generation}",
+        [
+            script,
+            CSharpSyntaxTree.ParseText(ApiSource, ParseOptions, "ScriptApi.cs"),
+            CSharpSyntaxTree.ParseText(GlobalUsings, ParseOptions, "GlobalUsings.cs"),
+        ],
+        BlockCompiler.References,
+        new CSharpCompilationOptions(OutputKind.ConsoleApplication,
+            optimizationLevel: OptimizationLevel.Release,
+            nullableContextOptions: NullableContextOptions.Disable,
+            concurrentBuild: false)); // keine Threads im Browser
+
     public ScriptResult Run(string source, Func<string, string, string> host)
     {
         var sw = Stopwatch.StartNew();
-        var compilation = CSharpCompilation.Create(
-            $"MatPerfekt.Script{++generation}",
-            [
-                CSharpSyntaxTree.ParseText(source, ParseOptions, ScriptFile, System.Text.Encoding.UTF8),
-                CSharpSyntaxTree.ParseText(ApiSource, ParseOptions, "ScriptApi.cs", System.Text.Encoding.UTF8),
-                CSharpSyntaxTree.ParseText(GlobalUsings, ParseOptions, "GlobalUsings.cs", System.Text.Encoding.UTF8), // PDB braucht ein Encoding je Datei
-            ],
-            BlockCompiler.References,
-            new CSharpCompilationOptions(OutputKind.ConsoleApplication,
-                optimizationLevel: OptimizationLevel.Debug, // Zeilennummern in Laufzeitfehlern
-                nullableContextOptions: NullableContextOptions.Disable,
-                concurrentBuild: false));
-
-        using var pe = new MemoryStream();
-        using var pdb = new MemoryStream();
-        var emit = compilation.Emit(pe, pdb, options: new EmitOptions(debugInformationFormat: DebugInformationFormat.PortablePdb));
-        // Warnungen der eingebetteten API (z. B. ungenutzte Variablen) nicht anzeigen.
-        var diagnostics = emit.Diagnostics
+        var tree = CSharpSyntaxTree.ParseText(source, ParseOptions, ScriptFile);
+        // Erst das unveränderte Skript prüfen: Meldungen mit den Positionen, die der Benutzer sieht.
+        var diagnostics = CreateCompilation(tree).GetDiagnostics()
             .Where(d => d.Severity == DiagnosticSeverity.Error || (d.Severity == DiagnosticSeverity.Warning && d.Location.SourceTree?.FilePath == ScriptFile))
             .Select(d => BlockCompiler.ToDiagnostic(d, ScriptFile))
             .ToArray();
-        var compileMs = sw.Elapsed.TotalMilliseconds;
-        if (!emit.Success) return new ScriptResult(false, diagnostics, null, -1, compileMs, 0);
+        if (diagnostics.Any(d => d.Severity == "error"))
+            return new ScriptResult(false, diagnostics, null, -1, sw.Elapsed.TotalMilliseconds, 0);
 
-        var pdbBytes = pdb.ToArray();
+        // Dann mit Zeilenmarken übersetzen. Ein PDB ginge auch, aber Roslyn berechnet dafür Prüfsummen in
+        // Task.Run und wartet darauf, das blockiert in der single-threaded WebAssembly-Laufzeit.
+        var instrumented = tree.WithRootAndOptions(new LineMarker().Visit(tree.GetRoot()), tree.Options);
+        using var pe = new MemoryStream();
+        var emit = CreateCompilation(instrumented).Emit(pe);
+        var compileMs = sw.Elapsed.TotalMilliseconds;
+        if (!emit.Success)
+        {
+            var internalErrors = emit.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Select(d => d.ToString());
+            return new ScriptResult(false, diagnostics, "Interner Fehler beim Übersetzen: " + string.Join("; ", internalErrors), -1, compileMs, 0);
+        }
+
         var asm = Assembly.Load(pe.ToArray());
-        var hostField = asm.GetType("MatPerfekt.Scripting.Host")!.GetField("Call")!;
-        hostField.SetValue(null, host);
+        var hostType = asm.GetType("MatPerfekt.Scripting.Host")!;
+        hostType.GetField("Call")!.SetValue(null, host);
+        var lineField = hostType.GetField("Line")!;
         var entry = asm.EntryPoint ?? throw new InvalidOperationException("Skript hat keine Anweisungen");
 
         var oldOut = Console.Out;
@@ -79,7 +86,7 @@ public sealed class ScriptRunner
         catch (TargetInvocationException tie) when (tie.InnerException is { } ex)
         {
             writer.Flush();
-            return new ScriptResult(false, diagnostics, $"{ex.GetType().Name}: {ex.Message}", ScriptLine(ex, asm, pdbBytes), compileMs, sw.Elapsed.TotalMilliseconds, ex.ToString());
+            return new ScriptResult(false, diagnostics, $"{ex.GetType().Name}: {ex.Message}", (int)lineField.GetValue(null)!, compileMs, sw.Elapsed.TotalMilliseconds, ex.ToString());
         }
         finally
         {
@@ -89,37 +96,39 @@ public sealed class ScriptRunner
     }
 
     /// <summary>
-    /// Zeile (0-basiert) im Skript, an der die Ausnahme entstand, oder -1. Liest die Sequenzpunkte selbst aus dem PDB:
-    /// StackTrace mit Dateiinfo blockiert im Browser ("Cannot wait on monitors on this runtime").
+    /// Setzt vor jede Anweisung des Skripts "Host.Line = zeile;". Bei einer Ausnahme steht dort die Zeile
+    /// der zuletzt begonnenen Anweisung.
     /// </summary>
-    private static int ScriptLine(Exception ex, Assembly asm, byte[] pdb)
+    private sealed class LineMarker : CSharpSyntaxRewriter
     {
-        try
+        private static StatementSyntax Mark(SyntaxNode s) =>
+            SyntaxFactory.ParseStatement($"global::MatPerfekt.Scripting.Host.Line = {s.GetLocation().GetLineSpan().StartLinePosition.Line};");
+
+        private static bool Markable(StatementSyntax s) => s is not LocalFunctionStatementSyntax and not BlockSyntax;
+
+        public override SyntaxNode? VisitBlock(BlockSyntax node)
         {
-            using var provider = MetadataReaderProvider.FromPortablePdbImage(ImmutableArray.Create(pdb));
-            var reader = provider.GetMetadataReader();
-            foreach (var frame in new StackTrace(ex, false).GetFrames())
+            var visited = (BlockSyntax)base.VisitBlock(node)!;
+            var list = new List<StatementSyntax>();
+            for (int i = 0; i < node.Statements.Count; i++)
             {
-                var method = frame.GetMethod();
-                var il = frame.GetILOffset();
-                if (method == null || method.Module.Assembly != asm || il < 0) continue;
-                var info = reader.GetMethodDebugInformation(MetadataTokens.MethodDebugInformationHandle(method.MetadataToken & 0xFFFFFF));
-                SequencePoint? best = null;
-                foreach (var sp in info.GetSequencePoints())
-                {
-                    if (sp.IsHidden) continue;
-                    if (sp.Offset > il) break;
-                    best = sp;
-                }
-                if (best is { } b && Path.GetFileName(reader.GetString(reader.GetDocument(b.Document).Name)) == ScriptFile)
-                    return b.StartLine - 1;
+                if (Markable(node.Statements[i])) list.Add(Mark(node.Statements[i]));
+                list.Add(visited.Statements[i]);
             }
+            return visited.WithStatements(SyntaxFactory.List(list));
         }
-        catch (Exception)
+
+        public override SyntaxNode? VisitCompilationUnit(CompilationUnitSyntax node)
         {
-            // Zeilennummer ist eine Hilfe, kein Muss.
+            var visited = (CompilationUnitSyntax)base.VisitCompilationUnit(node)!;
+            var list = new List<MemberDeclarationSyntax>();
+            for (int i = 0; i < node.Members.Count; i++)
+            {
+                if (node.Members[i] is GlobalStatementSyntax g && Markable(g.Statement)) list.Add(SyntaxFactory.GlobalStatement(Mark(g)));
+                list.Add(visited.Members[i]);
+            }
+            return visited.WithMembers(SyntaxFactory.List(list));
         }
-        return -1;
     }
 
     /// <summary>Leitet Console.Write zeilenweise als "print" an den Host weiter.</summary>

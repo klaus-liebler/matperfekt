@@ -42,8 +42,43 @@ describe('Skript-Host', () => {
     host('figure', JSON.stringify({ title: 'Zwei' }));
     host('plot', JSON.stringify({ x: [0, 1], y: [2, 3], label: 'b' }));
     expect(printed).toEqual(['Hallo']);
-    expect(figures.map(f => [f.title, f.series.map(s => s.label)])).toEqual([['', ['y1']], ['Zwei', ['b']]]);
-    expect(figures[0].series[0].y[1]).toBeNaN();
+    expect(figures.map(f => [f.title, f.axes[0].series.map(s => s.label)])).toEqual([['', ['y1']], ['Zwei', ['b']]]);
+    expect(figures[0].axes[0].series[0].y[1]).toBeNaN();
+  });
+
+  const fig = () => {
+    const { host, figures } = createScriptHost({ print: () => {}, show: () => {}, current: () => fromCs as unknown as Model });
+    const call = (op: string, v: object) => host(op, JSON.stringify(v));
+    const plot = (label: string) => call('plot', { x: [0, 1], y: [0, 1], label });
+    return { call, plot, figures };
+  };
+  const layout = (f: { axes: { row: number; col: number; rowSpan: number; colSpan: number; series: { label: string }[] }[] }) =>
+    f.axes.map(a => `${a.row},${a.col} ${a.rowSpan}x${a.colSpan}: ${a.series.map(s => s.label).join('+')}`);
+
+  it('Subplots wie in MATLAB: Raster, Auswahl, Spannen', () => {
+    const { call, plot, figures } = fig();
+    call('figure', { title: 'F' });
+    call('subplot', { rows: 2, cols: 2, span: [1], title: 'oben links' }); plot('a');
+    call('subplot', { rows: 2, cols: 2, span: [2] }); plot('b');
+    call('subplot', { rows: 2, cols: 2, span: [3, 4] }); plot('c');
+    call('labels', { xlabel: 't in s', ylabel: 'y' });
+    call('subplot', { rows: 2, cols: 2, span: [1] }); plot('a2'); // bestehendes Feld wieder auswählen
+    const f = figures[0];
+    expect([f.rows, f.cols]).toEqual([2, 2]);
+    expect(layout(f)).toEqual(['0,0 1x1: a+a2', '0,1 1x1: b', '1,0 1x2: c']);
+    expect(f.axes[0].title).toBe('oben links');
+    expect([f.axes[2].xlabel, f.axes[2].ylabel]).toEqual(['t in s', 'y']);
+  });
+
+  it('Subplot ersetzt überdeckte Diagramme, Plot ohne Subplot nutzt das ganze Fenster', () => {
+    const { call, plot, figures } = fig();
+    plot('ganz');
+    call('subplot', { rows: 2, cols: 1, span: [2] }); plot('unten');
+    expect(layout(figures[0])).toEqual(['1,0 1x1: unten']);
+    call('subplot', { rows: 2, cols: 1, span: [1] }); plot('oben');
+    call('labels', { xlim: [0, 5], ylim: [null, null] });
+    expect(layout(figures[0])).toEqual(['1,0 1x1: unten', '0,0 1x1: oben']);
+    expect(figures[0].axes[1].xlim).toEqual([0, 5]);
   });
 
   it('meldet unbekannte Blocktypen und Linien verständlich', () => {
@@ -54,5 +89,15 @@ describe('Skript-Host', () => {
   it('listet Blocktypen', () => {
     const { host } = createScriptHost({ print: () => {}, show: () => {}, current: () => fromCs as unknown as Model });
     expect(JSON.parse(host('blocks', '{}'))).toMatch(/TransferFcn\s+.*Zaehler=\[1\]/);
+  });
+});
+
+import { ticks } from '../src/ui/scope';
+describe('Achsteilung', () => {
+  it('liefert runde Werte', () => {
+    expect(ticks(0, 15)).toEqual([0, 2, 4, 6, 8, 10, 12, 14]);
+    expect(ticks(0, 15, 3)).toEqual([0, 5, 10, 15]);
+    expect(ticks(-0.13, 1.73)).toEqual([0, 0.5, 1, 1.5]);
+    expect(ticks(-2, 2, 4)).toEqual([-2, -1, 0, 1, 2]);
   });
 });
