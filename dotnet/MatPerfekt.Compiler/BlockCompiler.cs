@@ -23,6 +23,7 @@ public sealed class BlockCompiler
 
     private static readonly CSharpParseOptions ParseOptions = new(LanguageVersion.Latest);
     private static IReadOnlyList<MetadataReference>? references;
+    internal static IReadOnlyList<MetadataReference> References => references ??= Net100.References.All.Cast<MetadataReference>().ToArray();
     private int generation;
 
     /// <summary>Typen des zuletzt erfolgreich kompilierten Codes, nach BlockInfo.Type.</summary>
@@ -31,7 +32,7 @@ public sealed class BlockCompiler
     public CompileResult Compile(string source)
     {
         var sw = Stopwatch.StartNew();
-        references ??= Net100.References.All.Cast<MetadataReference>().ToArray();
+        var references = References;
 
         var trees = new[]
         {
@@ -52,7 +53,7 @@ public sealed class BlockCompiler
         var emit = compilation.Emit(pe);
         var diagnostics = emit.Diagnostics
             .Where(d => d.Severity >= DiagnosticSeverity.Warning)
-            .Select(ToDiagnostic)
+            .Select(d => ToDiagnostic(d, UserFile))
             .ToArray();
         if (!emit.Success)
             return new CompileResult(false, diagnostics, [], sw.Elapsed.TotalMilliseconds);
@@ -87,9 +88,9 @@ public sealed class BlockCompiler
         return false;
     }
 
-    private static Diagnostic ToDiagnostic(Microsoft.CodeAnalysis.Diagnostic d)
+    internal static Diagnostic ToDiagnostic(Microsoft.CodeAnalysis.Diagnostic d, string userFile)
     {
-        var span = d.Location.IsInSource && d.Location.SourceTree?.FilePath == UserFile
+        var span = d.Location.IsInSource && d.Location.SourceTree?.FilePath == userFile
             ? d.Location.GetLineSpan()
             : default;
         return new Diagnostic(
@@ -100,7 +101,7 @@ public sealed class BlockCompiler
             span.EndLinePosition.Line, span.EndLinePosition.Character);
     }
 
-    private static string ReadResource(string name)
+    internal static string ReadResource(string name)
     {
         using var s = typeof(BlockCompiler).Assembly.GetManifestResourceStream(name)
             ?? throw new InvalidOperationException($"Ressource {name} fehlt");

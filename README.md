@@ -52,6 +52,24 @@ Ohne `build:dotnet` läuft die App normal, nur das Kompilieren meldet dann, dass
 
 WebUSB funktioniert nur in Chromium-Browsern (Chrome, Edge) und nur über `https://` oder `localhost`.
 
+### C#-Skripte (statt MATLAB-Skripten)
+
+Im Arbeitsbereich **Skript** laufen C#-Top-Level-Anweisungen, übersetzt mit Roslyn im Browser (F5).
+Die API steht in `dotnet/MatPerfekt.Compiler/Api/ScriptApi.cs`; die Gegenseite in der Web-App in `web/src/script/host.ts`.
+
+```csharp
+var m = new Model(stopTime: 10, step: 0.01);
+var u = m.Add("Step", new { Zeit = 1 });
+var g = m.Add("TransferFcn", new { Zaehler = new[] { 1.0 }, Nenner = new[] { 0.5, 1 } });
+var s = m.Add("Scope", new { Eingaenge = 1 });
+m.Chain(u, g, s);
+var r = Simulate(m);
+Plot(r.T, r[s][0], "Sprungantwort");
+Show(m);   // im Diagramm öffnen
+```
+
+Skripte laufen derzeit im Haupt-Thread: eine Endlosschleife friert die Seite ein, bis die Simulation in einen Web Worker umzieht.
+
 ## Lizenz
 
 MIT, siehe [LICENSE](LICENSE).

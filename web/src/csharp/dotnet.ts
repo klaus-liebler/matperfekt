@@ -14,7 +14,13 @@ interface Interop {
   Init(handle: number): number[];
   Output(handle: number, t: number, u: number[], x: number[]): number[];
   Derivative(handle: number, t: number, u: number[], x: number[]): number[];
+  RunScript(source: string): string;
 }
+
+export interface ScriptResult { success: boolean; diagnostics: Diagnostic[]; error: string | null; errorLine: number; compileMs: number; runMs: number }
+/** Rückrufe aus C#-Skripten: op = print, plot, figure, simulate, current, show, blocks. Antwort ist JSON. */
+export type ScriptHost = (op: string, json: string) => string;
+let scriptHost: ScriptHost = () => { throw new Error('Kein Skript-Host'); };
 
 export const CS_PREFIX = 'cs:';
 let runtime: Promise<Interop> | undefined;
@@ -26,6 +32,7 @@ export function loadDotnet(onProgress?: (msg: string) => void): Promise<Interop>
     const url = new URL('dotnet/_framework/dotnet.js', document.baseURI).href;
     const { dotnet } = await import(/* @vite-ignore */ url);
     const rt = await dotnet.create();
+    rt.setModuleImports('matperfekt-host', { call: (op: string, json: string) => scriptHost(op, json) });
     const exports = await rt.getAssemblyExports(rt.getConfig().mainAssemblyName);
     rt.runMain().catch(() => {});
     return exports.MatPerfekt.Wasm.Interop as Interop;
@@ -73,4 +80,14 @@ function adapter(dn: Interop, info: BlockInfo): BlockType {
       for (let i = 0; i < c.dx.length; i++) c.dx[i] = dx[i];
     } : undefined,
   };
+}
+
+/** Übersetzt ein C#-Skript und führt es aus; host bedient die Aufrufe des Skripts in die Web-App. */
+export async function runCSharpScript(source: string, host: ScriptHost, onProgress?: (msg: string) => void): Promise<ScriptResult> {
+  const dn = await loadDotnet(onProgress);
+  onProgress?.('Skript läuft …');
+  await new Promise(r => setTimeout(r, 0));
+  scriptHost = host;
+  try { return JSON.parse(dn.RunScript(source)) as ScriptResult; }
+  finally { scriptHost = () => { throw new Error('Kein Skript aktiv'); }; }
 }

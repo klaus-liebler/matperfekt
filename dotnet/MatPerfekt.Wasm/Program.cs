@@ -35,6 +35,17 @@ namespace MatPerfekt.Wasm
             return Slots[blockId] = Instances.Count - 1;
         }
 
+        private static readonly ScriptRunner Runner = new();
+
+        /// <summary>Rückruf in die Web-App (Simulieren, Plotten, Ausgabe). Registriert in web/src/csharp/dotnet.ts.</summary>
+        [JSImport("call", "matperfekt-host")]
+        private static partial string HostCall(string op, string json);
+
+        /// <summary>Übersetzt ein C#-Skript und führt es aus.</summary>
+        [JSExport]
+        public static string RunScript(string source) =>
+            JsonSerializer.Serialize(Runner.Run(source, HostCall), Json.Default.ScriptResult);
+
         [JSExport] public static void SetParam(int handle, string name, double value) => Instances[handle].SetParam(name, value);
         [JSExport] public static double[] Init(int handle) => Instances[handle].Init();
         [JSExport] public static double[] Output(int handle, double t, double[] u, double[] x) => Instances[handle].Output(t, u, x);
@@ -43,5 +54,6 @@ namespace MatPerfekt.Wasm
 
     [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
     [JsonSerializable(typeof(CompileResult))]
+    [JsonSerializable(typeof(ScriptResult))]
     internal partial class Json : JsonSerializerContext { }
 }
