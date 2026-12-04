@@ -25,6 +25,8 @@ namespace MatPerfekt.Scripting
     public static class Host
     {
         public static Func<string, string, string> Call = (op, json) => throw new InvalidOperationException("Kein Host verbunden");
+        /// <summary>Zeile (0-basiert) der zuletzt begonnenen Skriptanweisung, für Fehlermeldungen.</summary>
+        public static int Line = -1;
     }
 
     /// <summary>Ein Port eines Blocks: block.Out(1), block.In(0).</summary>
