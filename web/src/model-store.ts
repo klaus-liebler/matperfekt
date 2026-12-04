@@ -24,3 +24,10 @@ export function exampleModel(): Model {
 }
 
 export const model: Model = exampleModel();
+
+/** Zugriff auf den C#-Code des Arbeitsbereichs "C#-Blöcke" (wird in app.ts verdrahtet). */
+export const csharp = {
+  get: (): string => '',
+  set: (_s: string): void => {},
+  compile: async (): Promise<boolean> => false,
+};
