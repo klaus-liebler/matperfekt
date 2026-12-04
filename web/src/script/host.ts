@@ -8,7 +8,17 @@ import { parse, serialize } from '../model-io';
 import type { ScriptHost } from '../csharp/dotnet';
 
 export interface Series { x: number[]; y: number[]; label: string }
-export interface Figure { title: string; series: Series[] }
+/** Ein (Teil-)Diagramm. Felder 0-basiert, zeilenweise; span umfasst ein Rechteck aus Feldern. */
+export interface Axes {
+  row: number; col: number; rowSpan: number; colSpan: number;
+  title: string; xlabel: string; ylabel: string;
+  xlim: [number | null, number | null]; ylim: [number | null, number | null];
+  series: Series[];
+}
+export interface Figure { title: string; rows: number; cols: number; axes: Axes[] }
+
+const newAxes = (row = 0, col = 0, rowSpan = 1, colSpan = 1): Axes =>
+  ({ row, col, rowSpan, colSpan, title: '', xlabel: '', ylabel: '', xlim: [null, null], ylim: [null, null], series: [] });
 
 export interface HostIO {
   print(line: string): void;
@@ -62,18 +72,54 @@ export function describeBlocks(): string {
 
 export function createScriptHost(io: HostIO): { host: ScriptHost; figures: Figure[] } {
   const figures: Figure[] = [];
-  const current = () => {
-    if (!figures.length) figures.push({ title: '', series: [] });
+  let axes: Axes | undefined;
+  const figure = () => {
+    if (!figures.length) figures.push({ title: '', rows: 1, cols: 1, axes: [] });
     return figures[figures.length - 1];
+  };
+  const currentAxes = () => {
+    const f = figure();
+    if (!axes || !f.axes.includes(axes)) { axes = newAxes(); f.axes.push(axes); }
+    return axes;
   };
   const host: ScriptHost = (op, json) => {
     switch (op) {
       case 'print': io.print(JSON.parse(json)); return 'null';
-      case 'figure': figures.push({ title: JSON.parse(json).title ?? '', series: [] }); return 'null';
+      case 'figure': figures.push({ title: JSON.parse(json).title ?? '', rows: 1, cols: 1, axes: [] }); axes = undefined; return 'null';
+      case 'subplot': {
+        const { rows, cols, span, title } = JSON.parse(json) as { rows: number; cols: number; span: number[]; title?: string };
+        const f = figure();
+        const placeholder = f.rows === 1 && f.cols === 1 && f.axes.length === 1 && !f.axes[0].series.length;
+        if (placeholder) f.axes = [];
+        else if (f.rows !== rows || f.cols !== cols)
+          // Anderes Raster im selben Fenster: vorhandene Diagramme maßstäblich übertragen, überdeckte fallen weg (wie MATLAB).
+          for (const a of f.axes) {
+            a.row = Math.floor(a.row * rows / f.rows); a.col = Math.floor(a.col * cols / f.cols);
+            a.rowSpan = Math.max(1, Math.round(a.rowSpan * rows / f.rows)); a.colSpan = Math.max(1, Math.round(a.colSpan * cols / f.cols));
+          }
+        f.rows = rows; f.cols = cols;
+        const cells = span.map(i => ({ r: Math.floor((i - 1) / cols), c: (i - 1) % cols }));
+        const r0 = Math.min(...cells.map(c => c.r)), r1 = Math.max(...cells.map(c => c.r));
+        const c0 = Math.min(...cells.map(c => c.c)), c1 = Math.max(...cells.map(c => c.c));
+        // Ein Feld, das schon belegt ist, wird wieder ausgewählt (wie in MATLAB); sonst neues Diagramm.
+        axes = f.axes.find(a => a.row === r0 && a.col === c0 && a.rowSpan === r1 - r0 + 1 && a.colSpan === c1 - c0 + 1);
+        if (!axes) {
+          f.axes = f.axes.filter(a => a.row + a.rowSpan <= r0 || a.row > r1 || a.col + a.colSpan <= c0 || a.col > c1);
+          axes = newAxes(r0, c0, r1 - r0 + 1, c1 - c0 + 1);
+          f.axes.push(axes);
+        }
+        if (title !== undefined) axes.title = title;
+        return 'null';
+      }
+      case 'labels': {
+        const l = JSON.parse(json) as Partial<Pick<Axes, 'title' | 'xlabel' | 'ylabel' | 'xlim' | 'ylim'>>;
+        Object.assign(currentAxes(), l);
+        return 'null';
+      }
       case 'plot': {
         const { x, y, label } = JSON.parse(json) as { x: (number | null)[]; y: (number | null)[]; label: string };
-        const f = current();
-        f.series.push({ x: x.map(v => v ?? NaN), y: y.map(v => v ?? NaN), label: label || `y${f.series.length + 1}` });
+        const a = currentAxes();
+        a.series.push({ x: x.map(v => v ?? NaN), y: y.map(v => v ?? NaN), label: label || `y${a.series.length + 1}` });
         return 'null';
       }
       case 'simulate': {

@@ -58,6 +58,28 @@ public class ScriptRunnerTests
     }
 
     [Fact]
+    public void SubplotsAndLabels()
+    {
+        var (r, host) = Run("""
+            Figure("F");
+            Subplot(2, 2, 1, "a"); Plot(new[] { 1.0, 2 }); XLabel("x"); YLabel("y");
+            Subplot(2, 2, new[] { 3, 4 }); Plot(Sin, 0, 1, "sin"); Axis(0, 1);
+            """);
+        Assert.True(r.Success, r.Error + string.Join("\n", r.Diagnostics.Select(d => d.Message)));
+        Assert.Equal(new[] { "figure", "subplot", "plot", "labels", "labels", "subplot", "plot", "labels" }, host.Calls.Select(c => c.Op));
+        Assert.Equal("""{"rows":2,"cols":2,"span":[3,4]}""", host.Calls[5].Json);
+        Assert.Equal("""{"xlim":[0,1],"ylim":[null,null]}""", host.Calls[7].Json);
+    }
+
+    [Fact]
+    public void SubplotRejectsInvalidCell()
+    {
+        var (r, _) = Run("Subplot(2, 2, 5);");
+        Assert.False(r.Success);
+        Assert.Contains("Feld 5 gibt es bei 2 × 2 nicht", r.Error);
+    }
+
+    [Fact]
     public void ConsoleOutputAndVectors()
     {
         var (r, host) = Run("""
