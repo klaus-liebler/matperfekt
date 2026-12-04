@@ -16,7 +16,7 @@ jobs:
         working-directory: .
         run: |
           git clone --depth 1 https://github.com/klaus-liebler/npm-packages "$GITHUB_WORKSPACE/../npm-packages"
-          cd "$GITHUB_WORKSPACE/../npm-packages/@klaus-liebler/ui-shell" && npm ci --no-audit --no-fund
+          cd "$GITHUB_WORKSPACE/../npm-packages/@klaus-liebler/ui-shell" && npm install --no-audit --no-fund
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -45,7 +45,7 @@ jobs:
       - name: ui-shell (klaus-liebler/npm-packages) als Nachbarordner holen
         run: |
           git clone --depth 1 https://github.com/klaus-liebler/npm-packages "$GITHUB_WORKSPACE/../npm-packages"
-          cd "$GITHUB_WORKSPACE/../npm-packages/@klaus-liebler/ui-shell" && npm ci --no-audit --no-fund
+          cd "$GITHUB_WORKSPACE/../npm-packages/@klaus-liebler/ui-shell" && npm install --no-audit --no-fund
       - name: Web-App mit .NET-Laufzeit bauen
         working-directory: web
         run: |
