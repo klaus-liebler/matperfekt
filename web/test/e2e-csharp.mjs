@@ -68,6 +68,28 @@ try {
     return { ok, out: window.mp.log().slice(before).map(e => e.text).join(' / '), status: window.mp.status() };
   });
   check(!errOk.ok && errOk.out.includes('CS0029') && errOk.out.includes('Zeile 1'), `Kompilierfehler wird gemeldet: ${errOk.status} / ${errOk.out.trim()}`);
+
+  // C#-Skript: Beispielskript baut Modelle, simuliert, plottet und öffnet ein Modell im Diagramm
+  await page.evaluate(() => { history.pushState(null, '', './script'); dispatchEvent(new PopStateEvent('popstate')); });
+  await page.waitForSelector('script-app .monaco-editor');
+  t0 = Date.now();
+  const scriptOk = await page.evaluate(() => window.mp.runScript());
+  const scriptMs = Date.now() - t0;
+  const out = await page.textContent('.sa-out');
+  const figs = await page.$$eval('.sa-fig', e => e.length);
+  console.log(`  Skript (${scriptMs} ms):`, out.replace(/\s+/g, ' ').trim().slice(0, 400));
+  check(scriptOk, 'Beispielskript läuft fehlerfrei');
+  check(/Kp = 2: Überschwingen -?[0-9.]+ %, y\(15 s\) = [0-9.]+/.test(out), 'Parameterstudie gibt für jedes Kp eine Zeile aus');
+  check(figs === 2, `Zwei Diagramme gezeichnet (${figs})`);
+  const shown = await page.evaluate(() => window.mp.model.blocks.map(b => b.type).join(','));
+  check(shown === 'Step,Sum,PID,TransferFcn,Scope', `Show() öffnet das Modell im Diagramm (${shown})`);
+  await page.evaluate(() => window.mp.undo());
+  check(await page.evaluate(() => !window.mp.model.blocks.some(b => b.type === 'TransferFcn')), 'Rückgängig stellt das vorige Modell her');
+
+  const rtErr = await page.evaluate(() => window.mp.runScript('var m = new Model();\nm.Add("Gibtsnicht");\nSimulate(m);'));
+  const rtOut = await page.textContent('.sa-out');
+  check(!rtErr && rtOut.includes('Unbekannter Blocktyp') && rtOut.includes('Zeile 3'), `Laufzeitfehler mit Zeile: ${rtOut.replace(/\s+/g, ' ').trim().slice(0, 200)}`);
+
   check(errors.length === 0, `Keine Fehler in der Browser-Konsole${errors.length ? ': ' + errors.join(' | ') : ''}`);
 } catch (e) {
   check(false, 'Ausnahme: ' + e.message);

@@ -74,6 +74,9 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     this.run();
   }
 
+  /** Modell aus einem C#-Skript übernehmen; Rückgängig bringt das vorherige zurück. */
+  replaceModel(m: Model) { const s = JSON.stringify(m); this.history.push(s); this.restore(s); }
+
   undo() { const s = this.history.undo(); if (s !== undefined) this.restore(s); }
   redo() { const s = this.history.redo(); if (s !== undefined) this.restore(s); }
 

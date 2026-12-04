@@ -6,6 +6,7 @@
     <!-- Die Block-API wird nicht hier kompiliert, sondern als Quelltext in jede Benutzer-Kompilierung eingebettet. -->
     <Compile Remove="Api/**" />
     <EmbeddedResource Include="Api/BlockApi.cs" LogicalName="MatPerfekt.BlockApi.cs" />
+    <EmbeddedResource Include="Api/ScriptApi.cs" LogicalName="MatPerfekt.ScriptApi.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" />
