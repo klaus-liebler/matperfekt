@@ -21,7 +21,9 @@ describe('Modelldatei', () => {
     expect(bad(d => (d.model.step = 0))).toThrow(/Schrittweite/);
     expect(bad(d => d.model.blocks.push({ ...d.model.blocks[0] }))).toThrow(/doppelt/);
     expect(bad(d => (d.model.lines[0].to.block = 'Gibtsnicht'))).toThrow(/Ungültige Linie/);
-    expect(bad(d => (d.model.blocks[0].params.Zeit = 'eins'))).toThrow(/keine Zahl/);
+    expect(bad(d => (d.model.blocks[0].params.Zeit = 'eins'))).toThrow(/keine Zahl/)
+    expect(bad(d => (d.model.blocks[0].params.Zeit = [1, 'x']))).toThrow(/Zahlenvektor/);
+    expect(() => bad(d => (d.model.blocks[0].params.Zeit = [1, 2]))()).not.toThrow();;
   });
 
   it('erkennt C#-Blöcke', () => {

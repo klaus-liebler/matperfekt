@@ -58,11 +58,11 @@ function adapter(dn: Interop, info: BlockInfo): BlockType {
     states: info.states,
     directFeedthrough: info.directFeedthrough,
     params: info.params.map(p => ({ name: p.name, default: p.default, tunable: p.tunable })),
-    init(x, p, id) {
-      const handle = dn.Instantiate(id, info.type);
-      handles.set(id, handle);
-      for (const q of info.params) dn.SetParam(handle, q.name, p[q.name] ?? q.default);
-      dn.Init(handle).forEach((v, i) => (x[i] = v));
+    init(c) {
+      const handle = dn.Instantiate(c.id, info.type);
+      handles.set(c.id, handle);
+      for (const q of info.params) dn.SetParam(handle, q.name, c.p[q.name] ?? q.default);
+      dn.Init(handle).forEach((v, i) => (c.x[i] = v));
     },
     output(c) {
       const y = dn.Output(h(c.id), c.t, Array.from(c.u), Array.from(c.x));

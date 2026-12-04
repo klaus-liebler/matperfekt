@@ -1,6 +1,6 @@
 import { byType } from '../engine/library';
 import type { Model, BlockInstance } from '../engine/model';
-import type { BlockType } from '../engine/block';
+import { inputsOf, outputsOf, resolve, type BlockType, type ParamValue } from '../engine/block';
 
 const NS = 'http://www.w3.org/2000/svg';
 const W = 100, H = 50;
@@ -12,7 +12,20 @@ const el = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, 
 };
 // Fehlt ein Blocktyp (z. B. C#-Block nach Neukompilierung entfernt), wird ein Platzhalter gezeichnet.
 const typeOf = (t: string): BlockType => byType.get(t) ?? { type: t, label: `⚠ ${t}`, category: '', inputs: 0, outputs: 0, directFeedthrough: false, params: [], output() {} };
-const portY = (n: number, i: number) => (H * (i + 1)) / (n + 1);
+/** Größe, Ports und Beschriftung eines Blocks (Ports können von Parametern abhängen, z. B. Scope-Eingänge). */
+function geom(b: BlockInstance) {
+  const bt = typeOf(b.type);
+  let text = bt.label ?? bt.type, ni = 0, no = 0;
+  try {
+    const r = resolve(bt, b.params);
+    ni = inputsOf(bt, r); no = outputsOf(bt, r);
+    text = bt.text?.(r) ?? text;
+  } catch { /* ungültige Parameter: Platzhalter zeichnen */ }
+  const w = Math.max(W, Math.min(320, text.length * 7 + 24));
+  const h = Math.max(H, Math.max(ni, no) * 18 + 8);
+  return { bt, text, ni, no, w, h };
+}
+const portY = (n: number, i: number, h = H) => (h * (i + 1)) / (n + 1);
 
 export class DiagramEditor {
   selected: { kind: 'block' | 'line'; id: string | number } | null = null;
@@ -46,8 +59,8 @@ export class DiagramEditor {
 
   addBlock(type: string, x: number, y: number) {
     const bt = byType.get(type)!;
-    const params: Record<string, number> = {};
-    bt.params.forEach(p => (params[p.name] = p.default));
+    const params: Record<string, ParamValue> = {};
+    bt.params.forEach(p => (params[p.name] = Array.isArray(p.default) ? [...p.default] : p.default));
     const b = { id: `${(bt.label ?? type).replace(/[^A-Za-z0-9]/g, '')}${this.counter++}`, type, x: Math.round(x / 10) * 10, y: Math.round(y / 10) * 10, params };
     this.model.blocks.push(b);
     this.select({ kind: 'block', id: b.id });
@@ -77,8 +90,9 @@ export class DiagramEditor {
     this.model.lines.forEach((l, i) => {
       const a = find(l.from.block), b = find(l.to.block);
       if (!a || !b) return;
-      const x1 = a.x + W, y1 = a.y + portY(typeOf(a.type).outputs, l.from.port);
-      const x2 = b.x, y2 = b.y + portY(typeOf(b.type).inputs, l.to.port);
+      const ga = geom(a), gb = geom(b);
+      const x1 = a.x + ga.w, y1 = a.y + portY(ga.no, l.from.port, ga.h);
+      const x2 = b.x, y2 = b.y + portY(gb.ni, l.to.port, gb.h);
       const dx = Math.max(40, Math.abs(x2 - x1) / 2);
       const path = el('path', { d: `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}`,
         class: 'line' + (this.selected?.kind === 'line' && this.selected.id === i ? ' sel' : ''), 'marker-end': 'url(#arr)' }, this.svg);
@@ -89,28 +103,17 @@ export class DiagramEditor {
     el('path', { d: 'M0,0 L10,5 L0,10 z', fill: '#3b4252' }, m);
 
     for (const b of this.model.blocks) {
-      const bt = typeOf(b.type);
-      const g = el('g', { class: 'blk' + (this.selected?.kind === 'block' && this.selected.id === b.id ? ' sel' : ''), transform: `translate(${b.x},${b.y})` }, this.svg);
-      el('rect', { width: W, height: H }, g);
-      el('text', { x: W / 2, y: H / 2 + 4, 'text-anchor': 'middle' }, g).textContent = this.label(b);
-      el('text', { x: W / 2, y: H + 13, 'text-anchor': 'middle', class: 'lbl' }, g).textContent = b.id;
+      const { text, ni, no, w, h } = geom(b);
+      const g = el('g', { class: 'blk' + (this.selected?.kind === 'block' && this.selected.id === b.id ? ' sel' : '') + (b.type.startsWith('cs:') ? ' cs' : ''), transform: `translate(${b.x},${b.y})` }, this.svg);
+      el('rect', { width: w, height: h }, g);
+      el('text', { x: w / 2, y: h / 2 + 4, 'text-anchor': 'middle' }, g).textContent = text;
+      el('text', { x: w / 2, y: h + 13, 'text-anchor': 'middle', class: 'lbl' }, g).textContent = b.id;
       g.addEventListener('mousedown', e => this.dragBlock(e, b));
-      for (let i = 0; i < bt.inputs; i++) el('circle', { cx: 0, cy: portY(bt.inputs, i), r: 5, class: 'port', 'data-in': `${b.id}:${i}` }, g);
-      for (let i = 0; i < bt.outputs; i++) {
-        const c = el('circle', { cx: W, cy: portY(bt.outputs, i), r: 5, class: 'port' }, g);
+      for (let i = 0; i < ni; i++) el('circle', { cx: 0, cy: portY(ni, i, h), r: 5, class: 'port', 'data-in': `${b.id}:${i}` }, g);
+      for (let i = 0; i < no; i++) {
+        const c = el('circle', { cx: w, cy: portY(no, i, h), r: 5, class: 'port' }, g);
         c.addEventListener('mousedown', e => this.dragLine(e, b, i));
       }
-    }
-  }
-
-  private label(b: BlockInstance) {
-    switch (b.type) {
-      case 'Gain': return `× ${b.params.K}`;
-      case 'Constant': return `${b.params.Wert}`;
-      case 'Sum': return b.params.Vorzeichen2 < 0 ? 'Σ (+ −)' : 'Σ (+ +)';
-      case 'PT1': return `${b.params.K}/(${b.params.T}s+1)`;
-      case 'Integrator': return '1/s';
-      default: return byType.get(b.type)?.label ?? b.type;
     }
   }
 
@@ -129,8 +132,8 @@ export class DiagramEditor {
 
   private dragLine(e: MouseEvent, b: BlockInstance, port: number) {
     e.stopPropagation();
-    const bt = typeOf(b.type);
-    const x1 = b.x + W, y1 = b.y + portY(bt.outputs, port);
+    const gb = geom(b);
+    const x1 = b.x + gb.w, y1 = b.y + portY(gb.no, port, gb.h);
     const tmp = el('path', { class: 'tmp' }, this.svg);
     const move = (ev: MouseEvent) => { const p = this.pt(ev); tmp.setAttribute('d', `M${x1},${y1} L${p.x},${p.y}`); };
     const up = (ev: MouseEvent) => {
