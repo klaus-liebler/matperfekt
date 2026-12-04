@@ -13,12 +13,15 @@ MatPerfekt ist rein statisch (Vite + .NET-WebAssembly, keine Serverlogik, Pfade 
 | Cache | `Cache-Control: no-cache` (Abgleich per ETag), nach dem Ausrollen sofort aktuell |
 
 ```powershell
-.\deploy\liebler\deploy.ps1                  # letzten grünen CI-Build von main ausrollen (gh nötig)
-.\deploy\liebler\deploy.ps1 -Lokal           # selbst bauen (Node 22, .NET 10 + wasm-tools, npm-packages daneben)
-.\deploy\liebler\deploy.ps1 -Lauf <run-id>   # Artefakt eines bestimmten CI-Laufs
-.\deploy\liebler\deploy.ps1 -NurPaket        # nur matperfekt.tar.gz bauen
-.\deploy\liebler\deploy.ps1 -Zurueck         # vorige Fassung wieder aktivieren
+.\deploy\liebler\deploy.ps1                 # lokalen Stand bauen (.NET + Vite) und ausrollen
+.\deploy\liebler\deploy.ps1 -OhneDotnet     # .NET-Laufzeit nicht neu bauen, nur die Web-App
+.\deploy\liebler\deploy.ps1 -OhneBauen      # web\dist so ausrollen, wie es gerade liegt
+.\deploy\liebler\deploy.ps1 -NurPaket       # nur matperfekt.tar.gz bauen
+.\deploy\liebler\deploy.ps1 -Zurueck        # vorige Fassung wieder aktivieren
 ```
+
+Kein GitHub nötig: gebaut wird, was lokal im Verzeichnis liegt. Voraussetzungen: Node 22, .NET 10 SDK mit
+`dotnet workload install wasm-tools`, `klaus-liebler/npm-packages` als Nachbarordner von `matperfekt`.
 
 `-Server` ist standardmäßig der SSH-Alias `liebler` (wie bei grevensgral). Das Skript fragt einmal nach dem sudo-Passwort.
 
