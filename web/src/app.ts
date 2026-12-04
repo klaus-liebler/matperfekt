@@ -13,7 +13,7 @@ import type { ModelApp } from './workspaces/model-app';
 import type { CodeApp } from './workspaces/code-app';
 import { deviceConnection } from './workspaces/monitor-app';
 import { logEntries, subscribeLog } from './log';
-import { model } from './model-store';
+import { csharp, model } from './model-store';
 import logoSvg from './assets/logo.svg?raw';
 
 const shell = document.querySelector('app-shell') as AppShell;
@@ -40,6 +40,14 @@ shell.Start({
   statusInfo: 'MatPerfekt 0.2',
 });
 
+// Der Modell-Arbeitsbereich speichert den C#-Code mit (Datei und Browser-Speicher)
+csharp.get = () => codeApp.source;
+csharp.set = s => (codeApp.source = s);
+csharp.compile = () => codeApp.compile();
+codeApp.onCompiled = () => modelApp.autosave();
+window.addEventListener('beforeunload', () => modelApp.autosave());
+void modelApp.updateComplete.then(() => codeApp.updateComplete).then(() => modelApp.restoreAutosave());
+
 // Für automatisierte Browser-Tests (test/e2e-csharp.mjs)
 (window as any).mp = {
   model,
@@ -49,5 +57,7 @@ shell.Start({
   compile: () => codeApp.compile(),
   setSource: (s: string) => (codeApp.source = s),
   log: () => [...logEntries()],
+  undo: () => modelApp.undo(),
+  redo: () => modelApp.redo(),
   status: () => document.querySelector('.shell-status')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
 };

@@ -17,6 +17,8 @@ const portY = (n: number, i: number) => (H * (i + 1)) / (n + 1);
 export class DiagramEditor {
   selected: { kind: 'block' | 'line'; id: string | number } | null = null;
   onSelect: (b: BlockInstance | null) => void = () => {};
+  /** Nach jeder Änderung des Modells durch den Benutzer (für Rückgängig und automatisches Speichern). */
+  onChange: () => void = () => {};
   private counter = 1;
 
   constructor(private svg: SVGSVGElement, public model: Model) {
@@ -31,8 +33,13 @@ export class DiagramEditor {
       const type = e.dataTransfer?.getData('text/plain');
       if (type) { const p = this.pt(e); this.addBlock(type, p.x - W / 2, p.y - H / 2); }
     });
-    for (const b of model.blocks) { const n = parseInt(b.id.replace(/\D/g, '')); if (n >= this.counter) this.counter = n + 1; }
+    this.syncCounter();
     this.render();
+  }
+
+  /** Nach dem Laden eines Modells: neue Block-IDs nicht doppelt vergeben. */
+  syncCounter() {
+    for (const b of this.model.blocks) { const n = parseInt(b.id.replace(/\D/g, '')) || 0; if (n >= this.counter) this.counter = n + 1; }
   }
 
   private pt(e: MouseEvent) { const r = this.svg.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
@@ -44,6 +51,7 @@ export class DiagramEditor {
     const b = { id: `${(bt.label ?? type).replace(/[^A-Za-z0-9]/g, '')}${this.counter++}`, type, x: Math.round(x / 10) * 10, y: Math.round(y / 10) * 10, params };
     this.model.blocks.push(b);
     this.select({ kind: 'block', id: b.id });
+    this.onChange();
   }
 
   deleteSelected() {
@@ -54,6 +62,7 @@ export class DiagramEditor {
       this.model.lines = this.model.lines.filter(l => l.from.block !== s.id && l.to.block !== s.id);
     } else this.model.lines.splice(s.id as number, 1);
     this.select(null);
+    this.onChange();
   }
 
   select(s: DiagramEditor['selected']) {
@@ -111,7 +120,10 @@ export class DiagramEditor {
     this.select({ kind: 'block', id: b.id });
     const s = this.pt(e), ox = b.x, oy = b.y;
     const move = (ev: MouseEvent) => { const p = this.pt(ev); b.x = Math.round((ox + p.x - s.x) / 10) * 10; b.y = Math.round((oy + p.y - s.y) / 10) * 10; this.render(); };
-    const up = () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); };
+    const up = () => {
+      window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up);
+      if (b.x !== ox || b.y !== oy) this.onChange();
+    };
     window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
   }
 
@@ -128,6 +140,7 @@ export class DiagramEditor {
         const cut = target.lastIndexOf(':'), block = target.slice(0, cut), p = target.slice(cut + 1);
         this.model.lines = this.model.lines.filter(l => !(l.to.block === block && l.to.port === +p)); // ein Eingang = eine Leitung
         this.model.lines.push({ from: { block: b.id, port }, to: { block, port: +p } });
+        this.onChange();
       }
       this.render();
     };

@@ -10,7 +10,9 @@ import { Simulator } from '../engine/simulator';
 import { DiagramEditor } from '../ui/diagram';
 import { drawScope } from '../ui/scope';
 import { CS_PREFIX } from '../csharp/dotnet';
-import { exampleModel, model } from '../model-store';
+import { csharp, exampleModel, model } from '../model-store';
+import { History, baseName, loadLocal, openFile, parse, saveFile, saveLocal, serialize, usesCSharp, ModelFileError, type ModelDocument } from '../model-io';
+import type { Model } from '../engine/model';
 import { log } from '../log';
 import './model-app.css';
 
@@ -22,6 +24,10 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   @state() private selectedLine = false;
   @state() private result: { text: string; kind: 'ok' | 'error' | 'idle' } = { text: 'Bereit', kind: 'idle' };
   @state() private libVersion = 0;
+  @state() private name = 'Unbenannt';
+  @state() private dirty = false;
+  @state() private rev = 0;
+  private history = new History(this.snapshot());
   @query('#diagram') private svg!: SVGSVGElement;
   @query('#scope') private canvas!: HTMLCanvasElement;
   editor!: DiagramEditor;
@@ -33,6 +39,8 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   protected firstUpdated() {
     this.editor = new DiagramEditor(this.svg, model);
     this.editor.onSelect = b => { this.selected = b; this.selectedLine = this.editor.selected?.kind === 'line'; };
+    this.editor.onChange = () => this.commit();
+    window.addEventListener('keydown', e => this.onKey(e));
     onLibraryChange(() => { this.libVersion++; this.editor.render(); });
     this.ro = new ResizeObserver(() => this.draw());
     this.ro.observe(this.canvas);
@@ -40,22 +48,120 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   }
 
   onShow() { this.editor?.render(); this.draw(); }
+
+  private snapshot() { return JSON.stringify(model); }
+
+  /** Nach jeder Änderung: Rückgängig-Stapel, automatisch im Browser speichern, neu simulieren. */
+  private commit() {
+    this.history.push(this.snapshot());
+    this.dirty = true;
+    this.rev++;
+    this.autosave();
+    this.run();
+  }
+
+  autosave() { saveLocal({ name: this.name, model, csharp: csharp.get() }); }
+
+  private restore(state: string) {
+    const m = JSON.parse(state) as Model;
+    model.blocks = m.blocks; model.lines = m.lines; model.stopTime = m.stopTime; model.step = m.step;
+    this.editor.syncCounter();
+    this.editor.select(null);
+    this.dirty = true;
+    this.rev++;
+    this.autosave();
+    this.run();
+  }
+
+  undo() { const s = this.history.undo(); if (s !== undefined) this.restore(s); }
+  redo() { const s = this.history.redo(); if (s !== undefined) this.restore(s); }
+
+  /** Übernimmt ein geladenes Modell samt C#-Code; kompiliert, falls es C#-Blöcke nutzt. */
+  async applyDocument(doc: ModelDocument, opts: { dirty?: boolean } = {}) {
+    Object.assign(model, structuredClone(doc.model));
+    this.name = doc.name;
+    if (doc.csharp) csharp.set(doc.csharp);
+    this.editor.syncCounter();
+    this.editor.select(null);
+    this.history.reset(this.snapshot());
+    this.dirty = opts.dirty ?? false;
+    this.rev++;
+    if (usesCSharp(model) && !(await csharp.compile())) {
+      this.result = { text: 'C#-Blöcke des Modells ließen sich nicht kompilieren (siehe Meldungen)', kind: 'error' };
+      this.editor.render();
+      return;
+    }
+    this.autosave();
+    this.run();
+  }
+
+  /** Beim Start: das zuletzt bearbeitete Modell aus dem Browser-Speicher. */
+  async restoreAutosave() {
+    const doc = loadLocal();
+    if (doc) { await this.applyDocument(doc, { dirty: true }); log('Modell', `„${doc.name}“ aus dem Browser-Speicher wiederhergestellt`); }
+  }
+
+  async open() {
+    const f = await openFile();
+    if (!f) return;
+    try {
+      const doc = parse(f.text);
+      if (!doc.name || doc.name === 'Modell') doc.name = baseName(f.name);
+      await this.applyDocument(doc);
+      log('Modell', `${f.name} geöffnet`);
+    } catch (e) {
+      const msg = e instanceof ModelFileError ? e.message : `Datei nicht lesbar: ${(e as Error).message}`;
+      this.result = { text: msg, kind: 'error' };
+      log('Modell', `${f.name}: ${msg}`, 'error');
+    }
+  }
+
+  async save() {
+    try {
+      const saved = await saveFile(this.name, serialize({ name: this.name, model, csharp: csharp.get() }));
+      if (!saved) return;
+      this.name = baseName(saved);
+      this.dirty = false;
+      this.autosave();
+      log('Modell', `Gespeichert als ${saved}`);
+    } catch (e) {
+      log('Modell', `Speichern fehlgeschlagen: ${(e as Error).message}`, 'error');
+    }
+  }
+
+  private onKey(e: KeyboardEvent) {
+    if (this.hidden || !(e.ctrlKey || e.metaKey)) return;
+    const t = e.target as HTMLElement;
+    if (t instanceof HTMLInputElement || t.closest?.('.monaco-editor')) return;
+    const k = e.key.toLowerCase();
+    if (k === 'z' && !e.shiftKey) { e.preventDefault(); this.undo(); }
+    else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); this.redo(); }
+    else if (k === 's') { e.preventDefault(); void this.save(); }
+    else if (k === 'o') { e.preventDefault(); void this.open(); }
+  }
   onHide() {}
 
   protected willUpdate() {
-    setAppStatus(this, { text: this.result.text, kind: this.result.kind });
+    setAppStatus(this, { text: this.result.text, kind: this.result.kind,
+      extra: html`<span class="sb-chip" title="Modellname${this.dirty ? ', ungespeicherte Änderungen (im Browser gesichert)' : ''}">${this.name}${this.dirty ? ' •' : ''}</span>` });
     const sel = this.selected || this.selectedLine;
     setAppRibbon(this, [
-      { id: 'sim', label: 'Simulation', groups: [
+      { id: 'sim', label: 'Start', groups: [
+        { label: 'Datei', commands: [
+          { id: 'new', label: 'Neu', icon: 'add', title: 'Leeres Modell', run: () => this.newModel() },
+          { id: 'open', label: 'Öffnen', icon: 'open', title: `Modelldatei öffnen (Strg+O)`, run: () => void this.open() },
+          { id: 'save', label: 'Speichern', icon: 'save', title: 'Als Datei speichern, mit C#-Code (Strg+S)', run: () => void this.save() },
+        ] },
         { label: 'Simulation', commands: [
           { id: 'run', label: 'Simulieren', icon: 'run', title: 'Modell mit festem Schritt (RK4) simulieren', run: () => this.run() },
         ] },
         { label: 'Bearbeiten', commands: [
+          { id: 'undo', label: 'Rückgängig', icon: 'left', size: 'small', disabled: !this.history.canUndo, title: 'Rückgängig (Strg+Z)', run: () => this.undo() },
+          { id: 'redo', label: 'Wiederholen', icon: 'right', size: 'small', disabled: !this.history.canRedo, title: 'Wiederholen (Strg+Y)', run: () => this.redo() },
           { id: 'delete', label: 'Löschen', icon: 'clear', disabled: !sel, title: 'Markierten Block oder markierte Linie löschen (Entf)', run: () => this.editor.deleteSelected() },
         ] },
         { label: 'Modell', commands: [
           { id: 'example', label: 'Beispiel', icon: 'example', title: 'Beispiel-Regelkreis laden (PI-Regler, PT1-Strecke)', run: () => this.loadExample() },
-          { id: 'new', label: 'Leeren', icon: 'add', size: 'small', title: 'Leeres Modell', run: () => this.clear() },
         ] },
       ] },
     ]);
@@ -79,10 +185,13 @@ export class ModelApp extends LitElement implements WorkspaceApp {
 
   private draw() { if (this.canvas) drawScope(this.canvas, this.scope.t, this.scope.s, this.scope.n); }
 
-  private loadExample() { Object.assign(model, exampleModel()); this.editor.select(null); this.run(); }
-  private clear() { model.blocks = []; model.lines = []; this.editor.select(null); this.scope = { t: [], s: [], n: [] }; this.draw(); }
+  private loadExample() { void this.applyDocument({ format: 'matperfekt-model', version: 1, name: 'Regelkreis', model: exampleModel(), csharp: '' }, { dirty: true }); }
+  private newModel() {
+    void this.applyDocument({ format: 'matperfekt-model', version: 1, name: 'Unbenannt', model: { ...exampleModel(), blocks: [], lines: [] }, csharp: '' }, { dirty: true });
+    this.scope = { t: [], s: [], n: [] }; this.draw();
+  }
 
-  private setParam(b: BlockInstance, name: string, v: number) { b.params[name] = v; this.editor.render(); this.run(); }
+  private setParam(b: BlockInstance, name: string, v: number) { b.params[name] = v; this.editor.render(); this.commit(); }
 
   private renderProps() {
     const b = this.selected;
@@ -113,8 +222,8 @@ export class ModelApp extends LitElement implements WorkspaceApp {
         <h3>Eigenschaften</h3>
         ${this.renderProps()}
         <h3>Simulation</h3>
-        <label>Stoppzeit in s <input type="number" step="any" min="0" .value=${String(model.stopTime)} @change=${(e: Event) => { model.stopTime = +(e.target as HTMLInputElement).value; this.run(); }}></label>
-        <label>Schrittweite in s <input type="number" step="any" min="0" .value=${String(model.step)} @change=${(e: Event) => { model.step = +(e.target as HTMLInputElement).value; this.run(); }}></label>
+        <label>Stoppzeit in s <input type="number" step="any" min="0" .value=${String(model.stopTime)} @change=${(e: Event) => { model.stopTime = +(e.target as HTMLInputElement).value; this.commit(); }}></label>
+        <label>Schrittweite in s <input type="number" step="any" min="0" .value=${String(model.step)} @change=${(e: Event) => { model.step = +(e.target as HTMLInputElement).value; this.commit(); }}></label>
       </aside>`;
   }
 }

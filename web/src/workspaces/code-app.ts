@@ -21,19 +21,22 @@ export class CodeApp extends LitElement implements WorkspaceApp {
   @state() private blocks: string[] = [];
   @query('.ca-editor') private host!: HTMLElement;
   private editor?: monaco.editor.IStandaloneCodeEditor;
+  private pending = sampleCs;
+  /** Nach erfolgreichem Kompilieren (z. B. automatisch speichern). */
+  onCompiled: () => void = () => {};
 
   protected createRenderRoot() { return this; }
 
   protected firstUpdated() {
-    this.editor = monaco.editor.create(this.host, { value: sampleCs, language: 'csharp', automaticLayout: true, minimap: { enabled: false }, fontSize: 13 });
+    this.editor = monaco.editor.create(this.host, { value: this.pending, language: 'csharp', automaticLayout: true, minimap: { enabled: false }, fontSize: 13 });
     this.editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyB, () => void this.compile());
   }
 
   onShow() { this.editor?.layout(); }
   onHide() {}
 
-  get source() { return this.editor?.getValue() ?? sampleCs; }
-  set source(s: string) { this.editor?.setValue(s); }
+  get source() { return this.editor?.getValue() ?? this.pending; }
+  set source(s: string) { this.pending = s; this.editor?.setValue(s); }
 
   protected willUpdate() {
     setAppStatus(this, {
@@ -73,6 +76,7 @@ export class CodeApp extends LitElement implements WorkspaceApp {
       this.blocks = types.map(t => t.label ?? t.type);
       this.status = { text: `${types.length} Block/Blöcke in ${result.milliseconds.toFixed(0)} ms kompiliert`, kind: 'ok' };
       log('C#', `${this.status.text}: ${this.blocks.join(', ')}`);
+      this.onCompiled();
       return true;
     } catch (e) {
       this.status = { text: (e as Error).message, kind: 'error' };
