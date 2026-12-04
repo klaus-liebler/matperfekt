@@ -12,6 +12,11 @@ jobs:
         working-directory: web
     steps:
       - uses: actions/checkout@v4
+      - name: ui-shell (klaus-liebler/npm-packages) als Nachbarordner holen
+        working-directory: .
+        run: |
+          git clone --depth 1 https://github.com/klaus-liebler/npm-packages "$GITHUB_WORKSPACE/../npm-packages"
+          cd "$GITHUB_WORKSPACE/../npm-packages/@klaus-liebler/ui-shell" && npm ci --no-audit --no-fund
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -37,6 +42,10 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: web/package-lock.json
+      - name: ui-shell (klaus-liebler/npm-packages) als Nachbarordner holen
+        run: |
+          git clone --depth 1 https://github.com/klaus-liebler/npm-packages "$GITHUB_WORKSPACE/../npm-packages"
+          cd "$GITHUB_WORKSPACE/../npm-packages/@klaus-liebler/ui-shell" && npm ci --no-audit --no-fund
       - name: Web-App mit .NET-Laufzeit bauen
         working-directory: web
         run: |

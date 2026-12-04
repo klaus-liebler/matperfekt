@@ -17,14 +17,20 @@ export class Monitor {
   lost = 0;
   private raf = 0;
 
-  constructor(private btn: HTMLButtonElement, private canvas: HTMLCanvasElement, private panel: HTMLElement,
-    private log: (s: string) => void, private isVisible: () => boolean) {
-    btn.onclick = () => (this.dev ? this.disconnect() : this.connect());
+  /** Wird bei Verbindungsaufbau, -abbau und neuen Gerätedaten aufgerufen (Ribbon, Statusleiste). */
+  onChange: () => void = () => {};
+
+  constructor(private canvas: HTMLCanvasElement, private panel: HTMLElement,
+    private log: (s: string, level?: 'info' | 'warn' | 'error') => void, private isVisible: () => boolean) {
     this.renderParams([]);
   }
 
-  private async connect() {
-    if (!MtDevice.supported()) { this.log('WebUSB wird nicht unterstützt. Bitte Chrome oder Edge über https:// oder localhost verwenden.'); return; }
+  get connected() { return !!this.dev; }
+  get deviceName() { return this.info?.name; }
+  get rateHz() { return this.info ? this.info.baseRateHz / this.decimation : 0; }
+
+  async connect() {
+    if (!MtDevice.supported()) { this.log('WebUSB wird nicht unterstützt. Bitte Chrome oder Edge über https:// oder localhost verwenden.', 'error'); return; }
     try {
       const dev = await MtDevice.request();
       this.dev = dev;
@@ -33,27 +39,30 @@ export class Monitor {
       await dev.stop();   // falls vom letzten Mal noch gestreamt wird
       await dev.hello();
       await dev.list();
-      this.btn.textContent = '⏏ Trennen';
+      this.onChange();
     } catch (e) {
-      this.log('Hardware: ' + (e as Error).message);
+      // Abbruch der Geräteauswahl ist kein Fehler
+      if ((e as Error).name !== 'NotFoundError') this.log('Hardware: ' + (e as Error).message, 'error');
     }
   }
 
-  private async disconnect() { await this.dev?.close(); this.closed(); }
+  async disconnect() { await this.dev?.close(); this.closed(); }
 
   private closed() {
     if (!this.dev) return;
     this.dev = undefined;
     cancelAnimationFrame(this.raf);
-    this.btn.textContent = '🔌 Hardware verbinden';
+    this.info = undefined;
     this.renderParams([]);
     this.log('Hardware getrennt.');
+    this.onChange();
   }
 
   private onMessage(m: DeviceMessage) {
     switch (m.type) {
       case 'info':
         this.info = m.info;
+        this.onChange();
         this.log(`Verbunden mit „${m.info.name}“ (Protokoll v${m.info.version}, ${m.info.baseRateHz} Hz, ${m.info.nSignals} Signale, ${m.info.nParams} Parameter)`);
         break;
       case 'signals':
@@ -89,8 +98,8 @@ export class Monitor {
         if (inp && document.activeElement !== inp) inp.value = String(+m.value.toPrecision(6));
         break;
       }
-      case 'error': this.log(`Gerätefehler ${m.code}: ${m.message}`); break;
-      default: this.log(`Unbekannte Nachricht 0x${m.msgType.toString(16)}`);
+      case 'error': this.log(`Gerätefehler ${m.code}: ${m.message}`, 'error'); break;
+      default: this.log(`Unbekannte Nachricht 0x${m.msgType.toString(16)}`, 'warn');
     }
   }
 
@@ -106,8 +115,8 @@ export class Monitor {
   };
 
   private renderParams(params: ParamDesc[]) {
-    this.panel.innerHTML = '<h3>Hardware</h3>';
-    if (!params.length) { this.panel.insertAdjacentHTML('beforeend', '<p class="hint">Nicht verbunden. ESP32-S3 per USB anschließen und oben „Hardware verbinden“ klicken.</p>'); return; }
+    this.panel.innerHTML = '<h3>Parameter</h3>';
+    if (!params.length) { this.panel.insertAdjacentHTML('beforeend', '<p class="hint">Nicht verbunden. ESP32-S3 per USB anschließen und im Ribbon „Verbinden“ wählen.</p>'); return; }
     for (const p of params) {
       const l = document.createElement('label');
       l.className = 'tune';

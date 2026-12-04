@@ -21,7 +21,7 @@ export class DiagramEditor {
 
   constructor(private svg: SVGSVGElement, public model: Model) {
     window.addEventListener('keydown', e => {
-      if ((e.key === 'Delete' || e.key === 'Backspace') && this.selected && !(e.target instanceof HTMLInputElement)
+      if ((e.key === 'Delete' || e.key === 'Backspace') && this.selected && !this.svg.closest('[hidden]') && !(e.target instanceof HTMLInputElement)
         && !(e.target as HTMLElement).closest?.('#monaco')) this.deleteSelected();
     });
     svg.addEventListener('mousedown', e => { if (e.target === svg) { this.select(null); } });
@@ -46,7 +46,8 @@ export class DiagramEditor {
     this.select({ kind: 'block', id: b.id });
   }
 
-  private deleteSelected() {
+  deleteSelected() {
+    if (!this.selected) return;
     const s = this.selected!;
     if (s.kind === 'block') {
       this.model.blocks = this.model.blocks.filter(b => b.id !== s.id);

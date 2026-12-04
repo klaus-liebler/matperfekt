@@ -1,0 +1,16 @@
+code-app, monitor-app, log-app { height: 100%; min-height: 0; }
+code-app:not([hidden]) { display: flex !important; flex-direction: column; }
+.ca-editor { flex: 1; min-height: 0; }
+monitor-app:not([hidden]) { display: grid !important; }
+monitor-app { grid-template-columns: minmax(0, 1fr) 260px; }
+.mon-live { background: var(--ui-color-bg-surface); min-height: 0; }
+.mon-params { padding: 8px 12px; overflow: auto; background: var(--ui-color-bg-subtle); border-left: 1px solid var(--ui-color-border); }
+.mon-params h3 { margin: 4px 0 8px; font-size: var(--ui-font-size-md); }
+.mon-params input[type=range] { width: 100%; }
+log-app { overflow: auto; padding: 8px; }
+.log-table { width: 100%; border-collapse: collapse; background: var(--ui-color-bg-surface); font-size: 13px; }
+.log-table th, .log-table td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--ui-color-border-soft); vertical-align: top; }
+.log-table th { background: var(--ui-color-bg-muted); position: sticky; top: 0; }
+.log-table td:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--ui-color-text-muted); }
+.log-table tr.error td:last-child { color: var(--ui-color-error-text); }
+.log-table tr.warn td:last-child { color: var(--ui-color-warn-text); }

@@ -1,4 +1,5 @@
-const COLORS = ['#3a6df0', '#e8590c', '#2b8a3e', '#ae3ec9'];
+import { SERIES } from '@klaus-liebler/ui-shell/ui/colors.ts';
+const COLORS = SERIES;
 export function drawScope(canvas: HTMLCanvasElement, t: number[], series: number[][], names: string[]) {
   const dpr = devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
   canvas.width = w * dpr; canvas.height = h * dpr;

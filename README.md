@@ -15,7 +15,18 @@ Monaco als Editor und Monitor & Tune echter Hardware (ESP32-S3, STM32) über Web
 
 ## Entwicklung
 
+Die Oberfläche nutzt das Anwendungsfenster `@klaus-liebler/ui-shell` (Ribbon, Arbeitsbereiche, Statusleiste) wie
+Factory-in-a-Box und sensact. Es wird per `file:`-Link aus dem Nachbarordner eingebunden, also neben diesem Repo
+[npm-packages](https://github.com/klaus-liebler/npm-packages) klonen:
+
+```
+repos/
+  matperfekt/
+  npm-packages/      # git clone https://github.com/klaus-liebler/npm-packages
+```
+
 ```bash
+cd ../npm-packages/@klaus-liebler/ui-shell && npm install && cd -
 cd web
 npm install
 npm run dev

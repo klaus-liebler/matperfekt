@@ -15,11 +15,13 @@
     "@types/node": "^26.6.11",
     "@types/w3c-web-usb": "^1.0.14",
     "playwright": "^1.65.2",
-    "typescript": "^7.0.2",
+    "typescript": "^5.9.3",
     "vite": "^8.4.1",
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "@klaus-liebler/ui-shell": "file:../../npm-packages/@klaus-liebler/ui-shell",
+    "lit": "^3.3.3",
     "monaco-editor": "^0.58.0"
   }
 }
