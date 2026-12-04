@@ -1,5 +1,9 @@
 // Web Worker für C#-Skripte: eigene .NET-Laufzeit mit Roslyn, eigener Simulator.
 // Der Haupt-Thread bleibt bedienbar, und ein hängendes Skript lässt sich mit terminate() abbrechen.
+// dotnet.js hält einen Worker, der schon onmessage gesetzt hat, für einen pthread-Worker der Laufzeit und
+// wartet dann ewig auf deren Startnachricht. Als "Sidecar" startet es eine eigene, vollständige Laufzeit.
+(globalThis as { dotnetSidecar?: boolean }).dotnetSidecar = true;
+
 import { compileCSharp, CS_PREFIX, runCSharpScript, setDotnetBase, type ScriptResult } from '../csharp/dotnet';
 import { replaceBlocks } from '../engine/library';
 import type { Model } from '../engine/model';
