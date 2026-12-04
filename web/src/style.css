@@ -1,0 +1,19 @@
+*{box-sizing:border-box}body{margin:0;font:13px system-ui,sans-serif;color:#1d2330;background:#f4f5f7;height:100vh;display:flex;flex-direction:column}
+header{display:flex;gap:12px;align-items:center;padding:6px 12px;background:#1d2330;color:#fff}header .sub{opacity:.6;font-size:11px}
+header input{width:70px}header button{cursor:pointer}.grow{flex:1}#status{opacity:.8}
+main{flex:1;display:flex;min-height:0}
+#palette{width:150px;padding:8px;overflow:auto;border-right:1px solid #d6d9e0;background:#fff}
+#palette h4{margin:10px 0 4px;font-size:11px;text-transform:uppercase;color:#667}
+#palette div.item{padding:5px 8px;margin:3px 0;border:1px solid #c7ccd6;border-radius:4px;cursor:grab;background:#fafbfc}
+#palette div.item:hover{background:#e8eefc}
+#center{flex:1;display:flex;flex-direction:column;min-width:0}
+#diagram{flex:1;background:#fff linear-gradient(#eef0f3 1px,transparent 1px) 0 0/20px 20px,linear-gradient(90deg,#eef0f3 1px,transparent 1px) 0 0/20px 20px;min-height:200px}
+#bottom{height:42%;display:flex;flex-direction:column;border-top:1px solid #d6d9e0;background:#fff}
+#bottom nav button{border:0;background:none;padding:6px 12px;cursor:pointer}#bottom nav button.on{border-bottom:2px solid #3a6df0;font-weight:600}
+.tab{display:none;flex:1;min-height:0}.tab.on{display:block}#scope,#monaco{width:100%;height:100%}
+#console{margin:0;padding:8px;height:100%;overflow:auto;font:12px ui-monospace,monospace;background:#11151c;color:#cfe}
+#props{width:220px;padding:8px;border-left:1px solid #d6d9e0;background:#fff}#props h3{margin:0 0 8px}
+#props label{display:block;margin:6px 0}#props input{width:100%}.hint{color:#889}
+.blk rect{fill:#fff;stroke:#3b4252;stroke-width:1.5;rx:4}.blk.sel rect{stroke:#3a6df0;stroke-width:2.5}.blk text{font-size:12px;pointer-events:none}
+.blk .lbl{font-size:10px;fill:#667}.port{fill:#3b4252;cursor:crosshair}.port:hover{fill:#3a6df0}
+.line{fill:none;stroke:#3b4252;stroke-width:1.5}.line.sel{stroke:#3a6df0;stroke-width:2.5}.tmp{fill:none;stroke:#3a6df0;stroke-dasharray:4}
