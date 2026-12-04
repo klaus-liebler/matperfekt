@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Stellt MatPerfekt öffentlich unter https://liebler.iui.hs-osnabrueck.de/matperfekt/ bereit (Muster: fraktionperfekt/deploy/grevensgral).
 .DESCRIPTION
@@ -52,8 +52,10 @@ if ($Lokal) {
     Copy-Item -Recurse (Join-Path $wurzel "web\dist") $bau
 } else {
     if (-not $Lauf) {
+        gh auth status *> $null
+        if ($LASTEXITCODE) { throw "GitHub-CLI nicht angemeldet: einmal 'gh auth login' ausführen (oder mit -Lokal selbst bauen)" }
         $Lauf = gh run list -R $repo --workflow CI --branch main --status success --limit 1 --json databaseId --jq ".[0].databaseId"
-        if ($LASTEXITCODE -or -not $Lauf) { throw "Kein grüner CI-Lauf auf main gefunden (gh angemeldet?)" }
+        if ($LASTEXITCODE -or -not $Lauf) { throw "Kein grüner CI-Lauf auf main gefunden" }
     }
     Write-Host "CI-Lauf ${Lauf}: https://github.com/$repo/actions/runs/$Lauf"
     gh run download $Lauf -R $repo -n matperfekt-web -D $bau
