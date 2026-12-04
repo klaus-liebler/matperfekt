@@ -17,7 +17,7 @@ interface Interop {
   RunScript(source: string): string;
 }
 
-export interface ScriptResult { success: boolean; diagnostics: Diagnostic[]; error: string | null; errorLine: number; compileMs: number; runMs: number }
+export interface ScriptResult { success: boolean; diagnostics: Diagnostic[]; error: string | null; errorLine: number; compileMs: number; runMs: number; detail?: string | null }
 /** Rückrufe aus C#-Skripten: op = print, plot, figure, simulate, current, show, blocks. Antwort ist JSON. */
 export type ScriptHost = (op: string, json: string) => string;
 let scriptHost: ScriptHost = () => { throw new Error('Kein Skript-Host'); };

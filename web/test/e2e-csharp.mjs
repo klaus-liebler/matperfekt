@@ -79,6 +79,7 @@ try {
   const figs = await page.$$eval('.sa-fig', e => e.length);
   console.log(`  Skript (${scriptMs} ms):`, out.replace(/\s+/g, ' ').trim().slice(0, 400));
   check(scriptOk, 'Beispielskript läuft fehlerfrei');
+  if (!scriptOk) console.log(await page.evaluate(() => window.mp.log().filter(e => e.source === 'Skript').map(e => e.text).join('\n')));
   check(/Kp = 2: Überschwingen -?[0-9.]+ %, y\(15 s\) = [0-9.]+/.test(out), 'Parameterstudie gibt für jedes Kp eine Zeile aus');
   check(figs === 2, `Zwei Diagramme gezeichnet (${figs})`);
   const shown = await page.evaluate(() => window.mp.model.blocks.map(b => b.type).join(','));

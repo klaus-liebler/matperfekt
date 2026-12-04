@@ -107,11 +107,12 @@ export class ScriptApp extends LitElement implements WorkspaceApp {
         ? { text: `Fertig: übersetzt in ${r.compileMs.toFixed(0)} ms, ausgeführt in ${r.runMs.toFixed(0)} ms`, kind: 'ok' }
         : { text: compileErrors ? `${compileErrors} Fehler beim Übersetzen` : 'Laufzeitfehler im Skript', kind: 'error' };
       log('Skript', this.status.text, r.success ? 'info' : 'error');
+      if (r.detail) log('Skript', r.detail, 'error');
       return r.success;
     } catch (e) {
       lines.push({ text: (e as Error).message, kind: 'error' });
       this.status = { text: (e as Error).message, kind: 'error' };
-      log('Skript', (e as Error).message, 'error');
+      log('Skript', (e as Error).stack ?? (e as Error).message, 'error');
       return false;
     } finally {
       this.out = [{ text: `── Lauf ${new Date().toLocaleTimeString()} ──`, kind: 'info' }, ...lines];
