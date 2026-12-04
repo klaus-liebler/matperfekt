@@ -7,6 +7,7 @@
 #include "esp_log.h"
 #include "esp_mac.h"
 #include "tinyusb.h"
+#include "tinyusb_default_config.h"
 #include "tusb.h"
 #include "usb_descriptors.h"
 #include "mt_protocol.h"
@@ -64,7 +65,7 @@ static void control_task(void *arg) {
     uint8_t buf[64];
     for (;;) {
         bool mounted = tud_mounted();
-        if (mounted != was_mounted) { mt_init(&mt_cfg); was_mounted = mounted; ESP_LOGI(TAG, mounted ? "USB verbunden" : "USB getrennt"); }
+        if (mounted != was_mounted) { mt_init(&mt_cfg); was_mounted = mounted; ESP_LOGI(TAG, "%s", mounted ? "USB verbunden" : "USB getrennt"); }
         while (tud_vendor_available()) {
             uint32_t n = tud_vendor_read(buf, sizeof buf);
             mt_rx(buf, n);
