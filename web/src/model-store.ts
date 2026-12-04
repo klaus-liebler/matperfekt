@@ -30,4 +30,6 @@ export const csharp = {
   get: (): string => '',
   set: (_s: string): void => {},
   compile: async (): Promise<boolean> => false,
+  /** Der Code wurde mit dem Modell gespeichert. */
+  saved: (): void => {},
 };

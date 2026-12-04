@@ -17,6 +17,10 @@ import type { ScriptApp } from './workspaces/script-app';
 import { deviceConnection } from './workspaces/monitor-app';
 import { logEntries, subscribeLog } from './log';
 import { csharp, model } from './model-store';
+import { registerEditor, save, guarded } from './project/editors';
+import type { FileKind } from './project/files';
+import { project } from './project/project';
+import './project/project-explorer';
 import logoSvg from './assets/logo.svg?raw';
 
 const shell = document.querySelector('app-shell') as AppShell;
@@ -51,12 +55,31 @@ shell.Start({
 
 // Der Modell-Arbeitsbereich speichert den C#-Code mit (Datei und Browser-Speicher)
 csharp.get = () => codeApp.source;
-csharp.set = s => (codeApp.source = s);
+csharp.set = s => codeApp.setFromModel(s);
+csharp.saved = () => { if (!codeApp.file) codeApp.markSaved(codeApp.source); };
 csharp.compile = () => codeApp.compile();
 codeApp.onCompiled = () => modelApp.autosave();
 scriptApp.showModel = m => modelApp.replaceModel(m);
 window.addEventListener('beforeunload', () => modelApp.autosave());
 void modelApp.updateComplete.then(() => codeApp.updateComplete).then(() => modelApp.restoreAutosave());
+
+// Projekt-Explorer links neben dem aktiven Arbeitsbereich
+registerEditor('model', modelApp);
+registerEditor('script', scriptApp);
+registerEditor('blocks', codeApp);
+void shell.updateComplete.then(() => shell.querySelector('.app-shell-content')!.append(document.createElement('project-explorer')));
+void guarded('Projekt öffnen', () => project.start());
+
+// Strg+S speichert das sichtbare Dokument, auch aus Monaco und aus Eingabefeldern heraus
+window.addEventListener('keydown', e => {
+  if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 's') return;
+  e.preventDefault();
+  if (document.querySelector('dialog[open]')) return;
+  const kind = ([['model', modelApp], ['script', scriptApp], ['blocks', codeApp]] as [FileKind, HTMLElement][]).find(([, el]) => !el.hidden)?.[0];
+  if (!kind) return;
+  if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur(); // Eingabe übernehmen
+  void guarded('Speichern', () => save(kind));
+}, true);
 
 // Für automatisierte Browser-Tests (test/e2e-csharp.mjs)
 (window as any).mp = {
@@ -69,6 +92,9 @@ void modelApp.updateComplete.then(() => codeApp.updateComplete).then(() => model
   stopScript: () => scriptApp.stop(),
   samples: async () => ({ control: (await import('./script/sample-control')).sampleControl }),
   setSource: (s: string) => (codeApp.source = s),
+  editScript: (s: string) => { scriptApp.source = s; },
+  source: () => scriptApp.source,
+  project,
   log: () => [...logEntries()],
   undo: () => modelApp.undo(),
   redo: () => modelApp.redo(),

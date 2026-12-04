@@ -15,18 +15,22 @@ import { History, baseName, loadLocal, openFile, parse, saveFile, saveLocal, ser
 import type { Model } from '../engine/model';
 import { formatVector, parseVector, type ParamDef, type ParamValue } from '../engine/block';
 import { log } from '../log';
+import { detach, guarded, mayReplace, save, type FileEditor } from '../project/editors';
+import { project } from '../project/project';
 import './model-app.css';
 
 export interface ScopeData { t: number[]; s: number[][]; n: string[] }
 
 @customElement('model-app')
-export class ModelApp extends LitElement implements WorkspaceApp {
+export class ModelApp extends LitElement implements WorkspaceApp, FileEditor {
   @state() private selected: BlockInstance | null = null;
   @state() private selectedLine = false;
   @state() private result: { text: string; kind: 'ok' | 'error' | 'idle' } = { text: 'Bereit', kind: 'idle' };
   @state() private libVersion = 0;
   @state() private name = 'Unbenannt';
-  @state() private dirty = false;
+  @state() dirty = false;
+  file?: string;
+  synced?: string;
   @state() private rev = 0;
   private history = new History(this.snapshot());
   @query('#diagram') private svg!: SVGSVGElement;
@@ -36,6 +40,17 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   private ro?: ResizeObserver;
 
   protected createRenderRoot() { return this; }
+
+  // ---- Projektdatei (project/editors.ts)
+  get suggestedName() { return this.name; }
+  fileText(name: string) { return serialize({ name, model, csharp: csharp.get() }); }
+  loadText(text: string, name: string) { return this.applyDocument({ ...parse(text), name }); }
+  markSaved(text: string | undefined, name?: string) {
+    if (name) this.name = name;
+    this.dirty = text === undefined || text !== this.fileText(this.name);
+    if (text !== undefined) csharp.saved();
+    this.autosave();
+  }
 
   protected firstUpdated() {
     this.editor = new DiagramEditor(this.svg, model);
@@ -59,6 +74,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     this.rev++;
     this.autosave();
     this.run();
+    project.changed();
   }
 
   autosave() { saveLocal({ name: this.name, model, csharp: csharp.get() }); }
@@ -71,7 +87,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     this.dirty = true;
     this.rev++;
     this.autosave();
-    this.run();
+    this.run(); project.changed();
   }
 
   /** Modell aus einem C#-Skript übernehmen; Rückgängig bringt das vorherige zurück. */
@@ -107,11 +123,12 @@ export class ModelApp extends LitElement implements WorkspaceApp {
 
   async open() {
     const f = await openFile();
-    if (!f) return;
+    if (!f || !(await this.mayReplaceAll())) return;
     try {
       const doc = parse(f.text);
       if (!doc.name || doc.name === 'Modell') doc.name = baseName(f.name);
-      await this.applyDocument(doc);
+      await this.applyDocument(doc, { dirty: true });
+      detach(this, false);
       log('Modell', `${f.name} geöffnet`);
     } catch (e) {
       const msg = e instanceof ModelFileError ? e.message : `Datei nicht lesbar: ${(e as Error).message}`;
@@ -120,14 +137,14 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     }
   }
 
-  async save() {
+  private async mayReplaceAll() { return (await mayReplace('model')) && (await mayReplace('blocks')); }
+
+  /** Kopie außerhalb des Projekts speichern. */
+  async exportFile() {
     try {
       const saved = await saveFile(this.name, serialize({ name: this.name, model, csharp: csharp.get() }));
       if (!saved) return;
-      this.name = baseName(saved);
-      this.dirty = false;
-      this.autosave();
-      log('Modell', `Gespeichert als ${saved}`);
+      log('Modell', `Kopie gespeichert als ${saved}`);
     } catch (e) {
       log('Modell', `Speichern fehlgeschlagen: ${(e as Error).message}`, 'error');
     }
@@ -140,21 +157,21 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     const k = e.key.toLowerCase();
     if (k === 'z' && !e.shiftKey) { e.preventDefault(); this.undo(); }
     else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); this.redo(); }
-    else if (k === 's') { e.preventDefault(); void this.save(); }
     else if (k === 'o') { e.preventDefault(); void this.open(); }
   }
   onHide() {}
 
   protected willUpdate() {
     setAppStatus(this, { text: this.result.text, kind: this.result.kind,
-      extra: html`<span class="sb-chip" title="Modellname${this.dirty ? ', ungespeicherte Änderungen (im Browser gesichert)' : ''}">${this.name}${this.dirty ? ' •' : ''}</span>` });
+      extra: html`<span class="sb-chip" title="Modellname${this.dirty ? ', ungespeicherte Änderungen (im Browser gesichert)' : ''}">${this.name}${this.dirty ? ' *' : ''}</span>` });
     const sel = this.selected || this.selectedLine;
     setAppRibbon(this, [
       { id: 'sim', label: 'Start', groups: [
         { label: 'Datei', commands: [
-          { id: 'new', label: 'Neu', icon: 'add', title: 'Leeres Modell', run: () => this.newModel() },
-          { id: 'open', label: 'Öffnen', icon: 'open', title: `Modelldatei öffnen (Strg+O)`, run: () => void this.open() },
-          { id: 'save', label: 'Speichern', icon: 'save', title: 'Als Datei speichern, mit C#-Code (Strg+S)', run: () => void this.save() },
+          { id: 'new', label: 'Neu', icon: 'add', title: 'Leeres Modell', run: () => void guarded('Neues Modell', () => this.newModel()) },
+          { id: 'open', label: 'Öffnen', icon: 'open', title: `Modelldatei von außerhalb des Projekts öffnen (Strg+O)`, run: () => void this.open() },
+          { id: 'save', label: 'Speichern', icon: 'save', title: 'Im Projekt speichern, mit C#-Code (Strg+S)', run: () => void guarded('Speichern', () => save('model')) },
+          { id: 'export', label: 'Exportieren', icon: 'export', title: 'Kopie als Datei außerhalb des Projekts speichern', run: () => void this.exportFile() },
         ] },
         { label: 'Simulation', commands: [
           { id: 'run', label: 'Simulieren', icon: 'run', title: 'Modell mit festem Schritt (RK4) simulieren', run: () => this.run() },
@@ -165,7 +182,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
           { id: 'delete', label: 'Löschen', icon: 'clear', disabled: !sel, title: 'Markierten Block oder markierte Linie löschen (Entf)', run: () => this.editor.deleteSelected() },
         ] },
         { label: 'Modell', commands: [
-          { id: 'example', label: 'Beispiel', icon: 'example', title: 'Beispiel-Regelkreis laden (PI-Regler, PT1-Strecke)', run: () => this.loadExample() },
+          { id: 'example', label: 'Beispiel', icon: 'example', title: 'Beispiel-Regelkreis laden (PI-Regler, PT1-Strecke)', run: () => void guarded('Beispiel', () => this.loadExample()) },
         ] },
       ] },
     ]);
@@ -189,9 +206,15 @@ export class ModelApp extends LitElement implements WorkspaceApp {
 
   private draw() { if (this.canvas) drawScope(this.canvas, this.scope.t, this.scope.s, this.scope.n); }
 
-  private loadExample() { void this.applyDocument({ format: 'matperfekt-model', version: 1, name: 'Regelkreis', model: exampleModel(), csharp: '' }, { dirty: true }); }
-  private newModel() {
-    void this.applyDocument({ format: 'matperfekt-model', version: 1, name: 'Unbenannt', model: { ...exampleModel(), blocks: [], lines: [] }, csharp: '' }, { dirty: true });
+  private async loadExample() {
+    if (!(await this.mayReplaceAll())) return;
+    await this.applyDocument({ format: 'matperfekt-model', version: 1, name: 'Regelkreis', model: exampleModel(), csharp: '' });
+    detach(this, false);
+  }
+  private async newModel() {
+    if (!(await this.mayReplaceAll())) return;
+    await this.applyDocument({ format: 'matperfekt-model', version: 1, name: 'Unbenannt', model: { ...exampleModel(), blocks: [], lines: [] }, csharp: '' });
+    detach(this, false);
     this.scope = { t: [], s: [], n: [] }; this.draw();
   }
 

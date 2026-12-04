@@ -126,6 +126,57 @@ try {
   const second = Date.now() - t0;
   check((await page.textContent('.sa-out')).includes('0.66667'), `Weiterer Lauf mit Control-Funktionen (${second} ms)`);
 
+  // Projekt-Explorer: Datei anlegen, ändern, mit Strg+S speichern, lokalen Ordner öffnen
+  const dialog = async (value, button) => {
+    await page.waitForSelector('dialog[open]');
+    if (value !== undefined) await page.fill('dialog[open] input', value);
+    await page.click(`dialog[open] button:text-is("${button}")`);
+  };
+  const tree = () => page.$$eval('.pe-file', e => e.map(x => x.dataset.file));
+  await page.evaluate(() => { location.hash = '#/script'; window.mp.editScript('Print(1);'); });
+  await page.waitForSelector('project-explorer .pe-tree');
+  await page.keyboard.press('Control+s');
+  await dialog('Ordner/Test', 'Speichern');
+  await page.waitForSelector('.pe-file[data-file="Ordner/Test.cs"]');
+  await page.evaluate(() => window.mp.editScript('Print(2);'));
+  await page.waitForFunction(() => document.querySelector('.pe-file')?.textContent.includes('*'));
+  await page.keyboard.press('Control+s');
+  await page.waitForFunction(() => !document.querySelector('.pe-file').textContent.includes('*'));
+  check(await page.evaluate(() => window.mp.project.read('Ordner/Test.cs')) === 'Print(2);', 'Strg+S speichert das Skript in die Projektdatei');
+
+  await page.evaluate(() => { location.hash = '#/'; });
+  await page.waitForSelector('model-app:not([hidden])');
+  await page.click('.rb-cmd:has-text("Speichern")');
+  await dialog('Regler', 'Speichern');
+  await page.waitForSelector('.pe-file[data-file="Regler.mpm.json"]');
+  const blocksBefore = await page.evaluate(() => window.mp.model.blocks.length);
+  await page.focus('.pe-file[data-file="Regler.mpm.json"]');
+  await page.keyboard.press('F2');
+  await dialog('Regler2.mpm.json', 'Umbenennen');
+  await page.waitForSelector('.pe-file[data-file="Regler2.mpm.json"]');
+  check((await tree()).join() === 'Ordner/Test.cs,Regler2.mpm.json', `Explorer zeigt die Projektdateien (${await tree()})`);
+  await page.dblclick('.pe-file[data-file="Ordner/Test.cs"] .pe-name');
+  await page.waitForSelector('script-app:not([hidden])');
+  check(true, 'Doppelklick öffnet die Datei in ihrem Arbeitsbereich');
+
+  await page.evaluate(() => {
+    window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('Lokal', { create: true });
+  });
+  await page.click('project-explorer button[title="Lokalen Ordner öffnen"]');
+  await page.waitForFunction(() => document.querySelector('.pe-root')?.textContent === 'Lokal');
+  check((await tree()).length === 0 && await page.evaluate(() => window.mp.source()) === 'Print(2);', 'Ordnerwechsel: offener Inhalt bleibt erhalten');
+  await page.keyboard.press('Control+s');
+  await dialog('Lokal', 'Speichern');
+  await page.waitForSelector('.pe-file[data-file="Lokal.cs"]');
+  await page.reload();
+  await page.waitForSelector('.pe-file[data-file="Lokal.cs"]');
+  check(true, 'Lokaler Ordner ist nach dem Neuladen wieder offen');
+  await page.focus('.pe-file[data-file="Lokal.cs"]');
+  await page.keyboard.press('Delete');
+  await dialog(undefined, 'Löschen');
+  await page.waitForFunction(() => !document.querySelector('.pe-file'));
+  check(await page.evaluate(() => window.mp.model.blocks.length) === blocksBefore, 'Entf löscht nur die Datei, keinen Block');
+
   check(errors.length === 0, `Keine Fehler in der Browser-Konsole${errors.length ? ': ' + errors.join(' | ') : ''}`);
 } catch (e) {
   check(false, 'Ausnahme: ' + e.message);

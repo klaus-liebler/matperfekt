@@ -75,6 +75,11 @@ Funktionsübersicht mit MATLAB-Entsprechungen (Matrizen, Control System Toolbox)
 
 Skripte laufen in einem Web Worker mit eigener .NET-Laufzeit (`web/src/script/worker.ts`): die Seite bleibt bedienbar, „Stopp“ (Umschalt+F5) bricht ein hängendes Skript ab.
 
+### Projektdateien
+
+Der Projekt-Explorer links zeigt Modelle (`.mpm.json`), Skripte (`.cs`) und C#-Blöcke (`.blocks.cs`). Die Dateien liegen im
+Browser-Speicher oder, in Chrome und Edge, in einem lokalen Ordner. Strg+S speichert das offene Dokument ins Projekt.
+
 ## Lizenz
 
 MIT, siehe [LICENSE](LICENSE).

@@ -11,11 +11,13 @@ import { compileCSharp, CS_PREFIX } from '../csharp/dotnet';
 import { replaceBlocks } from '../engine/library';
 import { sampleCs } from '../sample.cs';
 import { log } from '../log';
+import { detach, guarded, mayReplace, save, type FileEditor } from '../project/editors';
+import { project } from '../project/project';
 
 (self as any).MonacoEnvironment = { getWorker: () => new EditorWorker() };
 
 @customElement('code-app')
-export class CodeApp extends LitElement implements WorkspaceApp {
+export class CodeApp extends LitElement implements WorkspaceApp, FileEditor {
   @state() private busy = false;
   @state() private status: { text: string; kind: StatusKind } = { text: 'Nicht kompiliert. Der erste Lauf lädt die .NET-Laufzeit.', kind: 'idle' };
   @state() private blocks: string[] = [];
@@ -27,8 +29,19 @@ export class CodeApp extends LitElement implements WorkspaceApp {
 
   protected createRenderRoot() { return this; }
 
+  // ---- Projektdatei (project/editors.ts)
+  file?: string;
+  synced?: string;
+  private saved: string | undefined = sampleCs;
+  get dirty() { return this.source !== this.saved; }
+  get suggestedName() { return 'Blöcke'; }
+  fileText() { return this.source; }
+  loadText(text: string) { this.source = text; }
+  markSaved(text: string | undefined) { this.saved = text; this.requestUpdate(); }
+
   protected firstUpdated() {
     this.editor = monaco.editor.create(this.host, { value: this.pending, language: 'csharp', automaticLayout: true, minimap: { enabled: false }, fontSize: 13 });
+    this.editor.onDidChangeModelContent(() => { this.requestUpdate(); project.changed(); });
     this.editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyB, () => void this.compile());
   }
 
@@ -48,11 +61,22 @@ export class CodeApp extends LitElement implements WorkspaceApp {
         { label: 'Übersetzen', commands: [
           { id: 'compile', label: 'Kompilieren', icon: 'build', disabled: this.busy, title: 'Mit Roslyn im Browser übersetzen (Strg+B). Blöcke erscheinen in der Bibliothek des Modells.', run: () => void this.compile() },
         ] },
+        { label: 'Datei', commands: [
+          { id: 'save', label: 'Speichern', icon: 'save', title: 'Im Projekt speichern (Strg+S)', run: () => void guarded('Speichern', () => save('blocks')) },
+        ] },
         { label: 'Vorlage', commands: [
-          { id: 'example', label: 'Beispiel', icon: 'example', title: 'Beispielblöcke (Sättigung, PT2) laden', run: () => this.editor?.setValue(sampleCs) },
+          { id: 'example', label: 'Beispiel', icon: 'example', title: 'Beispielblöcke (Sättigung, PT2) laden', run: () => void guarded('Beispiel', () => this.loadExample()) },
         ] },
       ] },
     ]);
+  }
+
+  /** Code, der mit einem Modell geladen wurde: gehört zum Modell, nicht zu einer Blockdatei. */
+  setFromModel(s: string) { detach(this, false); this.source = s; this.markSaved(this.source); }
+
+  private async loadExample() {
+    if (!(await mayReplace('blocks'))) return;
+    this.setFromModel(sampleCs);
   }
 
   async compile(): Promise<boolean> {

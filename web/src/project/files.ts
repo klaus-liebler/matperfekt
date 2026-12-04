@@ -1,0 +1,89 @@
+// Projektdateien in einem Ordner. Lokaler Ordner (File System Access API) und Browser-Speicher (OPFS) haben
+// dieselbe Schnittstelle FileSystemDirectoryHandle, deshalb gibt es hier nur eine Umsetzung. Pfade mit "/".
+import { FILE_EXT } from '../model-io';
+
+export type FileKind = 'model' | 'script' | 'blocks';
+export const EXT: Record<FileKind, string> = { model: FILE_EXT, script: '.cs', blocks: '.blocks.cs' };
+
+/** Art einer Projektdatei nach ihrer Endung; undefined: gehört nicht zum Projekt. */
+export function kindOf(path: string): FileKind | undefined {
+  const p = path.toLowerCase();
+  return p.endsWith(EXT.model) ? 'model' : p.endsWith(EXT.blocks) ? 'blocks' : p.endsWith(EXT.script) ? 'script' : undefined;
+}
+
+export const fileName = (path: string) => path.slice(path.lastIndexOf('/') + 1);
+export const stem = (path: string) => { const k = kindOf(path), n = fileName(path); return k ? n.slice(0, -EXT[k].length) : n; };
+
+/** Ergänzt die Endung, falls sie fehlt. */
+export const withExt = (path: string, kind: FileKind) => (kindOf(path) === kind ? path : path + EXT[kind]);
+
+/** Grund, warum ein Dateiname (mit Unterordnern) nicht geht, oder null. */
+export function nameProblem(path: string): string | null {
+  for (const part of path.split('/')) {
+    if (!part.trim()) return 'Name fehlt';
+    if (/[\\:*?"<>|\u0000-\u001f]/.test(part)) return 'Nicht erlaubt: \\ : * ? " < > |';
+    if (part.startsWith('.') || /[. ]$/.test(part)) return 'Namen dürfen nicht mit Punkt beginnen und nicht mit Punkt oder Leerzeichen enden';
+  }
+  return null;
+}
+
+const SKIP = new Set(['node_modules', 'bin', 'obj']);
+const MAX_ENTRIES = 5000;
+
+/** Alle Projektdateien, sortiert. Bricht bei sehr großen Ordnern ab (truncated). */
+export async function listFiles(root: FileSystemDirectoryHandle): Promise<{ files: string[]; truncated: boolean }> {
+  const files: string[] = [];
+  let seen = 0;
+  const walk = async (dir: FileSystemDirectoryHandle, prefix: string) => {
+    for await (const [name, h] of dir.entries()) {
+      if (++seen > MAX_ENTRIES) return;
+      if (h.kind === 'file') { if (kindOf(name)) files.push(prefix + name); }
+      else if (!name.startsWith('.') && !SKIP.has(name)) await walk(h as FileSystemDirectoryHandle, prefix + name + '/');
+    }
+  };
+  await walk(root, '');
+  return { files: files.sort((a, b) => a.localeCompare(b, 'de', { numeric: true })), truncated: seen > MAX_ENTRIES };
+}
+
+async function locate(root: FileSystemDirectoryHandle, path: string, create = false) {
+  const parts = path.split('/'), name = parts.pop()!;
+  let dir = root;
+  for (const p of parts) dir = await dir.getDirectoryHandle(p, { create });
+  return { dir, name };
+}
+
+export async function readText(root: FileSystemDirectoryHandle, path: string): Promise<string> {
+  const { dir, name } = await locate(root, path);
+  return (await (await dir.getFileHandle(name)).getFile()).text();
+}
+
+export async function writeText(root: FileSystemDirectoryHandle, path: string, text: string): Promise<void> {
+  const { dir, name } = await locate(root, path, true);
+  const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
+  await w.write(text);
+  await w.close();
+}
+
+export async function fileExists(root: FileSystemDirectoryHandle, path: string): Promise<boolean> {
+  try {
+    const { dir, name } = await locate(root, path);
+    await dir.getFileHandle(name);
+    return true;
+  } catch (e) {
+    if ((e as Error).name === 'NotFoundError') return false;
+    throw e;
+  }
+}
+
+export async function removeFile(root: FileSystemDirectoryHandle, path: string): Promise<void> {
+  const { dir, name } = await locate(root, path);
+  await dir.removeEntry(name);
+}
+
+/** Umbenennen oder verschieben. Überschreibt nie: unter Windows wäre "A.cs" → "a.cs" sonst dieselbe Datei und danach weg. */
+export async function renameFile(root: FileSystemDirectoryHandle, from: string, to: string): Promise<void> {
+  if (from === to) return;
+  if (await fileExists(root, to)) throw new Error(`„${to}“ gibt es schon`);
+  await writeText(root, to, await readText(root, from));
+  await removeFile(root, from);
+}

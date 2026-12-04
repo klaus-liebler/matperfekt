@@ -15,12 +15,14 @@ import { drawPlot } from '../ui/scope';
 import { model, csharp } from '../model-store';
 import type { Model } from '../engine/model';
 import { log } from '../log';
+import { detach, guarded, mayReplace, save, type FileEditor } from '../project/editors';
+import { project } from '../project/project';
 
 const STORE = 'matperfekt.script';
 type Line = { text: string; kind: 'out' | 'error' | 'info' };
 
 @customElement('script-app')
-export class ScriptApp extends LitElement implements WorkspaceApp {
+export class ScriptApp extends LitElement implements WorkspaceApp, FileEditor {
   @state() private busy = false;
   @state() private status: { text: string; kind: StatusKind } = { text: 'F5 führt das Skript aus. Der erste Lauf lädt die .NET-Laufzeit.', kind: 'idle' };
   @state() private out: Line[] = [];
@@ -35,6 +37,23 @@ export class ScriptApp extends LitElement implements WorkspaceApp {
 
   protected createRenderRoot() { return this; }
 
+  // ---- Projektdatei (project/editors.ts)
+  file?: string;
+  synced?: string;
+  private saved: string | undefined = sampleScript;
+  get dirty() { return this.source !== this.saved; }
+  get suggestedName() { return 'Skript'; }
+  fileText() { return this.source; }
+  loadText(text: string) { this.source = text; }
+  markSaved(text: string | undefined) { this.saved = text; this.requestUpdate(); }
+
+  private async loadExample(text: string) {
+    if (!(await mayReplace('script'))) return;
+    this.source = text;
+    detach(this, false);
+    this.markSaved(this.source);
+  }
+
   protected firstUpdated() {
     this.editor = monaco.editor.create(this.host, {
       value: localStorage.getItem(STORE) ?? sampleScript,
@@ -43,7 +62,7 @@ export class ScriptApp extends LitElement implements WorkspaceApp {
     const run = () => void this.run();
     this.editor.addCommand(monaco.KeyCode.F5, run);
     this.editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, run);
-    this.editor.onDidChangeModelContent(() => localStorage.setItem(STORE, this.source));
+    this.editor.onDidChangeModelContent(() => { localStorage.setItem(STORE, this.source); this.requestUpdate(); project.changed(); });
     this.ro = new ResizeObserver(() => this.drawFigures());
     this.ro.observe(this);
     this.editor.addCommand(monaco.KeyMod.Shift | monaco.KeyCode.F5, () => this.stop());
@@ -65,12 +84,15 @@ export class ScriptApp extends LitElement implements WorkspaceApp {
           { id: 'run', label: 'Ausführen', icon: 'run', disabled: this.busy, title: 'Skript übersetzen und ausführen (F5, Strg+Enter)', run: () => void this.run() },
           { id: 'stop', label: 'Stopp', icon: 'stop', disabled: !this.busy, title: 'Laufendes Skript abbrechen (Umschalt+F5)', run: () => this.stop() },
         ] },
+        { label: 'Datei', commands: [
+          { id: 'save', label: 'Speichern', icon: 'save', title: 'Im Projekt speichern (Strg+S)', run: () => void guarded('Speichern', () => save('script')) },
+        ] },
         { label: 'Ausgabe', commands: [
           { id: 'clear', label: 'Leeren', icon: 'clear', title: 'Ausgabe und Diagramme leeren', run: () => { this.out = []; this.figures = []; } },
         ] },
         { label: 'Beispiele', commands: [
-          { id: 'example', label: 'Simulation', icon: 'example', title: 'Beispiel: Modelle per Skript bauen und simulieren (Parameterstudie, Bode-Diagramm)', run: () => this.editor?.setValue(sampleScript) },
-          { id: 'example-control', label: 'Regelung', icon: 'example', title: 'Beispiel: Regelungstechnik wie mit der Control System Toolbox (Margin, Step, Rlocus, C2d, Acker)', run: () => this.editor?.setValue(sampleControl) },
+          { id: 'example', label: 'Simulation', icon: 'example', title: 'Beispiel: Modelle per Skript bauen und simulieren (Parameterstudie, Bode-Diagramm)', run: () => void guarded('Beispiel', () => this.loadExample(sampleScript)) },
+          { id: 'example-control', label: 'Regelung', icon: 'example', title: 'Beispiel: Regelungstechnik wie mit der Control System Toolbox (Margin, Step, Rlocus, C2d, Acker)', run: () => void guarded('Beispiel', () => this.loadExample(sampleControl)) },
         ] },
       ] },
     ]);
