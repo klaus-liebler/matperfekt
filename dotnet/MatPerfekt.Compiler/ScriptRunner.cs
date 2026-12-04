@@ -16,26 +16,56 @@ public sealed record ScriptResult(bool Success, Diagnostic[] Diagnostics, string
 public sealed class ScriptRunner
 {
     public const string ScriptFile = "Skript.cs";
-    private static readonly string ApiSource = BlockCompiler.ReadResource("MatPerfekt.ScriptApi.cs");
+    private static readonly (string File, string Source)[] ApiSources =
+        new[] { "ScriptApi.cs", "Matrix.cs", "Control.cs" }.Select(f => (f, BlockCompiler.ReadResource("MatPerfekt." + f))).ToArray();
+    private const string ApiAssemblyName = "MatPerfekt.ScriptApi";
     private const string GlobalUsings = """
         global using System;
         global using System.Collections.Generic;
         global using System.Linq;
+        global using System.Numerics;
         global using MatPerfekt.Scripting;
         global using static System.Math;
         global using static MatPerfekt.Scripting.Script;
         """;
     private static readonly CSharpParseOptions ParseOptions = new(LanguageVersion.Latest);
+    private static readonly SyntaxTree GlobalUsingsTree = CSharpSyntaxTree.ParseText(GlobalUsings, ParseOptions, "GlobalUsings.cs");
     private int generation;
+
+    /// <summary>
+    /// Die Skript-API (Matrizen, Regelungstechnik, Plots …) wird einmal pro Sitzung übersetzt und geladen.
+    /// Skripte referenzieren sie nur noch: so bleibt jede Skript-Kompilierung klein und schnell.
+    /// </summary>
+    private static (MetadataReference Ref, Assembly Asm)? api;
+
+    private static (MetadataReference Ref, Assembly Asm) Api()
+    {
+        if (api is { } a) return a;
+        var compilation = CSharpCompilation.Create(
+            ApiAssemblyName,
+            ApiSources.Select(x => CSharpSyntaxTree.ParseText(x.Source, ParseOptions, x.File)),
+            BlockCompiler.References,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary,
+                optimizationLevel: OptimizationLevel.Release,
+                nullableContextOptions: NullableContextOptions.Disable,
+                concurrentBuild: false));
+        using var pe = new MemoryStream();
+        var emit = compilation.Emit(pe);
+        if (!emit.Success)
+            throw new InvalidOperationException("Skript-API ließ sich nicht übersetzen: " +
+                string.Join("; ", emit.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Select(d => d.ToString())));
+        var image = pe.ToArray();
+        var asm = Assembly.Load(image);
+        // Skript-Assemblies verweisen per Name auf die API: beim Laden auf die schon geladene umleiten.
+        AppDomain.CurrentDomain.AssemblyResolve += (_, e) => new AssemblyName(e.Name).Name == ApiAssemblyName ? asm : null;
+        api = (MetadataReference.CreateFromImage(image), asm);
+        return api.Value;
+    }
 
     private CSharpCompilation CreateCompilation(SyntaxTree script) => CSharpCompilation.Create(
         $"MatPerfekt.Script{++generation}",
-        [
-            script,
-            CSharpSyntaxTree.ParseText(ApiSource, ParseOptions, "ScriptApi.cs"),
-            CSharpSyntaxTree.ParseText(GlobalUsings, ParseOptions, "GlobalUsings.cs"),
-        ],
-        BlockCompiler.References,
+        [script, GlobalUsingsTree],
+        [.. BlockCompiler.References, Api().Ref],
         new CSharpCompilationOptions(OutputKind.ConsoleApplication,
             optimizationLevel: OptimizationLevel.Release,
             nullableContextOptions: NullableContextOptions.Disable,
@@ -66,9 +96,10 @@ public sealed class ScriptRunner
         }
 
         var asm = Assembly.Load(pe.ToArray());
-        var hostType = asm.GetType("MatPerfekt.Scripting.Host")!;
+        var hostType = Api().Asm.GetType("MatPerfekt.Scripting.Host")!;
         hostType.GetField("Call")!.SetValue(null, host);
         var lineField = hostType.GetField("Line")!;
+        lineField.SetValue(null, -1);
         var entry = asm.EntryPoint ?? throw new InvalidOperationException("Skript hat keine Anweisungen");
 
         var oldOut = Console.Out;

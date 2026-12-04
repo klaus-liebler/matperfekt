@@ -7,18 +7,19 @@ import { formatVector } from '../engine/block';
 import { parse, serialize } from '../model-io';
 import type { ScriptHost } from '../csharp/dotnet';
 
-export interface Series { x: number[]; y: number[]; label: string }
+export interface Series { x: number[]; y: number[]; label: string; style?: string }
 /** Ein (Teil-)Diagramm. Felder 0-basiert, zeilenweise; span umfasst ein Rechteck aus Feldern. */
 export interface Axes {
   row: number; col: number; rowSpan: number; colSpan: number;
   title: string; xlabel: string; ylabel: string;
   xlim: [number | null, number | null]; ylim: [number | null, number | null];
+  xscale: 'linear' | 'log';
   series: Series[];
 }
 export interface Figure { title: string; rows: number; cols: number; axes: Axes[] }
 
 const newAxes = (row = 0, col = 0, rowSpan = 1, colSpan = 1): Axes =>
-  ({ row, col, rowSpan, colSpan, title: '', xlabel: '', ylabel: '', xlim: [null, null], ylim: [null, null], series: [] });
+  ({ row, col, rowSpan, colSpan, title: '', xlabel: '', ylabel: '', xlim: [null, null], ylim: [null, null], xscale: 'linear', series: [] });
 
 export interface HostIO {
   print(line: string): void;
@@ -112,14 +113,14 @@ export function createScriptHost(io: HostIO): { host: ScriptHost; figures: Figur
         return 'null';
       }
       case 'labels': {
-        const l = JSON.parse(json) as Partial<Pick<Axes, 'title' | 'xlabel' | 'ylabel' | 'xlim' | 'ylim'>>;
+        const l = JSON.parse(json) as Partial<Pick<Axes, 'title' | 'xlabel' | 'ylabel' | 'xlim' | 'ylim' | 'xscale'>>;
         Object.assign(currentAxes(), l);
         return 'null';
       }
       case 'plot': {
-        const { x, y, label } = JSON.parse(json) as { x: (number | null)[]; y: (number | null)[]; label: string };
+        const { x, y, label, style } = JSON.parse(json) as { x: (number | null)[]; y: (number | null)[]; label: string; style?: string };
         const a = currentAxes();
-        a.series.push({ x: x.map(v => v ?? NaN), y: y.map(v => v ?? NaN), label: label || `y${a.series.length + 1}` });
+        a.series.push({ x: x.map(v => v ?? NaN), y: y.map(v => v ?? NaN), label: label || `y${a.series.length + 1}`, style });
         return 'null';
       }
       case 'simulate': {

@@ -101,3 +101,13 @@ describe('Achsteilung', () => {
     expect(ticks(-2, 2, 4)).toEqual([-2, -1, 0, 1, 2]);
   });
 });
+
+describe('Plot-Stile', () => {
+  it('übernimmt Linienstil und logarithmische Achse', () => {
+    const { host, figures } = createScriptHost({ print: () => {}, show: () => {}, current: () => fromCs as unknown as Model });
+    host('plot', JSON.stringify({ x: [1, 10], y: [0, -20], label: 'G', style: 'stairs' }));
+    host('labels', JSON.stringify({ xscale: 'log', ylabel: 'dB' }));
+    const a = figures[0].axes[0];
+    expect([a.series[0].style, a.xscale, a.ylabel]).toEqual(['stairs', 'log', 'dB']);
+  });
+});

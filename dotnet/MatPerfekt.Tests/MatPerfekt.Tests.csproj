@@ -8,6 +8,10 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Die Skript-API direkt mitkompilieren: Numerik und Regelungstechnik ohne Roslyn-Umweg testen -->
+    <Compile Include="../MatPerfekt.Compiler/Api/ScriptApi.cs;../MatPerfekt.Compiler/Api/Matrix.cs;../MatPerfekt.Compiler/Api/Control.cs" Link="Api/%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../MatPerfekt.Compiler/MatPerfekt.Compiler.csproj" />
   </ItemGroup>
 </Project>

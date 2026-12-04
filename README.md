@@ -68,6 +68,8 @@ Plot(r.T, r[s][0], "Sprungantwort");
 Show(m);   // im Diagramm öffnen
 ```
 
+Funktionsübersicht mit MATLAB-Entsprechungen (Matrizen, Control System Toolbox): [docs/script-api.md](docs/script-api.md).
+
 Skripte laufen in einem Web Worker mit eigener .NET-Laufzeit (`web/src/script/worker.ts`): die Seite bleibt bedienbar, „Stopp“ (Umschalt+F5) bricht ein hängendes Skript ab.
 
 ## Lizenz

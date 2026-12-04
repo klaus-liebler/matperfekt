@@ -109,6 +109,23 @@ try {
   const again = await within(90000, 'Lauf nach Stopp', page.evaluate(() => window.mp.runScript('Print(1 + 1);')));
   check(again && (await page.textContent('.sa-out')).includes('2'), 'Nach dem Abbruch läuft das nächste Skript (neue Laufzeit)');
 
+
+  // Regelungstechnik (Control System Toolbox) im Browser: Beispielskript „Regelung“
+  const control = await page.evaluate(async () => (await window.mp.samples()).control);
+  t0 = Date.now();
+  const ctrlOk = await within(90000, 'Regelungs-Beispiel', page.evaluate(src => window.mp.runScript(src), control));
+  const ctrlMs = Date.now() - t0;
+  const ctrlOut = await page.textContent('.sa-out');
+  console.log(`  Regelung (${ctrlMs} ms):`, ctrlOut.replace(/\s+/g, ' ').trim().slice(0, 300));
+  check(ctrlOk, 'Beispiel Regelung läuft fehlerfrei');
+  check(/Gm = 2 \(6\.0206 dB\) bei Wcg = 1 rad\/s/.test(ctrlOut) && /Pm = 21\.38\d°/.test(ctrlOut), 'Margin wie in der MATLAB-Doku (Gm = 2, Pm = 21.4°)');
+  const ctrlFigs = await page.$$eval('.sa-fig', e => e.length);
+  check(ctrlFigs === 4, `Vier Fenster (${ctrlFigs})`);
+  t0 = Date.now();
+  await within(60000, 'Zweiter Lauf', page.evaluate(() => window.mp.runScript('var s = Tf("s"); Print(DcGain(Feedback(2 / (s + 1), 1)));')));
+  const second = Date.now() - t0;
+  check((await page.textContent('.sa-out')).includes('0.66667'), `Weiterer Lauf mit Control-Funktionen (${second} ms)`);
+
   check(errors.length === 0, `Keine Fehler in der Browser-Konsole${errors.length ? ': ' + errors.join(' | ') : ''}`);
 } catch (e) {
   check(false, 'Ausnahme: ' + e.message);

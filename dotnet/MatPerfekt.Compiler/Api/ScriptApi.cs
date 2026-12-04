@@ -11,12 +11,14 @@
 //   var r = Simulate(m);
 //   Plot(r);
 //   Print($"Endwert: {r[s][1].Last():F3}");
+#nullable disable
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Numerics;
 using System.Text.Json;
 
 namespace MatPerfekt.Scripting
@@ -181,7 +183,7 @@ namespace MatPerfekt.Scripting
         public double[][] this[BlockRef scope] => this[scope.Id];
     }
 
-    public static class Script
+    public static partial class Script
     {
         private static string Ask(string op, Action<Utf8JsonWriter> body)
         {
@@ -190,7 +192,7 @@ namespace MatPerfekt.Scripting
             return Host.Call(op, Encoding.UTF8.GetString(ms.ToArray()));
         }
 
-        private static void Array(Utf8JsonWriter w, string name, IEnumerable<double> v)
+        private static void WriteArray(Utf8JsonWriter w, string name, IEnumerable<double> v)
         {
             w.WriteStartArray(name);
             foreach (var e in v) if (double.IsFinite(e)) w.WriteNumberValue(e); else w.WriteNullValue();
@@ -218,14 +220,82 @@ namespace MatPerfekt.Scripting
         {
             null => "",
             string s => s,
-            double d => d.ToString("G6", CultureInfo.InvariantCulture),
-            double[] v => "[" + string.Join(" ", v.Select(e => e.ToString("G6", CultureInfo.InvariantCulture))) + "]",
+            double d => Num(d),
+            Complex z => Num(z),
+            double[] v => "[" + string.Join(" ", v.Select(Num)) + "]",
+            Complex[] v => "[" + string.Join("  ", v.Select(Num)) + "]",
+            Matrix m => m.Rows == 1 || m.Length == 0 ? "[" + string.Join(" ", m.ToArray().Select(Num)) + "]" : m.ToString(),
             double[][] m => string.Join("\n", m.Select(Format)),
             double[,] m => string.Join("\n", Enumerable.Range(0, m.GetLength(0)).Select(i => Format(Enumerable.Range(0, m.GetLength(1)).Select(j => m[i, j]).ToArray()))),
             System.Collections.IEnumerable e => "[" + string.Join(", ", e.Cast<object>().Select(Format)) + "]",
             IFormattable f => f.ToString(null, CultureInfo.InvariantCulture),
             _ => value.ToString(),
         };
+
+        /// <summary>Zahl kompakt mit 5 signifikanten Stellen (wie MATLAB "format short g").</summary>
+        public static string Num(double d)
+        {
+            if (double.IsNaN(d)) return "NaN";
+            if (double.IsPositiveInfinity(d)) return "Inf";
+            if (double.IsNegativeInfinity(d)) return "-Inf";
+            if (d == 0) return "0";
+            return d.ToString("G5", CultureInfo.InvariantCulture);
+        }
+
+        public static string Num(Complex z)
+        {
+            if (z.Imaginary == 0) return Num(z.Real);
+            var im = Num(Math.Abs(z.Imaginary)) + "i";
+            return z.Real == 0 ? (z.Imaginary < 0 ? "-" : "") + im : $"{Num(z.Real)} {(z.Imaginary < 0 ? "-" : "+")} {im}";
+        }
+
+        /// <summary>Polynom als Text, z. B. "s^2 + 2 s + 10".</summary>
+        public static string PolyString(double[] p, string v = "s")
+        {
+            var sb = new StringBuilder();
+            int n = p.Length - 1;
+            for (int i = 0; i <= n; i++)
+            {
+                double c = p[i]; int k = n - i;
+                if (c == 0 && n > 0) continue;
+                string mag = Num(Math.Abs(c));
+                string term = k == 0 ? mag : (Math.Abs(c) == 1 ? "" : mag + " ") + (k == 1 ? v : $"{v}^{k}");
+                if (sb.Length == 0) sb.Append(c < 0 ? "-" : "").Append(term);
+                else sb.Append(c < 0 ? " - " : " + ").Append(term);
+            }
+            return sb.Length == 0 ? "0" : sb.ToString();
+        }
+
+        // ---- Matrizen (wie in MATLAB) ----
+        /// <summary>Matrix in MATLAB-Schreibweise: Mat("1 2; 3 4").</summary>
+        public static Matrix Mat(string text) => Matrix.Parse(text);
+        public static Matrix Mat(params double[][] rows) => Matrix.FromRows(rows);
+        public static Matrix Eye(int n) => Matrix.Eye(n);
+        public static Matrix Zeros(int rows, int cols) => Matrix.Zeros(rows, cols);
+        public static Matrix Ones(int rows, int cols) => Matrix.Ones(rows, cols);
+        public static Matrix Diag(params double[] d) => Matrix.Diag(d);
+        public static Matrix Inv(Matrix a) => a.Inv();
+        public static double Det(Matrix a) => a.Det();
+        public static Complex[] Eig(Matrix a) => a.Eig();
+        public static Matrix Expm(Matrix a) => a.Expm();
+        public static int Rank(Matrix a) => a.Rank();
+        public static double Trace(Matrix a) => a.Trace();
+        public static double Norm(Matrix a) => a.Norm();
+        /// <summary>A \ b</summary>
+        public static Matrix Solve(Matrix a, Matrix b) => a.Solve(b);
+
+        // ---- Polynome ----
+        public static Complex[] Roots(params double[] p) => Poly.Roots(p);
+        /// <summary>Koeffizienten aus Nullstellen (poly(r)).</summary>
+        public static double[] PolyFromRoots(params double[] r) => Poly.FromRoots(r.Select(v => new Complex(v, 0)));
+        public static double[] PolyFromRoots(IEnumerable<Complex> r) => Poly.FromRoots(r);
+        /// <summary>Charakteristisches Polynom einer Matrix (poly(A)).</summary>
+        public static double[] CharPoly(Matrix a) => Poly.Char(a);
+        public static double Polyval(double[] p, double x) => Poly.Eval(p, x);
+        public static double[] Polyval(double[] p, double[] x) => x.Select(v => Poly.Eval(p, v)).ToArray();
+        public static double[] Polyfit(double[] x, double[] y, int n) => Poly.Fit(x, y, n);
+        /// <summary>Polynommultiplikation (conv).</summary>
+        public static double[] Conv(double[] p, double[] q) => Poly.Mul(p, q);
 
         // ---- Vektoren (wie in MATLAB) ----
         public static double[] Linspace(double a, double b, int n = 100) =>
@@ -235,7 +305,7 @@ namespace MatPerfekt.Scripting
         {
             if (step == 0) throw new ArgumentException("Schrittweite 0");
             var n = (int)Math.Floor((b - a) / step + 1e-10) + 1;
-            return n <= 0 ? System.Array.Empty<double>() : Enumerable.Range(0, n).Select(i => a + i * step).ToArray();
+            return n <= 0 ? Array.Empty<double>() : Enumerable.Range(0, n).Select(i => a + i * step).ToArray();
         }
         public static double[] Zeros(int n) => new double[n];
         public static double[] Ones(int n) => Enumerable.Repeat(1.0, n).ToArray();
@@ -309,13 +379,27 @@ namespace MatPerfekt.Scripting
 
         /// <summary>Wertebereich der Achsen; double.NaN lässt eine Grenze automatisch.</summary>
         public static void Axis(double xmin, double xmax, double ymin = double.NaN, double ymax = double.NaN) =>
-            Ask("labels", w => { Array(w, "xlim", new[] { xmin, xmax }); Array(w, "ylim", new[] { ymin, ymax }); });
+            Ask("labels", w => { WriteArray(w, "xlim", new[] { xmin, xmax }); WriteArray(w, "ylim", new[] { ymin, ymax }); });
 
-        public static void Plot(double[] x, double[] y, string label = null)
+        /// <summary>Linie (Standard) oder style: "x", "o" (Marker), "stairs" (Treppe), "dash" (gestrichelt).</summary>
+        public static void Plot(double[] x, double[] y, string label = null, string style = null)
         {
             if (x.Length != y.Length) throw new ArgumentException($"Plot: x hat {x.Length}, y hat {y.Length} Werte");
-            Ask("plot", w => { Array(w, "x", x); Array(w, "y", y); w.WriteString("label", label ?? ""); });
+            Ask("plot", w => { WriteArray(w, "x", x); WriteArray(w, "y", y); w.WriteString("label", label ?? ""); if (style != null) w.WriteString("style", style); });
         }
+
+        /// <summary>Plot mit logarithmischer x-Achse.</summary>
+        public static void Semilogx(double[] x, double[] y, string label = null) { Plot(x, y, label); Labels(xscale: "log"); }
+
+        /// <summary>Mehrere Beschriftungen auf einmal; null lässt den Wert unverändert.</summary>
+        public static void Labels(string title = null, string xlabel = null, string ylabel = null, string xscale = null) =>
+            Ask("labels", w =>
+            {
+                if (title != null) w.WriteString("title", title);
+                if (xlabel != null) w.WriteString("xlabel", xlabel);
+                if (ylabel != null) w.WriteString("ylabel", ylabel);
+                if (xscale != null) w.WriteString("xscale", xscale);
+            });
         public static void Plot(double[] y, string label = null) => Plot(Enumerable.Range(0, y.Length).Select(i => (double)i).ToArray(), y, label);
         public static void Plot(Func<double, double> f, double a, double b, string label = null)
         {

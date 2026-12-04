@@ -10,6 +10,7 @@ import { setAppRibbon } from '@klaus-liebler/ui-shell/shell/ribbon.ts';
 import type { Figure } from '../script/host';
 import type { FromWorker, ToWorker } from '../script/worker';
 import { sampleScript } from '../script/sample-script';
+import { sampleControl } from '../script/sample-control';
 import { drawPlot } from '../ui/scope';
 import { model, csharp } from '../model-store';
 import type { Model } from '../engine/model';
@@ -67,8 +68,9 @@ export class ScriptApp extends LitElement implements WorkspaceApp {
         { label: 'Ausgabe', commands: [
           { id: 'clear', label: 'Leeren', icon: 'clear', title: 'Ausgabe und Diagramme leeren', run: () => { this.out = []; this.figures = []; } },
         ] },
-        { label: 'Vorlage', commands: [
-          { id: 'example', label: 'Beispiel', icon: 'example', title: 'Beispielskript laden (Regelkreis mit Parameterstudie, Bode-Diagramm)', run: () => this.editor?.setValue(sampleScript) },
+        { label: 'Beispiele', commands: [
+          { id: 'example', label: 'Simulation', icon: 'example', title: 'Beispiel: Modelle per Skript bauen und simulieren (Parameterstudie, Bode-Diagramm)', run: () => this.editor?.setValue(sampleScript) },
+          { id: 'example-control', label: 'Regelung', icon: 'example', title: 'Beispiel: Regelungstechnik wie mit der Control System Toolbox (Margin, Step, Rlocus, C2d, Acker)', run: () => this.editor?.setValue(sampleControl) },
         ] },
       ] },
     ]);
@@ -81,7 +83,7 @@ export class ScriptApp extends LitElement implements WorkspaceApp {
       const f = this.figures[i];
       el.querySelectorAll('canvas').forEach((c, k) => {
         const a = f?.axes[k];
-        if (a) drawPlot(c, a.series, { title: a.title, xlabel: a.xlabel, ylabel: a.ylabel, xlim: a.xlim, ylim: a.ylim });
+        if (a) drawPlot(c, a.series, { title: a.title, xlabel: a.xlabel, ylabel: a.ylabel, xlim: a.xlim, ylim: a.ylim, xscale: a.xscale });
       });
     });
   }
