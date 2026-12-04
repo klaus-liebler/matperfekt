@@ -1,9 +1,10 @@
-// Block-API. Spiegelt die geplante C#-API (IBlock) 1:1, damit TS-Blöcke später
-// durch in WASM kompilierte C#-Blöcke ersetzt werden können.
+// Block-API der Simulation. Eingebaute Blöcke sind in TypeScript geschrieben,
+// Benutzerblöcke in C# (Roslyn im Browser, siehe src/csharp/dotnet.ts) werden über einen Adapter eingebunden.
 export type ParamValue = number;
 export interface ParamDef { name: string; default: ParamValue; tunable?: boolean }
 
 export interface BlockContext {
+  id: string;        // Block-ID im Diagramm
   t: number;
   u: Float64Array;   // Eingänge
   y: Float64Array;   // Ausgänge (schreiben)
@@ -14,14 +15,16 @@ export interface BlockContext {
 
 export interface BlockType {
   type: string;
-  category: 'Quellen' | 'Mathematik' | 'Kontinuierlich' | 'Senken';
+  category: string;
+  /** Anzeigename, falls abweichend von type */
+  label?: string;
   inputs: number;
   outputs: number;
   states?: number;
   /** true, wenn y direkt von u abhängt (für die Ausführungsreihenfolge) */
   directFeedthrough: boolean;
   params: ParamDef[];
-  init?(x: Float64Array, p: Record<string, number>): void;
+  init?(x: Float64Array, p: Record<string, number>, id: string): void;
   output(c: BlockContext): void;
   derivative?(c: BlockContext): void;
 }

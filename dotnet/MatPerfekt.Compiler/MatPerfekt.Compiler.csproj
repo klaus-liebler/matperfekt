@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsTrimmable>false</IsTrimmable>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Die Block-API wird nicht hier kompiliert, sondern als Quelltext in jede Benutzer-Kompilierung eingebettet. -->
+    <Compile Remove="Api/**" />
+    <EmbeddedResource Include="Api/BlockApi.cs" LogicalName="MatPerfekt.BlockApi.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" />
+    <PackageReference Include="Basic.Reference.Assemblies.Net100" Version="1.8.11" />
+  </ItemGroup>
+</Project>

@@ -7,11 +7,14 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "build:dotnet": "dotnet publish ../dotnet/MatPerfekt.Wasm -c Release -o ../dotnet/out && node scripts/copy-dotnet.mjs",
+    "test:e2e": "node test/e2e-csharp.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
     "@types/w3c-web-usb": "^1.0.14",
+    "playwright": "^1.65.2",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vitest": "^5.1.2"

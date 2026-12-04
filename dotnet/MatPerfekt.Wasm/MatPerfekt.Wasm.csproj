@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Roslyn nutzt Reflection: nicht trimmen. Feste Dateinamen, damit die Web-App dotnet.js direkt laden kann. -->
+    <PublishTrimmed>false</PublishTrimmed>
+    <WasmFingerprintAssets>false</WasmFingerprintAssets>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <CompressionEnabled>true</CompressionEnabled>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../MatPerfekt.Compiler/MatPerfekt.Compiler.csproj" />
+  </ItemGroup>
+</Project>

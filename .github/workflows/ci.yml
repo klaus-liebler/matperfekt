@@ -22,6 +22,38 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  csharp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet workload install wasm-tools
+      - name: Unit-Tests (Roslyn-Blockcompiler)
+        run: dotnet test dotnet/MatPerfekt.Tests
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Web-App mit .NET-Laufzeit bauen
+        working-directory: web
+        run: |
+          npm ci
+          npm run build:dotnet
+          npm run build
+      - name: End-to-End-Test in Chromium (C# kompilieren und simulieren)
+        working-directory: web
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        with:
+          name: matperfekt-web
+          path: web/dist
+          retention-days: 14
+
   firmware-esp32s3:
     runs-on: ubuntu-latest
     steps:

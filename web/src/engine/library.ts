@@ -36,3 +36,13 @@ export const library: BlockType[] = [
 ];
 
 export const byType = new Map(library.map(b => [b.type, b]));
+
+const listeners: (() => void)[] = [];
+export const onLibraryChange = (f: () => void) => listeners.push(f);
+
+/** Ersetzt alle Blöcke mit dem Präfix (z. B. "cs:") durch neue, etwa nach einer C#-Kompilierung. */
+export function replaceBlocks(prefix: string, types: BlockType[]) {
+  for (let i = library.length - 1; i >= 0; i--) if (library[i].type.startsWith(prefix)) { byType.delete(library[i].type); library.splice(i, 1); }
+  for (const t of types) { library.push(t); byType.set(t.type, t); }
+  listeners.forEach(f => f());
+}
