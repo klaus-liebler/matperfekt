@@ -25,7 +25,7 @@ export class ScriptApp extends LitElement implements WorkspaceApp {
   @state() private figures: Figure[] = [];
   @query('.sa-editor') private host!: HTMLElement;
   @query('.sa-out') private outEl!: HTMLElement;
-  @queryAll('.sa-fig canvas') private canvases!: NodeListOf<HTMLCanvasElement>;
+  @queryAll('.sa-fig') private figEls!: NodeListOf<HTMLElement>;
   private editor?: monaco.editor.IStandaloneCodeEditor;
   private ro?: ResizeObserver;
   /** Übergibt ein Modell an den Arbeitsbereich "Modell" (in app.ts verdrahtet). */
@@ -74,7 +74,13 @@ export class ScriptApp extends LitElement implements WorkspaceApp {
   protected updated() { this.drawFigures(); if (this.outEl) this.outEl.scrollTop = this.outEl.scrollHeight; }
 
   private drawFigures() {
-    this.canvases?.forEach((c, i) => { const f = this.figures[i]; if (f) drawPlot(c, f.series, { title: f.title }); });
+    this.figEls?.forEach((el, i) => {
+      const f = this.figures[i];
+      el.querySelectorAll('canvas').forEach((c, k) => {
+        const a = f?.axes[k];
+        if (a) drawPlot(c, a.series, { title: a.title, xlabel: a.xlabel, ylabel: a.ylabel, xlim: a.xlim, ylim: a.ylim });
+      });
+    });
   }
 
   async run(): Promise<boolean> {
@@ -126,7 +132,11 @@ export class ScriptApp extends LitElement implements WorkspaceApp {
       <div class="sa-editor"></div>
       <div class="sa-side">
         <pre class="sa-out">${this.out.length ? this.out.map(l => html`<div class=${l.kind}>${l.text}</div>`) : html`<div class="info">Ausgaben von Print() und Console.WriteLine() erscheinen hier.</div>`}</pre>
-        <div class="sa-figs">${this.figures.map(() => html`<div class="sa-fig"><canvas></canvas></div>`)}</div>
+        <div class="sa-figs">${this.figures.map(f => html`
+          <div class="sa-fig" style=${`grid-template-rows: ${f.title ? 'auto ' : ''}repeat(${f.rows}, minmax(0, 1fr)); grid-template-columns: repeat(${f.cols}, minmax(0, 1fr)); height: ${(f.title ? 24 : 0) + Math.max(260, Math.min(4, f.rows) * 210)}px`}>
+            ${f.title ? html`<h4 style=${`grid-column: 1 / -1`}>${f.title}</h4>` : null}
+            ${f.axes.map(a => html`<canvas style=${`grid-row: ${a.row + 1 + (f.title ? 1 : 0)} / span ${a.rowSpan}; grid-column: ${a.col + 1} / span ${a.colSpan}`}></canvas>`)}
+          </div>`)}</div>
       </div>`;
   }
 }

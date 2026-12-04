@@ -275,8 +275,39 @@ namespace MatPerfekt.Scripting
         public static void Blocks() { using var d = JsonDocument.Parse(Host.Call("blocks", "{}")); Print(d.RootElement.GetString()); }
 
         // ---- Plots ----
-        /// <summary>Beginnt ein neues Diagramm; folgende Plot-Aufrufe zeichnen hinein.</summary>
+        // Wie in MATLAB: Figure() beginnt ein neues Fenster, Subplot(zeilen, spalten, nr) wählt ein Teildiagramm
+        // (nr ab 1, zeilenweise), Plot() zeichnet in das aktuelle Teildiagramm. Mehrere Plot-Aufrufe
+        // landen im selben Diagramm (wie "hold on").
+
+        /// <summary>Beginnt ein neues Diagrammfenster; folgende Plot-Aufrufe zeichnen hinein.</summary>
         public static void Figure(string title = null) => Ask("figure", w => w.WriteString("title", title ?? ""));
+
+        /// <summary>Teilt das aktuelle Fenster in zeilen × spalten und wählt Teildiagramm nr (ab 1, zeilenweise).</summary>
+        public static void Subplot(int rows, int cols, int index, string title = null) => Subplot(rows, cols, new[] { index }, title);
+
+        /// <summary>Teildiagramm über mehrere Felder, z. B. Subplot(2, 2, new[] { 3, 4 }) für die ganze untere Zeile.</summary>
+        public static void Subplot(int rows, int cols, int[] span, string title = null)
+        {
+            if (rows < 1 || cols < 1 || rows * cols > 64) throw new ArgumentException($"Subplot: {rows} × {cols} Felder geht nicht (1 bis 64)");
+            if (span == null || span.Length == 0) throw new ArgumentException("Subplot: kein Feld angegeben");
+            foreach (var i in span)
+                if (i < 1 || i > rows * cols) throw new ArgumentException($"Subplot: Feld {i} gibt es bei {rows} × {cols} nicht (1 bis {rows * cols})");
+            Ask("subplot", w =>
+            {
+                w.WriteNumber("rows", rows); w.WriteNumber("cols", cols);
+                w.WriteStartArray("span"); foreach (var i in span) w.WriteNumberValue(i); w.WriteEndArray();
+                if (title != null) w.WriteString("title", title);
+            });
+        }
+
+        /// <summary>Überschrift des aktuellen (Teil-)Diagramms.</summary>
+        public static void Title(string text) => Ask("labels", w => w.WriteString("title", text ?? ""));
+        public static void XLabel(string text) => Ask("labels", w => w.WriteString("xlabel", text ?? ""));
+        public static void YLabel(string text) => Ask("labels", w => w.WriteString("ylabel", text ?? ""));
+
+        /// <summary>Wertebereich der Achsen; double.NaN lässt eine Grenze automatisch.</summary>
+        public static void Axis(double xmin, double xmax, double ymin = double.NaN, double ymax = double.NaN) =>
+            Ask("labels", w => { Array(w, "xlim", new[] { xmin, xmax }); Array(w, "ylim", new[] { ymin, ymax }); });
 
         public static void Plot(double[] x, double[] y, string label = null)
         {
@@ -296,6 +327,8 @@ namespace MatPerfekt.Scripting
             foreach (var (id, ys) in r.Scopes)
                 if (scope == null || scope == id)
                     for (int i = 0; i < ys.Length; i++) Plot(r.T, ys[i], ys.Length > 1 ? $"{id}[{i}]" : id);
+            XLabel("t in s");
         }
+        public static void Plot(SimResult r, BlockRef scope) => Plot(r, scope.Id);
     }
 }
