@@ -11,6 +11,10 @@ const errors = [];
 page.on('pageerror', e => errors.push(e.message));
 page.on('console', m => m.type() === 'error' && !m.text().includes('404') && errors.push(m.text()));
 let failed = false;
+// Kein Schritt darf ewig hängen: lieber mit klarer Meldung scheitern
+const within = (ms, what, p) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(`${what}: keine Antwort nach ${ms / 1000} s`)), ms))]);
+const consoleLines = [];
+page.on('console', m => consoleLines.push(`[${m.type()}] ${m.text()}`));
 const check = (ok, msg) => { console.log(`${ok ? '✓' : '✗'} ${msg}`); if (!ok) failed = true; };
 
 try {
@@ -73,7 +77,7 @@ try {
   await page.evaluate(() => { history.pushState(null, '', './script'); dispatchEvent(new PopStateEvent('popstate')); });
   await page.waitForSelector('script-app .monaco-editor');
   t0 = Date.now();
-  const scriptOk = await page.evaluate(() => window.mp.runScript());
+  const scriptOk = await within(90000, 'Beispielskript', page.evaluate(() => window.mp.runScript()));
   const scriptMs = Date.now() - t0;
   const out = await page.textContent('.sa-out');
   const figs = await page.$$eval('.sa-fig', e => e.length);
@@ -89,7 +93,7 @@ try {
   await page.evaluate(() => window.mp.undo());
   check(await page.evaluate(() => !window.mp.model.blocks.some(b => b.type === 'TransferFcn')), 'Rückgängig stellt das vorige Modell her');
 
-  const rtErr = await page.evaluate(() => window.mp.runScript('var m = new Model();\nm.Add("Gibtsnicht");\nSimulate(m);'));
+  const rtErr = await within(60000, 'Skript mit Laufzeitfehler', page.evaluate(() => window.mp.runScript('var m = new Model();\nm.Add("Gibtsnicht");\nSimulate(m);')));
   const rtOut = await page.textContent('.sa-out');
   check(!rtErr && rtOut.includes('Unbekannter Blocktyp') && rtOut.includes('Zeile 3'), `Laufzeitfehler mit Zeile: ${rtOut.replace(/\s+/g, ' ').trim().slice(0, 200)}`);
 
@@ -100,14 +104,15 @@ try {
   const responsive = await page.evaluate(() => new Promise(r => setTimeout(() => r(true), 50)));
   check(responsive, 'Seite reagiert während der Endlosschleife');
   await page.evaluate(() => window.mp.stopScript());
-  const stopped = await pending;
+  const stopped = await within(30000, 'Stopp', pending);
   check(stopped === false && (await page.textContent('.sa-out')).includes('Abgebrochen'), 'Stopp bricht das Skript ab');
-  const again = await page.evaluate(() => window.mp.runScript('Print(1 + 1);'));
+  const again = await within(90000, 'Lauf nach Stopp', page.evaluate(() => window.mp.runScript('Print(1 + 1);')));
   check(again && (await page.textContent('.sa-out')).includes('2'), 'Nach dem Abbruch läuft das nächste Skript (neue Laufzeit)');
 
   check(errors.length === 0, `Keine Fehler in der Browser-Konsole${errors.length ? ': ' + errors.join(' | ') : ''}`);
 } catch (e) {
   check(false, 'Ausnahme: ' + e.message);
+  console.log('Browser-Konsole (letzte 40 Zeilen):\n' + consoleLines.slice(-40).join('\n'));
 } finally {
   await browser.close();
   server.httpServer.close();
