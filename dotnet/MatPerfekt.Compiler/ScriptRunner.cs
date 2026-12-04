@@ -1,5 +1,8 @@
 using System.Diagnostics;
+using System.Collections.Immutable;
 using System.Reflection;
+using System.Reflection.Metadata;
+using System.Reflection.Metadata.Ecma335;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Emit;
@@ -7,7 +10,7 @@ using Microsoft.CodeAnalysis.Emit;
 namespace MatPerfekt.Compiler;
 
 /// <summary>Ergebnis eines Skriptlaufs. Ausgaben und Plots laufen während des Laufs über den Host.</summary>
-public sealed record ScriptResult(bool Success, Diagnostic[] Diagnostics, string? Error, int ErrorLine, double CompileMs, double RunMs);
+public sealed record ScriptResult(bool Success, Diagnostic[] Diagnostics, string? Error, int ErrorLine, double CompileMs, double RunMs, string? Detail = null);
 
 /// <summary>
 /// Übersetzt ein C#-Skript (Top-Level-Anweisungen, wie ein MATLAB-Skript) mit Roslyn und führt es aus.
@@ -55,7 +58,8 @@ public sealed class ScriptRunner
         var compileMs = sw.Elapsed.TotalMilliseconds;
         if (!emit.Success) return new ScriptResult(false, diagnostics, null, -1, compileMs, 0);
 
-        var asm = Assembly.Load(pe.ToArray(), pdb.ToArray());
+        var pdbBytes = pdb.ToArray();
+        var asm = Assembly.Load(pe.ToArray());
         var hostField = asm.GetType("MatPerfekt.Scripting.Host")!.GetField("Call")!;
         hostField.SetValue(null, host);
         var entry = asm.EntryPoint ?? throw new InvalidOperationException("Skript hat keine Anweisungen");
@@ -75,7 +79,7 @@ public sealed class ScriptRunner
         catch (TargetInvocationException tie) when (tie.InnerException is { } ex)
         {
             writer.Flush();
-            return new ScriptResult(false, diagnostics, $"{ex.GetType().Name}: {ex.Message}", ScriptLine(ex), compileMs, sw.Elapsed.TotalMilliseconds);
+            return new ScriptResult(false, diagnostics, $"{ex.GetType().Name}: {ex.Message}", ScriptLine(ex, asm, pdbBytes), compileMs, sw.Elapsed.TotalMilliseconds, ex.ToString());
         }
         finally
         {
@@ -84,12 +88,37 @@ public sealed class ScriptRunner
         }
     }
 
-    /// <summary>Zeile (0-basiert) im Skript, an der die Ausnahme entstand, oder -1.</summary>
-    private static int ScriptLine(Exception ex)
+    /// <summary>
+    /// Zeile (0-basiert) im Skript, an der die Ausnahme entstand, oder -1. Liest die Sequenzpunkte selbst aus dem PDB:
+    /// StackTrace mit Dateiinfo blockiert im Browser ("Cannot wait on monitors on this runtime").
+    /// </summary>
+    private static int ScriptLine(Exception ex, Assembly asm, byte[] pdb)
     {
-        foreach (var f in new StackTrace(ex, true).GetFrames())
-            if (f.GetFileName() is { } file && Path.GetFileName(file) == ScriptFile && f.GetFileLineNumber() > 0)
-                return f.GetFileLineNumber() - 1;
+        try
+        {
+            using var provider = MetadataReaderProvider.FromPortablePdbImage(ImmutableArray.Create(pdb));
+            var reader = provider.GetMetadataReader();
+            foreach (var frame in new StackTrace(ex, false).GetFrames())
+            {
+                var method = frame.GetMethod();
+                var il = frame.GetILOffset();
+                if (method == null || method.Module.Assembly != asm || il < 0) continue;
+                var info = reader.GetMethodDebugInformation(MetadataTokens.MethodDebugInformationHandle(method.MetadataToken & 0xFFFFFF));
+                SequencePoint? best = null;
+                foreach (var sp in info.GetSequencePoints())
+                {
+                    if (sp.IsHidden) continue;
+                    if (sp.Offset > il) break;
+                    best = sp;
+                }
+                if (best is { } b && Path.GetFileName(reader.GetString(reader.GetDocument(b.Document).Name)) == ScriptFile)
+                    return b.StartLine - 1;
+            }
+        }
+        catch (Exception)
+        {
+            // Zeilennummer ist eine Hilfe, kein Muss.
+        }
         return -1;
     }
 
