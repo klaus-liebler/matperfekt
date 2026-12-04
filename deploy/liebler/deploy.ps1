@@ -11,11 +11,11 @@
        Dateien nach /var/www/matperfekt (vorige Fassung: /var/www/matperfekt.vorher),
        nginx-Einbindung /etc/nginx/liebler.d/matperfekt.conf ohne Zugangspasswort.
 .EXAMPLE
-  .\deploy\liebler\ausrollen.ps1                    # CI-Artefakt von main ausrollen
-  .\deploy\liebler\ausrollen.ps1 -Lokal             # selbst bauen und ausrollen
-  .\deploy\liebler\ausrollen.ps1 -Lauf 123456789    # Artefakt eines bestimmten CI-Laufs (z. B. eines PR-Zweigs)
-  .\deploy\liebler\ausrollen.ps1 -NurPaket          # nur matperfekt.tar.gz bauen
-  .\deploy\liebler\ausrollen.ps1 -Zurueck           # vorige Fassung auf dem Server wieder aktivieren
+  .\deploy\liebler\deploy.ps1                    # CI-Artefakt von main ausrollen
+  .\deploy\liebler\deploy.ps1 -Lokal             # selbst bauen und ausrollen
+  .\deploy\liebler\deploy.ps1 -Lauf 123456789    # Artefakt eines bestimmten CI-Laufs (z. B. eines PR-Zweigs)
+  .\deploy\liebler\deploy.ps1 -NurPaket          # nur matperfekt.tar.gz bauen
+  .\deploy\liebler\deploy.ps1 -Zurueck           # vorige Fassung auf dem Server wieder aktivieren
 #>
 param(
     [string]$Server = "liebler",
