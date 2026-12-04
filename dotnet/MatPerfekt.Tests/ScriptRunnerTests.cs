@@ -72,6 +72,33 @@ public class ScriptRunnerTests
     }
 
     [Fact]
+    public void ControlToolboxScript()
+    {
+        var (r, host) = Run("""
+            var s = Tf("s");
+            Tf G = 4 / (s*s + 2*s + 10);
+            Print(G);
+            Figure("Sprung"); Step(G, Feedback(2 * G, 1));
+            Figure("Bode"); var m = MarginPlot(G / s);
+            Print(m);
+            Print(StepInfo(G));
+            var A = Mat("0 1; -10 -2");
+            Print(Eig(A));
+            Print(Inv(A));
+            var Gd = C2d(G, 0.1, "tustin");
+            Print(Pole(Gd));
+            Ss sys = Ss(A, Mat("0; 1"), Mat("4 0"), 0);
+            Print(Tf(sys));
+            """);
+        Assert.True(r.Success, r.Error + string.Join("\n", r.Diagnostics.Select(d => $"{d.Line + 1}: {d.Message}")));
+        var printed = string.Join("\n", host.Printed);
+        Assert.Contains("s^2 + 2 s + 10", printed);
+        Assert.Contains("-1 + 3i", printed);
+        Assert.Contains("Overshoot:    35.09", printed);
+        Assert.Contains(host.Calls, c => c.Op == "labels" && c.Json.Contains("\"xscale\":\"log\""));
+    }
+
+    [Fact]
     public void SubplotRejectsInvalidCell()
     {
         var (r, _) = Run("Subplot(2, 2, 5);");

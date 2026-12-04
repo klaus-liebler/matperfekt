@@ -62,6 +62,7 @@ void modelApp.updateComplete.then(() => codeApp.updateComplete).then(() => model
   compile: () => codeApp.compile(),
   runScript: (src?: string) => { if (src !== undefined) scriptApp.source = src; return scriptApp.run(); },
   stopScript: () => scriptApp.stop(),
+  samples: async () => ({ control: (await import('./script/sample-control')).sampleControl }),
   setSource: (s: string) => (codeApp.source = s),
   log: () => [...logEntries()],
   undo: () => modelApp.undo(),

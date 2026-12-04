@@ -1,0 +1,700 @@
+// MatPerfekt Skript-API: Regelungstechnik (angelehnt an die MATLAB Control System Toolbox).
+//
+//   var s = Tf("s");
+//   var G = 4 / (s*s + 2*s + 10);           // oder Tf(new[] { 4.0 }, new[] { 1.0, 2, 10 })
+//   Step(G);  Bode(G);  var m = Margin(G);  Print(StepInfo(G));
+//   var T = Feedback(Kp * G, 1);  var Gd = C2d(G, 0.1);
+//
+// Systeme sind SISO. Polynome stehen mit der höchsten Potenz zuerst (wie in MATLAB).
+#nullable disable
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Numerics;
+using System.Text;
+
+namespace MatPerfekt.Scripting
+{
+    /// <summary>Lineares zeitinvariantes System (Ts = 0: zeitkontinuierlich, Ts &gt; 0: zeitdiskret).</summary>
+    public abstract class Lti
+    {
+        public double Ts { get; protected init; }
+        public bool IsDiscrete => Ts > 0;
+        /// <summary>Name für Legenden.</summary>
+        public string Name { get; set; } = "";
+        public abstract Tf ToTf();
+        public abstract Ss ToSs();
+        internal string Var => IsDiscrete ? "z" : "s";
+    }
+
+    /// <summary>Übertragungsfunktion Zähler/Nenner.</summary>
+    public sealed class Tf : Lti
+    {
+        public double[] Num { get; }
+        public double[] Den { get; }
+
+        public Tf(double[] num, double[] den, double ts = 0)
+        {
+            Num = Poly.Trim(num); Den = Poly.Trim(den); Ts = ts;
+            if (Den.All(v => v == 0)) throw new ArgumentException("Tf: Nenner ist null");
+            if (ts < 0) throw new ArgumentException("Tf: Abtastzeit muss ≥ 0 sein");
+        }
+
+        public override Tf ToTf() => this;
+
+        /// <summary>Regelungsnormalform (steuerbar). Nur für proper Übertragungsfunktionen.</summary>
+        public override Ss ToSs()
+        {
+            int n = Den.Length - 1;
+            if (Num.Length - 1 > n) throw new InvalidOperationException("Tf → Ss: Zählergrad größer als Nennergrad (nicht proper)");
+            double a0 = Den[0];
+            var den = Den.Select(v => v / a0).ToArray();
+            var num = new double[n + 1];
+            for (int i = 0; i < Num.Length; i++) num[n + 1 - Num.Length + i] = Num[i] / a0;
+            double d = num[0];
+            var A = new Matrix(n, n); var B = new Matrix(n, 1); var C = new Matrix(1, n);
+            for (int j = 0; j < n; j++) A[0, j] = -den[j + 1];
+            for (int i = 1; i < n; i++) A[i, i - 1] = 1;
+            if (n > 0) B[0, 0] = 1;
+            for (int j = 0; j < n; j++) C[0, j] = num[j + 1] - d * den[j + 1];
+            return new Ss(A, B, C, Matrix.Zeros(1, 1) + d, Ts) { Name = Name };
+        }
+
+        private static double CommonTs(Tf a, Tf b)
+        {
+            if (a.Ts == b.Ts) return a.Ts;
+            if (a.IsStatic) return b.Ts;
+            if (b.IsStatic) return a.Ts;
+            throw new InvalidOperationException($"Systeme mit verschiedenen Abtastzeiten ({a.Ts} und {b.Ts}) lassen sich nicht verknüpfen");
+        }
+
+        internal bool IsStatic => Num.Length == 1 && Den.Length == 1;
+
+        public static implicit operator Tf(double k) => new(new[] { k }, new[] { 1.0 });
+        public static implicit operator Tf(Ss s) => s.ToTf();
+
+        public static Tf operator +(Tf a, Tf b) => new(Poly.Add(Poly.Mul(a.Num, b.Den), Poly.Mul(b.Num, a.Den)), Poly.Mul(a.Den, b.Den), CommonTs(a, b));
+        public static Tf operator -(Tf a, Tf b) => a + (-b);
+        public static Tf operator -(Tf a) => new(Poly.Scale(a.Num, -1), a.Den, a.Ts);
+        public static Tf operator *(Tf a, Tf b) => new(Poly.Mul(a.Num, b.Num), Poly.Mul(a.Den, b.Den), CommonTs(a, b));
+        public static Tf operator /(Tf a, Tf b)
+        {
+            if (b.Num.All(v => v == 0)) throw new DivideByZeroException("Division durch die Null-Übertragungsfunktion");
+            return new(Poly.Mul(a.Num, b.Den), Poly.Mul(a.Den, b.Num), CommonTs(a, b));
+        }
+        public Tf Pow(int n)
+        {
+            if (n < 0) return (1.0 / (Tf)this).Pow(-n);
+            Tf r = new(new[] { 1.0 }, new[] { 1.0 }, Ts);
+            for (int i = 0; i < n; i++) r *= this;
+            return r;
+        }
+
+        /// <summary>Kürzt gemeinsame Pol-/Nullstellen (Toleranz relativ).</summary>
+        public Tf Minreal(double tol = 1e-6)
+        {
+            var z = Poly.Roots(Num).ToList(); var p = Poly.Roots(Den).ToList();
+            if (Num.All(v => v == 0)) return new Tf(new[] { 0.0 }, new[] { 1.0 }, Ts);
+            for (int i = z.Count - 1; i >= 0; i--)
+            {
+                int j = p.FindIndex(q => Complex.Abs(q - z[i]) <= tol * Math.Max(1, Complex.Abs(q)));
+                if (j >= 0) { p.RemoveAt(j); z.RemoveAt(i); }
+            }
+            double k = Num[0] / Den[0];
+            return new Tf(Poly.Scale(Poly.FromRoots(z), k), Poly.FromRoots(p), Ts) { Name = Name };
+        }
+
+        public override string ToString()
+        {
+            string n = Script.PolyString(Num, Var), d = Script.PolyString(Den, Var);
+            if (Den.Length == 1 && Den[0] == 1) return n + (IsDiscrete ? $"\n(Ts = {Script.Num(Ts)})" : "");
+            int w = Math.Max(n.Length, d.Length);
+            string Center(string t) => new string(' ', (w - t.Length) / 2) + t;
+            return $"  {Center(n)}\n  {new string('-', w)}\n  {Center(d)}" + (IsDiscrete ? $"\n\n  Ts = {Script.Num(Ts)}" : "");
+        }
+    }
+
+    /// <summary>Zustandsraummodell x' = A x + B u, y = C x + D u (diskret: x[k+1] = …).</summary>
+    public sealed class Ss : Lti
+    {
+        public Matrix A { get; } public Matrix B { get; } public Matrix C { get; } public Matrix D { get; }
+
+        public Ss(Matrix a, Matrix b, Matrix c, Matrix d, double ts = 0)
+        {
+            int n = a.Rows;
+            if (!a.IsSquare) throw new ArgumentException("Ss: A muss quadratisch sein");
+            if (b.Rows != n || c.Cols != n) throw new ArgumentException($"Ss: Größen passen nicht (A {a.Rows}×{a.Cols}, B {b.Rows}×{b.Cols}, C {c.Rows}×{c.Cols})");
+            if (b.Cols != 1 || c.Rows != 1) throw new ArgumentException("Ss: bisher nur ein Eingang und ein Ausgang (B n×1, C 1×n)");
+            if (d.Length != 1) throw new ArgumentException("Ss: D muss 1×1 sein");
+            A = a; B = b; C = c; D = d; Ts = ts;
+        }
+
+        public int Order => A.Rows;
+        public override Ss ToSs() => this;
+
+        /// <summary>G = D + C (sI − A)⁻¹ B über det(sI − A + BC) = det(sI − A)(1 + C (sI − A)⁻¹ B).</summary>
+        public override Tf ToTf()
+        {
+            if (Order == 0) return new Tf(new[] { D[0, 0] }, new[] { 1.0 }, Ts) { Name = Name };
+            var pa = Poly.Char(A);
+            var pbc = Poly.Char(A - B * C);
+            var num = Poly.Add(Poly.Add(pbc, Poly.Scale(pa, -1)), Poly.Scale(pa, D[0, 0]));
+            // numerisches Rauschen in führenden Koeffizienten entfernen
+            double scale = num.Select(Math.Abs).DefaultIfEmpty(0).Max();
+            num = Poly.Trim(num.Select(v => Math.Abs(v) < 1e-12 * Math.Max(scale, 1) ? 0 : v).ToArray());
+            return new Tf(num, pa, Ts) { Name = Name };
+        }
+
+        public override string ToString() =>
+            $"A =\n{A}\n\nB =\n{B}\n\nC =\n{C}\n\nD =\n{D}" + (IsDiscrete ? $"\n\nTs = {Script.Num(Ts)}" : "");
+    }
+
+    /// <summary>Kennwerte der Sprungantwort (wie stepinfo).</summary>
+    public sealed record StepInfoResult(double RiseTime, double SettlingTime, double SettlingMin, double SettlingMax,
+        double Overshoot, double Undershoot, double Peak, double PeakTime)
+    {
+        public override string ToString() => string.Join("\n", new[]
+        {
+            $"  RiseTime:     {Script.Num(RiseTime)}",
+            $"  SettlingTime: {Script.Num(SettlingTime)}",
+            $"  SettlingMin:  {Script.Num(SettlingMin)}",
+            $"  SettlingMax:  {Script.Num(SettlingMax)}",
+            $"  Overshoot:    {Script.Num(Overshoot)}",
+            $"  Undershoot:   {Script.Num(Undershoot)}",
+            $"  Peak:         {Script.Num(Peak)}",
+            $"  PeakTime:     {Script.Num(PeakTime)}",
+        });
+    }
+
+    /// <summary>Stabilitätsreserven (wie margin): Gm absolut, Pm in Grad, Frequenzen in rad/s.</summary>
+    public sealed record MarginResult(double Gm, double Pm, double Wcg, double Wcp)
+    {
+        public double GmDb => 20 * Math.Log10(Gm);
+        public override string ToString() =>
+            $"  Gm = {Script.Num(Gm)} ({Script.Num(GmDb)} dB) bei Wcg = {Script.Num(Wcg)} rad/s\n  Pm = {Script.Num(Pm)}° bei Wcp = {Script.Num(Wcp)} rad/s";
+    }
+
+    public sealed record Response(double[] T, double[] Y);
+    public sealed record FreqResponse(double[] W, double[] Mag, double[] PhaseDeg, Complex[] H);
+    public sealed record DampInfo(Complex Pole, double Wn, double Zeta, double TimeConstant);
+
+    public static partial class Script
+    {
+        // ---- Systeme erzeugen ----
+        public static Tf Tf(double[] num, double[] den, double ts = 0) => new(num, den, ts);
+        /// <summary>Tf("s") bzw. Tf("z", Ts): Variable für Ausdrücke wie 1/(s*s + 2*s + 1).</summary>
+        public static Tf Tf(string variable, double ts = 0)
+        {
+            if (variable == "s" && ts == 0) return new Tf(new[] { 1.0, 0 }, new[] { 1.0 });
+            if (variable == "z" && ts > 0) return new Tf(new[] { 1.0, 0 }, new[] { 1.0 }, ts);
+            if (variable == "z") throw new ArgumentException("Tf(\"z\", Ts): Abtastzeit angeben");
+            throw new ArgumentException($"Tf: Variable \"{variable}\" unbekannt (\"s\" oder \"z\")");
+        }
+        public static Tf Tf(Lti sys) => sys.ToTf();
+
+        /// <summary>Nullstellen, Pole, Verstärkung: k·∏(s − z)/∏(s − p).</summary>
+        public static Tf Zpk(double[] zeros, double[] poles, double k, double ts = 0) =>
+            Zpk(zeros.Select(v => new Complex(v, 0)), poles.Select(v => new Complex(v, 0)), k, ts);
+        public static Tf Zpk(IEnumerable<Complex> zeros, IEnumerable<Complex> poles, double k, double ts = 0) =>
+            new(Poly.Scale(Poly.FromRoots(zeros), k), Poly.FromRoots(poles), ts);
+
+        public static Ss Ss(Matrix a, Matrix b, Matrix c, Matrix d, double ts = 0) => new(a, b, c, d, ts);
+        public static Ss Ss(Lti sys) => sys.ToSs();
+
+        // ---- Verschalten ----
+        public static Tf Series(Lti a, Lti b) => a.ToTf() * b.ToTf();
+        public static Tf Parallel(Lti a, Lti b) => a.ToTf() + b.ToTf();
+        /// <summary>Rückführung: G / (1 + G·H) bei sign = −1 (Gegenkopplung, Standard).</summary>
+        public static Tf Feedback(Lti g, Lti h, int sign = -1)
+        {
+            Tf G = g.ToTf(), H = h.ToTf();
+            var ts = G.Ts > 0 ? G.Ts : H.Ts;
+            return new Tf(Poly.Mul(G.Num, H.Den), Poly.Add(Poly.Mul(G.Den, H.Den), Poly.Scale(Poly.Mul(G.Num, H.Num), -sign)), ts);
+        }
+        public static Tf Feedback(Lti g, double h = 1, int sign = -1) => Feedback(g, (Tf)h, sign);
+        public static Tf Minreal(Lti sys, double tol = 1e-6) => sys.ToTf().Minreal(tol);
+
+        // ---- Eigenschaften ----
+        public static Complex[] Pole(Lti sys) => sys is Ss s ? s.A.Eig() : Poly.Roots(sys.ToTf().Den);
+        public static Complex[] Zero(Lti sys) { var n = sys.ToTf().Num; return n.Length <= 1 ? Array.Empty<Complex>() : Poly.Roots(n); }
+        public static double DcGain(Lti sys)
+        {
+            var g = sys.ToTf();
+            double x = g.IsDiscrete ? 1 : 0;
+            double d = Poly.Eval(g.Den, x), n = Poly.Eval(g.Num, x);
+            return d == 0 ? (n == 0 ? double.NaN : double.PositiveInfinity * Math.Sign(n)) : n / d;
+        }
+        public static bool IsStable(Lti sys) => Pole(sys).All(p => sys.IsDiscrete ? Complex.Abs(p) < 1 : p.Real < 0);
+
+        /// <summary>Eigenfrequenz, Dämpfung und Zeitkonstante jedes Pols (wie damp).</summary>
+        public static DampInfo[] Damp(Lti sys) => Pole(sys).Select(p =>
+        {
+            var s = sys.IsDiscrete ? Complex.Log(p) / sys.Ts : p;
+            double wn = Complex.Abs(s);
+            double zeta = wn == 0 ? -1 : -s.Real / wn;
+            return new DampInfo(p, wn, zeta, s.Real == 0 ? double.PositiveInfinity : -1 / s.Real);
+        }).OrderBy(d => d.Wn).ToArray();
+
+        public static Matrix Ctrb(Matrix a, Matrix b)
+        {
+            int n = a.Rows; var m = new Matrix(n, n * b.Cols); var ak = b;
+            for (int k = 0; k < n; k++) { m.SetSub(0, k * b.Cols, ak); ak = a * ak; }
+            return m;
+        }
+        public static Matrix Obsv(Matrix a, Matrix c) => Ctrb(a.T, c.T).T;
+
+        /// <summary>Zustandsrückführung u = −K x mit Polen p (Ackermann, ein Eingang).</summary>
+        public static Matrix Acker(Matrix a, Matrix b, double[] poles) => Acker(a, b, poles.Select(p => new Complex(p, 0)));
+        public static Matrix Acker(Matrix a, Matrix b, IEnumerable<Complex> poles)
+        {
+            int n = a.Rows;
+            var p = Poly.FromRoots(poles);
+            if (p.Length != n + 1) throw new ArgumentException($"Acker: {n} Pole nötig, {p.Length - 1} angegeben");
+            var phi = Matrix.Zeros(n, n);
+            for (int i = 0; i <= n; i++) phi += p[i] * a.Pow(n - i);
+            var e = Matrix.Zeros(1, n); e[0, n - 1] = 1;
+            return e * Ctrb(a, b).Solve(phi);
+        }
+
+        // ---- Diskretisieren ----
+        /// <summary>Zeitdiskretes Modell mit Abtastzeit ts: "zoh" (Halteglied, Standard) oder "tustin".</summary>
+        public static Lti C2d(Lti sys, double ts, string method = "zoh")
+        {
+            if (sys.IsDiscrete) throw new ArgumentException("C2d: System ist schon zeitdiskret");
+            if (ts <= 0) throw new ArgumentException("C2d: Abtastzeit muss > 0 sein");
+            Lti result;
+            switch (method.ToLowerInvariant())
+            {
+                case "zoh":
+                {
+                    var s = sys.ToSs();
+                    var (ad, bd) = Discretize(s.A, s.B, ts);
+                    var d = new Ss(ad, bd, s.C, s.D, ts);
+                    result = sys is Ss ? d : d.ToTf();
+                    break;
+                }
+                case "tustin":
+                {
+                    var g = sys.ToTf();
+                    int n = Math.Max(g.Num.Length, g.Den.Length) - 1;
+                    double[] Map(double[] p)
+                    {
+                        // Σ c_k s^k mit s = (2/Ts)(z−1)/(z+1), mit (z+1)^n durchmultipliziert
+                        var r = new double[] { 0 };
+                        int deg = p.Length - 1;
+                        for (int i = 0; i < p.Length; i++)
+                        {
+                            int k = deg - i;
+                            var term = new[] { p[i] * Math.Pow(2 / ts, k) };
+                            for (int j = 0; j < k; j++) term = Poly.Mul(term, new[] { 1.0, -1 });
+                            for (int j = 0; j < n - k; j++) term = Poly.Mul(term, new[] { 1.0, 1 });
+                            r = Poly.Add(r, term);
+                        }
+                        return r;
+                    }
+                    var num = Map(g.Num); var den = Map(g.Den);
+                    double a0 = den[0];
+                    var t = new Tf(Poly.Scale(num, 1 / a0), Poly.Scale(den, 1 / a0), ts);
+                    result = sys is Ss ? t.ToSs() : t;
+                    break;
+                }
+                default: throw new ArgumentException($"C2d: Verfahren \"{method}\" unbekannt (\"zoh\" oder \"tustin\")");
+            }
+            result.Name = sys.Name;
+            return result;
+        }
+
+        /// <summary>Exakte Diskretisierung mit Halteglied: e^(A·dt) und ∫e^(Aτ)dτ·B.</summary>
+        internal static (Matrix ad, Matrix bd) Discretize(Matrix a, Matrix b, double dt)
+        {
+            int n = a.Rows, m = b.Cols;
+            var big = Matrix.Zeros(n + m, n + m);
+            big.SetSub(0, 0, a * dt); big.SetSub(0, n, b * dt);
+            var e = big.Expm();
+            return (e.Sub(0, 0, n, n), e.Sub(0, n, n, m));
+        }
+
+        // ---- Zeitantworten ----
+        private static double[] DefaultTime(Lti sys, double tFinal)
+        {
+            var p = Pole(sys);
+            if (sys.IsDiscrete)
+            {
+                if (!(tFinal > 0))
+                {
+                    var s = p.Where(z => Complex.Abs(z) > 1e-12).Select(z => Complex.Log(z) / sys.Ts).ToArray();
+                    tFinal = EstimateHorizon(s);
+                }
+                int k = Math.Max(1, (int)Math.Ceiling(tFinal / sys.Ts - 1e-9));
+                return Enumerable.Range(0, k + 1).Select(i => i * sys.Ts).ToArray();
+            }
+            if (!(tFinal > 0)) tFinal = EstimateHorizon(p);
+            double wmax = p.Select(z => Complex.Abs(z)).DefaultIfEmpty(1).Max();
+            int nPts = (int)Math.Clamp(Math.Ceiling(tFinal * Math.Max(wmax, 1e-3) * 4), 500, 5000);
+            return Enumerable.Range(0, nPts + 1).Select(i => tFinal * i / nPts).ToArray();
+        }
+
+        private static double EstimateHorizon(Complex[] poles)
+        {
+            var stable = poles.Where(z => z.Real < -1e-9).ToArray();
+            var unstable = poles.Where(z => z.Real > 1e-9).ToArray();
+            double t;
+            if (unstable.Length > 0) t = 5 / unstable.Max(z => z.Real);
+            else if (stable.Length > 0)
+            {
+                t = 7 / stable.Min(z => -z.Real);
+                // ungedämpfte/integrierende Anteile: einige Perioden zeigen
+                var marginal = poles.Where(z => Math.Abs(z.Real) <= 1e-9 && Math.Abs(z.Imaginary) > 1e-9).ToArray();
+                if (marginal.Length > 0) t = Math.Max(t, 20 * Math.PI / marginal.Min(z => Math.Abs(z.Imaginary)));
+            }
+            else
+            {
+                var osc = poles.Where(z => Math.Abs(z.Imaginary) > 1e-9).ToArray();
+                t = osc.Length > 0 ? 20 * Math.PI / osc.Min(z => Math.Abs(z.Imaginary)) : 10;
+            }
+            // auf eine runde Zahl
+            double mag = Math.Pow(10, Math.Floor(Math.Log10(t)));
+            double f = t / mag;
+            return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * mag;
+        }
+
+        /// <summary>Simuliert y für den Eingang u(t) (Halteglied zwischen den Abtastwerten, gleichmäßiges t).</summary>
+        private static double[] Run(Ss s, double[] t, double[] u, Matrix x0 = null)
+        {
+            int n = s.Order;
+            var y = new double[t.Length];
+            var x = x0 ?? Matrix.Zeros(n, 1);
+            Matrix ad, bd;
+            if (s.IsDiscrete) { ad = s.A; bd = s.B; }
+            else
+            {
+                double dt = t.Length > 1 ? t[1] - t[0] : 1;
+                for (int i = 2; i < t.Length; i++)
+                    if (Math.Abs(t[i] - t[i - 1] - dt) > 1e-6 * Math.Max(dt, 1e-12)) throw new ArgumentException("Lsim: Zeitvektor muss gleichmäßig sein");
+                (ad, bd) = Discretize(s.A, s.B, dt);
+            }
+            double d = s.D[0, 0];
+            for (int k = 0; k < t.Length; k++)
+            {
+                y[k] = (n > 0 ? (s.C * x)[0, 0] : 0) + d * u[k];
+                if (n > 0) x = ad * x + bd * u[k];
+            }
+            return y;
+        }
+
+        public static Response StepResponse(Lti sys, double tFinal = 0)
+        {
+            var t = DefaultTime(sys, tFinal);
+            return new Response(t, Run(sys.ToSs(), t, Enumerable.Repeat(1.0, t.Length).ToArray()));
+        }
+
+        public static Response StepResponse(Lti sys, double[] t) =>
+            new(t, Run(sys.ToSs(), t, Enumerable.Repeat(1.0, t.Length).ToArray()));
+
+        /// <summary>Impulsantwort (diskret: Rechteckpuls der Fläche 1, wie MATLAB).</summary>
+        public static Response ImpulseResponse(Lti sys, double tFinal = 0)
+        {
+            var t = DefaultTime(sys, tFinal);
+            var s = sys.ToSs();
+            if (s.IsDiscrete)
+            {
+                var u = new double[t.Length]; u[0] = 1 / s.Ts;
+                return new Response(t, Run(s, t, u));
+            }
+            if (s.D[0, 0] != 0) throw new InvalidOperationException("Impulse: System hat Durchgriff (D ≠ 0), die Antwort enthält einen Dirac-Stoß");
+            return new Response(t, Run(s, t, new double[t.Length], s.B));
+        }
+
+        public static Response LsimResponse(Lti sys, double[] u, double[] t)
+        {
+            if (u.Length != t.Length) throw new ArgumentException($"Lsim: u hat {u.Length}, t hat {t.Length} Werte");
+            return new Response(t, Run(sys.ToSs(), t, u));
+        }
+
+        /// <summary>Anstiegszeit (10–90 %), Einschwingzeit (2 %), Überschwingen in % usw.</summary>
+        public static StepInfoResult StepInfo(Lti sys, double settlingThreshold = 0.02)
+        {
+            // feines Zeitraster, damit Kennwerte genau werden
+            var coarse = DefaultTime(sys, 0);
+            double tEnd = coarse[^1];
+            var t = sys.IsDiscrete ? coarse : Linspace(0, tEnd, 20001);
+            var y = StepResponse(sys, t).Y;
+            return StepInfo(y, t, DcGain(sys), settlingThreshold);
+        }
+
+        public static StepInfoResult StepInfo(double[] y, double[] t, double yFinal, double settlingThreshold = 0.02)
+        {
+            double y0 = y[0], dy = yFinal - y0;
+            double Cross(double level)
+            {
+                for (int i = 1; i < y.Length; i++)
+                    if ((y[i] - level) * Math.Sign(dy) >= 0)
+                        return t[i - 1] + (t[i] - t[i - 1]) * (level - y[i - 1]) / (y[i] - y[i - 1]);
+                return double.NaN;
+            }
+            double rise = Cross(y0 + 0.9 * dy) - Cross(y0 + 0.1 * dy);
+            double tol = settlingThreshold * Math.Abs(dy);
+            double settle = 0;
+            for (int i = y.Length - 1; i >= 0; i--)
+                if (Math.Abs(y[i] - yFinal) > tol)
+                {
+                    settle = i == y.Length - 1 ? double.NaN
+                        : t[i] + (t[i + 1] - t[i]) * (Math.Abs(y[i] - yFinal) - tol) / (Math.Abs(y[i] - yFinal) - Math.Abs(y[i + 1] - yFinal));
+                    break;
+                }
+            int iPeak = 0; for (int i = 1; i < y.Length; i++) if (Math.Abs(y[i]) > Math.Abs(y[iPeak])) iPeak = i;
+            double over = dy == 0 ? 0 : Math.Max(0, 100 * (y.Max(v => (v - y0) * Math.Sign(dy)) - Math.Abs(dy)) / Math.Abs(dy));
+            double under = dy == 0 ? 0 : Math.Max(0, 100 * -y.Min(v => (v - y0) * Math.Sign(dy)) / Math.Abs(dy));
+            int iRise = Array.FindIndex(y, v => (v - (y0 + 0.9 * dy)) * Math.Sign(dy) >= 0);
+            var after = iRise < 0 ? y : y.Skip(iRise).ToArray();
+            return new StepInfoResult(rise, settle, after.Min(), after.Max(), over, under, Math.Abs(y[iPeak]), t[iPeak]);
+        }
+
+        // ---- Frequenzgang ----
+        public static Complex[] Freqresp(Lti sys, double[] w)
+        {
+            var g = sys.ToTf();
+            return w.Select(x =>
+            {
+                var s = g.IsDiscrete ? Complex.Exp(new Complex(0, x * g.Ts)) : new Complex(0, x);
+                return Poly.Eval(g.Num, s) / Poly.Eval(g.Den, s);
+            }).ToArray();
+        }
+
+        /// <summary>Logarithmisch verteilte Werte 10^a … 10^b.</summary>
+        public static double[] Logspace(double a, double b, int n = 50) => Linspace(a, b, n).Select(v => Math.Pow(10, v)).ToArray();
+
+        private static double[] DefaultFrequencies(params Lti[] systems)
+        {
+            var corners = systems.SelectMany(s =>
+            {
+                var r = Pole(s).Concat(Zero(s));
+                if (s.IsDiscrete) r = r.Where(z => Complex.Abs(z) > 1e-12).Select(z => Complex.Log(z) / s.Ts);
+                return r;
+            }).Select(z => Complex.Abs(z)).Where(v => v > 1e-9 && double.IsFinite(v)).ToArray();
+            double lo = corners.Length > 0 ? Math.Floor(Math.Log10(corners.Min())) - 1 : -1;
+            double hi = corners.Length > 0 ? Math.Ceiling(Math.Log10(corners.Max())) + 1 : 1;
+            var discrete = systems.Where(s => s.IsDiscrete).Select(s => Math.PI / s.Ts).DefaultIfEmpty(double.PositiveInfinity).Min();
+            if (double.IsFinite(discrete)) hi = Math.Min(hi, Math.Log10(discrete));
+            if (hi - lo < 2) { lo = (lo + hi) / 2 - 1; hi = lo + 2; }
+            int n = (int)Math.Ceiling((hi - lo) * 100) + 1;
+            return Logspace(lo, hi, n);
+        }
+
+        private static double[] Unwrap(double[] phaseRad)
+        {
+            var r = (double[])phaseRad.Clone();
+            for (int i = 1; i < r.Length; i++)
+            {
+                double d = r[i] - r[i - 1];
+                r[i] -= 2 * Math.PI * Math.Round(d / (2 * Math.PI));
+            }
+            return r;
+        }
+
+        public static FreqResponse BodeResponse(Lti sys, double[] w = null)
+        {
+            w ??= DefaultFrequencies(sys);
+            var h = Freqresp(sys, w);
+            var ph = Unwrap(h.Select(z => z.Phase).ToArray()).Select(v => v * 180 / Math.PI).ToArray();
+            // Phase bei kleinen Frequenzen so wählen, wie sie sich aus Polen/Nullstellen ergibt (MATLAB-Konvention)
+            var g = sys.ToTf();
+            if (!g.IsDiscrete && ph.Length > 0)
+            {
+                int integrators = 0; foreach (var v in g.Den.Reverse()) { if (v == 0) integrators++; else break; }
+                int differentiators = 0; foreach (var v in g.Num.Reverse()) { if (v == 0) differentiators++; else break; }
+                double k = Poly.Eval(g.Num[..^differentiators], 0.0) / Poly.Eval(g.Den[..^integrators], 0.0);
+                double expected = (differentiators - integrators) * 90 + (k < 0 ? -180 : 0);
+                double shift = 360 * Math.Round((expected - ph[0]) / 360);
+                ph = ph.Select(v => v + shift).ToArray();
+            }
+            return new FreqResponse(w, h.Select(z => z.Magnitude).ToArray(), ph, h);
+        }
+
+        public static MarginResult Margin(Lti sys)
+        {
+            var w = DefaultFrequencies(sys);
+            // feiner abtasten, dann Nullstellen der Kriterien per Bisektion
+            w = Logspace(Math.Log10(w[0]) - 1, Math.Log10(w[^1]) + 1, 4000);
+            var r = BodeResponse(sys, w);
+            double gm = double.PositiveInfinity, wcg = double.NaN, pm = double.PositiveInfinity, wcp = double.NaN;
+            Func<double, double> magDb = x => 20 * Math.Log10(Complex.Abs(Freqresp(sys, new[] { x })[0]));
+            double PhaseAt(double x, double near)
+            {
+                var p = Freqresp(sys, new[] { x })[0].Phase * 180 / Math.PI;
+                return p + 360 * Math.Round((near - p) / 360);
+            }
+            double Bisect(Func<double, double> f, double a, double b)
+            {
+                double fa = f(a);
+                for (int i = 0; i < 80; i++)
+                {
+                    double m = Math.Sqrt(a * b), fm = f(m);
+                    if (Math.Sign(fm) == Math.Sign(fa)) { a = m; fa = fm; } else b = m;
+                }
+                return Math.Sqrt(a * b);
+            }
+            for (int i = 1; i < w.Length; i++)
+            {
+                double m0 = 20 * Math.Log10(r.Mag[i - 1]), m1 = 20 * Math.Log10(r.Mag[i]);
+                if (Math.Sign(m0) != Math.Sign(m1) && double.IsFinite(m0) && double.IsFinite(m1))
+                {
+                    double x = Bisect(magDb, w[i - 1], w[i]);
+                    double p = PhaseAt(x, r.PhaseDeg[i]);
+                    double margin = p + 180; margin -= 360 * Math.Round(margin / 360);
+                    if (Math.Abs(margin) < Math.Abs(pm)) { pm = margin; wcp = x; }
+                }
+                // Phasendurchgang durch −180° + k·360°
+                double k0 = Math.Floor((r.PhaseDeg[i - 1] + 180) / 360), k1 = Math.Floor((r.PhaseDeg[i] + 180) / 360);
+                if (k0 != k1)
+                {
+                    double target = 360 * Math.Max(k0, k1) - 180;
+                    double near = r.PhaseDeg[i];
+                    double x = Bisect(v => PhaseAt(v, near) - target, w[i - 1], w[i]);
+                    double g = 1 / Complex.Abs(Freqresp(sys, new[] { x })[0]);
+                    if (Math.Abs(Math.Log(g)) < Math.Abs(Math.Log(gm))) { gm = g; wcg = x; }
+                }
+            }
+            return new MarginResult(gm, pm, wcg, wcp);
+        }
+
+        // ---- Diagramme ----
+        private static string Label(Lti s, int i, int n) => s.Name != "" ? s.Name : n > 1 ? $"sys{i + 1}" : "sys";
+
+        /// <summary>Sprungantworten in das aktuelle Diagramm.</summary>
+        public static Response Step(params Lti[] systems) => Step(0, systems);
+        public static Response Step(double tFinal, params Lti[] systems)
+        {
+            Response last = null;
+            for (int i = 0; i < systems.Length; i++)
+            {
+                last = StepResponse(systems[i], tFinal);
+                Plot(last.T, last.Y, Label(systems[i], i, systems.Length), systems[i].IsDiscrete ? "stairs" : null);
+            }
+            Labels(title: "Sprungantwort", xlabel: "t in s", ylabel: "Amplitude");
+            return last;
+        }
+
+        public static Response Impulse(params Lti[] systems)
+        {
+            Response last = null;
+            for (int i = 0; i < systems.Length; i++)
+            {
+                last = ImpulseResponse(systems[i]);
+                Plot(last.T, last.Y, Label(systems[i], i, systems.Length), systems[i].IsDiscrete ? "stairs" : null);
+            }
+            Labels(title: "Impulsantwort", xlabel: "t in s", ylabel: "Amplitude");
+            return last;
+        }
+
+        public static Response Lsim(Lti sys, double[] u, double[] t)
+        {
+            var r = LsimResponse(sys, u, t);
+            Plot(t, u, "u", sys.IsDiscrete ? "stairs" : null);
+            Plot(t, r.Y, Label(sys, 0, 1), sys.IsDiscrete ? "stairs" : null);
+            Labels(title: "Lineare Simulation", xlabel: "t in s", ylabel: "Amplitude");
+            return r;
+        }
+
+        /// <summary>Bode-Diagramm: Betrag in dB und Phase in Grad untereinander (zwei Subplots im aktuellen Fenster).</summary>
+        public static FreqResponse Bode(params Lti[] systems) => Bode(null, systems);
+        public static FreqResponse Bode(double[] w, params Lti[] systems)
+        {
+            w ??= DefaultFrequencies(systems);
+            var rs = systems.Select(s => BodeResponse(s, w)).ToArray();
+            Subplot(2, 1, 1, "Bode-Diagramm");
+            for (int i = 0; i < rs.Length; i++) Plot(rs[i].W, rs[i].Mag.Select(m => 20 * Math.Log10(m)).ToArray(), Label(systems[i], i, systems.Length));
+            Labels(ylabel: "Betrag in dB", xscale: "log");
+            Subplot(2, 1, 2);
+            for (int i = 0; i < rs.Length; i++) Plot(rs[i].W, rs[i].PhaseDeg, Label(systems[i], i, systems.Length));
+            Labels(ylabel: "Phase in °", xlabel: "ω in rad/s", xscale: "log");
+            return rs[^1];
+        }
+
+        /// <summary>Bode-Diagramm mit Stabilitätsreserven im Titel (wie margin ohne Rückgabewerte).</summary>
+        public static MarginResult MarginPlot(Lti sys)
+        {
+            var m = Margin(sys);
+            Bode(sys);
+            Subplot(2, 1, 1, $"Gm = {Num(m.GmDb)} dB (bei {Num(m.Wcg)} rad/s), Pm = {Num(m.Pm)}° (bei {Num(m.Wcp)} rad/s)");
+            return m;
+        }
+
+        /// <summary>Nyquist-Ortskurve (positive und negative Frequenzen) mit dem kritischen Punkt −1.</summary>
+        public static void Nyquist(params Lti[] systems)
+        {
+            var w = DefaultFrequencies(systems);
+            w = Logspace(Math.Log10(w[0]) - 1, Math.Log10(w[^1]) + 1, 2000);
+            for (int i = 0; i < systems.Length; i++)
+            {
+                var h = Freqresp(systems[i], w);
+                var re = h.Reverse().Select(z => z.Real).Concat(h.Select(z => z.Real)).ToArray();
+                var im = h.Reverse().Select(z => -z.Imaginary).Concat(h.Select(z => z.Imaginary)).ToArray();
+                // Pole auf der imaginären Achse (z. B. Integrator) lassen die Kurve gegen unendlich laufen:
+                // dann auf den Bereich um den kritischen Punkt beschränken, wie MATLAB
+                bool marginal = Pole(systems[i]).Any(p => systems[i].IsDiscrete ? Math.Abs(Complex.Abs(p) - 1) < 1e-9 : Math.Abs(p.Real) < 1e-9);
+                if (marginal)
+                {
+                    var mags = h.Select(z => z.Magnitude).Where(double.IsFinite).OrderBy(v => v).ToArray();
+                    double lim = 5 * Math.Max(1, mags.Length > 0 ? mags[mags.Length / 2] : 1);
+                    for (int k = 0; k < re.Length; k++) if (Math.Abs(re[k]) > lim || Math.Abs(im[k]) > lim) { re[k] = double.NaN; im[k] = double.NaN; }
+                }
+                Plot(re, im, Label(systems[i], i, systems.Length));
+            }
+            Plot(new[] { -1.0 }, new[] { 0.0 }, "−1", "x");
+            Labels(title: "Nyquist-Diagramm", xlabel: "Re", ylabel: "Im");
+        }
+
+        /// <summary>Pol-Nullstellen-Plan: Pole als ×, Nullstellen als ○.</summary>
+        public static void Pzmap(params Lti[] systems)
+        {
+            for (int i = 0; i < systems.Length; i++)
+            {
+                var p = Pole(systems[i]); var z = Zero(systems[i]);
+                var name = Label(systems[i], i, systems.Length);
+                if (p.Length > 0) Plot(p.Select(c => c.Real).ToArray(), p.Select(c => c.Imaginary).ToArray(), $"{name} Pole", "x");
+                if (z.Length > 0) Plot(z.Select(c => c.Real).ToArray(), z.Select(c => c.Imaginary).ToArray(), $"{name} Nullstellen", "o");
+            }
+            if (systems.Any(s => s.IsDiscrete))
+            {
+                var phi = Linspace(0, 2 * Math.PI, 200);
+                Plot(phi.Select(Math.Cos).ToArray(), phi.Select(Math.Sin).ToArray(), "Einheitskreis", "dash");
+            }
+            Labels(title: "Pol-Nullstellen-Plan", xlabel: "Re", ylabel: "Im");
+        }
+
+        /// <summary>Wurzelortskurve für k ≥ 0 (Pole von 1 + k·G).</summary>
+        public static void Rlocus(Lti sys, double[] gains = null)
+        {
+            var g = sys.ToTf();
+            gains ??= new[] { 0.0 }.Concat(Logspace(-3, 3, 600)).ToArray();
+            int n = g.Den.Length - 1;
+            var branches = new List<Complex[]>();
+            Complex[] prev = null;
+            foreach (var k in gains)
+            {
+                var r = Poly.Roots(Poly.Add(g.Den, Poly.Scale(g.Num, k)));
+                if (r.Length != n) continue;
+                if (prev != null)
+                {
+                    // Äste nach Nähe zuordnen
+                    var rest = r.ToList(); var ordered = new Complex[n];
+                    for (int j = 0; j < n; j++)
+                    {
+                        int best = 0; for (int q = 1; q < rest.Count; q++) if (Complex.Abs(rest[q] - prev[j]) < Complex.Abs(rest[best] - prev[j])) best = q;
+                        ordered[j] = rest[best]; rest.RemoveAt(best);
+                    }
+                    r = ordered;
+                }
+                branches.Add(r); prev = r;
+            }
+            for (int j = 0; j < n; j++)
+                Plot(branches.Select(b => b[j].Real).ToArray(), branches.Select(b => b[j].Imaginary).ToArray(), $"Ast {j + 1}");
+            var p = Pole(g); var z = Zero(g);
+            Plot(p.Select(c => c.Real).ToArray(), p.Select(c => c.Imaginary).ToArray(), "Pole", "x");
+            if (z.Length > 0) Plot(z.Select(c => c.Real).ToArray(), z.Select(c => c.Imaginary).ToArray(), "Nullstellen", "o");
+            Labels(title: "Wurzelortskurve", xlabel: "Re", ylabel: "Im");
+        }
+    }
+}
