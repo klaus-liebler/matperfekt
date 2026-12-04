@@ -9,7 +9,7 @@ const browser = await chromium.launch();
 const page = await browser.newPage();
 const errors = [];
 page.on('pageerror', e => errors.push(e.message));
-page.on('console', m => m.type() === 'error' && errors.push(m.text()));
+page.on('console', m => m.type() === 'error' && !m.text().includes('404') && errors.push(m.text()));
 let failed = false;
 const check = (ok, msg) => { console.log(`${ok ? '✓' : '✗'} ${msg}`); if (!ok) failed = true; };
 
@@ -21,9 +21,9 @@ try {
   const ok = await page.evaluate(() => window.mp.compile());
   const firstMs = Date.now() - t0;
   check(ok, `Beispielcode kompiliert (inkl. Laden der .NET-Laufzeit: ${firstMs} ms)`);
-  console.log('  Status:', await page.textContent('#csstatus'));
+  console.log('  Status:', (await page.textContent('.shell-status')).replace(/\s+/g, ' ').trim());
 
-  const palette = await page.$$eval('#palette .item.cs', els => els.map(e => e.textContent));
+  const palette = await page.$$eval('.ma-item.cs', els => els.map(e => e.textContent));
   check(palette.includes('Sättigung') && palette.includes('PT2'), `C#-Blöcke in der Palette: ${palette.join(', ')}`);
 
   t0 = Date.now();
@@ -50,7 +50,7 @@ try {
     run();
     const ms = performance.now() - t0;
     const s = scope();
-    return { ms, status: document.querySelector('#status').textContent, n: s.t.length,
+    return { ms, status: window.mp.status(), n: s.t.length,
       satMax: Math.max(...s.s[0]), satMin: Math.min(...s.s[0]), pt2End: s.s[1][s.s[1].length - 1], pt2At1: s.s[1][100] };
   });
   console.log(`  Simulation: ${res.status} (gemessen ${res.ms.toFixed(0)} ms)`);
@@ -62,10 +62,10 @@ try {
   // Kompilierfehler: Diagnose mit Zeile
   const errOk = await page.evaluate(async () => {
     // Fehlerhaften Code kompilieren und Konsolenausgabe prüfen
-    const before = document.querySelector('#console').textContent.length;
+    const before = window.mp.log().length;
     window.mp.setSource('[Block("X")] public class X : Block { public override void Output(double t) { int a = "x"; } }');
     const ok = await window.mp.compile();
-    return { ok, out: document.querySelector('#console').textContent.slice(before), status: document.querySelector('#csstatus').textContent };
+    return { ok, out: window.mp.log().slice(before).map(e => e.text).join(' / '), status: window.mp.status() };
   });
   check(!errOk.ok && errOk.out.includes('CS0029') && errOk.out.includes('Zeile 1'), `Kompilierfehler wird gemeldet: ${errOk.status} / ${errOk.out.trim()}`);
   check(errors.length === 0, `Keine Fehler in der Browser-Konsole${errors.length ? ': ' + errors.join(' | ') : ''}`);

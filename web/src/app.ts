@@ -1,0 +1,53 @@
+// Einstieg: Anwendungsfenster aus @klaus-liebler/ui-shell (Titelleiste, Arbeitsbereiche mit Ribbon, Statusleiste),
+// wie bei Factory-in-a-Box und sensact. Die Reihenfolge der RegisterApp()-Aufrufe ist die im Umschalter.
+import '@klaus-liebler/ui-shell/ui/base.css';
+import '@klaus-liebler/ui-shell/ui/components.css';
+import '@klaus-liebler/ui-shell/shell/app-shell.ts';
+import type { AppShell } from '@klaus-liebler/ui-shell/shell/app-shell.ts';
+import './workspaces/model-app';
+import './workspaces/code-app';
+import './workspaces/monitor-app';
+import './workspaces/log-app';
+import './workspaces/workspaces.css';
+import type { ModelApp } from './workspaces/model-app';
+import type { CodeApp } from './workspaces/code-app';
+import { deviceConnection } from './workspaces/monitor-app';
+import { logEntries, subscribeLog } from './log';
+import { model } from './model-store';
+import logoSvg from './assets/logo.svg?raw';
+
+const shell = document.querySelector('app-shell') as AppShell;
+const modelApp = document.createElement('model-app') as ModelApp;
+const codeApp = document.createElement('code-app') as CodeApp;
+
+shell.RegisterApp('/', 'Modell', 'simulator', modelApp, { group: 'Modellierung', description: 'Blockdiagramm bauen und simulieren' });
+shell.RegisterApp('/csharp', 'C#-Blöcke', 'build', codeApp, { group: 'Modellierung', description: 'Eigene Blöcke in C# schreiben, im Browser kompilieren' });
+shell.RegisterApp('/monitor', 'Monitor & Tune', 'device', document.createElement('monitor-app'), { group: 'Hardware', description: 'ESP32-S3 über WebUSB: Signale live, Parameter verstellen' });
+shell.RegisterApp('/log', 'Meldungen', 'messages', document.createElement('log-app'), { group: 'System', description: 'Compiler, Simulation, Hardware' });
+
+const notable = (l: string) => l !== 'info';
+shell.Start({
+  productName: 'MatPerfekt',
+  logoSvg,
+  hostLabel: 'Simulation im Browser',
+  connection: deviceConnection,
+  notifications: {
+    initial: () => logEntries().filter(e => notable(e.level)).length,
+    subscribe: cb => void subscribeLog(added => cb(added.filter(e => notable(e.level)).length)),
+    path: '/log',
+    title: n => (n ? `${n} neue Warnungen/Fehler` : 'Meldungen'),
+  },
+  statusInfo: 'MatPerfekt 0.2',
+});
+
+// Für automatisierte Browser-Tests (test/e2e-csharp.mjs)
+(window as any).mp = {
+  model,
+  get editor() { return modelApp.editor; },
+  run: () => modelApp.run(),
+  scope: () => modelApp.scope,
+  compile: () => codeApp.compile(),
+  setSource: (s: string) => (codeApp.source = s),
+  log: () => [...logEntries()],
+  status: () => document.querySelector('.shell-status')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+};

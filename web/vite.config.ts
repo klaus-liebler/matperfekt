@@ -1,2 +1,7 @@
 import { defineConfig } from 'vite';
-export default defineConfig({ base: './', build: { target: 'es2022', chunkSizeWarningLimit: 5000 } });
+export default defineConfig({
+  base: './',
+  // @klaus-liebler/ui-shell kommt per file:-Link aus ../../npm-packages: lit nur einmal bündeln
+  resolve: { dedupe: ['lit', 'lit-html', '@lit/reactive-element'] },
+  build: { target: 'es2022', chunkSizeWarningLimit: 5000 },
+});
