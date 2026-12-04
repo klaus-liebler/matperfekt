@@ -81,7 +81,9 @@ try {
   check(scriptOk, 'Beispielskript läuft fehlerfrei');
   if (!scriptOk) console.log(await page.evaluate(() => window.mp.log().filter(e => e.source === 'Skript').map(e => e.text).join('\n')));
   check(/Kp = 2: Überschwingen -?[0-9.]+ %, y\(15 s\) = [0-9.]+/.test(out), 'Parameterstudie gibt für jedes Kp eine Zeile aus');
-  check(figs === 2, `Zwei Diagramme gezeichnet (${figs})`);
+  check(figs === 2, `Zwei Diagrammfenster gezeichnet (${figs})`);
+  const axesCount = await page.$$eval(".sa-fig canvas", e => e.length);
+  check(axesCount === 4, `Vier Subplots (${axesCount})`);
   const shown = await page.evaluate(() => window.mp.model.blocks.map(b => b.type).join(','));
   check(shown === 'Step,Sum,PID,TransferFcn,Scope', `Show() öffnet das Modell im Diagramm (${shown})`);
   await page.evaluate(() => window.mp.undo());
