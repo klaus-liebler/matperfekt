@@ -13,6 +13,7 @@ import { CS_PREFIX } from '../csharp/dotnet';
 import { csharp, exampleModel, model } from '../model-store';
 import { History, baseName, loadLocal, openFile, parse, saveFile, saveLocal, serialize, usesCSharp, ModelFileError, type ModelDocument } from '../model-io';
 import type { Model } from '../engine/model';
+import { formatVector, parseVector, type ParamDef, type ParamValue } from '../engine/block';
 import { log } from '../log';
 import './model-app.css';
 
@@ -191,7 +192,20 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     this.scope = { t: [], s: [], n: [] }; this.draw();
   }
 
-  private setParam(b: BlockInstance, name: string, v: number) { b.params[name] = v; this.editor.render(); this.commit(); }
+  private setParam(b: BlockInstance, name: string, v: ParamValue) { b.params[name] = v; this.editor.render(); this.commit(); }
+
+  private paramInput(b: BlockInstance, d: ParamDef) {
+    const cur = b.params[d.name] ?? d.default;
+    if (Array.isArray(d.default)) {
+      return html`<input type="text" .value=${formatVector(Array.isArray(cur) ? cur : [cur])} title=${d.help ?? 'Zahlen mit Leerzeichen getrennt'}
+        @change=${(e: Event) => {
+          const inp = e.target as HTMLInputElement, v = parseVector(inp.value);
+          if (v) { inp.classList.remove('bad'); this.setParam(b, d.name, v); } else inp.classList.add('bad');
+        }}>`;
+    }
+    return html`<input type="number" step="any" .value=${String(cur)} title=${d.help ?? ''}
+      @change=${(e: Event) => { const v = +(e.target as HTMLInputElement).value; if (Number.isFinite(v)) this.setParam(b, d.name, v); }}>`;
+  }
 
   private renderProps() {
     const b = this.selected;
@@ -200,7 +214,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     if (!bt) return html`<p><b>${b.id}</b></p><p class="hint">Blocktyp fehlt. C#-Code neu kompilieren.</p>`;
     return html`<p><b>${b.id}</b> <span class="chip">${bt.label ?? bt.type}</span></p>
       ${bt.params.length ? bt.params.map(p => html`<label>${p.name}${p.tunable ? html` <span class="chip ok" title="im Betrieb einstellbar">Tune</span>` : ''}
-        <input type="number" step="any" .value=${String(b.params[p.name])} @change=${(e: Event) => this.setParam(b, p.name, +(e.target as HTMLInputElement).value)}></label>`)
+        ${this.paramInput(b, p)}${p.help ? html`<small class="hint">${p.help}</small>` : ''}</label>`)
         : html`<p class="hint">Keine Parameter</p>`}`;
   }
 

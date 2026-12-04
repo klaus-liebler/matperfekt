@@ -38,7 +38,8 @@ export function parse(text: string): ModelDocument {
     if (!isStr(b?.id) || !isStr(b.type) || !isNum(b.x) || !isNum(b.y) || typeof b.params !== 'object' || b.params === null)
       throw new ModelFileError(`Ungültiger Block: ${JSON.stringify(b)}`);
     if (ids.has(b.id)) throw new ModelFileError(`Block-ID ${b.id} kommt doppelt vor.`);
-    for (const [k, v] of Object.entries(b.params)) if (!isNum(v)) throw new ModelFileError(`Parameter ${b.id}.${k} ist keine Zahl.`);
+    for (const [k, v] of Object.entries(b.params))
+      if (!isNum(v) && !(Array.isArray(v) && v.length > 0 && v.every(isNum))) throw new ModelFileError(`Parameter ${b.id}.${k} ist keine Zahl und kein Zahlenvektor.`);
     ids.add(b.id);
   }
   for (const l of m.lines) {

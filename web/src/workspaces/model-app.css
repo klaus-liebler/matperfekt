@@ -26,3 +26,6 @@ model-app { grid-template-columns: 170px minmax(0, 1fr) 240px; height: 100%; min
 .port { fill: #334155; cursor: crosshair; } .port:hover { fill: var(--ui-color-accent); }
 .line { fill: none; stroke: #334155; stroke-width: 1.5; } .line.sel { stroke: var(--ui-color-accent); stroke-width: 2.5; }
 .tmp { fill: none; stroke: var(--ui-color-accent); stroke-dasharray: 4; }
+.ma-props input.bad { border-color: var(--ui-color-error); background: var(--ui-color-error-soft); }
+.ma-props small.hint { display: block; font-size: 11px; }
+.blk.cs rect { stroke: #7c3aed; }
