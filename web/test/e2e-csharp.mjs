@@ -74,7 +74,7 @@ try {
   check(!errOk.ok && errOk.out.includes('CS0029') && errOk.out.includes('Zeile 1'), `Kompilierfehler wird gemeldet: ${errOk.status} / ${errOk.out.trim()}`);
 
   // C#-Skript: Beispielskript baut Modelle, simuliert, plottet und öffnet ein Modell im Diagramm
-  await page.evaluate(() => { history.pushState(null, '', './script'); dispatchEvent(new PopStateEvent('popstate')); });
+  await page.evaluate(() => { location.hash = '#/script'; });
   await page.waitForSelector('script-app .monaco-editor');
   t0 = Date.now();
   const scriptOk = await within(90000, 'Beispielskript', page.evaluate(() => window.mp.runScript()));

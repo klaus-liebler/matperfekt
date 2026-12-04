@@ -4,6 +4,7 @@ import '@klaus-liebler/ui-shell/ui/base.css';
 import '@klaus-liebler/ui-shell/ui/components.css';
 import '@klaus-liebler/ui-shell/shell/app-shell.ts';
 import type { AppShell } from '@klaus-liebler/ui-shell/shell/app-shell.ts';
+import { useHashRouting } from '@klaus-liebler/ui-shell/shell/router.ts';
 import './workspaces/model-app';
 import './workspaces/code-app';
 import './workspaces/script-app';
@@ -28,6 +29,10 @@ shell.RegisterApp('/csharp', 'C#-Blöcke', 'build', codeApp, { group: 'Modellier
 shell.RegisterApp('/script', 'Skript', 'terminal', scriptApp, { group: 'Modellierung', description: 'C#-Skripte statt MATLAB: Modelle bauen, simulieren, plotten' });
 shell.RegisterApp('/monitor', 'Monitor & Tune', 'device', document.createElement('monitor-app'), { group: 'Hardware', description: 'ESP32-S3 über WebUSB: Signale live, Parameter verstellen' });
 shell.RegisterApp('/log', 'Meldungen', 'messages', document.createElement('log-app'), { group: 'System', description: 'Compiler, Simulation, Hardware' });
+
+// Arbeitsbereiche im Fragment (#/script): die App liegt als statische Seite unter einem Unterpfad
+// (liebler.iui.hs-osnabrueck.de/matperfekt/), dort gibt es keinen Rückfall von /matperfekt/script auf index.html.
+useHashRouting();
 
 const notable = (l: string) => l !== 'info';
 shell.Start({
