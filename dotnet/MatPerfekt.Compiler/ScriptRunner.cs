@@ -36,7 +36,7 @@ public sealed class ScriptRunner
             [
                 CSharpSyntaxTree.ParseText(source, ParseOptions, ScriptFile, System.Text.Encoding.UTF8),
                 CSharpSyntaxTree.ParseText(ApiSource, ParseOptions, "ScriptApi.cs", System.Text.Encoding.UTF8),
-                CSharpSyntaxTree.ParseText(GlobalUsings, ParseOptions, "GlobalUsings.cs"),
+                CSharpSyntaxTree.ParseText(GlobalUsings, ParseOptions, "GlobalUsings.cs", System.Text.Encoding.UTF8), // PDB braucht ein Encoding je Datei
             ],
             BlockCompiler.References,
             new CSharpCompilationOptions(OutputKind.ConsoleApplication,
