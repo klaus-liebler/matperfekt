@@ -61,6 +61,7 @@ void modelApp.updateComplete.then(() => codeApp.updateComplete).then(() => model
   scope: () => modelApp.scope,
   compile: () => codeApp.compile(),
   runScript: (src?: string) => { if (src !== undefined) scriptApp.source = src; return scriptApp.run(); },
+  stopScript: () => scriptApp.stop(),
   setSource: (s: string) => (codeApp.source = s),
   log: () => [...logEntries()],
   undo: () => modelApp.undo(),

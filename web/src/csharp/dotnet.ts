@@ -24,12 +24,15 @@ let scriptHost: ScriptHost = () => { throw new Error('Kein Skript-Host'); };
 
 export const CS_PREFIX = 'cs:';
 let runtime: Promise<Interop> | undefined;
+/** Basis-URL der App; im Web Worker gibt es kein document und der Haupt-Thread reicht sie herein. */
+let baseUrl: string | undefined;
+export const setDotnetBase = (url: string) => { baseUrl = url; };
 
 /** Lädt die Laufzeit beim ersten Aufruf (mehrere MB, danach aus dem Browser-Cache). */
 export function loadDotnet(onProgress?: (msg: string) => void): Promise<Interop> {
   runtime ??= (async () => {
     onProgress?.('.NET-Laufzeit wird geladen …');
-    const url = new URL('dotnet/_framework/dotnet.js', document.baseURI).href;
+    const url = new URL('dotnet/_framework/dotnet.js', baseUrl ?? document.baseURI).href;
     const { dotnet } = await import(/* @vite-ignore */ url);
     const rt = await dotnet.create();
     rt.setModuleImports('matperfekt-host', { call: (op: string, json: string) => scriptHost(op, json) });

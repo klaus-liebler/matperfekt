@@ -93,6 +93,18 @@ try {
   const rtOut = await page.textContent('.sa-out');
   check(!rtErr && rtOut.includes('Unbekannter Blocktyp') && rtOut.includes('Zeile 3'), `Laufzeitfehler mit Zeile: ${rtOut.replace(/\s+/g, ' ').trim().slice(0, 200)}`);
 
+
+  // Skript im Web Worker: Seite bleibt bedienbar, Stopp bricht eine Endlosschleife ab
+  const pending = page.evaluate(() => window.mp.runScript('Print("los");\nwhile (true) { }'));
+  await page.waitForFunction(() => document.querySelector('.sa-out')?.textContent.includes('los'), null, { timeout: 30000 });
+  const responsive = await page.evaluate(() => new Promise(r => setTimeout(() => r(true), 50)));
+  check(responsive, 'Seite reagiert während der Endlosschleife');
+  await page.evaluate(() => window.mp.stopScript());
+  const stopped = await pending;
+  check(stopped === false && (await page.textContent('.sa-out')).includes('Abgebrochen'), 'Stopp bricht das Skript ab');
+  const again = await page.evaluate(() => window.mp.runScript('Print(1 + 1);'));
+  check(again && (await page.textContent('.sa-out')).includes('2'), 'Nach dem Abbruch läuft das nächste Skript (neue Laufzeit)');
+
   check(errors.length === 0, `Keine Fehler in der Browser-Konsole${errors.length ? ': ' + errors.join(' | ') : ''}`);
 } catch (e) {
   check(false, 'Ausnahme: ' + e.message);

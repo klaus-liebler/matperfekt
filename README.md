@@ -68,7 +68,7 @@ Plot(r.T, r[s][0], "Sprungantwort");
 Show(m);   // im Diagramm öffnen
 ```
 
-Skripte laufen derzeit im Haupt-Thread: eine Endlosschleife friert die Seite ein, bis die Simulation in einen Web Worker umzieht.
+Skripte laufen in einem Web Worker mit eigener .NET-Laufzeit (`web/src/script/worker.ts`): die Seite bleibt bedienbar, „Stopp“ (Umschalt+F5) bricht ein hängendes Skript ab.
 
 ## Lizenz
 

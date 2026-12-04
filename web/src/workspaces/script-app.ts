@@ -1,4 +1,5 @@
 // Arbeitsbereich "Skript": C#-Skripte wie MATLAB-Skripte. Modelle bauen, simulieren, plotten.
+// Skripte laufen in einem Web Worker mit eigener .NET-Laufzeit: die Seite bleibt bedienbar, Stopp bricht ab.
 import { LitElement, html } from 'lit';
 import { customElement, query, queryAll, state } from 'lit/decorators.js';
 import * as monaco from 'monaco-editor/editor/editor.api';
@@ -6,11 +7,11 @@ import 'monaco-editor/languages/definitions/csharp/register';
 import type { WorkspaceApp } from '@klaus-liebler/ui-shell/shell/workspace-app.ts';
 import { setAppStatus, type StatusKind } from '@klaus-liebler/ui-shell/shell/status-bar.ts';
 import { setAppRibbon } from '@klaus-liebler/ui-shell/shell/ribbon.ts';
-import { runCSharpScript } from '../csharp/dotnet';
-import { createScriptHost, type Figure } from '../script/host';
+import type { Figure } from '../script/host';
+import type { FromWorker, ToWorker } from '../script/worker';
 import { sampleScript } from '../script/sample-script';
 import { drawPlot } from '../ui/scope';
-import { model } from '../model-store';
+import { model, csharp } from '../model-store';
 import type { Model } from '../engine/model';
 import { log } from '../log';
 
@@ -44,7 +45,8 @@ export class ScriptApp extends LitElement implements WorkspaceApp {
     this.editor.onDidChangeModelContent(() => localStorage.setItem(STORE, this.source));
     this.ro = new ResizeObserver(() => this.drawFigures());
     this.ro.observe(this);
-    this.addEventListener('keydown', e => { if (e.key === 'F5') { e.preventDefault(); run(); } });
+    this.editor.addCommand(monaco.KeyMod.Shift | monaco.KeyCode.F5, () => this.stop());
+    this.addEventListener('keydown', e => { if (e.key === 'F5') { e.preventDefault(); if (e.shiftKey) this.stop(); else run(); } });
   }
 
   disconnectedCallback() { super.disconnectedCallback(); this.ro?.disconnect(); }
@@ -60,6 +62,7 @@ export class ScriptApp extends LitElement implements WorkspaceApp {
       { id: 'script', label: 'Skript', groups: [
         { label: 'Ausführen', commands: [
           { id: 'run', label: 'Ausführen', icon: 'run', disabled: this.busy, title: 'Skript übersetzen und ausführen (F5, Strg+Enter)', run: () => void this.run() },
+          { id: 'stop', label: 'Stopp', icon: 'stop', disabled: !this.busy, title: 'Laufendes Skript abbrechen (Umschalt+F5)', run: () => this.stop() },
         ] },
         { label: 'Ausgabe', commands: [
           { id: 'clear', label: 'Leeren', icon: 'clear', title: 'Ausgabe und Diagramme leeren', run: () => { this.out = []; this.figures = []; } },
@@ -83,18 +86,56 @@ export class ScriptApp extends LitElement implements WorkspaceApp {
     });
   }
 
+  private worker?: Worker;
+  private stopRun?: () => void;
+
+  /** Bricht ein laufendes Skript ab. Die Laufzeit im Worker wird verworfen, der nächste Lauf lädt sie neu. */
+  stop() {
+    if (!this.busy || !this.stopRun) return;
+    this.worker?.terminate();
+    this.worker = undefined;
+    this.stopRun();
+  }
+
+  private getWorker() {
+    return (this.worker ??= new Worker(new URL('../script/worker.ts', import.meta.url), { type: 'module', name: 'MatPerfekt-Skript' }));
+  }
+
   async run(): Promise<boolean> {
     if (this.busy) return false;
     this.busy = true;
-    const lines: Line[] = [];
-    const { host, figures } = createScriptHost({
-      print: text => lines.push({ text, kind: 'out' }),
-      show: m => { this.showModel(m); lines.push({ text: `Modell mit ${m.blocks.length} Blöcken im Diagramm geöffnet`, kind: 'info' }); },
-      current: () => model,
-    });
+    this.out = [{ text: `── Lauf ${new Date().toLocaleTimeString()} ──`, kind: 'info' }];
+    const say = (text: string, kind: Line['kind']) => { this.out.push({ text, kind }); this.requestUpdate(); };
     const editorModel = this.editor?.getModel();
+    const t0 = performance.now();
+    const worker = this.getWorker();
     try {
-      const r = await runCSharpScript(this.source, host, m => (this.status = { text: m, kind: 'busy' }));
+      const outcome = await new Promise<FromWorker | { type: 'stopped' }>(resolve => {
+        this.stopRun = () => resolve({ type: 'stopped' });
+        worker.onerror = e => resolve({ type: 'failed', message: e.message || 'Skript-Worker ließ sich nicht starten' });
+        worker.onmessage = (e: MessageEvent<FromWorker>) => {
+          const m = e.data;
+          switch (m.type) {
+            case 'progress': this.status = { text: m.text, kind: 'busy' }; break;
+            case 'print': say(m.text, m.kind ?? 'out'); break;
+            case 'show': this.showModel(m.model); say(`Modell mit ${m.model.blocks.length} Blöcken im Diagramm geöffnet`, 'info'); break;
+            default: resolve(m);
+          }
+        };
+        const msg: ToWorker = { type: 'run', source: this.source, base: document.baseURI, current: JSON.parse(JSON.stringify(model)), csharp: csharp.get() };
+        worker.postMessage(msg);
+      });
+
+      if (outcome.type === 'stopped') {
+        say(`Abgebrochen nach ${((performance.now() - t0) / 1000).toFixed(1)} s`, 'error');
+        this.status = { text: 'Skript abgebrochen', kind: 'error' };
+        log('Skript', 'Skript abgebrochen', 'warn');
+        return false;
+      }
+      if (outcome.type === 'failed') throw Object.assign(new Error(outcome.message), { stack: outcome.stack ?? outcome.message });
+      if (outcome.type !== 'done') return false;
+      const r = outcome.result;
+      this.figures = outcome.figures;
       if (editorModel) monaco.editor.setModelMarkers(editorModel, 'script', [
         ...r.diagnostics.map(d => ({
           severity: d.severity === 'error' ? monaco.MarkerSeverity.Error : monaco.MarkerSeverity.Warning,
@@ -106,8 +147,8 @@ export class ScriptApp extends LitElement implements WorkspaceApp {
           startLineNumber: r.errorLine + 1, startColumn: 1, endLineNumber: r.errorLine + 1, endColumn: 1000,
         }] : []),
       ]);
-      for (const d of r.diagnostics) if (d.severity === 'error') lines.push({ text: `Zeile ${d.line + 1}: ${d.message}`, kind: 'error' });
-      if (r.error) lines.push({ text: (r.errorLine >= 0 ? `Zeile ${r.errorLine + 1}: ` : '') + r.error, kind: 'error' });
+      for (const d of r.diagnostics) if (d.severity === 'error') say(`Zeile ${d.line + 1}: ${d.message}`, 'error');
+      if (r.error) say((r.errorLine >= 0 ? `Zeile ${r.errorLine + 1}: ` : '') + r.error, 'error');
       const compileErrors = r.diagnostics.filter(d => d.severity === 'error').length;
       this.status = r.success
         ? { text: `Fertig: übersetzt in ${r.compileMs.toFixed(0)} ms, ausgeführt in ${r.runMs.toFixed(0)} ms`, kind: 'ok' }
@@ -116,13 +157,12 @@ export class ScriptApp extends LitElement implements WorkspaceApp {
       if (r.detail) log('Skript', r.detail, 'error');
       return r.success;
     } catch (e) {
-      lines.push({ text: (e as Error).message, kind: 'error' });
+      say((e as Error).message, 'error');
       this.status = { text: (e as Error).message, kind: 'error' };
       log('Skript', (e as Error).stack ?? (e as Error).message, 'error');
       return false;
     } finally {
-      this.out = [{ text: `── Lauf ${new Date().toLocaleTimeString()} ──`, kind: 'info' }, ...lines];
-      this.figures = figures;
+      this.stopRun = undefined;
       this.busy = false;
     }
   }
