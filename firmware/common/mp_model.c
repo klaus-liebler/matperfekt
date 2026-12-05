@@ -133,6 +133,14 @@ OUT(curve) {
     Y = a * ys[lo] + c * ys[hi] + ((a * a * a - a) * m[lo] + (c * c * c - c) * m[hi]) * h * h / 6.0f;
 }
 
+OUT(threepoint) {   // Ansprechwert Hysterese Wert; b->m: −1, 0 oder 1
+    if (major) {
+        float u = U, a = P(0), off = P(0) - P(1);
+        b->m = u >= a ? 1.0f : u <= -a ? -1.0f : b->m == 1.0f && u < off ? 0.0f : b->m == -1.0f && u > -off ? 0.0f : b->m;
+    }
+    Y = b->m * P(2);
+}
+OUT(preload) { float u = U; Y = u + P(0) * (float)((u > 0) - (u < 0)); }
 OUT(gain) { Y = P(0) * U; }
 OUT(sum) { Y = U + P(0) * V; }
 OUT(product) { Y = U * V; }
@@ -310,6 +318,8 @@ static const type_t types[] = {
     [32] = {1, 3, 1, 0, limint_init, limint_out, limint_deriv, NULL},
     [33] = {1, 3, 2, 0, NULL, state1_out, pt1t2_deriv, NULL},
     [34] = {1, 3, 2, 0, NULL, state_out, pt2_deriv, NULL},
+    [35] = {1, 3, 0, 0, NULL, threepoint_out, NULL, NULL},
+    [36] = {1, 1, 0, 0, NULL, preload_out, NULL, NULL},
 };
 
 // ---- Rechnen ---------------------------------------------------------------------------

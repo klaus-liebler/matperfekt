@@ -34,6 +34,8 @@ const CURVES: Record<string, { d: string; axes: string }> = {
   Noise: curve('M2 13L5 6L8 17L11 9L14 20L17 5L20 14L23 8L26 18L30 10'),
   Saturation: curve('M3 19H10L22 5H29'),
   DeadZone: curve('M4 20L11 12H21L28 4'),
+  ThreePoint: curve('M3 21H9V12H23V3H29M7 21V12M21 12V3'),
+  Preload: curve('M3 20L15 14V10L29 4', 'M15 1V23M1 12H31'),
   Relay: curve('M3 19H21V5H29M11 19V5H21'),
   RateLimiter: curve('M4 21L13 5H19L28 21'),
   AdcSampling: curve('M3 20H9V15H15V10H21V5H30', 'M3 22C10 19 20 8 30 2M1 23H31'),

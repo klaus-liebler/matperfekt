@@ -102,6 +102,7 @@ ungespeichert, Strg+S speichert. Nach dem Neuladen sind die Tabs wieder da, soba
   PT1-Glieder mit der Zeitkonstante T und eine Rest-Totzeit T_t, sodass T_E und T_B genau stimmen; die Eigenschaften zeigen n, T und T_t.
   Wahlweise n und T direkt. Genauer als die Küpfmüller-Näherung (Totzeit + PT1), siehe Beispiel `schwebekoerper`.
 - **Strecken wie in BORIS:** PT1T2 (zwei Zeitkonstanten) und PT2 mit Dämpfung D und Kennkreisfrequenz ω0, ohne Umweg über die Übertragungsfunktion.
+- **Schaltglieder:** Relais (Zweipunktglied mit Hysterese), Dreipunktglied mit Hysterese (Ausgang −Wert, 0, +Wert), Vorlast y = u + c·sign(u).
 - **Integrator (begrenzt)** hält an Min und Max an, z. B. für einen Füllstand zwischen leer und voll.
 - **Variable Value** (Quellen): Slider und Eingabefeld im Block, auf Wunsch mit Tasten für Auf und Ab. Wirkt sofort, auch in Echtzeit.
 - **Hardware-Blöcke:** digitaler Ein- und Ausgang, analoger Eingang (0 bis 4095), PWM-Ausgang (0 bis 4095, Frequenz einstellbar).

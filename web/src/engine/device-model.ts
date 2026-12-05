@@ -50,6 +50,8 @@ const CODE: Record<string, Code> = {
   IntegratorLimited: { id: 32, params: ['Startwert', 'Min', 'Max'] },
   PT1T2: { id: 33, params: ['K', 'T1', 'T2'] },
   PT2: { id: 34, params: ['K', 'D', 'w0'] },
+  ThreePoint: { id: 35, params: ['Ansprechwert', 'Hysterese', 'Wert'] },
+  Preload: { id: 36, params: ['Vorlast'] },
   AdcSampling: { id: 29, params: ['Min', 'Max', 'Bits', 'Abtastintervall'] },
   AnalogIn: { id: 28, params: ['', 'Min', 'Max'], values: (n, pin) => [pin, n.p.Min, n.p.Max] },
 };

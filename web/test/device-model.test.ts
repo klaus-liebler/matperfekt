@@ -97,6 +97,12 @@ describe('Modell auf dem Gerät', () => {
       compare({ stopTime: 8, step: 0.01, blocks: [block('p', 'Pulse', { Periode: 4 }), block('g', type, params)], lines: [line('p', 'g')] });
   }, 60000);
 
+  it('rechnet Dreipunktglied und Vorlast wie der Simulator', () => {
+    // Schwellen nicht genau auf Abtastwerte des Sinus legen (float gegen double)
+    for (const [type, params] of [['ThreePoint', { Ansprechwert: 0.53, Hysterese: 0.21, Wert: 2 }], ['Preload', { Vorlast: 0.3 }]] as const)
+      compare({ stopTime: 4, step: 0.01, blocks: [block('s', 'Sine', { Frequenz_Hz: 0.7, Phase_rad: 0.1 }), block('g', type, params)], lines: [line('s', 'g')] });
+  }, 60000);
+
   it('rechnet Submodelle wie der Simulator (aufgelöst)', () => {
     const strecke = { blocks: [block('u', 'SubIn', { Nummer: 1 }), block('g', 'TransferFcn'), block('y', 'SubOut', { Nummer: 1 })], lines: [line('u', 'g'), line('g', 'y')] };
     compare(flatten({ stopTime: 5, step: 0.01, blocks: [block('w', 'Step'), block('e', 'Sum'), block('r', 'PID'), { ...block('Strecke', 'Submodel'), sub: strecke }],

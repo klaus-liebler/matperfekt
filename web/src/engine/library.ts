@@ -168,6 +168,22 @@ export const library: BlockType[] = [
       if (c.major) { if (c.u[0] >= c.p.Ein_ab) c.s.on = true; else if (c.u[0] <= c.p.Aus_ab) c.s.on = false; }
       c.y[0] = c.s.on ? c.p.Wert_Ein : c.p.Wert_Aus;
     } },
+  { type: 'ThreePoint', category: 'Unstetigkeiten', label: 'Dreipunktglied (Hysterese)', inputs: 1, outputs: 1, directFeedthrough: true,
+    params: [{ name: 'Ansprechwert', default: 0.5, tunable: true, help: 'Ab |u| ≥ Ansprechwert schaltet der Ausgang auf +Wert bzw. −Wert' },
+      { name: 'Hysterese', default: 0.1, tunable: true, help: 'Zurück auf 0 erst, wenn |u| unter Ansprechwert − Hysterese fällt' },
+      { name: 'Wert', default: 1, tunable: true, help: 'Betrag des Ausgangs' }],
+    init: c => { c.s.z = 0; },
+    output: c => {
+      // Nur in Hauptschritten schalten, wie das Relais
+      if (c.major) {
+        const u = c.u[0], a = c.p.Ansprechwert, off = a - c.p.Hysterese;
+        c.s.z = u >= a ? 1 : u <= -a ? -1 : c.s.z === 1 && u < off ? 0 : c.s.z === -1 && u > -off ? 0 : c.s.z;
+      }
+      c.y[0] = c.s.z * c.p.Wert;
+    } },
+  { type: 'Preload', category: 'Unstetigkeiten', label: 'Vorlast', inputs: 1, outputs: 1, directFeedthrough: true,
+    params: [{ name: 'Vorlast', default: 0.5, tunable: true, help: 'y = u + Vorlast·sign(u): Sprung um ±Vorlast bei u = 0' }],
+    output: c => { const u = c.u[0]; c.y[0] = u + c.p.Vorlast * Math.sign(u); } },
   { type: 'RateLimiter', category: 'Unstetigkeiten', label: 'Steigungsbegrenzer', inputs: 1, outputs: 1, directFeedthrough: true,
     params: [{ name: 'Steigend', default: 1, tunable: true }, { name: 'Fallend', default: -1, tunable: true }],
     init: c => { c.s.prev = undefined; c.s.tPrev = 0; },
