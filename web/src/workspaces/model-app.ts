@@ -21,6 +21,7 @@ import { ScopeWindow, type ScopeData } from '../ui/scope-window';
 import { knobWidget } from '../ui/knob';
 import { displayWidget } from '../ui/displays';
 import { DISPLAYS, WINDOWED } from '../engine/displays';
+import { applyTriggers, type TriggerState } from '../engine/trigger';
 import { spectrum } from '../engine/spectrum';
 import { openInputText, openInputs } from '../engine/checks';
 import { curvePath, look } from '../ui/symbols';
@@ -550,7 +551,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
       const t0 = performance.now();
       // Aufzeichnung im Ringpuffer: gerechnet wird über die Zeit, die im Speicher blieb
       if (m.stopTime === Infinity && this.recording) m = { ...m, stopTime: this.recording.duration };
-      if (m.stopTime === Infinity) {
+      if (m.stopTime === Infinity && !m.blocks.some(b => b.type === 'TriggerStop')) {
         // Ohne Ende lässt sich nicht vorab rechnen: Der Lauf braucht Echtzeit, das Gerät oder die Aufzeichnung, und endet mit Stopp
         this.result = { text: 'Stoppzeit inf: mit Echtzeit, Auf Gerät oder Aufzeichnen starten, der Lauf endet mit Stopp', kind: 'idle' };
         return;
@@ -564,9 +565,12 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   private finish(res: SimResult, ms: number, render: boolean) {
     const hardware = this.recording ? ', mit der Aufzeichnung vom Gerät' : this.flat().blocks.some(b => isIo(b.type)) ? ', Hardware-Blöcke ohne Gerät simuliert' : '';
     const open = this.warnOpenInputs(), note = open ? `, ${open} ${open === 1 ? 'Eingang' : 'Eingänge'} offen` : '';
+    // Trigger Start: nur der Vorlauf vor der Flanke (beim schrittweisen Simulieren bleibt alles, die Schritte zählen ab 0)
+    const tr = this.at === undefined ? applyTriggers(this.runnable(), res) : { armed: false } as TriggerState;
+    const trig = tr.armed ? ', Trigger Start hat nicht ausgelöst (nur der Vorlauf am Ende)' : `${tr.started !== undefined ? `, Trigger Start bei ${+tr.started.toFixed(4)} s` : ''}${tr.stopped !== undefined ? `, Trigger Stop bei ${+tr.stopped.toFixed(4)} s` : ''}`;
     const time = `${ms.toFixed(1)} ms`, st = res.steps;
     const steps = st ? ` (ode45: ${st.accepted} Rechenschritte${st.rejected ? `, ${st.rejected} verworfen` : ''}, kleinster ${+st.minStep.toPrecision(2)} s)` : '';
-    this.result = { text: this.at === undefined ? `Bereit: ${res.t.length} Schritte${steps} in ${time}${hardware}${note}` : `Schritt ${this.at}: t = ${+res.t[this.at].toPrecision(6)} s`, kind: 'ok' };
+    this.result = { text: this.at === undefined ? `Bereit: ${res.t.length} Schritte${steps} in ${time}${trig}${hardware}${note}` : `Schritt ${this.at}: t = ${+res.t[this.at].toPrecision(6)} s`, kind: 'ok' };
     this.sim = res;
     scripts.store(res.t, workspaceSignals(this.flat(), res));
     this.draw();

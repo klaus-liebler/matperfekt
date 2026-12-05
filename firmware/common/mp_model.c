@@ -156,6 +156,20 @@ OUT(relay) {
     if (major) { if (U >= P(0)) b->n = 1; else if (U <= P(1)) b->n = 0; }
     Y = b->n ? P(2) : P(3);
 }
+// Trigger: Schmitt-Trigger (Schwelle ± Hysterese/2) im Hauptschritt; P(0) Flanke (0 steigend, 1 fallend, 2 beide), P(3) Vor- oder Nachlauf.
+// Speicher: n gestartet, m Pegel, next ausgelöst, at Zeit der Flanke. Wie Trigger in dotnet/MatPerfekt.Compiler/Simulation/Library.cs.
+static bool fired(block_t *b, double t) {
+    float u = U, thr = P(1), hy = fabsf(P(2)) / 2;
+    if (!b->n) { b->n = 1; b->m = u >= thr; return b->next; }
+    bool high = b->m > 0.5f, level = high ? !(u < thr - hy) : u >= thr + hy;
+    if (level != high) {
+        b->m = level;
+        if (!b->next && (P(0) == 2 || (P(0) == 0) == level)) { b->next = 1; b->at = t; }
+    }
+    return b->next;
+}
+OUT(trigger_start) { if (major) Y = fired(b, t); }
+OUT(trigger_stop) { if (major) Y = fired(b, t) && t >= b->at + D(3) - 1e-9; }
 OUT(rate) {
     float dt = (float)(t - b->at);
     Y = b->n ? fminf(b->m + P(0) * dt, fmaxf(b->m + P(1) * dt, U)) : U;
@@ -363,6 +377,8 @@ static const type_t types[] = {
     [37] = {1, 4, 0, 0, stell1_init, stell1_out, NULL, stell1_update},
     [38] = {1, 4, 1, 0, stell2_init, stell2_out, stell2_deriv, NULL},
     [39] = {3, DYNAMIC, 0, 4, cs_init, cs_out, cs_deriv, NULL},
+    [40] = {1, 4, 0, 0, NULL, trigger_start_out, NULL, NULL},
+    [41] = {1, 4, 0, 0, NULL, trigger_stop_out, NULL, NULL},
 };
 
 // ---- Rechnen ---------------------------------------------------------------------------

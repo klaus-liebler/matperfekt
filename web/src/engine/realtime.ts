@@ -2,6 +2,7 @@
 import { ioPins, toOutput, type IoPin } from './io';
 import { byType } from './library';
 import { SimulationError, trimResult, type SimResult } from './simulator';
+import { applyTriggers, type TriggerState } from './trigger';
 import { coreModel, request, unpack } from './sim-core';
 import { BUFFER_S, keptSteps, type Model } from './model';
 
@@ -21,6 +22,9 @@ export const structure = (m: Model) => JSON.stringify([m.stopTime, m.step, m.sol
   const tunable = b.type.startsWith('cs:') ? [] : (byType.get(b.type)?.params ?? []).filter(p => p.tunable).map(p => p.name);
   return [b.id, b.type, Object.entries(b.params).filter(([k]) => !tunable.includes(k))];
 })]);
+
+/** Für die Statuszeile: Trigger wartet oder hat ausgelöst */
+export const triggerText = (s: TriggerState) => (s.armed ? ', Trigger Start wartet auf die Flanke' : s.started !== undefined ? `, Trigger bei ${+s.started.toFixed(4)} s` : '');
 
 /** Für die Statuszeile bei Stoppzeit inf: Wie weit der Ringpuffer reicht */
 export function kept(m: Model, r: SimResult) {
@@ -55,6 +59,7 @@ export class Realtime implements LiveRun {
   private inputs: number[];
   private started: Promise<void>;
   private last: number;
+  trigger: TriggerState = { armed: false };
   /** Fertig, wenn die letzte Anfrage beantwortet ist (für die Tests) */
   settled: Promise<void> = Promise.resolve();
 
@@ -99,9 +104,11 @@ export class Realtime implements LiveRun {
       try {
         if (r.type === 'failed') throw new SimulationError(r.message);
         unpack(r.header, r.data, this.result);
+        this.trigger = applyTriggers(this.model, this.result);
         trimResult(this.result, keptSteps(this.model));
         this.next += r.header.n;
-        if (this.next > this.last) this.done = true;
+        // Fertig: Stoppzeit erreicht oder Trigger Stop
+        if (this.next > this.last || r.header.done) this.done = true;
         this.write();
       } catch (e) { this.error = e as Error; }
     });
@@ -117,7 +124,7 @@ export class Realtime implements LiveRun {
   }
 
   get status() {
-    return `Echtzeit: t = ${(this.result.t.at(-1) ?? 0).toFixed(1)} s${kept(this.model, this.result)}${this.where}${this.lost > 0.05 ? `, ${this.lost.toFixed(1)} s ausgesetzt` : ''}`;
+    return `Echtzeit: t = ${(this.result.t.at(-1) ?? 0).toFixed(1)} s${triggerText(this.trigger)}${kept(this.model, this.result)}${this.where}${this.lost > 0.05 ? `, ${this.lost.toFixed(1)} s ausgesetzt` : ''}`;
   }
 
   stop() {

@@ -56,8 +56,11 @@ describe('Alle Blöcke im Prüfmodell', () => {
         for (const solver of Object.keys(SOLVERS) as Solver[]) {
           const r = run(harness(bt.type, params, solver));
           if (r instanceof Error) { expect(r.message).toMatch(/^B: /); continue; }
-          expect(r.t.length).toBe(101);
-          for (const y of r.recorded.values()) expect(y.length).toBe(101);
+          // Trigger Stop beendet den Lauf mit der Flanke (Sinus kreuzt 0,5 bei etwa 0,1 s)
+          const n = bt.type === 'TriggerStop' ? r.t.length : 101;
+          if (bt.type === 'TriggerStop') expect(n).toBeLessThan(101);
+          expect(r.t.length).toBe(n);
+          for (const y of r.recorded.values()) expect(y.length).toBe(n);
         }
       });
 });

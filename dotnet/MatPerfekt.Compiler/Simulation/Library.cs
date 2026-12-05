@@ -25,6 +25,7 @@ public static class Library
         ["Mux"] = () => new Mux(), ["Demux"] = () => new Demux(),
         ["Submodel"] = () => new Submodel(), ["SubIn"] = () => new PassThrough(), ["SubOut"] = () => new PassThrough(),
         ["DigitalIn"] = () => new DigitalIn(), ["DigitalOut"] = () => new Recorder(), ["AnalogIn"] = () => new AnalogIn(), ["PwmOut"] = () => new Recorder(), ["RgbLed"] = () => new RgbLed(),
+        ["TriggerStart"] = () => new TriggerStart(), ["TriggerStop"] = () => new TriggerStop(),
     };
 
     public static IEnumerable<string> Names => Types.Keys;
@@ -711,7 +712,7 @@ internal sealed class RgbLed : SimBlock
     public override bool Record => true;
     public override bool ScalarOnly => true;
     public override void Output(Ctx c) { }
-    public override double Recorded(double[] u)
+    public override double Recorded(double[] u, double t)
     {
         var packed = 0.0;
         foreach (var v in u)
@@ -721,6 +722,47 @@ internal sealed class RgbLed : SimBlock
         }
         return packed;
     }
+}
+/// <summary>
+/// Trigger: Schmitt-Trigger auf dem Eingang (Schwelle ± Hysterese/2), ausgewertet in jedem Hauptschritt. Aufgezeichnet wird 0,
+/// bis die gewählte Flanke kommt (Flanke 0 steigend, 1 fallend, 2 beide), dann 1. Gleiche Regel in firmware/common/mp_model.c.
+/// </summary>
+internal abstract class Trigger : SimBlock
+{
+    private bool started, high, fired;
+    protected double At;
+    private double edge, threshold, hysteresis;
+    protected double Time;
+    public override int Outputs(Resolved r) => 0;
+    public override bool Record => true;
+    public override bool ScalarOnly => true;
+    public override void Bind(Resolved r) { edge = r["Flanke"]; threshold = r["Schwelle"]; hysteresis = Math.Abs(r["Hysterese"]); Time = Math.Max(0, r[TimeParam]); }
+    protected abstract string TimeParam { get; }
+    public override void Init(Ctx c) { started = high = fired = false; }
+    public override void Output(Ctx c) { }
+    protected bool Fired(double u, double t)
+    {
+        if (!started) { started = true; high = u >= threshold; return fired; }
+        var now = high ? !(u < threshold - hysteresis / 2) : u >= threshold + hysteresis / 2;
+        if (now != high)
+        {
+            high = now;
+            if (!fired && (edge == 2 || (edge == 0) == now)) { fired = true; At = t; }
+        }
+        return fired;
+    }
+}
+/// <summary>Bis zur Flanke ist der Lauf „scharf“: Es bleibt nur der Vorlauf vor der Flanke (web/src/engine/trigger.ts schneidet zu)</summary>
+internal sealed class TriggerStart : Trigger
+{
+    protected override string TimeParam => "Vorlauf";
+    public override double Recorded(double[] u, double t) => Fired(u[0], t) ? 1 : 0;
+}
+/// <summary>Beendet den Lauf, Nachlauf Sekunden nach der Flanke</summary>
+internal sealed class TriggerStop : Trigger
+{
+    protected override string TimeParam => "Nachlauf";
+    public override double Recorded(double[] u, double t) => Fired(u[0], t) && t >= At + Time - 1e-9 ? 1 : 0;
 }
 // ---- Signalführung ---------------------------------------------------------------------------------
 /// <summary>Fasst die Eingänge (Skalare oder Vektoren) zu einem Vektor zusammen</summary>

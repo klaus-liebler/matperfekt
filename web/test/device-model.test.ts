@@ -52,7 +52,7 @@ const line = (from: string, to: string, port = 0) => ({ from: { block: from, por
 describe('Modell auf dem Gerät', () => {
   it('rechnet jeden Block wie der Simulator, mit jedem Solver', () => {
     // Alle Blöcke hängen an Quellen mit verschiedenen Signalen
-    const skip = new Set(['Scope', 'ToWorkspace', 'DigitalOut', 'PwmOut', 'DigitalIn', 'AnalogIn', 'Submodel', 'Mux', 'Demux']); // Vektoren: nicht auf dem Gerät
+    const skip = new Set(['Scope', 'ToWorkspace', 'DigitalOut', 'PwmOut', 'DigitalIn', 'AnalogIn', 'Submodel', 'Mux', 'Demux', 'TriggerStop']); // Trigger Stop: eigener Test // Vektoren: nicht auf dem Gerät
     const all = library.filter(t => !skip.has(t.type) && !t.type.startsWith('cs:'));
     expect(all.length).toBeGreaterThan(25);
     for (const solver of ['rk4', 'heun', 'euler'] as const) for (let part = 0; part < all.length; part += 14) {
@@ -143,6 +143,14 @@ describe('Modell auf dem Gerät', () => {
     expect(runC(m, 1)).toEqual([[255, 128, 0], [255, 128, 0]]);
     expect(new Simulator(m).run().recorded.get('L')!.at(-1)).toBe(255 * 65536 + 128 * 256);
     expect(deviceModel(m).recorders).toEqual([]); // leuchtet auf dem Gerät, schickt kein Signal
+  }, 60000);
+
+  it('Trigger: dieselben Flanken wie der Simulator, das Gerät schickt sie als Signal', () => {
+    const m: Model = { stopTime: 3, step: 0.005, blocks: [block('s', 'Sine', { Frequenz_Hz: 0.7 }), block('a', 'TriggerStart', { Flanke: 0, Schwelle: 0.3, Hysterese: 0.2, Vorlauf: 0.1 }),
+      block('b', 'TriggerStart', { Flanke: 1, Schwelle: -0.2 }), block('c', 'TriggerStop', { Flanke: 2, Schwelle: 0.8, Nachlauf: 5 })],
+      lines: [line('s', 'a'), line('s', 'b'), line('s', 'c')] };
+    expect(deviceModel(m).recorders).toEqual(['a', 'b', 'c']);
+    compare(m, 1e-6);
   }, 60000);
 
   it('meldet instabile Modelle', () => {

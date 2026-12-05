@@ -3,7 +3,8 @@ import type { DataFrame } from '../hw/protocol';
 import { deviceModel, type DeviceModel, type DeviceParam } from './device-model';
 import type { IoCaps } from './io';
 import { keptSteps, type Model } from './model';
-import { kept, structure, type LiveRun } from './realtime';
+import { kept, structure, triggerText, type LiveRun } from './realtime';
+import { applyTriggers, type TriggerState } from './trigger';
 import { SimulationError, trimResult, type SimResult } from './simulator';
 
 export interface ModelEvents {
@@ -52,6 +53,12 @@ export class DeviceRun implements LiveRun, ModelEvents {
     }
   }
 
+  trigger: TriggerState = { armed: false };
+  /** Alles ab Schritt k weg */
+  private cut(k: number) {
+    const seen = new Set<number[]>();
+    for (const y of [this.result.t, ...[...this.result.scopes.values()].flat(), ...this.result.recorded.values()]) if (!seen.has(y)) { seen.add(y); y.length = k; }
+  }
   /** Zahl der Scope-Eingänge ohne Daten */
   get hidden() { return this.lines.length; }
   start() { return this.link.runModel(this.device.image, this); }
@@ -67,7 +74,10 @@ export class DeviceRun implements LiveRun, ModelEvents {
       for (let k = 0; k < d.nSignals; k++) for (const y of this.series[k]) y.push(d.values[j * d.nSignals + k]);
       for (const y of this.lines) y.push(NaN);
     }
+    this.trigger = applyTriggers(this.model, this.result);
     trimResult(this.result, keptSteps(this.model));
+    // Trigger Stop: Das Gerät meldet 1, der Lauf ist zu Ende (Werte danach zählen nicht)
+    if (this.trigger.stopped !== undefined) { const k = this.result.t.findIndex(t => t > this.trigger.stopped! + 1e-9); if (k > 0) this.cut(k); this.stop(); return; }
     this.reached(this.next);
   }
   onState(running: boolean, tick: number, us: number, message: string) {
@@ -82,7 +92,7 @@ export class DeviceRun implements LiveRun, ModelEvents {
   }
 
   get status() {
-    return `Auf dem Gerät: t = ${this.time.toFixed(1)} s${kept(this.model, this.result)}, ${this.us} µs Rechenzeit je Schritt${this.lost ? `, ${this.lost} Werte verloren` : ''}`;
+    return `Auf dem Gerät: t = ${this.time.toFixed(1)} s${triggerText(this.trigger)}${kept(this.model, this.result)}, ${this.us} µs Rechenzeit je Schritt${this.lost ? `, ${this.lost} Werte verloren` : ''}`;
   }
 
   tick() {

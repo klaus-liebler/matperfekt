@@ -4,6 +4,7 @@ import { knobOf, limit } from './knob';
 import { byType, tfCoeffs } from './library';
 import { ptnOf } from './ptn';
 import { DISPLAYS } from './displays';
+import { TRIGGERS } from './trigger';
 import { splineM } from './lookup';
 import type { Model } from './model';
 import { Graph, SimulationError, type Node } from './simulator';
@@ -68,6 +69,9 @@ const CODE: Record<string, Code> = {
   ActuatorMotor: { id: 38, params: ['Stellzeit', 'Min', 'Max', 'Startwert'] },
   Comparator: { id: 9, values: () => [-1] },   // wie Summe mit Vorzeichen −1
   AdcSampling: { id: 29, params: ['Min', 'Max', 'Bits', 'Abtastintervall'] },
+  // Ausgang: 0, bis die Flanke kommt (Trigger Stop: nach dem Nachlauf), dann 1. Geht als Signal an den Browser (engine/trigger.ts).
+  TriggerStart: { id: 40, params: ['Flanke', 'Schwelle', 'Hysterese', 'Vorlauf'] },
+  TriggerStop: { id: 41, params: ['Flanke', 'Schwelle', 'Hysterese', 'Nachlauf'] },
   AnalogIn: { id: 28, params: ['', 'Min', 'Max'], values: (n, pin) => [pin, n.p.Min, n.p.Max] },
 };
 /** Anzeigen und FFT-Senke: bekommen ihr Signal wie „To Workspace“ */
@@ -161,12 +165,12 @@ export function deviceModel(model: Model, caps: IoCaps = ESP32S3): DeviceModel {
   }
 
   // Anzeigen bekommen ihren Wert wie die Blöcke „To Workspace“ als Signal vom Gerät
-  const recorders = nodes.filter(n => n.bt.type === 'ToWorkspace' || SHOWN.has(n.bt.type));
+  const recorders = nodes.filter(n => n.bt.type === 'ToWorkspace' || SHOWN.has(n.bt.type) || TRIGGERS.has(n.bt.type));
   if (recorders.length > MAX_SIGNALS) throw new SimulationError(`Höchstens ${MAX_SIGNALS} Blöcke „To Workspace“ und Anzeigen auf dem Gerät`);
   w.u8(recorders.length);
   for (const n of recorders) {
     const name = n.bt.type === 'ToWorkspace' ? model.blocks.find(b => b.id === n.id)!.params.Variable : n.id;
-    w.u16(source(n, 0)); w.text(short(typeof name === 'string' && name ? name : 'simout'));
+    w.u16(TRIGGERS.has(n.bt.type) ? index.get(n)! : source(n, 0)); w.text(short(typeof name === 'string' && name ? name : 'simout'));
   }
 
   // Erst die Blöcke "Variable Value", dann so viele andere Parameter, wie in eine Nachricht passen

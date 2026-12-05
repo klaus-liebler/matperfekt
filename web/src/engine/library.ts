@@ -45,6 +45,11 @@ const STELLBEREICH: ParamDef[] = [{ name: 'Min', default: 0, help: 'Unterer Ansc
   { name: 'Startwert', default: 0, help: 'Stellung bei t = 0' }];
 const TEST = { name: 'Testwert', default: 0, tunable: true, help: 'Wert, wenn kein Gerät mitläuft' };
 
+/** Parameter der Trigger: Schmitt-Trigger mit Schwelle ± Hysterese/2 */
+const TRIGGER: ParamDef[] = [{ name: 'Flanke', default: 0, options: ['steigend', 'fallend', 'beide'] },
+  { name: 'Schwelle', default: 0.5, help: 'Die Flanke zählt, wenn der Eingang diese Schwelle kreuzt' },
+  { name: 'Hysterese', default: 0, help: 'Erst über Schwelle + Hysterese/2 an, erst unter Schwelle − Hysterese/2 aus: Rauschen löst nicht mehrfach aus' }];
+
 export const library: BlockType[] = [
   // ---- Quellen ------------------------------------------------------------------------------------
   { type: 'Sine', category: 'Quellen', label: 'Sinus', inputs: 0, outputs: 1, directFeedthrough: false,
@@ -160,6 +165,11 @@ export const library: BlockType[] = [
   { type: 'Scope', category: 'Senken', inputs: r => Math.max(1, Math.min(8, Math.round(r.p.Eingaenge))), outputs: 0, directFeedthrough: true,
     params: [{ name: 'Eingaenge', default: 4, help: '1 bis 8 Signale' }] },
   // Anzeigen wie in BORIS: zeigen den Wert am Ende, beim schrittweisen Simulieren den des Schritts, in Echtzeit laufend
+  // Trigger wie beim Oszilloskop: Flanke am Eingang startet oder beendet den Lauf (engine/trigger.ts)
+  { type: 'TriggerStart', category: 'Senken', label: 'Trigger Start', inputs: 1, outputs: 0, directFeedthrough: true, record: true, params: [...TRIGGER,
+    { name: 'Vorlauf', default: 0, help: 'So viele Sekunden vor der Flanke bleiben erhalten. Bis zur Flanke wartet der Lauf, Anzeigen laufen schon mit' }] },
+  { type: 'TriggerStop', category: 'Senken', label: 'Trigger Stop', inputs: 1, outputs: 0, directFeedthrough: true, record: true, params: [...TRIGGER,
+    { name: 'Nachlauf', default: 0, help: 'So viele Sekunden nach der Flanke endet der Lauf' }] },
   { type: 'Display', category: 'Senken', label: 'Anzeige', inputs: 1, outputs: 0, directFeedthrough: true, record: true,
     params: [{ name: 'Stellen', default: 3, help: 'Nachkommastellen' }, { name: 'Einheit', default: '', help: 'Text hinter der Zahl, z. B. m oder V' }] },
   { type: 'Bargraph', category: 'Senken', label: 'Bargraph', inputs: 1, outputs: 0, directFeedthrough: true, record: true,

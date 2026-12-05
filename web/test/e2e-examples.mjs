@@ -44,7 +44,8 @@ try {
     if (path.endsWith('.mpm.json')) {
       if (path.includes('tank')) await page.evaluate(() => window.mp.command('u0 = 1.0; c1 = 0.5; c2 = 0.25;'));
       await open(path);
-      const m = JSON.parse(text).model, n = Math.round(m.stopTime / m.step) + 1;
+      // trigger: Stoppzeit inf, Trigger Start bei 1 s mit 0,5 s Vorlauf, Trigger Stop 1 s nach der fallenden Flanke bei 3 s
+      const m = JSON.parse(text).model, n = path.includes('trigger') ? 351 : Math.round(m.stopTime / m.step) + 1;
       // Vektorsignale: je Element ein Kanal (vektorsignale: y mit drei Elementen und w)
       const channels = path.includes('vektorsignale') ? 4 : m.lines.filter(l => l.to.block === 'Scope').length;
       const ok = await page.waitForFunction(([n, inputs]) => { const s = window.mp.scope(); return s.t.length === n && s.s.length === inputs && s.s.flat().every(Number.isFinite); },
@@ -56,6 +57,10 @@ try {
           widths: [...document.querySelectorAll('#diagram .line .width')].map(t => t.textContent).join() }));
         // Breite 3: Regelfehler, Regler, Mux (zwei Leitungen: Scope und Rückführung) – der Sollwert bleibt skalar
         check(v.names === 'y[1],y[2],y[3],w' && v.vec === 4 && v.widths === '3,3,3,3', `Vektorsignale: Kanäle ${v.names}, ${v.vec} breite Leitungen (${v.widths})`);
+      }
+      if (path.includes('trigger')) {
+        const s = await page.evaluate(() => ({ t0: window.mp.scope().t[0], t1: window.mp.scope().t.at(-1), status: document.querySelector('.shell-status').textContent }));
+        check(Math.abs(s.t0 - 0.5) < 1e-9 && Math.abs(s.t1 - 4) < 1e-9 && /Trigger Start bei 1 s, Trigger Stop bei 4 s/.test(s.status), `Trigger: von ${s.t0} bis ${s.t1} s (${s.status.replace(/\s+/g, ' ')})`);
       }
       if (path.includes('rgb-led')) {
         // Ohne Board zeigt der Block die Farbe am Ende: R, G, B aus den drei Sinus

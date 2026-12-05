@@ -102,8 +102,8 @@ public abstract class SimBlock
     public virtual bool Feedthrough(Resolved r) => true;
     /// <summary>Eingang 0 aufzeichnen (oder, was Recorded daraus macht)</summary>
     public virtual bool Record => false;
-    /// <summary>Aufgezeichneter Wert aus den Eingängen</summary>
-    public virtual double Recorded(double[] u) => u.Length > 0 ? u[0] : double.NaN;
+    /// <summary>Aufgezeichneter Wert aus den Eingängen im Hauptschritt bei t</summary>
+    public virtual double Recorded(double[] u, double t) => u.Length > 0 ? u[0] : double.NaN;
     /// <summary>
     /// Breiten der Ausgänge aus den Breiten der Eingänge (Vektorsignale), nur bei Blöcken, die selbst mit Vektoren umgehen
     /// (Mux, Demux, Scope). null: elementweise. Dann rechnet der Kern den Block für jedes Element mit einer eigenen Instanz
@@ -197,6 +197,8 @@ public sealed class Simulator
     private readonly double[] none;
     private int k = -1;
     private bool finished;
+    /// <summary>Stellen der Blöcke Trigger Stop unter den aufgezeichneten: Steht dort 1, ist der Lauf zu Ende</summary>
+    private readonly int[] stops;
 
     /// <param name="create">Blocktyp nach Name, null: unbekannt (Library.Create)</param>
     public Simulator(SimModel model, Func<string, SimBlock?> create, int? probe = null)
@@ -266,6 +268,7 @@ public sealed class Simulator
         stale = nodes.Where(n => !n.Ft).ToArray();
         scopes = nodes.Where(n => n.Type == "Scope").ToArray();
         recorders = nodes.Where(n => n.Block.Record).ToArray();
+        stops = recorders.Select((n, i) => (n, i)).Where(p => p.n.Block is TriggerStop).Select(p => p.i).ToArray();
         x = new double[nx];
         none = new double[nx];
         heldU = withUpdate.Select(n => new double[n.U.Length]).ToArray();
@@ -460,8 +463,9 @@ public sealed class Simulator
     /// <summary>Ganzes Modell rechnen.</summary>
     public SimResult Run()
     {
-        if (Endless) throw new SimulationException("Stoppzeit inf geht nur in Echtzeit, auf dem Gerät oder beim Aufzeichnen: Der Lauf endet mit Stopp");
-        while (Advance()) { }
+        if (Endless && stops.Length == 0) throw new SimulationException("Stoppzeit inf geht nur in Echtzeit, auf dem Gerät, beim Aufzeichnen oder mit einem Block Trigger Stop: Der Lauf endet mit Stopp");
+        while (Advance())
+            if (Endless && k >= 5_000_000) throw new SimulationException($"Trigger Stop hat bis t = {k * h:0.###} s nicht ausgelöst (über 5 Millionen Schritte)");
         return Result;
     }
 
@@ -515,6 +519,7 @@ public sealed class Simulator
         }
         k++;
         Record(k);
+        foreach (var i in stops) if (Result.Recorded[i].Y[^1] == 1) finished = true;
         return true;
     }
 
@@ -529,7 +534,7 @@ public sealed class Simulator
             var ch = Result.Scopes[i].Channels;
             for (var j = 0; j < ch.Length; j++) ch[j].Add(j < s.U.Length ? s.U[j] : double.NaN);
         }
-        for (var i = 0; i < recorders.Length; i++) Result.Recorded[i].Y.Add(recorders[i].Block.Recorded(recorders[i].U));
+        for (var i = 0; i < recorders.Length; i++) Result.Recorded[i].Y.Add(recorders[i].Block.Recorded(recorders[i].U, t));
         if (step == probe) Result.Probe = nodes.ToDictionary(n => n.Id, n => (double[])n.Y.Clone());
     }
 

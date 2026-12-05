@@ -12,6 +12,7 @@ Ein Modell simuliert sofort nach dem Öffnen. Parameter lassen sich rechts ände
 | `sinus-rauschen-filter` | Verrauschter Sinus, mit PT1 geglättet |
 | `digitaler-regler` | Abgetasteter PI-Regler mit Halteglied, Strecke mit Totzeit |
 | `zweipunktregler` | Heizung mit Relais und Hysterese |
+| `trigger` | Stoppzeit inf mit den Blöcken Trigger Start und Trigger Stop: Der Lauf beginnt mit der steigenden Flanke des Tasters (0,5 s Vorlauf bleiben) und endet 1 s nach der fallenden. Mit einem Taster am Gerät (Digitaler Eingang statt Puls) wie ein Oszilloskop in Echtzeit. |
 | `rgb-led` | Drei um 120° versetzte Sinus steuern die RGB-LED des ESP32-S3 SuperMini (Block „On Board RGB LED“, GPIO 48): Die Farbe läuft im Kreis. Ohne Board zeigt der Block die Farbe selbst. Mit Board **Echtzeit** oder **Auf Gerät** starten. |
 | `tank` | Tank mit Ablauf. Die Blöcke benutzen die Variablen `u0`, `c1` und `c2`: erst `skripte/06-tank-parameter` ausführen |
 | `esp32-regelkreis` | Regler im Browser, Strecke am ESP32-S3: PWM an GPIO 2, 10 kΩ zu GPIO 1, dort 10 µF gegen GND. **Gerät verbinden**, dann **Echtzeit**. Sollwert mit ↑ und ↓, Kp mit + und − oder am Slider |

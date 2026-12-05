@@ -19,7 +19,8 @@ page.on('pageerror', e => check(false, `Fehler auf der Seite: ${e.message}`));
 
 /** Ergebnis plausibel? Liefert einen Text, was nicht stimmt, oder nichts */
 function plausible(r, steps) {
-  if (r.t.length !== steps + 1) return `${r.t.length} statt ${steps + 1} Schritte`;
+  // Stoppzeit inf: Trigger Stop beendet den Lauf (Beispiel trigger: bei 4 s)
+  if (steps === Infinity ? !(r.t.length > 1) : r.t.length !== steps + 1) return `${r.t.length} statt ${steps + 1} Schritte`;
   const all = [r.t, ...Object.values(r.scopes).flat(), ...Object.values(r.recorded)];
   if (all.some(y => y.length !== r.t.length)) return 'Signale verschieden lang';
   if (!Object.keys(r.scopes).length && !Object.keys(r.recorded).length) return 'kein Signal';

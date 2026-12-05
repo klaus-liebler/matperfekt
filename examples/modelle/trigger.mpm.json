@@ -1,0 +1,119 @@
+{
+  "format": "matperfekt-model",
+  "version": 1,
+  "name": "Trigger",
+  "model": {
+    "stopTime": "inf",
+    "step": 0.01,
+    "blocks": [
+      {
+        "id": "Taster",
+        "type": "Pulse",
+        "x": 40,
+        "y": 60,
+        "params": {
+          "Amplitude": 1,
+          "Periode": 4,
+          "Breite_Prozent": 50,
+          "Verzoegerung": 1
+        }
+      },
+      {
+        "id": "Strecke",
+        "type": "PT1",
+        "x": 200,
+        "y": 60,
+        "params": {
+          "K": 1,
+          "T": 0.5
+        }
+      },
+      {
+        "id": "Start",
+        "type": "TriggerStart",
+        "x": 200,
+        "y": 160,
+        "params": {
+          "Flanke": 0,
+          "Schwelle": 0.5,
+          "Hysterese": 0.1,
+          "Vorlauf": 0.5
+        }
+      },
+      {
+        "id": "Ende",
+        "type": "TriggerStop",
+        "x": 200,
+        "y": 240,
+        "params": {
+          "Flanke": 1,
+          "Schwelle": 0.5,
+          "Hysterese": 0.1,
+          "Nachlauf": 1
+        }
+      },
+      {
+        "id": "Scope",
+        "type": "Scope",
+        "x": 360,
+        "y": 60,
+        "params": {
+          "Eingaenge": 2
+        }
+      }
+    ],
+    "lines": [
+      {
+        "from": {
+          "block": "Taster",
+          "port": 0
+        },
+        "to": {
+          "block": "Strecke",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Taster",
+          "port": 0
+        },
+        "to": {
+          "block": "Start",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Taster",
+          "port": 0
+        },
+        "to": {
+          "block": "Ende",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Taster",
+          "port": 0
+        },
+        "to": {
+          "block": "Scope",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Strecke",
+          "port": 0
+        },
+        "to": {
+          "block": "Scope",
+          "port": 1
+        }
+      }
+    ]
+  },
+  "csharp": ""
+}
