@@ -248,18 +248,56 @@ namespace MatPerfekt.Scripting
         // ---- Zerlegungen (Math.NET) ----
         public double Det() { RequireSquare("Det"); return Rows == 0 ? 1 : ToMathNet().Determinant(); }
 
-        /// <summary>Löst A·X = B (MATLAB: A \ B).</summary>
+        /// <summary>Löst A·X = B (MATLAB: A \ B). Nicht quadratisch: kleinste Quadrate wie MATLAB (QR mit Spaltentausch).</summary>
         public Matrix Solve(Matrix b)
         {
-            RequireSquare("Solve");
             if (b.Rows != Rows) throw new ArgumentException($"Solve: B hat {b.Rows} Zeilen, A hat {Rows}");
+            if (!IsSquare) return LeastSquares(b);
             if (Length == 0) return b.Clone();
             var lu = ToMathNet().LU();
             if (lu.U.Diagonal().AbsoluteMinimum() <= 1e-14 * Math.Max(NormInf(), 1e-300)) throw new InvalidOperationException("Matrix ist singulär");
             return lu.Solve(b.ToMathNet());
         }
 
-        public Matrix Inv() => Solve(Eye(Rows));
+        /// <summary>
+        /// Householder-QR mit Spaltentausch (größte Restnorm zuerst). Überbestimmt: Ausgleichslösung; unterbestimmt oder
+        /// rangdefizient: Basislösung mit höchstens Rang(A) Werten ungleich 0, wie MATLAB.
+        /// </summary>
+        private Matrix LeastSquares(Matrix b)
+        {
+            int m = Rows, n = Cols, k = Math.Min(m, n);
+            Matrix q = Clone(), y = b.Clone();
+            var perm = Enumerable.Range(0, n).ToArray();
+            int r = 0;
+            for (int j = 0; j < k; j++, r++)
+            {
+                int p = j; double best = -1;
+                for (int c = j; c < n; c++) { double s = 0; for (int i = j; i < m; i++) s += q[i, c] * q[i, c]; if (s > best) { best = s; p = c; } }
+                if (p != j) { for (int i = 0; i < m; i++) (q[i, j], q[i, p]) = (q[i, p], q[i, j]); (perm[j], perm[p]) = (perm[p], perm[j]); }
+                double alpha = Math.Sqrt(best);
+                if (alpha == 0) break;
+                if (q[j, j] > 0) alpha = -alpha;
+                var v = new double[m - j];
+                for (int i = j; i < m; i++) v[i - j] = q[i, j];
+                v[0] -= alpha;
+                double vv = v.Sum(x => x * x);
+                void Reflect(Matrix t, int c) { double d = 0; for (int i = j; i < m; i++) d += v[i - j] * t[i, c]; d *= 2 / vv; for (int i = j; i < m; i++) t[i, c] -= d * v[i - j]; }
+                if (vv > 0) { for (int c = j; c < n; c++) Reflect(q, c); for (int c = 0; c < y.Cols; c++) Reflect(y, c); }
+            }
+            double tol = Math.Max(m, n) * (r > 0 ? Math.BitIncrement(Math.Abs(q[0, 0])) - Math.Abs(q[0, 0]) : 0);
+            while (r > 0 && Math.Abs(q[r - 1, r - 1]) <= tol) r--;
+            var x = new Matrix(n, y.Cols);
+            for (int c = 0; c < y.Cols; c++)
+                for (int i = r - 1; i >= 0; i--)
+                {
+                    double s = y[i, c];
+                    for (int j = i + 1; j < r; j++) s -= q[i, j] * x[perm[j], c];
+                    x[perm[i], c] = s / q[i, i];
+                }
+            return x;
+        }
+
+        public Matrix Inv() { RequireSquare("Inv"); return Solve(Eye(Rows)); }
         public int Rank() => Length == 0 ? 0 : ToMathNet().Rank();
 
         /// <summary>Matrixexponential e^A (Skalierung und Quadrierung mit Padé-Näherung).</summary>

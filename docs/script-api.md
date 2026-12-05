@@ -32,10 +32,13 @@ Klassen und lokale Funktionen gelten nur im Skript oder Abschnitt, in dem sie st
 | `v = [1 2 3]`, `v = [1; 2; 3]` | `Matrix v = [1, 2, 3];`, `Matrix v = [[1], [2], [3]];` |
 | `eye(n)`, `zeros(r,c)`, `ones(r,c)`, `diag(v)` | `Eye(n)`, `Zeros(r, c)`, `Ones(r, c)`, `Diag(1, 2, 3)` |
 | `A'`, `A*B`, `A.*B`, `A./B`, `A^n` | `A.T`, `A * B`, `A.Times(B)`, `A.Over(B)`, `A.Pow(n)` |
-| `A\b`, `inv(A)`, `det(A)` | `Solve(A, b)` bzw. `A.Solve(b)`, `Inv(A)`, `Det(A)` |
-| `eig(A)`, `expm(A)`, `rank(A)`, `trace(A)`, `norm(A)` | `Eig(A)`, `Expm(A)`, `Rank(A)`, `Trace(A)`, `Norm(A)` |
-| `[U,S,V] = svd(A)`, `[Q,R] = qr(A)`, `chol(A)` | `var (U, S, V) = Svd(A);`, `var (Q, R) = Qr(A);`, `Chol(A)` |
-| `pinv(A)`, `null(A)`, `orth(A)` | `Pinv(A)`, `Null(A)`, `Orth(A)` |
+| `A\b`, `inv(A)`, `det(A)` | `Solve(A, b)` bzw. `A.Solve(b)`, `Inv(A)`, `Det(A)`. Nicht quadratisch: kleinste Quadrate bzw. Basislösung wie MATLAB |
+| `eig(A)`, `expm(A)`, `rank(A)`, `trace(A)` | `Eig(A)`, `Expm(A)`, `Rank(A)`, `Trace(A)` |
+| `norm(A)`, `norm(A,1)`, `norm(A,Inf)`, `norm(A,"fro")`, `cond(A)`, `cond(A,1)` | `Norm(A)` (Matrix: 2-Norm), `Norm(A, 1)`, `Norm(A, double.PositiveInfinity)`, `Norm(A, "fro")`, `Cond(A)`, `Cond(A, 1)` |
+| `[U,S,V] = svd(A)`, `s = svd(A)`, `[Q,R] = qr(A)`, `chol(A)` | `var (U, S, V) = Svd(A);`, `SingularValues(A)`, `var (Q, R) = Qr(A);`, `Chol(A)` |
+| `[L,U,P] = lu(A)` | `var (L, U, P) = Lu(A);` (P·A = L·U) |
+| `pinv(A)`, `null(A)`, `null(A,tol)`, `orth(A)` | `Pinv(A)`, `Null(A)`, `Null(A, tol)`, `Orth(A)`, `Orth(A, tol)` |
+| `magic(n)`, `hilb(n)`, `pascal(n)`, `eps(x)` | `Magic(n)`, `Hilb(n)`, `Pascal(n)`, `Eps(x)` |
 | `[A B; C D]` | `Matrix.Block(new[,] { { A, B }, { C, D } })` |
 | `A(i,j)` (1-basiert) | `A[i, j]` (0-basiert) |
 
@@ -50,9 +53,10 @@ Gerechnet wird mit [Math.NET Numerics](https://numerics.mathdotnet.com). Alles d
 | `roots(p)`, `poly(r)`, `poly(A)` | `Roots(p)`, `PolyFromRoots(r)`, `CharPoly(A)` |
 | `polyval(p,x)`, `polyfit(x,y,n)`, `conv(p,q)` | `Polyval(p, x)`, `Polyfit(x, y, n)`, `Conv(p, q)` |
 | `linspace`, `logspace`, `a:h:b` | `Linspace(a, b, n)`, `Logspace(a, b, n)`, `Arange(a, b, h)` |
-| `interp1(t,y,x)` | `Interp(t, y, x)` |
-| `mean`, `median`, `std`, `var` | `Mean(x)`, `Median(x)`, `Std(x)`, `Var(x)` |
-| `fft(x)`, `ifft(X)`, `abs(fft(x))` | `Fft(x)`, `Ifft(X)`, `Abs(Fft(x))` |
+| `interp1(x,y,xq)`, `interp1(x,y,xq,"pchip")`, `…,"linear","extrap")`, `…,"pchip",27)` | `Interp1(x, y, xq)`, `Interp1(x, y, xq, "pchip")`, `Interp1(x, y, xq, "linear", "extrap")`, `Interp1(x, y, xq, "pchip", 27)`; auch `"nearest"`, `"previous"`, `"next"`. Ein Wert: `Interp(t, y, x)` |
+| `trapz(y)`, `trapz(x,y)`, `trapz(x,Y,2)` | `Trapz(y)`, `Trapz(x, y)`, `Trapz(x, Y, 2)` |
+| `mean`, `median`, `std`, `var` | `Mean(x)`, `Median(x)`, `Std(x)`, `Var(x)`; Matrix spaltenweise: `Std(A)`, `Std(A, 0, 2)` je Zeile, `Var(A, 1)` geteilt durch n, `Std(A, [1, 1, 0.5])` gewichtet, `Std(A, "omitnan")` ohne NaN |
+| `fft(x)`, `fft(x,n)`, `ifft(X)`, `abs(fft(x))`, `angle(X)` | `Fft(x)`, `Fft(x, n)`, `Ifft(X)`, `Abs(Fft(x))`, `Angle(X)` |
 | `[t,y] = ode45(@(t,y) [y(2); -y(1)], [0 10], [1; 0])` | `var (t, y) = Ode45((t, y) => [y[1], -y[0]], [0, 10], [1, 0]);` |
 | `plot(t, y(:,1))` | `Plot(t, y.GetColumn(0))` |
 
@@ -75,7 +79,7 @@ Funktionen ohne `Response` im Namen zeichnen in das aktuelle Diagramm und geben 
 | MATLAB | MatPerfekt |
 |---|---|
 | `step(G1,G2)`, `[y,t] = step(G)` | `Step(G1, G2)`, `var r = StepResponse(G); r.T, r.Y` |
-| `impulse`, `lsim(G,u,t)` | `Impulse(G)`, `Lsim(G, u, t)` |
+| `impulse`, `lsim(G,u,t)`, `lsim(G,u,t,"zoh")` | `Impulse(G)`, `Lsim(G, u, t)` (glatte Eingänge linear verbunden wie MATLAB, Sprünge gehalten), `Lsim(G, u, t, "zoh")` |
 | `stepinfo(G)` | `StepInfo(G)` (RiseTime, SettlingTime, Overshoot, Peak, PeakTime …) |
 | `bode(G)`, `[mag,phase,w] = bode(G)` | `Bode(G)`, `BodeResponse(G)` |
 | `margin(G)`, `[Gm,Pm,Wcg,Wcp] = margin(G)` | `MarginPlot(G)`, `var m = Margin(G); m.Gm, m.Pm, m.Wcg, m.Wcp` |

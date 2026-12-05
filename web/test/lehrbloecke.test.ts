@@ -113,6 +113,33 @@ describe('Anzeigen', () => {
 });
 
 describe('FFT-Senke', () => {
+  // MATLAB-Doku fft, „Noisy Signal“ (ohne Rauschen): Fs = 1000 Hz, L = 1500. Einseitig genau 0,8 bei 0 Hz, 0,7 bei 50 Hz, 1 bei 120 Hz.
+  it('rechnet das Beispiel aus der MATLAB-Doku genau', async () => {
+    const { spectrum } = await import('../src/engine/spectrum');
+    const t = Array.from({ length: 1500 }, (_, i) => i / 1000);
+    const r = spectrum(t, t.map(s => 0.8 + 0.7 * Math.sin(2 * Math.PI * 50 * s) + Math.sin(2 * Math.PI * 120 * s)));
+    const at = (f: number) => r.a[r.f.findIndex(x => Math.abs(x - f) < 1e-9)];
+    expect(r.f.length).toBe(751);
+    expect(r.f[1]).toBeCloseTo(1000 / 1500, 12);
+    expect(at(0)).toBeCloseTo(0.8, 10);
+    expect(at(50)).toBeCloseTo(0.7, 10);
+    expect(at(120)).toBeCloseTo(1, 10);
+    expect(Math.max(...r.a.filter((_, k) => ![0, 75, 180].includes(k)))).toBeLessThan(1e-10);
+  });
+
+  it('rechnet die DFT jeder Länge wie die Definition', async () => {
+    const { dft } = await import('../src/engine/spectrum');
+    for (const n of [1, 3, 7, 12, 100, 1500]) {
+      const x = Array.from({ length: n }, (_, i) => Math.sin(i * 1.7) + 0.3 * i % 2), re = Float64Array.from(x), im = new Float64Array(n);
+      dft(re, im);
+      for (const k of new Set([0, 1, Math.floor(n / 2), n - 1].filter(k => k < n))) {
+        let sr = 0, si = 0;
+        x.forEach((v, j) => { sr += v * Math.cos(2 * Math.PI * k * j / n); si -= v * Math.sin(2 * Math.PI * k * j / n); });
+        expect(Math.hypot(re[k] - sr, im[k] - si)).toBeLessThan(1e-9 * n);
+      }
+    }
+  });
+
   it('findet Frequenz und Amplitude von Sinusanteilen', async () => {
     const { spectrum } = await import('../src/engine/spectrum');
     const h = 1 / 1024, t = Array.from({ length: 1024 }, (_, i) => i * h);
@@ -130,10 +157,11 @@ describe('FFT-Senke', () => {
     expect(spectrum(t, y, 0, 0, 1).a[50]).toBeCloseTo(20 * Math.log10(2), 6);
   });
 
-  it('lässt den Anfang weg und füllt auf eine Zweierpotenz auf', async () => {
+  it('lässt den Anfang weg und rechnet mit genau so vielen Werten', async () => {
     const { spectrum } = await import('../src/engine/spectrum');
     const t = Array.from({ length: 1500 }, (_, i) => i * 0.01), r = spectrum(t, t.map(() => 1), 10, 0, 0);
-    expect(r.f.length).toBe(512 / 2 + 1);                  // 500 Werte ab t = 10 s → 512
+    expect(r.f.length).toBe(500 / 2 + 1);                  // 500 Werte ab t = 10 s, nicht aufgefüllt
+    expect(r.f[1]).toBeCloseTo(1 / 5, 12);
     expect(r.a[0]).toBeCloseTo(1, 12);
     expect(spectrum(t.slice(0, 3), [1, 2, 3]).f).toEqual([]);
   });

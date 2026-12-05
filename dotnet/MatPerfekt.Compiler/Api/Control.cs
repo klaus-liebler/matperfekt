@@ -360,13 +360,23 @@ namespace MatPerfekt.Scripting
         }
 
         /// <summary>Simuliert y für den Eingang u(t) (Halteglied zwischen den Abtastwerten, gleichmäßiges t).</summary>
-        private static double[] Run(Ss s, double[] t, double[] u, Matrix x0 = null)
+        /// <summary>foh: Eingang zwischen den Zeitpunkten linear (sonst gehalten)</summary>
+        private static double[] Run(Ss s, double[] t, double[] u, Matrix x0 = null, bool foh = false)
         {
             int n = s.Order;
             var y = new double[t.Length];
             var x = x0 ?? Matrix.Zeros(n, 1);
-            Matrix ad, bd;
+            Matrix ad, bd, g2 = null;
+            double dt0 = t.Length > 1 ? t[1] - t[0] : 1;
             if (s.IsDiscrete) { ad = s.A; bd = s.B; }
+            else if (foh && n > 0)
+            {
+                // e^(F·dt) mit F = [A B 0; 0 0 I; 0 0 0] liefert Φ, Γ1 und Γ2 = ∫e^(Aσ)(dt − σ)dσ·B
+                var big = Matrix.Zeros(n + 2, n + 2);
+                big.SetSub(0, 0, s.A * dt0); big.SetSub(0, n, s.B * dt0); big[n, n + 1] = dt0;
+                var e = big.Expm();
+                (ad, bd, g2) = (e.Sub(0, 0, n, n), e.Sub(0, n, n, 1), e.Sub(0, n + 1, n, 1) / dt0);
+            }
             else
             {
                 double dt = t.Length > 1 ? t[1] - t[0] : 1;
@@ -379,6 +389,7 @@ namespace MatPerfekt.Scripting
             {
                 y[k] = (n > 0 ? (s.C * x)[0, 0] : 0) + d * u[k];
                 if (n > 0) x = ad * x + bd * u[k];
+                if (g2 != null && k + 1 < t.Length) x += g2 * (u[k + 1] - u[k]);
             }
             return y;
         }
@@ -406,10 +417,22 @@ namespace MatPerfekt.Scripting
             return new Response(t, Run(s, t, new double[t.Length], s.B));
         }
 
-        public static Response LsimResponse(Lti sys, double[] u, double[] t)
+        /// <summary>
+        /// Antwort auf den Eingang u. method wie MATLAB: "zoh" hält u je Schritt, "foh" verbindet linear; "auto" nimmt foh,
+        /// außer u springt (ein Schritt ändert u um mehr als ein Viertel seines Wertebereichs).
+        /// </summary>
+        public static Response LsimResponse(Lti sys, double[] u, double[] t, string method = "auto")
         {
             if (u.Length != t.Length) throw new ArgumentException($"Lsim: u hat {u.Length}, t hat {t.Length} Werte");
-            return new Response(t, Run(sys.ToSs(), t, u));
+            double range = u.Length == 0 ? 0 : u.Max() - u.Min();
+            bool foh = method switch
+            {
+                "zoh" => false,
+                "foh" => true,
+                "auto" => u.Length < 2 || Enumerable.Range(1, u.Length - 1).All(k => Math.Abs(u[k] - u[k - 1]) <= 0.25 * range),
+                _ => throw new ArgumentException($"Lsim: Verfahren \"{method}\" gibt es nicht (\"zoh\", \"foh\", \"auto\")"),
+            };
+            return new Response(t, Run(sys.ToSs(), t, u, foh: foh));
         }
 
         /// <summary>Anstiegszeit (10–90 %), Einschwingzeit (2 %), Überschwingen in % usw.</summary>
@@ -588,9 +611,9 @@ namespace MatPerfekt.Scripting
             return last;
         }
 
-        public static Response Lsim(Lti sys, double[] u, double[] t)
+        public static Response Lsim(Lti sys, double[] u, double[] t, string method = "auto")
         {
-            var r = LsimResponse(sys, u, t);
+            var r = LsimResponse(sys, u, t, method);
             Plot(t, u, "u", sys.IsDiscrete ? "stairs" : null);
             Plot(t, r.Y, Label(sys, 0, 1), sys.IsDiscrete ? "stairs" : null);
             Labels(title: "Lineare Simulation", xlabel: "t in s", ylabel: "Amplitude");

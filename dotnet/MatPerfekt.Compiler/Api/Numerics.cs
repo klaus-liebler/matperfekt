@@ -17,27 +17,316 @@ namespace MatPerfekt.Scripting
         public static (Matrix U, Matrix S, Matrix V) Svd(Matrix a) { var s = a.ToMathNet().Svd(); return (s.U, s.W, s.VT.Transpose()); }
         /// <summary>A = Q·R mit var (Q, R) = Qr(A)</summary>
         public static (Matrix Q, Matrix R) Qr(Matrix a) { var q = a.ToMathNet().QR(MathNet.Numerics.LinearAlgebra.Factorization.QRMethod.Full); return (q.Q, q.R); }
+        /// <summary>Singulärwerte, absteigend (MATLAB: s = svd(A))</summary>
+        public static double[] SingularValues(Matrix a) => a.Length == 0 ? new double[0] : a.ToMathNet().Svd(false).S.ToArray();
         /// <summary>Obere Dreiecksmatrix R mit R'·R = A (A symmetrisch und positiv definit).</summary>
-        public static Matrix Chol(Matrix a) => a.ToMathNet().Cholesky().Factor.Transpose();
+        public static Matrix Chol(Matrix a)
+        {
+            if (!a.IsSquare) throw new ArgumentException($"Chol: Matrix muss quadratisch sein ({a.Rows}×{a.Cols})");
+            var m = a.ToMathNet();
+            if (!m.Equals(m.Transpose())) throw new ArgumentException("Chol: Matrix ist nicht symmetrisch");
+            try
+            {
+                var r = m.Cholesky().Factor.Transpose();
+                if (!r.Enumerate().All(double.IsFinite)) throw new ArgumentException();
+                return r;
+            }
+            catch (ArgumentException) { throw new ArgumentException("Chol: Matrix ist nicht positiv definit"); }
+        }
+        /// <summary>LU-Zerlegung mit Zeilentausch wie MATLAB: P·A = L·U, var (L, U, P) = Lu(A)</summary>
+        public static (Matrix L, Matrix U, Matrix P) Lu(Matrix a)
+        {
+            if (!a.IsSquare) throw new ArgumentException($"Lu: Matrix muss quadratisch sein ({a.Rows}×{a.Cols})");
+            int n = a.Rows;
+            Matrix u = a.Clone(), l = Matrix.Eye(n);
+            var perm = Enumerable.Range(0, n).ToArray();
+            for (int k = 0; k < n; k++)
+            {
+                int p = k;
+                for (int i = k + 1; i < n; i++) if (Math.Abs(u[i, k]) > Math.Abs(u[p, k])) p = i;
+                if (p != k)
+                {
+                    for (int j = 0; j < n; j++) (u[k, j], u[p, j]) = (u[p, j], u[k, j]);
+                    for (int j = 0; j < k; j++) (l[k, j], l[p, j]) = (l[p, j], l[k, j]);
+                    (perm[k], perm[p]) = (perm[p], perm[k]);
+                }
+                if (u[k, k] == 0) continue;
+                for (int i = k + 1; i < n; i++)
+                {
+                    double f = u[i, k] / u[k, k];
+                    l[i, k] = f;
+                    for (int j = k; j < n; j++) u[i, j] -= f * u[k, j];
+                    u[i, k] = 0;
+                }
+            }
+            var pm = new Matrix(n, n);
+            for (int i = 0; i < n; i++) pm[i, perm[i]] = 1;
+            return (l, u, pm);
+        }
         /// <summary>Pseudoinverse</summary>
         public static Matrix Pinv(Matrix a) => a.ToMathNet().PseudoInverse();
-        /// <summary>Basis des Nullraums (Spalten)</summary>
-        public static Matrix Null(Matrix a) { var s = a.ToMathNet().Svd(); return s.VT.Transpose().SubMatrix(0, a.Cols, s.Rank, a.Cols - s.Rank); }
-        /// <summary>Orthonormale Basis des Bildraums (Spalten)</summary>
-        public static Matrix Orth(Matrix a) { var s = a.ToMathNet().Svd(); return s.U.SubMatrix(0, a.Rows, 0, s.Rank); }
+        /// <summary>Basis des Nullraums (Spalten). Singulärwerte bis tol gelten als 0, ohne tol wie in MATLAB max(m, n)·eps(σ_max).</summary>
+        public static Matrix Null(Matrix a, double tol = double.NaN)
+        {
+            var s = a.ToMathNet().Svd();
+            int r = SvdRank(s.S.ToArray(), a, tol);
+            return s.VT.Transpose().SubMatrix(0, a.Cols, r, a.Cols - r);
+        }
+        /// <summary>Orthonormale Basis des Bildraums (Spalten), tol wie bei Null</summary>
+        public static Matrix Orth(Matrix a, double tol = double.NaN)
+        {
+            var s = a.ToMathNet().Svd();
+            return s.U.SubMatrix(0, a.Rows, 0, SvdRank(s.S.ToArray(), a, tol));
+        }
+        private static int SvdRank(double[] s, Matrix a, double tol)
+        {
+            if (double.IsNaN(tol)) tol = Math.Max(a.Rows, a.Cols) * Eps(s.Length > 0 ? s[0] : 0);
+            return s.Count(v => v > tol);
+        }
+        /// <summary>Abstand zur nächsten Gleitkommazahl (MATLAB: eps(x))</summary>
+        public static double Eps(double x = 1) => Math.BitIncrement(Math.Abs(x)) - Math.Abs(x);
+
+        // ---- Normen ----
+        /// <summary>Wie MATLAB: Vektor euklidisch, Matrix größter Singulärwert (2-Norm)</summary>
+        public static double Norm(Matrix a) => a.IsVector || a.Length == 0 ? a.Norm() : SingularValues(a)[0];
+        /// <summary>p-Norm. Vektor: beliebiges p, auch double.PositiveInfinity; Matrix: 1 (Spaltensumme), 2 oder unendlich (Zeilensumme)</summary>
+        public static double Norm(Matrix a, double p)
+        {
+            var x = a.ToArray();
+            if (a.IsVector || a.Length == 0)
+                return double.IsPositiveInfinity(p) ? x.Select(Math.Abs).DefaultIfEmpty(0).Max()
+                    : double.IsNegativeInfinity(p) ? x.Select(Math.Abs).DefaultIfEmpty(0).Min()
+                    : Math.Pow(x.Sum(v => Math.Pow(Math.Abs(v), p)), 1 / p);
+            if (p == 1) return Enumerable.Range(0, a.Cols).Max(j => a.GetColumn(j).Sum(Math.Abs));
+            if (p == 2) return Norm(a);
+            if (double.IsPositiveInfinity(p)) return a.NormInf();
+            throw new ArgumentException("Norm: Für Matrizen gibt es p = 1, 2, unendlich und \"fro\"");
+        }
+        /// <summary>Norm(A, "fro") oder Norm(A, "inf")</summary>
+        public static double Norm(Matrix a, string p) => p switch
+        {
+            "fro" => a.Norm(),
+            "inf" or "Inf" => Norm(a, double.PositiveInfinity),
+            _ => throw new ArgumentException($"Norm: \"{p}\" gibt es nicht, nur \"fro\" und \"inf\""),
+        };
+        public static double Norm(double[] x, double p = 2) => Norm(Matrix.Row(x), p);
+        /// <summary>Konditionszahl in der 2-Norm: σ_max / σ_min</summary>
+        public static double Cond(Matrix a)
+        {
+            var s = SingularValues(a);
+            return s.Length == 0 ? 0 : s[^1] == 0 ? double.PositiveInfinity : s[0] / s[^1];
+        }
+        /// <summary>Konditionszahl in der p-Norm (1, 2, unendlich): Norm(A, p)·Norm(Inv(A), p)</summary>
+        public static double Cond(Matrix a, double p) => p == 2 ? Cond(a) : Norm(a, p) * Norm(a.Inv(), p);
+
+        // ---- Besondere Matrizen ----
+        /// <summary>Magisches Quadrat wie MATLAB magic(n)</summary>
+        public static Matrix Magic(int n)
+        {
+            if (n < 1) return new Matrix(0, 0);
+            var m = new Matrix(n, n);
+            if (n % 2 == 1)
+            {
+                for (int i = 1; i <= n; i++)
+                    for (int j = 1; j <= n; j++)
+                    {
+                        int a = Mod(i + j - (n + 3) / 2, n), b = Mod(i + 2 * j - 2, n);
+                        m[i - 1, j - 1] = n * a + b + 1;
+                    }
+            }
+            else if (n % 4 == 0)
+            {
+                for (int i = 1; i <= n; i++)
+                    for (int j = 1; j <= n; j++)
+                    {
+                        double v = (i - 1) * n + j;
+                        m[i - 1, j - 1] = (i % 4) / 2 == (j % 4) / 2 ? n * n + 1 - v : v;
+                    }
+            }
+            else
+            {
+                int p = n / 2, k = (n - 2) / 4;
+                var q = Magic(p);
+                for (int i = 0; i < p; i++)
+                    for (int j = 0; j < p; j++)
+                    {
+                        m[i, j] = q[i, j]; m[i, j + p] = q[i, j] + 2 * p * p;
+                        m[i + p, j] = q[i, j] + 3 * p * p; m[i + p, j + p] = q[i, j] + p * p;
+                    }
+                if (n == 2) return m;
+                var cols = Enumerable.Range(1, k).Concat(Enumerable.Range(n - k + 2, k - 1)).Select(c => c - 1);
+                foreach (var j in cols) for (int i = 0; i < p; i++) (m[i, j], m[i + p, j]) = (m[i + p, j], m[i, j]);
+                foreach (var j in new[] { 0, k }) (m[k, j], m[k + p, j]) = (m[k + p, j], m[k, j]);
+            }
+            return m;
+        }
+        private static int Mod(int a, int n) => ((a % n) + n) % n;
+        /// <summary>Hilbert-Matrix 1/(i + j − 1)</summary>
+        public static Matrix Hilb(int n) { var m = new Matrix(n, n); for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) m[i, j] = 1.0 / (i + j + 1); return m; }
+        /// <summary>Pascal-Matrix (symmetrisch, Binomialkoeffizienten)</summary>
+        public static Matrix Pascal(int n)
+        {
+            var m = new Matrix(n, n);
+            for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) m[i, j] = i == 0 || j == 0 ? 1 : m[i - 1, j] + m[i, j - 1];
+            return m;
+        }
 
         // ---- Fourier ----
         public static Complex[] Fft(double[] x) => Fft(x.Select(v => new Complex(v, 0)).ToArray());
         public static Complex[] Fft(Complex[] x) { var y = (Complex[])x.Clone(); Fourier.Forward(y, FourierOptions.Matlab); return y; }
         public static Complex[] Ifft(Complex[] x) { var y = (Complex[])x.Clone(); Fourier.Inverse(y, FourierOptions.Matlab); return y; }
+        /// <summary>FFT mit n Punkten: kürzt x oder füllt mit Nullen auf (MATLAB: fft(x, n))</summary>
+        public static Complex[] Fft(double[] x, int n) => Fft(x.Concat(new double[Math.Max(0, n - x.Length)]).Take(n).ToArray());
+        /// <summary>Phasenwinkel in rad</summary>
+        public static double[] Angle(Complex[] x) => x.Select(v => v.Phase).ToArray();
         /// <summary>Beträge, zum Beispiel Plot(Abs(Fft(x)))</summary>
         public static double[] Abs(Complex[] x) => x.Select(Complex.Abs).ToArray();
 
         // ---- Statistik ----
+        // Matrizen spaltenweise (dim 1) oder zeilenweise (dim 2), ohne dim entlang der ersten Richtung mit mehr als einem Wert.
+        // nanflag "omitnan" oder "omitmissing" lässt NaN weg, sonst ist das Ergebnis NaN.
         public static double Median(double[] x) => Statistics.Median(x);
         /// <summary>Standardabweichung und Varianz der Stichprobe (geteilt durch n − 1)</summary>
         public static double Std(double[] x) => x.Length == 1 ? 0 : Statistics.StandardDeviation(x);
         public static double Var(double[] x) => x.Length == 1 ? 0 : Statistics.Variance(x);
+        public static double[] Mean(Matrix a, int dim = 0, string nanflag = "includenan") => Along(a, dim, nanflag, x => x.Average());
+        public static double[] Mean(Matrix a, string nanflag) => Mean(a, 0, nanflag);
+        public static double[] Median(Matrix a, int dim = 0, string nanflag = "includenan") => Along(a, dim, nanflag, x => Statistics.Median(x));
+        public static double[] Median(Matrix a, string nanflag) => Median(a, 0, nanflag);
+        /// <summary>w = 0: geteilt durch n − 1, w = 1: durch n</summary>
+        public static double[] Var(Matrix a, double w = 0, int dim = 0, string nanflag = "includenan")
+        {
+            if (w != 0 && w != 1) throw new ArgumentException("Var: w ist 0, 1 oder ein Vektor mit Gewichten");
+            return Along(a, dim, nanflag, x => x.Length == 1 && w == 0 ? 0 : x.Sum(v => (v - x.Average()) * (v - x.Average())) / (x.Length - 1 + w));
+        }
+        public static double[] Var(Matrix a, string nanflag) => Var(a, 0, 0, nanflag);
+        /// <summary>Gewichtete Varianz: Gewichte normiert auf Summe 1, Mittelwert und Varianz damit gewichtet</summary>
+        public static double[] Var(Matrix a, double[] w, int dim = 0)
+        {
+            if (w.Any(v => v < 0) || w.Sum() <= 0) throw new ArgumentException("Var: Gewichte müssen ≥ 0 sein, nicht alle 0");
+            var g = w.Select(v => v / w.Sum()).ToArray();
+            return Along(a, dim, "includenan", x =>
+            {
+                if (x.Length != g.Length) throw new ArgumentException($"Var: {g.Length} Gewichte für {x.Length} Werte");
+                double mu = x.Select((v, i) => g[i] * v).Sum();
+                return x.Select((v, i) => g[i] * (v - mu) * (v - mu)).Sum();
+            });
+        }
+        public static double[] Std(Matrix a, double w = 0, int dim = 0, string nanflag = "includenan") => Var(a, w, dim, nanflag).Select(Math.Sqrt).ToArray();
+        public static double[] Std(Matrix a, string nanflag) => Std(a, 0, 0, nanflag);
+        public static double[] Std(Matrix a, double[] w, int dim = 0) => Var(a, w, dim).Select(Math.Sqrt).ToArray();
+
+        private static double[] Along(Matrix a, int dim, string nanflag, Func<double[], double> f)
+        {
+            bool omit = nanflag switch
+            {
+                "omitnan" or "omitmissing" => true,
+                "includenan" or "includemissing" => false,
+                _ => throw new ArgumentException($"\"{nanflag}\": erlaubt sind \"omitnan\", \"omitmissing\", \"includenan\""),
+            };
+            if (dim == 0) dim = a.Rows != 1 ? 1 : 2;
+            if (dim != 1 && dim != 2) throw new ArgumentException("dim ist 1 (Spalten) oder 2 (Zeilen)");
+            var parts = dim == 1 ? Enumerable.Range(0, a.Cols).Select(a.GetColumn) : Enumerable.Range(0, a.Rows).Select(a.GetRow);
+            return parts.Select(x =>
+            {
+                if (omit) x = x.Where(v => !double.IsNaN(v)).ToArray();
+                return x.Length == 0 || x.Any(double.IsNaN) ? double.NaN : f(x);
+            }).ToArray();
+        }
+
+        // ---- Integrieren und Interpolieren ----
+        /// <summary>Trapezregel mit Abstand 1</summary>
+        public static double Trapz(double[] y) => Enumerable.Range(1, Math.Max(0, y.Length - 1)).Sum(i => (y[i] + y[i - 1]) / 2);
+        /// <summary>Trapezregel über den Stützstellen x</summary>
+        public static double Trapz(double[] x, double[] y)
+        {
+            if (x.Length != y.Length) throw new ArgumentException($"Trapz: x hat {x.Length}, y hat {y.Length} Werte");
+            return Enumerable.Range(1, Math.Max(0, y.Length - 1)).Sum(i => (x[i] - x[i - 1]) * (y[i] + y[i - 1]) / 2);
+        }
+        /// <summary>Trapezregel je Spalte (dim 1) oder je Zeile (dim 2)</summary>
+        public static double[] Trapz(Matrix y, int dim = 0) => TrapzAlong(y, dim, v => Trapz(v));
+        public static double[] Trapz(double[] x, Matrix y, int dim = 0) => TrapzAlong(y, dim, v => Trapz(x, v));
+        private static double[] TrapzAlong(Matrix y, int dim, Func<double[], double> f)
+        {
+            if (dim == 0) dim = y.Rows != 1 ? 1 : 2;
+            var parts = dim == 1 ? Enumerable.Range(0, y.Cols).Select(y.GetColumn) : Enumerable.Range(0, y.Rows).Select(y.GetRow);
+            return parts.Select(f).ToArray();
+        }
+
+        /// <summary>
+        /// Interpolation wie MATLAB interp1. method: "linear", "nearest", "previous", "next" oder "pchip".
+        /// Außerhalb von x: NaN, bei "pchip" wird verlängert. Interp1(x, y, xq, "linear", "extrap") verlängert immer.
+        /// </summary>
+        public static double[] Interp1(double[] x, double[] y, double[] xq, string method = "linear") =>
+            Interp1Core(x, y, xq, method, method == "pchip" ? (double?)null : double.NaN);
+        public static double[] Interp1(double[] x, double[] y, double[] xq, string method, string extrapolation) =>
+            extrapolation == "extrap" ? Interp1Core(x, y, xq, method, null) : throw new ArgumentException("Interp1: Für Werte außerhalb gibt es \"extrap\" oder eine Zahl");
+        /// <summary>Außerhalb von x gilt der Wert outside</summary>
+        public static double[] Interp1(double[] x, double[] y, double[] xq, string method, double outside) => Interp1Core(x, y, xq, method, outside);
+        public static double Interp1(double[] x, double[] y, double xq, string method = "linear") => Interp1(x, y, new[] { xq }, method)[0];
+
+        private static double[] Interp1Core(double[] x, double[] y, double[] xq, string method, double? outside)
+        {
+            if (x.Length != y.Length) throw new ArgumentException($"Interp1: x hat {x.Length}, y hat {y.Length} Werte");
+            if (x.Length < 2) throw new ArgumentException("Interp1: mindestens 2 Stützstellen");
+            var order = Enumerable.Range(0, x.Length).OrderBy(i => x[i]).ToArray();
+            x = order.Select(i => x[i]).ToArray(); y = order.Select(i => y[i]).ToArray();
+            for (int i = 1; i < x.Length; i++) if (!(x[i] > x[i - 1])) throw new ArgumentException("Interp1: Die Stützstellen müssen verschieden sein");
+            int n = x.Length;
+            double[] d = method == "pchip" ? PchipSlopes(x, y) : null;
+            if (method is not ("linear" or "nearest" or "previous" or "next" or "pchip"))
+                throw new ArgumentException($"Interp1: Verfahren \"{method}\" gibt es nicht. Möglich: linear, nearest, previous, next, pchip");
+            return xq.Select(v =>
+            {
+                if (double.IsNaN(v)) return double.NaN;
+                bool inside = v >= x[0] && v <= x[^1];
+                if (!inside && outside.HasValue) return outside.Value;
+                int k = Array.BinarySearch(x, v);
+                if (k < 0) k = ~k - 1;
+                k = Math.Clamp(k, 0, n - 2);   // Abschnitt [x[k], x[k+1]], außerhalb der erste oder letzte
+                double h = x[k + 1] - x[k], s = (v - x[k]) / h;
+                switch (method)
+                {
+                    case "nearest": return inside ? (s < 0.5 ? y[k] : y[k + 1]) : v < x[0] ? y[0] : y[^1];
+                    case "previous": return v < x[0] ? double.NaN : v >= x[^1] ? y[^1] : y[k];
+                    case "next": return v > x[^1] ? double.NaN : v <= x[0] ? y[0] : s == 0 ? y[k] : y[k + 1];
+                    case "pchip":
+                        {
+                            double h00 = (1 + 2 * s) * (1 - s) * (1 - s), h10 = s * (1 - s) * (1 - s), h01 = s * s * (3 - 2 * s), h11 = s * s * (s - 1);
+                            return h00 * y[k] + h10 * h * d[k] + h01 * y[k + 1] + h11 * h * d[k + 1];
+                        }
+                    default: return y[k] + s * (y[k + 1] - y[k]);
+                }
+            }).ToArray();
+        }
+
+        /// <summary>Steigungen der formerhaltenden kubischen Interpolation (Fritsch-Carlson wie MATLAB pchip)</summary>
+        private static double[] PchipSlopes(double[] x, double[] y)
+        {
+            int n = x.Length;
+            var h = Enumerable.Range(0, n - 1).Select(k => x[k + 1] - x[k]).ToArray();
+            var del = Enumerable.Range(0, n - 1).Select(k => (y[k + 1] - y[k]) / h[k]).ToArray();
+            var d = new double[n];
+            if (n == 2) { d[0] = d[1] = del[0]; return d; }
+            for (int k = 1; k < n - 1; k++)
+            {
+                if (Math.Sign(del[k - 1]) * Math.Sign(del[k]) > 0)
+                {
+                    double w1 = 2 * h[k] + h[k - 1], w2 = h[k] + 2 * h[k - 1];
+                    d[k] = (w1 + w2) / (w1 / del[k - 1] + w2 / del[k]);
+                }
+            }
+            double End(double h0, double h1, double d0, double d1)
+            {
+                double v = ((2 * h0 + h1) * d0 - h0 * d1) / (h0 + h1);
+                if (Math.Sign(v) != Math.Sign(d0)) return 0;
+                if (Math.Sign(d0) != Math.Sign(d1) && Math.Abs(v) > Math.Abs(3 * d0)) return 3 * d0;
+                return v;
+            }
+            d[0] = End(h[0], h[1], del[0], del[1]);
+            d[n - 1] = End(h[n - 2], h[n - 3], del[n - 2], del[n - 3]);
+            return d;
+        }
 
         // ---- Differentialgleichungen ----
         /// <summary>Löst y' = f(t, y) mit Schrittweitensteuerung: var (t, y) = Ode45((t, y) => [y[1], -y[0]], [0, 10], [1, 0]). Jede Spalte von y ist ein Zustand.</summary>
@@ -51,18 +340,32 @@ namespace MatPerfekt.Scripting
             k[0] = f(t, y);
             if (k[0].Length != y.Length) throw new ArgumentException($"Ode45: f liefert {k[0].Length} statt {y.Length} Werte");
             double Error(double[] e, double[] a, double[] b) => e.Select((v, i) => Math.Abs(v) / Math.Max(absTol, relTol * Math.Max(Math.Abs(a[i]), Math.Abs(b[i])))).DefaultIfEmpty(0).Max();
-            double h = Math.Min(span / 10, 0.8 * Math.Pow(relTol, 0.2) / Math.Max(1e-12, relTol * Error(k[0], y, y)));
-            while (dir * (end - t) > 1e-13 * span)
+            // Schrittweitensteuerung wie MATLAB ode45: höchstens ein Zehntel des Intervalls, nach einem Fehlschlag kein Wachsen
+            double hmax = span / 10, h = Math.Min(hmax, 0.8 * Math.Pow(relTol, 0.2) / Math.Max(1e-300, relTol * Error(k[0], y, y)));
+            while (dir * (end - t) > 0)
             {
-                if (h < 1e-14 * Math.Max(Math.Abs(t), span)) throw new InvalidOperationException($"Ode45: Schrittweite zu klein bei t = {Num(t)}");
-                double s = dir * Math.Min(h, Math.Abs(end - t));
-                double[] Sum(double[] c) => y.Select((v, i) => v + s * c.Select((w, j) => w == 0 ? 0 : w * k[j][i]).Sum()).ToArray();
-                double[] next = null;
-                for (int j = 1; j < 7; j++) k[j] = f(t + Nodes[j] * s, next = Sum(Stages[j]));
-                var e = y.Select((_, i) => s * ErrorWeights.Select((w, j) => w * k[j][i]).Sum()).ToArray();
-                double r = Error(e, y, next);
-                if (r <= 1) { t += s; y = next; k[0] = k[6]; ts.Add(t); ys.Add(y); }
-                h = Math.Abs(s) * (double.IsFinite(r) ? Math.Clamp(0.8 * Math.Pow(Math.Max(r, 1e-10), -0.2), 0.2, 5) : 0.2);
+                double hmin = 16 * Eps(t);
+                h = Math.Min(hmax, Math.Max(hmin, h));
+                if (1.1 * h >= Math.Abs(end - t)) h = Math.Abs(end - t);
+                bool failed = false;
+                double[] next;
+                double r;
+                while (true)
+                {
+                    double s = dir * h;
+                    double[] Sum(double[] c) => y.Select((v, i) => v + s * c.Select((w, j) => w == 0 ? 0 : w * k[j][i]).Sum()).ToArray();
+                    next = null;
+                    for (int j = 1; j < 7; j++) k[j] = f(t + Nodes[j] * s, next = Sum(Stages[j]));
+                    var e = y.Select((_, i) => s * ErrorWeights.Select((w, j) => w * k[j][i]).Sum()).ToArray();
+                    r = Error(e, y, next);
+                    if (r <= 1) break;
+                    if (h <= hmin) throw new InvalidOperationException($"Ode45: Schrittweite zu klein bei t = {Num(t)}");
+                    h = Math.Max(hmin, failed || !double.IsFinite(r) ? 0.5 * h : h * Math.Max(0.1, 0.8 * Math.Pow(r, -0.2)));
+                    failed = true;
+                }
+                t = Math.Abs(end - t) <= h * (1 + 1e-12) ? end : t + dir * h;
+                y = next; k[0] = k[6]; ts.Add(t); ys.Add(y);
+                if (!failed) { double g = 1.25 * Math.Pow(r, 0.2); h = g > 0.2 ? h / g : 5 * h; }
             }
             return (ts.ToArray(), Matrix.FromRows(ys.ToArray()));
         }

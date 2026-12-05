@@ -254,7 +254,7 @@ w = Abs(Fft([1, 2, 3, 4]))[0] + Eig(A)[0].Real`));
   const spec = await page.evaluate(id => { const w = [...document.querySelectorAll('scope-window')].find(w => w.name === id); if (!w) return null;
     const a = w.data.s[0], k = a.indexOf(Math.max(...a)); return { f: w.data.t[k], a: a[k], unit: w.xUnit, fmax: w.data.t.at(-1) }; }, ff.fft);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/fft.png` });
-  check(!!spec && Math.abs(spec.f - 3) < 0.2 && spec.a > 1.6 && spec.a < 2.05 && spec.unit === ' Hz' && Math.abs(spec.fmax - 10) < 1e-9,
+  check(!!spec && Math.abs(spec.f - 3) < 0.2 && spec.a > 1.6 && spec.a < 2.05 && spec.unit === ' Hz' && Math.abs(spec.fmax - 10) < 0.1,
     `FFT-Senke: Spitze bei ${spec?.f?.toFixed(3)} Hz mit ${spec?.a?.toFixed(3)} (Sinus 3 Hz, Amplitude 2), bis ${spec?.fmax} Hz`);
   await page.evaluate(d => { document.querySelectorAll('scope-window').forEach(w => { if (w.name === d.fft) w.onClose(); }); const e = window.mp.editor; for (const id of Object.values(d)) { e.select({ kind: 'block', id }); e.deleteSelected(); } }, ff);
 

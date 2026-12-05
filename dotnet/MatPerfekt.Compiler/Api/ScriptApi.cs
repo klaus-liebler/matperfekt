@@ -320,7 +320,6 @@ namespace MatPerfekt.Scripting
         public static Matrix Expm(Matrix a) => a.Expm();
         public static int Rank(Matrix a) => a.Rank();
         public static double Trace(Matrix a) => a.Trace();
-        public static double Norm(Matrix a) => a.Norm();
         /// <summary>A \ b</summary>
         public static Matrix Solve(Matrix a, Matrix b) => a.Solve(b);
 
