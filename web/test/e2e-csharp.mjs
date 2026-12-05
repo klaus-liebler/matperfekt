@@ -334,6 +334,15 @@ try {
   await page.dblclick('.pe-file[data-file="Ordner/Kreis.mpm.json"] .pe-name');
   await page.waitForSelector('model-app:not([hidden])');
   check((await tabs()).some(n => n.startsWith('Kreis.mpm.json')), 'Doppelklick öffnet die umbenannte Datei');
+  // Ordner wie im Explorer: Symbol geschlossen/offen statt Dreieck, Klick auf den Namen klappt um
+  const folderIcon = () => page.$eval('.pe-tree summary', s => [getComputedStyle(s, '::before').backgroundImage, getComputedStyle(s).listStyleType, s.parentElement.open]);
+  const [openIcon, marker, isOpen] = await folderIcon();
+  await page.click('.pe-tree summary');
+  const [closedIcon, , isClosed] = await folderIcon();
+  check(isOpen && !isClosed && marker === 'none' && openIcon.includes('svg') && closedIcon.includes('svg') && openIcon !== closedIcon, 'Ordnersymbol offen/geschlossen statt Dreieck');
+  await page.click('.pe-tree summary');
+  const libIcon = await page.$eval('.ma-palette summary', s => getComputedStyle(s, '::before').backgroundImage);
+  check(libIcon.includes('svg'), 'Kategorien der Bibliothek mit Ordnersymbol');
   await page.dblclick('.pe-tree summary:text-is("Ordner")');
   await page.waitForFunction(() => document.querySelector('.pe-root').textContent === 'Regelung›Ordner');
   check((await tree()).join() === 'Ordner/Kreis.mpm.json', 'Pfadleiste: Doppelklick auf einen Ordner zeigt nur dessen Dateien');
