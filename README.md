@@ -14,7 +14,7 @@ Online: **https://liebler.iui.hs-osnabrueck.de/matperfekt/** (Ausrollen: [deploy
 | `deploy/liebler/` | Ausrollen als statische Seite nach liebler.iui.hs-osnabrueck.de/matperfekt/ (nginx) |
 | `dotnet/` | C#-Teil: Roslyn-Blockcompiler (`MatPerfekt.Compiler`), WebAssembly-Host (`MatPerfekt.Wasm`), Tests |
 | `firmware/` | Gerätefirmware (ESP32-S3) und transportunabhängige Protokoll-Bibliothek, siehe [firmware/README.md](firmware/README.md) |
-| `docs/` | [Binärprotokoll für Monitor & Tune](docs/protocol.md) |
+| `docs/` | [Binärprotokoll für Monitor & Tune](docs/protocol.md), [Roadmap](docs/roadmap.md) |
 
 ## Entwicklung
 

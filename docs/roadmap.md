@@ -1,0 +1,160 @@
+# Roadmap: MatPerfekt nach dem Vorbild MATLAB/Simulink
+
+Stand: 5. Dezember 2026. Grundlage sind die öffentlichen Referenzen von MathWorks
+([Simulink-Blockbibliotheken](https://www.mathworks.com/help/simulink/block-libraries.html),
+[Control System Toolbox](https://www.mathworks.com/help/control/),
+[Monitor & Tune / External Mode](https://www.mathworks.com/help/simulink/supportpkg/arduino_ug/external-mode.html))
+und der aktuelle Stand dieses Repos.
+
+## Leitlinien
+
+- **Zielgruppe ist die Lehre Regelungstechnik** (Bachelor, Labor). Ein Feature kommt früh, wenn es in einer typischen
+  Vorlesung oder Laborübung gebraucht wird: Modell aufstellen, Systemantwort ansehen, Regler entwerfen, am echten
+  Aufbau einstellen.
+- **C# statt MATLAB-Sprache.** Funktionsnamen folgen MATLAB in PascalCase (`Step`, `Bode`, `Lqr`), Indizes sind 0-basiert,
+  Matrizen kommen aus Math.NET Numerics. Ein MATLAB-Interpreter ist ausdrücklich nicht geplant.
+- **Jede Funktion wird getestet**, möglichst mit dem Beispiel aus der MATLAB-Dokumentation (`MatlabDocTests.cs`).
+- **Läuft im Browser**, ohne Server. Was nur mit Server ginge (Codegenerierung mit Compiler), wird durch die generische
+  Firmware ersetzt.
+- **Kleine, einzeln nutzbare Schritte**: jede Zeile unten ist ein eigener PR.
+
+Prioritäten: **P1** = für den Lehrbetrieb nötig, **P2** = deutlich besser mit, **P3** = später/optional.
+Aufwand: **S** ≤ 1 Tag, **M** einige Tage, **L** mehr als eine Woche.
+
+## Was schon da ist
+
+| Bereich | Bestand |
+|---|---|
+| Oberfläche | Ribbon-Shell, Projekt-Explorer (Browser-Speicher, lokaler Ordner), Monaco, Speichern/Laden `.mpm.json`, Undo |
+| Simulation | Fester Schritt RK4, Sortierung mit Erkennung algebraischer Schleifen, 26 Blöcke (Quellen, PT1/DT1/PID, Transfer Fcn, diskrete Blöcke, Unstetigkeiten, Scope) |
+| C# | Roslyn im Browser, eigene Blöcke (`[Block]`), Skripte im Web Worker, `Simulate(model)` aus Skripten |
+| Mathematik | Matrix/Poly-Grundfunktionen, Control Toolbox SISO (Tf/Zpk/Ss, Feedback, Step/Impulse/Lsim, Bode/Margin/Nyquist/Pzmap/Rlocus, C2d, Acker) |
+| Grafik | Figure/Subplot/Plot/Semilogx/Stairs, Titel, Achsen |
+| Hardware | ESP32-S3 über WebUSB, Binärprotokoll, Remote-IO und Buffered |
+| In Arbeit (anderer Thread) | IntelliSense, Zoom/Raster, Grafikelemente, Subsysteme, erweiterte PID-Blöcke |
+
+## Phase 1: Simulink-Kern vervollständigen (P1)
+
+Ziel: Jede Standard-Übung „Regelkreis aufbauen und simulieren“ lässt sich ohne Umwege abbilden.
+
+| Feature | Vorbild | Prio | Aufwand | Anmerkung |
+|---|---|---|---|---|
+| Parameter als Ausdrücke mit Workspace-Variablen | Block-Parameter wie `Kp`, `[1 2]`, Model/Base Workspace | P1 | M | Skript setzt `Kp = 2`, Modell nutzt `Kp`; Grundlage für Parameterstudien |
+| `To Workspace`, `From Workspace`, `Outport`-Logging | Sinks/Sources | P1 | S | Ergebnisse direkt als Variablen im Skript |
+| Vektorsignale: Mux, Demux, Selector, Bus-light | Signal Routing | P1 | M | Signalbreite an Leitungen anzeigen |
+| Variable Schrittweite mit Fehlerschätzung (ode45 Dormand-Prince, ode23) | Solver `ode45`, `ode23` | P1 | M | Fester Schritt bleibt Standard für Hardware |
+| Nulldurchgangserkennung | Zero-Crossing Detection | P2 | M | Für Relay, Saturation, Switch genaue Schaltzeitpunkte |
+| Mehrere Abtastzeiten, Abtastzeit-Farben, Rate Transition | Sample Time Colors, Rate Transition | P1 | M | Wichtig für digitale Regelung (Regler diskret, Strecke kontinuierlich) |
+| Simulation im Web Worker | – | P1 | M | Oberfläche bleibt bedienbar, Stopp-Knopf wie bei Skripten |
+| Display-Block, Scope mit mehreren Achsen, Cursor, Messwerte | Display, Scope (Cursor Measurements) | P1 | M | Überschwingen/Anstiegszeit direkt im Scope ablesen |
+| XY Graph | Sinks | P2 | S | Phasenporträts |
+| Masken für Subsysteme (Parameterdialog, Bild) | Mask Editor | P2 | M | Nach den Subsystemen des anderen Threads |
+| Algebraische Schleifen lösen (Newton) statt nur melden | Algebraic Loop Solver | P3 | M | Bisher Fehlermeldung mit Hinweis, das reicht vorerst |
+
+## Phase 2: Control System Toolbox für die Lehre (P1)
+
+Ziel: Alles, was in „Regelungstechnik 1 und 2“ gerechnet wird, geht im Skript.
+
+| Feature | MATLAB-Funktionen | Prio | Aufwand | Anmerkung |
+|---|---|---|---|---|
+| PID-Objekte und -Entwurf | `pid`, `pidstd`, `pidtune`, `pidTuner` | P1 | M | `pidtune` mit Zielbandbreite/Phasenreserve; Ergebnis direkt in PID-Block |
+| Totzeit | `InputDelay`/`OutputDelay`, `pade`, Totzeit in `bode`/`margin` | P1 | M | Exakt im Frequenzbereich, Padé nur für Zeitbereich und Pole |
+| Weitere Kennwerte und Diagramme | `allmargin`, `nichols`, `stepplot`-Optionen, `bandwidth`, `sigma` | P1 | S | |
+| Zustandsregelung | `place`, `lqr`, `dlqr`, `lqe`/`kalman`, `care`, `dare`, `lyap`, `dlyap`, `gram` | P1 | M | Riccati über Schur-Methode, Tests gegen Doku-Beispiele |
+| Zustandsraum-Werkzeuge | `ss2ss`, `canon`, `balreal`, `minreal` für Ss, `initial` | P2 | S | |
+| Zeitdiskrete Systeme vollständig | `d2c`, `d2d`, `c2d` mit `foh`/`matched`/`prewarp` | P2 | S | |
+| MIMO | Tf/Ss als Matrizen, `G(i,j)`, `connect`, `sumblk`, `append` | P2 | L | Für Mehrgrößenregelung; vorher SISO-Fälle stabil halten |
+| Interaktiver Reglerentwurf | `controlSystemDesigner` (sisotool) | P1 | L | Wurzelortskurve und Bode mit ziehbaren Polen/Nullstellen, Sprungantwort live. Didaktisch das wertvollste Einzelwerkzeug |
+| System-Analysator | `linearSystemAnalyzer` (ltiview) | P2 | M | Mehrere Systeme und Diagrammtypen nebeneinander |
+| Robustheit | `norm` (H2/H∞), `loopsens`, `ureal`-light | P3 | M | |
+
+## Phase 3: Modell und Skript verbinden (P1)
+
+Ziel: Simulink-Modelle aus dem Skript analysieren, wie `linearize` und `sim` in MATLAB.
+
+| Feature | Vorbild | Prio | Aufwand | Anmerkung |
+|---|---|---|---|---|
+| `Sim("modell.mpm.json", params)` mit Parameter-Overrides | `sim`, `Simulink.SimulationInput` | P1 | S | Parameterstudien in einer Schleife |
+| Linearisieren eines Modells zwischen Ein- und Ausgängen | `linmod`, `linearize`, Linear Analysis Points | P1 | M | Ergebnis ist ein `Ss`, danach `Bode`, `Margin`, … |
+| Arbeitspunkt bestimmen | `trim`, `findop` | P2 | M | Für nichtlineare Strecken (Tank, Pendel) |
+| Simulation Data Inspector light | Simulation Data Inspector | P2 | M | Läufe vergleichen, überlagern, exportieren |
+| Regler aus dem Entwurf ins Modell übernehmen | Control System Designer → Simulink | P2 | S | Knopf „In Block übernehmen“ |
+
+## Phase 4: MATLAB-Grundfunktionen und Grafik (P1/P2)
+
+| Feature | MATLAB-Funktionen | Prio | Aufwand | Anmerkung |
+|---|---|---|---|---|
+| ODE-Löser im Skript | `ode45`, `ode23`, `ode15s` | P1 | M | Gleicher Kern wie der Solver aus Phase 1 |
+| Signalverarbeitung | `fft`, `ifft`, `filter`, `conv`, `xcorr`, `pwelch` | P1 | M | Messdaten von der Hardware auswerten |
+| Numerik | `fzero`, `fminsearch`, `integral`, `trapz`, `cumtrapz`, `diff`, `spline` | P2 | M | |
+| Statistik und Zufall | `mean`, `std`, `var`, `max`/`min` mit Index, `rand`, `randn`, `histogram` | P2 | S | |
+| Dateien | `readmatrix`/`writematrix` (CSV), `load`/`save` für `.mat` (v5, lesen) | P1 | M | Laborprotokolle und alte MATLAB-Daten einlesen |
+| Grafik | `hold`, `legend`, `grid`, `yyaxis`, `errorbar`, `bar`, `text`, Export als PNG/SVG | P1 | M | |
+| 3D-Grafik | `plot3`, `surf`, `mesh`, `contour` | P3 | L | Für Regelung selten nötig |
+| Symbolisches Rechnen | Symbolic Math Toolbox | P3 | L | Nicht geplant, höchstens einfache Ableitungen |
+
+## Phase 5: Blockbibliothek ausbauen (P1/P2)
+
+Gegliedert wie die Simulink-Bibliotheken. Fett = P1.
+
+| Bibliothek | Neue Blöcke |
+|---|---|
+| Sources | **Signal Editor** (stückweise Signale zeichnen), **Repeating Sequence**, **Square/PWM**, Chirp, Band-Limited White Noise, From File |
+| Continuous | **State-Space**, **Zero-Pole**, **Derivative**, **Integrator mit Begrenzung/Reset**, Variable Transport Delay, PID 2-DOF |
+| Discrete | **Discrete Transfer Fcn**, **Discrete State-Space**, **Discrete PID** (mit Anti-Windup), Discrete Filter, Memory, Tapped Delay |
+| Discontinuities | **Backlash**, **Quantizer**, Coulomb & Viscous Friction, Hit Crossing |
+| Math Operations | **Trigonometric/Math Function**, **MinMax**, **Sign**, **Divide**, Bias, Rounding, Polynomial, Dot Product |
+| Logic | **Relational/Logical Operator**, **Compare To Constant**, Detect Rise/Fall, Interval Test |
+| Lookup Tables | **1-D Lookup Table**, 2-D Lookup Table |
+| Signal Routing | **Goto/From**, **Multiport Switch**, **Manual Switch** |
+| Sinks | **Stop Simulation**, **Terminator** |
+| Ports & Subsystems | Enabled/Triggered Subsystem, If/Switch Case |
+| User-Defined | **C#-Funktionsblock im Modell** (wie MATLAB Function: Code direkt im Block, ohne eigene Datei) |
+| Dashboard | **Slider, Knob, Toggle, Lamp, Gauge, Display** im Diagramm. Wichtig für Monitor & Tune |
+| Streckenbibliothek | **Fertige Lehrstrecken**: DC-Motor, Wassertank, invertiertes Pendel, Feder-Masse-Dämpfer, Kugel-auf-Balken, Wärmestrecke |
+
+## Phase 6: Echte Hardware (P1)
+
+Ziel: Monitor & Tune wie im Simulink-External-Mode, mit ESP32-S3, später STM32.
+
+| Feature | Vorbild | Prio | Aufwand | Anmerkung |
+|---|---|---|---|---|
+| Hardware-Blöcke: Analog In, PWM Out, Digital In/Out, Encoder | Support-Package-Blöcke | P1 | M | Auflösung 12 Bit, PWM-Frequenz je Timer |
+| Generische Firmware mit allen Standardblöcken (Modus 2) | External Mode / Deploy to Hardware | P1 | L | Browser schickt Instanzen und Verbindungen, Parameter live änderbar |
+| Dashboard-Blöcke steuern Parameter auf dem Gerät | External Mode + Dashboard | P1 | S | Nach Phase 5 |
+| Messwerte als Workspace-Variablen | To Workspace in External Mode | P1 | S | Direkt in Systemidentifikation (Phase 7) |
+| STM32-Firmware (Nucleo) | STM32 Support Package | P2 | L | Protokoll ist transportunabhängig |
+| Bytecode-VM für eigene C#-Blöcke auf dem Gerät | – | P2 | L | Nach dem Muster der rto5s-SPS |
+| Ausführungszeit-Messung (Task-Überlauf) | Profiling in External Mode | P2 | S | |
+
+## Phase 7: Lehrwerkzeuge (P2)
+
+| Feature | Vorbild | Prio | Aufwand | Anmerkung |
+|---|---|---|---|---|
+| Systemidentifikation aus Messdaten | `tfest`, `procest`, System Identification App | P1 | M | PT1/PT2/PT1Tt aus Sprungantwort anpassen; zusammen mit Phase 6 der Laborklassiker |
+| Live-Skripte: Text, Formeln, Code und Diagramme in einem Dokument | Live Editor (`.mlx`) | P2 | L | Für Übungsblätter und Laborberichte |
+| Aufgaben mit automatischer Prüfung | MATLAB Grader | P2 | M | Erwartete Kennwerte (z. B. Phasenreserve ≥ 45°) prüfen |
+| Teilen per Link, Export als HTML/PDF-Bericht | `publish` | P2 | M | |
+| Zustandsautomaten-Block | Stateflow (Teilmenge) | P3 | L | Für Ablaufsteuerungen |
+| Physikalische Modellierung (akausal) | Simscape | P3 | L | Sehr aufwendig, eventuell nur fertige Komponenten |
+
+## Bewusst nicht geplant
+
+C-Codegenerierung mit Compiler (ersetzt durch generische Firmware und VM), Festkomma-Datentypen, Data Dictionary,
+Requirements/Verifikations-Toolboxen, Fach-Toolboxen (Aerospace, HDL, Vehicle) und ein MATLAB-Sprachinterpreter.
+
+## Vorgeschlagene Reihenfolge
+
+1. Phase 1 (Workspace-Parameter, To Workspace, Vektorsignale, Simulation im Worker, Abtastzeiten, ode45)
+2. Phase 2 P1 (PID-Entwurf, Totzeit, `lqr`/`place`) und Phase 3 (`Sim`, Linearisieren)
+3. Phase 5 P1-Blöcke inkl. Dashboard und Lehrstrecken
+4. Phase 6 (Hardware-Blöcke, generische Firmware), danach Systemidentifikation aus Phase 7
+5. Control System Designer (interaktiv), Phase 4 Rest
+6. Übrige P2/P3
+
+## Offene Fragen
+
+- Soll die Diagramm-Simulation in C# (WASM) laufen statt in TypeScript? Dann gäbe es einen gemeinsamen Kern für Skript-ODE-Löser,
+  Linearisierung und eigene Blöcke. Vorschlag: ja, als Teil von „Simulation im Web Worker“ entscheiden.
+- Welche Lehrstrecken werden im Labor tatsächlich eingesetzt? Die sollten zuerst als Modelle und als Hardware-Aufbau kommen.
+- Wird `.mat`-Import gebraucht, oder reicht CSV?
