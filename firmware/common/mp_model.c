@@ -176,7 +176,8 @@ DERIV(tf) {
 
 // Parallel- und Idealform. x[0] ist der I-Anteil am Ausgang, x[1] der Filter des D-Anteils.
 // P: Kp Ki Kd N Struktur Tn Tv I_aktiv D_aktiv AntiWindup I_min I_max u_min u_max T1 (kleiner 0: N gilt)
-static float pid_n(const block_t *b) { return P(14) >= 0 ? 1 / fmaxf(P(14), (float)h) : P(3); }
+// Filterzeitkonstante mindestens eine Schrittweite, sonst wird der Filterzustand instabil (wie library.ts)
+static float pid_n(const block_t *b) { return P(14) >= 0 ? 1 / fmaxf(P(14), (float)h) : fminf(P(3), (float)(1 / h)); }
 static float pid(const block_t *b, const float *x, float *di) {
     float e = U, i = x[0];
     bool ideal = P(4) == 1;

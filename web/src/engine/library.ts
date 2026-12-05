@@ -57,7 +57,9 @@ function pid(c: BlockContext) {
   const ki = !(p.I_aktiv > 0) ? 0 : !ideal ? p.Ki : p.Tn > 0 ? p.Kp / p.Tn : 0;
   const kd = !(p.D_aktiv > 0) ? 0 : ideal ? p.Kp * p.Tv : p.Kd;
   const i = p.AntiWindup === 1 ? Math.min(p.I_max, Math.max(p.I_min, c.x[0])) : c.x[0];
-  const n = 'T1' in p ? 1 / Math.max(p.T1, c.h) : p.N;
+  // Filterzeitkonstante mindestens eine Schrittweite: Der Filterzustand läuft immer mit (auch ohne D-Anteil),
+  // mit Eigenwert −n. Bei h·n > 2,8 würde RK4 instabil (Euler schon ab 2).
+  const n = 'T1' in p ? 1 / Math.max(p.T1, c.h) : Math.min(p.N, 1 / c.h);
   return { di: ki * e, n, y: p.Kp * e + i + kd * n * (e - c.x[1]) };
 }
 const parallel = (p: Record<string, number>) => p.Struktur !== 1, ideal = (p: Record<string, number>) => p.Struktur === 1;
@@ -223,7 +225,7 @@ export const library: BlockType[] = [
       for (let j = 1; j <= n; j++) d -= a[j] * c.x[n - j];
       c.dx[n - 1] = d;
     } },
-  pidBlock('PID', 'PID-Regler', { name: 'N', default: 100, help: 'Filterkoeffizient des D-Anteils' }),
+  pidBlock('PID', 'PID-Regler', { name: 'N', default: 100, help: 'Filterkoeffizient des D-Anteils in 1/s. Wirkt höchstens bis 1/Schrittweite' }),
   pidBlock('PIDT1', 'PIDT1-Regler', { name: 'T1', default: 0.1, tunable: true, help: 'Verzögerung des D-Anteils in s. 0: so klein wie möglich (eine Schrittweite)' }, { Kd: 0.5, Tv: 0.25 }),
   { type: 'TransportDelay', category: 'Kontinuierlich', label: 'Totzeit', inputs: 1, outputs: 1,
     directFeedthrough: r => !(r.p.Totzeit > 0),

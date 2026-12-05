@@ -85,6 +85,13 @@ describe('Modell auf dem Gerät', () => {
       compare({ stopTime: 8, step: 0.01, solver, blocks: [block('s', 'Sine', { Amplitude: 2, Frequenz_Hz: 0.3 }), block('i', 'IntegratorLimited', { Startwert: 0.2, Min: -0.5, Max: 1 })], lines: [line('s', 'i')] });
   }, 60000);
 
+  it('PID mit großem N bleibt bei grober Schrittweite stabil, mit und ohne D-Anteil', () => {
+    // Früher: Filterzustand mit Eigenwert −N, h·N = 5 → RK4 divergiert (Beispiel fuellstand)
+    for (const D_aktiv of [0, 1]) for (const solver of ['rk4', 'euler'] as const)
+      compare({ stopTime: 40, step: 0.05, solver, blocks: [block('w', 'Step'), block('e', 'Sum'), block('r', 'PID', { Struktur: 1, Kp: 2, Tn: 5, Tv: 0.5, N: 100, D_aktiv }), block('g', 'PT1', { T: 3 })],
+        lines: [line('w', 'e'), line('g', 'e', 1), line('e', 'r'), line('r', 'g')] });
+  }, 60000);
+
   it('rechnet Submodelle wie der Simulator (aufgelöst)', () => {
     const strecke = { blocks: [block('u', 'SubIn', { Nummer: 1 }), block('g', 'TransferFcn'), block('y', 'SubOut', { Nummer: 1 })], lines: [line('u', 'g'), line('g', 'y')] };
     compare(flatten({ stopTime: 5, step: 0.01, blocks: [block('w', 'Step'), block('e', 'Sum'), block('r', 'PID'), { ...block('Strecke', 'Submodel'), sub: strecke }],
