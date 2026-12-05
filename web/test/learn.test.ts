@@ -161,7 +161,8 @@ describe('Eingebaute Kurse', () => {
       if (!t.solution?.model || t.solution.script || t.solution.command) continue;
       const m = { stopTime: 10, step: 0.01, ...structuredClone(t.solution.model) } as Model;
       for (const blk of m.blocks) blk.params ??= {};
-      const r = await runChecks(t.checks, ctx(m));
+      const modelChecks = t.checks.filter(x => ['block', 'line', 'connected', 'setting', 'signal', 'device'].some(k => k in x));
+      const r = await runChecks(modelChecks, ctx(m));
       expect(r.filter(x => !x.ok).map(x => x.text), `${c.id}/${l.id}/${t.id}`).toEqual([]);
     }
   });

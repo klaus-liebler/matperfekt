@@ -1,0 +1,161 @@
+{
+  "id": "modelleditor",
+  "title": "Einstieg Modelleditor",
+  "description": "Blockdiagramme bauen und simulieren: Blöcke einfügen und verbinden, Parameter und Simulationszeit, PT1-Glied, erster Regelkreis, Übertragungsfunktion.",
+  "order": 3,
+  "lessons": [
+    {
+      "id": "erstes-modell", "title": "Das erste Modell", "text": "01-erstes-modell.md",
+      "start": { "kind": "model", "content": { "stopTime": 10, "step": 0.01, "blocks": [], "lines": [] } },
+      "tasks": [
+        { "id": "aufbau", "text": "Baue die Kette **Sprung → Verstärkung → Scope** auf und stelle die Verstärkung auf `K = 3`.",
+          "hint": "Blöcke aus der Bibliothek links ins Diagramm ziehen (oder doppelklicken). Zum Verbinden vom Ausgang (rechts am Block) auf den Eingang des nächsten Blocks ziehen. Den Parameter K stellst du rechts unter **Eigenschaften** ein, wenn die Verstärkung markiert ist.",
+          "solution": { "model": { "blocks": [
+            { "id": "Sprung", "type": "Step", "params": {} },
+            { "id": "Verstärkung", "type": "Gain", "params": { "K": 3 } },
+            { "id": "Scope", "type": "Scope", "params": { "Eingaenge": 1 } } ],
+            "lines": [ { "from": { "block": "Sprung", "port": 0 }, "to": { "block": "Verstärkung", "port": 0 } },
+                       { "from": { "block": "Verstärkung", "port": 0 }, "to": { "block": "Scope", "port": 0 } } ] } },
+          "checks": [
+            { "block": "Step" }, { "block": "Scope" },
+            { "block": "Gain", "params": { "K": 3 } },
+            { "line": { "from": "Step", "to": "Gain" } },
+            { "line": { "from": "Gain", "to": "Scope" } },
+            { "signal": "Scope", "final": 3, "message": "Am Scope sollte am Ende 3 ankommen: Sprung auf 1, mal K = 3." } ] }
+      ]
+    },
+    {
+      "id": "parameter", "title": "Parameter und Simulationszeit", "text": "02-parameter.md",
+      "start": { "kind": "model", "content": { "stopTime": 10, "step": 0.01, "blocks": [
+        { "id": "Sprung", "type": "Step", "x": 40, "y": 60, "params": {} },
+        { "id": "Verstärkung", "type": "Gain", "x": 220, "y": 60, "params": { "K": 3 } },
+        { "id": "Scope", "type": "Scope", "x": 400, "y": 60, "params": { "Eingaenge": 1 } } ],
+        "lines": [ { "from": { "block": "Sprung", "port": 0 }, "to": { "block": "Verstärkung", "port": 0 } },
+                   { "from": { "block": "Verstärkung", "port": 0 }, "to": { "block": "Scope", "port": 0 } } ] } },
+      "tasks": [
+        { "id": "sprung", "text": "Der Sprung soll bei **t = 2 s** von 0 auf **0,5** springen.",
+          "hint": "Den Sprung markieren und rechts `Zeit` auf 2 und `Endwert` auf 0.5 setzen. Dezimalzahlen mit Punkt.",
+          "solution": { "model": { "stopTime": 10, "step": 0.01, "blocks": [
+            { "id": "Sprung", "type": "Step", "x": 40, "y": 60, "params": { "Zeit": 2, "Endwert": 0.5 } },
+            { "id": "Verstärkung", "type": "Gain", "x": 220, "y": 60, "params": { "K": 3 } },
+            { "id": "Scope", "type": "Scope", "x": 400, "y": 60, "params": { "Eingaenge": 1 } } ],
+            "lines": [ { "from": { "block": "Sprung", "port": 0 }, "to": { "block": "Verstärkung", "port": 0 } },
+                       { "from": { "block": "Verstärkung", "port": 0 }, "to": { "block": "Scope", "port": 0 } } ] } },
+          "checks": [
+            { "block": "Step", "params": { "Zeit": 2, "Endwert": 0.5 } },
+            { "signal": "Gain", "at": 1.5, "value": 0, "message": "Vor t = 2 s sollte noch 0 herauskommen." },
+            { "signal": "Gain", "at": 3, "value": 1.5 } ] },
+        { "id": "stoppzeit", "text": "Simuliere nur **5 s** statt 10 s.",
+          "hint": "Ins leere Diagramm klicken, dann steht rechts die `Stoppzeit in s`.",
+          "solution": { "model": { "stopTime": 5, "step": 0.01, "blocks": [
+            { "id": "Sprung", "type": "Step", "x": 40, "y": 60, "params": { "Zeit": 2, "Endwert": 0.5 } },
+            { "id": "Verstärkung", "type": "Gain", "x": 220, "y": 60, "params": { "K": 3 } },
+            { "id": "Scope", "type": "Scope", "x": 400, "y": 60, "params": { "Eingaenge": 1 } } ],
+            "lines": [ { "from": { "block": "Sprung", "port": 0 }, "to": { "block": "Verstärkung", "port": 0 } },
+                       { "from": { "block": "Verstärkung", "port": 0 }, "to": { "block": "Scope", "port": 0 } } ] } },
+          "checks": [ { "setting": "stopTime", "value": 5 } ] }
+      ]
+    },
+    {
+      "id": "pt1", "title": "PT1-Glied und Zeitkonstante", "text": "03-pt1.md",
+      "start": { "kind": "model", "content": { "stopTime": 10, "step": 0.01, "blocks": [], "lines": [] } },
+      "tasks": [
+        { "id": "pt1", "text": "Baue **Sprung → PT1 → Scope**. Der Sprung soll bei t = 0 kommen, das PT1 soll `K = 1` und `T = 2` haben.",
+          "hint": "Das PT1 liegt in der Bibliothek unter **Kontinuierlich**. Beim Sprung `Zeit` auf 0 setzen.",
+          "solution": { "model": { "blocks": [
+            { "id": "Sprung", "type": "Step", "params": { "Zeit": 0 } },
+            { "id": "PT1", "type": "PT1", "params": { "K": 1, "T": 2 } },
+            { "id": "Scope", "type": "Scope", "params": { "Eingaenge": 1 } } ],
+            "lines": [ { "from": { "block": "Sprung", "port": 0 }, "to": { "block": "PT1", "port": 0 } },
+                       { "from": { "block": "PT1", "port": 0 }, "to": { "block": "Scope", "port": 0 } } ] } },
+          "checks": [
+            { "block": "PT1", "params": { "K": 1, "T": 2 } },
+            { "line": { "from": "PT1", "to": "Scope" } },
+            { "signal": "PT1", "at": 2, "value": 0.632, "tol": 0.005, "message": "Nach einer Zeitkonstante (t = T = 2 s) sollte das PT1 bei 63 % stehen. Kommt der Sprung bei t = 0?" } ] },
+        { "id": "workspace", "text": "Schließe zusätzlich einen Block **To Workspace** mit dem Variablennamen `y` an das PT1 an. Nach der Simulation steht `y` im Workspace. Gib im Command Window `y.Y[^1]` ein: Das ist der letzte Wert.",
+          "hint": "To Workspace liegt unter **Workspace**. Ein Ausgang darf an mehrere Eingänge gehen: Ziehe einfach eine zweite Leitung vom PT1-Ausgang.",
+          "solution": { "model": { "blocks": [
+            { "id": "Sprung", "type": "Step", "params": { "Zeit": 0 } },
+            { "id": "PT1", "type": "PT1", "params": { "K": 1, "T": 2 } },
+            { "id": "Scope", "type": "Scope", "params": { "Eingaenge": 1 } },
+            { "id": "ToWorkspace", "type": "ToWorkspace", "params": { "Variable": "y" } } ],
+            "lines": [ { "from": { "block": "Sprung", "port": 0 }, "to": { "block": "PT1", "port": 0 } },
+                       { "from": { "block": "PT1", "port": 0 }, "to": { "block": "Scope", "port": 0 } },
+                       { "from": { "block": "PT1", "port": 0 }, "to": { "block": "ToWorkspace", "port": 0 } } ] },
+            "command": "y.Y[^1]" },
+          "checks": [
+            { "block": "ToWorkspace", "params": { "Variable": "y" } },
+            { "line": { "from": "PT1", "to": "ToWorkspace" } },
+            { "var": "y", "message": "y ist noch nicht im Workspace. Ist der Variablenname y, und wurde simuliert?" },
+            { "expr": "y.Y[y.Y.Length - 1]", "value": 0.9933, "tol": 0.001 },
+            { "outputMatch": "^ans = 0[.,]99", "message": "Gib im Command Window y.Y[^1] ein." } ] }
+      ]
+    },
+    {
+      "id": "regelkreis", "title": "Summe und Rückführung: der erste Regelkreis", "text": "04-regelkreis.md",
+      "start": { "kind": "model", "content": { "stopTime": 10, "step": 0.01, "blocks": [
+        { "id": "Sollwert", "type": "Step", "x": 30, "y": 60, "params": { "Zeit": 0 } },
+        { "id": "Strecke", "type": "PT1", "x": 520, "y": 60, "params": { "K": 1, "T": 1 } },
+        { "id": "Scope", "type": "Scope", "x": 700, "y": 140, "params": { "Eingaenge": 2 } } ],
+        "lines": [ { "from": { "block": "Sollwert", "port": 0 }, "to": { "block": "Scope", "port": 0 } },
+                   { "from": { "block": "Strecke", "port": 0 }, "to": { "block": "Scope", "port": 1 } } ] } },
+      "tasks": [
+        { "id": "kreis", "text": "Schließe den Regelkreis: **Sollwert → Summe → Verstärkung (K = 4) → Strecke**, und führe den Ausgang der Strecke auf den **zweiten Eingang der Summe** zurück.",
+          "hint": "Die Summe rechnet Eingang 1 minus Eingang 2 (`Vorzeichen2 = -1`). Der Ausgang der Strecke geht also auf Eingang 2. Ein Ausgang darf mehrere Leitungen haben.",
+          "solution": { "model": { "stopTime": 10, "step": 0.01, "blocks": [
+            { "id": "Sollwert", "type": "Step", "x": 30, "y": 60, "params": { "Zeit": 0 } },
+            { "id": "Summe", "type": "Sum", "x": 190, "y": 60, "params": { "Vorzeichen2": -1 } },
+            { "id": "Regler", "type": "Gain", "x": 350, "y": 60, "params": { "K": 4 } },
+            { "id": "Strecke", "type": "PT1", "x": 520, "y": 60, "params": { "K": 1, "T": 1 } },
+            { "id": "Scope", "type": "Scope", "x": 700, "y": 140, "params": { "Eingaenge": 2 } } ],
+            "lines": [ { "from": { "block": "Sollwert", "port": 0 }, "to": { "block": "Scope", "port": 0 } },
+                       { "from": { "block": "Strecke", "port": 0 }, "to": { "block": "Scope", "port": 1 } },
+                       { "from": { "block": "Sollwert", "port": 0 }, "to": { "block": "Summe", "port": 0 } },
+                       { "from": { "block": "Summe", "port": 0 }, "to": { "block": "Regler", "port": 0 } },
+                       { "from": { "block": "Regler", "port": 0 }, "to": { "block": "Strecke", "port": 0 } },
+                       { "from": { "block": "Strecke", "port": 0 }, "to": { "block": "Summe", "port": 1 } } ] } },
+          "checks": [
+            { "block": "Gain", "params": { "K": 4 } },
+            { "block": "Sum", "params": { "Vorzeichen2": -1 }, "message": "Die Summe muss den zweiten Eingang abziehen (Vorzeichen2 = -1)." },
+            { "line": { "from": "Step", "to": "Sum", "input": 1 } },
+            { "line": { "from": "PT1", "to": "Sum", "input": 2 }, "message": "Es fehlt die Rückführung von der Strecke auf Eingang 2 der Summe." },
+            { "connected": true },
+            { "signal": "PT1", "final": 0.8, "tol": 0.005, "message": "Mit K = 4 sollte die Regelgröße bei 4/(1+4) = 0,8 enden." } ] }
+      ]
+    },
+    {
+      "id": "uebertragungsfunktion", "title": "Übertragungsfunktion und Überschwingen", "text": "05-uebertragungsfunktion.md",
+      "start": { "kind": "model", "content": { "stopTime": 15, "step": 0.01, "blocks": [], "lines": [] } },
+      "tasks": [
+        { "id": "tf", "text": "Simuliere die Sprungantwort von G(s) = 1 / (s² + s + 1): **Sprung (bei t = 0) → Übertragungsfunktion → Scope**.",
+          "hint": "Die Übertragungsfunktion liegt unter **Kontinuierlich**. Zähler `1`, Nenner `1 1 1` (Koeffizienten in absteigenden Potenzen von s).",
+          "solution": { "model": { "stopTime": 15, "step": 0.01, "blocks": [
+            { "id": "Sprung", "type": "Step", "params": { "Zeit": 0 } },
+            { "id": "G", "type": "TransferFcn", "params": { "Zaehler": [1], "Nenner": [1, 1, 1] } },
+            { "id": "Scope", "type": "Scope", "params": { "Eingaenge": 1 } } ],
+            "lines": [ { "from": { "block": "Sprung", "port": 0 }, "to": { "block": "G", "port": 0 } },
+                       { "from": { "block": "G", "port": 0 }, "to": { "block": "Scope", "port": 0 } } ] } },
+          "checks": [
+            { "block": "TransferFcn" },
+            { "line": { "from": "TransferFcn", "to": "Scope" } },
+            { "signal": "TransferFcn", "final": 1, "tol": 0.01, "message": "Die Sprungantwort sollte bei 1 enden. Stimmen Zähler und Nenner, und ist die Stoppzeit lang genug?" },
+            { "signal": "TransferFcn", "overshoot": { "min": 15, "max": 18, "reference": 1 }, "message": "Das Überschwingen sollte etwa 16 % sein (Dämpfung 0,5)." } ] },
+        { "id": "begrenzung", "text": "Setze eine **Begrenzung** (Min = 0, Max = 1.1) zwischen Übertragungsfunktion und Scope. Der Ausgang der Begrenzung darf 1,1 nicht überschreiten.",
+          "hint": "Begrenzung liegt unter **Unstetigkeiten**. Die Leitung zum Scope löschen (markieren, Entf) und neu über die Begrenzung führen.",
+          "solution": { "model": { "stopTime": 15, "step": 0.01, "blocks": [
+            { "id": "Sprung", "type": "Step", "params": { "Zeit": 0 } },
+            { "id": "G", "type": "TransferFcn", "params": { "Zaehler": [1], "Nenner": [1, 1, 1] } },
+            { "id": "Begrenzung", "type": "Saturation", "params": { "Min": 0, "Max": 1.1 } },
+            { "id": "Scope", "type": "Scope", "params": { "Eingaenge": 1 } } ],
+            "lines": [ { "from": { "block": "Sprung", "port": 0 }, "to": { "block": "G", "port": 0 } },
+                       { "from": { "block": "G", "port": 0 }, "to": { "block": "Begrenzung", "port": 0 } },
+                       { "from": { "block": "Begrenzung", "port": 0 }, "to": { "block": "Scope", "port": 0 } } ] } },
+          "checks": [
+            { "block": "Saturation", "params": { "Min": 0, "Max": 1.1 } },
+            { "line": { "from": "TransferFcn", "to": "Saturation" } },
+            { "line": { "from": "Saturation", "to": "Scope" } },
+            { "signal": "Scope", "max": 1.1, "min": 0 } ] }
+      ]
+    }
+  ]
+}

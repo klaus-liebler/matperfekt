@@ -21,6 +21,7 @@ Eingebaute Kurse: `web/src/learn/courses/`. Tests: `web/test/learn.test.ts` (Pr�
 | Kurs | Inhalt |
 |---|---|
 | C# für MATLAB-Umsteiger | Command Window, Skripte, Vektoren (Index ab 0), Matrizen, Schleifen, Lambdas, Diagramme |
+| Einstieg Modelleditor | Blöcke einfügen und verbinden, Parameter und Stoppzeit, PT1 und Zeitkonstante, To Workspace, erster Regelkreis, Übertragungsfunktion, Begrenzung |
 
 ## Eigene Kurse
 
@@ -82,7 +83,7 @@ Ein- und Ausgänge zählen in Prüfungen ab 1, wie im Editor angezeigt.
 | Prüfung | Bedeutung |
 |---|---|
 | `{ "var": "x", "value": 3, "size": "2×2", "type": "Matrix", "tol": 1e-6 }` | Variable im Workspace, optional mit Wert (Zahl oder Vektor), Größe und Typ wie in der Workspace-Tabelle |
-| `{ "expr": "Norm(A * x - b)", "max": 1e-9 }` | Beliebiger C#-Ausdruck im Workspace; `value`, `min`, `max`. `bool` zählt als 1/0. Für Sonderfälle: `"expr": "((Func<bool>)(() => { … }))()"` |
+| `{ "expr": "Norm(A * x - b)", "max": 1e-9 }` | Beliebiger C#-Ausdruck im Workspace; `value`, `min`, `max`. `bool` zählt als 1/0. Wie in Blockparametern ist `^` die Potenz: statt `v[^1]` also `v[v.Length - 1]`. Für Sonderfälle: `"expr": "((Func<bool>)(() => { … }))()"` |
 | `{ "output": "Fläche:" }`, `{ "outputMatch": "^x = 3$" }` | Command Window enthält den Text bzw. eine Zeile passt zum regulären Ausdruck |
 | `{ "source": "\\bfor\\s*\\(" }`, `"absent": true` | Das offene Skript enthält (nicht) den regulären Ausdruck |
 | `{ "figure": { "subplots": 2, "series": 2, "title": "*", "xlabel": "t", "ylabel": "*", "xscale": "log" } }` | Ein Diagrammfenster mit mindestens so vielen Teildiagrammen und Kurven; Beschriftung enthält den Text, `"*"`: irgendeine |
