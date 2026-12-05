@@ -8,7 +8,7 @@ namespace MatPerfekt.Tests;
 
 /// <summary>
 /// Der C#-Simulationskern rechnet die Modelle nach, die der frühere TypeScript-Simulator in den Vitest-Tests gerechnet hat
-/// (aufgezeichnet von web/test/sim-record.ts nach web/test/fixtures/sim). Gleiche Ergebnisse, gleiche Fehlermeldungen.
+/// (eingefrorene Läufe des früheren TypeScript-Simulators in web/test/fixtures/sim). Gleiche Ergebnisse, gleiche Fehlermeldungen.
 /// </summary>
 public class SimulationParityTests
 {

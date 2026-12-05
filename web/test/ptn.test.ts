@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { library } from '../src/engine/library';
 import type { Model } from '../src/engine/model';
 import { ptnShape, strejc } from '../src/engine/ptn';
-import { Simulator } from '../src/engine/simulator';
+import { Simulator } from './core';
 
 // Tafel nach Strejc (z. B. Lunze, Regelungstechnik 1; Unbehauen): T_E/T_B und T_B/T je Ordnung
 const TABLE: [number, number, number][] = [[2, 0.104, 2.718], [3, 0.218, 3.695], [4, 0.319, 4.463], [5, 0.410, 5.119], [6, 0.493, 5.699],

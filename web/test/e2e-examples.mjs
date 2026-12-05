@@ -18,8 +18,6 @@ try {
   await page.addInitScript(() => {
     window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('examples', { create: true });
   });
-  // SIMCORE=cs: mit dem Simulationskern in C# (engine/sim-core.ts)
-  if (process.env.SIMCORE) await page.addInitScript(c => localStorage.setItem('matperfekt.simcore', c), process.env.SIMCORE);
   await page.goto('http://localhost:4175/');
   // Ersatzordner im Browser-Speicher mit dem Inhalt von examples/
   await page.evaluate(async list => {

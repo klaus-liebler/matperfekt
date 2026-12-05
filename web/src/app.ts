@@ -9,8 +9,7 @@ import type { StudioApp } from './workspaces/studio-app';
 import './workspaces/studio-app';
 import { deviceConnection } from './workspaces/monitor-app';
 import { log, logEntries } from './log';
-import { csCore, setSimCore, simulateCs } from './engine/sim-core';
-import { Simulator } from './engine/simulator';
+import { simulate } from './engine/sim-core';
 import { deviceModel } from './engine/device-model';
 import { csharp, model } from './model-store';
 import { documents } from './project/documents';
@@ -63,6 +62,7 @@ void shell.updateComplete.then(async () => {
     source: () => (documents.front?.kind === 'script' ? scriptApp.source : undefined),
     model: () => model,
     runnable: () => modelApp.runnable(),
+    csharp: () => (usesCSharp(model) ? csharp.compiled()?.text : undefined),
     board: () => deviceConnection.name,
     ready: () => project.ready,
     courseFiles: () => project.listFolder('kurse'),
@@ -121,14 +121,12 @@ void shell.updateComplete.then(async () => {
     model,
     get editor() { return modelApp.editor; },
     run: () => { modelApp.run(); return modelApp.lastRun; },
-    /** Simulationskern umschalten: 'cs' (C# im Worker) oder 'ts' */
-    /** Offenes Modell mit einem bestimmten Kern rechnen: Ergebnis und Rechenzeit (Paritäts- und Zeitvergleich in den Tests) */
-    simulateWith: async (core: 'cs' | 'ts', probe?: number) => {
+    /** Offenes Modell rechnen: Ergebnis und Rechenzeit (Zeitmessung in test/e2e-simcore.mjs) */
+    simulate: async (probe?: number) => {
       const m = modelApp.runnable(), t0 = performance.now();
-      const r = core === 'cs' ? await simulateCs(m, { probe, csharp: usesCSharp(m) ? csharp.compiled()?.text : undefined }) : new Simulator(m).run(probe);
-      return { ms: performance.now() - t0, coreMs: 'ms' in r ? r.ms : undefined, t: r.t, scopes: Object.fromEntries(r.scopes), recorded: Object.fromEntries(r.recorded), probe: r.probe && Object.fromEntries(r.probe) };
+      const r = await simulate(m, { probe, csharp: usesCSharp(m) ? csharp.compiled()?.text : undefined });
+      return { ms: performance.now() - t0, coreMs: r.ms, t: r.t, scopes: Object.fromEntries(r.scopes), recorded: Object.fromEntries(r.recorded), probe: r.probe && Object.fromEntries(r.probe) };
     },
-    simCore: (core?: 'cs' | 'ts') => { if (core) { setSimCore(core); modelApp.run(); } return csCore() ? 'cs' : 'ts'; },
     scope: () => modelApp.scope,
     /** Größe des Binärbilds für das Gerät oder die Fehlermeldung */
     device: () => { try { return deviceModel(model).image.length; } catch (e) { return (e as Error).message; } },

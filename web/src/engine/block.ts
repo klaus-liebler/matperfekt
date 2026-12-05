@@ -1,9 +1,5 @@
-// Block-API der Simulation. Eingebaute Blöcke sind in TypeScript geschrieben (engine/library.ts),
-// Benutzerblöcke in C# (Roslyn im Browser, siehe src/csharp/dotnet.ts) werden über einen Adapter eingebunden.
-//
-// Ablauf je Hauptschritt (wie Simulink): output() aller Blöcke in sortierter Reihenfolge (major = true),
-// dann update() (diskrete Zustände, Speicher), dann Integration der kontinuierlichen Zustände per RK4
-// (dafür weitere output()/derivative()-Aufrufe mit major = false, die keinen Speicher verändern dürfen).
+// Beschreibung der Blocktypen für Editor, Parameterdialog und Gerätecode: Ports, Zustände, Parameter.
+// Gerechnet wird im Simulationskern in C# (dotnet/MatPerfekt.Compiler/Simulation, Anbindung in sim-core.ts).
 /** Text: Name (bei Textparametern) oder Ausdruck mit Workspace-Variablen (engine/expressions.ts) */
 export type ParamValue = number | number[] | string;
 export interface ParamDef { name: string; default: ParamValue; tunable?: boolean; help?: string; /** Auswahl, gespeichert als Nummer */ options?: string[]; /** 0 oder 1 */ check?: boolean; /** Text ist eine Taste */ key?: boolean;
@@ -11,23 +7,6 @@ export interface ParamDef { name: string; default: ParamValue; tunable?: boolean
 
 /** Parameter eines Blocks, getrennt nach Skalaren und Vektoren. */
 export interface Resolved { p: Record<string, number>; v: Record<string, number[]> }
-
-export interface BlockContext extends Resolved {
-  id: string;          // Block-ID im Diagramm
-  t: number;
-  /** Schrittweite des Solvers */
-  h: number;
-  /** Hauptschritt (true) oder Zwischenstufe des Solvers (false) */
-  major: boolean;
-  u: Float64Array;     // Eingänge
-  y: Float64Array;     // Ausgänge (schreiben)
-  x: Float64Array;     // kontinuierliche Zustände (in init: Anfangswerte schreiben)
-  dx: Float64Array;    // Ableitungen (schreiben)
-  /** Verbundenes Gerät (Echtzeit) oder eine Aufzeichnung davon */
-  hw?: { read(pin: number, t: number): number | undefined };
-  /** Speicher des Blocks während eines Simulationslaufs (diskrete Zustände, Puffer …) */
-  s: Record<string, any>;
-}
 
 type PerParams<T> = T | ((r: Resolved) => T);
 
@@ -46,10 +25,6 @@ export interface BlockType {
   record?: boolean;
   /** Eigener C#-Block: Bytecode für das Gerät (firmware/common/mp_vm.c) oder der Grund, warum er dort nicht läuft */
   device?: { program?: number[]; error?: string };
-  init?(c: BlockContext): void;
-  output(c: BlockContext): void;
-  update?(c: BlockContext): void;
-  derivative?(c: BlockContext): void;
 }
 
 const val = <T>(x: PerParams<T> | undefined, r: Resolved, fallback: T): T =>

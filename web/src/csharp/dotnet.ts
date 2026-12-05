@@ -1,5 +1,5 @@
-// Lädt die .NET-WebAssembly-Laufzeit mit Roslyn (dotnet/MatPerfekt.Wasm) und macht kompilierte C#-Blöcke
-// als normale BlockTypes für Diagramm und Simulator verfügbar.
+// Lädt die .NET-WebAssembly-Laufzeit mit Roslyn (dotnet/MatPerfekt.Wasm) und beschreibt kompilierte C#-Blöcke
+// als BlockTypes für Diagramm und Gerätecode. Gerechnet werden sie im Simulationskern (engine/sim-core.ts).
 import type { BlockType } from '../engine/block';
 import type { Evaluated, Values } from '../engine/expressions';
 
@@ -12,11 +12,6 @@ export interface CompileResult { success: boolean; diagnostics: Diagnostic[]; bl
 
 export interface Interop {
   Compile(source: string): string;
-  Instantiate(blockId: string, type: string): number;
-  SetParam(handle: number, name: string, value: number): void;
-  Init(handle: number): number[];
-  Output(handle: number, t: number, u: number[], x: number[]): number[];
-  Derivative(handle: number, t: number, u: number[], x: number[]): number[];
   RunScript(source: string): string;
   RunCommand(source: string): string;
   RunProfile(source: string): string;
@@ -66,16 +61,10 @@ export async function compileCSharp(source: string, onProgress?: (msg: string) =
   onProgress?.('Kompiliere …');
   await new Promise(r => setTimeout(r, 0)); // Statuszeile zeichnen lassen, Roslyn blockiert kurz den Haupt-Thread
   const result = JSON.parse(dn.Compile(source)) as CompileResult;
-  return { result, types: result.success ? result.blocks.map(b => adapter(dn, b)) : [] };
+  return { result, types: result.success ? result.blocks.map(adapter) : [] };
 }
 
-function adapter(dn: Interop, info: BlockInfo): BlockType {
-  const handles = new Map<string, number>();
-  const h = (id: string) => {
-    const v = handles.get(id);
-    if (v === undefined) throw new Error(`C#-Block ${id} ist nicht initialisiert`);
-    return v;
-  };
+function adapter(info: BlockInfo): BlockType {
   return {
     type: CS_PREFIX + info.type,
     label: info.name,
@@ -85,22 +74,7 @@ function adapter(dn: Interop, info: BlockInfo): BlockType {
     states: info.states,
     directFeedthrough: info.directFeedthrough,
     params: info.params.map(p => ({ name: p.name, default: p.default, tunable: p.tunable })),
-    device: info.device ? { program: [...atob(info.device)].map(c => c.charCodeAt(0)) } : { error: info.deviceError ?? undefined },
-    init(c) {
-      const handle = dn.Instantiate(c.id, info.type);
-      handles.set(c.id, handle);
-      for (const q of info.params) dn.SetParam(handle, q.name, c.p[q.name] ?? q.default);
-      dn.Init(handle).forEach((v, i) => (c.x[i] = v));
-    },
-    output(c) {
-      const y = dn.Output(h(c.id), c.t, Array.from(c.u), Array.from(c.x));
-      for (let i = 0; i < c.y.length; i++) c.y[i] = y[i];
-    },
-    derivative: info.states ? c => {
-      const dx = dn.Derivative(h(c.id), c.t, Array.from(c.u), Array.from(c.x));
-      for (let i = 0; i < c.dx.length; i++) c.dx[i] = dx[i];
-    } : undefined,
-  };
+    device: info.device ? { program: [...atob(info.device)].map(c => c.charCodeAt(0)) } : { error: info.deviceError ?? undefined } };
 }
 
 /** Übersetzt ein C#-Skript (oder einen Befehl) und führt es aus; host bedient die Aufrufe des Skripts in die Web-App. */

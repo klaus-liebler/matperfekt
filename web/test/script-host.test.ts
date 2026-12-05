@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { autoLayout, createScriptHost, modelFromScript } from '../src/script/host';
 import type { Model } from '../src/engine/model';
+import { simulate } from './core';
 
 // So kommt ein Modell aus der C#-Skript-API (ScriptApi.cs, Model.ToJson): ohne Positionen.
 const fromCs = {
@@ -27,7 +28,7 @@ describe('Skript-Host', () => {
   });
 
   it('simuliert für das Skript', () => {
-    const { host } = createScriptHost({ print: () => {}, show: () => {}, current: () => fromCs as unknown as Model });
+    const { host } = createScriptHost({ print: () => {}, show: () => {}, current: () => fromCs as unknown as Model, simulate });
     const r = JSON.parse(host('simulate', JSON.stringify(fromCs)));
     expect(r.t.length).toBe(201);
     // y' = 1 − y  →  y(2) = 1 − e^−2
@@ -36,7 +37,7 @@ describe('Skript-Host', () => {
 
   it('sammelt Ausgaben, Figuren und Plots', () => {
     const printed: string[] = [];
-    const { host, figures } = createScriptHost({ print: s => printed.push(s), show: () => {}, current: () => fromCs as unknown as Model });
+    const { host, figures } = createScriptHost({ print: s => printed.push(s), show: () => {}, current: () => fromCs as unknown as Model, simulate });
     host('print', JSON.stringify('Hallo'));
     host('plot', JSON.stringify({ x: [0, 1], y: [1, null], label: '' }));
     host('figure', JSON.stringify({ title: 'Zwei' }));
@@ -47,7 +48,7 @@ describe('Skript-Host', () => {
   });
 
   const fig = () => {
-    const { host, figures } = createScriptHost({ print: () => {}, show: () => {}, current: () => fromCs as unknown as Model });
+    const { host, figures } = createScriptHost({ print: () => {}, show: () => {}, current: () => fromCs as unknown as Model, simulate });
     const call = (op: string, v: object) => host(op, JSON.stringify(v));
     const plot = (label: string) => call('plot', { x: [0, 1], y: [0, 1], label });
     return { call, plot, figures };
@@ -87,7 +88,7 @@ describe('Skript-Host', () => {
   });
 
   it('listet Blocktypen', () => {
-    const { host } = createScriptHost({ print: () => {}, show: () => {}, current: () => fromCs as unknown as Model });
+    const { host } = createScriptHost({ print: () => {}, show: () => {}, current: () => fromCs as unknown as Model, simulate });
     expect(JSON.parse(host('blocks', '{}'))).toMatch(/TransferFcn\s+.*Zaehler=\[1\]/);
   });
 });
@@ -104,7 +105,7 @@ describe('Achsteilung', () => {
 
 describe('Plot-Stile', () => {
   it('übernimmt Linienstil und logarithmische Achse', () => {
-    const { host, figures } = createScriptHost({ print: () => {}, show: () => {}, current: () => fromCs as unknown as Model });
+    const { host, figures } = createScriptHost({ print: () => {}, show: () => {}, current: () => fromCs as unknown as Model, simulate });
     host('plot', JSON.stringify({ x: [1, 10], y: [0, -20], label: 'G', style: 'stairs' }));
     host('labels', JSON.stringify({ xscale: 'log', ylabel: 'dB' }));
     const a = figures[0].axes[0];

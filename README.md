@@ -10,9 +10,9 @@ Online: **https://liebler.iui.hs-osnabrueck.de/matperfekt/** (Ausrollen: [deploy
 
 | Ordner | Inhalt |
 |---|---|
-| `web/` | SPA (TypeScript + Vite): Blockdiagramm-Editor, Solver, Scope, Monaco, Monitor & Tune über WebUSB |
+| `web/` | SPA (TypeScript + Vite): Blockdiagramm-Editor, Scope, Monaco, Monitor & Tune über WebUSB |
 | `deploy/liebler/` | Ausrollen als statische Seite nach liebler.iui.hs-osnabrueck.de/matperfekt/ (nginx) |
-| `dotnet/` | C#-Teil: Roslyn-Blockcompiler (`MatPerfekt.Compiler`), WebAssembly-Host (`MatPerfekt.Wasm`), Tests |
+| `dotnet/` | C#-Teil: Simulationskern für Blockdiagramme und Roslyn-Blockcompiler (`MatPerfekt.Compiler`), WebAssembly-Host (`MatPerfekt.Wasm`), Tests |
 | `firmware/` | Gerätefirmware (ESP32-S3) und transportunabhängige Protokoll-Bibliothek, siehe [firmware/README.md](firmware/README.md) |
 | `docs/` | [Binärprotokoll für Monitor & Tune](docs/protocol.md), [Roadmap](docs/roadmap.md), [Lernsystem und eigene Kurse](docs/lernsystem.md) |
 
@@ -33,7 +33,7 @@ cd ../npm-packages/@klaus-liebler/ui-shell && npm install && cd -
 cd web
 npm install
 npm run dev
-npm test     # prüft das Protokoll gegen die C-Firmware-Implementierung (braucht cc)
+npm test     # braucht vorher npm run build:dotnet (Simulationskern in C#) und cc (Firmware-Tests)
 ```
 
 ### C#-Blöcke (Roslyn im Browser)
@@ -51,7 +51,11 @@ dotnet test ../dotnet/MatPerfekt.Tests
 Ein C#-Block ist eine Klasse mit `[Block("Name")]`, die von `Block` erbt. Ports, Parameter und Zustände sind
 `double`-Felder mit `[Input]`, `[Output]`, `[Param]`, `[State]`/`[Derivative]`. Die API steht in
 [dotnet/MatPerfekt.Compiler/Api/BlockApi.cs](dotnet/MatPerfekt.Compiler/Api/BlockApi.cs), Beispiele im Editor.
-Ohne `build:dotnet` läuft die App normal, nur das Kompilieren meldet dann, dass die Laufzeit fehlt.
+Ohne `build:dotnet` fehlt die .NET-Laufzeit: Dann lassen sich Modelle bearbeiten, aber nicht simulieren.
+
+Auch die Standardblöcke rechnen in C#: Der Simulationskern (`dotnet/MatPerfekt.Compiler/Simulation`) läuft im Browser in einem
+eigenen Web Worker (`web/src/engine/sim-core.ts`, `sim-worker.ts`), die Oberfläche bleibt dabei bedienbar. Neue Blöcke werden
+in `Simulation/Library.cs` gerechnet; Ports, Parameter und Hilfetexte für den Editor stehen in `web/src/engine/library.ts`.
 
 Eigene Blöcke laufen auch auf dem ESP32: Beim Kompilieren entsteht zusätzlich Bytecode für die VM der Firmware. Das geht mit
 Zahlen, `bool`, Feldern, `if`, `switch`, Schleifen, eigenen Methoden und `Math`, höchstens 3 Eingängen und einem Ausgang. Was nicht geht

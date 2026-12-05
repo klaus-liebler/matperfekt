@@ -6,7 +6,7 @@ import { ptnOf } from './ptn';
 import { DISPLAYS } from './displays';
 import { splineM } from './lookup';
 import type { Model } from './model';
-import { Simulator, SimulationError, type Node } from './simulator';
+import { Graph, SimulationError, type Node } from './simulator';
 
 /** Höchstgrenzen des Protokolls (firmware/common/mt_protocol.h) */
 const MAX_SIGNALS = 32, MAX_PAYLOAD = 1024, MAX_NAME = 29, MAX_IMAGE = 65535;
@@ -114,9 +114,8 @@ export function deviceModel(model: Model, caps: IoCaps = ESP32S3): DeviceModel {
   const [problem] = ioProblems(model.blocks, caps);
   if (problem) throw new SimulationError(`${problem[0]}: ${problem[1]}`, problem[0]);
 
-  const sim = new Simulator(model);
-  sim.steps().next(); // prüft die Parameter aller Blöcke
-  const { nodes, order } = sim, pins = ioPins(model.blocks), w = new Writer();
+  // Die Werte der Parameter prüft der Simulationskern (validate in sim-core.ts), bevor das Modell aufs Gerät geht
+  const { nodes, order } = new Graph(model), pins = ioPins(model.blocks), w = new Writer();
   const blocks = order.filter(n => !SINKS.has(n.bt.type)), index = new Map(blocks.map((n, i) => [n, i]));
   const source = (n: Node, port: number) => { const s = n.src[port]; return s ? index.get(s.node)! : NONE; };
   if (blocks.length >= NONE) throw new SimulationError('Zu viele Blöcke für das Gerät');

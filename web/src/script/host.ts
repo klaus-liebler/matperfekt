@@ -1,7 +1,7 @@
 // Die Web-App-Seite der C#-Skript-API (dotnet/MatPerfekt.Compiler/Api/ScriptApi.cs):
 // Simulieren, Plotten, Ausgabe und Zugriff auf das Modell im Diagramm.
 import type { Model } from '../engine/model';
-import { Simulator } from '../engine/simulator';
+import type { SimResult } from '../engine/simulator';
 import { flatten } from '../engine/submodel';
 import { library, byType } from '../engine/library';
 import { formatVector } from '../engine/block';
@@ -28,6 +28,8 @@ export interface Variable { name: string; type: string; size: string; value: str
 
 export interface HostIO {
   print(line: string): void;
+  /** Rechnet ein Modell im Simulationskern (im Skript-Worker direkt in dessen .NET-Laufzeit) */
+  simulate(m: Model): SimResult;
   /** Berechnet Blockparameter im Workspace des Skripts */
   evaluate?(expressions: string[]): Values;
   /** Modell im Diagramm öffnen */
@@ -153,7 +155,7 @@ export function createScriptHost(io: HostIO, figures: Figure[] = []): { host: Sc
       }
       case 'simulate': {
         const m = flatten(withContent(modelFromScript(json), open)), formulas = expressionsOf(m);
-        const res = new Simulator(withValues(m, formulas.length && io.evaluate ? io.evaluate(formulas) : new Map())).run();
+        const res = io.simulate(withValues(m, formulas.length && io.evaluate ? io.evaluate(formulas) : new Map()));
         return JSON.stringify({ t: res.t, scopes: Object.fromEntries(res.scopes), out: workspaceSignals(m, res) });
       }
       case 'current': return JSON.stringify(open = io.current());

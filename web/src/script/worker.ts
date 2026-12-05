@@ -4,7 +4,8 @@
 // wartet dann ewig auf deren Startnachricht. Als "Sidecar" startet es eine eigene, vollständige Laufzeit.
 (globalThis as { dotnetSidecar?: boolean }).dotnetSidecar = true;
 
-import { assistCSharp, checkCSharpScript, compileCSharp, CS_PREFIX, evaluateCSharp, runCSharpScript, setDotnetBase, storeSeries, syncEvaluator, type Assist, type AssistKind, type ScriptResult } from '../csharp/dotnet';
+import { simulateIn } from '../engine/sim-core';
+import { loadDotnet, assistCSharp, checkCSharpScript, compileCSharp, CS_PREFIX, evaluateCSharp, runCSharpScript, setDotnetBase, storeSeries, syncEvaluator, type Assist, type AssistKind, type ScriptResult } from '../csharp/dotnet';
 import { replaceBlocks } from '../engine/library';
 import type { Values } from '../engine/expressions';
 import type { Model } from '../engine/model';
@@ -73,10 +74,11 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
   try {
     setDotnetBase(msg.base);
     await ensureBlocks(msg.csharp);
-    const evaluate = await syncEvaluator();
+    const evaluate = await syncEvaluator(), dn = await loadDotnet();
     let update = false;
     const { host, figures } = createScriptHost({
       evaluate,
+      simulate: m => simulateIn(dn, m),
       print: text => post({ type: 'print', text }),
       show: model => post({ type: 'show', model, update }),
       current: () => { update = true; return msg.current; },

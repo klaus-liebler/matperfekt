@@ -87,8 +87,6 @@ function fakeUsb() {
 try {
   await page.addInitScript(fakeUsb);
   await page.addInitScript(() => { window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('Hardware', { create: true }); });
-  // SIMCORE=cs: mit dem Simulationskern in C# (engine/sim-core.ts)
-  if (process.env.SIMCORE) await page.addInitScript(c => localStorage.setItem('matperfekt.simcore', c), process.env.SIMCORE);
   await page.goto('http://localhost:4177/');
   await page.click('start-page .sp-main');
   await page.waitForSelector('.pe-root');

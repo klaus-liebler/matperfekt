@@ -5,6 +5,7 @@ import { builtinCourses, parseCourse } from '../src/learn/course';
 import { markdown } from '../src/learn/markdown';
 import type { Model } from '../src/engine/model';
 import type { Figure } from '../src/script/host';
+import './core'; // Simulationskern ohne Worker
 
 const b = (id: string, type: string, params = {}) => ({ id, type, x: 0, y: 0, params });
 const l = (from: string, to: string, port = 0) => ({ from: { block: from, port: 0 }, to: { block: to, port } });
@@ -98,7 +99,7 @@ describe('Prüfungen am Modell', () => {
     const r = await one({ signal: 'PT2', overshoot: { max: 5 } });
     expect(r.ok).toBe(false);
     expect(r.text).toMatch(/^Überschwingen \d+\.\d %, erlaubt sind höchstens 5 %$/);
-    const { y } = probe(loop, 'G'), os = 100 * (Math.max(...y) - y.at(-1)!) / y.at(-1)!;
+    const { y } = await probe(loop, 'G'), os = 100 * (Math.max(...y) - y.at(-1)!) / y.at(-1)!;
     expect((await one({ signal: 'G', overshoot: { min: os - 1, max: os + 1 } })).ok).toBe(true);
     expect((await one({ signal: 'PT1', final: 1 })).text).toBe('Im Modell fehlt PT1');
   });

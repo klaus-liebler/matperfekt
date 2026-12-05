@@ -5,10 +5,11 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { deviceModel } from '../src/engine/device-model';
-import type { BlockType } from '../src/engine/block';
 import { library, replaceBlocks } from '../src/engine/library';
 import type { Model } from '../src/engine/model';
-import { Simulator } from '../src/engine/simulator';
+import { Graph } from '../src/engine/simulator';
+import { compileCSharp } from '../src/csharp/dotnet';
+import { Simulator } from './core';
 import { flatten } from '../src/engine/submodel';
 import { parse } from '../src/model-io';
 
@@ -28,15 +29,15 @@ const runC = (m: Model, steps: number) => runImage(deviceModel(m).image, steps).
 /** Jeder Block mit Ausgang bekommt einen "To Workspace". */
 function withRecorders(m: Model): Model {
   const blocks = [...m.blocks], lines = [...m.lines];
-  for (const n of new Simulator(m).nodes) if (n.y.length) {
+  for (const n of new Graph(m).nodes) if (n.no) {
     blocks.push({ id: 'R' + blocks.length, type: 'ToWorkspace', x: 0, y: 0, params: { Variable: n.id } });
     lines.push({ from: { block: n.id, port: 0 }, to: { block: blocks.at(-1)!.id, port: 0 } });
   }
   return { ...m, blocks, lines };
 }
 
-function compare(m: Model, tolerance = 2e-3) {
-  const model = withRecorders(m), steps = Math.round(m.stopTime / m.step), c = runC(model, steps), sim = new Simulator(model).run();
+function compare(m: Model, tolerance = 2e-3, csharp?: string) {
+  const model = withRecorders(m), steps = Math.round(m.stopTime / m.step), c = runC(model, steps), sim = new Simulator(model, { csharp }).run();
   expect(c.length).toBe(steps + 1);
   deviceModel(model).recorders.forEach((id, i) => {
     const y = sim.recorded.get(id)!, size = Math.max(1e-3, ...y.map(Math.abs));
@@ -154,25 +155,14 @@ describe('Modell auf dem Gerät', () => {
     expect(ok).toBeGreaterThan(2);
   });
 
-  it('rechnet eigene C#-Blöcke wie der Simulator', () => {
-    // Bytecode wie von DeviceCodeTests.cs übersetzt, im Simulator dieselben Formeln in TypeScript
-    const { cases } = JSON.parse(readFileSync(join(__dirname, 'fixtures/cs-device.json'), 'utf8')) as { cases: { name: string; program: number[] }[] };
-    const program = (name: string) => cases.find(c => c.name === name)!.program;
-    const cs = (type: string, device: string, inputs: number, states: number, params: Record<string, number>, rest: Pick<BlockType, 'output' | 'derivative'>): BlockType =>
-      ({ type: 'cs:' + type, category: 'Benutzer', inputs, outputs: 1, states, directFeedthrough: !states, device: { program: program(device) },
-        params: Object.entries(params).map(([name, v]) => ({ name, default: v, tunable: true })), ...rest });
-    replaceBlocks('cs:', [
-      cs('Saettigung', 'Sättigung', 1, 0, { Min: -0.4, Max: 0.3 }, { output: c => { c.y[0] = Math.min(c.p.Max, Math.max(c.p.Min, c.u[0])); } }),
-      cs('Pt2', 'PT2', 1, 2, { K: 1, D: 0.3, W0: 2 }, {
-        output: c => { c.y[0] = c.x[0]; },
-        derivative: c => { const { K, D, W0 } = c.p; c.dx[0] = c.x[1]; c.dx[1] = W0 * W0 * (K * c.u[0] - c.x[0]) - 2 * D * W0 * c.x[1]; },
-      }),
-      cs('Dreieck', 'Dreieck', 0, 0, { Periode: 0.37, Amplitude: 2 }, { output: c => { const p = c.t / c.p.Periode - Math.floor(c.t / c.p.Periode); c.y[0] = c.p.Amplitude * (p < 0.5 ? 4 * p - 1 : 3 - 4 * p); } }),
-    ]);
+  it('rechnet eigene C#-Blöcke wie der Simulator', async () => {
+    // Dieselben Blöcke wie in DeviceCodeTests.cs: im Kern als C#, auf dem Gerät als Bytecode
+    const { types } = await compileCSharp(CS_BLOCKS);
+    replaceBlocks('cs:', types);
     try {
       for (const solver of ['rk4', 'euler'] as const) compare({ stopTime: 4, step: 0.01, solver,
         blocks: [block('d', 'cs:Dreieck', { Periode: 0.9 }), block('s', 'cs:Saettigung', { Min: -1.5, Max: 0.8 }), block('g', 'cs:Pt2', { D: 0.5, W0: 3 }), block('k', 'Gain', { K: 2 })],
-        lines: [line('d', 's'), line('s', 'g'), line('g', 'k')] });
+        lines: [line('d', 's'), line('s', 'g'), line('g', 'k')] }, 2e-3, CS_BLOCKS);
     } finally { replaceBlocks('cs:', []); }
   });
 
@@ -194,3 +184,44 @@ describe('Modell auf dem Gerät', () => {
     for (let k = 0; k < 60; k++) { const bad = image.slice(); for (let i = 0; i < 3; i++) bad[rnd(bad.length)] = rnd(256); runImage(bad, 3); } // darf nicht abstürzen
   }, 120000);
 });
+
+const CS_BLOCKS = `
+[Block("Sättigung")]
+public sealed class Saettigung : Block
+{
+    [Input]  public double U;
+    [Output] public double Y;
+    [Param(Tunable = true)] public double Min = -0.4;
+    [Param(Tunable = true)] public double Max = 0.3;
+    public override void Output(double t) => Y = Clamp(U, Min, Max);
+}
+
+[Block("PT2", DirectFeedthrough = false)]
+public sealed class Pt2 : Block
+{
+    [Input]  public double U;
+    [Output] public double Y;
+    [State] public double X1, X2;
+    [Derivative] public double DX1, DX2;
+    [Param(Tunable = true)] public double K = 1, D = 0.3, W0 = 2;
+    public override void Output(double t) => Y = X1;
+    public override void Derivative(double t)
+    {
+        DX1 = X2;
+        DX2 = W0 * W0 * (K * U - X1) - 2 * D * W0 * X2;
+    }
+}
+
+[Block("Dreieck", DirectFeedthrough = false)]
+public sealed class Dreieck : Block
+{
+    [Output] public double Y;
+    [Param] public double Periode = 0.37, Amplitude = 2;
+    public override void Output(double t)
+    {
+        var p = t / Periode;
+        p -= Math.Floor(p);
+        Y = Amplitude * (p < 0.5 ? 4 * p - 1 : 3 - 4 * p);
+    }
+}
+`;

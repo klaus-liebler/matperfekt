@@ -1,7 +1,8 @@
 // Modell im Takt der Uhr rechnen und dabei mit einem Gerät verbinden (Blöcke der Gruppe Hardware).
 import { ioPins, toOutput, type IoPin } from './io';
 import { byType } from './library';
-import { SimulationError, Simulator, type SimResult } from './simulator';
+import { SimulationError, type SimResult } from './simulator';
+import { coreModel, request, unpack } from './sim-core';
 import type { Model } from './model';
 
 /** Verbundenes Gerät. Die Pins sind schon eingerichtet. */
@@ -32,52 +33,88 @@ export interface LiveRun {
   stop(): void;
 }
 
+/** Lauf im Takt der Uhr: Der Kern rechnet im Worker; tick() holt die Schritte bis jetzt stückweise ab. */
 export class Realtime implements LiveRun {
-  private sim: Simulator;
-  private steps: Generator<SimResult, void>;
-  private key: string;
-  private start: number;
-  private next = 0;
-  private outputs: IoPin[];
-  result!: SimResult;
+  result: SimResult = { t: [], scopes: new Map(), recorded: new Map() };
   done = false;
   /** Zeit, die der Browser nicht zum Rechnen kam (in Sekunden) */
   lost = 0;
+  private key: string;
+  private start: number;
+  private next = 0;
+  private pending = false;
+  private error?: Error;
+  private outputs: IoPin[];
+  private inputs: number[];
+  private started: Promise<void>;
+  private last: number;
+  /** Fertig, wenn die letzte Anfrage beantwortet ist (für die Tests) */
+  settled: Promise<void> = Promise.resolve();
 
-  constructor(private model: Model, private hw: Hardware | undefined, private now: () => number, private where = '') {
-    this.outputs = ioPins(model.blocks).filter(p => p.output);
-    this.sim = new Simulator(model);
-    this.sim.hardware = hw;
-    this.steps = this.sim.steps();
+  /** csharp: Quelltext der C#-Blöcke, wenn das Modell welche benutzt */
+  constructor(private model: Model, private hw: Hardware | undefined, private now: () => number, private where = '', csharp = '') {
+    const pins = ioPins(model.blocks);
+    this.outputs = pins.filter(p => p.output);
+    this.inputs = pins.filter(p => !p.output).map(p => p.pin);
     this.key = structure(model);
+    this.last = Math.round(model.stopTime / model.step);
     this.start = now();
+    this.started = request({ type: 'start', model: coreModel(model), csharp }).then(r => {
+      if (r.type === 'failed') this.error = new SimulationError(r.message);
+      else if (r.header.error !== undefined) this.error = new SimulationError(r.header.error, r.header.blockId ?? undefined);
+    });
+    this.settled = this.started;
   }
 
   tune(m: Model) {
     if (structure(m) !== this.key) return false;
-    this.sim.tune(m);
+    void request({ type: 'tune', model: coreModel(m) });
     return true;
   }
 
-  /** Rechnet bis zur aktuellen Zeit. Regelmäßig aufrufen. */
+  /** Rechnet bis zur aktuellen Zeit. Regelmäßig aufrufen; die Antwort des Kerns kommt beim nächsten Mal zum Zug. */
   tick() {
+    if (this.error) throw this.error;
     if (this.hw && !this.hw.connected) throw new SimulationError('Verbindung zum Gerät verloren');
+    if (this.pending || this.done) return;
     const h = this.model.step, late = (this.now() - this.start) / 1000 - this.next * h;
     // Nach einer Pause nicht mit veralteten Messwerten nachrechnen, sondern weiterlaufen
     if (late > 0.25 + h) { this.lost += late - h; this.start += (late - h) * 1000; }
     const until = (this.now() - this.start) / 1000 + 1e-9;
-    while (!this.done && this.next * h <= until) {
-      const r = this.steps.next();
-      if (r.done) this.done = true; else { this.result = r.value; this.next++; }
-    }
-    if (this.hw && this.result && this.outputs.length) this.hw.write(this.outputs.map(o => {
+    let steps = 0;
+    while (this.next + steps <= this.last && (this.next + steps) * h <= until) steps++;
+    if (!steps) return;
+    const pins = this.hw ? this.inputs.flatMap(p => { const v = this.hw!.read(p); return v === undefined ? [] : [p, v]; }) : [];
+    this.pending = true;
+    this.settled = this.started.then(() => (this.error ? undefined : request({ type: 'advance', steps, pins }))).then(r => {
+      this.pending = false;
+      if (!r || this.done) return;
+      try {
+        if (r.type === 'failed') throw new SimulationError(r.message);
+        unpack(r.header, r.data, this.result);
+        this.next += r.header.n;
+        if (this.next > this.last) this.done = true;
+        this.write();
+      } catch (e) { this.error = e as Error; }
+    });
+  }
+
+  private write() {
+    if (!this.hw || !this.outputs.length) return;
+    this.hw.write(this.outputs.map(o => {
       const y = this.result.recorded.get(o.block)!, v = y[y.length - 1];
       if (!Number.isFinite(v)) throw new SimulationError(`${o.block}: ${v} lässt sich nicht ausgeben`, o.block);
       return toOutput(o.mode, v);
     }));
   }
 
-  get status() { return `Echtzeit: t = ${this.result.t[this.result.t.length - 1].toFixed(1)} s${this.where}${this.lost > 0.05 ? `, ${this.lost.toFixed(1)} s ausgesetzt` : ''}`; }
+  get status() {
+    return `Echtzeit: t = ${(this.result.t.at(-1) ?? 0).toFixed(1)} s${this.where}${this.lost > 0.05 ? `, ${this.lost.toFixed(1)} s ausgesetzt` : ''}`;
+  }
 
-  stop() { this.done = true; this.hw?.release(); }
+  stop() {
+    if (!this.done) void request({ type: 'stop' });
+    this.done = true;
+    this.hw?.release();
+  }
 }

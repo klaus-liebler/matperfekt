@@ -14,8 +14,8 @@ import { ESP32S3, ioPins, ioProblems, isIo, type Recording } from '../engine/io'
 import { keyName, knobOf, knobProblem, limit, stepped } from '../engine/knob';
 import { DeviceRun } from '../engine/device-run';
 import { Realtime, type LiveRun } from '../engine/realtime';
-import { Simulator, type SimResult } from '../engine/simulator';
-import { CsRealtime, csCore, simulateCs } from '../engine/sim-core';
+import type { SimResult } from '../engine/simulator';
+import { simulate, validate } from '../engine/sim-core';
 import { DiagramEditor } from '../ui/diagram';
 import { ScopeWindow, type ScopeData } from '../ui/scope-window';
 import { knobWidget } from '../ui/knob';
@@ -374,7 +374,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     this.recording = undefined;
     const hasHw = this.flat().blocks.some(b => isIo(b.type)), hw = hasHw ? connectedDevice() : undefined;
     const where = !hasHw ? '' : hw ? `, verbunden mit ${hw.deviceName ?? 'Gerät'}` : ', ohne Gerät (Start ▸ Gerät verbinden)';
-    let live: Realtime | CsRealtime;
+    let live: Realtime;
     try {
       const m = structuredClone(this.runnable()), doc = this.doc, [problem] = this.ioProblems();
       if (hw) {
@@ -383,7 +383,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
         try { await hw.configure(ioPins(m.blocks)); } finally { this.starting = false; }
         if (doc !== this.doc || document.hidden) { hw.release(); return; }
       }
-      live = csCore() ? new CsRealtime(m, hw, () => performance.now(), where, this.blocksSource(m)) : new Realtime(m, hw, () => performance.now(), where);
+      live = new Realtime(m, hw, () => performance.now(), where, this.blocksSource(m));
     } catch (e) { hw?.release(); this.fail(e as Error); return; }
     log('Simulation', `Echtzeit gestartet${where}`);
     this.follow(live);
@@ -398,10 +398,14 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     this.recording = undefined;
     try {
       if (!hw) throw new Error('Kein Gerät verbunden (Start ▸ Gerät verbinden)');
-      run = new DeviceRun(structuredClone(this.runnable()), hw);
+      const m = structuredClone(this.runnable());
       this.starting = true;
-      this.result = { text: 'Modell wird auf das Gerät geladen …', kind: 'busy' };
-      try { await run.start(); } finally { this.starting = false; }
+      try {
+        await validate(m, { csharp: this.blocksSource(m) }); // Parameter prüfen, bevor etwas aufs Gerät geht
+        run = new DeviceRun(m, hw);
+        this.result = { text: 'Modell wird auf das Gerät geladen …', kind: 'busy' };
+        await run.start();
+      } finally { this.starting = false; }
       if (doc !== this.doc) { run.stop(); return; }
       if (!run.tune(this.runnable())) throw new Error('Das Modell hat sich beim Laden geändert. Bitte noch einmal starten');
       log('Simulation', `Modell läuft auf ${hw.deviceName ?? 'dem Gerät'}`);
@@ -439,7 +443,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   }
 
   /** Lauf im Takt der Uhr (im Browser, nicht auf dem Gerät) */
-  private get realtime() { return this.live instanceof Realtime || this.live instanceof CsRealtime; }
+  private get realtime() { return this.live instanceof Realtime; }
 
   /** Quelltext der C#-Blöcke für den C#-Kern, wenn das Modell welche benutzt */
   private blocksSource(m: Model) { return usesCSharp(m) ? csharp.compiled()?.text : undefined; }
@@ -517,16 +521,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
       try { if (this.live.tune(this.runnable())) { if (render) this.editor.render(); return; } } catch { /* Fehler meldet der Lauf unten */ }
       this.stopLive(this.live instanceof DeviceRun ? 'Modell auf dem Gerät beendet: Diese Änderung braucht einen neuen Start' : 'Echtzeit beendet: Modell geändert');
     }
-    const id = ++this.runs;
-    if (csCore()) { this.lastRun = this.runCore(id, render); return; }
-    this.lastRun = Promise.resolve();
-    try {
-      const t0 = performance.now();
-      const sim = new Simulator(this.runnable());
-      sim.hardware = this.recording;
-      const res = sim.run(this.at);
-      this.finish(res, (performance.now() - t0).toFixed(1), render);
-    } catch (e) { this.failed(e as Error, render); }
+    this.lastRun = this.runCore(++this.runs, render);
   }
 
   /** Zähler der Läufe: Ergebnisse älterer Läufe aus dem Worker werden verworfen */
@@ -534,20 +529,20 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   /** Fertig, wenn der letzte Lauf fertig ist (für die Browser-Tests) */
   lastRun: Promise<void> = Promise.resolve();
 
-  /** Rechnet im C#-Kern (Web Worker, engine/sim-core.ts). */
+  /** Rechnet im Simulationskern (C# im Web Worker, engine/sim-core.ts). Ältere Läufe, die später fertig werden, zählen nicht. */
   private async runCore(id: number, render: boolean) {
     try {
       const m = this.runnable(), t0 = performance.now();
-      const res = await simulateCs(m, { probe: this.at, recording: this.recording, csharp: this.blocksSource(m) });
+      const res = await simulate(m, { probe: this.at, recording: this.recording, csharp: this.blocksSource(m) });
       if (id !== this.runs) return;
-      this.finish(res, `${(performance.now() - t0).toFixed(1)} ms (C#-Kern ${res.ms.toFixed(1)}`, render);
+      this.finish(res, performance.now() - t0, render);
     } catch (e) { if (id === this.runs) this.failed(e as Error, render); }
   }
 
-  private finish(res: SimResult, ms: string, render: boolean) {
+  private finish(res: SimResult, ms: number, render: boolean) {
     const hardware = this.recording ? ', mit der Aufzeichnung vom Gerät' : this.flat().blocks.some(b => isIo(b.type)) ? ', Hardware-Blöcke ohne Gerät simuliert' : '';
     const open = this.warnOpenInputs(), note = open ? `, ${open} ${open === 1 ? 'Eingang' : 'Eingänge'} offen` : '';
-    const time = ms.includes('(') ? `${ms})` : `${ms} ms`;
+    const time = `${ms.toFixed(1)} ms`;
     this.result = { text: this.at === undefined ? `Bereit: ${res.t.length} Schritte in ${time}${hardware}${note}` : `Schritt ${this.at}: t = ${+res.t[this.at].toPrecision(6)} s`, kind: 'ok' };
     this.sim = res;
     scripts.store(res.t, workspaceSignals(this.flat(), res));

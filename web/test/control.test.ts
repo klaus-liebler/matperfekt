@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Model } from '../src/engine/model';
-import { Simulator } from '../src/engine/simulator';
+import { Simulator } from './core';
 
 interface Case { name: string; step: number; y: number[] }
 const ref = JSON.parse(readFileSync(join(__dirname, 'fixtures/control.json'), 'utf8')) as

@@ -8,7 +8,6 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "fixtures:sim": "node scripts/sim-fixtures.mjs",
     "build:dotnet": "dotnet publish ../dotnet/MatPerfekt.Wasm -c Release -o ../dotnet/out && node scripts/copy-dotnet.mjs",
     "test:e2e": "node test/e2e-csharp.mjs && node test/e2e-model.mjs && node test/e2e-hardware.mjs && node test/e2e-examples.mjs && node test/e2e-learn.mjs && node test/e2e-simcore.mjs"
   },

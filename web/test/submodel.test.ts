@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BlockInstance, Diagram, Line, Model } from '../src/engine/model';
-import { Simulator } from '../src/engine/simulator';
+import { Simulator } from './core';
 import { allBlocks, flatten, portsOf, reconnect } from '../src/engine/submodel';
 
 const blk = (id: string, type: string, params: BlockInstance['params'] = {}, sub?: Diagram): BlockInstance => ({ id, type, x: 0, y: 0, params, ...(sub ? { sub } : {}) });

@@ -1,7 +1,7 @@
 // BORIS-Lehrblöcke gegen geschlossene Lösungen
 import { describe, expect, it } from 'vitest';
 import type { Model } from '../src/engine/model';
-import { Simulator } from '../src/engine/simulator';
+import { Simulator } from './core';
 
 /** Sprungantwort (Sprung bei t = 0 auf 1) eines Blocks, ohne weitere Eingänge */
 export function stepOf(type: string, params: Record<string, number>, stopTime = 10, step = 0.001, input: Record<string, number> = {}) {

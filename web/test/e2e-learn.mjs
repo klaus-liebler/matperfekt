@@ -16,8 +16,6 @@ const cmd = name => page.locator('.rb-cmd', { has: page.locator(`.rb-label:text-
 
 try {
   await page.addInitScript(() => { window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('Lernen', { create: true }); });
-  // SIMCORE=cs: mit dem Simulationskern in C# (engine/sim-core.ts)
-  if (process.env.SIMCORE) await page.addInitScript(c => localStorage.setItem('matperfekt.simcore', c), process.env.SIMCORE);
   await page.goto('http://localhost:4178/');
   await page.click('start-page .sp-main');
   await page.waitForSelector('.pe-root');

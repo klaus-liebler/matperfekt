@@ -1,6 +1,6 @@
 // Jeder Block der Bibliothek in einem kleinen Prüfmodell, mit allen Solvern und den wichtigen Parametervarianten,
-// dazu die Beispielmodelle und typische Fehler. Mit MP_SIM_FIXTURES aufgezeichnet sind das die Referenzen für den
-// C#-Simulationskern (dotnet/MatPerfekt.Tests/SimulationParityTests.cs).
+// dazu die Beispielmodelle und typische Fehler, gerechnet im C#-Simulationskern. Aufgezeichnet mit dem früheren
+// TypeScript-Simulator waren diese Läufe die Referenzen in test/fixtures/sim (dotnet/MatPerfekt.Tests/SimulationParityTests.cs).
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, resolve as resolvePath } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -8,7 +8,7 @@ import { inputsOf, outputsOf, resolve, type ParamValue } from '../src/engine/blo
 import { expressionsOf } from '../src/engine/expressions';
 import { library } from '../src/engine/library';
 import { SOLVERS, type BlockInstance, type Model, type Solver } from '../src/engine/model';
-import { Simulator } from '../src/engine/simulator';
+import { Simulator } from './core';
 import { flatten } from '../src/engine/submodel';
 import { parse } from '../src/model-io';
 

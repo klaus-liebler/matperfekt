@@ -15,7 +15,7 @@ const el = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, 
   return e;
 };
 // Fehlt ein Blocktyp (z. B. C#-Block nach Neukompilierung entfernt), wird ein Platzhalter gezeichnet.
-const typeOf = (t: string): BlockType => byType.get(t) ?? { type: t, label: `⚠ ${t}`, category: '', inputs: 0, outputs: 0, directFeedthrough: false, params: [], output() {} };
+const typeOf = (t: string): BlockType => byType.get(t) ?? { type: t, label: `⚠ ${t}`, category: '', inputs: 0, outputs: 0, directFeedthrough: false, params: [] };
 const snap = (v: number) => Math.round(v / GRID) * GRID;
 const netOf = (l: Line) => `${l.from.block}:${l.from.port}`;
 const sameEnd = (a: Line['to'], b: Line['to']) => a.block === b.block && a.port === b.port;

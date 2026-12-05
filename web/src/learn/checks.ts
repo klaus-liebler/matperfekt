@@ -2,7 +2,7 @@
 // und sehen nur, was auch die Lernenden sehen: Workspace, Command Window, Diagramme, das Modell im Editor.
 import type { Values } from '../engine/expressions';
 import type { Model } from '../engine/model';
-import { Simulator } from '../engine/simulator';
+import { simulate } from '../engine/sim-core';
 import { openInputs, openInputText } from '../engine/checks';
 import { deviceModel } from '../engine/device-model';
 import { byType } from '../engine/library';
@@ -65,6 +65,8 @@ export interface LearnContext {
   model(): Model;
   /** Modell mit berechneten Parametern, flach; wirft, wenn es nicht simulierbar ist */
   runnable(): Model;
+  /** Quelltext der C#-Blöcke, wenn das Modell welche benutzt */
+  csharp?(): string | undefined;
   /** Name des verbundenen Boards, sonst undefined */
   board?(): string | undefined;
 }
@@ -89,7 +91,7 @@ function findBlocks(m: Model, key: string) {
 const label = (key: string) => byType.get(key)?.label ?? key;
 
 /** Signal eines Blocks: hängt einen unsichtbaren "To Workspace" an und simuliert. */
-export function probe(m: Model, key: string, output = 1): { t: number[]; y: number[] } {
+export async function probe(m: Model, key: string, output = 1, csharp?: string): Promise<{ t: number[]; y: number[] }> {
   const [b] = findBlocks(m, key);
   if (!b) throw new Error(`Im Modell fehlt ${label(key)}`);
   let from = { block: b.id, port: output - 1 };
@@ -99,8 +101,8 @@ export function probe(m: Model, key: string, output = 1): { t: number[]; y: numb
     from = l.from;
   }
   const id = '⁣Prüfung';
-  const r = new Simulator({ ...m, blocks: [...m.blocks, { id, type: 'ToWorkspace', x: 0, y: 0, params: { Variable: 'pruefung' } }],
-    lines: [...m.lines, { from, to: { block: id, port: 0 } }] }).run();
+  const r = await simulate({ ...m, blocks: [...m.blocks, { id, type: 'ToWorkspace', x: 0, y: 0, params: { Variable: 'pruefung' } }],
+    lines: [...m.lines, { from, to: { block: id, port: 0 } }] }, { csharp });
   return { t: r.t, y: r.recorded.get(id)! };
 }
 
@@ -174,8 +176,8 @@ function checkSetting(c: SettingCheck, ctx: LearnContext): CheckResult {
   return { ok, text: ok ? `${name} stimmt` : `${name} ist ${got}, erwartet ${c.value}` };
 }
 
-function checkSignal(c: SignalCheck, ctx: LearnContext): CheckResult {
-  const { t, y } = probe(ctx.runnable(), c.signal, c.port), name = `Signal an ${label(c.signal)}`, tol = c.tol ?? 1e-3;
+async function checkSignal(c: SignalCheck, ctx: LearnContext): Promise<CheckResult> {
+  const { t, y } = await probe(ctx.runnable(), c.signal, c.port, ctx.csharp?.()), name = `Signal an ${label(c.signal)}`, tol = c.tol ?? 1e-3;
   const at = (time: number) => y[Math.min(y.length - 1, Math.max(0, Math.round(time / (t[1] - t[0]))))];
   const final = y[y.length - 1];
   if (c.at !== undefined && c.value !== undefined && !close(at(c.at), c.value, tol))
@@ -214,7 +216,7 @@ export async function runCheck(c: Check, ctx: LearnContext): Promise<CheckResult
       const open = openInputs(ctx.model());
       r = { ok: !open.length, text: open.length ? openInputText(open[0]) : 'Alle Eingänge sind verbunden' };
     } else if ('setting' in c) r = checkSetting(c, ctx);
-    else if ('signal' in c) r = checkSignal(c, ctx);
+    else if ('signal' in c) r = await checkSignal(c, ctx);
     else if ('device' in c) { deviceModel(ctx.model()); r = { ok: true, text: 'Das Modell passt auf das Gerät' }; }
     else if ('board' in c) { const name = ctx.board?.(); r = { ok: !!name, text: name ? `Verbunden mit ${name}` : 'Kein Board verbunden (Start → Gerät verbinden)' }; }
     else r = { ok: false, text: `Unbekannte Prüfung ${JSON.stringify(c)}` };

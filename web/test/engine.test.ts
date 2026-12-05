@@ -1,6 +1,7 @@
 // Prüft die eingebauten Blöcke und den Solver gegen analytische Lösungen.
 import { describe, expect, it } from 'vitest';
-import { Simulator, SimulationError } from '../src/engine/simulator';
+import { SimulationError } from '../src/engine/simulator';
+import { Simulator } from './core';
 import { ESP32S3, ioProblems } from '../src/engine/io';
 import { knobOf, knobProblem, position, stepped, valueAt } from '../src/engine/knob';
 import { Realtime } from '../src/engine/realtime';
@@ -202,37 +203,37 @@ describe('Echtzeit', () => {
       write: (v: number[]) => { d.writes.push(v); }, release: () => { d.released++; } };
     return d;
   };
-  it('läuft im Takt, liest und stellt, lässt sich im Betrieb einstellen', () => {
+  it('läuft im Takt, liest und stellt, lässt sich im Betrieb einstellen', async () => {
     let t = 0;
     const d = device(), r = new Realtime(model(), d, () => t);
-    t = 100; r.tick();
+    t = 100; r.tick(); await r.settled;
     expect(r.result.t.length).toBe(11);
     expect(d.writes.at(-1)).toEqual([2]);
-    d.value = 4; t = 120; r.tick();
+    d.value = 4; t = 120; r.tick(); await r.settled;
     expect(d.writes.at(-1)).toEqual([8]);
     expect(r.tune(model(10))).toBe(true);
-    t = 140; r.tick();
+    t = 140; r.tick(); await r.settled;
     expect(d.writes.at(-1)).toEqual([40]);
     expect(r.tune(model(1e6))).toBe(true);
-    t = 160; r.tick();
+    t = 160; r.tick(); await r.settled;
     expect(d.writes.at(-1)).toEqual([4095]);
     expect(r.tune({ ...model(), step: 0.02 })).toBe(false);
     r.stop();
     expect(d.released).toBe(1);
   });
-  it('rechnet nach einer Pause nicht nach und merkt, wenn das Gerät weg ist', () => {
+  it('rechnet nach einer Pause nicht nach und merkt, wenn das Gerät weg ist', async () => {
     let t = 0;
     const d = device(), r = new Realtime(model(), d, () => t);
-    t = 5000; r.tick();
+    t = 5000; r.tick(); await r.settled;
     expect(r.result.t.length).toBeLessThan(5);
     expect(r.lost).toBeGreaterThan(4.9);
     d.connected = false;
     expect(() => r.tick()).toThrow(/Verbindung/);
   });
-  it('ohne Gerät gilt der Testwert, am Ende ist Schluss', () => {
+  it('ohne Gerät gilt der Testwert, am Ende ist Schluss', async () => {
     let t = 0;
     const r = new Realtime({ ...model(), stopTime: 0.1 }, undefined, () => t);
-    for (t = 0; t <= 200; t += 10) r.tick();
+    for (t = 0; t <= 200; t += 10) { r.tick(); await r.settled; } await r.settled;
     expect(r.done).toBe(true);
     expect(r.result.recorded.get('A')).toEqual(Array(11).fill(10));
   });
