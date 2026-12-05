@@ -2,9 +2,9 @@
 import type { DataFrame } from '../hw/protocol';
 import { deviceModel, type DeviceModel, type DeviceParam } from './device-model';
 import type { IoCaps } from './io';
-import type { Model } from './model';
-import { structure, type LiveRun } from './realtime';
-import { SimulationError, type SimResult } from './simulator';
+import { keptSteps, type Model } from './model';
+import { kept, structure, type LiveRun } from './realtime';
+import { SimulationError, trimResult, type SimResult } from './simulator';
 
 export interface ModelEvents {
   onData(d: DataFrame): void;
@@ -67,6 +67,7 @@ export class DeviceRun implements LiveRun, ModelEvents {
       for (let k = 0; k < d.nSignals; k++) for (const y of this.series[k]) y.push(d.values[j * d.nSignals + k]);
       for (const y of this.lines) y.push(NaN);
     }
+    trimResult(this.result, keptSteps(this.model));
     this.reached(this.next);
   }
   onState(running: boolean, tick: number, us: number, message: string) {
@@ -81,7 +82,7 @@ export class DeviceRun implements LiveRun, ModelEvents {
   }
 
   get status() {
-    return `Auf dem Gerät: t = ${this.time.toFixed(1)} s, ${this.us} µs Rechenzeit je Schritt${this.lost ? `, ${this.lost} Werte verloren` : ''}`;
+    return `Auf dem Gerät: t = ${this.time.toFixed(1)} s${kept(this.model, this.result)}, ${this.us} µs Rechenzeit je Schritt${this.lost ? `, ${this.lost} Werte verloren` : ''}`;
   }
 
   tick() {

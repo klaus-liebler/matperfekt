@@ -204,7 +204,7 @@ public sealed class Simulator
         this.model = model;
         this.probe = probe;
         if (!(model.Step > 0) || !(model.StopTime > 0)) throw new SimulationException("Stoppzeit und Schrittweite müssen größer als 0 sein");
-        if (model.StopTime / model.Step > 5e6) throw new SimulationException("Zu viele Schritte (über 5 Millionen): Schrittweite vergrößern");
+        if (!Endless && model.StopTime / model.Step > 5e6) throw new SimulationException("Zu viele Schritte (über 5 Millionen): Schrittweite vergrößern");
         h = model.Step;
         var map = new Dictionary<string, SimNode>();
         foreach (var b in model.Blocks)
@@ -270,7 +270,20 @@ public sealed class Simulator
         none = new double[nx];
         heldU = withUpdate.Select(n => new double[n.U.Length]).ToArray();
         heldY = withUpdate.Select(n => new double[n.Y.Length]).ToArray();
-        steps = (int)JsRound(model.StopTime / h);
+        steps = Endless ? int.MaxValue : (int)JsRound(model.StopTime / h);
+    }
+
+    /// <summary>Stoppzeit inf: läuft, bis jemand anhält (Echtzeit, Gerät)</summary>
+    public bool Endless => double.IsPositiveInfinity(model.StopTime);
+    /// <summary>Platz, der für die Ergebnisse vorab angelegt wird</summary>
+    private int Capacity => steps < 65535 ? steps + 1 : 65536;
+
+    /// <summary>Verwirft die bisherigen Ergebnisse (Echtzeit: Sie sind schon abgeholt), gerechnet wird weiter</summary>
+    public void Discard()
+    {
+        Result.T.Clear();
+        foreach (var (_, ch) in Result.Scopes) foreach (var y in ch) y.Clear();
+        foreach (var (_, y) in Result.Recorded) y.Clear();
     }
 
     private static int[] Offsets(int[] widths)
@@ -447,6 +460,7 @@ public sealed class Simulator
     /// <summary>Ganzes Modell rechnen.</summary>
     public SimResult Run()
     {
+        if (Endless) throw new SimulationException("Stoppzeit inf geht nur in Echtzeit, auf dem Gerät oder beim Aufzeichnen: Der Lauf endet mit Stopp");
         while (Advance()) { }
         return Result;
     }
@@ -479,9 +493,9 @@ public sealed class Simulator
                 // Je Element der angeschlossenen Eingänge ein Kanal (bis zum letzten angeschlossenen)
                 var last = 0;
                 for (var i = 0; i < s.SrcNode.Length; i++) if (s.SrcNode[i] != null) last = s.UOff[i] + s.InW[i];
-                Result.Scopes.Add((s.Id, Enumerable.Range(0, Math.Max(1, last)).Select(_ => new List<double>(steps + 1)).ToArray()));
+                Result.Scopes.Add((s.Id, Enumerable.Range(0, Math.Max(1, last)).Select(_ => new List<double>(Capacity)).ToArray()));
             }
-            foreach (var n in recorders) Result.Recorded.Add((n.Id, new List<double>(steps + 1)));
+            foreach (var n in recorders) Result.Recorded.Add((n.Id, new List<double>(Capacity)));
             k = 0;
             Record(0);
             return true;

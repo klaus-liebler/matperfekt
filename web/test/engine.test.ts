@@ -237,6 +237,19 @@ describe('Echtzeit', () => {
     expect(r.done).toBe(true);
     expect(r.result.recorded.get('A')).toEqual(Array(11).fill(10));
   });
+  it('Stoppzeit inf: läuft weiter, behält die letzten Sekunden (Ringpuffer)', async () => {
+    let t = 0;
+    const m = { ...model(), stopTime: Infinity, buffer: 2 }, r = new Realtime(m, undefined, () => t);
+    for (t = 0; t <= 10000; t += 250) { r.tick(); await r.settled; }
+    expect(r.done).toBe(false);
+    const n = r.result.t.length;
+    expect(n).toBeGreaterThanOrEqual(201); expect(n).toBeLessThan(201 + 101); // kürzt in Stücken
+    expect(r.result.t.at(-1)).toBeCloseTo(10, 6);
+    expect(r.result.recorded.get('A')!.length).toBe(n);
+    expect(r.status).toMatch(/Speicher \d+ von 2 s/);
+    r.stop();
+    expect(r.done).toBe(true);
+  });
 });
 
 describe('Variable Value', () => {

@@ -1,9 +1,9 @@
 // Modell im Takt der Uhr rechnen und dabei mit einem Gerät verbinden (Blöcke der Gruppe Hardware).
 import { ioPins, toOutput, type IoPin } from './io';
 import { byType } from './library';
-import { SimulationError, type SimResult } from './simulator';
+import { SimulationError, trimResult, type SimResult } from './simulator';
 import { coreModel, request, unpack } from './sim-core';
-import type { Model } from './model';
+import { BUFFER_S, keptSteps, type Model } from './model';
 
 /** Verbundenes Gerät. Die Pins sind schon eingerichtet. */
 export interface Hardware {
@@ -21,6 +21,13 @@ export const structure = (m: Model) => JSON.stringify([m.stopTime, m.step, m.sol
   const tunable = b.type.startsWith('cs:') ? [] : (byType.get(b.type)?.params ?? []).filter(p => p.tunable).map(p => p.name);
   return [b.id, b.type, Object.entries(b.params).filter(([k]) => !tunable.includes(k))];
 })]);
+
+/** Für die Statuszeile bei Stoppzeit inf: Wie weit der Ringpuffer reicht */
+export function kept(m: Model, r: SimResult) {
+  if (m.stopTime !== Infinity || !r.t.length) return '';
+  const span = r.t.at(-1)! - r.t[0], full = (m.buffer ?? BUFFER_S);
+  return `, Speicher ${span.toFixed(0)} von ${full} s`;
+}
 
 /** Laufendes Modell, im Browser oder auf dem Gerät (device-run.ts) */
 export interface LiveRun {
@@ -92,6 +99,7 @@ export class Realtime implements LiveRun {
       try {
         if (r.type === 'failed') throw new SimulationError(r.message);
         unpack(r.header, r.data, this.result);
+        trimResult(this.result, keptSteps(this.model));
         this.next += r.header.n;
         if (this.next > this.last) this.done = true;
         this.write();
@@ -109,7 +117,7 @@ export class Realtime implements LiveRun {
   }
 
   get status() {
-    return `Echtzeit: t = ${(this.result.t.at(-1) ?? 0).toFixed(1)} s${this.where}${this.lost > 0.05 ? `, ${this.lost.toFixed(1)} s ausgesetzt` : ''}`;
+    return `Echtzeit: t = ${(this.result.t.at(-1) ?? 0).toFixed(1)} s${kept(this.model, this.result)}${this.where}${this.lost > 0.05 ? `, ${this.lost.toFixed(1)} s ausgesetzt` : ''}`;
   }
 
   stop() {

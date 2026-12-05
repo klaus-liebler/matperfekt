@@ -9,7 +9,7 @@ import { setAppStatus } from '@klaus-liebler/ui-shell/shell/status-bar.ts';
 import { setAppRibbon } from '@klaus-liebler/ui-shell/shell/ribbon.ts';
 import { library, byType, onLibraryChange } from '../engine/library';
 import { expressionsOf, numericParams, problemOf, withValues, workspaceSignals, type Values } from '../engine/expressions';
-import { SOLVERS, type BlockInstance, type Diagram, type Line, type Shape, type ShapeType, type Solver } from '../engine/model';
+import { BUFFER_S, SOLVERS, type BlockInstance, type Diagram, type Line, type Shape, type ShapeType, type Solver } from '../engine/model';
 import { ESP32S3, ioPins, ioProblems, isIo, type Recording } from '../engine/io';
 import { keyName, knobOf, knobProblem, limit, stepped } from '../engine/knob';
 import { DeviceRun } from '../engine/device-run';
@@ -31,7 +31,7 @@ import { SHAPES, shapeProps } from '../ui/shapes';
 import { scripts } from '../script/engine';
 import { CS_PREFIX } from '../csharp/dotnet';
 import { csharp, model } from '../model-store';
-import { baseName, openFile, parse, saveFile, usesCSharp } from '../model-io';
+import { baseName, modelText, openFile, parse, parseStopTime, saveFile, showStopTime, usesCSharp } from '../model-io';
 import type { Model } from '../engine/model';
 import { formatVector, parseVector, resolve, type ParamDef, type ParamValue } from '../engine/block';
 import { log } from '../log';
@@ -167,7 +167,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   }
 
   private load(run = true) {
-    Object.assign(model, { solver: undefined, relTol: undefined, shapes: undefined }, this.doc!.model);
+    Object.assign(model, { solver: undefined, relTol: undefined, buffer: undefined, shapes: undefined }, this.doc!.model);
     // Rückgängig ändert das Modell, nicht die offenen Scope-Fenster
     for (const { block: b, key } of allBlocks(model)) {
       const w = this.windows.get(key);
@@ -186,7 +186,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     const now = portsOf(this.editor.model), parent = this.diagramAt(this.path.slice(0, -1));
     if (parent && this.path.length) reconnect(parent, this.path.at(-1)!, this.ports, now);
     this.ports = now;
-    this.doc.history.push(JSON.stringify(model));
+    this.doc.history.push(modelText(model));
     this.linkBlocks();
     this.rev++;
     this.run();
@@ -249,7 +249,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     const end = (l: Line) => JSON.stringify([l.from, l.to]), old = new Map((update ? model.lines : []).map(l => [end(l), l]));
     // Ebenso Fensterlagen, Inhalte von Submodellen und Grafik
     const keep = new Map((update ? model.blocks : []).map(b => [b.id, { window: b.window, sub: b.sub }]));
-    this.doc!.history.push(JSON.stringify({ ...m, shapes: m.shapes ?? (update ? model.shapes : undefined), blocks: m.blocks.map(b => ({ ...keep.get(b.id), ...b })), lines: m.lines.map(l => ({ ...old.get(end(l)), ...l })) }));
+    this.doc!.history.push(modelText({ ...m, shapes: m.shapes ?? (update ? model.shapes : undefined), blocks: m.blocks.map(b => ({ ...keep.get(b.id), ...b })), lines: m.lines.map(l => ({ ...old.get(end(l)), ...l })) }));
     if (!update) this.path = [];
     this.load();
     if (!update) this.editor.fit();
@@ -535,6 +535,11 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   private async runCore(id: number, render: boolean) {
     try {
       const m = this.runnable(), t0 = performance.now();
+      if (m.stopTime === Infinity && !this.recording) {
+        // Ohne Ende lässt sich nicht vorab rechnen: Der Lauf braucht Echtzeit, das Gerät oder die Aufzeichnung, und endet mit Stopp
+        this.result = { text: 'Stoppzeit inf: mit Echtzeit, Auf Gerät oder Aufzeichnen starten, der Lauf endet mit Stopp', kind: 'idle' };
+        return;
+      }
       const res = await simulate(m, { probe: this.at, recording: this.recording, csharp: this.blocksSource(m) });
       if (id !== this.runs) return;
       this.finish(res, performance.now() - t0, render);
@@ -621,7 +626,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
       if (!placed) { w.close(); this.windows.delete(id); continue; }
       const fft = placed.block.type === 'Spectrum', data = fft ? this.spectrumData(id, placed.block) : this.scopeData(id);
       w.xUnit = fft ? ' Hz' : ' s';
-      Object.assign(w, { data, stepping: this.at !== undefined || !!this.live, status: `${this.result.text}${this.at === undefined ? `, T = ${model.stopTime} s` : ''}` });
+      Object.assign(w, { data, stepping: this.at !== undefined || !!this.live, status: `${this.result.text}${this.at === undefined && model.stopTime !== Infinity ? `, T = ${model.stopTime} s` : ''}` });
     }
   }
 
@@ -635,7 +640,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
       const block = allBlocks(model).find(p => p.key === id)?.block;
       if (!block || !this.doc) return;
       block.window = s;
-      this.doc.history.amend(JSON.stringify(model));
+      this.doc.history.amend(modelText(model));
       project.changed();
     };
     w.pos = { x: 30 + n * 30, y: 30 + n * 30, w: 560, h: 380, ...b.window, open: true };
@@ -776,14 +781,16 @@ export class ModelApp extends LitElement implements WorkspaceApp {
 
   /** Felder im Ribbon, wie "Stop Time" in Simulink. */
   private renderSettings() {
-    const number = (label: string, key: 'stopTime' | 'step', title: string) => html`<label title=${title}>${label}
-      <input .value=${this.field(String(model[key]))} ?disabled=${!this.doc} @change=${(e: Event) => {
-        const inp = e.target as HTMLInputElement, v = Number(inp.value.replace(',', '.'));
-        inp.classList.toggle('bad', !(v > 0 && Number.isFinite(v)));
-        if (v > 0 && Number.isFinite(v)) { model[key] = v; this.commit(); }
+    const number = (label: string, key: 'stopTime' | 'step' | 'buffer', title: string, value = model[key] ?? BUFFER_S) => html`<label title=${title}>${label}
+      <input .value=${this.field(key === 'stopTime' ? showStopTime(value) : String(value))} ?disabled=${!this.doc} @change=${(e: Event) => {
+        const inp = e.target as HTMLInputElement, v = key === 'stopTime' ? parseStopTime(inp.value) : Number(inp.value.replace(',', '.'));
+        const ok = v > 0 && (Number.isFinite(v) || key === 'stopTime');
+        inp.classList.toggle('bad', !ok);
+        if (ok) { if (key === 'buffer') model.buffer = v === BUFFER_S ? undefined : v; else model[key] = v; this.commit(); }
       }}></label>`;
     return html`<div class="rb-group-body">
-      ${number('Stoppzeit in s', 'stopTime', 'Ende der Simulation')}
+      ${number('Stoppzeit in s', 'stopTime', 'Ende der Simulation. inf: läuft mit Gerät oder in Echtzeit, bis Stopp gedrückt wird')}
+      ${model.stopTime === Infinity ? number('Speicher in s', 'buffer', 'Bei Stoppzeit inf bleiben die letzten so vielen Sekunden erhalten (Ringpuffer), ältere Werte fallen heraus') : nothing}
       ${number('Schrittweite in s', 'step', model.solver === 'ode45' ? 'Raster für Ausgaben, Scopes und diskrete Blöcke. Dazwischen wählt ode45 die Schrittweite selbst' : 'Feste Schrittweite des Solvers')}
       ${model.solver === 'ode45' ? html`<label title="Relative Toleranz des Fehlers je Schritt (RelTol). Kleiner: genauer, aber mehr Rechenschritte">Toleranz
         <input .value=${this.field(String(model.relTol ?? 1e-3))} ?disabled=${!this.doc} @change=${(e: Event) => {

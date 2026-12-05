@@ -99,9 +99,9 @@ namespace MatPerfekt.Wasm
             try
             {
                 if (pins.Length > 0) session.Hardware = new PinSnapshot(pins);
-                var from = session.Count;
+                session.Discard(); // abgeholt: Der Speicher wächst auch bei Stoppzeit inf nicht
                 for (var i = 0; i < steps && session.Advance(); i++) { }
-                return SimPacking.Pack(session, from, out simData);
+                return SimPacking.Pack(session, 0, out simData);
             }
             catch (SimulationException e) { session = null; simData = []; return SimPacking.Error(e); }
         }

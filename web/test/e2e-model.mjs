@@ -116,6 +116,20 @@ try {
     `ode45 mit Toleranz im Menü Simulation (${await page.evaluate(() => window.mp.model.relTol + ' ' + [...document.querySelectorAll('.ma-settings input')].map(i => i.value + '/' + i.className) + ' ' + document.querySelector('.shell-status')?.textContent.replace(/\s+/g, ' '))})`);
   await page.selectOption('.ma-settings select', 'euler');
   await soon(() => document.querySelectorAll('.ma-settings input').length === 2);
+  await page.evaluate(() => window.mp.lastRun);
+
+  // Stoppzeit inf: kein Lauf vorab, Feld Speicher, Echtzeit läuft bis Stopp
+  await field(0).fill('inf'); await field(0).press('Tab');
+  check(await soon(() => window.mp.model.stopTime === Infinity && document.querySelectorAll('.ma-settings input').length === 3 && document.querySelector('.shell-status')?.textContent.includes('Stoppzeit inf')),
+    'Stoppzeit inf: Hinweis statt Lauf, Feld Speicher');
+  await field(1).fill('2'); await field(1).press('Tab');
+  await soon(() => window.mp.model.buffer === 2);
+  await cmd('Echtzeit').click();
+  check(await soon(() => /Echtzeit: t = [3-9]\.\d s, Speicher 2 von 2 s/.test(document.querySelector('.shell-status')?.textContent)), `Stoppzeit inf: Echtzeit hält die letzten 2 s (${await page.evaluate(() => document.querySelector('.shell-status')?.textContent.replace(/\s+/g, ' '))})`);
+  await cmd('Stopp').click();
+  await field(0).fill('5'); await field(0).press('Tab');
+  await soon(() => window.mp.model.stopTime === 5 && document.querySelectorAll('.ma-settings input').length === 2);
+  await page.evaluate(() => window.mp.lastRun);
 
   // Scope-Fenster: mehrere, verschiebbar, Lage im Modell
   await page.dblclick('[data-block="Scope"] .body');

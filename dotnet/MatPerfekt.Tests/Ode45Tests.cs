@@ -79,3 +79,28 @@ public class Ode45Tests
         Assert.Equal(new Simulator(M("rk4"), Library.Resolver()).Run().Scopes[0].Channels[0], new Simulator(M("ode45"), Library.Resolver()).Run().Scopes[0].Channels[0]);
     }
 }
+
+/// <summary>Stoppzeit inf: nur Schritt für Schritt (Echtzeit), Ergebnisse lassen sich verwerfen</summary>
+public class EndlessRunTests
+{
+    [Fact]
+    public void LaeuftOhneEndeUndVerwirft()
+    {
+        var m = new SimModel
+        {
+            StopTime = double.PositiveInfinity, Step = 0.01, Solver = "rk4",
+            Blocks = [new() { Id = "c", Type = "Constant", P = new() { ["Wert"] = 2 } }, new() { Id = "i", Type = "Integrator", P = new() { ["Startwert"] = 0 } }, new() { Id = "s", Type = "Scope", P = new() { ["Eingaenge"] = 1 } }],
+            Lines = [new() { From = new() { Block = "c" }, To = new() { Block = "i" } }, new() { From = new() { Block = "i" }, To = new() { Block = "s" } }],
+        };
+        var sim = new Simulator(m, Library.Resolver());
+        Assert.True(sim.Endless);
+        Assert.Contains("inf", Assert.Throws<SimulationException>(() => new Simulator(m, Library.Resolver()).Run()).Message);
+        for (var i = 0; i < 1001; i++) Assert.True(sim.Advance());
+        sim.Discard();
+        Assert.Empty(sim.Result.T);
+        for (var i = 0; i < 100; i++) sim.Advance();
+        Assert.Equal(100, sim.Result.T.Count);
+        Assert.Equal(11, sim.Result.T[^1], 9);
+        Assert.Equal(22, sim.Result.Scopes[0].Channels[0][^1], 6);
+    }
+}

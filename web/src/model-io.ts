@@ -17,8 +17,17 @@ export interface ModelDocument {
 
 export function serialize(doc: Omit<ModelDocument, 'format' | 'version'>): string {
   const out: ModelDocument = { format: FORMAT, version: FORMAT_VERSION, ...doc };
-  return JSON.stringify(out, null, 2);
+  return JSON.stringify(out, keepInf, 2);
 }
+
+/** Stoppzeit inf: In JSON gibt es kein Infinity, dort steht "inf" */
+const keepInf = (k: string, v: unknown) => (k === 'stopTime' && v === Infinity ? 'inf' : v);
+/** Modell als Text, etwa für Rückgängig, mit Stoppzeit inf */
+export const modelText = (m: Model) => JSON.stringify(m, keepInf);
+export const modelOf = (text: string): Model => JSON.parse(text, (k, v) => (k === 'stopTime' && v === 'inf' ? Infinity : v));
+/** Eingabe der Stoppzeit: Zahl (auch mit Komma) oder inf, Inf, ∞ */
+export const parseStopTime = (s: string) => (/^\s*(inf|∞)\s*$/i.test(s) ? Infinity : Number(s.replace(',', '.')));
+export const showStopTime = (v: number) => (v === Infinity ? 'inf' : String(v));
 
 export class ModelFileError extends Error {}
 
@@ -33,13 +42,14 @@ export function parse(text: string): ModelDocument {
   if (!isNum(d.version) || d.version > FORMAT_VERSION) throw new ModelFileError(`Dateiversion ${d.version} wird nicht unterstützt (bis ${FORMAT_VERSION}).`);
   const m = d.model;
   checkDiagram(m);
-  if (!isNum(m.stopTime) || m.stopTime <= 0 || !isNum(m.step) || m.step <= 0) throw new ModelFileError('Stoppzeit und Schrittweite müssen positive Zahlen sein.');
+  if (m.stopTime === 'inf') m.stopTime = Infinity;
+  if (!(isNum(m.stopTime) || m.stopTime === Infinity) || m.stopTime <= 0 || !isNum(m.step) || m.step <= 0) throw new ModelFileError('Stoppzeit und Schrittweite müssen positive Zahlen sein.');
   if (m.relTol !== undefined && !(isNum(m.relTol) && m.relTol > 0 && m.relTol < 1)) throw new ModelFileError('Die Toleranz (relTol) muss zwischen 0 und 1 liegen.');
   if (m.solver !== undefined && !(m.solver in SOLVERS)) throw new ModelFileError(`Solver ${m.solver} gibt es nicht (${Object.keys(SOLVERS).join(', ')}).`);
   return {
     format: FORMAT, version: d.version,
     name: isStr(d.name) ? d.name : 'Modell',
-    model: { stopTime: m.stopTime, step: m.step, ...(m.solver && { solver: m.solver }), ...(m.relTol !== undefined && { relTol: m.relTol }), blocks: m.blocks, lines: m.lines, ...(m.shapes && { shapes: m.shapes }) },
+    model: { stopTime: m.stopTime, step: m.step, ...(m.solver && { solver: m.solver }), ...(m.relTol !== undefined && { relTol: m.relTol }), ...(isNum(m.buffer) && m.buffer > 0 && { buffer: m.buffer }), blocks: m.blocks, lines: m.lines, ...(m.shapes && { shapes: m.shapes }) },
     csharp: isStr(d.csharp) ? d.csharp : '',
   };
 }

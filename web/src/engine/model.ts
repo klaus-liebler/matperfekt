@@ -21,9 +21,15 @@ export interface Shape {
 }
 export interface Diagram { blocks: BlockInstance[]; lines: Line[]; shapes?: Shape[] }
 export interface Model extends Diagram {
+  /** Infinity (in der Datei "inf"): bis Stopp, nur mit Gerät oder in Echtzeit */
   stopTime: number;
   /** Schrittweite der festen Solver; bei ode45 das Raster für Ausgaben und diskrete Blöcke */
   step: number; solver?: Solver;
   /** ode45: relative Toleranz (Vorgabe 1e-3) */
   relTol?: number;
+  /** Stoppzeit inf: so viele Sekunden bleiben erhalten (Ringpuffer, Vorgabe BUFFER_S) */
+  buffer?: number;
 }
+export const BUFFER_S = 60;
+/** Wie viele Schritte ein Lauf höchstens behält: bei Stoppzeit inf die letzten buffer Sekunden, sonst alle */
+export const keptSteps = (m: Model) => (m.stopTime === Infinity ? Math.round((m.buffer ?? BUFFER_S) / m.step) + 1 : Infinity);

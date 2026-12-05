@@ -2,7 +2,7 @@
 // vorn ist immer höchstens eines (front), jede Ansicht merkt sich das zuletzt gezeigte ihrer Art.
 import * as monaco from 'monaco-editor/editor/editor.api';
 import type { Model } from '../engine/model';
-import { History, serialize, usesCSharp } from '../model-io';
+import { History, modelOf, modelText, serialize, usesCSharp } from '../model-io';
 import { fileName, type FileKind } from './files';
 import { project } from './project';
 
@@ -49,10 +49,10 @@ export class ModelDoc extends BaseDoc {
   /** code: Dokument mit den C#-Blöcken, die das Modell benutzt. Die Modelldatei enthält dessen Text. */
   constructor(name: string, model: Model, public code?: TextDoc, saved = true) {
     super(name);
-    this.history = new History(JSON.stringify(model));
+    this.history = new History(modelText(model));
     this.mark(saved);
   }
-  get model(): Model { return JSON.parse(this.history.state); }
+  get model(): Model { return modelOf(this.history.state); }
   get codeText() { return this.code && usesCSharp(this.model) ? this.code.text : ''; }
   get dirty() { return this.history.state !== this.saved || this.codeText !== this.savedCode; }
   fileText(name: string) { return serialize({ name, model: this.model, csharp: this.codeText }); }

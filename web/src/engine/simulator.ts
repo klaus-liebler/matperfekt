@@ -24,6 +24,14 @@ export interface SimResult {
 }
 export interface Widths { in: number[]; out: number[] }
 
+/** Ringpuffer für Läufe ohne Ende: behält die letzten keep Schritte. Kürzt in Stücken, damit nicht jeder Schritt alles verschiebt. */
+export function trimResult(r: SimResult, keep: number) {
+  const n = r.t.length;
+  if (!(n > keep + Math.max(100, keep / 10))) return;
+  const cut = n - keep, seen = new Set<number[]>();
+  for (const y of [r.t, ...[...r.scopes.values()].flat(), ...r.recorded.values()]) if (!seen.has(y)) { seen.add(y); y.splice(0, cut); }
+}
+
 export class SimulationError extends Error {
   constructor(message: string, readonly blockId?: string) { super(message); }
 }
