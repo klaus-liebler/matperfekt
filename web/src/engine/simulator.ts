@@ -15,9 +15,12 @@ export interface SimResult {
   scopes: Map<string, number[][]>;
   /** Aufgezeichnete Signale nach Blockname (To Workspace, Anzeigen, Hardware-Ausgänge) */
   recorded: Map<string, number[]>;
-  /** Ausgänge aller Blöcke im Schritt probe */
+  /** Ausgänge aller Blöcke im Schritt probe (Vektoren als ihre Elemente hintereinander) */
   probe?: Map<string, number[]>;
+  /** Blöcke mit Vektorsignalen: Breite je Eingang und Ausgang. Fehlt ein Block, ist alles skalar. */
+  vectors?: Map<string, Widths>;
 }
+export interface Widths { in: number[]; out: number[] }
 
 export class SimulationError extends Error {
   constructor(message: string, readonly blockId?: string) { super(message); }

@@ -58,7 +58,7 @@ const fraction = (num: string, den: string) => {
 const label = (s: string, cls = '') => { const c = cut(s), w = width(c.length); return { w, art: text(w / 2, 24, c, cls) }; };
 
 /** Form und Inhalt. outline: Umriss statt des Rechtecks */
-function draw(bt: BlockType, p: (name: string) => ParamValue, h: number): { w: number; art: string; outline?: string; round?: boolean } {
+function draw(bt: BlockType, p: (name: string) => ParamValue, h: number): { w: number; art: string; outline?: string; round?: boolean; bar?: boolean } {
   if (bt.type === 'Lookup') return { w: 60, art: `<g transform="translate(14,8)"><path class="axes" d="M1 23H31M1 1V23"/><path d="${curvePath(p('X'), p('Y'), 32, 24, p('Interpolation') === 1)}"/></g>` };
   const c = CURVES[bt.type];
   if (c) return { w: 60, art: `<g transform="translate(14,8)"><path class="axes" d="${c.axes}"/><path d="${c.d}"/></g>` };
@@ -95,6 +95,7 @@ function draw(bt: BlockType, p: (name: string) => ParamValue, h: number): { w: n
     case 'TransportDelay': return { w: 60, art: '<path class="axes" d="M8 33H52"/><path d="M10 31H18V12H28M32 31H40V12H50"/>' };
     case 'UnitDelay': return { ...fraction('1', 'z'), w: 60 };
     case 'DiscreteIntegrator': return fraction(p('K') === 1 ? 'T' : `${shown(p('K'))}T`, 'z−1');
+    case 'Mux': case 'Demux': return { w: 12, art: '', outline: `M2 0H10V${h}H2z`, bar: true };
     case 'Scope': return { w: 40, art: `<rect x="7" y="${h / 2 - 12}" width="26" height="18" class="screen"/><path d="M10 ${h / 2 - 1}L15 ${h / 2 - 8}L21 ${h / 2 + 2}L29 ${h / 2 - 6}"/>` };
     case 'ToWorkspace': return label(shown(p('Variable')));
     case 'FromWorkspace': return label(shown(p('Daten')));
@@ -119,6 +120,6 @@ export function look(bt: BlockType, params: Record<string, ParamValue>, numeric 
   if (bt.type === 'SubOut') no = 0;
   const h = bt.type === 'VariableValue' ? 60 : Math.max(40, Math.max(ni, no) * 20);
   const d = draw(bt, name => params[name] ?? bt.params.find(q => q.name === name)?.default ?? '', h);
-  const shape = d.outline ? `<path class="body" d="${d.outline}"/>` : `<rect class="body" width="${d.w}" height="${h}" rx="2"/>`;
+  const shape = d.outline ? `<path class="body${d.bar ? ' bar' : ''}" d="${d.outline}"/>` : `<rect class="body" width="${d.w}" height="${h}" rx="2"/>`;
   return { w: d.w, h, ni, no, svg: `${shape}<g class="art"${h > 40 && bt.type !== 'Scope' && bt.type !== 'Switch' ? ` transform="translate(0,${h / 2 - 20})"` : ''}>${d.art}</g>` };
 }

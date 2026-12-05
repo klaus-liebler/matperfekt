@@ -108,7 +108,8 @@ export function deviceModel(model: Model, caps: IoCaps = ESP32S3): DeviceModel {
   const ms = Math.round(model.step * 1000);
   if (!(ms >= 1) || Math.abs(model.step * 1000 - ms) > 1e-9 || 1000 % ms) throw new SimulationError('Auf dem Gerät muss die Schrittweite 1, 2, 4, 5, 8, 10, 20, 25, 40, 50, 100 … Millisekunden sein');
   const foreign = model.blocks.find(b => !SINKS.has(b.type) && !Object.hasOwn(CODE, b.type) && !b.type.startsWith('cs:'));
-  if (foreign) throw new SimulationError(`${foreign.id}: Dieser Block läuft nicht auf dem Gerät`, foreign.id);
+  if (foreign) throw new SimulationError(foreign.type === 'Mux' || foreign.type === 'Demux'
+    ? `${foreign.id}: Vektorsignale (Mux, Demux) laufen noch nicht auf dem Gerät` : `${foreign.id}: Dieser Block läuft nicht auf dem Gerät`, foreign.id);
   const unknown = model.blocks.find(b => b.type.startsWith('cs:') && !byType.has(b.type));
   if (unknown) throw new SimulationError(`${unknown.id}: Eigene C#-Blöcke erst kompilieren (Tab mit den .blocks.cs)`, unknown.id);
   const [problem] = ioProblems(model.blocks, caps);

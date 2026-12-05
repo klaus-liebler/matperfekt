@@ -18,6 +18,7 @@ Ein Modell simuliert sofort nach dem Öffnen. Parameter lassen sich rechts ände
 | `fuellstand` | Lehrstrecke Füllstand: Tank als Submodell mit Pumpenkennlinie (Kennlinie), Ablauf nach Torricelli q_ab = A_ab·√(2gh) und begrenztem Integrator 0 ≤ h ≤ 1 m, PI-Regler mit Stellgrößenbegrenzung. Auswertung: `skripte/09-fuellstand-auswertung` |
 | `submodell-regelkreis` | Regelkreis mit der Strecke als Submodell, beschriftet mit Text und Rechteck |
 | `eigener-csharp-block` | Regelkreis mit Sättigung und PT2 aus eigenem C#-Code |
+| `vektorsignale` | Ein PID-Regler für drei Strecken (PT1, PT2, PTn) auf einmal: Das Signal ist ein Vektor der Breite 3. Der Regelfehler und der Regler rechnen elementweise, der Demux teilt auf die Strecken auf und der Mux fasst die Istwerte wieder zusammen. Breite Leitungen sind dicker gezeichnet, an ihnen steht die Breite. |
 
 ## Skripte (`skripte/`)
 

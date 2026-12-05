@@ -120,8 +120,10 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     this.editor.value = (id, port) => {
       // Ausgang eines Submodells: der Wert an seinem Block "Submodellausgang"
       const sub = this.editor.model.blocks.find(b => b.id === id && b.type === 'Submodel'), out = sub && portsOf(sub.sub).out[port];
-      return out ? this.sim?.probe?.get(keyOf([...this.path, id], out.id))?.[0] : this.sim?.probe?.get(keyOf(this.path, id))?.[port];
+      if (out) return this.portValue(keyOf([...this.path, id], out.id), 0);
+      return this.portValue(keyOf(this.path, id), port);
     };
+    this.editor.width = (id, port) => this.sim?.vectors?.get(keyOf(this.path, id))?.out[port] ?? 1;
     scripts.onWorkspace = () => this.evaluate();
     window.addEventListener('mousedown', e => { if (this.menu && !(e.target as Element).closest?.('.ma-menu')) this.menu = undefined; }, true);
     const shell = document.querySelector<LitElement>('app-shell');
@@ -557,13 +559,23 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     this.fail(e);
   }
 
-  /** Signale eines Scopes mit den Namen der Leitungen; beim schrittweisen Simulieren bis zum aktuellen Schritt. */
+  /** Wert am Ausgang port eines Blocks im Probe-Schritt; bei einem Vektor alle Elemente */
+  private portValue(key: string, port: number): number | number[] | undefined {
+    const y = this.sim?.probe?.get(key), w = this.sim?.vectors?.get(key)?.out;
+    if (!y || !w) return y?.[port];
+    const from = w.slice(0, port).reduce((a, b) => a + b, 0);
+    return w[port] === 1 ? y[from] : y.slice(from, from + w[port]);
+  }
+
+  /** Signale eines Scopes mit den Namen der Leitungen; beim schrittweisen Simulieren bis zum aktuellen Schritt. Vektoren: je Element ein Kanal "name[k]". */
   private scopeData(id: string): ScopeData {
     const until = this.at === undefined ? undefined : this.at + 1, out: ScopeData = { t: this.sim?.t.slice(0, until) ?? [], s: [], n: [] };
-    this.sim?.scopes.get(id)?.forEach((y, port) => {
-      const l = this.flat().lines.find(l => l.to.block === id && l.to.port === port);
-      if (l) { out.s.push(y.slice(0, until)); out.n.push(l.name ?? l.from.block); }
-    });
+    const channels = this.sim?.scopes.get(id), widths = this.sim?.vectors?.get(id)?.in;
+    for (let port = 0, ch = 0; channels && ch < channels.length; port++) {
+      const w = widths?.[port] ?? 1, l = this.flat().lines.find(l => l.to.block === id && l.to.port === port);
+      for (let k = 0; k < w && ch < channels.length; k++, ch++)
+        if (l) { out.s.push(channels[ch].slice(0, until)); out.n.push(`${l.name ?? l.from.block}${w > 1 ? `[${k + 1}]` : ''}`); }
+    }
     return out;
   }
 

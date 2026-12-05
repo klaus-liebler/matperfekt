@@ -35,6 +35,7 @@ model-app.no-palette { grid-template-columns: minmax(0, 1fr) auto; }
 .ma-props .ma-check { width: auto; margin: 0 0 0 6px; vertical-align: middle; }
 .hint { color: var(--ui-color-text-muted); font-size: 13px; }
 .blk .body { fill: #fff; stroke: #1f2937; stroke-width: 1.2; }
+.blk .body.bar { fill: #1f2937; }
 #diagram .blk { cursor: move; }
 /* Raster: ein Punkt alle zwei Rastereinheiten, Größe und Lage setzt diagram.ts */
 #diagram.grid { background-image: radial-gradient(circle, #c3c9d4 1px, transparent 1.2px); }
@@ -55,6 +56,7 @@ model-app.no-palette { grid-template-columns: minmax(0, 1fr) auto; }
 #arr path, #diagram .dot { fill: #1f2937; } #diagram .dot { pointer-events: none; }
 .blk .art { pointer-events: none; }
 #diagram .line path { shape-rendering: crispEdges; fill: none; stroke: #1f2937; stroke-width: 1.2; pointer-events: none; }
+#diagram .line.vec path { stroke-width: 2.8; } #diagram .line .width { font-size: 10px; fill: #1f2937; pointer-events: none; }
 #diagram .line:hover path, #diagram .line.sel path { stroke: var(--ui-color-accent); } #diagram .line.sel path { stroke-width: 2.4; }
 #diagram .hit { stroke: transparent; stroke-width: 10; pointer-events: stroke; } #diagram .hit.h { cursor: ns-resize; } #diagram .hit.v { cursor: ew-resize; }
 #diagram .knob-art { display: none; }

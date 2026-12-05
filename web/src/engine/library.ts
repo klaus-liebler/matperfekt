@@ -99,6 +99,13 @@ export const library: BlockType[] = [
   { type: 'Comparator', category: 'Mathematik', label: 'Vergleichsglied (w − x)', inputs: 2, outputs: 1, directFeedthrough: true,
     params: [] },
 
+  // ---- Signalführung (Vektorsignale) ---------------------------------------------------------------
+  // Blöcke mit einem Vektor am Eingang rechnen elementweise; Scopes zeigen jedes Element als eigenen Kanal.
+  { type: 'Mux', category: 'Signalführung', label: 'Mux', inputs: r => Math.max(2, Math.min(16, Math.round(r.p.Eingaenge))), outputs: 1, directFeedthrough: true,
+    params: [{ name: 'Eingaenge', default: 2, help: '2 bis 16 Signale, auch Vektoren: werden zu einem Vektor zusammengefasst' }] },
+  { type: 'Demux', category: 'Signalführung', label: 'Demux', inputs: 1, outputs: r => Math.max(2, Math.min(16, Math.round(r.p.Ausgaenge))), directFeedthrough: true,
+    params: [{ name: 'Ausgaenge', default: 2, help: '2 bis 16: teilt den Vektor gleichmäßig auf (Breite 6 auf 3 Ausgänge: je 2)' }] },
+
   // ---- Kontinuierlich -----------------------------------------------------------------------------
   { type: 'Integrator', category: 'Kontinuierlich', inputs: 1, outputs: 1, states: 1, directFeedthrough: false,
     params: [{ name: 'Startwert', default: 0 }] },

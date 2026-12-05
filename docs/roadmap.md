@@ -50,7 +50,7 @@ Ziel: Jede Standard-Übung „Regelkreis aufbauen und simulieren“ lässt sich 
 |---|---|---|---|---|
 | Parameter als Ausdrücke mit Workspace-Variablen | Block-Parameter wie `Kp`, `[1 2]`, Model/Base Workspace | P1 | M | Skript setzt `Kp = 2`, Modell nutzt `Kp`; Grundlage für Parameterstudien |
 | `To Workspace`, `From Workspace`, `Outport`-Logging | Sinks/Sources | P1 | S | Ergebnisse direkt als Variablen im Skript |
-| Vektorsignale: Mux, Demux, Selector, Bus-light | Signal Routing | P1 | M | Signalbreite an Leitungen anzeigen |
+| Vektorsignale: Mux, Demux, Selector, Bus-light | Signal Routing | P1 | M | Signalbreite an Leitungen anzeigen. **Mux, Demux und Signalbreiten erledigt 5.12.2026:** Breiten im C#-Kern (auch durch Rückführungen), alle anderen Blöcke rechnen elementweise mit eigenem Speicher je Element, ein Skalar gilt für alle Elemente, Scope zeigt je Element einen Kanal, breite Leitungen dick mit Zahl. Offen: Selector, Bus, Vektoren in Anzeigen, To Workspace und auf dem Gerät, Vektor-Parameter (z. B. K = [1 2 3] elementweise) |
 | Variable Schrittweite mit Fehlerschätzung (ode45 Dormand-Prince, ode23) | Solver `ode45`, `ode23` | P1 | M | Fester Schritt bleibt Standard für Hardware |
 | Nulldurchgangserkennung | Zero-Crossing Detection | P2 | M | Für Relay, Saturation, Switch genaue Schaltzeitpunkte |
 | Mehrere Abtastzeiten, Abtastzeit-Farben, Rate Transition | Sample Time Colors, Rate Transition | P1 | M | Wichtig für digitale Regelung (Regler diskret, Strecke kontinuierlich) |

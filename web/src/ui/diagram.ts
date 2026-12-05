@@ -51,7 +51,9 @@ export class DiagramEditor {
   /** Bedienelemente im Block */
   widget: (b: BlockInstance, g: Element) => void = () => {};
   /** Signalwert an einem Ausgang (schrittweise Simulation) */
-  value: (block: string, port: number) => number | undefined = () => undefined;
+  value: (block: string, port: number) => number | number[] | undefined = () => undefined;
+  /** Signalbreite am Ausgang (Vektorsignale aus dem letzten Lauf); breite Leitungen zeichnen dicker und mit Zahl */
+  width: (block: string, port: number) => number = () => 1;
   private view = { x: 20, y: 20, k: 1 };
   private fitting = false;
   private looks = new Map<string, Look>();
@@ -310,8 +312,10 @@ export class DiagramEditor {
     for (const i of order) {
       const p = this.paths[i];
       if (!p?.length) continue;
-      const g = el('g', { class: 'line' + isSel('line', i), 'data-line': i }, root);
+      const l = this.model.lines[i], width = this.width(l.from.block, l.from.port);
+      const g = el('g', { class: 'line' + isSel('line', i) + (width > 1 ? ' vec' : ''), 'data-line': i }, root);
       el('path', { d: 'M' + p.map(q => q.join(',')).join(' L'), 'marker-end': 'url(#arr)' }, g);
+      if (width > 1) el('text', { x: p[0][0] + 6, y: p[0][1] - 4, class: 'width' }, g).textContent = String(width);
       p.slice(1).forEach((q, k) => {
         const [a, b] = [p[k], q];
         const hit = el('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], class: a[1] === b[1] ? 'hit h' : 'hit v' }, g);
@@ -362,7 +366,9 @@ export class DiagramEditor {
     }
     for (const b of this.model.blocks) for (let i = 0; i < this.looks.get(b.id)!.no; i++) {
       const v = this.value(b.id, i), p = this.port({ block: b.id, port: i }, true)!;
-      if (v !== undefined) el('text', { x: p[0] + 4, y: p[1] - 5, class: 'val' }, root).textContent = String(+v.toPrecision(4));
+      const fmt = (x: number) => String(+x.toPrecision(4));
+      if (v !== undefined) el('text', { x: p[0] + 4, y: p[1] - 5, class: 'val' }, root).textContent =
+        typeof v === 'number' ? fmt(v) : `[${v.slice(0, 3).map(fmt).join(' ')}${v.length > 3 ? ' …' : ''}]`;
     }
 
     const sel = this.selected?.kind === 'line' ? this.selected.id as number : -1, path = this.paths[sel];

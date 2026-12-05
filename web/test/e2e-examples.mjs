@@ -45,10 +45,18 @@ try {
       if (path.includes('tank')) await page.evaluate(() => window.mp.command('u0 = 1.0; c1 = 0.5; c2 = 0.25;'));
       await open(path);
       const m = JSON.parse(text).model, n = Math.round(m.stopTime / m.step) + 1;
+      // Vektorsignale: je Element ein Kanal (vektorsignale: y mit drei Elementen und w)
+      const channels = path.includes('vektorsignale') ? 4 : m.lines.filter(l => l.to.block === 'Scope').length;
       const ok = await page.waitForFunction(([n, inputs]) => { const s = window.mp.scope(); return s.t.length === n && s.s.length === inputs && s.s.flat().every(Number.isFinite); },
-        [n, m.lines.filter(l => l.to.block === 'Scope').length], { timeout: 60000 }).then(() => true, () => false);
+        [n, channels], { timeout: 60000 }).then(() => true, () => false);
       const range = await page.evaluate(() => window.mp.scope().s.map(v => `${Math.min(...v).toFixed(2)}…${Math.max(...v).toFixed(2)} → ${v.at(-1).toFixed(3)}`).join(', '));
       check(ok, `${path}: ${range}${ok ? '' : ' ' + await problems()}`);
+      if (path.includes('vektorsignale')) {
+        const v = await page.evaluate(() => ({ names: window.mp.scope().n.join(), vec: document.querySelectorAll('#diagram .line.vec').length,
+          widths: [...document.querySelectorAll('#diagram .line .width')].map(t => t.textContent).join() }));
+        // Breite 3: Regelfehler, Regler, Mux (zwei Leitungen: Scope und Rückführung) – der Sollwert bleibt skalar
+        check(v.names === 'y[1],y[2],y[3],w' && v.vec === 4 && v.widths === '3,3,3,3', `Vektorsignale: Kanäle ${v.names}, ${v.vec} breite Leitungen (${v.widths})`);
+      }
     } else if (path.endsWith('.blocks.cs')) {
       await open(path);
       check(await page.evaluate(() => window.mp.compile()), `${path} übersetzt`);

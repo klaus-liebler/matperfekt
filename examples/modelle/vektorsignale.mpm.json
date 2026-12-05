@@ -1,0 +1,226 @@
+{
+  "format": "matperfekt-model",
+  "version": 1,
+  "name": "Vektorsignale: ein Regler für drei Strecken",
+  "model": {
+    "stopTime": 15,
+    "step": 0.01,
+    "blocks": [
+      {
+        "id": "Sollwert",
+        "type": "Step",
+        "x": 20,
+        "y": 100,
+        "params": {
+          "Zeit": 1,
+          "Endwert": 1
+        }
+      },
+      {
+        "id": "Regelfehler",
+        "type": "Sum",
+        "x": 160,
+        "y": 100,
+        "params": {
+          "Vorzeichen2": -1
+        }
+      },
+      {
+        "id": "Regler",
+        "type": "PID",
+        "x": 280,
+        "y": 100,
+        "params": {
+          "Kp": 1.5,
+          "Ki": 0.8,
+          "Kd": 0.3
+        }
+      },
+      {
+        "id": "Aufteilen",
+        "type": "Demux",
+        "x": 420,
+        "y": 60,
+        "params": {
+          "Ausgaenge": 3
+        }
+      },
+      {
+        "id": "Strecke PT1",
+        "type": "PT1",
+        "x": 500,
+        "y": 20,
+        "params": {
+          "K": 1,
+          "T": 1
+        }
+      },
+      {
+        "id": "Strecke PT2",
+        "type": "PT2",
+        "x": 500,
+        "y": 100,
+        "params": {
+          "K": 1,
+          "D": 0.4,
+          "w0": 1.5
+        }
+      },
+      {
+        "id": "Strecke PTn",
+        "type": "PTn",
+        "x": 500,
+        "y": 180,
+        "params": {
+          "K": 1,
+          "Eingabe": 1,
+          "n": 3,
+          "T": 0.6
+        }
+      },
+      {
+        "id": "Zusammenfassen",
+        "type": "Mux",
+        "x": 640,
+        "y": 60,
+        "params": {
+          "Eingaenge": 3
+        }
+      },
+      {
+        "id": "Scope",
+        "type": "Scope",
+        "x": 780,
+        "y": 80,
+        "params": {
+          "Eingaenge": 2
+        }
+      }
+    ],
+    "lines": [
+      {
+        "from": {
+          "block": "Sollwert",
+          "port": 0
+        },
+        "to": {
+          "block": "Regelfehler",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Regelfehler",
+          "port": 0
+        },
+        "to": {
+          "block": "Regler",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Regler",
+          "port": 0
+        },
+        "to": {
+          "block": "Aufteilen",
+          "port": 0
+        },
+        "name": "u"
+      },
+      {
+        "from": {
+          "block": "Aufteilen",
+          "port": 0
+        },
+        "to": {
+          "block": "Strecke PT1",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Aufteilen",
+          "port": 1
+        },
+        "to": {
+          "block": "Strecke PT2",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Aufteilen",
+          "port": 2
+        },
+        "to": {
+          "block": "Strecke PTn",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Strecke PT1",
+          "port": 0
+        },
+        "to": {
+          "block": "Zusammenfassen",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Strecke PT2",
+          "port": 0
+        },
+        "to": {
+          "block": "Zusammenfassen",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Strecke PTn",
+          "port": 0
+        },
+        "to": {
+          "block": "Zusammenfassen",
+          "port": 2
+        }
+      },
+      {
+        "from": {
+          "block": "Zusammenfassen",
+          "port": 0
+        },
+        "to": {
+          "block": "Scope",
+          "port": 0
+        },
+        "name": "y"
+      },
+      {
+        "from": {
+          "block": "Zusammenfassen",
+          "port": 0
+        },
+        "to": {
+          "block": "Regelfehler",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Sollwert",
+          "port": 0
+        },
+        "to": {
+          "block": "Scope",
+          "port": 1
+        },
+        "name": "w"
+      }
+    ]
+  }
+}

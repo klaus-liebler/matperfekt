@@ -24,6 +24,7 @@ export interface Header {
   scopes: { id: string; channels: number }[];
   recorded: string[];
   probe?: { id: string; n: number }[];
+  vectors?: { id: string; in: number[]; out: number[] }[];
 }
 
 /** Hängt die Schritte aus data an res an (oder legt res an). */
@@ -42,6 +43,7 @@ export function unpack(h: Header, data: ArrayLike<number>, res: SimResult = { t:
     if (!y) res.recorded.set(id, y = []);
     take(y);
   }
+  if (h.vectors) res.vectors = new Map(h.vectors.map(v => [v.id, { in: v.in, out: v.out }]));
   if (h.probe) {
     res.probe = new Map();
     for (const p of h.probe) { res.probe.set(p.id, Array.from({ length: p.n }, (_, i) => data[k + i])); k += p.n; }

@@ -99,6 +99,14 @@ public abstract class SimBlock
     public virtual bool Feedthrough(Resolved r) => true;
     /// <summary>Eingang 0 aufzeichnen</summary>
     public virtual bool Record => false;
+    /// <summary>
+    /// Breiten der Ausgänge aus den Breiten der Eingänge (Vektorsignale), nur bei Blöcken, die selbst mit Vektoren umgehen
+    /// (Mux, Demux, Scope). null: elementweise. Dann rechnet der Kern den Block für jedes Element mit einer eigenen Instanz
+    /// (eigener Speicher, eigene Zustände); Eingänge der Breite 1 gelten für alle Elemente.
+    /// </summary>
+    public virtual int[]? Widths(Resolved r, int[] inputs) => null;
+    /// <summary>Nur skalare Signale (Anzeigen, To Workspace, Hardware)</summary>
+    public virtual bool ScalarOnly => false;
     /// <summary>Parameter in Felder übernehmen: vor Init und nach jedem Tune. Schneller als Ctx.P im WASM-Interpreter.</summary>
     public virtual void Bind(Resolved r) { }
     public virtual void Init(Ctx c) { }
@@ -134,6 +142,17 @@ public sealed class SimNode
     public bool HasDerivative;
     public SimNode?[] SrcNode = [];
     public int[] SrcPort = [];
+    /// <summary>Breite je Eingang und je Ausgang; Lage der Ports in U und Y</summary>
+    public int[] InW = [], OutW = [], UOff = [], YOff = [];
+    /// <summary>Index in Y der Quelle je Eingang</summary>
+    internal int[] SrcIdx = [];
+    /// <summary>Alle Eingänge skalar: U[i] gehört zu Eingang i</summary>
+    internal bool Flat = true;
+    /// <summary>Elementweise gerechnet: eine Instanz je Element (Lanes[0] ist Block)</summary>
+    public int LaneCount = 1;
+    internal SimBlock[] Lanes = [];
+    internal Ctx[] LaneCtx = [];
+    internal int Ni, No;
     internal readonly Ctx C = new();
 }
 
@@ -190,20 +209,46 @@ public sealed class Simulator
             var (upd, der) = block.Has();
             var node = new SimNode
             {
-                Id = b.Id, Type = b.Type, Block = block, R = r, U = new double[ni], Y = new double[no], XOff = nx, Nx = n, Ft = ft,
+                Id = b.Id, Type = b.Type, Block = block, R = r, U = [], Y = [], Nx = n, Ft = ft, Ni = ni, No = no,
                 HasUpdate = upd, HasDerivative = der, SrcNode = new SimNode?[ni], SrcPort = new int[ni],
             };
-            node.C.Id = b.Id; node.C.U = node.U; node.C.Y = node.Y; node.C.R = r; node.C.xOff = nx; node.C.nx = n; node.C.H = h;
-            nx += n;
-            block.Bind(r);
             map[b.Id] = node;
             nodes.Add(node);
         }
         foreach (var l in model.Lines)
         {
             if (map.TryGetValue(l.To.Block, out var to) && map.TryGetValue(l.From.Block, out var from)
-                && l.To.Port >= 0 && l.To.Port < to.SrcNode.Length && l.From.Port >= 0 && l.From.Port < from.Y.Length)
+                && l.To.Port >= 0 && l.To.Port < to.SrcNode.Length && l.From.Port >= 0 && l.From.Port < from.No)
             { to.SrcNode[l.To.Port] = from; to.SrcPort[l.To.Port] = l.From.Port; }
+        }
+        Widths();
+        foreach (var node in nodes)
+        {
+            node.UOff = Offsets(node.InW); node.YOff = Offsets(node.OutW);
+            node.U = new double[node.InW.Sum()]; node.Y = new double[node.OutW.Sum()];
+            node.Flat = node.InW.All(w => w == 1);
+            var lanes = node.LaneCount;
+            node.Lanes = new SimBlock[lanes];
+            node.LaneCtx = new Ctx[lanes];
+            node.Lanes[0] = node.Block;
+            for (var j = 1; j < lanes; j++) node.Lanes[j] = create(node.Type)!;
+            for (var j = 0; j < lanes; j++)
+            {
+                var c = lanes == 1 ? node.C : j == 0 ? node.C : new Ctx();
+                c.Id = node.Id; c.R = node.R; c.H = h; c.xOff = nx + j * node.Nx; c.nx = node.Nx;
+                c.U = lanes == 1 ? node.U : new double[node.Ni];
+                c.Y = lanes == 1 ? node.Y : new double[node.No];
+                node.LaneCtx[j] = c;
+                node.Lanes[j].Bind(node.R);
+            }
+            node.XOff = nx;
+            node.Nx *= lanes;
+            nx += node.Nx;
+        }
+        foreach (var node in nodes)
+        {
+            node.SrcIdx = new int[node.Ni];
+            for (var i = 0; i < node.Ni; i++) if (node.SrcNode[i] is { } src) node.SrcIdx[i] = src.YOff[node.SrcPort[i]];
         }
         order = Sort();
         Order = order;
@@ -217,6 +262,61 @@ public sealed class Simulator
         heldU = withUpdate.Select(n => new double[n.U.Length]).ToArray();
         heldY = withUpdate.Select(n => new double[n.Y.Length]).ToArray();
         steps = (int)JsRound(model.StopTime / h);
+    }
+
+    private static int[] Offsets(int[] widths)
+    {
+        var o = new int[widths.Length];
+        for (int i = 0, k = 0; i < widths.Length; k += widths[i], i++) o[i] = k;
+        return o;
+    }
+
+    /// <summary>
+    /// Signalbreiten: Jeder Ausgang beginnt mit 1, dann so lange von den Quellen her neu berechnen, bis sich nichts mehr
+    /// ändert (Rückführungen brauchen mehrere Runden). Fehler meldet erst die letzte, ruhige Runde.
+    /// </summary>
+    private void Widths()
+    {
+        foreach (var n in nodes) { n.OutW = Enumerable.Repeat(1, n.No).ToArray(); n.InW = Enumerable.Repeat(1, n.Ni).ToArray(); }
+        for (var round = 0; ; round++)
+        {
+            var changed = false;
+            foreach (var n in nodes)
+            {
+                for (var i = 0; i < n.Ni; i++) n.InW[i] = n.SrcNode[i] is { } s ? s.OutW[n.SrcPort[i]] : 1;
+                var o = OutWidths(n, false);
+                if (!o.AsSpan().SequenceEqual(n.OutW)) { n.OutW = o; changed = true; }
+            }
+            if (!changed) break;
+            if (round > nodes.Count + 2) throw new SimulationException("Signalbreite wächst in einer Rückführung immer weiter (Mux in einer Schleife?)");
+        }
+        foreach (var n in nodes) OutWidths(n, true);
+    }
+
+    /// <summary>Breiten der Ausgänge eines Blocks; strict: Fehler melden und LaneCount setzen</summary>
+    private static int[] OutWidths(SimNode n, bool strict)
+    {
+        int[]? own;
+        try { own = n.Block.Widths(n.R, n.InW); }
+        catch (Exception e) when (!strict) { _ = e; own = Enumerable.Repeat(1, n.No).ToArray(); }
+        catch (Exception e) when (e is not SimulationException) { throw new SimulationException($"{n.Id}: {e.Message}", n.Id); }
+        if (own != null) return own;
+        var w = 1;
+        for (var i = 0; i < n.Ni; i++)
+        {
+            var v = n.InW[i];
+            if (v == 1 || v == w) continue;
+            if (w != 1 && strict)
+                throw new SimulationException($"{n.Id}: Die Eingänge haben verschiedene Signalbreiten ({w} und {v}). Elementweise geht nur gleich breit oder skalar.", n.Id);
+            w = Math.Max(w, v);
+        }
+        if (strict)
+        {
+            if (w > 1 && n.Block.ScalarOnly)
+                throw new SimulationException($"{n.Id}: erwartet ein skalares Signal, bekommt eines der Breite {w}. Einen Demux davor einsetzen.", n.Id);
+            n.LaneCount = w;
+        }
+        return Enumerable.Repeat(w, n.No).ToArray();
     }
 
     private SimNode[] Sort()
@@ -241,9 +341,9 @@ public sealed class Simulator
         return output.ToArray();
     }
 
-    private static void Call(SimNode n, Action<Ctx> f)
+    private static void Call(SimNode n, Phase p)
     {
-        try { f(n.C); }
+        try { Run(n, p); }
         catch (SimulationException) { throw; }
         catch (Exception e) { throw new SimulationException($"{n.Id}: {e.Message}", n.Id); }
     }
@@ -252,12 +352,51 @@ public sealed class Simulator
     {
         var c = n.C;
         c.T = t; c.xs = xs; c.dxs = dxs; c.Major = major; c.Hw = Hardware;
+        if (n.LaneCount > 1) foreach (var l in n.LaneCtx) { l.T = t; l.xs = xs; l.dxs = dxs; l.Major = major; l.Hw = Hardware; }
+    }
+
+    /// <summary>Element j der Eingänge und Ausgänge in den Kontext der Instanz j (elementweise Blöcke)</summary>
+    private static void Load(SimNode n, int j)
+    {
+        var c = n.LaneCtx[j];
+        for (var i = 0; i < n.Ni; i++) c.U[i] = n.U[n.UOff[i] + (n.InW[i] == 1 ? 0 : j)];
+        for (var o = 0; o < n.No; o++) c.Y[o] = n.Y[n.YOff[o] + j];
+    }
+    private static void Store(SimNode n, int j)
+    {
+        var c = n.LaneCtx[j];
+        for (var o = 0; o < n.No; o++) n.Y[n.YOff[o] + j] = c.Y[o];
+    }
+    private enum Phase { Init, Output, Update, Derivative }
+    /// <summary>Ruft den Block auf, bei elementweisen Blöcken jede Instanz mit ihrem Element.</summary>
+    private static void Run(SimNode n, Phase p)
+    {
+        if (n.LaneCount == 1) { Invoke(n.Block, n.C, p); return; }
+        for (var j = 0; j < n.LaneCount; j++) { Load(n, j); Invoke(n.Lanes[j], n.LaneCtx[j], p); Store(n, j); }
+    }
+    private static void Invoke(SimBlock b, Ctx c, Phase p)
+    {
+        switch (p)
+        {
+            case Phase.Init: b.Init(c); break;
+            case Phase.Output: b.Output(c); break;
+            case Phase.Update: b.Update(c); break;
+            default: b.Derivative(c); break;
+        }
     }
 
     private static void Inputs(SimNode n)
     {
         var u = n.U;
-        for (var i = 0; i < u.Length; i++) { var s = n.SrcNode[i]; u[i] = s != null ? s.Y[n.SrcPort[i]] : 0; }
+        var src = n.SrcNode;
+        var idx = n.SrcIdx;
+        if (n.Flat) { for (var i = 0; i < u.Length; i++) { var s = src[i]; u[i] = s != null ? s.Y[idx[i]] : 0; } return; }
+        for (var i = 0; i < src.Length; i++)
+        {
+            var s = src[i];
+            if (s != null) Array.Copy(s.Y, idx[i], u, n.UOff[i], n.InW[i]);
+            else u[n.UOff[i]] = 0;
+        }
     }
 
     private void Outputs(double t, double[] xs, double[] dxs, bool major)
@@ -270,7 +409,7 @@ public sealed class Simulator
                 current = n;
                 Inputs(n);
                 Prepare(n, t, xs, dxs, major);
-                n.Block.Output(n.C);
+                if (n.LaneCount == 1) n.Block.Output(n.C); else Run(n, Phase.Output);
             }
         }
         catch (Exception e) when (e is not SimulationException) { throw new SimulationException($"{current!.Id}: {e.Message}", current.Id); }
@@ -290,7 +429,7 @@ public sealed class Simulator
             {
                 current = n;
                 Prepare(n, t, xs, dx, false);
-                n.Block.Derivative(n.C);
+                if (n.LaneCount == 1) n.Block.Derivative(n.C); else Run(n, Phase.Derivative);
             }
         }
         catch (Exception e) when (e is not SimulationException) { throw new SimulationException($"{current!.Id}: {e.Message}", current.Id); }
@@ -308,7 +447,7 @@ public sealed class Simulator
     {
         var byId = nodes.ToDictionary(n => n.Id);
         foreach (var b in m.Blocks)
-            if (byId.TryGetValue(b.Id, out var n)) { foreach (var (k, v) in b.P) n.R.Set(k, v); n.Block.Bind(n.R); }
+            if (byId.TryGetValue(b.Id, out var n)) { foreach (var (k, v) in b.P) n.R.Set(k, v); foreach (var l in n.Lanes) l.Bind(n.R); }
     }
 
     /// <summary>Gerechnete Schritte (Länge von Result.T)</summary>
@@ -324,12 +463,13 @@ public sealed class Simulator
             foreach (var n in nodes)
             {
                 Prepare(n, 0, x, none, true);
-                Call(n, n.Block.Init);
+                Call(n, Phase.Init);
             }
             foreach (var s in scopes)
             {
+                // Je Element der angeschlossenen Eingänge ein Kanal (bis zum letzten angeschlossenen)
                 var last = 0;
-                for (var i = 0; i < s.SrcNode.Length; i++) if (s.SrcNode[i] != null) last = i + 1;
+                for (var i = 0; i < s.SrcNode.Length; i++) if (s.SrcNode[i] != null) last = s.UOff[i] + s.InW[i];
                 Result.Scopes.Add((s.Id, Enumerable.Range(0, Math.Max(1, last)).Select(_ => new List<double>(steps + 1)).ToArray()));
             }
             foreach (var n in recorders) Result.Recorded.Add((n.Id, new List<double>(steps + 1)));
@@ -348,7 +488,7 @@ public sealed class Simulator
             var n = withUpdate[i];
             heldU[i].CopyTo(n.U, 0); heldY[i].CopyTo(n.Y, 0);
             Prepare(n, t, x, none, true);
-            Call(n, n.Block.Update);
+            Call(n, Phase.Update);
         }
         k++;
         Record(k);

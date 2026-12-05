@@ -22,6 +22,7 @@ public static class Library
         ["Scope"] = () => new Scope(), ["Display"] = () => new Recorder(), ["Bargraph"] = () => new Recorder(), ["Lamp"] = () => new Recorder(),
         ["Spectrum"] = () => new Recorder(), ["ToWorkspace"] = () => new Recorder(), ["FromWorkspace"] = () => new FromWorkspace(),
         ["VariableValue"] = () => new VariableValue(),
+        ["Mux"] = () => new Mux(), ["Demux"] = () => new Demux(),
         ["Submodel"] = () => new Submodel(), ["SubIn"] = () => new PassThrough(), ["SubOut"] = () => new PassThrough(),
         ["DigitalIn"] = () => new DigitalIn(), ["DigitalOut"] = () => new Recorder(), ["AnalogIn"] = () => new AnalogIn(), ["PwmOut"] = () => new Recorder(),
     };
@@ -690,6 +691,8 @@ internal sealed class Scope : SimBlock
 {
     public override int Inputs(Resolved r) => (int)Math.Max(1, Math.Min(8, Simulator.JsRound(r["Eingaenge"])));
     public override int Outputs(Resolved r) => 0;
+    /// <summary>Vektoren: je Element ein Kanal</summary>
+    public override int[] Widths(Resolved r, int[] inputs) => [];
     public override void Output(Ctx c) { }
 }
 /// <summary>Anzeigen, To Workspace, FFT und Hardware-Ausgänge: zeichnen Eingang 0 auf</summary>
@@ -697,8 +700,31 @@ internal sealed class Recorder : SimBlock
 {
     public override int Outputs(Resolved r) => 0;
     public override bool Record => true;
+    public override bool ScalarOnly => true;
     public override void Output(Ctx c) { }
 }
+// ---- Signalführung ---------------------------------------------------------------------------------
+/// <summary>Fasst die Eingänge (Skalare oder Vektoren) zu einem Vektor zusammen</summary>
+internal sealed class Mux : SimBlock
+{
+    public override int Inputs(Resolved r) => (int)Math.Max(2, Math.Min(16, Simulator.JsRound(r["Eingaenge"])));
+    public override int[] Widths(Resolved r, int[] inputs) => [inputs.Sum()];
+    public override void Output(Ctx c) => c.U.CopyTo(c.Y, 0);
+}
+/// <summary>Teilt einen Vektor gleichmäßig auf die Ausgänge auf (Breite 6 auf 3 Ausgänge: je 2)</summary>
+internal sealed class Demux : SimBlock
+{
+    public override int Outputs(Resolved r) => (int)Math.Max(2, Math.Min(16, Simulator.JsRound(r["Ausgaenge"])));
+    public override int[] Widths(Resolved r, int[] inputs)
+    {
+        var n = Outputs(r);
+        if (inputs[0] == 1) return Enumerable.Repeat(1, n).ToArray(); // offen oder skalar: kein Fehler, der erste Ausgang bekommt das Signal
+        if (inputs[0] % n != 0) throw new ArgumentException($"Ein Signal der Breite {inputs[0]} lässt sich nicht gleichmäßig auf {n} Ausgänge aufteilen");
+        return Enumerable.Repeat(inputs[0] / n, n).ToArray();
+    }
+    public override void Output(Ctx c) => c.U.CopyTo(c.Y, 0);
+}
+
 internal sealed class Submodel : SimBlock
 {
     public override int Inputs(Resolved r) => 0;

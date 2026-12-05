@@ -38,6 +38,21 @@ public static class SimPacking
             w.WriteStartArray("recorded");
             foreach (var (id, _) in r.Recorded) w.WriteStringValue(id);
             w.WriteEndArray();
+            // Vektorsignale: Breiten der Ein- und Ausgänge der Blöcke, bei denen nicht alles skalar ist
+            var vectors = sim.Nodes.Where(n => n.InW.Any(w => w != 1) || n.OutW.Any(w => w != 1)).ToArray();
+            if (vectors.Length > 0)
+            {
+                w.WriteStartArray("vectors");
+                foreach (var v in vectors)
+                {
+                    w.WriteStartObject();
+                    w.WriteString("id", v.Id);
+                    w.WriteStartArray("in"); foreach (var x in v.InW) w.WriteNumberValue(x); w.WriteEndArray();
+                    w.WriteStartArray("out"); foreach (var x in v.OutW) w.WriteNumberValue(x); w.WriteEndArray();
+                    w.WriteEndObject();
+                }
+                w.WriteEndArray();
+            }
             if (probe != null)
             {
                 w.WriteStartArray("probe");

@@ -101,6 +101,7 @@ ungespeichert, Strg+S speichert. Nach dem Neuladen sind die Tabs wieder da, soba
 - **Offene Eingänge** (außer am Scope) sind orange markiert und rechnen mit 0; die Simulation meldet sie als Warnung.
 - **Blöcke umbenennen:** Doppelklick auf die Beschriftung unter dem Block, oder Feld „Name“ in den Eigenschaften.
 - **Menü Simulation:** Stoppzeit, Schrittweite, Solver und schrittweises Simulieren.
+- **Vektorsignale:** Mux fasst Signale zu einem Vektor zusammen, Demux teilt ihn wieder auf. Alle anderen Blöcke rechnen elementweise (ein Skalar am zweiten Eingang gilt für alle Elemente), ein Scope zeigt jedes Element als eigenen Kanal. Breite Leitungen sind dicker gezeichnet und tragen ihre Breite. Anzeigen, To Workspace und Hardware-Blöcke nehmen nur Skalare; auf dem Gerät laufen Vektoren noch nicht. Beispiel: `examples/modelle/vektorsignale`.
 - **Scopes:** Ein Doppelklick öffnet das Anzeigefenster mit Achsen und Messlinien. „Abdocken“ macht daraus ein eigenes Browserfenster. Offene Fenster merkt sich das Modell.
 - **Blockparameter** sind Zahlen, Vektoren oder Ausdrücke mit Variablen aus dem Workspace: `2*c1`, `[1 2*w0 w0^2]`. Fehlt eine Variable, ist der Block rot umrandet.
 - **To Workspace** legt ein Signal als Variable ab (`h.T`, `h.Y`), **From Workspace** speist eine Zeitreihe oder eine Matrix `[t y]` ein.

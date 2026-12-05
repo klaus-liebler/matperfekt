@@ -40,7 +40,8 @@ function harness(type: string, params: Params, solver: Solver): Model {
     lines.push({ from: { block: `Q${i}`, port: 0 }, to: { block: 'B', port: i } });
   }
   for (let o = 0; o < no; o++) {
-    blocks.push({ id: `W${o}`, type: 'ToWorkspace', x: 0, y: 0, params: { Variable: `y${o}` } });
+    // Ein Vektor (Mux) geht auf ein Scope, To Workspace nimmt nur Skalare
+    blocks.push(type === 'Mux' ? { id: `W${o}`, type: 'Scope', x: 0, y: 0, params: { Eingaenge: 1 } } : { id: `W${o}`, type: 'ToWorkspace', x: 0, y: 0, params: { Variable: `y${o}` } });
     lines.push({ from: { block: 'B', port: o }, to: { block: `W${o}`, port: 0 } });
   }
   return { stopTime: 2, step: 0.02, solver, blocks, lines };
