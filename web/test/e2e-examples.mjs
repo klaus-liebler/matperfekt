@@ -1,0 +1,70 @@
+// Öffnet jede Datei aus examples/ in der gebauten Anwendung: Modelle simulieren, Skripte laufen, C#-Blöcke übersetzen.
+// Voraussetzung: npm run build:dotnet && npm run build
+import { readFileSync, readdirSync } from 'node:fs';
+import { chromium } from 'playwright';
+import { preview } from 'vite';
+
+const dir = new URL('../../examples/', import.meta.url);
+const files = readdirSync(dir, { recursive: true }).map(f => f.replaceAll('\\', '/')).filter(f => /\.(cs|json)$/.test(f)).sort()
+  .map(f => [f, readFileSync(new URL(f, dir), 'utf8')]);
+const server = await preview({ preview: { port: 4175, strictPort: true } });
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1380, height: 820 } });
+let failed = false;
+const check = (ok, msg) => { console.log(`${ok ? '✓' : '✗'} ${msg}`); if (!ok) failed = true; };
+page.on('pageerror', e => check(false, `Fehler auf der Seite: ${e.message}`));
+
+try {
+  await page.addInitScript(() => {
+    window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('examples', { create: true });
+  });
+  await page.goto('http://localhost:4175/');
+  // Ersatzordner im Browser-Speicher mit dem Inhalt von examples/
+  await page.evaluate(async list => {
+    const root = await window.showDirectoryPicker();
+    for (const [path, text] of list) {
+      const parts = path.split('/'), name = parts.pop();
+      let d = root;
+      for (const p of parts) d = await d.getDirectoryHandle(p, { create: true });
+      const w = await (await d.getFileHandle(name, { create: true })).createWritable();
+      await w.write(text);
+      await w.close();
+    }
+  }, files);
+  await page.click('start-page .sp-main');
+  await page.waitForSelector('.pe-file');
+  check((await page.$$('.pe-file')).length === files.length, `Explorer zeigt alle ${files.length} Dateien`);
+
+  const open = async path => {
+    await page.dblclick(`.pe-file[data-file="${path}"] .pe-name`);
+    await page.waitForFunction(f => document.querySelector('.dt.active > span')?.textContent === f, path.split('/').pop());
+  };
+  for (const [path, text] of files) {
+    const problems = () => page.evaluate(() => window.mp.log().filter(e => e.level === 'error').map(e => e.text).join(' / '));
+    if (path.endsWith('.mpm.json')) {
+      if (path.includes('tank')) await page.evaluate(() => window.mp.command('u0 = 1.0; c1 = 0.5; c2 = 0.25;'));
+      await open(path);
+      const m = JSON.parse(text).model, n = Math.round(m.stopTime / m.step) + 1;
+      const ok = await page.waitForFunction(([n, inputs]) => { const s = window.mp.scope(); return s.t.length === n && s.s.length === inputs && s.s.flat().every(Number.isFinite); },
+        [n, m.lines.filter(l => l.to.block === 'Scope').length], { timeout: 60000 }).then(() => true, () => false);
+      const range = await page.evaluate(() => window.mp.scope().s.map(v => `${Math.min(...v).toFixed(2)}…${Math.max(...v).toFixed(2)} → ${v.at(-1).toFixed(3)}`).join(', '));
+      check(ok, `${path}: ${range}${ok ? '' : ' ' + await problems()}`);
+    } else if (path.endsWith('.blocks.cs')) {
+      await open(path);
+      check(await page.evaluate(() => window.mp.compile()), `${path} übersetzt`);
+    } else {
+      if (text.includes('CurrentModel()')) await open('modelle/pid-regelkreis.mpm.json');
+      await open(path);
+      const ok = await page.evaluate(() => window.mp.runScript());
+      const figs = await page.$$eval('script-app .sa-fig', e => e.length);
+      check(ok && (figs > 0 || !text.includes('Plot(')), `${path} läuft, ${figs} Diagrammfenster${ok ? '' : ': ' + await problems()}`);
+    }
+    if (process.env.SHOTS) await page.waitForTimeout(300).then(() => page.screenshot({ path: `${process.env.SHOTS}/${path.replaceAll('/', '_')}.png` }));
+  }
+} catch (e) {
+  check(false, 'Ausnahme: ' + e.message);
+} finally {
+  await browser.close();
+  server.httpServer.close();
+}
+process.exit(failed ? 1 : 0);

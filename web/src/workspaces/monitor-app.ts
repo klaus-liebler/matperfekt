@@ -1,4 +1,4 @@
-// Arbeitsbereich "Monitor & Tune": Live-Signale eines Geräts über WebUSB, Parameter im Betrieb verstellen.
+// Monitor & Tune (Tab "Gerät"): Live-Signale eines Geräts über WebUSB, Parameter im Betrieb verstellen.
 import { LitElement, html } from 'lit';
 import { customElement, query, state } from 'lit/decorators.js';
 import type { WorkspaceApp } from '@klaus-liebler/ui-shell/shell/workspace-app.ts';
@@ -10,11 +10,15 @@ import { log } from '../log';
 
 const listeners = new Set<() => void>();
 let connState: ConnectionState = 'closed';
-/** Für die Verbindungsanzeige in der Titelleiste. */
+let device: Monitor | undefined;
+/** Das verbundene Gerät für Modelle in Echtzeit. */
+export const connectedDevice = () => (device?.connected ? device : undefined);
+/** Für die Verbindungsanzeige in der Statusleiste. */
 export const deviceConnection = {
   state: () => connState,
   onChange: (cb: () => void) => { listeners.add(cb); },
-  title: 'WebUSB-Verbindung zum Gerät (Monitor & Tune)',
+  get name() { return connectedDevice()?.deviceName; },
+  get title() { return this.name ? `Über WebUSB verbunden mit ${this.name}. Klick öffnet das Gerät.` : 'Kein Gerät verbunden. Klick verbindet ein Gerät über WebUSB.'; },
 };
 
 @customElement('monitor-app')
@@ -30,6 +34,7 @@ export class MonitorApp extends LitElement implements WorkspaceApp {
 
   protected firstUpdated() {
     this.monitor = new Monitor(this.canvas, this.panel, (s, level = 'info') => log('Hardware', s, level), () => this.visible);
+    device = this.monitor;
     this.monitor.onChange = () => {
       connState = this.monitor!.connected ? 'open' : 'closed';
       listeners.forEach(l => l());
@@ -41,6 +46,9 @@ export class MonitorApp extends LitElement implements WorkspaceApp {
   onShow() { this.visible = true; this.timer = window.setInterval(() => this.tick++, 1000); }
   onHide() { this.visible = false; clearInterval(this.timer); }
 
+  connect() { if (this.monitor && !this.monitor.connected) void this.monitor.connect(); }
+  disconnect() { if (this.monitor?.connected) void this.monitor.disconnect(); }
+
   protected willUpdate() {
     const m = this.monitor;
     const on = !!m?.connected;
@@ -50,10 +58,10 @@ export class MonitorApp extends LitElement implements WorkspaceApp {
       extra: on ? html`<span class="sb-chip">${m!.rateHz.toFixed(0)} Hz</span>${m!.lost ? html`<span class="sb-warn">${m!.lost} Rahmen verloren</span>` : ''}` : null,
     });
     setAppRibbon(this, [
-      { id: 'hw', label: 'Gerät', groups: [
+      { id: 'doc', label: 'Gerät', groups: [
         { label: 'Verbindung', commands: [
-          { id: 'connect', label: 'Verbinden', icon: 'device', disabled: on, title: 'ESP32-S3 über WebUSB verbinden (Chrome/Edge)', run: () => void m?.connect() },
-          { id: 'disconnect', label: 'Trennen', icon: 'stop', disabled: !on, run: () => void m?.disconnect() },
+          { id: 'connect', label: 'Verbinden', icon: 'device', disabled: on, title: 'ESP32-S3 über WebUSB verbinden (Chrome/Edge)', run: () => this.connect() },
+          { id: 'disconnect', label: 'Trennen', icon: 'stop', disabled: !on, run: () => this.disconnect() },
         ] },
       ] },
     ]);

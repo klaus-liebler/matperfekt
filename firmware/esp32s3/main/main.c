@@ -1,21 +1,26 @@
-// MatPerfekt – Monitor & Tune Demo für ESP32-S3 (z. B. ESP32-S3 SuperMini).
-// Ein PI-Regler regelt eine simulierte PT1-Strecke mit 1 kHz. Signale und Parameter
-// sind über WebUSB im Browser sichtbar bzw. live einstellbar (Protokoll: docs/protocol.md).
+// MatPerfekt – Firmware für ESP32-S3 (z. B. ESP32-S3 SuperMini).
+// Rechnet Modelle, die der Browser schickt (common/mp_model.c). Signale und Parameter sind über WebUSB
+// sichtbar bzw. live einstellbar (Protokoll: docs/protocol.md). Solange keines geladen ist, regelt zur
+// Demonstration ein PI-Regler eine simulierte PT1-Strecke mit 1 kHz.
+// Daneben stehen die Pins als Ein- und Ausgänge für Modelle bereit, die im Browser laufen (io.c).
 #include <stdio.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "esp_log.h"
 #include "esp_mac.h"
+#include "esp_timer.h"
 #include "tinyusb.h"
 #include "tinyusb_default_config.h"
 #include "tusb.h"
 #include "usb_descriptors.h"
 #include "mt_protocol.h"
 
+extern const mt_io_driver_t io_driver;   // io.c
+
 static const char *TAG = "matperfekt";
 #define BASE_RATE_HZ 1000
 
-// ---- Modell --------------------------------------------------------------------
+// ---- Demo-Modell ---------------------------------------------------------------
 static volatile float w, y, u, e;                                    // Signale
 static volatile float amp = 1.0f, period = 4.0f, kp = 2.0f, ki = 1.0f, t_plant = 0.5f;  // Parameter
 static float integ;
@@ -50,12 +55,16 @@ static bool usb_write(const uint8_t *frame, size_t len, void *ctx) {
     return true;
 }
 
+static uint32_t micros(void) { return (uint32_t)esp_timer_get_time(); }
+
 static const mt_config_t mt_cfg = {
     .device_name = "ESP32-S3 PI-Regelkreis (Demo)",
     .base_rate_hz = BASE_RATE_HZ,
     .signals = signals, .n_signals = sizeof signals / sizeof signals[0],
     .params = params, .n_params = sizeof params / sizeof params[0],
     .write = usb_write,
+    .io = &io_driver,
+    .micros = micros,
 };
 
 static void control_task(void *arg) {
@@ -70,9 +79,11 @@ static void control_task(void *arg) {
             uint32_t n = tud_vendor_read(buf, sizeof buf);
             mt_rx(buf, n);
         }
-        model_step(tick);
-        mt_sample(tick);
-        tick++;
+        if (!mt_model_tick()) {
+            model_step(tick);
+            mt_sample(tick);
+            tick++;
+        }
         vTaskDelayUntil(&last, 1);                // 1 Tick = 1 ms (CONFIG_FREERTOS_HZ=1000)
     }
 }
@@ -92,5 +103,5 @@ void app_main(void) {
     ESP_ERROR_CHECK(tinyusb_driver_install(&cfg));
     ESP_LOGI(TAG, "WebUSB bereit (VID %04X, PID %04X)", MP_USB_VID, MP_USB_PID);
 
-    xTaskCreatePinnedToCore(control_task, "control", 4096, NULL, configMAX_PRIORITIES - 2, NULL, 1);
+    xTaskCreatePinnedToCore(control_task, "control", 8192, NULL, configMAX_PRIORITIES - 2, NULL, 1);
 }

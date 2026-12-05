@@ -1,5 +1,6 @@
 // Modelldateien (.mpm.json), automatisches Speichern im Browser und Rückgängig/Wiederholen.
-import type { Model } from './engine/model';
+import { DASHES, SOLVERS, type Diagram, type Model, type Shape } from './engine/model';
+import { allBlocks } from './engine/submodel';
 
 export const FORMAT = 'matperfekt-model';
 export const FORMAT_VERSION = 1;
@@ -31,30 +32,47 @@ export function parse(text: string): ModelDocument {
   if (d?.format !== FORMAT) throw new ModelFileError('Keine MatPerfekt-Modelldatei (Feld "format" fehlt oder ist falsch).');
   if (!isNum(d.version) || d.version > FORMAT_VERSION) throw new ModelFileError(`Dateiversion ${d.version} wird nicht unterstützt (bis ${FORMAT_VERSION}).`);
   const m = d.model;
-  if (!m || !Array.isArray(m.blocks) || !Array.isArray(m.lines)) throw new ModelFileError('Modell ohne Blöcke oder Linien.');
+  checkDiagram(m);
   if (!isNum(m.stopTime) || m.stopTime <= 0 || !isNum(m.step) || m.step <= 0) throw new ModelFileError('Stoppzeit und Schrittweite müssen positive Zahlen sein.');
-  const ids = new Set<string>();
-  for (const b of m.blocks) {
-    if (!isStr(b?.id) || !isStr(b.type) || !isNum(b.x) || !isNum(b.y) || typeof b.params !== 'object' || b.params === null)
-      throw new ModelFileError(`Ungültiger Block: ${JSON.stringify(b)}`);
-    if (ids.has(b.id)) throw new ModelFileError(`Block-ID ${b.id} kommt doppelt vor.`);
-    for (const [k, v] of Object.entries(b.params))
-      if (!isNum(v) && !(Array.isArray(v) && v.length > 0 && v.every(isNum))) throw new ModelFileError(`Parameter ${b.id}.${k} ist keine Zahl und kein Zahlenvektor.`);
-    ids.add(b.id);
-  }
-  for (const l of m.lines) {
-    const ok = l && ids.has(l.from?.block) && ids.has(l.to?.block) && Number.isInteger(l.from.port) && Number.isInteger(l.to.port);
-    if (!ok) throw new ModelFileError(`Ungültige Linie: ${JSON.stringify(l)}`);
-  }
+  if (m.solver !== undefined && !(m.solver in SOLVERS)) throw new ModelFileError(`Solver ${m.solver} gibt es nicht (${Object.keys(SOLVERS).join(', ')}).`);
   return {
     format: FORMAT, version: d.version,
     name: isStr(d.name) ? d.name : 'Modell',
-    model: { stopTime: m.stopTime, step: m.step, blocks: m.blocks, lines: m.lines },
+    model: { stopTime: m.stopTime, step: m.step, ...(m.solver && { solver: m.solver }), blocks: m.blocks, lines: m.lines, ...(m.shapes && { shapes: m.shapes }) },
     csharp: isStr(d.csharp) ? d.csharp : '',
   };
 }
 
-export const usesCSharp = (m: Model) => m.blocks.some(b => b.type.startsWith('cs:'));
+const COLOR = /^#[0-9a-f]{6}$/i;
+function isShape(s: Shape): boolean {
+  if (!s || ![s.x, s.y, s.w, s.h].every(isNum) || !COLOR.test(s.color)) return false;
+  if (s.type === 'text') return isStr(s.text) && isNum(s.size);
+  return (s.type === 'line' || s.type === 'rect') && isNum(s.width) && Object.hasOwn(DASHES, s.dash ?? '') && (s.fill === undefined || COLOR.test(s.fill));
+}
+
+function checkDiagram(m: Diagram, depth = 0) {
+  if (!m || !Array.isArray(m.blocks) || !Array.isArray(m.lines)) throw new ModelFileError('Modell ohne Blöcke oder Linien.');
+  if (depth > 50) throw new ModelFileError('Submodelle sind zu tief verschachtelt.');
+  if (m.shapes !== undefined && !(Array.isArray(m.shapes) && m.shapes.every(isShape))) throw new ModelFileError('Ungültige Grafik im Modell.');
+  const ids = new Set<string>();
+  for (const b of m.blocks) {
+    if (!isStr(b?.id) || !isStr(b.type) || !isNum(b.x) || !isNum(b.y) || typeof b.params !== 'object' || b.params === null)
+      throw new ModelFileError(`Ungültiger Block: ${JSON.stringify(b)}`);
+    if (b.window !== undefined && !(['x', 'y', 'w', 'h'] as const).every(k => isNum(b.window?.[k]))) throw new ModelFileError(`Ungültiges Scope-Fenster: ${b.id}`);
+    if (ids.has(b.id)) throw new ModelFileError(`Block-ID ${b.id} kommt doppelt vor.`);
+    for (const [k, v] of Object.entries(b.params))
+      if (!isNum(v) && !(isStr(v) && v.trim()) && !(Array.isArray(v) && v.length > 0 && v.every(isNum))) throw new ModelFileError(`Parameter ${b.id}.${k} ist keine Zahl, kein Zahlenvektor und kein Ausdruck.`);
+    if (b.sub !== undefined) checkDiagram(b.sub, depth + 1);
+    ids.add(b.id);
+  }
+  for (const l of m.lines) {
+    const ok = l && ids.has(l.from?.block) && ids.has(l.to?.block) && Number.isInteger(l.from.port) && Number.isInteger(l.to.port);
+    if (!ok || (l.name !== undefined && !isStr(l.name)) || (l.route !== undefined && !(Array.isArray(l.route) && l.route.length % 2 && l.route.every(isNum))))
+      throw new ModelFileError(`Ungültige Linie: ${JSON.stringify(l)}`);
+  }
+}
+
+export const usesCSharp = (m: Model) => allBlocks(m).some(b => b.block.type.startsWith('cs:'));
 
 /** Rückgängig/Wiederholen über Schnappschüsse (Modelle sind klein, JSON ist einfach und robust). */
 export class History {
@@ -70,6 +88,8 @@ export class History {
     this.current = state;
     this.redoStack = [];
   }
+  /** Den Zustand ändern, ohne dass daraus ein Schritt zum Rückgängigmachen wird. */
+  amend(state: string) { this.current = state; }
   undo(): string | undefined {
     const s = this.undoStack.pop();
     if (s === undefined) return;
@@ -83,22 +103,9 @@ export class History {
     return (this.current = s);
   }
   reset(state: string) { this.current = state; this.undoStack = []; this.redoStack = []; }
+  get state() { return this.current; }
   get canUndo() { return this.undoStack.length > 0; }
   get canRedo() { return this.redoStack.length > 0; }
-}
-
-// ---- Browser-Speicher -----------------------------------------------------------------------------
-const KEY = 'matperfekt.autosave';
-
-export function saveLocal(doc: Omit<ModelDocument, 'format' | 'version'>) {
-  try { localStorage.setItem(KEY, serialize(doc)); } catch { /* privat/voll: ohne automatisches Speichern weiter */ }
-}
-
-export function loadLocal(): ModelDocument | undefined {
-  try {
-    const t = localStorage.getItem(KEY);
-    return t ? parse(t) : undefined;
-  } catch { return undefined; }
 }
 
 // ---- Dateien ----------------------------------------------------------------------------------------
@@ -125,11 +132,11 @@ export async function saveFile(name: string, text: string): Promise<string | und
   return a.download;
 }
 
-export function openFile(): Promise<{ name: string; text: string } | undefined> {
+export function openFile(accept = `${FILE_EXT},.json,application/json`): Promise<{ name: string; text: string } | undefined> {
   return new Promise(resolve => {
     const inp = document.createElement('input');
     inp.type = 'file';
-    inp.accept = `${FILE_EXT},.json,application/json`;
+    inp.accept = accept;
     inp.onchange = async () => {
       const f = inp.files?.[0];
       resolve(f ? { name: f.name, text: await f.text() } : undefined);

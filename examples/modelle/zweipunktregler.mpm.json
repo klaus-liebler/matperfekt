@@ -1,0 +1,123 @@
+{
+  "format": "matperfekt-model",
+  "version": 1,
+  "name": "Zweipunktregler",
+  "model": {
+    "stopTime": 60,
+    "step": 0.02,
+    "blocks": [
+      {
+        "id": "Solltemperatur",
+        "type": "Constant",
+        "x": 20,
+        "y": 50,
+        "params": {
+          "Wert": 20
+        }
+      },
+      {
+        "id": "Differenz",
+        "type": "Sum",
+        "x": 160,
+        "y": 60,
+        "params": {
+          "Vorzeichen2": -1
+        }
+      },
+      {
+        "id": "Heizung",
+        "type": "Relay",
+        "x": 300,
+        "y": 60,
+        "params": {
+          "Ein_ab": 1,
+          "Aus_ab": -1,
+          "Wert_Ein": 30,
+          "Wert_Aus": 0
+        }
+      },
+      {
+        "id": "Raum",
+        "type": "PT1",
+        "x": 440,
+        "y": 60,
+        "params": {
+          "K": 1,
+          "T": 10
+        }
+      },
+      {
+        "id": "Scope",
+        "type": "Scope",
+        "x": 580,
+        "y": 160,
+        "params": {
+          "Eingaenge": 2
+        }
+      }
+    ],
+    "lines": [
+      {
+        "from": {
+          "block": "Solltemperatur",
+          "port": 0
+        },
+        "to": {
+          "block": "Differenz",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Differenz",
+          "port": 0
+        },
+        "to": {
+          "block": "Heizung",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Heizung",
+          "port": 0
+        },
+        "to": {
+          "block": "Raum",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Raum",
+          "port": 0
+        },
+        "to": {
+          "block": "Differenz",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Solltemperatur",
+          "port": 0
+        },
+        "to": {
+          "block": "Scope",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Raum",
+          "port": 0
+        },
+        "to": {
+          "block": "Scope",
+          "port": 1
+        }
+      }
+    ]
+  },
+  "csharp": ""
+}

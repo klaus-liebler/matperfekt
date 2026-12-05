@@ -1,6 +1,7 @@
 // Lädt die .NET-WebAssembly-Laufzeit mit Roslyn (dotnet/MatPerfekt.Wasm) und macht kompilierte C#-Blöcke
 // als normale BlockTypes für Diagramm und Simulator verfügbar.
 import type { BlockType } from '../engine/block';
+import type { Evaluated, Values } from '../engine/expressions';
 
 export interface Diagnostic { severity: 'error' | 'warning'; id: string; message: string; line: number; column: number; endLine: number; endColumn: number }
 export interface ParamInfo { name: string; default: number; tunable: boolean }
@@ -15,6 +16,13 @@ interface Interop {
   Output(handle: number, t: number, u: number[], x: number[]): number[];
   Derivative(handle: number, t: number, u: number[], x: number[]): number[];
   RunScript(source: string): string;
+  RunCommand(source: string): string;
+  RunProfile(source: string): string;
+  CheckScript(source: string): string;
+  Assist(kind: string, source: string, position: number, blocks: boolean): string;
+  Evaluate(expressions: string): string;
+  SetSeries(name: string, t: number[], y: number[]): void;
+  ReportVariables(): void;
 }
 
 export interface ScriptResult { success: boolean; diagnostics: Diagnostic[]; error: string | null; errorLine: number; compileMs: number; runMs: number; detail?: string | null }
@@ -85,12 +93,42 @@ function adapter(dn: Interop, info: BlockInfo): BlockType {
   };
 }
 
-/** Übersetzt ein C#-Skript und führt es aus; host bedient die Aufrufe des Skripts in die Web-App. */
-export async function runCSharpScript(source: string, host: ScriptHost, onProgress?: (msg: string) => void): Promise<ScriptResult> {
+/** Übersetzt ein C#-Skript (oder einen Befehl) und führt es aus; host bedient die Aufrufe des Skripts in die Web-App. */
+export async function runCSharpScript(source: string, host: ScriptHost, onProgress?: (msg: string) => void, run: 'RunScript' | 'RunCommand' | 'RunProfile' = 'RunScript'): Promise<ScriptResult> {
   const dn = await loadDotnet(onProgress);
   onProgress?.('Skript läuft …');
   await new Promise(r => setTimeout(r, 0));
   scriptHost = host;
-  try { return JSON.parse(dn.RunScript(source)) as ScriptResult; }
+  try { return JSON.parse(dn[run](source)) as ScriptResult; }
   finally { scriptHost = () => { throw new Error('Kein Skript aktiv'); }; }
 }
+
+/** Berechnet Blockparameter mit den Variablen des Workspace. Geht auch, während ein Skript auf simulate wartet. */
+function evaluate(dn: Interop, expressions: string[]): Values {
+  const list = expressions.length ? JSON.parse(dn.Evaluate(JSON.stringify(expressions))) as (Evaluated & { value: (number | string)[] | null })[] : [];
+  // "Infinity" kommt als Text
+  return new Map(list.map((v, i) => [expressions[i], { ...v, value: v.value?.map(Number) }]));
+}
+export const evaluateCSharp = async (expressions: string[]) => evaluate(await loadDotnet(), expressions);
+/** Für simulate aus einem Skript heraus: die Laufzeit ist dann schon geladen. */
+export const syncEvaluator = async () => { const dn = await loadDotnet(); return (e: string[]) => evaluate(dn, e); };
+
+/** Signale aus der Simulation als Variablen speichern; host bekommt danach die Liste der Variablen. */
+export async function storeSeries(t: number[], series: Record<string, number[]>, host: ScriptHost) {
+  const dn = await loadDotnet();
+  for (const [name, y] of Object.entries(series)) dn.SetSeries(name, t, y);
+  scriptHost = host;
+  try { dn.ReportVariables(); } finally { scriptHost = () => { throw new Error('Kein Skript aktiv'); }; }
+}
+
+/** Antwort der Codehilfe (ScriptAssist.cs); je nach Art sind andere Felder gefüllt. */
+export interface Assist {
+  items: { label: string; kind: string; order: number; insert: string | null }[] | null;
+  signatures: { label: string; doc: string | null; parameters: [number, number][]; parameterDocs: (string | null)[] }[] | null;
+  active: number; parameter: number; text: string | null; doc: string | null; start: number; length: number;
+}
+export type AssistKind = 'complete' | 'signature' | 'hover' | 'describe';
+export const assistCSharp = async (kind: AssistKind, source: string, position: number, blocks: boolean) => JSON.parse((await loadDotnet()).Assist(kind, source, position, blocks)) as Assist | null;
+
+/** Code-Analyse: prüft ein Skript, ohne es auszuführen. */
+export const checkCSharpScript = async (source: string) => JSON.parse((await loadDotnet()).CheckScript(source)) as ScriptResult;

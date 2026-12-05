@@ -9,19 +9,47 @@
 extern "C" {
 #endif
 
-#define MT_PROTOCOL_VERSION 1
+#define MT_PROTOCOL_VERSION 3
 #define MT_SYNC 0xA5
 #define MT_MAX_PAYLOAD 1024
 #define MT_MAX_SIGNALS 32
+#define MT_MAX_IO 32
 
 enum {
     MT_HELLO = 0x01, MT_LIST = 0x02, MT_START = 0x03, MT_STOP = 0x04, MT_SET_PARAM = 0x05,
-    MT_INFO = 0x81, MT_SIGNALS = 0x82, MT_PARAMS = 0x83, MT_DATA = 0x85, MT_PARAM_VALUE = 0x86, MT_ERROR = 0xEE,
+    MT_IO_LIST = 0x06, MT_IO_CONFIG = 0x07, MT_IO_WRITE = 0x08, MT_CAPTURE = 0x09,
+    MT_MODEL_LOAD = 0x0A, MT_MODEL_RUN = 0x0B,
+    MT_INFO = 0x81, MT_SIGNALS = 0x82, MT_PARAMS = 0x83, MT_DATA = 0x85, MT_PARAM_VALUE = 0x86,
+    MT_IO_PINS = 0x87, MT_IO_VALUES = 0x88, MT_CAPTURE_DATA = 0x89, MT_MODEL_STATE = 0x8A, MT_ERROR = 0xEE,
 };
-enum { MT_ERR_UNKNOWN_TYPE = 1, MT_ERR_LENGTH = 2, MT_ERR_PARAM_ID = 3, MT_ERR_ARG = 4 };
+enum { MT_ERR_UNKNOWN_TYPE = 1, MT_ERR_LENGTH = 2, MT_ERR_PARAM_ID = 3, MT_ERR_ARG = 4, MT_ERR_IO = 5, MT_ERR_MODEL = 6 };
 
 typedef struct { const char *name; volatile float *value; } mt_signal_t;
 typedef struct { const char *name; volatile float *value; float min, max; } mt_param_t;
+
+// ---- Ein- und Ausgänge (Protokoll v2) ---------------------------------------------
+enum { MT_CAP_DI = 1, MT_CAP_DO = 2, MT_CAP_AI = 4, MT_CAP_PWM = 8 };
+enum { MT_IO_DI = 1, MT_IO_DO = 2, MT_IO_AI = 3, MT_IO_PWM = 4, MT_IO_DI_PULLUP = 5, MT_IO_DI_PULLDOWN = 6 };
+#define MT_PWM_FREE 255   // Pin ist an keinen PWM-Timer gebunden
+
+/** pwm_group: Pins derselben Gruppe haben immer dieselbe Frequenz. MT_PWM_FREE: das Gerät teilt selbst einen Timer zu. */
+typedef struct { uint8_t pin, caps, pwm_group; } mt_pin_t;
+typedef struct { uint8_t pin, mode; uint32_t freq_hz; } mt_io_t;
+typedef struct {
+    const mt_pin_t *pins; uint8_t n_pins;
+    /** So viele Frequenzen gleichzeitig, so viele PWM-Ausgänge, kleinste und größte Frequenz bei 12 Bit */
+    uint8_t pwm_timers, pwm_channels; uint32_t pwm_min_hz, pwm_max_hz;
+    /** Richtet genau diese Pins ein und gibt alle anderen frei (n = 0: alle). Ausgänge stehen danach auf 0.
+        Ergebnis: NULL oder Fehlermeldung, dann ist kein Pin eingerichtet. */
+    const char *(*configure)(const mt_io_t *list, uint8_t n);
+    /** i: Stelle in der Liste. Digital 0/1, analog 0…4095 */
+    uint16_t (*read)(uint8_t i);
+    void (*write)(uint8_t i, uint16_t value);
+    /** Analoge Pins schnell in den Speicher messen: samples Werte je Pin mit rate Hz. n = 0: abbrechen, Speicher freigeben. Ergebnis wie configure. */
+    const char *(*capture)(const uint8_t *pins, uint8_t n, uint32_t rate, uint32_t samples);
+    /** Jeden Takt aufgerufen. Wenn alles gemessen ist: die Werte, reihum je Pin. Sonst NULL. */
+    const uint16_t *(*captured)(void);
+} mt_io_driver_t;
 
 typedef struct {
     const char *device_name;
@@ -31,6 +59,8 @@ typedef struct {
     /** Schreibt einen kompletten Rahmen. Muss alles oder nichts übernehmen; false = verworfen. */
     bool (*write)(const uint8_t *frame, size_t len, void *ctx);
     void *ctx;
+    const mt_io_driver_t *io;   // NULL: keine Ein- und Ausgänge
+    uint32_t (*micros)(void);   // Uhr für die Rechenzeit geladener Modelle, NULL: keine Messung
 } mt_config_t;
 
 void mt_init(const mt_config_t *cfg);
@@ -38,6 +68,8 @@ void mt_init(const mt_config_t *cfg);
 void mt_rx(const uint8_t *data, size_t len);
 /** Einmal pro Basistakt aus der Regelschleife aufrufen. */
 void mt_sample(uint32_t tick);
+/** Jede Millisekunde aufrufen: rechnet das geladene Modell (mp_model.h). false: keines geladen, dann läuft das eigene. */
+bool mt_model_tick(void);
 bool mt_streaming(void);
 /** Anzahl wegen vollem Sendepuffer verworfener DATA-Rahmen. */
 uint32_t mt_dropped_frames(void);

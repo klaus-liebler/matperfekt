@@ -1,0 +1,113 @@
+// Blocksymbole für Diagramm und Bibliothek. Größen sind Vielfache von 20, damit die Ports auf dem Raster liegen.
+import { portsOf } from '../engine/submodel';
+import type { Diagram } from '../engine/model';
+import { inputsOf, outputsOf, resolve, type BlockType, type ParamValue } from '../engine/block';
+
+export interface Look { w: number; h: number; ni: number; no: number; svg: string }
+
+export const esc = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+/** Abstand der Ports: 20, um die Mitte verteilt */
+export const portY = (n: number, i: number, h: number) => h / 2 + (i - (n - 1) / 2) * 20;
+
+const shown = (v: ParamValue): string => (typeof v === 'string' ? v : Array.isArray(v) ? `[${v.slice(0, 4).map(shown).join(' ')}${v.length > 4 ? ' …' : ''}]` : String(+v.toPrecision(4)));
+const cut = (s: string, n = 24) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+const width = (chars: number, min = 60) => Math.max(min, Math.ceil((chars * 6.6 + 16) / 20) * 20);
+const text = (x: number, y: number, s: string, cls = '') => `<text x="${x}" y="${y}" text-anchor="middle"${cls && ` class="${cls}"`}>${esc(s)}</text>`;
+
+const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+function poly(v: ParamValue, name: string): string {
+  if (!Array.isArray(v)) return typeof v === 'string' ? `${v}(s)` : shown(v);
+  const n = v.length - 1;
+  return v.map((k, i) => {
+    const e = n - i;
+    return k === 0 ? '' : (e && k === 1 ? '' : e && k === -1 ? '-' : shown(k)) + (e ? 's' : '') + (e > 1 ? [...String(e)].map(d => SUP[+d]).join('') : '');
+  }).filter(Boolean).join('+').replace(/\+-/g, '−') || name;
+}
+
+/** Kurven in einem Feld von 32 × 24, Achsen blass dahinter */
+const curve = (d: string, axes = 'M16 1V23M1 12H31') => ({ d, axes });
+const CURVES: Record<string, { d: string; axes: string }> = {
+  Sine: curve('M2 12C6 -4 12 -4 16 12S26 28 30 12', 'M2 1V23M1 12H31'),
+  Step: curve('M3 20H15V5H30', 'M3 1V23M1 22H31'),
+  Ramp: curve('M3 20H10L29 4', 'M3 1V23M1 22H31'),
+  Pulse: curve('M3 20V6H10V20H17V6H24V20H30', 'M1 22H31'),
+  Noise: curve('M2 13L5 6L8 17L11 9L14 20L17 5L20 14L23 8L26 18L30 10'),
+  Saturation: curve('M3 19H10L22 5H29'),
+  DeadZone: curve('M4 20L11 12H21L28 4'),
+  Relay: curve('M3 19H21V5H29M11 19V5H21'),
+  RateLimiter: curve('M4 21L13 5H19L28 21'),
+  AdcSampling: curve('M3 20H9V15H15V10H21V5H30', 'M3 22C10 19 20 8 30 2M1 23H31'),
+  ZOH: curve('M3 19H10V13H17V7H24V3H30', 'M2 22H31'),
+};
+/** Verlauf einer Kennlinie als Pfad in einem Feld w × h (Stützpunkte; bei Text oder Fehlern eine Beispielkurve) */
+export function curvePath(x: ParamValue, y: ParamValue, w = 32, h = 24, step = false): string {
+  if (!Array.isArray(x) || !Array.isArray(y) || x.length < 2 || x.length !== y.length || !x.concat(y).every(Number.isFinite)) return 'M2 20L10 18L18 9L30 4';
+  const [x0, x1, y0, y1] = [Math.min(...x), Math.max(...x), Math.min(...y), Math.max(...y)];
+  const px = (v: number) => +(1 + (v - x0) / ((x1 - x0) || 1) * (w - 2)).toFixed(1), py = (v: number) => +(h - 1 - (v - y0) / ((y1 - y0) || 1) * (h - 2)).toFixed(1);
+  return 'M' + x.map((v, i) => step && i ? `${px(v)} ${py(y[i - 1])}L${px(v)} ${py(y[i])}` : `${px(v)} ${py(y[i])}`).join('L');
+}
+
+const fraction = (num: string, den: string) => {
+  const a = cut(num), b = cut(den), w = width(Math.max(a.length, b.length));
+  return { w, art: text(w / 2, 15, a) + `<path d="M${w / 2 - Math.max(a.length, b.length) * 3.3 - 3} 20H${w / 2 + Math.max(a.length, b.length) * 3.3 + 3}"/>` + text(w / 2, 33, b) };
+};
+const label = (s: string, cls = '') => { const c = cut(s), w = width(c.length); return { w, art: text(w / 2, 24, c, cls) }; };
+
+/** Form und Inhalt. outline: Umriss statt des Rechtecks */
+function draw(bt: BlockType, p: (name: string) => ParamValue, h: number): { w: number; art: string; outline?: string; round?: boolean } {
+  if (bt.type === 'Lookup') return { w: 60, art: `<g transform="translate(14,8)"><path class="axes" d="M1 23H31M1 1V23"/><path d="${curvePath(p('X'), p('Y'), 32, 24, p('Interpolation') === 1)}"/></g>` };
+  const c = CURVES[bt.type];
+  if (c) return { w: 60, art: `<g transform="translate(14,8)"><path class="axes" d="${c.axes}"/><path d="${c.d}"/></g>` };
+  switch (bt.type) {
+    case 'Constant': return label(shown(p('Wert')));
+    case 'Clock': return { w: 40, art: '<circle cx="20" cy="20" r="11"/><path d="M20 13V20L25 23"/>' };
+    case 'Gain': {
+      const k = shown(p('K')); // zu lange Werte stehen nur in den Eigenschaften
+      return { w: 40, art: text(15, 24, k.length > 4 ? '-K-' : k, k.length > 2 ? 'small' : ''), outline: 'M0 0L40 20L0 40z' };
+    }
+    case 'Sum': return { w: 40, art: text(12, 14, '+', 'sign') + text(12, 34, +shown(p('Vorzeichen2')) < 0 ? '−' : '+', 'sign') };
+    case 'Product': return { w: 40, art: text(21, 26, '×', 'big') };
+    case 'Abs': return { w: 40, art: text(20, 24, '|u|') };
+    case 'Sqrt': return { w: 40, art: '<path d="M8 21L11 19L15 28L19 12H31"/>' + text(25, 25, 'u') };
+    case 'Switch': return { w: 60, art: '<path d="M8 10H20M8 50H20M44 30H54M20 10L44 30"/><circle cx="20" cy="10" r="2"/><circle cx="20" cy="50" r="2"/>' + text(19, 34, `≥${cut(shown(p('Schwelle')), 5)}`, 'small') };
+    case 'Integrator': return { ...fraction('1', 's'), w: 60 };
+    case 'IntegratorLimited': { const f = fraction('1', 's'); return { w: 60, art: f.art + '<path class="axes" d="M44 9H54M44 35H54"/>' }; }
+    case 'PT1': return fraction(shown(p('K')), `${shown(p('T'))}s+1`.replace(/^1s/, 's'));
+    case 'DT1': return fraction(`${shown(p('K'))}s`.replace(/^1s/, 's'), `${shown(p('T'))}s+1`.replace(/^1s/, 's'));
+    case 'TransferFcn': return fraction(poly(p('Zaehler'), '0'), poly(p('Nenner'), '0'));
+    case 'PID': case 'PIDT1': {
+      const ideal = p('Struktur') === 1, i = p('I_aktiv') !== 0 && (ideal || p('Ki') !== 0), d = p('D_aktiv') !== 0 && p(ideal ? 'Tv' : 'Kd') !== 0;
+      return { w: 60, art: text(30, 18, `P${i ? 'I' : ''}${d ? bt.type.slice(2) : ''}`) + text(30, 32, ideal ? 'ideal' : 'parallel', 'small') };
+    }
+    case 'SubIn': case 'SubOut': return { w: 40, art: text(20, 24, shown(p('Nummer'))), outline: 'M10 10H30A10 10 0 0 1 30 30H10A10 10 0 0 1 10 10z' };
+    case 'PTn': return { w: 60, art: '<g transform="translate(14,8)"><path class="axes" d="M1 23H31M1 1V23"/><path d="M1 22C9 22 11 5 31 4"/></g>' + text(44, 32, 'n', 'small') };
+    case 'TransportDelay': return { w: 60, art: '<path class="axes" d="M8 33H52"/><path d="M10 31H18V12H28M32 31H40V12H50"/>' };
+    case 'UnitDelay': return { ...fraction('1', 'z'), w: 60 };
+    case 'DiscreteIntegrator': return fraction(p('K') === 1 ? 'T' : `${shown(p('K'))}T`, 'z−1');
+    case 'Scope': return { w: 40, art: `<rect x="7" y="${h / 2 - 12}" width="26" height="18" class="screen"/><path d="M10 ${h / 2 - 1}L15 ${h / 2 - 8}L21 ${h / 2 + 2}L29 ${h / 2 - 6}"/>` };
+    case 'ToWorkspace': return label(shown(p('Variable')));
+    case 'FromWorkspace': return label(shown(p('Daten')));
+    case 'VariableValue': return { w: 160, art: '<g class="knob-art"><path d="M20 10H140M50 30H110"/><circle cx="60" cy="10" r="9"/></g>' };
+    case 'DigitalIn': case 'AnalogIn': return { w: 80, art: '<path d="M8 20H22M17 15L22 20L17 25M28 10H34V30H28"/>' + text(57, 24, `${bt.type === 'AnalogIn' ? 'AI' : 'DI'} ${cut(shown(p('Pin')), 3)}`) };
+    case 'DigitalOut': case 'PwmOut': return { w: 80, art: text(24, 24, `${bt.type === 'PwmOut' ? 'PWM' : 'DO'} ${cut(shown(p('Pin')), 3)}`, bt.type === 'PwmOut' ? 'small' : '') + '<path d="M54 10H48V30H54M60 20H74M69 15L74 20L69 25"/>' };
+    default: return label(bt.label ?? bt.type);
+  }
+}
+
+/** params: für die Beschriftung; numeric: ohne Ausdrücke, bestimmt die Zahl der Ports */
+export function look(bt: BlockType, params: Record<string, ParamValue>, numeric = params, sub?: Diagram): Look {
+  if (bt.type === 'Submodel') {
+    const p = portsOf(sub), [a, b] = [p.in, p.out].map(l => l.map(x => cut(x.id, 14))), h = Math.max(60, Math.max(a.length, b.length) * 20 + 20);
+    const len = (l: string[]) => Math.max(0, ...l.map(s => s.length)), w = width((len(a) + len(b)) * 0.85 + 3, 100);
+    const names = (l: string[], x: number, anchor: string) => l.map((s, i) => `<text class="small" x="${x}" y="${portY(l.length, i, h) + 4}" text-anchor="${anchor}">${esc(s)}</text>`).join('');
+    return { w, h, ni: a.length, no: b.length, svg: `<rect class="body" width="${w}" height="${h}" rx="2"/><g class="art">${names(a, 8, 'start')}${names(b, w - 8, 'end')}</g>` };
+  }
+  let ni = 0, no = 0;
+  try { const r = resolve(bt, numeric); ni = inputsOf(bt, r); no = outputsOf(bt, r); } catch { /* ungültige Parameter: Block ohne Ports */ }
+  if (bt.type === 'SubIn') ni = 0;
+  if (bt.type === 'SubOut') no = 0;
+  const h = bt.type === 'VariableValue' ? 60 : Math.max(40, Math.max(ni, no) * 20);
+  const d = draw(bt, name => params[name] ?? bt.params.find(q => q.name === name)?.default ?? '', h);
+  const shape = d.outline ? `<path class="body" d="${d.outline}"/>` : `<rect class="body" width="${d.w}" height="${h}" rx="2"/>`;
+  return { w: d.w, h, ni, no, svg: `${shape}<g class="art"${h > 40 && bt.type !== 'Scope' && bt.type !== 'Switch' ? ` transform="translate(0,${h / 2 - 20})"` : ''}>${d.art}</g>` };
+}

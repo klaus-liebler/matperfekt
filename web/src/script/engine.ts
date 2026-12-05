@@ -1,0 +1,174 @@
+// Führt Skripte, Abschnitte und Befehle in einem Web Worker aus. Alle teilen sich dort einen Workspace.
+import type { Values } from '../engine/expressions';
+import type { Model } from '../engine/model';
+import type { StatusKind } from '@klaus-liebler/ui-shell/shell/status-bar.ts';
+import type { Assist, AssistKind, Diagnostic } from '../csharp/dotnet';
+import { log } from '../log';
+import { csharp, model } from '../model-store';
+import { documents } from '../project/documents';
+import { output } from '../workspaces/output-panel';
+import type { Figure } from './host';
+import type { FromWorker, Run, ToWorker } from './worker';
+
+export interface Outcome { success: boolean; diagnostics: Diagnostic[]; error?: string; errorLine: number }
+const FAILED: Outcome = { success: false, diagnostics: [], errorLine: -1 };
+
+class ScriptEngine {
+  busy = false;
+  status: { text: string; kind: StatusKind } = { text: 'F5 führt das Skript aus. Der erste Lauf lädt die .NET-Laufzeit.', kind: 'idle' };
+  figures: Figure[] = [];
+  /** Ergebnis von "Run and Time" */
+  profile: { line: number; count: number; ms: number; code: string }[] = [];
+  /** Springt im Skript zu einer Zeile (ab 0). */
+  goto: (line: number) => void = () => {};
+  /** Übergibt ein Modell an die Modellansicht (in app.ts verdrahtet). */
+  showModel: (m: Model, update: boolean) => void = () => {};
+  /** Nach jedem Lauf: Variablen können sich geändert haben. */
+  onWorkspace: () => void = () => {};
+  private listeners = new Set<() => void>();
+  private worker?: Worker;
+  private checks = 0;
+  private requests = 0;
+  private stopRun?: () => void;
+
+  subscribe(cb: () => void) { this.listeners.add(cb); return () => { this.listeners.delete(cb); }; }
+  private changed() { for (const l of this.listeners) l(); }
+  private setStatus(text: string, kind: StatusKind) { this.status = { text, kind }; this.changed(); }
+  clearFigures() { this.figures = []; this.changed(); }
+
+  /** Bricht den Lauf ab. Die Laufzeit im Worker wird verworfen, und mit ihr der Workspace. */
+  stop() {
+    if (!this.busy || !this.stopRun) return;
+    this.worker?.terminate();
+    this.worker = undefined;
+    this.stopRun();
+  }
+
+  private getWorker() {
+    if (!this.worker) {
+      this.worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module', name: 'MatPerfekt-Skript' });
+      // Kommt auch außerhalb eines Laufs (Signale aus der Simulation)
+      this.worker.addEventListener('message', (e: MessageEvent<FromWorker>) => {
+        if (e.data.type === 'vars') output.setVars(e.data.vars);
+        else if (e.data.type === 'print') output.print(e.data.text, e.data.kind ?? 'out');
+      });
+    }
+    return this.worker;
+  }
+
+  /** Code-Analyse; nur die neueste Anfrage wird beantwortet. Während eines Laufs kommt die Antwort danach. */
+  check(source: string, done: (d: Diagnostic[]) => void) {
+    const id = ++this.checks, worker = this.getWorker();
+    const answer = (e: MessageEvent<FromWorker>) => {
+      if (e.data.type !== 'checked' || e.data.id !== id) return;
+      worker.removeEventListener('message', answer);
+      if (id === this.checks) done(e.data.result.diagnostics);
+    };
+    worker.addEventListener('message', answer);
+    worker.postMessage({ type: 'check', id, source, base: document.baseURI } satisfies ToWorker);
+  }
+
+  /** IntelliSense. Während eines Laufs gibt es keine Antwort; onCancel meldet an, dass niemand mehr wartet. */
+  assist(kind: AssistKind, source: string, position: number, blocks: boolean, onCancel?: (cancel: () => void) => void): Promise<Assist | undefined> {
+    if (this.busy) return Promise.resolve(undefined);
+    const id = ++this.requests, worker = this.getWorker();
+    return new Promise(resolve => {
+      const end = (r?: Assist | null) => { worker.removeEventListener('message', answer); resolve(r ?? undefined); };
+      const answer = (e: MessageEvent<FromWorker>) => { if (e.data.type === 'assisted' && e.data.id === id) end(e.data.result); };
+      worker.addEventListener('message', answer);
+      onCancel?.(() => end());
+      worker.postMessage({ type: 'assist', id, kind, source, position, blocks, base: document.baseURI } satisfies ToWorker);
+    });
+  }
+
+  /** Berechnet Blockparameter. Während eines Laufs kommt die Antwort danach, nach einem Abbruch keine. */
+  evaluate(expressions: string[], done: (v: Values) => void) {
+    const id = ++this.requests, worker = this.getWorker();
+    const answer = (e: MessageEvent<FromWorker>) => {
+      if (e.data.type !== 'evaluated' || e.data.id !== id) return;
+      worker.removeEventListener('message', answer);
+      done(e.data.values);
+    };
+    worker.addEventListener('message', answer);
+    worker.postMessage({ type: 'evaluate', id, expressions, base: document.baseURI } satisfies ToWorker);
+  }
+
+  /** Speichert Signale einer Simulation als Variablen. */
+  store(t: number[], series: Record<string, number[]>) {
+    if (Object.keys(series).length) this.getWorker().postMessage({ type: 'store', t, series, base: document.baseURI } satisfies ToWorker);
+  }
+
+  /** undefined: es läuft schon etwas. */
+  async run(mode: Run['mode'], source: string): Promise<Outcome | undefined> {
+    if (this.busy) return undefined;
+    this.busy = true;
+    this.changed();
+    if (mode !== 'command') output.start(`── ${mode === 'section' ? 'Abschnitt' : 'Lauf'} ${new Date().toLocaleTimeString()} ──`);
+    const say = output.print, t0 = performance.now();
+    const worker = this.getWorker();
+    try {
+      const outcome = await new Promise<FromWorker | { type: 'stopped' }>(resolve => {
+        this.stopRun = () => resolve({ type: 'stopped' });
+        worker.onerror = e => resolve({ type: 'failed', message: e.message || 'Skript-Worker ließ sich nicht starten' });
+        worker.onmessage = (e: MessageEvent<FromWorker>) => {
+          const m = e.data;
+          switch (m.type) {
+            case 'progress': this.setStatus(m.text, 'busy'); break;
+            case 'print': case 'vars': case 'checked': case 'evaluated': case 'assisted': break; // siehe getWorker, check, evaluate, assist
+            case 'profile': {
+              const code = source.split('\n');
+              this.profile = m.lines.map(([line, count, ms]) => ({ line, count, ms, code: code[line]?.trim() ?? '' })).sort((a, b) => b.ms - a.ms);
+              break;
+            }
+            case 'show': this.showModel(m.model, m.update); say(`Modell mit ${m.model.blocks.length} Blöcken im Diagramm geöffnet`, 'info'); break;
+            default: resolve(m);
+          }
+        };
+        const msg: ToWorker = { type: 'run', mode, source, base: document.baseURI, current: JSON.parse(JSON.stringify(model)), figures: mode === 'script' || mode === 'profile' ? [] : this.figures,
+          csharp: (csharp.compiled() ?? documents.active('blocks'))?.text ?? '' };
+        worker.postMessage(msg);
+      });
+
+      if (outcome.type === 'stopped') {
+        say(`Abgebrochen nach ${((performance.now() - t0) / 1000).toFixed(1)} s. Der Workspace ist jetzt leer.`, 'error');
+        output.setVars([]);
+        this.setStatus('Skript abgebrochen', 'error');
+        log('Skript', 'Skript abgebrochen', 'warn');
+        return FAILED;
+      }
+      if (outcome.type === 'failed') throw Object.assign(new Error(outcome.message), { stack: outcome.stack ?? outcome.message });
+      if (outcome.type !== 'done') return FAILED;
+      const r = outcome.result, errors = r.diagnostics.filter(d => d.severity === 'error');
+      if (!errors.length) this.figures = outcome.figures;
+      const at = (line: number) => (mode === 'command' || line < 0 ? '' : `Zeile ${line + 1}: `);
+      for (const d of errors) say(at(d.line) + d.message, 'error');
+      if (r.error) say(at(r.errorLine) + r.error, 'error');
+      this.setStatus(r.success ? `Fertig: übersetzt in ${r.compileMs.toFixed(0)} ms, ausgeführt in ${r.runMs.toFixed(0)} ms`
+        : errors.length ? `${errors.length} Fehler beim Übersetzen` : 'Laufzeitfehler im Skript', r.success ? 'ok' : 'error');
+      if (mode !== 'command') log('Skript', this.status.text, r.success ? 'info' : 'error');
+      if (r.detail) log('Skript', r.detail, 'error');
+      return { success: r.success, diagnostics: r.diagnostics, error: r.error ?? undefined, errorLine: r.errorLine };
+    } catch (e) {
+      say((e as Error).message, 'error');
+      this.setStatus((e as Error).message, 'error');
+      log('Skript', (e as Error).stack ?? (e as Error).message, 'error');
+      return FAILED;
+    } finally {
+      this.stopRun = undefined;
+      this.busy = false;
+      this.changed();
+      this.onWorkspace();
+    }
+  }
+
+  /** Befehl aus dem Command Window. */
+  async command(text: string) {
+    const before = this.figures;
+    output.print(`>> ${text}`, 'info');
+    if (/^close(\s+all)?\s*;?$/.test(text.trim())) return this.clearFigures();
+    await this.run('command', text);
+    // Neben einem Skript stehen die Diagramme schon im Blick
+    if (this.figures.length && JSON.stringify(this.figures) !== JSON.stringify(before) && documents.front?.kind !== 'script') output.show('figs');
+  }
+}
+export const scripts = new ScriptEngine();

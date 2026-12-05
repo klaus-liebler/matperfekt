@@ -1,12 +1,20 @@
 // Monitor & Tune: Live-Signale vom Gerät anzeigen und Parameter im Betrieb verstellen.
 import { MtDevice } from '../hw/webusb';
-import type { DeviceMessage, Info, ParamDesc, SignalDesc } from '../hw/protocol';
+import { encode, type DeviceMessage, type Info, type ParamDesc, type SignalDesc } from '../hw/protocol';
+import { Recording, type IoCaps, type IoPin } from '../engine/io';
+import type { DeviceLink, ModelEvents } from '../engine/device-run';
+import type { Hardware } from '../engine/realtime';
 import { drawScope } from './scope';
 
 const WINDOW_S = 10;
 const TARGET_RATE_HZ = 200;
+const OLD_FIRMWARE = 'Die Firmware des Geräts kennt noch keine Ein- und Ausgänge. Bitte neu flashen (firmware/README.md)';
 
-export class Monitor {
+const NO_MODELS = 'Die Firmware des Geräts kann noch keine Modelle rechnen. Bitte neu flashen (firmware/README.md)';
+/** So lange rechnet das Gerät ohne Browser weiter. */
+const MODEL_TIMEOUT_MS = 3000;
+
+export class Monitor implements Hardware, DeviceLink {
   private dev?: MtDevice;
   private info?: Info;
   private signals: SignalDesc[] = [];
@@ -14,6 +22,15 @@ export class Monitor {
   private t: number[] = [];
   private y: number[][] = [];
   private lastSeq = -1;
+  /** Was das Gerät an Pins hat (ab Protokoll v2) */
+  io?: IoCaps;
+  private pins: IoPin[] = [];
+  private inputs = new Map<number, number>();
+  private sent = { key: '', at: 0, busy: false };
+  private onCapture?: (m: DeviceMessage) => void;
+  private ready?: { type: DeviceMessage['type']; done: () => void; fail: (e: Error) => void };
+  private model?: ModelEvents;
+  private settled: Promise<void> = Promise.resolve();
   lost = 0;
   private raf = 0;
 
@@ -29,6 +46,81 @@ export class Monitor {
   get deviceName() { return this.info?.name; }
   get rateHz() { return this.info ? this.info.baseRateHz / this.decimation : 0; }
 
+  // ---- für Modelle in Echtzeit ----
+  /** Richtet die Pins ein und wartet auf die ersten Messwerte. */
+  async configure(pins: IoPin[]) {
+    if (!this.io) throw new Error(OLD_FIRMWARE);
+    this.pins = pins;
+    this.inputs.clear();
+    this.sent = { key: '', at: 0, busy: false };
+    await this.settled;
+    const base = this.info?.baseRateHz ?? 1000;
+    await this.ask('ioValues', [encode.ioConfig(pins, Math.max(1, Math.round(base / TARGET_RATE_HZ)), 500)]);
+  }
+  /** Sendet und wartet auf die Antwort. */
+  private async ask(type: DeviceMessage['type'], frames: Uint8Array<ArrayBuffer>[]) {
+    let timer = 0;
+    const answer = new Promise<void>((done, fail) => { this.ready = { type, done, fail }; timer = window.setTimeout(() => fail(new Error('Das Gerät antwortet nicht')), 2000); });
+    answer.catch(() => {}); // falls schon das Senden scheitert
+    try {
+      for (const f of frames) { if (!this.dev) throw new Error('Verbindung zum Gerät verloren'); await this.dev.send(f); }
+      await answer;
+    } finally { clearTimeout(timer); this.ready = undefined; }
+  }
+  private answered(type: DeviceMessage['type']) { if (this.ready?.type === type) this.ready.done(); }
+
+  // ---- für Modelle auf dem Gerät ----
+  async runModel(image: Uint8Array, events: ModelEvents) {
+    await this.settled;
+    if ((this.info?.version ?? 0) < 3) throw new Error(NO_MODELS);
+    try {
+      await this.ask('modelState', encode.modelLoad(image));
+      this.model = events; // ab jetzt gehören die Daten dem Modell
+      await this.ask('params', [encode.hello(), encode.list()]);
+      await this.ask('modelState', [encode.modelRun(MODEL_TIMEOUT_MS)]);
+    } catch (e) { this.stopModel(); throw e; }
+  }
+  stopModel() { this.model = undefined; if (this.dev) this.settled = this.unload().catch(e => { if (this.dev) this.log((e as Error).message, 'error'); }); }
+  private async unload() {
+    await this.ask('modelState', encode.modelLoad(new Uint8Array()));
+    await this.ask('params', [encode.hello(), encode.list()]);
+  }
+  setParam(id: number, value: number) { this.dev?.setParam(id, value).catch(e => this.log((e as Error).message, 'error')); }
+  read(pin: number) { return this.inputs.get(pin); }
+  write(values: number[]) {
+    const key = values.join(), now = performance.now(), s = this.sent;
+    // Auch unveränderte Werte ab und zu senden: sonst schaltet das Gerät die Ausgänge nach 0,5 s ab
+    if (!this.dev || s.busy || (key === s.key && now - s.at < 100)) return;
+    Object.assign(s, { key, at: now, busy: true });
+    this.dev.send(encode.ioWrite(values)).catch(e => this.log((e as Error).message, 'error')).finally(() => (s.busy = false));
+  }
+  /** Misst analoge Pins in den Speicher des Geräts und holt die Werte ab. progress: 0 bis 1 beim Abholen */
+  async capture(pins: number[], rate: number, samples: number, progress: (f: number) => void): Promise<Recording> {
+    if (!this.io) throw new Error(OLD_FIRMWARE);
+    const data = new Uint16Array(pins.length * samples);
+    let alive = performance.now() + samples / rate * 1000, got = 0;
+    return new Promise((done, fail) => {
+      const end = () => { clearInterval(timer); this.onCapture = undefined; };
+      const timer = setInterval(() => {
+        if (!this.dev) { end(); fail(new Error('Verbindung zum Gerät verloren')); }
+        else if (performance.now() > alive + 3000) { end(); fail(new Error('Das Gerät antwortet nicht')); }
+      }, 200);
+      this.onCapture = m => {
+        if (m.type === 'error') { end(); fail(new Error(m.message)); return; }
+        if (m.type !== 'capture' || m.total !== data.length) return;
+        data.set(m.values, m.offset);
+        got += m.values.length; alive = performance.now();
+        progress(got / data.length);
+        if (got >= data.length) { end(); done(new Recording(pins, rate, data)); }
+      };
+      this.dev!.send(encode.capture(pins, rate, samples)).catch(e => { end(); fail(e as Error); });
+    });
+  }
+  release() {
+    if (this.pins.length) this.dev?.send(encode.ioConfig([], 1, 0)).catch(() => {}); // weg: dann schaltet das Gerät selbst ab
+    this.pins = [];
+  }
+
   async connect() {
     if (!MtDevice.supported()) { this.log('WebUSB wird nicht unterstützt. Bitte Chrome oder Edge über https:// oder localhost verwenden.', 'error'); return; }
     try {
@@ -38,7 +130,6 @@ export class Monitor {
       dev.onClose = () => this.closed();
       await dev.stop();   // falls vom letzten Mal noch gestreamt wird
       await dev.hello();
-      await dev.list();
       this.onChange();
     } catch (e) {
       // Abbruch der Geräteauswahl ist kein Fehler
@@ -46,13 +137,22 @@ export class Monitor {
     }
   }
 
-  async disconnect() { await this.dev?.close(); this.closed(); }
+  async disconnect() {
+    const dev = this.dev;
+    this.release(); // ein laufendes Modell lässt keine Ausgänge an
+    if (this.model) dev?.send(encode.modelLoad(new Uint8Array())[0]).catch(() => {});
+    this.closed();
+    await dev?.close();
+  }
 
   private closed() {
     if (!this.dev) return;
     this.dev = undefined;
     cancelAnimationFrame(this.raf);
     this.info = undefined;
+    this.model = undefined;
+    this.ready?.fail(new Error('Verbindung zum Gerät verloren'));
+    this.io = undefined; this.pins = [];
     this.renderParams([]);
     this.log('Hardware getrennt.');
     this.onChange();
@@ -60,11 +160,16 @@ export class Monitor {
 
   private onMessage(m: DeviceMessage) {
     switch (m.type) {
-      case 'info':
+      case 'info': {
+        const first = !this.info;
         this.info = m.info;
         this.onChange();
+        if (!first) break;
+        if (m.info.version >= 2) void this.dev?.send(encode.ioList());
+        if (m.info.version >= 3) this.stopModel(); else void this.dev?.list(); // ein altes Modell ist vielleicht noch geladen
         this.log(`Verbunden mit „${m.info.name}“ (Protokoll v${m.info.version}, ${m.info.baseRateHz} Hz, ${m.info.nSignals} Signale, ${m.info.nParams} Parameter)`);
         break;
+      }
       case 'signals':
         this.signals = m.signals;
         break;
@@ -72,17 +177,20 @@ export class Monitor {
         this.renderParams(m.params);
         // Alle Signale streamen, auf ca. 200 Hz dezimiert
         const base = this.info?.baseRateHz ?? 1000;
-        this.decimation = Math.max(1, Math.round(base / TARGET_RATE_HZ));
+        this.decimation = this.model ? 1 : Math.max(1, Math.round(base / TARGET_RATE_HZ)); // Modelle vom Browser: jeder Wert
         const mask = this.signals.reduce((a, s) => a | (1 << s.id), 0) >>> 0;
         this.t = []; this.y = this.signals.map(() => []); this.lastSeq = -1; this.lost = 0;
-        this.dev?.start(this.decimation, mask);
+        if (mask) void this.dev?.start(this.decimation, mask);
+        cancelAnimationFrame(this.raf);
         this.loop();
+        this.answered('params');
         break;
       }
       case 'data': {
         const d = m.data, base = this.info?.baseRateHz ?? 1000;
         if (this.lastSeq >= 0 && d.seq !== ((this.lastSeq + 1) & 0xffff)) this.lost += (d.seq - this.lastSeq - 1) & 0xffff;
         this.lastSeq = d.seq;
+        this.model?.onData(d);
         for (let j = 0; j < d.nSamples; j++) {
           this.t.push((d.tick + j * this.decimation) / base);
           for (let k = 0; k < d.nSignals; k++) this.y[k]?.push(d.values[j * d.nSignals + k]);
@@ -98,7 +206,20 @@ export class Monitor {
         if (inp && document.activeElement !== inp) inp.value = String(+m.value.toPrecision(6));
         break;
       }
-      case 'error': this.log(`Gerätefehler ${m.code}: ${m.message}`, 'error'); break;
+      case 'ioPins': this.io = m.caps; this.onChange(); break;
+      case 'ioValues': {
+        if (this.ready && m.tick !== 0) break; // noch von der vorigen Einrichtung
+        this.pins.filter(p => !p.output).forEach((p, i) => this.inputs.set(p.pin, m.values[i]));
+        this.answered('ioValues');
+        break;
+      }
+      case 'capture': this.onCapture?.(m); break;
+      case 'modelState':
+        this.answered('modelState');
+        this.model?.onState(m.running, m.tick, m.us, m.message);
+        if (m.running && this.model) void this.dev?.send(encode.modelRun(MODEL_TIMEOUT_MS)).catch(() => {}); // Lebenszeichen
+        break;
+      case 'error': this.onCapture?.(m); this.ready?.fail(new Error(m.message)); this.log(`Gerätefehler ${m.code}: ${m.message}`, 'error'); break;
       default: this.log(`Unbekannte Nachricht 0x${m.msgType.toString(16)}`, 'warn');
     }
   }

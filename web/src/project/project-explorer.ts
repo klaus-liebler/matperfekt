@@ -1,18 +1,16 @@
-// Projekt-Explorer: Baum aller Projektdateien links neben den Arbeitsbereichen.
+// Projekt-Explorer: Baum aller Projektdateien links neben den Dokumenten.
 import { LitElement, html, nothing, type TemplateResult } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { icon, type IconName } from '@klaus-liebler/ui-shell/shell/icons.ts';
-import { choiceDialog } from '@klaus-liebler/ui-shell/shell/dialogs.ts';
-import { exampleModel } from '../model-store';
-import { serialize } from '../model-io';
-import { sampleCs } from '../sample.cs';
-import { KIND_LABEL, createFile, deleteFile, guarded, openFiles, openProjectFile, renameFile } from './editors';
+import { documents, type DocKind } from './documents';
+import { closeProject, deleteFile, guarded, newFile, openProjectFile, renameFile } from './editors';
 import { fileName, kindOf, type FileKind } from './files';
 import { project } from './project';
+import { folderButtons } from './start-page';
 import './project-explorer.css';
 
 interface Folder { folders: Map<string, Folder>; files: string[] }
-const ICON: Record<FileKind, IconName> = { model: 'simulator', script: 'terminal', blocks: 'build' };
+export const KIND_ICON: Record<DocKind, IconName> = { model: 'simulator', script: 'terminal', blocks: 'build', device: 'device' };
 const COLLAPSED = 'matperfekt.explorerCollapsed';
 
 export function buildTree(files: string[]): Folder {
@@ -43,13 +41,6 @@ export class ProjectExplorer extends LitElement {
     localStorage.setItem(COLLAPSED, this.collapsed ? '1' : '0');
   }
 
-  private async add() {
-    const kind = await choiceDialog({ title: 'Neue Datei', choices: (Object.keys(KIND_LABEL) as FileKind[]).map(k => ({ id: k, label: KIND_LABEL[k] })) }) as FileKind | null;
-    if (!kind) return;
-    const text = { model: serialize({ name: 'Neu', model: { ...exampleModel(), blocks: [], lines: [] }, csharp: '' }), script: '', blocks: sampleCs }[kind];
-    await guarded('Datei anlegen', () => createFile(kind, text));
-  }
-
   private onKey(e: KeyboardEvent, f: string) {
     const act = { Enter: () => openProjectFile(f), F2: () => renameFile(f), Delete: () => deleteFile(f) }[e.key];
     if (!act) return;
@@ -59,37 +50,47 @@ export class ProjectExplorer extends LitElement {
   }
 
   private renderFile(f: string): TemplateResult {
-    const open = openFiles().find(o => o.file === f);
+    const open = documents.list.find(o => o.file === f);
     return html`<div class="pe-file ${f === this.selected ? 'sel' : ''} ${open ? 'open' : ''}" role="treeitem" tabindex="0" title=${f} data-file=${f}
       @click=${() => (this.selected = f)} @dblclick=${() => void guarded(f, () => openProjectFile(f))} @keydown=${(e: KeyboardEvent) => this.onKey(e, f)}>
-      ${icon(ICON[kindOf(f)!], 16)}<span class="pe-name">${fileName(f)}${open?.dirty ? ' *' : ''}</span>
+      ${icon(KIND_ICON[kindOf(f)!], 16)}<span class="pe-name">${fileName(f)}${open?.dirty ? ' *' : ''}</span>
       <button title="Umbenennen (F2)" @click=${() => void guarded(f, () => renameFile(f))} @dblclick=${(e: Event) => e.stopPropagation()} @keydown=${(e: Event) => e.stopPropagation()}>✎</button>
       <button title="Löschen (Entf)" @click=${() => void guarded(f, () => deleteFile(f))} @dblclick=${(e: Event) => e.stopPropagation()} @keydown=${(e: Event) => e.stopPropagation()}>✕</button>
     </div>`;
   }
 
-  private renderFolder(d: Folder): TemplateResult {
-    return html`${[...d.folders].map(([name, sub]) => html`<details open><summary>${name}</summary>${this.renderFolder(sub)}</details>`)}
+  private go(folder: string) { project.folder = folder; project.changed(); }
+
+  /** Pfadleiste: Projektordner und Unterordner bis zum gezeigten. */
+  private renderPath() {
+    const parts = project.folder.split('/').filter(Boolean);
+    return html`<nav class="pe-root" title="Aktueller Ordner">${parts.length ? html`<button @click=${() => this.go('')}>${project.name}</button>` : project.name}${parts.map((p, i) =>
+      html`<span>›</span>${i < parts.length - 1 ? html`<button @click=${() => this.go(parts.slice(0, i + 1).join('/') + '/')}>${p}</button>` : html`<b>${p}</b>`}`)}</nav>`;
+  }
+
+  private renderFolder(d: Folder, path: string): TemplateResult {
+    return html`${[...d.folders].map(([name, sub]) => html`<details open><summary title="Doppelklick zeigt nur diesen Ordner" @dblclick=${() => this.go(`${path}${name}/`)}>${name}</summary>${this.renderFolder(sub, `${path}${name}/`)}</details>`)}
       ${d.files.map(f => this.renderFile(f))}`;
   }
 
   render() {
     this.classList.toggle('collapsed', this.collapsed);
     if (this.collapsed) return html`<button class="pe-strip" title="Projekt-Explorer einblenden" @click=${() => this.toggle()}>▸ Projekt</button>`;
-    const pending = project.pendingFolder;
-    return html`
-      <div class="pe-head"><b>Projekt</b><button title="Projekt-Explorer ausblenden" @click=${() => this.toggle()}>◂</button></div>
+    const head = html`<div class="pe-head"><b>Projekt</b><button title="Projekt-Explorer ausblenden" @click=${() => this.toggle()}>◂</button></div>`;
+    if (!project.ready) return html`${head}<div class="pe-none"><p class="hint">Kein Ordner geöffnet</p>${project.canOpenFolder ? folderButtons() : nothing}</div>`;
+    // Ordner umbenannt oder leer geworden: wieder alles zeigen
+    if (!project.files.some(f => f.startsWith(project.folder))) project.folder = '';
+    const tree = project.folder.split('/').filter(Boolean).reduce((d, p) => d.folders.get(p)!, buildTree(project.files));
+    return html`${head}
       <div class="pe-tools">
-        <button title="Neue Datei" ?disabled=${!project.ready} @click=${() => void this.add()}>${icon('add', 18)}</button>
-        <button title=${project.canOpenFolder ? 'Lokalen Ordner öffnen' : 'Lokale Ordner gehen nur in Chrome und Edge'} ?disabled=${!project.canOpenFolder}
-          @click=${() => void guarded('Ordner öffnen', () => project.openFolder())}>${icon('open', 18)}</button>
-        <button title="Browser-Speicher benutzen" ?disabled=${project.kind === 'browser' && !pending} @click=${() => void guarded('Browser-Speicher', () => project.useBrowser())}>${icon('memory', 18)}</button>
-        <button title="Aktualisieren" ?disabled=${!project.ready} @click=${() => void guarded('Aktualisieren', () => project.refresh())}>${icon('refresh', 18)}</button>
+        <button title="Neue Datei" @click=${() => void guarded('Datei anlegen', newFile)}>${icon('add', 18)}</button>
+        <button title="Aktualisieren" @click=${() => void guarded('Aktualisieren', () => project.refresh())}>${icon('refresh', 18)}</button>
+        ${project.kind === 'folder' ? html`<button class="pe-close" @click=${() => void guarded('Ordner schließen', closeProject)}>Ordner schließen</button>` : nothing}
       </div>
-      <div class="pe-root" title=${project.kind === 'folder' ? 'Lokaler Ordner' : 'Dateien liegen in diesem Browser'}>${project.name}</div>
-      ${pending ? html`<button class="pe-pending" @click=${() => void guarded('Ordner öffnen', () => project.reopenFolder())}>Ordner „${pending.name}“ wieder öffnen</button>` : nothing}
-      <div class="pe-tree" role="tree">${this.renderFolder(buildTree(project.files))}
-        ${project.files.length ? nothing : html`<p class="hint">Noch keine Dateien. Strg+S speichert das offene Dokument hierher.</p>`}
+      ${this.renderPath()}
+      ${project.kind === 'browser' ? html`<p class="hint pe-note">Dieser Browser kann keine lokalen Ordner öffnen. Die Dateien liegen nur in diesem Browser; mit Chrome oder Edge arbeitest du direkt im Ordner.</p>` : nothing}
+      <div class="pe-tree" role="tree">${this.renderFolder(tree, project.folder)}
+        ${project.files.length ? nothing : html`<p class="hint">Noch keine Dateien. Mit + eine anlegen.</p>`}
         ${project.truncated ? html`<p class="hint">Sehr großer Ordner: nicht alle Dateien werden angezeigt.</p>` : nothing}
       </div>`;
   }

@@ -1,8 +1,11 @@
 // Prüft die eingebauten Blöcke und den Solver gegen analytische Lösungen.
 import { describe, expect, it } from 'vitest';
 import { Simulator, SimulationError } from '../src/engine/simulator';
+import { ESP32S3, ioProblems } from '../src/engine/io';
+import { knobOf, knobProblem, position, stepped, valueAt } from '../src/engine/knob';
+import { Realtime } from '../src/engine/realtime';
 import { parseVector } from '../src/engine/block';
-import type { BlockInstance, Model } from '../src/engine/model';
+import type { BlockInstance, Model, Solver } from '../src/engine/model';
 
 type B = [id: string, type: string, params?: BlockInstance['params']];
 /** Kleines Modell: Blöcke und Linien "A>B:1" (Ausgang 0 von A auf Eingang 1 von B). */
@@ -101,6 +104,22 @@ describe('Weitere Blöcke', () => {
     expect(at(0.45)).toBe(1);   // sin = 0.31, noch über −0.5: bleibt ein
     expect(at(0.6)).toBe(0);    // sin = −0.59
   });
+  it('Relais im Regelkreis pendelt, statt an der Schwelle hängen zu bleiben', () => {
+    const { series } = sim([['W', 'Constant', { Wert: 20 }], ['E', 'Sum'], ['R', 'Relay', { Ein_ab: 1, Aus_ab: -1, Wert_Ein: 30, Wert_Aus: 0 }], ['G', 'PT1', { K: 1, T: 10 }], ['S', 'Scope', { Eingaenge: 1 }]],
+      ['W>E', 'E>R', 'R>G', 'G>E:1', 'G>S'], 60);
+    const late = series[0].slice(3000);
+    expect(Math.min(...late)).toBeLessThan(19.1);
+    expect(Math.max(...late)).toBeGreaterThan(20.9);
+  });
+  it('From Workspace interpoliert, To Workspace zeichnet auf, Euler und Heun rechnen', () => {
+    const { r, at } = sim([['F', 'FromWorkspace', { Daten: [0, 0, 1, 2] }], ['T', 'ToWorkspace', { Variable: 'h' }], ['S', 'Scope']], ['F>S', 'F>T'], 2);
+    expect([at(0.5), at(2), r.recorded.get('T')![25], r.scopes.get('S')!.length]).toEqual([1, 2, 0.5, 1]);
+    const decay = (solver: Solver) => new Simulator({ stopTime: 1, step: 0.1, solver, blocks: [{ id: 'I', type: 'PT1', x: 0, y: 0, params: { K: 1, T: 1 } }, { id: 'U', type: 'Constant', x: 0, y: 0, params: { Wert: 1 } }, { id: 'S', type: 'Scope', x: 0, y: 0, params: {} }],
+      lines: [{ from: { block: 'U', port: 0 }, to: { block: 'I', port: 0 } }, { from: { block: 'I', port: 0 }, to: { block: 'S', port: 0 } }] }).run(10);
+    expect(1 - decay('euler').scopes.get('S')![0][10]).toBeCloseTo(0.9 ** 10, 12);
+    expect(1 - decay('heun').scopes.get('S')![0][10]).toBeCloseTo(0.905 ** 10, 12);
+    expect(decay('rk4').probe!.get('I')![0]).toBeCloseTo(1 - Math.exp(-1), 6);
+  });
   it('Puls', () => {
     const { at } = sim([['U', 'Pulse', { Amplitude: 2, Periode: 1, Breite_Prozent: 25, Verzoegerung: 0.5 }], ['S', 'Scope', { Eingaenge: 1 }]], ['U>S'], 2);
     expect([at(0.2), at(0.5), at(0.7), at(0.8), at(1.5), at(1.8)]).toEqual([0, 2, 2, 0, 2, 0]);
@@ -113,6 +132,50 @@ describe('Weitere Blöcke', () => {
   it('D-Anteil des PID auf Rampe ≈ Kd', () => {
     const { at } = sim([['U', 'Ramp', { Steigung: 1 }], ['C', 'PID', { Kp: 0, Ki: 0, Kd: 3, N: 1000 }], ['S', 'Scope', { Eingaenge: 1 }]], ['U>C', 'C>S'], 1, 0.0005);
     expect(at(0.5)).toBeCloseTo(3, 4);
+  });
+  describe('PID', () => {
+    const S = ['S', 'Scope', { Eingaenge: 1 }] as B;
+    /** Antwort auf einen Sprung von 0 auf e */
+    const jump = (type: string, p: object, T = 2) => sim([step0, ['C', type, { Kp: 2, Ki: 4, Kd: 0, ...p }], S], ['U>C', 'C>S'], T, 0.001).at;
+    it('Sprungantwort parallel: Kp + Ki·t', () => { const at = jump('PID', {}); for (const t of [0, 0.5, 2]) expect(at(t)).toBeCloseTo(2 + 4 * t, 6); });
+    it('Sprungantwort ideal: Kp·(1 + t/Tn)', () => { const at = jump('PID', { Struktur: 1, Tn: 0.8 }); for (const t of [0, 0.5, 2]) expect(at(t)).toBeCloseTo(2 * (1 + t / 0.8), 6); });
+    it('PIDT1: Kp + Ki·t + Kd/T1·e^(−t/T1), ideal mit Kp·Tv statt Kd', () => {
+      const a = jump('PIDT1', { Kd: 0.6, T1: 0.2 }), b = jump('PIDT1', { Struktur: 1, Tn: 0.5, Tv: 0.3, T1: 0.2 });
+      for (const t of [0, 0.1, 0.5, 2]) { expect(a(t)).toBeCloseTo(2 + 4 * t + 3 * Math.exp(-t / 0.2), 6); expect(b(t)).toBeCloseTo(a(t), 9); }
+      expect(jump('PIDT1', { Kd: 0.6, T1: 0 })(2)).toBeCloseTo(10, 6);
+    });
+    it('I und D lassen sich abschalten', () => {
+      expect(jump('PID', { I_aktiv: 0 })(2)).toBe(2);
+      expect(jump('PID', { Kd: 1, D_aktiv: 0 })(0)).toBe(2);
+      expect(() => jump('PID', { Struktur: 1, Tn: 0 })).toThrow('Tn');
+      expect(jump('PID', { Struktur: 1, Tn: 0, I_aktiv: 0 })(1)).toBe(2);
+    });
+    /** Regelfehler +1 bis t = 2, danach −1 */
+    const windup = (p: object) => sim([['U', 'Step', { Zeit: 2, Anfangswert: 1, Endwert: -1 }], ['C', 'PID', { Kp: 1, Ki: 1, ...p }], S], ['U>C', 'C>S'], 4, 0.001).at;
+    it('Anti-Windup: Integrator beschränken', () => {
+      const at = windup({ AntiWindup: 1, I_min: -0.2, I_max: 0.5 });
+      expect([at(0.3), at(1.9)]).toEqual([expect.closeTo(1.3, 6), 1.5]);
+      expect(at(2.1)).toBeCloseTo(-1 + 0.4, 2); // läuft sofort zurück
+      expect(at(4)).toBeCloseTo(-1.2, 9);
+    });
+    it('Anti-Windup: anhalten an der Stellgrößenbeschränkung', () => {
+      const at = windup({ AntiWindup: 2, u_min: -5, u_max: 1.5 });
+      expect(at(1.9)).toBe(1.5);
+      expect(at(2.5)).toBeCloseTo(-1 + 0.5 - 0.5, 2);
+      expect(windup({})(2.5)).toBeCloseTo(-1 + 2 - 0.5, 2); // ohne Anti-Windup
+    });
+    it('Anti-Windup: löschen bei Vorzeichenwechsel', () => {
+      const at = windup({ AntiWindup: 3 });
+      expect(at(1.999)).toBeCloseTo(2.999, 6);
+      expect(at(2)).toBe(-1);
+      expect(at(3)).toBeCloseTo(-2, 6);
+    });
+  });
+  it('Rauschen durch Abtasten: Stufen, Grenzen und Haltezeit', () => {
+    const { series: [y], at } = sim([['U', 'Ramp', { Steigung: 1, Anfangswert: -1 }], ['A', 'AdcSampling', { Min: 0, Max: 3, Bits: 2, Abtastintervall: 0.1 }], ['S', 'Scope', { Eingaenge: 1 }]], ['U>A', 'A>S'], 6, 0.01);
+    expect([...new Set(y)]).toEqual([0, 1, 2, 3]);
+    expect([at(1.45), at(1.55), at(1.65), at(5.9)]).toEqual([0, 1, 1, 3]);
+    expect(() => sim([['A', 'AdcSampling', { Min: 1, Max: 1 }], ['S', 'Scope']], [])).toThrow('Min');
   });
   it('Scope mit drei Eingängen, Totzone, Begrenzung, Betrag', () => {
     const { series, at } = sim([['U', 'Ramp', { Steigung: -1, Anfangswert: 1 }], ['A', 'Abs'], ['Z', 'DeadZone', { Start: -0.5, Ende: 0.5 }], ['B', 'Saturation', { Min: -0.2, Max: 0.2 }],
@@ -127,6 +190,89 @@ describe('Weitere Blöcke', () => {
     const mean = a.reduce((x, y) => x + y) / a.length, sd = Math.sqrt(a.reduce((x, y) => x + (y - mean) ** 2, 0) / a.length);
     expect(Math.abs(mean)).toBeLessThan(0.1);
     expect(sd).toBeGreaterThan(1.9); expect(sd).toBeLessThan(2.1);
+  });
+});
+
+describe('Echtzeit', () => {
+  const B = (id: string, type: string, params: BlockInstance['params'] = {}) => ({ id, type, x: 0, y: 0, params });
+  const L = (a: string, b: string) => ({ from: { block: a, port: 0 }, to: { block: b, port: 0 } });
+  const model = (K = 2): Model => ({ stopTime: 10, step: 0.01, blocks: [B('E', 'AnalogIn', { Pin: 1, Testwert: 5 }), B('K', 'Gain', { K }), B('A', 'PwmOut', { Pin: 3 })], lines: [L('E', 'K'), L('K', 'A')] });
+  const device = () => {
+    const d = { connected: true, value: 1, writes: [] as number[][], released: 0, read: (pin: number) => (pin === 1 ? d.value : undefined),
+      write: (v: number[]) => { d.writes.push(v); }, release: () => { d.released++; } };
+    return d;
+  };
+  it('läuft im Takt, liest und stellt, lässt sich im Betrieb einstellen', () => {
+    let t = 0;
+    const d = device(), r = new Realtime(model(), d, () => t);
+    t = 100; r.tick();
+    expect(r.result.t.length).toBe(11);
+    expect(d.writes.at(-1)).toEqual([2]);
+    d.value = 4; t = 120; r.tick();
+    expect(d.writes.at(-1)).toEqual([8]);
+    expect(r.tune(model(10))).toBe(true);
+    t = 140; r.tick();
+    expect(d.writes.at(-1)).toEqual([40]);
+    expect(r.tune(model(1e6))).toBe(true);
+    t = 160; r.tick();
+    expect(d.writes.at(-1)).toEqual([4095]);
+    expect(r.tune({ ...model(), step: 0.02 })).toBe(false);
+    r.stop();
+    expect(d.released).toBe(1);
+  });
+  it('rechnet nach einer Pause nicht nach und merkt, wenn das Gerät weg ist', () => {
+    let t = 0;
+    const d = device(), r = new Realtime(model(), d, () => t);
+    t = 5000; r.tick();
+    expect(r.result.t.length).toBeLessThan(5);
+    expect(r.lost).toBeGreaterThan(4.9);
+    d.connected = false;
+    expect(() => r.tick()).toThrow(/Verbindung/);
+  });
+  it('ohne Gerät gilt der Testwert, am Ende ist Schluss', () => {
+    let t = 0;
+    const r = new Realtime({ ...model(), stopTime: 0.1 }, undefined, () => t);
+    for (t = 0; t <= 200; t += 10) r.tick();
+    expect(r.done).toBe(true);
+    expect(r.result.recorded.get('A')).toEqual(Array(11).fill(10));
+  });
+});
+
+describe('Variable Value', () => {
+  it('linear: Schritte, Grenzen, Slider', () => {
+    const k = knobOf({ Min: 0, Max: 1, Schrittweite: 0.1 });
+    expect(stepped(k, 0.2, 1)).toBe(0.3);
+    expect(stepped(k, 0.95, 1)).toBe(1);
+    expect(stepped(k, 0, -1)).toBe(0);
+    expect(valueAt(k, position(k, 0.25))).toBe(0.25);
+  });
+  it('logarithmisch: Schritte in Dekaden', () => {
+    const k = knobOf({ Min: 0.01, Max: 100, Schrittweite: 0.5, Skalierung: 1 });
+    expect(stepped(k, stepped(k, 1, 1), 1)).toBeCloseTo(10);
+    expect(position(k, 1)).toBeCloseTo(0.5);
+    expect(valueAt(k, 0.75)).toBe(10);
+    expect(stepped(k, 0.02, -1)).toBe(0.01);
+    expect(knobProblem({ ...k, min: 0 })).toContain('größer als 0');
+    expect(knobProblem(k)).toBeUndefined();
+  });
+});
+
+describe('Ein- und Ausgänge', () => {
+  const pwm = (pin: number, Frequenz: number) => ({ id: `P${pin}`, type: 'PwmOut', x: 0, y: 0, params: { Pin: pin, Frequenz } });
+  const adc = (pin: number) => ({ id: `A${pin}`, type: 'AnalogIn', x: 0, y: 0, params: { Pin: pin } });
+  it('prüft Pins und Frequenzen für den ESP32-S3', () => {
+    expect(ioProblems([pwm(1, 100), pwm(2, 200), pwm(4, 300), pwm(5, 400), pwm(6, 400), adc(7)], ESP32S3).size).toBe(0);
+    const five = ioProblems([pwm(1, 100), pwm(2, 200), pwm(4, 300), pwm(5, 400), pwm(6, 500)], ESP32S3);
+    expect(five.size).toBe(5);
+    expect(five.get('P1')).toContain('nur 4 verschiedene PWM-Frequenzen');
+    expect(ioProblems([adc(12), pwm(19, 100), pwm(1, 30000)], ESP32S3)).toMatchObject(new Map([['A12', /analoger Eingang/], ['P19', /Möglich/], ['P1', /19531/]].map(([k, v]) => [k as string, expect.stringMatching(v)])));
+    expect(ioProblems([pwm(1, 100), adc(1)], ESP32S3).get('A1')).toBe('Pin 1 benutzt auch P1');
+  });
+  it('kennt Pins mit gemeinsamer Frequenz', () => {
+    const caps = { ...ESP32S3, pins: [{ pin: 1, caps: 8, group: 2 }, { pin: 2, caps: 8, group: 2 }, { pin: 3, caps: 8, group: 3 }] };
+    const p = ioProblems([pwm(1, 100), pwm(2, 200), pwm(3, 300)], caps);
+    expect([...p.keys()]).toEqual(['P1', 'P2']);
+    expect(p.get('P1')).toContain('immer dieselbe Frequenz');
   });
 });
 

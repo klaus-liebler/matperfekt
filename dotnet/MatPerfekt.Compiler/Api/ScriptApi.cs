@@ -29,6 +29,20 @@ namespace MatPerfekt.Scripting
         public static Func<string, string, string> Call = (op, json) => throw new InvalidOperationException("Kein Host verbunden");
         /// <summary>Zeile (0-basiert) der zuletzt begonnenen Skriptanweisung, für Fehlermeldungen.</summary>
         public static int Line = -1;
+
+        /// <summary>Zeitprofil: Aufrufe und Zeit (Stopwatch-Ticks) je Zeile, nur bei "Run and Time".</summary>
+        public static readonly SortedDictionary<int, (int Count, long Ticks)> Profile = new();
+        private static long since;
+
+        /// <summary>Wie "Line = line", rechnet aber die Zeit seit der letzten Marke der vorigen Zeile zu.</summary>
+        public static void Mark(int line)
+        {
+            var now = System.Diagnostics.Stopwatch.GetTimestamp();
+            if (Line >= 0) { var p = Profile[Line]; Profile[Line] = (p.Count, p.Ticks + now - since); }
+            if (line >= 0) { Profile.TryGetValue(line, out var p); Profile[line] = (p.Count + 1, p.Ticks); }
+            Line = line;
+            since = System.Diagnostics.Stopwatch.GetTimestamp();
+        }
     }
 
     /// <summary>Ein Port eines Blocks: block.Out(1), block.In(0).</summary>
@@ -64,6 +78,8 @@ namespace MatPerfekt.Scripting
         public Model(double stopTime = 10, double step = 0.01) { StopTime = stopTime; Step = step; }
         public double StopTime { get; set; }
         public double Step { get; set; }
+        /// <summary>Verfahren mit fester Schrittweite: "rk4", "heun" oder "euler".</summary>
+        public string Solver { get; set; } = "rk4";
         public IReadOnlyList<BlockRef> Blocks => blocks;
 
         /// <summary>Fügt einen Block hinzu. parameters: anonymes Objekt, z. B. new { K = 2, T = 0.5 }.</summary>
@@ -116,6 +132,7 @@ namespace MatPerfekt.Scripting
                 w.WriteStartObject();
                 w.WriteNumber("stopTime", StopTime);
                 w.WriteNumber("step", Step);
+                w.WriteString("solver", Solver);
                 w.WriteStartArray("blocks");
                 foreach (var b in blocks)
                 {
@@ -128,6 +145,7 @@ namespace MatPerfekt.Scripting
                     foreach (var kv in b.Params)
                     {
                         if (kv.Value is double[] v) { w.WriteStartArray(kv.Key); foreach (var e in v) w.WriteNumberValue(e); w.WriteEndArray(); }
+                        else if (kv.Value is string s) w.WriteString(kv.Key, s);
                         else w.WriteNumber(kv.Key, (double)kv.Value);
                     }
                     w.WriteEndObject();
@@ -153,15 +171,19 @@ namespace MatPerfekt.Scripting
             using var doc = JsonDocument.Parse(json);
             var r = doc.RootElement;
             var m = new Model(r.GetProperty("stopTime").GetDouble(), r.GetProperty("step").GetDouble());
+            if (r.TryGetProperty("solver", out var solver)) m.Solver = solver.GetString();
             foreach (var e in r.GetProperty("blocks").EnumerateArray())
             {
                 var b = m.Add(e.GetProperty("type").GetString(), null, e.GetProperty("id").GetString());
                 if (e.TryGetProperty("x", out var x)) b.X = x.GetDouble();
                 if (e.TryGetProperty("y", out var y)) b.Y = y.GetDouble();
                 foreach (var p in e.GetProperty("params").EnumerateObject())
-                    b.Params[p.Name] = p.Value.ValueKind == JsonValueKind.Array
-                        ? p.Value.EnumerateArray().Select(v => v.GetDouble()).ToArray()
-                        : p.Value.GetDouble();
+                    b.Params[p.Name] = p.Value.ValueKind switch
+                    {
+                        JsonValueKind.Array => p.Value.EnumerateArray().Select(v => v.GetDouble()).ToArray(),
+                        JsonValueKind.String => p.Value.GetString(),
+                        _ => p.Value.GetDouble(),
+                    };
             }
             foreach (var l in r.GetProperty("lines").EnumerateArray())
             {
@@ -172,10 +194,25 @@ namespace MatPerfekt.Scripting
         }
     }
 
+    /// <summary>Signal über der Zeit, wie es der Block "To Workspace" ablegt.</summary>
+    public sealed class TimeSeries
+    {
+        public TimeSeries(double[] t, double[] y)
+        {
+            if (t.Length != y.Length) throw new ArgumentException($"TimeSeries: t hat {t.Length}, y hat {y.Length} Werte");
+            T = t; Y = y;
+        }
+        public double[] T { get; }
+        public double[] Y { get; }
+        public override string ToString() => $"{T.Length} Zeitpunkte";
+    }
+
     /// <summary>Ergebnis einer Simulation: Zeitvektor und die Eingänge jedes Scopes.</summary>
     public sealed class SimResult
     {
         internal SimResult(double[] t, Dictionary<string, double[][]> scopes) { T = t; Scopes = scopes; }
+        /// <summary>Signale der Blöcke "To Workspace" nach ihrem Variablennamen: r.Out["h"].Y</summary>
+        public IReadOnlyDictionary<string, TimeSeries> Out { get; internal set; } = new Dictionary<string, TimeSeries>();
         public double[] T { get; }
         public IReadOnlyDictionary<string, double[][]> Scopes { get; }
         /// <summary>Alle Eingänge eines Scopes: r["Scope5"][0].</summary>
@@ -185,7 +222,7 @@ namespace MatPerfekt.Scripting
 
     public static partial class Script
     {
-        private static string Ask(string op, Action<Utf8JsonWriter> body)
+        internal static string Ask(string op, Action<Utf8JsonWriter> body)
         {
             var ms = new MemoryStream();
             using (var w = new Utf8JsonWriter(ms)) { w.WriteStartObject(); body(w); w.WriteEndObject(); }
@@ -210,7 +247,10 @@ namespace MatPerfekt.Scripting
             double[] a => a.ToArray(),
             int[] a => a.Select(e => (double)e).ToArray(),
             IEnumerable<double> e => e.ToArray(),
-            _ => throw new ArgumentException($"Parameter {id}.{name}: Zahl oder double[] erwartet, nicht {v?.GetType().Name ?? "null"}"),
+            Matrix m => m.Length == 1 ? m[0] : m.ToArray(),
+            TimeSeries s => s.T.SelectMany((t, i) => new[] { t, s.Y[i] }).ToArray(), // wie eine Matrix [t y]
+            string s => s, // Ausdruck mit Workspace-Variablen
+            _ => throw new ArgumentException($"{(id == null ? "" : $"Parameter {id}.{name}: ")}Zahl oder double[] erwartet, nicht {v?.GetType().Name ?? "null"}"),
         };
 
         /// <summary>Gibt einen Wert im Ausgabefenster aus (Vektoren und Matrizen lesbar formatiert).</summary>
@@ -334,7 +374,10 @@ namespace MatPerfekt.Scripting
             var scopes = new Dictionary<string, double[][]>();
             foreach (var s in r.GetProperty("scopes").EnumerateObject())
                 scopes[s.Name] = s.Value.EnumerateArray().Select(a => a.EnumerateArray().Select(e => e.ValueKind == JsonValueKind.Number ? e.GetDouble() : double.NaN).ToArray()).ToArray();
-            return new SimResult(t, scopes);
+            static double[] Values(JsonElement a) => a.EnumerateArray().Select(e => e.ValueKind == JsonValueKind.Number ? e.GetDouble() : double.NaN).ToArray();
+            var series = r.TryGetProperty("out", out var o) ? o.EnumerateObject().ToDictionary(s => s.Name, s => new TimeSeries(t, Values(s.Value))) : new();
+            foreach (var s in series) Workspace.Assign(s.Key, s.Value);
+            return new SimResult(t, scopes) { Out = series };
         }
 
         /// <summary>Das Modell, das gerade im Diagramm offen ist.</summary>
@@ -400,6 +443,7 @@ namespace MatPerfekt.Scripting
                 if (ylabel != null) w.WriteString("ylabel", ylabel);
                 if (xscale != null) w.WriteString("xscale", xscale);
             });
+        public static void Plot(TimeSeries s, string label = null, string style = null) { Plot(s.T, s.Y, label, style); XLabel("t in s"); }
         public static void Plot(double[] y, string label = null) => Plot(Enumerable.Range(0, y.Length).Select(i => (double)i).ToArray(), y, label);
         public static void Plot(Func<double, double> f, double a, double b, string label = null)
         {

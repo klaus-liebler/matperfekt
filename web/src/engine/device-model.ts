@@ -1,0 +1,152 @@
+// Macht aus einem Modell das Binärbild für den Interpreter auf dem Gerät (firmware/common/mp_model.c, Format: docs/protocol.md).
+import { ESP32S3, ioPins, ioProblems, type IoCaps } from './io';
+import { knobOf, limit } from './knob';
+import { tfCoeffs } from './library';
+import { ptnOf } from './ptn';
+import { splineM } from './lookup';
+import type { Model } from './model';
+import { Simulator, SimulationError, type Node } from './simulator';
+
+/** Höchstgrenzen des Protokolls (firmware/common/mt_protocol.h) */
+const MAX_SIGNALS = 32, MAX_PAYLOAD = 1024, MAX_NAME = 29, MAX_IMAGE = 65535;
+const NONE = 0xffff;
+
+interface Code { id: number; params?: string[]; values?(n: Node, pin: number): number[]; vector?(n: Node): number[] }
+const PID_PARAMS = ['Kp', 'Ki', 'Kd', 'N', 'Struktur', 'Tn', 'Tv', 'I_aktiv', 'D_aktiv', 'AntiWindup', 'I_min', 'I_max', 'u_min', 'u_max', 'T1'];
+/** −1: Diesen Parameter gibt es nur beim anderen Regler. */
+const PID_CODE: Code = { id: 22, params: PID_PARAMS, values: n => PID_PARAMS.map(k => n.p[k] ?? -1) };
+/** Nummer und Parameter jedes Blocks wie in mp_model.c */
+const CODE: Record<string, Code> = {
+  Sine: { id: 0, params: ['Amplitude', 'Frequenz_Hz', 'Phase_rad', 'Offset'] },
+  Step: { id: 1, params: ['Zeit', 'Endwert', 'Anfangswert'] },
+  Ramp: { id: 2, params: ['Steigung', 'Startzeit', 'Anfangswert'] },
+  Pulse: { id: 3, params: ['Amplitude', 'Periode', 'Breite_Prozent', 'Verzoegerung'] },
+  Constant: { id: 4, params: ['Wert'] },
+  VariableValue: { id: 4, params: ['Startwert'], values: n => [limit(knobOf(n.p), n.p.Startwert)] },
+  Clock: { id: 5 },
+  Noise: { id: 6, params: ['Standardabweichung', 'Mittelwert', 'Abtastzeit', 'Startwert_Zufall'] },
+  FromWorkspace: { id: 7, vector: n => n.v.Daten },
+  Gain: { id: 8, params: ['K'] },
+  SubIn: { id: 8, values: () => [1] }, SubOut: { id: 8, values: () => [1] },
+  Sum: { id: 9, params: ['Vorzeichen2'] },
+  Product: { id: 10 }, Abs: { id: 11 }, Sqrt: { id: 12 },
+  Switch: { id: 13, params: ['Schwelle'] },
+  Saturation: { id: 14, params: ['Min', 'Max'] },
+  DeadZone: { id: 15, params: ['Start', 'Ende'] },
+  Relay: { id: 16, params: ['Ein_ab', 'Aus_ab', 'Wert_Ein', 'Wert_Aus'] },
+  RateLimiter: { id: 17, params: ['Steigend', 'Fallend'] },
+  Integrator: { id: 18, params: ['Startwert'] },
+  PT1: { id: 19, params: ['K', 'T'] },
+  DT1: { id: 20, params: ['K', 'T'] },
+  TransferFcn: { id: 21, vector: n => { const { a, b } = tfCoeffs(n.v.Zaehler, n.v.Nenner); return [b[0], ...a.slice(1).map((aj, j) => b[j + 1] - aj * b[0]), ...a.slice(1)]; } },
+  PID: PID_CODE, PIDT1: PID_CODE,
+  TransportDelay: { id: 23, params: ['Totzeit', 'Anfangswert'] },
+  UnitDelay: { id: 24, params: ['Abtastzeit', 'Anfangswert'] },
+  ZOH: { id: 25, params: ['Abtastzeit'] },
+  DiscreteIntegrator: { id: 26, params: ['K', 'Abtastzeit', 'Anfangswert'] },
+  DigitalIn: { id: 27, values: (_, pin) => [pin] },
+  Lookup: { id: 30, params: ['Interpolation', 'Extrapolation'], vector: n => [...n.v.X, ...n.v.Y, ...(n.p.Interpolation === 2 ? splineM(n.v.X, n.v.Y) : n.v.X.map(() => 0))] },
+  PTn: { id: 31, params: ['K'], values: n => { const q = ptnOf(n.p); return [n.p.K, q.n, q.T, q.Tt]; } },
+  IntegratorLimited: { id: 32, params: ['Startwert', 'Min', 'Max'] },
+  AdcSampling: { id: 29, params: ['Min', 'Max', 'Bits', 'Abtastintervall'] },
+  AnalogIn: { id: 28, params: ['', 'Min', 'Max'], values: (n, pin) => [pin, n.p.Min, n.p.Max] },
+};
+const SINKS = new Set(['Scope', 'ToWorkspace', 'DigitalOut', 'PwmOut']);
+
+class Writer {
+  bytes: number[] = [];
+  private put(size: number, f: (v: DataView) => void) { const v = new DataView(new ArrayBuffer(size)); f(v); this.bytes.push(...new Uint8Array(v.buffer)); }
+  u8(x: number) { this.bytes.push(x & 255); }
+  u16(x: number) { this.put(2, v => v.setUint16(0, x, true)); }
+  u32(x: number) { this.put(4, v => v.setUint32(0, x, true)); }
+  f32(x: number) { this.put(4, v => v.setFloat32(0, finite(x), true)); }
+  f64(x: number) { this.put(8, v => v.setFloat64(0, finite(x), true)); }
+  text(s: string) { const b = new TextEncoder().encode(s); this.u8(b.length); this.bytes.push(...b); }
+}
+
+function finite(v: unknown): number {
+  if (typeof v !== 'number' || !Number.isFinite(Math.fround(v))) throw new Error('Parameter ist keine Zahl oder zu groß');
+  return v;
+}
+/** Kürzt auf höchstens MAX_NAME Byte, ohne ein Zeichen zu zerschneiden. */
+function short(s: string) { while (new TextEncoder().encode(s).length > MAX_NAME) s = [...s].slice(0, -1).join(''); return s; }
+
+export interface DeviceParam { name: string; value: number; min: number; max: number }
+export interface DeviceModel {
+  image: Uint8Array;
+  /** Blöcke "To Workspace" in der Reihenfolge der Signale */
+  recorders: string[];
+  /** Im Betrieb verstellbar, in der Reihenfolge ihrer Nummern */
+  params: DeviceParam[];
+  /** Für diese reicht der Platz im Protokoll nicht: Sie behalten ihren Wert. */
+  fixed: DeviceParam[];
+}
+
+/** model: mit ausgerechneten Parametern */
+export function deviceModel(model: Model, caps: IoCaps = ESP32S3): DeviceModel {
+  const ms = Math.round(model.step * 1000);
+  if (!(ms >= 1) || Math.abs(model.step * 1000 - ms) > 1e-9 || 1000 % ms) throw new SimulationError('Auf dem Gerät muss die Schrittweite 1, 2, 4, 5, 8, 10, 20, 25, 40, 50, 100 … Millisekunden sein');
+  const foreign = model.blocks.find(b => !SINKS.has(b.type) && !Object.hasOwn(CODE, b.type));
+  if (foreign) throw new SimulationError(`${foreign.id}: Eigene C#-Blöcke laufen noch nicht auf dem Gerät`, foreign.id);
+  const [problem] = ioProblems(model.blocks, caps);
+  if (problem) throw new SimulationError(`${problem[0]}: ${problem[1]}`, problem[0]);
+
+  const sim = new Simulator(model);
+  sim.steps().next(); // prüft die Parameter aller Blöcke
+  const { nodes, order } = sim, pins = ioPins(model.blocks), w = new Writer();
+  const blocks = order.filter(n => !SINKS.has(n.bt.type)), index = new Map(blocks.map((n, i) => [n, i]));
+  const source = (n: Node, port: number) => { const s = n.src[port]; return s ? index.get(s.node)! : NONE; };
+  if (blocks.length >= NONE) throw new SimulationError('Zu viele Blöcke für das Gerät');
+  if (pins.length > 32) throw new SimulationError('Höchstens 32 Hardware-Blöcke');
+
+  w.u8(1);
+  w.u8({ rk4: 0, heun: 1, euler: 2 }[model.solver ?? 'rk4']);
+  w.u16(ms); w.u16(blocks.length); w.u8(pins.length);
+  for (const q of pins) { w.u8(q.pin); w.u8(q.mode); w.u32(q.freq); w.u16(q.output ? source(nodes.find(n => n.id === q.block)!, 0) : NONE); }
+
+  const tunable: (DeviceParam & { block: number; param: number; knob: boolean })[] = [];
+  for (const [i, n] of blocks.entries()) {
+    const code = CODE[n.bt.type], names = code.params ?? [];
+    try {
+      const values = code.values?.(n, pins.findIndex(p => p.block === n.id)) ?? names.map(k => n.p[k]);
+      w.u8(code.id);
+      for (let k = 0; k < n.src.length; k++) w.u16(source(n, k));
+      values.forEach(v => w.f64(v));
+      if (code.vector) {
+        const v = code.vector(n);
+        if (v.length >= 8192) throw new Error('Zu viele Werte für das Gerät: höchstens 4095 Zeitpunkte');
+        if (!v.length) throw new Error('Keine Daten');
+        w.u16(v.length);
+        v.forEach(x => w.f32(x));
+      }
+      for (const d of n.bt.params) {
+        const param = names.indexOf(d.name);
+        if (!d.tunable || param < 0 || d.when?.(n.p) === false) continue;
+        const v = values[param], reach = Math.abs(v) * 10 || 10, knob = n.bt.type === 'VariableValue';
+        // Zeitkonstanten dürfen nicht 0 werden
+        const [min, max] = knob ? [n.p.Min, n.p.Max] : d.check ? [0, 1] : [d.name === 'T' || d.name === 'Tn' ? v / 100 : v > 0 ? 0 : -reach, v < 0 ? 0 : reach];
+        tunable.push({ name: knob ? n.id : `${n.id}.${d.name}`, value: v, min, max, block: i, param, knob });
+      }
+    } catch (e) { throw new SimulationError(`${n.id}: ${(e as Error).message}`, n.id); }
+  }
+
+  const recorders = nodes.filter(n => n.bt.type === 'ToWorkspace');
+  if (recorders.length > MAX_SIGNALS) throw new SimulationError(`Höchstens ${MAX_SIGNALS} Blöcke „To Workspace“ auf dem Gerät`);
+  w.u8(recorders.length);
+  for (const n of recorders) {
+    const name = model.blocks.find(b => b.id === n.id)!.params.Variable;
+    w.u16(source(n, 0)); w.text(short(typeof name === 'string' && name ? name : 'simout'));
+  }
+
+  // Erst die Blöcke "Variable Value", dann so viele andere Parameter, wie in eine Nachricht passen
+  let size = 1;
+  const params: typeof tunable = [], fixed: typeof tunable = [];
+  for (const q of [...tunable.filter(q => q.knob), ...tunable.filter(q => !q.knob)]) {
+    const bytes = 14 + new TextEncoder().encode(short(q.name)).length;
+    if (size + bytes > MAX_PAYLOAD || params.length === 255) fixed.push(q); else { size += bytes; params.push(q); }
+  }
+  w.u8(params.length);
+  for (const q of params) { w.u16(q.block); w.u8(q.param); w.f32(q.min); w.f32(q.max); w.text(short(q.name)); }
+  if (w.bytes.length > MAX_IMAGE) throw new SimulationError('Das Modell ist zu groß für das Gerät');
+  return { image: new Uint8Array(w.bytes), recorders: recorders.map(n => n.id), params, fixed };
+}

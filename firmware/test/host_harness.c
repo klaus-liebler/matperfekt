@@ -12,15 +12,36 @@ static const mt_param_t params[] = {{"Kp", &par[0], 0, 10}, {"Ki", &par[1], -5, 
 
 static bool wr(const uint8_t *f, size_t n, void *ctx) { (void)ctx; return fwrite(f, 1, n, stdout) == n; }
 
+static uint16_t level[MT_MAX_IO];
+static mt_io_t conf[MT_MAX_IO];
+static const char *configure(const mt_io_t *l, uint8_t n) {
+    for (uint8_t i = 0; i < n; i++) { if (l[i].pin > 3) return "Pin gibt es nicht"; conf[i] = l[i]; }
+    for (int i = 0; i < MT_MAX_IO; i++) level[i] = 0;
+    return NULL;
+}
+static uint16_t rd(uint8_t i) { return (uint16_t)(conf[i].mode == MT_IO_AI ? 1000 * conf[i].pin + level[0] : 1); }
+static void set(uint8_t i, uint16_t v) { level[i] = v; }
+static uint16_t cap[5000];
+static const char *capture(const uint8_t *p, uint8_t n, uint32_t rate, uint32_t samples) {
+    (void)p; (void)rate;
+    if (n * samples > 5000) return "Zu viele Messwerte";
+    for (uint32_t i = 0; i < n * samples; i++) cap[i] = (uint16_t)i;
+    return NULL;
+}
+static const uint16_t *captured(void) { return cap; }
+static const mt_pin_t pins[] = {{1, 15, MT_PWM_FREE}, {2, 3, 0}, {3, 8, 1}};
+static const mt_io_driver_t io = {pins, 3, 4, 8, 20, 19531, configure, rd, set, capture, captured};
+
 int main(int argc, char **argv) {
     int ticks = argc > 1 ? atoi(argv[1]) : 1000;
-    mt_config_t cfg = {"Host-Test", 1000, signals, 4, params, 3, wr, NULL};
+    mt_config_t cfg = {"Host-Test", 1000, signals, 4, params, 3, wr, NULL, &io, NULL};
     mt_init(&cfg);
     static uint8_t in[65536];
     size_t n = fread(in, 1, sizeof in, stdin), i = 0;
     srand(42);
     while (i < n) { size_t k = 1 + rand() % 7; if (i + k > n) k = n - i; mt_rx(in + i, k); i += k; }
     for (int t = 0; t < ticks; t++) {
+        if (mt_model_tick()) continue;
         for (int s = 0; s < 4; s++) sig[s] = (float)(t * 10 + s);
         mt_sample((uint32_t)t);
     }

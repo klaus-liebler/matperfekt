@@ -4,12 +4,13 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="MathNet.Numerics" Version="5.0.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
   </ItemGroup>
   <ItemGroup>
     <!-- Die Skript-API direkt mitkompilieren: Numerik und Regelungstechnik ohne Roslyn-Umweg testen -->
-    <Compile Include="../MatPerfekt.Compiler/Api/ScriptApi.cs;../MatPerfekt.Compiler/Api/Matrix.cs;../MatPerfekt.Compiler/Api/Control.cs" Link="Api/%(Filename)%(Extension)" />
+    <Compile Include="../MatPerfekt.Compiler/Api/ScriptApi.cs;../MatPerfekt.Compiler/Api/Matrix.cs;../MatPerfekt.Compiler/Api/Control.cs;../MatPerfekt.Compiler/Api/Numerics.cs;../MatPerfekt.Compiler/Api/Workspace.cs" Link="Api/%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../MatPerfekt.Compiler/MatPerfekt.Compiler.csproj" />

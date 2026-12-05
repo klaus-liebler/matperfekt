@@ -1,3 +1,3 @@
 idf_component_register(
-    SRCS "main.c" "usb_descriptors.c" "../../common/mt_protocol.c"
+    SRCS "main.c" "io.c" "usb_descriptors.c" "../../common/mt_protocol.c" "../../common/mp_model.c"
     INCLUDE_DIRS "." "../../common")

@@ -1,5 +1,6 @@
-// Das geöffnete Modell und die Simulationseinstellungen, geteilt zwischen den Arbeitsbereichen.
+// Das geöffnete Modell und die Simulationseinstellungen, geteilt zwischen den Ansichten.
 import type { Model } from './engine/model';
+import type { TextDoc } from './project/documents';
 
 export function exampleModel(): Model {
   // Regelkreis: PI-Regler an PT1-Strecke
@@ -25,11 +26,11 @@ export function exampleModel(): Model {
 
 export const model: Model = exampleModel();
 
-/** Zugriff auf den C#-Code des Arbeitsbereichs "C#-Blöcke" (wird in app.ts verdrahtet). */
+/** Zugriff auf den C#-Compiler (wird in app.ts verdrahtet). */
 export const csharp = {
-  get: (): string => '',
-  set: (_s: string): void => {},
-  compile: async (): Promise<boolean> => false,
-  /** Der Code wurde mit dem Modell gespeichert. */
-  saved: (): void => {},
+  /** Dokument, aus dem die C#-Blöcke der Bibliothek stammen */
+  compiled: (): TextDoc | undefined => undefined,
+  compile: async (_d: TextDoc): Promise<boolean> => false,
+  /** Entfernt die C#-Blöcke aus der Bibliothek (Projekt geschlossen). */
+  reset: (): void => {},
 };

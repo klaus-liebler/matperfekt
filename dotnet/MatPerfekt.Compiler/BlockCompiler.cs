@@ -24,6 +24,8 @@ public sealed class BlockCompiler
     private static readonly CSharpParseOptions ParseOptions = new(LanguageVersion.Latest);
     private static IReadOnlyList<MetadataReference>? references;
     internal static IReadOnlyList<MetadataReference> References => references ??= Net100.References.All.Cast<MetadataReference>().ToArray();
+    /// <summary>Block-API und Usings, die zu jedem Quelltext mit Blöcken gehören</summary>
+    internal static SyntaxTree[] ApiTrees() => [CSharpSyntaxTree.ParseText(ApiSource, ParseOptions, "BlockApi.cs"), CSharpSyntaxTree.ParseText(GlobalUsings, ParseOptions, "GlobalUsings.cs")];
     private int generation;
 
     /// <summary>Typen des zuletzt erfolgreich kompilierten Codes, nach BlockInfo.Type.</summary>
@@ -34,15 +36,9 @@ public sealed class BlockCompiler
         var sw = Stopwatch.StartNew();
         var references = References;
 
-        var trees = new[]
-        {
-            CSharpSyntaxTree.ParseText(source, ParseOptions, UserFile),
-            CSharpSyntaxTree.ParseText(ApiSource, ParseOptions, "BlockApi.cs"),
-            CSharpSyntaxTree.ParseText(GlobalUsings, ParseOptions, "GlobalUsings.cs"),
-        };
         var compilation = CSharpCompilation.Create(
             $"MatPerfekt.User{++generation}",
-            trees,
+            [CSharpSyntaxTree.ParseText(source, ParseOptions, UserFile), .. ApiTrees()],
             references,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary,
                 optimizationLevel: OptimizationLevel.Release,

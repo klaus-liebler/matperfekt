@@ -1,4 +1,4 @@
-// Arbeitsbereich "C#-Blöcke": Monaco-Editor, Kompilieren mit Roslyn im Browser (.NET WebAssembly).
+// Ansicht für C#-Blöcke: Monaco-Editor, Kompilieren mit Roslyn im Browser (.NET WebAssembly).
 import { LitElement, html } from 'lit';
 import { customElement, query, state } from 'lit/decorators.js';
 import * as monaco from 'monaco-editor/editor/editor.api';
@@ -9,47 +9,48 @@ import { setAppStatus, type StatusKind } from '@klaus-liebler/ui-shell/shell/sta
 import { setAppRibbon } from '@klaus-liebler/ui-shell/shell/ribbon.ts';
 import { compileCSharp, CS_PREFIX } from '../csharp/dotnet';
 import { replaceBlocks } from '../engine/library';
-import { sampleCs } from '../sample.cs';
 import { log } from '../log';
-import { detach, guarded, mayReplace, save, type FileEditor } from '../project/editors';
+import { documents, type TextDoc } from '../project/documents';
 import { project } from '../project/project';
 
 (self as any).MonacoEnvironment = { getWorker: () => new EditorWorker() };
 
 @customElement('code-app')
-export class CodeApp extends LitElement implements WorkspaceApp, FileEditor {
+export class CodeApp extends LitElement implements WorkspaceApp {
   @state() private busy = false;
   @state() private status: { text: string; kind: StatusKind } = { text: 'Nicht kompiliert. Der erste Lauf lädt die .NET-Laufzeit.', kind: 'idle' };
   @state() private blocks: string[] = [];
   @query('.ca-editor') private host!: HTMLElement;
   private editor?: monaco.editor.IStandaloneCodeEditor;
-  private pending = sampleCs;
+  private doc?: TextDoc;
+  /** Dokument, aus dem die C#-Blöcke der Bibliothek stammen */
+  compiled?: TextDoc;
+  private running: Promise<unknown> = Promise.resolve();
   /** Nach erfolgreichem Kompilieren (z. B. automatisch speichern). */
   onCompiled: () => void = () => {};
 
+  /** Projekt und Dokument vorhanden? Nur ein Wechsel zeichnet neu, nicht jeder Tastendruck. */
+  @state() private available = '';
+  connectedCallback() { super.connectedCallback(); project.subscribe(() => (this.available = `${project.ready} ${documents.active('blocks')?.title}`)); }
   protected createRenderRoot() { return this; }
 
-  // ---- Projektdatei (project/editors.ts)
-  file?: string;
-  synced?: string;
-  private saved: string | undefined = sampleCs;
-  get dirty() { return this.source !== this.saved; }
-  get suggestedName() { return 'Blöcke'; }
-  fileText() { return this.source; }
-  loadText(text: string) { this.source = text; }
-  markSaved(text: string | undefined) { this.saved = text; this.requestUpdate(); }
-
   protected firstUpdated() {
-    this.editor = monaco.editor.create(this.host, { value: this.pending, language: 'csharp', automaticLayout: true, minimap: { enabled: false }, fontSize: 13 });
-    this.editor.onDidChangeModelContent(() => { this.requestUpdate(); project.changed(); });
+    this.editor = monaco.editor.create(this.host, { model: this.doc?.model ?? null, automaticLayout: true, minimap: { enabled: false }, fontSize: 13 });
     this.editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyB, () => void this.compile());
   }
 
   onShow() { this.editor?.layout(); }
   onHide() {}
 
-  get source() { return this.editor?.getValue() ?? this.pending; }
-  set source(s: string) { this.pending = s; this.editor?.setValue(s); }
+  get source() { return this.doc?.text ?? ''; }
+  set source(s: string) { this.doc?.model.setValue(s); }
+
+  showDoc(d: TextDoc | undefined) {
+    if (this.doc && this.editor) this.doc.view = this.editor.saveViewState();
+    this.doc = d;
+    this.editor?.setModel(d?.model ?? null);
+    if (d) this.editor?.restoreViewState(d.view);
+  }
 
   protected willUpdate() {
     setAppStatus(this, {
@@ -57,35 +58,29 @@ export class CodeApp extends LitElement implements WorkspaceApp, FileEditor {
       extra: this.blocks.length ? html`${this.blocks.map(b => html`<span class="sb-chip">${b}</span>`)}` : null,
     });
     setAppRibbon(this, [
-      { id: 'cs', label: 'C#', groups: [
+      { id: 'doc', label: 'C#', groups: [
         { label: 'Übersetzen', commands: [
-          { id: 'compile', label: 'Kompilieren', icon: 'build', disabled: this.busy, title: 'Mit Roslyn im Browser übersetzen (Strg+B). Blöcke erscheinen in der Bibliothek des Modells.', run: () => void this.compile() },
-        ] },
-        { label: 'Datei', commands: [
-          { id: 'save', label: 'Speichern', icon: 'save', title: 'Im Projekt speichern (Strg+S)', run: () => void guarded('Speichern', () => save('blocks')) },
-        ] },
-        { label: 'Vorlage', commands: [
-          { id: 'example', label: 'Beispiel', icon: 'example', title: 'Beispielblöcke (Sättigung, PT2) laden', run: () => void guarded('Beispiel', () => this.loadExample()) },
+          { id: 'compile', label: 'Kompilieren', icon: 'build', disabled: this.busy || !this.doc, title: 'Mit Roslyn im Browser übersetzen (Strg+B). Blöcke erscheinen in der Bibliothek des Modells.', run: () => void this.compile() },
         ] },
       ] },
     ]);
   }
 
-  /** Code, der mit einem Modell geladen wurde: gehört zum Modell, nicht zu einer Blockdatei. */
-  setFromModel(s: string) { detach(this, false); this.source = s; this.markSaved(this.source); }
-
-  private async loadExample() {
-    if (!(await mayReplace('blocks'))) return;
-    this.setFromModel(sampleCs);
+  /** Übersetzt ein Dokument (Standard: das angezeigte); mehrere Aufrufe laufen nacheinander. */
+  compile(doc = this.doc): Promise<boolean> {
+    if (!doc) return Promise.resolve(false);
+    const next = this.running.then(() => this.compileNow(doc));
+    this.running = next;
+    return next;
   }
 
-  async compile(): Promise<boolean> {
-    if (this.busy) return false;
+  reset() { this.compiled = undefined; this.blocks = []; replaceBlocks(CS_PREFIX, []); }
+
+  private async compileNow(doc: TextDoc): Promise<boolean> {
     this.busy = true;
     try {
-      const { result, types } = await compileCSharp(this.source, m => (this.status = { text: m, kind: 'busy' }));
-      const model = this.editor?.getModel();
-      if (model) monaco.editor.setModelMarkers(model, 'csharp', result.diagnostics.map(d => ({
+      const { result, types } = await compileCSharp(doc.text, m => (this.status = { text: m, kind: 'busy' }));
+      monaco.editor.setModelMarkers(doc.model, 'csharp', result.diagnostics.map(d => ({
         severity: d.severity === 'error' ? monaco.MarkerSeverity.Error : monaco.MarkerSeverity.Warning,
         message: `${d.id}: ${d.message}`,
         startLineNumber: d.line + 1, startColumn: d.column + 1, endLineNumber: d.endLine + 1, endColumn: d.endColumn + 1,
@@ -96,6 +91,7 @@ export class CodeApp extends LitElement implements WorkspaceApp, FileEditor {
         this.status = { text: `${n} Fehler beim Kompilieren`, kind: 'error' };
         return false;
       }
+      this.compiled = doc; // vor replaceBlocks: das meldet die neue Bibliothek sofort weiter
       replaceBlocks(CS_PREFIX, types);
       this.blocks = types.map(t => t.label ?? t.type);
       this.status = { text: `${types.length} Block/Blöcke in ${result.milliseconds.toFixed(0)} ms kompiliert`, kind: 'ok' };

@@ -21,9 +21,23 @@ describe('Modelldatei', () => {
     expect(bad(d => (d.model.step = 0))).toThrow(/Schrittweite/);
     expect(bad(d => d.model.blocks.push({ ...d.model.blocks[0] }))).toThrow(/doppelt/);
     expect(bad(d => (d.model.lines[0].to.block = 'Gibtsnicht'))).toThrow(/Ungültige Linie/);
-    expect(bad(d => (d.model.blocks[0].params.Zeit = 'eins'))).toThrow(/keine Zahl/)
+    expect(bad(d => (d.model.blocks[0].params.Zeit = ''))).toThrow(/keine Zahl/);
+    expect(bad(d => (d.model.blocks[0].params.Zeit = 't0 + 1'))).not.toThrow();
+    expect(bad(d => (d.model.solver = 'ode99'))).toThrow(/Solver/);
+    expect(bad(d => (d.model.lines[0].route = [10, 20]))).toThrow(/Ungültige Linie/);
     expect(bad(d => (d.model.blocks[0].params.Zeit = [1, 'x']))).toThrow(/Zahlenvektor/);
     expect(() => bad(d => (d.model.blocks[0].params.Zeit = [1, 2]))()).not.toThrow();;
+  });
+
+  it('speichert Grafik und lehnt kaputte ab', () => {
+    const model = { ...exampleModel(), shapes: [
+      { type: 'rect' as const, x: 0, y: 0, w: 100, h: 50, color: '#334455', width: 2, dash: 'dotted' as const, fill: '#ffeedd' },
+      { type: 'line' as const, x: 10, y: 10, w: 40, h: -20, color: '#000000', width: 1, dash: 'solid' as const, arrow: true },
+      { type: 'text' as const, x: 5, y: 5, w: 0, h: 0, text: 'Strecke\nmit PT2', size: 14, color: '#111111', bold: true, italic: true },
+    ] };
+    expect(parse(serialize({ name: 'g', model, csharp: '' })).model).toEqual(model);
+    for (const broken of [{ ...model.shapes[0], dash: 'wellig' }, { ...model.shapes[2], size: 'groß' }, { ...model.shapes[0], fill: 'javascript:' }, { type: 'kreis', x: 0, y: 0 }])
+      expect(() => parse(serialize({ name: 'g', model: { ...model, shapes: [broken as never] }, csharp: '' }))).toThrow(/Grafik/);
   });
 
   it('erkennt C#-Blöcke', () => {

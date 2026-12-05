@@ -1,0 +1,183 @@
+{
+  "format": "matperfekt-model",
+  "version": 1,
+  "name": "tank",
+  "model": {
+    "stopTime": 60,
+    "step": 0.05,
+    "solver": "rk4",
+    "blocks": [
+      {
+        "id": "Zulauf",
+        "type": "Step",
+        "x": 40,
+        "y": 50,
+        "params": {
+          "Zeit": 2,
+          "Endwert": "u0",
+          "Anfangswert": 0
+        }
+      },
+      {
+        "id": "Pumpe",
+        "type": "Gain",
+        "x": 160,
+        "y": 50,
+        "params": {
+          "K": "c1"
+        }
+      },
+      {
+        "id": "Bilanz",
+        "type": "Sum",
+        "x": 280,
+        "y": 60,
+        "params": {
+          "Vorzeichen2": -1
+        }
+      },
+      {
+        "id": "Füllstand",
+        "type": "Integrator",
+        "x": 400,
+        "y": 60,
+        "params": {
+          "Startwert": 0
+        }
+      },
+      {
+        "id": "Scope",
+        "type": "Scope",
+        "x": 640,
+        "y": 40,
+        "params": {
+          "Eingaenge": 4
+        }
+      },
+      {
+        "id": "Export",
+        "type": "ToWorkspace",
+        "x": 640,
+        "y": 180,
+        "params": {
+          "Variable": "h"
+        }
+      },
+      {
+        "id": "Wurzel",
+        "type": "Sqrt",
+        "x": 380,
+        "y": 180,
+        "params": {}
+      },
+      {
+        "id": "Ablauf",
+        "type": "Gain",
+        "x": 480,
+        "y": 180,
+        "params": {
+          "K": "c2"
+        }
+      }
+    ],
+    "lines": [
+      {
+        "from": {
+          "block": "Zulauf",
+          "port": 0
+        },
+        "to": {
+          "block": "Pumpe",
+          "port": 0
+        },
+        "name": "u"
+      },
+      {
+        "from": {
+          "block": "Pumpe",
+          "port": 0
+        },
+        "to": {
+          "block": "Bilanz",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Bilanz",
+          "port": 0
+        },
+        "to": {
+          "block": "Füllstand",
+          "port": 0
+        },
+        "name": "h_dot"
+      },
+      {
+        "from": {
+          "block": "Füllstand",
+          "port": 0
+        },
+        "to": {
+          "block": "Scope",
+          "port": 0
+        },
+        "name": "h"
+      },
+      {
+        "from": {
+          "block": "Bilanz",
+          "port": 0
+        },
+        "to": {
+          "block": "Scope",
+          "port": 1
+        },
+        "name": "h_dot"
+      },
+      {
+        "from": {
+          "block": "Füllstand",
+          "port": 0
+        },
+        "to": {
+          "block": "Export",
+          "port": 0
+        },
+        "name": "h"
+      },
+      {
+        "from": {
+          "block": "Füllstand",
+          "port": 0
+        },
+        "to": {
+          "block": "Wurzel",
+          "port": 0
+        },
+        "name": "h"
+      },
+      {
+        "from": {
+          "block": "Wurzel",
+          "port": 0
+        },
+        "to": {
+          "block": "Ablauf",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Ablauf",
+          "port": 0
+        },
+        "to": {
+          "block": "Bilanz",
+          "port": 1
+        }
+      }
+    ]
+  },
+  "csharp": ""
+}

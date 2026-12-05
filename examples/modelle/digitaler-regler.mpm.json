@@ -1,0 +1,218 @@
+{
+  "format": "matperfekt-model",
+  "version": 1,
+  "name": "Digitaler Regler",
+  "model": {
+    "stopTime": 20,
+    "step": 0.01,
+    "blocks": [
+      {
+        "id": "Sollwert",
+        "type": "Step",
+        "x": 20,
+        "y": 50,
+        "params": {
+          "Zeit": 1,
+          "Endwert": 1
+        }
+      },
+      {
+        "id": "Differenz",
+        "type": "Sum",
+        "x": 150,
+        "y": 60,
+        "params": {
+          "Vorzeichen2": -1
+        }
+      },
+      {
+        "id": "Abtaster",
+        "type": "ZOH",
+        "x": 280,
+        "y": 60,
+        "params": {
+          "Abtastzeit": 0.2
+        }
+      },
+      {
+        "id": "Kp",
+        "type": "Gain",
+        "x": 410,
+        "y": 20,
+        "params": {
+          "K": 0.8
+        }
+      },
+      {
+        "id": "Ki",
+        "type": "DiscreteIntegrator",
+        "x": 410,
+        "y": 110,
+        "params": {
+          "K": 0.6,
+          "Abtastzeit": 0.2
+        }
+      },
+      {
+        "id": "Regler",
+        "type": "Sum",
+        "x": 540,
+        "y": 60,
+        "params": {
+          "Vorzeichen2": 1
+        }
+      },
+      {
+        "id": "Strecke",
+        "type": "PT1",
+        "x": 410,
+        "y": 210,
+        "params": {
+          "K": 1,
+          "T": 1.5
+        }
+      },
+      {
+        "id": "Totzeit",
+        "type": "TransportDelay",
+        "x": 540,
+        "y": 210,
+        "params": {
+          "Totzeit": 0.3
+        }
+      },
+      {
+        "id": "Scope",
+        "type": "Scope",
+        "x": 650,
+        "y": 130,
+        "params": {
+          "Eingaenge": 3
+        }
+      }
+    ],
+    "lines": [
+      {
+        "from": {
+          "block": "Sollwert",
+          "port": 0
+        },
+        "to": {
+          "block": "Differenz",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Differenz",
+          "port": 0
+        },
+        "to": {
+          "block": "Abtaster",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Abtaster",
+          "port": 0
+        },
+        "to": {
+          "block": "Kp",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Abtaster",
+          "port": 0
+        },
+        "to": {
+          "block": "Ki",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Kp",
+          "port": 0
+        },
+        "to": {
+          "block": "Regler",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Ki",
+          "port": 0
+        },
+        "to": {
+          "block": "Regler",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Regler",
+          "port": 0
+        },
+        "to": {
+          "block": "Strecke",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Strecke",
+          "port": 0
+        },
+        "to": {
+          "block": "Totzeit",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Totzeit",
+          "port": 0
+        },
+        "to": {
+          "block": "Differenz",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Sollwert",
+          "port": 0
+        },
+        "to": {
+          "block": "Scope",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Totzeit",
+          "port": 0
+        },
+        "to": {
+          "block": "Scope",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Regler",
+          "port": 0
+        },
+        "to": {
+          "block": "Scope",
+          "port": 2
+        }
+      }
+    ]
+  },
+  "csharp": ""
+}

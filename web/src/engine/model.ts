@@ -1,4 +1,23 @@
 import type { ParamValue } from './block';
-export interface BlockInstance { id: string; type: string; x: number; y: number; params: Record<string, ParamValue> }
-export interface Line { from: { block: string; port: number }; to: { block: string; port: number } }
-export interface Model { blocks: BlockInstance[]; lines: Line[]; stopTime: number; step: number }
+/** Anzeigefenster eines Scopes: Lage im Editor und Achsengrenzen (null oder nicht angegeben: automatisch) */
+export interface ScopeWindowState { /** Fenster ist geöffnet */ open?: boolean; x: number; y: number; w: number; h: number; xlim?: [number | null, number | null]; ylim?: [number | null, number | null] }
+export interface BlockInstance { id: string; type: string; x: number; y: number; params: Record<string, ParamValue>; window?: ScopeWindowState; /** Inhalt eines Submodells */ sub?: Diagram }
+export interface Line {
+  from: { block: string; port: number }; to: { block: string; port: number };
+  /** Signalname, gleich für alle Leitungen desselben Ausgangs */
+  name?: string;
+  /** Von Hand verlegt (ui/routing.ts); ohne Angabe sucht sich die Leitung ihren Weg */
+  route?: number[];
+}
+export const SOLVERS = { rk4: 'Runge-Kutta (ode4)', heun: 'Heun (ode2)', euler: 'Euler (ode1)' };
+export type Solver = keyof typeof SOLVERS;
+export const DASHES = { solid: 'durchgezogen', dashed: 'gestrichelt', dotted: 'gepunktet' };
+export type ShapeType = 'text' | 'line' | 'rect';
+/** Grafik im Diagramm. Linie: von (x, y) nach (x+w, y+h). Farben als #rrggbb, ohne fill ist ein Rechteck durchsichtig */
+export interface Shape {
+  type: ShapeType; x: number; y: number; w: number; h: number; color: string;
+  text?: string; size?: number; bold?: boolean; italic?: boolean;
+  width?: number; dash?: keyof typeof DASHES; arrow?: boolean; fill?: string;
+}
+export interface Diagram { blocks: BlockInstance[]; lines: Line[]; shapes?: Shape[] }
+export interface Model extends Diagram { stopTime: number; step: number; solver?: Solver }

@@ -46,14 +46,46 @@ namespace MatPerfekt.Wasm
         public static string RunScript(string source) =>
             JsonSerializer.Serialize(Runner.Run(source, HostCall), Json.Default.ScriptResult);
 
+        /// <summary>Wie RunScript, mit Zeitprofil je Zeile.</summary>
+        [JSExport]
+        public static string RunProfile(string source) =>
+            JsonSerializer.Serialize(Runner.Profile(source, HostCall), Json.Default.ScriptResult);
+
+        /// <summary>Prüft ein Skript, ohne es auszuführen.</summary>
+        [JSExport]
+        public static string CheckScript(string source) =>
+            JsonSerializer.Serialize(Runner.Check(source), Json.Default.ScriptResult);
+
+        /// <summary>IntelliSense (ScriptAssist.cs). kind: complete, signature, hover oder describe (source ist dann der Eintrag).</summary>
+        [JSExport]
+        public static string Assist(string kind, string source, int position, bool blocks) =>
+            JsonSerializer.Serialize(kind == "describe" ? Runner.Describe(source) : Runner.Assist(kind, source, position, blocks), Json.Default.AssistResult);
+
+        /// <summary>Befehl aus dem Command Window.</summary>
+        [JSExport]
+        public static string RunCommand(string source) =>
+            JsonSerializer.Serialize(Runner.Command(source, HostCall), Json.Default.ScriptResult);
+
+        /// <summary>Berechnet Blockparameter. expressions und Antwort sind JSON-Listen.</summary>
+        [JSExport]
+        public static string Evaluate(string expressions) =>
+            JsonSerializer.Serialize(Runner.Evaluate(JsonSerializer.Deserialize(expressions, Json.Default.StringArray)!), Json.Default.ParameterValueArray);
+
+        /// <summary>Signal aus der Simulation als Variable speichern.</summary>
+        [JSExport] public static void SetSeries(string name, double[] t, double[] y) => Runner.SetSeries(name, t, y);
+        [JSExport] public static void ReportVariables() => Runner.Report(HostCall);
+
         [JSExport] public static void SetParam(int handle, string name, double value) => Instances[handle].SetParam(name, value);
         [JSExport] public static double[] Init(int handle) => Instances[handle].Init();
         [JSExport] public static double[] Output(int handle, double t, double[] u, double[] x) => Instances[handle].Output(t, u, x);
         [JSExport] public static double[] Derivative(int handle, double t, double[] u, double[] x) => Instances[handle].Derivative(t, u, x);
     }
 
-    [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+    [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals)]
     [JsonSerializable(typeof(CompileResult))]
     [JsonSerializable(typeof(ScriptResult))]
+    [JsonSerializable(typeof(AssistResult))]
+    [JsonSerializable(typeof(string[]))]
+    [JsonSerializable(typeof(ParameterValue[]))]
     internal partial class Json : JsonSerializerContext { }
 }

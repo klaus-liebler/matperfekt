@@ -1,0 +1,140 @@
+{
+  "format": "matperfekt-model",
+  "version": 1,
+  "name": "PID-Regelkreis",
+  "model": {
+    "stopTime": 15,
+    "step": 0.01,
+    "blocks": [
+      {
+        "id": "Sollwert",
+        "type": "Step",
+        "x": 20,
+        "y": 50,
+        "params": {
+          "Zeit": 1,
+          "Endwert": 1
+        }
+      },
+      {
+        "id": "Differenz",
+        "type": "Sum",
+        "x": 160,
+        "y": 60,
+        "params": {
+          "Vorzeichen2": -1
+        }
+      },
+      {
+        "id": "Regler",
+        "type": "PID",
+        "x": 300,
+        "y": 60,
+        "params": {
+          "Kp": 2,
+          "Ki": 1,
+          "Kd": 1.5,
+          "N": 5
+        }
+      },
+      {
+        "id": "Strecke",
+        "type": "TransferFcn",
+        "x": 440,
+        "y": 60,
+        "params": {
+          "Zaehler": [
+            1
+          ],
+          "Nenner": [
+            1,
+            0.8,
+            1
+          ]
+        }
+      },
+      {
+        "id": "Scope",
+        "type": "Scope",
+        "x": 580,
+        "y": 180,
+        "params": {
+          "Eingaenge": 3
+        }
+      }
+    ],
+    "lines": [
+      {
+        "from": {
+          "block": "Sollwert",
+          "port": 0
+        },
+        "to": {
+          "block": "Differenz",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Differenz",
+          "port": 0
+        },
+        "to": {
+          "block": "Regler",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Regler",
+          "port": 0
+        },
+        "to": {
+          "block": "Strecke",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Strecke",
+          "port": 0
+        },
+        "to": {
+          "block": "Differenz",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Sollwert",
+          "port": 0
+        },
+        "to": {
+          "block": "Scope",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Strecke",
+          "port": 0
+        },
+        "to": {
+          "block": "Scope",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Regler",
+          "port": 0
+        },
+        "to": {
+          "block": "Scope",
+          "port": 2
+        }
+      }
+    ]
+  },
+  "csharp": ""
+}

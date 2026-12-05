@@ -18,7 +18,7 @@ Online: **https://liebler.iui.hs-osnabrueck.de/matperfekt/** (Ausrollen: [deploy
 
 ## Entwicklung
 
-Die Oberfläche nutzt das Anwendungsfenster `@klaus-liebler/ui-shell` (Ribbon, Arbeitsbereiche, Statusleiste) wie
+Die Oberfläche nutzt das Anwendungsfenster `@klaus-liebler/ui-shell` (Ribbon, Statusleiste) wie
 Factory-in-a-Box und sensact. Es wird per `file:`-Link aus dem Nachbarordner eingebunden, also neben diesem Repo
 [npm-packages](https://github.com/klaus-liebler/npm-packages) klonen:
 
@@ -57,7 +57,7 @@ WebUSB funktioniert nur in Chromium-Browsern (Chrome, Edge) und nur über `https
 
 ### C#-Skripte (statt MATLAB-Skripten)
 
-Im Arbeitsbereich **Skript** laufen C#-Top-Level-Anweisungen, übersetzt mit Roslyn im Browser (F5).
+In einem **Skript** laufen C#-Top-Level-Anweisungen, übersetzt mit Roslyn im Browser (F5).
 Die API steht in `dotnet/MatPerfekt.Compiler/Api/ScriptApi.cs`; die Gegenseite in der Web-App in `web/src/script/host.ts`.
 
 ```csharp
@@ -73,13 +73,47 @@ Show(m);   // im Diagramm öffnen
 
 Funktionsübersicht mit MATLAB-Entsprechungen (Matrizen, Control System Toolbox): [docs/script-api.md](docs/script-api.md).
 
+Nach einem Lauf zeigt das Panel unter dem Editor alle Variablen mit Typ, Größe und Wert; Doppelklick öffnet die Details.
+
 Skripte laufen in einem Web Worker mit eigener .NET-Laufzeit (`web/src/script/worker.ts`): die Seite bleibt bedienbar, „Stopp“ (Umschalt+F5) bricht ein hängendes Skript ab.
 
 ### Projektdateien
 
-Der Projekt-Explorer links zeigt Modelle (`.mpm.json`), Skripte (`.cs`) und C#-Blöcke (`.blocks.cs`). Die Dateien liegen im
-Browser-Speicher oder, in Chrome und Edge, in einem lokalen Ordner. Strg+S speichert das offene Dokument ins Projekt.
+Zuerst wird ein Ordner auf dem eigenen Rechner geöffnet (Chrome, Edge). Darin liegen Modelle (`.mpm.json`), Skripte (`.cs`) und
+C#-Blöcke (`.blocks.cs`); der Projekt-Explorer links zeigt sie. Auch neue Dateien und Beispiele entstehen dort. Browser ohne
+Zugriff auf lokale Ordner (Firefox, Safari) speichern ersatzweise im Browser.
+
+Geöffnete Dateien sind Tabs, je mit eigenem Rückgängig-Verlauf. Die Menüs richten sich nach der sichtbaren Datei. `*` heißt
+ungespeichert, Strg+S speichert. Nach dem Neuladen sind die Tabs wieder da, sobald der Ordner wieder freigegeben ist.
+
+### Modelle
+
+- **Leitungen** suchen sich rechtwinklig ihren Weg. Anklicken markiert, Ziehen verschiebt ein Stück, „…“ an der Leitung ändert den Signalnamen.
+- **Blöcke umbenennen:** Doppelklick auf die Beschriftung unter dem Block, oder Feld „Name“ in den Eigenschaften.
+- **Menü Simulation:** Stoppzeit, Schrittweite, Solver und schrittweises Simulieren.
+- **Scopes:** Ein Doppelklick öffnet das Anzeigefenster mit Achsen und Messlinien. „Abdocken“ macht daraus ein eigenes Browserfenster. Offene Fenster merkt sich das Modell.
+- **Blockparameter** sind Zahlen, Vektoren oder Ausdrücke mit Variablen aus dem Workspace: `2*c1`, `[1 2*w0 w0^2]`. Fehlt eine Variable, ist der Block rot umrandet.
+- **To Workspace** legt ein Signal als Variable ab (`h.T`, `h.Y`), **From Workspace** speist eine Zeitreihe oder eine Matrix `[t y]` ein.
+- **Variable Value** (Quellen): Slider und Eingabefeld im Block, auf Wunsch mit Tasten für Auf und Ab. Wirkt sofort, auch in Echtzeit.
+- **Hardware-Blöcke:** digitaler Ein- und Ausgang, analoger Eingang (0 bis 4095), PWM-Ausgang (0 bis 4095, Frequenz einstellbar).
+  Passt ein Pin oder eine Frequenz nicht zum Gerät, ist der Block rot umrandet. Der ESP32-S3 kann vier verschiedene PWM-Frequenzen gleichzeitig.
+- **Echtzeit** (Menü Simulation) rechnet das Modell im Takt der Uhr und verbindet die Hardware-Blöcke mit dem Gerät.
+  Der Regler läuft im Browser, alle 10 ms oder seltener: nur für langsame Strecken. Beim Stopp gehen die Ausgänge aus,
+  ebenso 0,5 s nach einem Absturz oder abgezogenem Kabel. Wird MatPerfekt unsichtbar, endet der Lauf.
+- **Aufzeichnen** (Menü Simulation) ist für hohe Abtastraten: Das Gerät misst die analogen Eingänge in seinen Speicher, danach rechnet das Modell
+  mit diesen Werten. Die Schrittweite bestimmt die Abtastrate (bis 83 kHz, höchstens 100000 Werte). Ausgänge sind dabei aus.
+- Ohne Gerät liefern die Eingänge ihren Testwert, und die Ausgänge werden nur aufgezeichnet.
+
+### Command Window und Skripte
+
+Unten im Command Window laufen einzelne C#-Befehle. Sie teilen sich die Variablen mit den Skripten. Im Menü **Skript** gibt es
+Abschnitte (`//%%`), Run and Time (Zeit je Zeile) und Publish (HTML-Bericht nach `html/`). Einzelheiten: [docs/script-api.md](docs/script-api.md).
+Beispiele zum Ausprobieren liegen in [examples](examples/README.md).
+
+### Hardware
+
+**Start ▸ Gerät verbinden** öffnet Monitor & Tune als eigenen Tab.
 
 ## Lizenz
 
-MIT, siehe [LICENSE](LICENSE).
+MIT, siehe [LICENSE](LICENSE). Mitgelieferte Bibliotheken: [THIRD-PARTY.md](THIRD-PARTY.md).

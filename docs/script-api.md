@@ -1,18 +1,47 @@
 # C#-Skript-API: MATLAB-Entsprechungen
 
-Skripte im Arbeitsbereich **Skript** sind C#-Top-Level-Anweisungen. Alle Funktionen unten sowie `System.Math` (`Sin`, `Exp`, `PI` …) sind ohne Präfix nutzbar. Quelltext: `dotnet/MatPerfekt.Compiler/Api/`.
+Skripte (`.cs`) sind C#-Top-Level-Anweisungen. Alle Funktionen unten sowie `System.Math` (`Sin`, `Exp`, `PI` …) sind ohne Präfix nutzbar. Quelltext: `dotnet/MatPerfekt.Compiler/Api/`.
+
+## Command Window, Workspace und Abschnitte
+
+Skripte und Befehle teilen sich die Variablen, sie bleiben nach dem Lauf erhalten. Stopp leert den Workspace.
+
+| MATLAB | MatPerfekt |
+|---|---|
+| `x = 3`, `x*2` im Command Window | ebenso; ohne `;` erscheint das Ergebnis (`ans = 6`) |
+| `clear`, `clear x`, `who`, `whos`, `clc`, `close all` | ebenso, nur im Command Window |
+| `%%` trennt Abschnitte | `//%%` trennt Abschnitte, Strg+Enter führt den aktuellen aus |
+
+Klassen und lokale Funktionen gelten nur im Skript oder Abschnitt, in dem sie stehen. Für andere Abschnitte eine Variable nehmen: `Func<double, double> f = x => x * x;`.
+
+## Modelle und Workspace
+
+| Simulink | MatPerfekt |
+|---|---|
+| Variable im Blockparameter | `m["Gain1"]["K"] = "2*c1"` oder im Eigenschaftenfeld |
+| `out = sim(mdl)` | `var r = Simulate(CurrentModel());` |
+| `out.h` (To Workspace) | `r.Out["h"].T`, `r.Out["h"].Y`, ab dem nächsten Lauf auch `h.T`, `h.Y` |
+| Solver wählen | `m.Solver = "rk4"`, `"heun"` oder `"euler"` |
 
 ## Matrizen und lineare Algebra
 
 | MATLAB | MatPerfekt |
 |---|---|
-| `A = [1 2; 3 4]` | `var A = Mat("1 2; 3 4");` |
+| `A = [1 2; 3 4]` im Command Window | `A = [[1, 2], [3, 4]]` |
+| `A = [1 2; 3 4]` im Skript | `Matrix A = [[1, 2], [3, 4]];` oder `var A = Mat("1 2; 3 4");` |
+| `v = [1 2 3]`, `v = [1; 2; 3]` | `Matrix v = [1, 2, 3];`, `Matrix v = [[1], [2], [3]];` |
 | `eye(n)`, `zeros(r,c)`, `ones(r,c)`, `diag(v)` | `Eye(n)`, `Zeros(r, c)`, `Ones(r, c)`, `Diag(1, 2, 3)` |
 | `A'`, `A*B`, `A.*B`, `A./B`, `A^n` | `A.T`, `A * B`, `A.Times(B)`, `A.Over(B)`, `A.Pow(n)` |
 | `A\b`, `inv(A)`, `det(A)` | `Solve(A, b)` bzw. `A.Solve(b)`, `Inv(A)`, `Det(A)` |
 | `eig(A)`, `expm(A)`, `rank(A)`, `trace(A)`, `norm(A)` | `Eig(A)`, `Expm(A)`, `Rank(A)`, `Trace(A)`, `Norm(A)` |
+| `[U,S,V] = svd(A)`, `[Q,R] = qr(A)`, `chol(A)` | `var (U, S, V) = Svd(A);`, `var (Q, R) = Qr(A);`, `Chol(A)` |
+| `pinv(A)`, `null(A)`, `orth(A)` | `Pinv(A)`, `Null(A)`, `Orth(A)` |
 | `[A B; C D]` | `Matrix.Block(new[,] { { A, B }, { C, D } })` |
 | `A(i,j)` (1-basiert) | `A[i, j]` (0-basiert) |
+
+Funktionen gehen auch klein geschrieben: `inv(A)`, `sin(x)`, `pi`. Hat eine Variable denselben Namen, gilt die Variable.
+
+Gerechnet wird mit [Math.NET Numerics](https://numerics.mathdotnet.com). Alles daraus ist in Skripten verfügbar, zum Beispiel `A.ToMathNet().ConditionNumber()` oder `MathNet.Numerics.SpecialFunctions.Gamma(3)`.
 
 ## Polynome und Vektoren
 
@@ -22,6 +51,10 @@ Skripte im Arbeitsbereich **Skript** sind C#-Top-Level-Anweisungen. Alle Funktio
 | `polyval(p,x)`, `polyfit(x,y,n)`, `conv(p,q)` | `Polyval(p, x)`, `Polyfit(x, y, n)`, `Conv(p, q)` |
 | `linspace`, `logspace`, `a:h:b` | `Linspace(a, b, n)`, `Logspace(a, b, n)`, `Arange(a, b, h)` |
 | `interp1(t,y,x)` | `Interp(t, y, x)` |
+| `mean`, `median`, `std`, `var` | `Mean(x)`, `Median(x)`, `Std(x)`, `Var(x)` |
+| `fft(x)`, `ifft(X)`, `abs(fft(x))` | `Fft(x)`, `Ifft(X)`, `Abs(Fft(x))` |
+| `[t,y] = ode45(@(t,y) [y(2); -y(1)], [0 10], [1; 0])` | `var (t, y) = Ode45((t, y) => [y[1], -y[0]], [0, 10], [1, 0]);` |
+| `plot(t, y(:,1))` | `Plot(t, y.GetColumn(0))` |
 
 ## Systeme (Control System Toolbox, SISO)
 

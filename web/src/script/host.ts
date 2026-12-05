@@ -2,8 +2,10 @@
 // Simulieren, Plotten, Ausgabe und Zugriff auf das Modell im Diagramm.
 import type { Model } from '../engine/model';
 import { Simulator } from '../engine/simulator';
+import { flatten } from '../engine/submodel';
 import { library, byType } from '../engine/library';
 import { formatVector } from '../engine/block';
+import { expressionsOf, withValues, workspaceSignals, type Values } from '../engine/expressions';
 import { parse, serialize } from '../model-io';
 import type { ScriptHost } from '../csharp/dotnet';
 
@@ -21,12 +23,21 @@ export interface Figure { title: string; rows: number; cols: number; axes: Axes[
 const newAxes = (row = 0, col = 0, rowSpan = 1, colSpan = 1): Axes =>
   ({ row, col, rowSpan, colSpan, title: '', xlabel: '', ylabel: '', xlim: [null, null], ylim: [null, null], xscale: 'linear', series: [] });
 
+/** Eine Variable des Skripts: Tabelle (cells) oder Text. Werte sind fertig formatiert (Api/Workspace.cs). */
+export interface Variable { name: string; type: string; size: string; value: string; text?: string; head?: string[]; cells?: string[][]; truncated?: boolean }
+
 export interface HostIO {
   print(line: string): void;
+  /** Berechnet Blockparameter im Workspace des Skripts */
+  evaluate?(expressions: string[]): Values;
   /** Modell im Diagramm öffnen */
   show(m: Model): void;
   /** Modell, das im Diagramm offen ist */
   current(): Model;
+  /** Variablen am Ende des Laufs, auch nach einem Laufzeitfehler */
+  vars?(v: Variable[]): void;
+  /** Zeitprofil: Zeile (ab 0), Durchläufe, Millisekunden */
+  profile?(lines: [number, number, number][]): void;
 }
 
 /** Ordnet Blöcke ohne Position von links nach rechts nach ihrer Tiefe im Signalfluss an. */
@@ -64,6 +75,13 @@ export function modelFromScript(json: string): Model {
   return parse(serialize({ name: 'Skript', model: m, csharp: '' })).model;
 }
 
+/** Skripte kennen den Inhalt von Submodellen nicht: Er kommt aus dem Modell, das sie mit CurrentModel() gelesen haben. */
+function withContent(m: Model, open?: Model): Model {
+  const old = new Map(open?.blocks.map(b => [b.id, b]));
+  for (const b of m.blocks) if (b.type === 'Submodel' && !b.sub && old.get(b.id)?.type === 'Submodel') b.sub = old.get(b.id)!.sub;
+  return m;
+}
+
 export function describeBlocks(): string {
   return library.map(b => {
     const p = b.params.map(q => `${q.name}=${Array.isArray(q.default) ? `[${formatVector(q.default)}]` : q.default}`).join(', ');
@@ -71,9 +89,9 @@ export function describeBlocks(): string {
   }).join('\n');
 }
 
-export function createScriptHost(io: HostIO): { host: ScriptHost; figures: Figure[] } {
-  const figures: Figure[] = [];
-  let axes: Axes | undefined;
+/** figures: vorhandene Diagramme. Der erste Plot ersetzt sie, Figure() und Subplot() ergänzen sie, Title() usw. beschriften sie. */
+export function createScriptHost(io: HostIO, figures: Figure[] = []): { host: ScriptHost; figures: Figure[] } {
+  let axes: Axes | undefined = figures.at(-1)?.axes.at(-1), old = figures.length > 0;
   const figure = () => {
     if (!figures.length) figures.push({ title: '', rows: 1, cols: 1, axes: [] });
     return figures[figures.length - 1];
@@ -83,12 +101,21 @@ export function createScriptHost(io: HostIO): { host: ScriptHost; figures: Figur
     if (!axes || !f.axes.includes(axes)) { axes = newAxes(); f.axes.push(axes); }
     return axes;
   };
+  let open: Model | undefined;
   const host: ScriptHost = (op, json) => {
     switch (op) {
       case 'print': io.print(JSON.parse(json)); return 'null';
-      case 'figure': figures.push({ title: JSON.parse(json).title ?? '', rows: 1, cols: 1, axes: [] }); axes = undefined; return 'null';
+      case 'figure': {
+        const title: string = JSON.parse(json).title ?? '', same = old && title ? figures.findIndex(f => f.title === title) : -1;
+        if (same >= 0) figures.splice(same, 1); // Abschnitt noch einmal ausgeführt
+        figures.push({ title, rows: 1, cols: 1, axes: [] });
+        axes = undefined;
+        old = false;
+        return 'null';
+      }
       case 'subplot': {
         const { rows, cols, span, title } = JSON.parse(json) as { rows: number; cols: number; span: number[]; title?: string };
+        old = false;
         const f = figure();
         const placeholder = f.rows === 1 && f.cols === 1 && f.axes.length === 1 && !f.axes[0].series.length;
         if (placeholder) f.axes = [];
@@ -119,16 +146,20 @@ export function createScriptHost(io: HostIO): { host: ScriptHost; figures: Figur
       }
       case 'plot': {
         const { x, y, label, style } = JSON.parse(json) as { x: (number | null)[]; y: (number | null)[]; label: string; style?: string };
+        if (old) { figures.length = 0; axes = undefined; old = false; }
         const a = currentAxes();
         a.series.push({ x: x.map(v => v ?? NaN), y: y.map(v => v ?? NaN), label: label || `y${a.series.length + 1}`, style });
         return 'null';
       }
       case 'simulate': {
-        const res = new Simulator(modelFromScript(json)).run();
-        return JSON.stringify({ t: res.t, scopes: Object.fromEntries(res.scopes) });
+        const m = flatten(withContent(modelFromScript(json), open)), formulas = expressionsOf(m);
+        const res = new Simulator(withValues(m, formulas.length && io.evaluate ? io.evaluate(formulas) : new Map())).run();
+        return JSON.stringify({ t: res.t, scopes: Object.fromEntries(res.scopes), out: workspaceSignals(m, res) });
       }
-      case 'current': return JSON.stringify(io.current());
-      case 'show': io.show(modelFromScript(json)); return 'null';
+      case 'current': return JSON.stringify(open = io.current());
+      case 'show': io.show(withContent(modelFromScript(json), open)); return 'null';
+      case 'vars': io.vars?.(JSON.parse(json).vars); return 'null';
+      case 'profile': io.profile?.(JSON.parse(json)); return 'null';
       case 'blocks': return JSON.stringify(describeBlocks());
       default: throw new Error(`Unbekannte Skript-Funktion ${op}`);
     }

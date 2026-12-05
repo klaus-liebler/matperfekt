@@ -1,0 +1,140 @@
+// Rechnet der Interpreter der Firmware (C) wie der Simulator? Übersetzt wird mit cc oder mit dem Befehl aus MT_CC.
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { deviceModel } from '../src/engine/device-model';
+import { library } from '../src/engine/library';
+import type { Model } from '../src/engine/model';
+import { Simulator } from '../src/engine/simulator';
+import { flatten } from '../src/engine/submodel';
+import { parse } from '../src/model-io';
+
+const fw = resolve(__dirname, '../../firmware'), cc = process.env.MT_CC;
+let exe = '';
+beforeAll(() => {
+  exe = join(mkdtempSync(join(tmpdir(), 'mp-')), cc ? 'model.cjs' : 'model');
+  execFileSync(cc ?? 'cc', ['-std=gnu11', '-O1', '-Wall', '-Wextra', '-Werror', '-I', join(fw, 'common'),
+    join(fw, 'test/model_harness.c'), join(fw, 'common/mp_model.c'), '-lm', '-o', exe], { shell: !!cc, stdio: 'pipe' });
+}, 120000);
+
+const runImage = (image: Uint8Array, steps: number) =>
+  execFileSync(cc ? process.execPath : exe, [...(cc ? [exe] : []), String(steps)], { input: image, maxBuffer: 1e9 }).toString().trimEnd();
+/** Liefert je Schritt die Werte der Blöcke "To Workspace". */
+const runC = (m: Model, steps: number) => runImage(deviceModel(m).image, steps).split('\n').map(l => l.trim().split(' ').map(Number));
+
+/** Jeder Block mit Ausgang bekommt einen "To Workspace". */
+function withRecorders(m: Model): Model {
+  const blocks = [...m.blocks], lines = [...m.lines];
+  for (const n of new Simulator(m).nodes) if (n.y.length) {
+    blocks.push({ id: 'R' + blocks.length, type: 'ToWorkspace', x: 0, y: 0, params: { Variable: n.id } });
+    lines.push({ from: { block: n.id, port: 0 }, to: { block: blocks.at(-1)!.id, port: 0 } });
+  }
+  return { ...m, blocks, lines };
+}
+
+function compare(m: Model, tolerance = 2e-3) {
+  const model = withRecorders(m), steps = Math.round(m.stopTime / m.step), c = runC(model, steps), sim = new Simulator(model).run();
+  expect(c.length).toBe(steps + 1);
+  deviceModel(model).recorders.forEach((id, i) => {
+    const y = sim.recorded.get(id)!, size = Math.max(1e-3, ...y.map(Math.abs));
+    const worst = Math.max(...y.map((v, k) => Math.abs(v - c[k][i]))) / size;
+    expect(worst, `${model.blocks.find(b => b.id === id)!.params.Variable}: größte Abweichung`).toBeLessThan(tolerance);
+  });
+}
+
+const block = (id: string, type: string, params = {}) => ({ id, type, x: 0, y: 0, params });
+const line = (from: string, to: string, port = 0) => ({ from: { block: from, port: 0 }, to: { block: to, port } });
+
+describe('Modell auf dem Gerät', () => {
+  it('rechnet jeden Block wie der Simulator, mit jedem Solver', () => {
+    // Alle Blöcke hängen an Quellen mit verschiedenen Signalen
+    const skip = new Set(['Scope', 'ToWorkspace', 'DigitalOut', 'PwmOut', 'DigitalIn', 'AnalogIn', 'Submodel']);
+    const all = library.filter(t => !skip.has(t.type) && !t.type.startsWith('cs:'));
+    expect(all.length).toBeGreaterThan(25);
+    for (const solver of ['rk4', 'heun', 'euler'] as const) for (let part = 0; part < all.length; part += 14) {
+      const blocks = [block('a', 'Sine', { Frequenz_Hz: 0.7 }), block('b', 'Pulse', { Periode: 0.9 })], lines: Model['lines'] = [];
+      for (const t of all.slice(part, part + 14)) {
+        const id = 'x' + t.type;
+        blocks.push(block(id, t.type, t.type === 'TransferFcn' ? { Zaehler: [1, 3, 2], Nenner: [2, 3, 5] } : t.type === 'TransportDelay' ? { Totzeit: 0.123 } : t.type === 'AdcSampling' ? { Min: -0.8, Max: 0.8, Bits: 14 } : {}));
+        for (let i = 0; i < 3; i++) lines.push(line(i === 1 ? 'b' : 'a', id, i));
+      }
+      compare({ blocks, lines, stopTime: 3, step: 0.005, solver });
+    }
+  }, 120000);
+
+  it('rechnet Regelkreise wie der Simulator', () => {
+    compare({ stopTime: 10, step: 0.01, blocks: [block('w', 'Step'), block('e', 'Sum'), block('r', 'PID', { Kd: 0.2 }), block('b', 'Saturation', { Min: -3, Max: 3 }), block('g', 'TransferFcn'), block('z', 'UnitDelay', { Abtastzeit: 0.05 }), block('t', 'TransportDelay', { Totzeit: 0.1 })],
+      lines: [line('w', 'e'), line('t', 'e', 1), line('e', 'r'), line('r', 'b'), line('b', 'g'), line('g', 'z'), line('z', 't')] });
+  }, 60000);
+
+  it('rechnet jede Kennlinie wie der Simulator', () => {
+    for (const Interpolation of [0, 1, 2]) for (const Extrapolation of [0, 1]) compare({ stopTime: 4, step: 0.01,
+      blocks: [block('s', 'Sine', { Amplitude: 3, Frequenz_Hz: 0.4 }), block('k', 'Lookup', { X: [-2, -0.5, 0.1, 1, 2.5], Y: [1, -1, 0.5, 2, 1.5], Interpolation, Extrapolation })],
+      lines: [line('s', 'k')] }, 1e-4);
+  }, 60000);
+
+  it('rechnet PTn-Glieder wie der Simulator', () => {
+    for (const solver of ['rk4', 'euler'] as const) for (const params of [{ K: 2, T_E: 0.3, T_B: 1.7 }, { K: 1, T_E: 0.9, T_B: 1.2 }, { Eingabe: 1, n: 5, T: 0.2, Totzeit: 0 }, { Eingabe: 1, n: 1, T: 0.4, Totzeit: 0.25 }])
+      compare({ stopTime: 6, step: 0.01, solver, blocks: [block('p', 'Pulse', { Periode: 3 }), block('g', 'PTn', params)], lines: [line('p', 'g')] });
+  }, 60000);
+
+  it('rechnet den begrenzten Integrator wie der Simulator', () => {
+    for (const solver of ['rk4', 'heun', 'euler'] as const)
+      compare({ stopTime: 8, step: 0.01, solver, blocks: [block('s', 'Sine', { Amplitude: 2, Frequenz_Hz: 0.3 }), block('i', 'IntegratorLimited', { Startwert: 0.2, Min: -0.5, Max: 1 })], lines: [line('s', 'i')] });
+  }, 60000);
+
+  it('rechnet Submodelle wie der Simulator (aufgelöst)', () => {
+    const strecke = { blocks: [block('u', 'SubIn', { Nummer: 1 }), block('g', 'TransferFcn'), block('y', 'SubOut', { Nummer: 1 })], lines: [line('u', 'g'), line('g', 'y')] };
+    compare(flatten({ stopTime: 5, step: 0.01, blocks: [block('w', 'Step'), block('e', 'Sum'), block('r', 'PID'), { ...block('Strecke', 'Submodel'), sub: strecke }],
+      lines: [line('w', 'e'), line('Strecke', 'e', 1), line('e', 'r'), line('r', 'Strecke')] }));
+  }, 60000);
+
+  it('rechnet jede Variante des PID-Reglers wie der Simulator', () => {
+    for (const type of ['PID', 'PIDT1']) for (const Struktur of [0, 1]) for (const AntiWindup of [0, 1, 2, 3]) compare({ stopTime: 12, step: 0.01,
+      blocks: [block('w', 'Pulse', { Periode: 6 }), block('e', 'Sum'), block('r', type, { Struktur, AntiWindup, T1: 0.05, Kp: 3, Ki: 2, Kd: 0.1, Tn: 1.5, Tv: 0.03, N: 30, I_min: -0.2, I_max: 0.8, u_min: -0.5, u_max: 1.2 }), block('b', 'Saturation', { Min: -0.5, Max: 1.2 }), block('g', 'TransferFcn')],
+      lines: [line('w', 'e'), line('g', 'e', 1), line('e', 'r'), line('r', 'b'), line('b', 'g')] }, 0.01);
+  }, 60000);
+
+  it('bedient die Pins', () => {
+    const m: Model = { stopTime: 1, step: 0.001, lines: [line('ein', 'k'), line('k', 'aus'), line('d', 's')], blocks: [block('d', 'DigitalIn', { Pin: 2 }), block('ein', 'AnalogIn', { Pin: 1 }), block('k', 'Gain', { K: 2.5 }), block('aus', 'PwmOut', { Pin: 5 }), block('s', 'ToWorkspace')] };
+    expect(runC(m, 2)).toEqual([[1000, 2500], [1000, 2500], [1000, 2500]]);
+  }, 60000);
+
+  it('meldet instabile Modelle', () => {
+    const m: Model = { stopTime: 1, step: 0.1, solver: 'euler', blocks: [block('i', 'Integrator', { Startwert: 1 }), block('k', 'Gain', { K: 1e30 })], lines: [line('i', 'k'), line('k', 'i')] };
+    expect(runImage(deviceModel(m).image, 10)).toContain('instabil');
+  });
+
+  it('nimmt die Beispielmodelle an', () => {
+    const dir = resolve(__dirname, '../../examples/modelle');
+    let ok = 0;
+    for (const f of readdirSync(dir)) {
+      const m = parse(readFileSync(join(dir, f), 'utf8')).model;
+      let image;
+      try { image = deviceModel(m).image; } catch (e) { expect((e as Error).message).toMatch(/C#-Blöcke|Schrittweite/); continue; }
+      expect(runImage(image, 5), f).not.toContain('Fehler');
+      ok++;
+    }
+    expect(ok).toBeGreaterThan(2);
+  });
+
+  it('lehnt ab, was nicht geht', () => {
+    const one = (type: string, params = {}, step = 0.01): Model => ({ stopTime: 1, step, blocks: [block('b', type, params)], lines: [] });
+    expect(() => deviceModel(one('Gain', {}, 0.003))).toThrow('Schrittweite');
+    expect(() => deviceModel(one('cs:Filter'))).toThrow('C#');
+    expect(() => deviceModel(one('constructor'))).toThrow();
+    expect(() => deviceModel(one('PwmOut', { Pin: 20 }))).toThrow('Pin 20');
+    expect(() => deviceModel(one('Gain', { K: 1e300 }))).toThrow('keine Zahl');
+    expect(runImage(deviceModel(one('TransportDelay', { Totzeit: 1e9 })).image, 1)).toContain('Totzeit');
+  });
+
+  it('übersteht beschädigte Bilder', () => {
+    const { image } = deviceModel(parse(readFileSync(resolve(__dirname, '../../examples/modelle/pid-regelkreis.mpm.json'), 'utf8')).model);
+    for (let k = 0; k < image.length; k += 29) expect(runImage(image.slice(0, k), 1)).toContain('Fehler');
+    let seed = 1;
+    const rnd = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+    for (let k = 0; k < 60; k++) { const bad = image.slice(); for (let i = 0; i < 3; i++) bad[rnd(bad.length)] = rnd(256); runImage(bad, 3); } // darf nicht abstürzen
+  }, 120000);
+});

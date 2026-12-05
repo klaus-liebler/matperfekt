@@ -1,0 +1,166 @@
+using System.Reflection;
+using System.Text.RegularExpressions;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+
+namespace MatPerfekt.Compiler;
+
+// Gemeinsamer Workspace von Skripten und Command Window, wie in MATLAB: Variablen bleiben nach dem Lauf erhalten.
+// Der nächste Lauf sieht sie als statische Felder der Klasse Program. Eigene Deklarationen des Skripts verdecken
+// sie einfach, und die Positionen in Fehlermeldungen bleiben richtig.
+public sealed partial class ScriptRunner
+{
+    /// <summary>Code: Typname für den nächsten Lauf; null, wenn der Typ im Skript selbst steht oder anonym ist (dann nur Anzeige).</summary>
+    private sealed record Variable(string Type, string? Code, object? Value);
+    private readonly Dictionary<string, Variable> variables = [];
+
+    /// <summary>Vorsilbe für neue Werte eines Befehls: so darf "x = x + 0.5" den alten Wert lesen und den Typ ändern.</summary>
+    private const string New = "__neu_";
+    private static string PlainName(string name) => name.StartsWith(New) ? name[New.Length..] : name;
+
+    /// <summary>Felder für alle Variablen des Workspace, die im Skript vorkommen. all: für alle.</summary>
+    private (string[] Names, SyntaxTree Tree) WorkspaceFields(SyntaxTree script, bool all = false)
+    {
+        var names = (all ? variables.Keys : Identifiers(script).Distinct())
+            .Where(n => n != "Program" && variables.TryGetValue(n, out var v) && v.Code != null).ToArray();
+        var code = names.Length == 0 ? "" : $"{(all ? "global using static Program; " : "")}partial class Program {{ {string.Join(" ", names.Select(n => $"public static {variables[n].Code} @{n};"))} }}";
+        return (names, CSharpSyntaxTree.ParseText(code, ParseOptions, "Workspace.cs"));
+    }
+
+    /// <summary>Der Typ ist auch im nächsten Skript bekannt.</summary>
+    private static bool Reusable(ITypeSymbol t, IAssemblySymbol script) => t switch
+    {
+        IArrayTypeSymbol a => Reusable(a.ElementType, script),
+        INamedTypeSymbol n => !n.IsAnonymousType && !SymbolEqualityComparer.Default.Equals(n.ContainingAssembly, script)
+            && n.TypeArguments.All(a => Reusable(a, script)) && (n.ContainingType == null || Reusable(n.ContainingType, script)),
+        _ => t.TypeKind == TypeKind.Dynamic,
+    };
+
+    /// <summary>Meldet alle Variablen an die Web-App.</summary>
+    public void Report(Func<string, string, string> host)
+    {
+        Api().Asm.GetType("MatPerfekt.Scripting.Host")!.GetField("Call")!.SetValue(null, host);
+        List<(string, string, object?)> list = [.. variables.Select(v => (v.Key, v.Value.Type, v.Value.Value))];
+        if (list.Count == 0 && !reported) return;
+        reported = true;
+        try { Api().Asm.GetType("MatPerfekt.Scripting.Workspace")!.GetMethod("Report")!.Invoke(null, [list]); }
+        catch (TargetInvocationException e) { Print(host, $"Workspace: {e.InnerException?.Message}"); }
+    }
+    private bool reported;
+
+    private static void Print(Func<string, string, string> host, string text) =>
+        host("print", System.Text.Json.JsonSerializer.Serialize(text, ScriptJson.Default.String));
+
+    /// <summary>
+    /// Befehl aus dem Command Window: C#-Anweisungen oder ein Ausdruck. Ohne Semikolon am Ende erscheint der Wert
+    /// ("ans = …"). Neue Variablen brauchen kein "var". Dazu clear, who und whos wie in MATLAB.
+    /// </summary>
+    public ScriptResult Command(string source, Func<string, string, string> host)
+    {
+        var text = source.Trim();
+        if (BuiltIn(text, host)) return new ScriptResult(true, [], null, -1, 0, 0);
+
+        // Erst als Ausdruck lesen: als Anweisung wäre "A * B;" die Deklaration eines Zeigers
+        var expression = SyntaxFactory.ParseExpression(text.TrimEnd(';', ' ', '\t', '\r', '\n'), options: ParseOptions);
+        if (!expression.ContainsDiagnostics) return Evaluate("", expression, text.EndsWith(';'), host);
+
+        // Mehrere Anweisungen: nur die letzte kann ohne Semikolon stehen. Mit Semikolon folgt hier eine leere Anweisung.
+        var closed = text + "\n;";
+        var root = CSharpSyntaxTree.ParseText(closed, ParseOptions).GetCompilationUnitRoot();
+        if (root.ContainsDiagnostics && Lines(text) is { Length: > 1 } lines)
+        {
+            var r = Command(lines[0], host);
+            foreach (var line in lines.Skip(1)) if (r.Success) r = Command(line, host);
+            return r;
+        }
+        var last = root.Members.LastOrDefault() as GlobalStatementSyntax;
+        return last?.Statement switch
+        {
+            ExpressionStatementSyntax s => Evaluate(text[..s.SpanStart], s.Expression, false, host),
+            LocalDeclarationStatementSyntax d => Run(Declare(closed), host, [.. d.Declaration.Variables.Select(v => v.Identifier.ValueText)]),
+            _ => Run(Declare(text), host),
+        };
+    }
+
+    private ScriptResult Evaluate(string before, ExpressionSyntax e, bool quiet, Func<string, string, string> host)
+    {
+        ScriptResult Go(string code, params string[] echo) => Run(Declare(before) + code, host, quiet ? [] : echo);
+        switch (e)
+        {
+            case AssignmentExpressionSyntax { RawKind: (int)SyntaxKind.SimpleAssignmentExpression, Left: IdentifierNameSyntax x } a when before == "":
+                return Go($"{TypeFor(a.Right)} {New}{x.Identifier.ValueText} = {a.Right};", x.Identifier.ValueText);
+            case AssignmentExpressionSyntax a:
+                return Run(Declare($"{before}{e};"), host, quiet ? [] : Targets(a.Left));
+            case PostfixUnaryExpressionSyntax { Operand: IdentifierNameSyntax x, RawKind: not (int)SyntaxKind.SuppressNullableWarningExpression }:
+                return Go($"{e};", x.Identifier.ValueText);
+            case IdentifierNameSyntax x when variables.TryGetValue(x.Identifier.ValueText, out var v) && v.Code != null:
+                return Go("{ }", x.Identifier.ValueText); // nur ausgeben
+        }
+        var r = Go($"{TypeFor(e)} {New}ans = {e};", "ans");
+        // CS0815: liefert nichts (Plot, Print …), also nur ausführen
+        return r.Diagnostics.Any(d => d.Id == "CS0815") ? Go($"{e};") : r;
+    }
+
+    /// <summary>"A = [[1, 2], [3, 4]]" ist ohne Typangabe eine Matrix.</summary>
+    private static string TypeFor(ExpressionSyntax value) => value is CollectionExpressionSyntax ? "Matrix" : "var";
+
+    /// <summary>Befehle ohne Semikolon, einer je Zeile. Offene Klammern halten Zeilen zusammen.</summary>
+    private static string[] Lines(string text)
+    {
+        var parts = new List<string>();
+        int depth = 0, from = 0, end = 0;
+        foreach (var t in SyntaxFactory.ParseTokens(text).TakeWhile(t => !t.IsKind(SyntaxKind.EndOfFileToken)))
+        {
+            if (depth == 0 && end > from && text.AsSpan(end, t.SpanStart - end).Contains('\n')) { parts.Add(text[from..end]); from = t.SpanStart; }
+            depth += t.Text is "(" or "[" or "{" ? 1 : t.Text is ")" or "]" or "}" ? -1 : 0;
+            end = t.Span.End;
+        }
+        return [.. parts, text[from..]];
+    }
+
+    private static string[] Targets(ExpressionSyntax left) => left switch
+    {
+        IdentifierNameSyntax x => [x.Identifier.ValueText],
+        TupleExpressionSyntax t when t.Arguments.All(a => a.Expression is IdentifierNameSyntax) => [.. t.Arguments.SelectMany(a => Targets(a.Expression))],
+        _ => [],
+    };
+
+    /// <summary>Setzt "var" vor Zuweisungen, deren Ziele vorher nicht vorkommen.</summary>
+    private static string Declare(string text)
+    {
+        var root = CSharpSyntaxTree.ParseText(text, ParseOptions).GetCompilationUnitRoot();
+        foreach (var s in root.Members.OfType<GlobalStatementSyntax>().Select(g => g.Statement).OfType<ExpressionStatementSyntax>().Reverse())
+        {
+            if (s.Expression is not AssignmentExpressionSyntax { RawKind: (int)SyntaxKind.SimpleAssignmentExpression } a) continue;
+            var names = Targets(a.Left);
+            var used = root.DescendantTokens().TakeWhile(t => t.SpanStart < s.SpanStart).Concat(a.Right.DescendantTokens()).Select(t => t.ValueText);
+            if (names.Length > 0 && !used.Intersect(names).Any()) text = text.Insert(s.SpanStart, TypeFor(a.Right) + " ");
+        }
+        return text;
+    }
+
+    [GeneratedRegex(@"^(clear|clearvars|who|whos)((?:\s+\w+)*)\s*;?$")]
+    private static partial Regex BuiltInCommand();
+
+    private bool BuiltIn(string text, Func<string, string, string> host)
+    {
+        var m = BuiltInCommand().Match(text);
+        if (!m.Success) return false;
+        var args = m.Groups[2].Value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        if (m.Groups[1].Value.StartsWith("clear"))
+        {
+            if (args is [] or ["all"]) variables.Clear();
+            else foreach (var a in args) variables.Remove(a);
+            Report(host);
+        }
+        else
+        {
+            var shown = variables.Where(v => args.Length == 0 || args.Contains(v.Key)).ToArray();
+            if (shown.Length == 0) Print(host, "Keine Variablen");
+            else if (m.Groups[1].Value == "who") Print(host, "Variablen: " + string.Join("  ", shown.Select(v => v.Key)));
+            else foreach (var v in shown) Print(host, $"{v.Key.PadRight(shown.Max(x => x.Key.Length))}  {v.Value.Type}");
+        }
+        return true;
+    }
+}

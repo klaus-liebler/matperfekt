@@ -4,8 +4,10 @@
 // Ablauf je Hauptschritt (wie Simulink): output() aller Blöcke in sortierter Reihenfolge (major = true),
 // dann update() (diskrete Zustände, Speicher), dann Integration der kontinuierlichen Zustände per RK4
 // (dafür weitere output()/derivative()-Aufrufe mit major = false, die keinen Speicher verändern dürfen).
-export type ParamValue = number | number[];
-export interface ParamDef { name: string; default: ParamValue; tunable?: boolean; help?: string }
+/** Text: Name (bei Textparametern) oder Ausdruck mit Workspace-Variablen (engine/expressions.ts) */
+export type ParamValue = number | number[] | string;
+export interface ParamDef { name: string; default: ParamValue; tunable?: boolean; help?: string; /** Auswahl, gespeichert als Nummer */ options?: string[]; /** 0 oder 1 */ check?: boolean; /** Text ist eine Taste */ key?: boolean;
+  /** Nur dann von Bedeutung. Darf nicht von einstellbaren Parametern abhängen. */ when?: (p: Record<string, number>) => boolean }
 
 /** Parameter eines Blocks, getrennt nach Skalaren und Vektoren. */
 export interface Resolved { p: Record<string, number>; v: Record<string, number[]> }
@@ -21,6 +23,8 @@ export interface BlockContext extends Resolved {
   y: Float64Array;     // Ausgänge (schreiben)
   x: Float64Array;     // kontinuierliche Zustände (in init: Anfangswerte schreiben)
   dx: Float64Array;    // Ableitungen (schreiben)
+  /** Verbundenes Gerät (Echtzeit) oder eine Aufzeichnung davon */
+  hw?: { read(pin: number, t: number): number | undefined };
   /** Speicher des Blocks während eines Simulationslaufs (diskrete Zustände, Puffer …) */
   s: Record<string, any>;
 }
@@ -32,14 +36,14 @@ export interface BlockType {
   category: string;
   /** Anzeigename, falls abweichend von type */
   label?: string;
-  /** Kurztext im Blocksymbol, z. B. "× 2" */
-  text?(r: Resolved): string;
   inputs: PerParams<number>;
   outputs: PerParams<number>;
   states?: PerParams<number>;
   /** true, wenn y direkt von u abhängt (für die Ausführungsreihenfolge und die Erkennung algebraischer Schleifen) */
   directFeedthrough: PerParams<boolean>;
   params: ParamDef[];
+  /** Eingang 0 während der Simulation aufzeichnen */
+  record?: boolean;
   init?(c: BlockContext): void;
   output(c: BlockContext): void;
   update?(c: BlockContext): void;
@@ -52,7 +56,8 @@ const val = <T>(x: PerParams<T> | undefined, r: Resolved, fallback: T): T =>
 export function resolve(bt: BlockType, params: Record<string, ParamValue>): Resolved {
   const r: Resolved = { p: {}, v: {} };
   for (const d of bt.params) {
-    const value = params[d.name] ?? d.default;
+    const given = params[d.name] ?? d.default, value = typeof given === 'string' ? d.default : given;
+    if (typeof value === 'string') continue; // Textparameter
     if (Array.isArray(d.default)) r.v[d.name] = Array.isArray(value) ? value : [value];
     else r.p[d.name] = Array.isArray(value) ? (value[0] ?? 0) : value;
   }

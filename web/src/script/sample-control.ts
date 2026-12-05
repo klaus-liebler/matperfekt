@@ -1,7 +1,7 @@
 export const sampleControl = `// MatPerfekt – Regelungstechnik wie mit der MATLAB Control System Toolbox
 // Ausführen mit F5. Funktionen: Tf, Zpk, Ss, Feedback, Series, Parallel, Minreal, C2d,
 // Pole, Zero, DcGain, Damp, StepInfo, Margin, Step, Impulse, Lsim, Bode, MarginPlot, Nyquist, Pzmap, Rlocus,
-// Matrizen: Mat("1 2; 3 4"), Inv, Det, Eig, Expm, Rank, Ctrb, Obsv, Acker, Roots, Polyfit …
+// Matrizen: Matrix A = [[1, 2], [3, 4]], Inv, Det, Eig, Expm, Rank, Ctrb, Obsv, Acker, Roots, Polyfit …
 
 var s = Tf("s");
 var G = 1 / (s * (s + 1) * (s + 1));          // Strecke: Integrator mit zwei Verzögerungen
@@ -33,7 +33,7 @@ var Td = C2d(T, 0.5);
 Figure("Zeitdiskret"); Step(T, Td);
 
 // Zustandsraum: Pole platzieren
-var A = Mat("0 1; -2 -3"); var B = Mat("0; 1");
+Matrix A = [[0, 1], [-2, -3]], B = [[0], [1]];
 var K = Acker(A, B, new[] { -4.0, -5 });
 Print("K ="); Print(K);
 Print("Eigenwerte A − BK:"); Print(Eig(A - B * K));

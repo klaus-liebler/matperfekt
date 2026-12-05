@@ -1,7 +1,7 @@
 // MatPerfekt Skript-API: Matrizen und lineare Algebra (wie in MATLAB).
 //
-//   var A = Mat("0 1; -2 -3");        // wie [0 1; -2 -3]
-//   var x = A.Solve(Mat("0; 1"));     // A \ b
+//   Matrix A = [[0, 1], [-2, -3]];    // wie [0 1; -2 -3], auch Mat("0 1; -2 -3")
+//   var x = A.Solve([[0], [1]]);      // A \ b
 //   Print(A.T * A);  Print(Inv(A));  Print(Eig(A));  Print(Expm(A));
 #nullable disable
 using System;
@@ -9,13 +9,45 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Text;
+using MathNet.Numerics.LinearAlgebra;
 
 namespace MatPerfekt.Scripting
 {
-    /// <summary>Reelle Matrix (zeilenweise gespeichert). Vektoren sind n×1 oder 1×n.</summary>
+    /// <summary>Zeile oder einzelne Zahl in einem Matrixliteral. So ist [1, 2] eine Zeile und [[1], [2]] eine Spalte.</summary>
+    [CollectionBuilder(typeof(Matrix), nameof(Matrix.CreateRow))]
+    public readonly struct MatrixRow
+    {
+        internal readonly double[] Values;
+        internal readonly bool IsNumber;
+        internal MatrixRow(double[] values, bool isNumber = false) { Values = values; IsNumber = isNumber; }
+        public static implicit operator MatrixRow(double v) => new(new[] { v }, true);
+        public static implicit operator MatrixRow(double[] v) => new(v);
+        public double this[int i] => Values[i];
+        public int Length => Values.Length;
+        public IEnumerator<double> GetEnumerator() => ((IEnumerable<double>)Values).GetEnumerator();
+    }
+
+    /// <summary>Reelle Matrix (zeilenweise gespeichert). Vektoren sind n×1 oder 1×n. Zerlegungen rechnet Math.NET Numerics.</summary>
+    [CollectionBuilder(typeof(Matrix), nameof(Create))]
     public sealed class Matrix
     {
+        /// <summary>Für Literale: Matrix A = [[1, 2], [3, 4]];</summary>
+        public static Matrix Create(ReadOnlySpan<MatrixRow> rows)
+        {
+            var r = rows.ToArray();
+            if (r.Length > 0 && r.All(x => x.IsNumber)) return Row(r.Select(x => x.Values[0]).ToArray());
+            return FromRows(r.Select(x => x.Values).ToArray());
+        }
+        public static MatrixRow CreateRow(ReadOnlySpan<double> values) => new(values.ToArray());
+        /// <summary>foreach liefert die Zeilen.</summary>
+        public IEnumerator<MatrixRow> GetEnumerator() { for (int i = 0; i < Rows; i++) yield return GetRow(i); }
+
+        /// <summary>Umwandeln von und nach Math.NET, zum Beispiel für A.ToMathNet().Evd().</summary>
+        public Matrix<double> ToMathNet() => Matrix<double>.Build.DenseOfRowMajor(Rows, Cols, a);
+        public static implicit operator Matrix(Matrix<double> m) { var r = new Matrix(m.RowCount, m.ColumnCount); m.ToRowMajorArray().CopyTo(r.a, 0); return r; }
+
         private readonly double[] a;
         public int Rows { get; }
         public int Cols { get; }
@@ -91,6 +123,9 @@ namespace MatPerfekt.Scripting
         public static implicit operator Matrix(double v) { var m = new Matrix(1, 1); m.a[0] = v; return m; }
         public static implicit operator Matrix(double[] v) => Row(v);
         public static implicit operator Matrix(double[,] v) => new(v);
+        /// <summary>Vektoren passen überall, wo ein double[] erwartet wird.</summary>
+        public static implicit operator double[](Matrix m) => m == null ? null : m.IsVector || m.Length == 0 ? m.ToArray()
+            : throw new InvalidOperationException($"Hier wird ein Vektor gebraucht, keine {m.Rows}×{m.Cols}-Matrix");
 
         /// <summary>Werte als Array (zeilenweise).</summary>
         public double[] ToArray() => (double[])a.Clone();
@@ -210,74 +245,22 @@ namespace MatPerfekt.Scripting
 
         private void RequireSquare(string op) { if (!IsSquare) throw new InvalidOperationException($"{op}: Matrix muss quadratisch sein ({Rows}×{Cols})"); }
 
-        // ---- LU-Zerlegung mit Spaltenpivotisierung ----
-        private (Matrix lu, int[] perm, int sign) Lu()
-        {
-            RequireSquare("LU");
-            int n = Rows; var lu = Clone(); var perm = Enumerable.Range(0, n).ToArray(); int sign = 1;
-            for (int k = 0; k < n; k++)
-            {
-                int p = k; double max = Math.Abs(lu[k, k]);
-                for (int i = k + 1; i < n; i++) if (Math.Abs(lu[i, k]) > max) { max = Math.Abs(lu[i, k]); p = i; }
-                if (p != k)
-                {
-                    for (int j = 0; j < n; j++) (lu[k, j], lu[p, j]) = (lu[p, j], lu[k, j]);
-                    (perm[k], perm[p]) = (perm[p], perm[k]); sign = -sign;
-                }
-                if (lu[k, k] == 0) continue;
-                for (int i = k + 1; i < n; i++)
-                {
-                    lu[i, k] /= lu[k, k];
-                    var f = lu[i, k];
-                    if (f != 0) for (int j = k + 1; j < n; j++) lu[i, j] -= f * lu[k, j];
-                }
-            }
-            return (lu, perm, sign);
-        }
-
-        public double Det()
-        {
-            var (lu, _, sign) = Lu();
-            double d = sign;
-            for (int i = 0; i < Rows; i++) d *= lu[i, i];
-            return d;
-        }
+        // ---- Zerlegungen (Math.NET) ----
+        public double Det() { RequireSquare("Det"); return Rows == 0 ? 1 : ToMathNet().Determinant(); }
 
         /// <summary>Löst A·X = B (MATLAB: A \ B).</summary>
         public Matrix Solve(Matrix b)
         {
+            RequireSquare("Solve");
             if (b.Rows != Rows) throw new ArgumentException($"Solve: B hat {b.Rows} Zeilen, A hat {Rows}");
-            var (lu, perm, _) = Lu();
-            int n = Rows;
-            double scale = NormInf();
-            for (int i = 0; i < n; i++)
-                if (Math.Abs(lu[i, i]) <= 1e-14 * Math.Max(scale, 1e-300)) throw new InvalidOperationException("Matrix ist singulär");
-            var x = new Matrix(n, b.Cols);
-            for (int c = 0; c < b.Cols; c++)
-            {
-                var y = new double[n];
-                for (int i = 0; i < n; i++) { double s = b[perm[i], c]; for (int j = 0; j < i; j++) s -= lu[i, j] * y[j]; y[i] = s; }
-                for (int i = n - 1; i >= 0; i--) { double s = y[i]; for (int j = i + 1; j < n; j++) s -= lu[i, j] * x[j, c]; x[i, c] = s / lu[i, i]; }
-            }
-            return x;
+            if (Length == 0) return b.Clone();
+            var lu = ToMathNet().LU();
+            if (lu.U.Diagonal().AbsoluteMinimum() <= 1e-14 * Math.Max(NormInf(), 1e-300)) throw new InvalidOperationException("Matrix ist singulär");
+            return lu.Solve(b.ToMathNet());
         }
 
         public Matrix Inv() => Solve(Eye(Rows));
-
-        /// <summary>Rang über Gauß-Elimination mit Toleranz.</summary>
-        public int Rank()
-        {
-            var m = Clone(); int rank = 0; double tol = Math.Max(Rows, Cols) * 1e-12 * Math.Max(m.NormInf(), 1e-300);
-            for (int c = 0; c < Cols && rank < Rows; c++)
-            {
-                int p = rank; for (int i = rank + 1; i < Rows; i++) if (Math.Abs(m[i, c]) > Math.Abs(m[p, c])) p = i;
-                if (Math.Abs(m[p, c]) <= tol) continue;
-                for (int j = 0; j < Cols; j++) (m[rank, j], m[p, j]) = (m[p, j], m[rank, j]);
-                for (int i = rank + 1; i < Rows; i++) { var f = m[i, c] / m[rank, c]; for (int j = c; j < Cols; j++) m[i, j] -= f * m[rank, j]; }
-                rank++;
-            }
-            return rank;
-        }
+        public int Rank() => Length == 0 ? 0 : ToMathNet().Rank();
 
         /// <summary>Matrixexponential e^A (Skalierung und Quadrierung mit Padé-Näherung).</summary>
         public Matrix Expm()
@@ -306,88 +289,18 @@ namespace MatPerfekt.Scripting
         }
 
         // ---- Eigenwerte ----
-        /// <summary>Eigenwerte (komplex). Hessenberg-Form und QR-Verfahren mit Wilkinson-Shift.</summary>
+        /// <summary>Eigenwerte (komplex), aufsteigend nach Realteil.</summary>
         public Complex[] Eig()
         {
             RequireSquare("Eig");
-            int n = Rows;
-            if (n == 0) return Array.Empty<Complex>();
+            if (Rows == 0) return Array.Empty<Complex>();
+            if (!a.All(double.IsFinite)) throw new InvalidOperationException("Eig: Die Matrix enthält NaN oder unendliche Werte");
             // Balancieren verbessert die Genauigkeit bei stark unterschiedlich skalierten Einträgen (z. B. Begleitmatrizen)
             var h = Balance(this);
-            // Hessenberg-Form mit Householder-Spiegelungen
-            for (int k = 0; k < n - 2; k++)
-            {
-                double alpha = 0; for (int i = k + 1; i < n; i++) alpha += h[i, k] * h[i, k];
-                alpha = Math.Sqrt(alpha);
-                if (alpha < 1e-300) continue;
-                if (h[k + 1, k] > 0) alpha = -alpha;
-                var v = new double[n];
-                v[k + 1] = h[k + 1, k] - alpha;
-                for (int i = k + 2; i < n; i++) v[i] = h[i, k];
-                double vv = 0; for (int i = k + 1; i < n; i++) vv += v[i] * v[i];
-                if (vv < 1e-300) continue;
-                for (int j = 0; j < n; j++) { double s = 0; for (int i = k + 1; i < n; i++) s += v[i] * h[i, j]; s = 2 * s / vv; for (int i = k + 1; i < n; i++) h[i, j] -= s * v[i]; }
-                for (int i = 0; i < n; i++) { double s = 0; for (int j = k + 1; j < n; j++) s += h[i, j] * v[j]; s = 2 * s / vv; for (int j = k + 1; j < n; j++) h[i, j] -= s * v[j]; }
-            }
-            // Komplexes QR-Verfahren auf der Hessenberg-Matrix
-            var H = new Complex[n, n];
-            for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) H[i, j] = h[i, j];
-            var eig = new Complex[n];
-            int hi = n - 1, iter = 0;
-            while (hi >= 0)
-            {
-                if (hi == 0) { eig[0] = H[0, 0]; break; }
-                // Deflation: kleines Subdiagonalelement suchen
-                int lo = hi;
-                while (lo > 0)
-                {
-                    double s = Complex.Abs(H[lo - 1, lo - 1]) + Complex.Abs(H[lo, lo]);
-                    if (s == 0) s = 1;
-                    if (Complex.Abs(H[lo, lo - 1]) < 1e-15 * s) { H[lo, lo - 1] = 0; break; }
-                    lo--;
-                }
-                if (lo == hi) { eig[hi] = H[hi, hi]; hi--; iter = 0; continue; }
-                if (++iter > 100 * n) throw new InvalidOperationException("Eig: QR-Verfahren konvergiert nicht");
-                // Wilkinson-Shift aus dem unteren 2×2-Block
-                Complex a11 = H[hi - 1, hi - 1], a12 = H[hi - 1, hi], a21 = H[hi, hi - 1], a22 = H[hi, hi];
-                Complex tr = a11 + a22, det = a11 * a22 - a12 * a21;
-                Complex disc = Complex.Sqrt(tr * tr / 4 - det);
-                Complex l1 = tr / 2 + disc, l2 = tr / 2 - disc;
-                Complex mu = Complex.Abs(l1 - a22) < Complex.Abs(l2 - a22) ? l1 : l2;
-                if (iter % 11 == 10) mu += Complex.Abs(H[hi, hi - 1]) * 0.75; // Ausnahmeshift gegen Zyklen
-                // QR-Schritt mit Givens-Rotationen auf H[lo..hi, lo..hi]
-                var cs = new (Complex c, Complex s)[hi - lo];
-                for (int i = lo; i <= hi; i++) H[i, i] -= mu;
-                for (int k = lo; k < hi; k++)
-                {
-                    Complex x = H[k, k], y = H[k + 1, k];
-                    double r = Math.Sqrt(Complex.Abs(x) * Complex.Abs(x) + Complex.Abs(y) * Complex.Abs(y));
-                    Complex c, s;
-                    if (r == 0) { c = 1; s = 0; } else { c = x / r; s = y / r; }
-                    cs[k - lo] = (c, s);
-                    for (int j = k; j < n; j++)
-                    {
-                        Complex t1 = H[k, j], t2 = H[k + 1, j];
-                        H[k, j] = Complex.Conjugate(c) * t1 + Complex.Conjugate(s) * t2;
-                        H[k + 1, j] = -s * t1 + c * t2;
-                    }
-                }
-                for (int k = lo; k < hi; k++)
-                {
-                    var (c, s) = cs[k - lo];
-                    for (int i = 0; i <= Math.Min(k + 2, hi); i++)
-                    {
-                        Complex t1 = H[i, k], t2 = H[i, k + 1];
-                        H[i, k] = t1 * c + t2 * s;
-                        H[i, k + 1] = -t1 * Complex.Conjugate(s) + t2 * Complex.Conjugate(c);
-                    }
-                }
-                for (int i = lo; i <= hi; i++) H[i, i] += mu;
-            }
-            // Reelle Eigenwerte bereinigen, konjugierte Paare symmetrisch machen, sortieren
+            // Reelle Eigenwerte bereinigen und sortieren
             double scale = Math.Max(1, h.NormInf());
-            var list = eig.Select(z => Math.Abs(z.Imaginary) < 1e-10 * scale ? new Complex(z.Real, 0) : z).ToList();
-            return list.OrderBy(z => z.Real).ThenBy(z => z.Imaginary).ToArray();
+            return h.ToMathNet().Evd().EigenValues.Select(z => Math.Abs(z.Imaginary) < 1e-10 * scale ? new Complex(z.Real, 0) : z)
+                .OrderBy(z => z.Real).ThenBy(z => z.Imaginary).ToArray();
         }
 
         private static Matrix Balance(Matrix m)

@@ -108,7 +108,7 @@ public class MatlabDocTests
     {
         // e^(A t) für A = [0 1; -1 0] ist eine Drehung; große t testen Skalierung und Quadrierung
         var r = Script.Expm(10 * Mat("0 1; -1 0"));
-        Near(Mat($"{Math.Cos(10)} {Math.Sin(10)}; {-Math.Sin(10)} {Math.Cos(10)}"), r, 1e-9);
+        Near(Mat(FormattableString.Invariant($"{Math.Cos(10)} {Math.Sin(10)}; {-Math.Sin(10)} {Math.Cos(10)}")), r, 1e-9);
     }
 
     [Fact]

@@ -5,6 +5,7 @@ Stand: 5. Dezember 2026. Grundlage sind die öffentlichen Referenzen von MathWor
 [Control System Toolbox](https://www.mathworks.com/help/control/),
 [Monitor & Tune / External Mode](https://www.mathworks.com/help/simulink/supportpkg/arduino_ug/external-mode.html))
 und der aktuelle Stand dieses Repos.
+Zweites Vorbild ist WinFACT BORIS (siehe Abschnitt „Zweites Vorbild: WinFACT BORIS“).
 
 ## Leitlinien
 
@@ -164,6 +165,50 @@ Ziel: Monitor & Tune wie im Simulink-External-Mode, mit ESP32-S3, später STM32.
 | Zustandsautomaten-Block | Stateflow (Teilmenge) | P3 | L | Für Ablaufsteuerungen |
 | Physikalische Modellierung (akausal) | Simscape | P3 | L | Sehr aufwendig, eventuell nur fertige Komponenten |
 
+## Zweites Vorbild: WinFACT BORIS
+
+WinFACT mit dem Simulationssystem BORIS (Ingenieurbüro Dr. Kahlert) ist in der deutschsprachigen Regelungstechnik-Lehre
+verbreitet und ist das zweite Vorbild neben MATLAB/Simulink (Klaus, 5.12.2026). Wo BORIS lehrnäher ist als Simulink, folgen wir BORIS.
+Quellen: [BORIS](https://www.kahlert.com/engl/simulationssystem-boris/), [WinFACT 10](https://www.kahlert.com/winfact-10/),
+[Kurzdokumentation](https://www.kahlert.com/web/download/kurzdoku6.pdf).
+
+### Blöcke aus BORIS, die Simulink so nicht hat
+
+| Block | Prio | Anmerkung |
+|---|---|---|
+| **PTn-Glied**, parametrierbar über Kennwerte | P1 | In Arbeit (Editor-Thread). Bildet die Schwebekörper-Strecke besser ab als die Küpfmüller-Näherung |
+| **PT1T2-Glied**, **PT2 mit D und ω0** | P1 | Standardstrecken ohne Umweg über Transfer Fcn |
+| **Zwei-/Dreipunktglied mit Hysterese**, Vorlastkennlinie | P1 | Schaltende Regler |
+| **Stellglied Typ I/II** (Anstiegsbegrenzung bzw. konstante Stellgeschwindigkeit) | P1 | Motorstellglied, Dreipunkt-Schrittregler |
+| **Vergleichsglied** (Soll − Ist mit festen Vorzeichen) | P1 | Verhindert das vergessene Minus in der Rückführung |
+| **Benutzerdefinierte Kennlinie** | P1 | Das Kennlinienglied (Editor-Thread) |
+| **Anzeigen**: Analog-/Digitalanzeige, Bargraph, Statusanzeige (LED), Oszillograph, FFT-Senke | P1 | Teil der Dashboard-Blöcke in Phase 5 |
+| Allpass Typ I/II, Lead-/Lag-Glied | P2 | |
+| Asymmetrisches PT1 (verschiedene Zeitkonstanten für Auf- und Abwärts) | P2 | Temperaturstrecken |
+| Industrie-PID-Regler als Bedienblock (Hand/Automatik, Sollwert, Anzeige) | P2 | |
+| Fahrkurve / Sollwertgenerator | P2 | Stückweise Sollwertprofile, deckt sich mit dem Signal Editor |
+| Digitalbausteine: RS/D/JK-Flip-Flop, Monoflop, Zähler, universeller Logikbaustein mit Wahrheitstabelle | P2 | Für Steuerungstechnik |
+| Steuerbares Abtast-/Halteglied, Analog(um)schalter, Statistik, Extremwert | P2 | |
+
+### Bedienung und Funktionen aus BORIS
+
+| Feature | Prio | Anmerkung |
+|---|---|---|
+| Parameter während der Simulation ändern, Endlos- und Echtzeit-Simulation | P1 | Gleiches Bedienkonzept für Simulation und Hardware |
+| Warnung bei offenen Blockeingängen | P1 | Klein, hilft Studierenden sofort |
+| Block per Drag &amp; Drop in eine bestehende Verbindung einfügen | P1 | Editor |
+| Einzelschritt, Haltepunkte, aktuelle Ausgangswerte an den Blöcken anzeigen | P2 | Signalfluss Schritt für Schritt nachvollziehen |
+| Bode-Plotter am Modell (Frequenzgang durch Sinus-Anregung messen) | P2 | Ergänzt die Linearisierung aus Phase 3, geht auch an der echten Strecke |
+| Batch-Betrieb und Parameteroptimierung nach Gütekriterium (ISE, ITAE) | P2 | Entspricht `Sim` mit Parametern plus `fminsearch` |
+| GUI-Block: Bedienoberflächen und 2D-Animationen der Anlage (Tank mit Füllstand, Schwebekörper im Rohr) | P2 | Sehr anschaulich für die Lehrstrecken |
+| Systemzustand speichern und laden | P3 | |
+| Fuzzy-Regler | P3 | Falls in der Lehre gebraucht |
+| Feldbus/OPC UA/Modbus | P3 | Unser Weg ist WebUSB; im Browser nur über ein Gateway möglich |
+
+Die Analysemodule LISA (Messcursor, Suche nach Zeit- und Amplitudenwerten, Wurzelortskurve mit K-Anzeige), IDA (Identifikation mit
+automatischer Ordnung und Totzeit), RESY (Regelkreis-Kennwerte) und SUSY (Zustandsraum, Riccati, Polvorgabe) decken sich mit
+Phase 2, 3 und 7 und sind dort einsortiert.
+
 ## Bewusst nicht geplant
 
 C-Codegenerierung mit Compiler (ersetzt durch generische Firmware und VM), Festkomma-Datentypen, Data Dictionary,
@@ -173,7 +218,7 @@ Requirements/Verifikations-Toolboxen, Fach-Toolboxen (Aerospace, HDL, Vehicle) u
 
 1. Phase 1, beginnend mit dem Simulationskern in C#; danach Workspace-Parameter, To Workspace, Vektorsignale, Abtastzeiten und ode45 direkt im neuen Kern
 2. Phase 2 P1 (PID-Entwurf, Totzeit, `lqr`/`place`) und Phase 3 (`Sim`, Linearisieren)
-3. Phase 5 P1-Blöcke inkl. Dashboard und Lehrstrecken
+3. Phase 5 P1-Blöcke und BORIS-P1-Blöcke inkl. Dashboard und Lehrstrecken
 4. Phase 6 (Hardware-Blöcke, generische Firmware), danach Systemidentifikation aus Phase 7
 5. Control System Designer (interaktiv), Phase 4 Rest, danach `.m`-Import
 6. Übrige P2/P3

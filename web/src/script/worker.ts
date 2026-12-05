@@ -4,23 +4,38 @@
 // wartet dann ewig auf deren Startnachricht. Als "Sidecar" startet es eine eigene, vollständige Laufzeit.
 (globalThis as { dotnetSidecar?: boolean }).dotnetSidecar = true;
 
-import { compileCSharp, CS_PREFIX, runCSharpScript, setDotnetBase, type ScriptResult } from '../csharp/dotnet';
+import { assistCSharp, checkCSharpScript, compileCSharp, CS_PREFIX, evaluateCSharp, runCSharpScript, setDotnetBase, storeSeries, syncEvaluator, type Assist, type AssistKind, type ScriptResult } from '../csharp/dotnet';
 import { replaceBlocks } from '../engine/library';
+import type { Values } from '../engine/expressions';
 import type { Model } from '../engine/model';
-import { createScriptHost, type Figure } from './host';
+import { createScriptHost, type Figure, type Variable } from './host';
 
-export type ToWorker = { type: 'run'; source: string; base: string; current: Model; csharp: string };
+/** figures: offene Diagramme, in die ein Abschnitt oder Befehl weiterzeichnet */
+export type ToWorker = { type: 'check'; id: number; source: string; base: string } | Run
+  /** IntelliSense */
+  | { type: 'assist'; id: number; kind: AssistKind; source: string; position: number; blocks: boolean; base: string }
+  /** Blockparameter berechnen */
+  | { type: 'evaluate'; id: number; expressions: string[]; base: string }
+  /** Signale einer Simulation als Variablen speichern */
+  | { type: 'store'; t: number[]; series: Record<string, number[]>; base: string };
+export type Run = { type: 'run'; mode: 'script' | 'profile' | 'section' | 'command'; source: string; base: string; current: Model; csharp: string; figures: Figure[] };
 export type FromWorker =
   | { type: 'progress'; text: string }
   | { type: 'print'; text: string; kind?: 'info' | 'error' }
-  | { type: 'show'; model: Model }
+  /** update: das Skript hat mit CurrentModel() das offene Modell gelesen und gibt es geändert zurück */
+  | { type: 'show'; model: Model; update: boolean }
+  | { type: 'vars'; vars: Variable[] }
+  | { type: 'profile'; lines: [number, number, number][] }
+  | { type: 'checked'; id: number; result: ScriptResult }
+  | { type: 'assisted'; id: number; result: Assist | null }
+  | { type: 'evaluated'; id: number; values: Values }
   | { type: 'done'; result: ScriptResult; figures: Figure[] }
   | { type: 'failed'; message: string; stack?: string };
 
 const post = (m: FromWorker) => (self as unknown as Worker).postMessage(m);
 let compiledBlocks: string | undefined;
 
-/** C#-Blöcke aus dem Arbeitsbereich "C#-Blöcke" auch hier übersetzen, damit Skripte sie nutzen können. */
+/** Die C#-Blöcke des Projekts auch hier übersetzen, damit Skripte sie nutzen können. */
 async function ensureBlocks(source: string) {
   if (!source.trim() || source === compiledBlocks) return;
   compiledBlocks = source;
@@ -31,16 +46,44 @@ async function ensureBlocks(source: string) {
 
 self.onmessage = async (e: MessageEvent<ToWorker>) => {
   const msg = e.data;
+  if (msg.type === 'check') {
+    setDotnetBase(msg.base);
+    const result = await checkCSharpScript(msg.source).catch(() => undefined);
+    if (result) post({ type: 'checked', id: msg.id, result });
+    return;
+  }
+  if (msg.type === 'assist') {
+    setDotnetBase(msg.base);
+    post({ type: 'assisted', id: msg.id, result: await assistCSharp(msg.kind, msg.source, msg.position, msg.blocks).catch(() => null) });
+    return;
+  }
+  if (msg.type === 'evaluate') {
+    setDotnetBase(msg.base);
+    const values = await evaluateCSharp(msg.expressions).catch(err => new Map(msg.expressions.map(x => [x, { scalar: false, error: (err as Error).message }])));
+    post({ type: 'evaluated', id: msg.id, values });
+    return;
+  }
+  if (msg.type === 'store') {
+    setDotnetBase(msg.base);
+    await storeSeries(msg.t, msg.series, (op, json) => { if (op === 'vars') post({ type: 'vars', vars: JSON.parse(json).vars }); return 'null'; })
+      .catch(err => post({ type: 'print', kind: 'error', text: `To Workspace: ${(err as Error).message}` }));
+    return;
+  }
   if (msg.type !== 'run') return;
   try {
     setDotnetBase(msg.base);
     await ensureBlocks(msg.csharp);
+    const evaluate = await syncEvaluator();
+    let update = false;
     const { host, figures } = createScriptHost({
+      evaluate,
       print: text => post({ type: 'print', text }),
-      show: model => post({ type: 'show', model }),
-      current: () => msg.current,
-    });
-    const result = await runCSharpScript(msg.source, host, text => post({ type: 'progress', text }));
+      show: model => post({ type: 'show', model, update }),
+      current: () => { update = true; return msg.current; },
+      vars: vars => post({ type: 'vars', vars }),
+      profile: lines => post({ type: 'profile', lines }),
+    }, msg.figures);
+    const result = await runCSharpScript(msg.source, host, text => post({ type: 'progress', text }), msg.mode === 'command' ? 'RunCommand' : msg.mode === 'profile' ? 'RunProfile' : 'RunScript');
     post({ type: 'done', result, figures });
   } catch (err) {
     post({ type: 'failed', message: (err as Error).message, stack: (err as Error).stack });

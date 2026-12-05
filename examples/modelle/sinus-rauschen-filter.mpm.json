@@ -1,0 +1,122 @@
+{
+  "format": "matperfekt-model",
+  "version": 1,
+  "name": "Sinus mit Rauschen und Filter",
+  "model": {
+    "stopTime": 5,
+    "step": 0.005,
+    "blocks": [
+      {
+        "id": "Sinus",
+        "type": "Sine",
+        "x": 20,
+        "y": 40,
+        "params": {
+          "Amplitude": 1,
+          "Frequenz_Hz": 0.5
+        }
+      },
+      {
+        "id": "Rauschen",
+        "type": "Noise",
+        "x": 20,
+        "y": 160,
+        "params": {
+          "Standardabweichung": 0.2,
+          "Abtastzeit": 0.01
+        }
+      },
+      {
+        "id": "Summe",
+        "type": "Sum",
+        "x": 180,
+        "y": 90,
+        "params": {
+          "Vorzeichen2": 1
+        }
+      },
+      {
+        "id": "Filter",
+        "type": "PT1",
+        "x": 340,
+        "y": 90,
+        "params": {
+          "K": 1,
+          "T": 0.1
+        }
+      },
+      {
+        "id": "Scope",
+        "type": "Scope",
+        "x": 500,
+        "y": 160,
+        "params": {
+          "Eingaenge": 3
+        }
+      }
+    ],
+    "lines": [
+      {
+        "from": {
+          "block": "Sinus",
+          "port": 0
+        },
+        "to": {
+          "block": "Summe",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Rauschen",
+          "port": 0
+        },
+        "to": {
+          "block": "Summe",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Summe",
+          "port": 0
+        },
+        "to": {
+          "block": "Filter",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Summe",
+          "port": 0
+        },
+        "to": {
+          "block": "Scope",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Filter",
+          "port": 0
+        },
+        "to": {
+          "block": "Scope",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Sinus",
+          "port": 0
+        },
+        "to": {
+          "block": "Scope",
+          "port": 2
+        }
+      }
+    ]
+  },
+  "csharp": ""
+}

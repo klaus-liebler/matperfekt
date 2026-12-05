@@ -1,9 +1,11 @@
 // MatPerfekt Monitor & Tune – Binärprotokoll, Hostseite. Spezifikation: docs/protocol.md
+import type { IoCaps, IoPin } from '../engine/io';
+
 export const SYNC = 0xa5;
 export const MAX_PAYLOAD = 1024;
 export const Msg = {
-  Hello: 0x01, List: 0x02, Start: 0x03, Stop: 0x04, SetParam: 0x05,
-  Info: 0x81, Signals: 0x82, Params: 0x83, Data: 0x85, ParamValue: 0x86, Error: 0xee,
+  Hello: 0x01, List: 0x02, Start: 0x03, Stop: 0x04, SetParam: 0x05, IoList: 0x06, IoConfig: 0x07, IoWrite: 0x08, Capture: 0x09, ModelLoad: 0x0a, ModelRun: 0x0b,
+  Info: 0x81, Signals: 0x82, Params: 0x83, Data: 0x85, ParamValue: 0x86, IoPins: 0x87, IoValues: 0x88, CaptureData: 0x89, ModelState: 0x8a, Error: 0xee,
 } as const;
 
 export interface Info { version: number; baseRateHz: number; nSignals: number; nParams: number; name: string }
@@ -17,6 +19,11 @@ export type DeviceMessage =
   | { type: 'params'; params: ParamDesc[] }
   | { type: 'data'; data: DataFrame }
   | { type: 'paramValue'; id: number; value: number }
+  | { type: 'ioPins'; caps: IoCaps }
+  | { type: 'ioValues'; tick: number; values: number[] }
+  | { type: 'capture'; total: number; offset: number; values: number[] }
+  /** us: längste Rechenzeit eines Schritts seit der letzten Meldung */
+  | { type: 'modelState'; running: boolean; tick: number; us: number; message: string }
   | { type: 'error'; code: number; message: string }
   | { type: 'unknown'; msgType: number; payload: Uint8Array };
 
@@ -41,6 +48,39 @@ export const encode = {
     const p = new DataView(new ArrayBuffer(5));
     p.setUint8(0, id); p.setFloat32(1, value, true);
     return frame(Msg.SetParam, new Uint8Array(p.buffer));
+  },
+  ioList: () => frame(Msg.IoList),
+  /** period: alle so viele Takte kommen die Eingänge; timeoutMs: so lange ohne ioWrite, dann Ausgänge auf 0 */
+  ioConfig(pins: Pick<IoPin, 'pin' | 'mode' | 'freq'>[], period: number, timeoutMs: number) {
+    const p = new DataView(new ArrayBuffer(5 + 6 * pins.length));
+    p.setUint16(0, period, true); p.setUint16(2, timeoutMs, true); p.setUint8(4, pins.length);
+    pins.forEach((q, i) => { p.setUint8(5 + 6 * i, q.pin); p.setUint8(6 + 6 * i, q.mode); p.setUint32(7 + 6 * i, q.freq, true); });
+    return frame(Msg.IoConfig, new Uint8Array(p.buffer));
+  },
+  /** samples Werte je Pin mit rate Hz in den Speicher des Geräts messen; ohne Pins abbrechen */
+  capture(pins: number[], rate: number, samples: number) {
+    const p = new DataView(new ArrayBuffer(9 + pins.length));
+    p.setUint32(0, rate, true); p.setUint32(4, samples, true); p.setUint8(8, pins.length);
+    pins.forEach((q, i) => p.setUint8(9 + i, q));
+    return frame(Msg.Capture, new Uint8Array(p.buffer));
+  },
+  /** Modell in Stücken laden (engine/device-model.ts). Ein leeres Bild entfernt das Modell. */
+  modelLoad(image: Uint8Array) {
+    const size = MAX_PAYLOAD - 8;
+    return Array.from({ length: Math.max(1, Math.ceil(image.length / size)) }, (_, i) => {
+      const part = image.subarray(i * size, (i + 1) * size), p = new Uint8Array(8 + part.length), v = new DataView(p.buffer);
+      v.setUint32(0, image.length, true); v.setUint32(4, i * size, true);
+      p.set(part, 8);
+      return frame(Msg.ModelLoad, p);
+    });
+  },
+  /** Startet das geladene Modell. Danach Lebenszeichen: bleibt es timeoutMs lang aus, hält das Gerät an. */
+  modelRun(timeoutMs: number) { return frame(Msg.ModelRun, new Uint8Array([timeoutMs & 255, timeoutMs >> 8])); },
+  ioWrite(values: number[]) {
+    const p = new DataView(new ArrayBuffer(1 + 2 * values.length));
+    p.setUint8(0, values.length);
+    values.forEach((v, i) => p.setUint16(1 + 2 * i, v, true));
+    return frame(Msg.IoWrite, new Uint8Array(p.buffer));
   },
 };
 
@@ -68,6 +108,13 @@ export function decodePayload(type: number, p: Uint8Array): DeviceMessage {
       return { type: 'data', data: { seq, tick, nSignals, nSamples, values } };
     }
     case Msg.ParamValue: return { type: 'paramValue', id: r.u8(), value: r.f32() };
+    case Msg.IoPins: {
+      const caps = { timers: r.u8(), channels: r.u8(), minHz: r.u32(), maxHz: r.u32() }, n = r.u8();
+      return { type: 'ioPins', caps: { ...caps, pins: Array.from({ length: n }, () => ({ pin: r.u8(), caps: r.u8(), group: r.u8() })) } };
+    }
+    case Msg.IoValues: { const tick = r.u32(), n = r.u8(); return { type: 'ioValues', tick, values: Array.from({ length: n }, () => r.u16()) }; }
+    case Msg.CaptureData: return { type: 'capture', total: r.u32(), offset: r.u32(), values: Array.from({ length: (p.length - 8) / 2 }, () => r.u16()) };
+    case Msg.ModelState: return { type: 'modelState', running: r.u8() !== 0, tick: r.u32(), us: r.u32(), message: r.str() };
     case Msg.Error: return { type: 'error', code: r.u8(), message: r.str() };
     default: return { type: 'unknown', msgType: type, payload: p };
   }

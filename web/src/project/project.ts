@@ -1,9 +1,10 @@
-// Das geöffnete Projekt: ein lokaler Ordner (Chrome/Edge) oder der Browser-Speicher.
-// Der zuletzt benutzte Ordner steht als Handle in IndexedDB; nach einem Neustart braucht der Zugriff meist
-// eine neue Erlaubnis, und die gibt es nur nach einem Klick (pendingFolder).
+// Das geöffnete Projekt ist ein lokaler Ordner (Chrome/Edge). Nur Browser ohne File System Access API
+// (Firefox, Safari) arbeiten stattdessen im Browser-Speicher.
+// Benutzte Ordner stehen als Handle in IndexedDB; nach einem Neustart braucht der Zugriff meist eine neue
+// Erlaubnis, und die gibt es nur nach einem Klick (recent, reopen).
 import * as fs from './files';
 
-const DB = 'matperfekt', STORE = 'handles', KEY = 'folder';
+const DB = 'matperfekt', STORE = 'handles', RECENT = 'recent', CURRENT = 'matperfekt.folder';
 
 function idb<T>(mode: IDBTransactionMode, op: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -20,19 +21,24 @@ function idb<T>(mode: IDBTransactionMode, op: (s: IDBObjectStore) => IDBRequest<
 
 type Permission = { queryPermission(o: { mode: 'readwrite' }): Promise<PermissionState>; requestPermission(o: { mode: 'readwrite' }): Promise<PermissionState> };
 const perm = (h: FileSystemDirectoryHandle) => h as unknown as Permission;
+export interface RecentFolder { id: string; handle: FileSystemDirectoryHandle }
 
 class Project {
   private root?: FileSystemDirectoryHandle;
   private listeners = new Set<() => void>();
   files: string[] = [];
   truncated = false;
-  kind: 'browser' | 'folder' = 'browser';
-  /** Ordner der letzten Sitzung, der erst nach einem Klick wieder geöffnet werden darf. */
-  pendingFolder?: FileSystemDirectoryHandle;
-  /** Der Projektordner wechselt: geöffnete Dateien gehören nicht mehr zum Projekt. */
-  onSwitch: () => void = () => {};
+  kind: 'browser' | 'folder' = 'folder';
+  /** Kennung des offenen Ordners, bleibt über Sitzungen gleich. Leer: kein Projekt offen. */
+  id = '';
+  /** Unterordner, den der Explorer zeigt ("a/b/"); neue Dateien entstehen dort. Leer: der ganze Ordner. */
+  folder = '';
+  /** Zuletzt benutzte Ordner, der neueste zuerst */
+  recent: RecentFolder[] = [];
+  /** Ein Projekt wurde geöffnet (stellt die Tabs wieder her). */
+  onOpen: () => Promise<void> = async () => {};
 
-  get name() { return this.kind === 'folder' ? this.root!.name : 'Browser-Speicher'; }
+  get name() { return !this.root ? '' : this.kind === 'folder' ? this.root.name : 'Browser-Speicher'; }
   get ready() { return !!this.root; }
   get canOpenFolder() { return 'showDirectoryPicker' in window; }
 
@@ -40,59 +46,55 @@ class Project {
   changed() { for (const l of this.listeners) l(); }
 
   async start() {
-    const saved = await idb<FileSystemDirectoryHandle | undefined>('readonly', s => s.get(KEY)).catch(() => undefined);
-    if (saved && (await perm(saved).queryPermission({ mode: 'readwrite' }).catch(() => 'denied')) === 'granted') {
-      try { return await this.use(saved, 'folder'); } catch { /* Ordner verschoben oder gelöscht */ }
+    if (!this.canOpenFolder) {
+      if (!navigator.storage?.getDirectory) throw new Error('Dieser Browser hat keinen Dateispeicher (nur über https:// oder localhost)');
+      return this.use(await (await navigator.storage.getDirectory()).getDirectoryHandle('projekt', { create: true }), 'browser', 'browser');
     }
-    this.pendingFolder = saved;
-    await this.use(await this.browserRoot(), 'browser');
-  }
-
-  private async browserRoot() {
-    if (!navigator.storage?.getDirectory) throw new Error('Dieser Browser hat keinen Dateispeicher (nur über https:// oder localhost)');
-    return (await navigator.storage.getDirectory()).getDirectoryHandle('projekt', { create: true });
-  }
-
-  private async use(root: FileSystemDirectoryHandle, kind: Project['kind']) {
-    const list = await fs.listFiles(root); // erst lesen: schlägt es fehl, bleibt das bisherige Projekt offen
-    const switched = this.ready;
-    this.root = root; this.kind = kind; this.files = list.files; this.truncated = list.truncated;
-    if (switched) this.onSwitch();
+    this.recent = (await idb<RecentFolder[] | undefined>('readonly', s => s.get(RECENT)).catch(() => undefined)) ?? [];
+    const last = this.recent.find(r => r.id === localStorage.getItem(CURRENT));
+    if (last && (await perm(last.handle).queryPermission({ mode: 'readwrite' }).catch(() => 'denied')) === 'granted') {
+      try { return await this.use(last.handle, 'folder', last.id); } catch { /* Ordner verschoben oder gelöscht */ }
+    }
     this.changed();
   }
 
-  /** Ordner auswählen. false: abgebrochen. */
-  async openFolder(): Promise<boolean> {
+  private async use(root: FileSystemDirectoryHandle, kind: Project['kind'], id: string) {
+    const list = await fs.listFiles(root); // erst lesen: schlägt es fehl, öffnet sich nichts
+    this.root = root; this.kind = kind; this.id = id; this.folder = ''; this.files = list.files; this.truncated = list.truncated;
+    this.changed();
+    await this.onOpen();
+  }
+
+  /** Ordner auswählen und öffnen. */
+  async openFolder(): Promise<void> {
     let h: FileSystemDirectoryHandle;
     try { h = await (window as any).showDirectoryPicker({ id: 'matperfekt', mode: 'readwrite' }); }
-    catch (e) { if ((e as Error).name === 'AbortError') return false; throw e; }
+    catch (e) { if ((e as Error).name === 'AbortError') return; throw e; }
     await this.adopt(h);
-    return true;
   }
 
-  /** Ordner der letzten Sitzung wieder öffnen (nur aus einem Klick heraus). */
-  async reopenFolder(): Promise<boolean> {
-    const h = this.pendingFolder;
-    if (!h || (await perm(h).requestPermission({ mode: 'readwrite' })) !== 'granted') return false;
-    await this.adopt(h);
-    return true;
+  /** Einen früher benutzten Ordner wieder öffnen (nur aus einem Klick heraus). */
+  async reopen(r: RecentFolder): Promise<void> {
+    if ((await perm(r.handle).requestPermission({ mode: 'readwrite' })) === 'granted') await this.adopt(r.handle);
   }
 
-  private async adopt(h: FileSystemDirectoryHandle) {
-    await this.use(h, 'folder');
-    this.pendingFolder = undefined;
-    await idb('readwrite', s => s.put(h, KEY)).catch(() => undefined); // sonst nur für diese Sitzung
+  private async adopt(handle: FileSystemDirectoryHandle) {
+    let id = '';
+    for (const r of this.recent) if (await r.handle.isSameEntry(handle)) id = r.id;
+    id ||= crypto.randomUUID();
+    await this.use(handle, 'folder', id);
+    this.recent = [{ id, handle }, ...this.recent.filter(r => r.id !== id)];
+    localStorage.setItem(CURRENT, id);
+    await idb('readwrite', s => s.put(this.recent, RECENT)).catch(() => undefined); // sonst nur für diese Sitzung
+  }
+
+  close() {
+    this.root = undefined; this.id = ''; this.folder = ''; this.files = []; this.truncated = false;
+    localStorage.removeItem(CURRENT);
     this.changed();
   }
 
-  async useBrowser() {
-    await this.use(await this.browserRoot(), 'browser');
-    this.pendingFolder = undefined;
-    await idb('readwrite', s => s.delete(KEY)).catch(() => undefined);
-    this.changed();
-  }
-
-  private get dir() { if (!this.root) throw new Error('Kein Projekt geöffnet'); return this.root; }
+  private get dir() { if (!this.root) throw new Error('Kein Ordner geöffnet'); return this.root; }
 
   async refresh() {
     const root = this.dir, list = await fs.listFiles(root);

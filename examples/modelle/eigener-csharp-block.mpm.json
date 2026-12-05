@@ -1,0 +1,155 @@
+{
+  "format": "matperfekt-model",
+  "version": 1,
+  "name": "Eigener C#-Block",
+  "model": {
+    "stopTime": 15,
+    "step": 0.01,
+    "blocks": [
+      {
+        "id": "Sollwert",
+        "type": "Step",
+        "x": 20,
+        "y": 50,
+        "params": {
+          "Zeit": 1,
+          "Endwert": 1
+        }
+      },
+      {
+        "id": "Differenz",
+        "type": "Sum",
+        "x": 150,
+        "y": 60,
+        "params": {
+          "Vorzeichen2": -1
+        }
+      },
+      {
+        "id": "Regler",
+        "type": "PID",
+        "x": 280,
+        "y": 60,
+        "params": {
+          "Kp": 2,
+          "Ki": 0.6,
+          "Kd": 0.8,
+          "N": 50
+        }
+      },
+      {
+        "id": "Stellglied",
+        "type": "cs:Saettigung",
+        "x": 410,
+        "y": 60,
+        "params": {
+          "Min": -1.5,
+          "Max": 1.5
+        }
+      },
+      {
+        "id": "Strecke",
+        "type": "cs:Pt2",
+        "x": 540,
+        "y": 60,
+        "params": {
+          "K": 1,
+          "D": 0.3,
+          "W0": 2
+        }
+      },
+      {
+        "id": "Scope",
+        "type": "Scope",
+        "x": 670,
+        "y": 180,
+        "params": {
+          "Eingaenge": 3
+        }
+      }
+    ],
+    "lines": [
+      {
+        "from": {
+          "block": "Sollwert",
+          "port": 0
+        },
+        "to": {
+          "block": "Differenz",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Differenz",
+          "port": 0
+        },
+        "to": {
+          "block": "Regler",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Regler",
+          "port": 0
+        },
+        "to": {
+          "block": "Stellglied",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Stellglied",
+          "port": 0
+        },
+        "to": {
+          "block": "Strecke",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Strecke",
+          "port": 0
+        },
+        "to": {
+          "block": "Differenz",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Sollwert",
+          "port": 0
+        },
+        "to": {
+          "block": "Scope",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Strecke",
+          "port": 0
+        },
+        "to": {
+          "block": "Scope",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Stellglied",
+          "port": 0
+        },
+        "to": {
+          "block": "Scope",
+          "port": 2
+        }
+      }
+    ]
+  },
+  "csharp": "// Eigene Blöcke in C#. \"Kompilieren\" (Strg+B) übersetzt sie im Browser,\n// danach stehen sie in der Blockpalette jedes Modells.\n\n[Block(\"Sättigung\", Category = \"Mathematik\")]\npublic sealed class Saettigung : Block\n{\n    [Input]  public double U;\n    [Output] public double Y;\n\n    [Param(Tunable = true)] public double Min = -1;\n    [Param(Tunable = true)] public double Max = 1;\n\n    public override void Output(double t) => Y = Clamp(U, Min, Max);\n}\n\n// K·w0² / (s² + 2·D·w0·s + w0²)\n[Block(\"PT2\", Category = \"Kontinuierlich\", DirectFeedthrough = false)]\npublic sealed class Pt2 : Block\n{\n    [Input]  public double U;\n    [Output] public double Y;\n\n    [State] public double X1, X2;\n    [Derivative] public double DX1, DX2;\n\n    [Param(Tunable = true)] public double K = 1, D = 0.3, W0 = 2;\n\n    public override void Output(double t) => Y = X1;\n\n    public override void Derivative(double t)\n    {\n        DX1 = X2;\n        DX2 = W0 * W0 * (K * U - X1) - 2 * D * W0 * X2;\n    }\n}\n"
+}

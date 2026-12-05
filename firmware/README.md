@@ -2,7 +2,7 @@
 
 | Ordner | Inhalt |
 |---|---|
-| `common/` | Geräteseite des Monitor-&-Tune-Protokolls (C, transportunabhängig, auch für STM32 gedacht) |
+| `common/` | Geräteseite des Monitor-&-Tune-Protokolls (C, transportunabhängig, auch für STM32 gedacht), dazu `mp_model.c`, das Modelle vom Browser rechnet |
 | `esp32s3/` | ESP-IDF-Projekt für ESP32-S3 (getestet ist das Ziel ESP32-S3 SuperMini) |
 | `test/` | Host-Test: kompiliert `common/` mit gcc und prüft es gegen den TypeScript-Decoder |
 
@@ -33,6 +33,20 @@ Danach `sudo udevadm control --reload && sudo udevadm trigger`.
 ### Windows
 
 Kein Treiber nötig: Die Firmware meldet per Microsoft-OS-2.0-Deskriptor WinUSB an.
+
+## Modelle auf dem Gerät
+
+Die Firmware enthält alle eingebauten Blöcke und wird nur einmal geflasht. Im Modell lädt **Simulation ▸ Auf Gerät** das Modell hoch und startet es. Im Browser erscheinen live die Signale mit „To Workspace“, einstellbare Parameter wirken sofort.
+
+- Schrittweite: 1 ms oder mehr, als Teiler von 1 s (1, 2, 4, 5, 8, 10, 20 … ms). Eigene C#-Blöcke gehen noch nicht.
+- Der Takt hängt nicht vom Browser ab. Meldet der sich 3 s lang nicht, hält das Modell an, die Ausgänge gehen aus.
+- Gerechnet wird mit 32-Bit-Gleitkommazahlen. Ein Test vergleicht jeden Block mit dem Simulator im Browser.
+- Neuer Block: C-Funktion in `common/mp_model.c`, Eintrag in `web/src/engine/device-model.ts`, neu flashen.
+
+## Ein- und Ausgänge
+
+`esp32s3/main/io.c` stellt die Pins bereit: GPIO 1 bis 18, 21, 38 bis 42, 47 und 48. Analog messen GPIO 1 bis 10 (ADC1, bis etwa 3,1 V).
+Für einen anderen Chip füllt eine eigene `mt_io_driver_t` dieselben Funktionen, siehe `common/mt_protocol.h`.
 
 ## VID/PID
 

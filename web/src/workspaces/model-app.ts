@@ -1,148 +1,272 @@
-// Arbeitsbereich "Modell": Blockdiagramm mit Bibliothek, Eigenschaften und Scope; Simulation per Ribbon.
-import { LitElement, html } from 'lit';
+// Ansicht für Modelle: Blockdiagramm mit Bibliothek, Eigenschaften und Scope-Fenstern; Simulation per Ribbon.
+import { LitElement, html, nothing, render, svg } from 'lit';
+import { live } from 'lit/directives/live.js';
+import { unsafeSVG } from 'lit/directives/unsafe-svg.js';
 import { customElement, query, state } from 'lit/decorators.js';
+import { promptDialog } from '@klaus-liebler/ui-shell/shell/dialogs.ts';
 import type { WorkspaceApp } from '@klaus-liebler/ui-shell/shell/workspace-app.ts';
 import { setAppStatus } from '@klaus-liebler/ui-shell/shell/status-bar.ts';
 import { setAppRibbon } from '@klaus-liebler/ui-shell/shell/ribbon.ts';
 import { library, byType, onLibraryChange } from '../engine/library';
-import type { BlockInstance } from '../engine/model';
-import { Simulator } from '../engine/simulator';
+import { expressionsOf, numericParams, problemOf, withValues, workspaceSignals, type Values } from '../engine/expressions';
+import { SOLVERS, type BlockInstance, type Diagram, type Line, type Shape, type ShapeType, type Solver } from '../engine/model';
+import { ESP32S3, ioPins, ioProblems, isIo, type Recording } from '../engine/io';
+import { keyName, knobOf, knobProblem, limit, stepped } from '../engine/knob';
+import { DeviceRun } from '../engine/device-run';
+import { Realtime, type LiveRun } from '../engine/realtime';
+import { Simulator, type SimResult } from '../engine/simulator';
 import { DiagramEditor } from '../ui/diagram';
-import { drawScope } from '../ui/scope';
+import { ScopeWindow, type ScopeData } from '../ui/scope-window';
+import { knobWidget } from '../ui/knob';
+import { curvePath, look } from '../ui/symbols';
+import { lookupProblem, parseCsv, toCsv } from '../engine/lookup';
+import { ptnOf, type Ptn } from '../engine/ptn';
+import { allBlocks, flatten, keyOf, portsOf, reconnect } from '../engine/submodel';
+import { SHAPES, shapeProps } from '../ui/shapes';
+import { scripts } from '../script/engine';
 import { CS_PREFIX } from '../csharp/dotnet';
-import { csharp, exampleModel, model } from '../model-store';
-import { History, baseName, loadLocal, openFile, parse, saveFile, saveLocal, serialize, usesCSharp, ModelFileError, type ModelDocument } from '../model-io';
+import { csharp, model } from '../model-store';
+import { baseName, openFile, parse, saveFile, usesCSharp } from '../model-io';
 import type { Model } from '../engine/model';
-import { formatVector, parseVector, type ParamDef, type ParamValue } from '../engine/block';
+import { formatVector, parseVector, resolve, type ParamDef, type ParamValue } from '../engine/block';
 import { log } from '../log';
-import { detach, guarded, mayReplace, save, type FileEditor } from '../project/editors';
+import { ModelDoc, documents } from '../project/documents';
+import { createFile } from '../project/editors';
 import { project } from '../project/project';
+import { connectedDevice } from './monitor-app';
 import './model-app.css';
 
-export interface ScopeData { t: number[]; s: number[][]; n: string[] }
+/** Kleines Symbol für Parameter, die im Betrieb einstellbar sind (Schieberegler) */
+const TUNE = svg`<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.2"/><circle cx="5" cy="4" r="1.8"/><circle cx="11" cy="8" r="1.8"/><circle cx="7" cy="12" r="1.8"/></svg>`;
 
 @customElement('model-app')
-export class ModelApp extends LitElement implements WorkspaceApp, FileEditor {
+export class ModelApp extends LitElement implements WorkspaceApp {
   @state() private selected: BlockInstance | null = null;
   @state() private selectedLine = false;
-  @state() private result: { text: string; kind: 'ok' | 'error' | 'idle' } = { text: 'Bereit', kind: 'idle' };
+  /** Geöffnetes Submodell: Namen der Submodell-Blöcke von außen nach innen */
+  @state() private path: string[] = [];
+  /** Ports des geöffneten Submodells vor der letzten Änderung */
+  private ports = portsOf(undefined);
+  /** Breite des Eigenschaften-Panels in Pixeln */
+  @state() private propsWidth = Number(localStorage.getItem('matperfekt.propsWidth')) || 260;
+  /** Einstellbare Parameter (Tune) markieren */
+  @state() private showTune = localStorage.getItem('matperfekt.tune') !== '0';
+  /** Markierte Grafik */
+  @state() private shape?: Shape;
+  @state() private result: { text: string; kind: 'ok' | 'error' | 'idle' | 'busy' } = { text: 'Bereit', kind: 'idle' };
   @state() private libVersion = 0;
-  @state() private name = 'Unbenannt';
-  @state() dirty = false;
-  file?: string;
-  synced?: string;
   @state() private rev = 0;
-  private history = new History(this.snapshot());
+  @state() private palette = true;
+  @state() private filter = '';
+  @state() private menu?: { line: Line; x: number; y: number };
+  @state() private zoom = 1;
+  /** Raster zeigen; gilt für alle Modelle */
+  @state() private grid = localStorage.getItem('matperfekt.grid') !== '0';
+  /** Schrittweise Simulation: Nummer des gezeigten Schritts */
+  @state() private at?: number;
+  private sim?: SimResult;
+  /** Lauf in Echtzeit */
+  @state() private live?: LiveRun;
+  private timer = 0;
+  /** Messung vom Gerät, mit der das Modell rechnet */
+  private recording?: Recording;
+  @state() private capturing = false;
+  private windows = new Map<string, ScopeWindow>();
+  @query('.ma-center') private center!: HTMLElement;
+  /** Ausgerechnete Ausdrücke in Blockparametern */
+  private values: Values = new Map();
+  private asked = 0;
+  /** Im Betrieb eingestellte Werte der Blöcke "Variable Value" */
+  private knobs = new Map<string, number>();
+  /** Eingabefelder im Ribbon: ui-shell kennt dort nur Schaltflächen. */
+  private settings = Object.assign(document.createElement('div'), { className: 'rb-group ma-settings' });
+  /** Das angezeigte Dokument; sein Inhalt steht zum Bearbeiten in model. */
+  private doc?: ModelDoc;
   @query('#diagram') private svg!: SVGSVGElement;
-  @query('#scope') private canvas!: HTMLCanvasElement;
   editor!: DiagramEditor;
-  scope: ScopeData = { t: [], s: [], n: [] };
-  private ro?: ResizeObserver;
 
   protected createRenderRoot() { return this; }
 
-  // ---- Projektdatei (project/editors.ts)
-  get suggestedName() { return this.name; }
-  fileText(name: string) { return serialize({ name, model, csharp: csharp.get() }); }
-  loadText(text: string, name: string) { return this.applyDocument({ ...parse(text), name }); }
-  markSaved(text: string | undefined, name?: string) {
-    if (name) this.name = name;
-    this.dirty = text === undefined || text !== this.fileText(this.name);
-    if (text !== undefined) csharp.saved();
-    this.autosave();
-  }
-
   protected firstUpdated() {
     this.editor = new DiagramEditor(this.svg, model);
-    this.editor.onSelect = b => { this.selected = b; this.selectedLine = this.editor.selected?.kind === 'line'; };
+    this.editor.onSelect = b => {
+      const s = this.editor.selected;
+      this.selected = b; this.selectedLine = s?.kind === 'line'; this.shape = s?.kind === 'shape' ? model.shapes?.[s.id as number] : undefined;
+      this.draw();
+    };
     this.editor.onChange = () => this.commit();
-    window.addEventListener('keydown', e => this.onKey(e));
+    this.editor.onLineMenu = (line, x, y) => { this.editor.select({ kind: 'line', id: this.editor.model.lines.indexOf(line) }); this.menu = { line, x, y }; };
+    this.editor.onOpen = b => { if (b.type === 'Submodel') this.enter([...this.path, b.id]); else if (b.type === 'Scope') this.openScope(this.key(b)); else void this.updateComplete.then(() => this.querySelector<HTMLInputElement>('.ma-param')?.select()); };
+    this.editor.onRename = l => void this.rename(l);
+    this.editor.onBlockRenamed = (b, old) => {
+      // Auch die Blöcke im Inneren eines umbenannten Submodells heißen jetzt anders
+      const from = keyOf(this.path, old), to = this.key(b), moved = (k: string) => k === from || k.startsWith(from + '/') ? to + k.slice(from.length) : undefined;
+      for (const [k, w] of [...this.windows]) { const n = moved(k); if (n) { w.close(); this.windows.delete(k); void this.updateComplete.then(() => this.openScope(n)); } }
+      for (const [k, v] of [...this.knobs]) { const n = moved(k); if (n) { this.knobs.delete(k); this.knobs.set(n, v); } }
+    };
+    this.editor.onZoom = () => (this.zoom = this.editor.scale);
+    this.editor.grid = this.grid;
+    this.editor.problem = b => problemOf(b, this.values) ?? this.ioProblems().get(this.key(b)) ?? (b.type === 'VariableValue' ? knobProblem(this.knob(b)) : undefined)
+      ?? (!this.path.length && (b.type === 'SubIn' || b.type === 'SubOut') ? 'Gehört in ein Submodell' : undefined);
+    this.editor.widget = (b, g) => {
+      if (b.type !== 'VariableValue' || knobProblem(this.knob(b))) return;
+      knobWidget(g, this.knob(b), this.knobValue(b), (v, done) => this.turn(b, v, done));
+    };
+    this.editor.numeric = b => numericParams(b, this.values);
+    this.editor.value = (id, port) => {
+      // Ausgang eines Submodells: der Wert an seinem Block "Submodellausgang"
+      const sub = this.editor.model.blocks.find(b => b.id === id && b.type === 'Submodel'), out = sub && portsOf(sub.sub).out[port];
+      return out ? this.sim?.probe?.get(keyOf([...this.path, id], out.id))?.[0] : this.sim?.probe?.get(keyOf(this.path, id))?.[port];
+    };
+    scripts.onWorkspace = () => this.evaluate();
+    window.addEventListener('mousedown', e => { if (this.menu && !(e.target as Element).closest?.('.ma-menu')) this.menu = undefined; }, true);
+    const shell = document.querySelector<LitElement>('app-shell');
+    shell?.addController({ hostUpdated: () => {
+      const bar = shell.querySelector('.rb-groups[aria-label="Simulation"]');
+      if (!bar) this.settings.remove(); else if (this.settings.parentElement !== bar) bar.append(this.settings);
+    } });
+    window.addEventListener('keydown', e => { this.onKey(e); this.onKnobKey(e); });
     onLibraryChange(() => { this.libVersion++; this.editor.render(); });
-    this.ro = new ResizeObserver(() => this.draw());
-    this.ro.observe(this.canvas);
-    this.run();
+    project.subscribe(() => this.requestUpdate());
+    // Im Hintergrund drosselt der Browser die Zeitgeber: dann darf kein Modell ein Gerät regeln
+    document.addEventListener('visibilitychange', () => { if (document.hidden && connectedDevice() && this.live instanceof Realtime) this.stopLive('Echtzeit beendet: MatPerfekt war nicht mehr sichtbar', 'error'); });
+    window.addEventListener('pagehide', () => this.stopLive());
   }
 
-  onShow() { this.editor?.render(); this.draw(); }
+  onShow() { this.editor?.render(); this.draw(); void this.ensureBlocks(); }
 
-  private snapshot() { return JSON.stringify(model); }
+  /** Zeigt ein anderes Dokument (project/documents.ts). */
+  showDoc(d: ModelDoc | undefined) {
+    this.stopLive();
+    this.knobs.clear();
+    this.recording = undefined;
+    this.doc = d;
+    if (!d) {
+      Object.assign(model, { blocks: [], lines: [], shapes: undefined });
+      this.path = [];
+      this.editor.open(model);
+      this.sim = undefined;
+      this.closeWindows();
+      this.draw();
+      this.result = { text: 'Kein Modell geöffnet', kind: 'idle' };
+      return;
+    }
+    this.at = undefined;
+    this.sim = undefined;
+    this.closeWindows();
+    this.path = [];
+    this.load(!this.needsBlocks); // sonst simuliert ensureBlocks() nach dem Kompilieren
+    this.editor.fit();
+    void this.ensureBlocks();
+  }
 
-  /** Nach jeder Änderung: Rückgängig-Stapel, automatisch im Browser speichern, neu simulieren. */
-  private commit() {
-    this.history.push(this.snapshot());
-    this.dirty = true;
+  private load(run = true) {
+    Object.assign(model, { solver: undefined, shapes: undefined }, this.doc!.model);
+    // Rückgängig ändert das Modell, nicht die offenen Scope-Fenster
+    for (const { block: b, key } of allBlocks(model)) {
+      const w = this.windows.get(key);
+      if (w) b.window = w.pos; else if (b.window?.open) this.openScope(key);
+    }
+    this.values = new Map();
+    this.show(this.path);
     this.rev++;
-    this.autosave();
+    if (run) this.run();
+  }
+
+  /** Nach jeder Änderung: Rückgängig-Stapel, neu simulieren. */
+  private commit() {
+    if (!this.doc) return;
+    // Andere Ein- oder Ausgänge im Submodell: Leitungen außen an den Block anpassen
+    const now = portsOf(this.editor.model), parent = this.diagramAt(this.path.slice(0, -1));
+    if (parent && this.path.length) reconnect(parent, this.path.at(-1)!, this.ports, now);
+    this.ports = now;
+    this.doc.history.push(JSON.stringify(model));
+    this.linkBlocks();
+    this.rev++;
     this.run();
     project.changed();
   }
 
-  autosave() { saveLocal({ name: this.name, model, csharp: csharp.get() }); }
-
-  private restore(state: string) {
-    const m = JSON.parse(state) as Model;
-    model.blocks = m.blocks; model.lines = m.lines; model.stopTime = m.stopTime; model.step = m.step;
-    this.editor.syncCounter();
-    this.editor.select(null);
-    this.dirty = true;
-    this.rev++;
-    this.autosave();
-    this.run(); project.changed();
+  /** Diagramm des Submodells am Pfad, undefined wenn es den Pfad nicht mehr gibt */
+  private diagramAt(path: string[]): Diagram | undefined {
+    let d: Diagram | undefined = model;
+    for (const id of path) d = d?.blocks.find(b => b.id === id && b.type === 'Submodel')?.sub;
+    return d;
   }
 
-  /** Modell aus einem C#-Skript übernehmen; Rückgängig bringt das vorherige zurück. */
-  replaceModel(m: Model) { const s = JSON.stringify(m); this.history.push(s); this.restore(s); }
-
-  undo() { const s = this.history.undo(); if (s !== undefined) this.restore(s); }
-  redo() { const s = this.history.redo(); if (s !== undefined) this.restore(s); }
-
-  /** Übernimmt ein geladenes Modell samt C#-Code; kompiliert, falls es C#-Blöcke nutzt. */
-  async applyDocument(doc: ModelDocument, opts: { dirty?: boolean } = {}) {
-    Object.assign(model, structuredClone(doc.model));
-    this.name = doc.name;
-    if (doc.csharp) csharp.set(doc.csharp);
-    this.editor.syncCounter();
-    this.editor.select(null);
-    this.history.reset(this.snapshot());
-    this.dirty = opts.dirty ?? false;
-    this.rev++;
-    if (usesCSharp(model) && !(await csharp.compile())) {
-      this.result = { text: 'C#-Blöcke des Modells ließen sich nicht kompilieren (siehe Meldungen)', kind: 'error' };
-      this.editor.render();
-      return;
-    }
-    this.autosave();
-    this.run();
+  /** Zeigt ein Submodell; ohne Rückgängig-Eintrag, das Modell ändert sich dabei nicht. */
+  private show(path: string[]) {
+    while (path.length && !this.diagramAt(path)) path = path.slice(0, -1);
+    const d = this.diagramAt(path)!;
+    this.path = path;
+    this.ports = portsOf(d);
+    this.editor.open(d);
   }
 
-  /** Beim Start: das zuletzt bearbeitete Modell aus dem Browser-Speicher. */
-  async restoreAutosave() {
-    const doc = loadLocal();
-    if (doc) { await this.applyDocument(doc, { dirty: true }); log('Modell', `„${doc.name}“ aus dem Browser-Speicher wiederhergestellt`); }
+  /** Öffnet ein Submodell (Doppelklick) oder geht zurück nach außen. */
+  enter(path: string[]) {
+    this.show(path);
+    this.editor.fit();
   }
 
-  async open() {
+  /** Name eines Blocks im geöffneten Diagramm nach dem Auflösen der Submodelle */
+  private key(b: BlockInstance) { return keyOf(this.path, b.id); }
+
+  /** Das Modell ohne Submodelle; bei doppelten Namen so, wie es ist (der Fehler kommt beim Simulieren). */
+  private flat(): Model { try { return flatten(model); } catch { return model; } }
+
+  /** Das Modell benutzt die C#-Blöcke der Bibliothek: es speichert deren Code mit. */
+  linkBlocks() {
+    const code = csharp.compiled();
+    if (this.doc && code && usesCSharp(model) && allBlocks(model).every(({ block: b }) => !b.type.startsWith(CS_PREFIX) || byType.has(b.type))) this.doc.code = code;
+  }
+
+  /** Das Modell benutzt C#-Blöcke, und in der Bibliothek stehen gerade andere. */
+  private get needsBlocks() { return !!this.doc?.code && usesCSharp(this.doc.model) && csharp.compiled() !== this.doc.code; }
+
+  /** Stellt die C#-Blöcke dieses Modells bereit. */
+  private async ensureBlocks() {
+    if (!this.needsBlocks) return;
+    const d = this.doc!, ok = await csharp.compile(d.code!);
+    if (d !== this.doc) return; // inzwischen anderer Tab
+    if (ok) this.run();
+    else this.result = { text: 'C#-Blöcke des Modells ließen sich nicht kompilieren (siehe Meldungen)', kind: 'error' };
+    this.editor.render();
+  }
+
+  /** Modell aus einem C#-Skript. update: das angezeigte ändern (Rückgängig geht), sonst in den Tab "Skriptmodell". */
+  replaceModel(m: Model, update = false) {
+    if (!project.ready) return; // Ordner inzwischen geschlossen
+    if (!update || !this.doc) documents.select(documents.list.find((d): d is ModelDoc => d instanceof ModelDoc && d.name === 'Skriptmodell' && !d.file)
+      ?? new ModelDoc('Skriptmodell', { ...m, blocks: [], lines: [] }));
+    // Leitungen, die es schon gab, behalten Namen und Verlauf: das Skript kennt beides nicht
+    const end = (l: Line) => JSON.stringify([l.from, l.to]), old = new Map((update ? model.lines : []).map(l => [end(l), l]));
+    // Ebenso Fensterlagen, Inhalte von Submodellen und Grafik
+    const keep = new Map((update ? model.blocks : []).map(b => [b.id, { window: b.window, sub: b.sub }]));
+    this.doc!.history.push(JSON.stringify({ ...m, shapes: m.shapes ?? (update ? model.shapes : undefined), blocks: m.blocks.map(b => ({ ...keep.get(b.id), ...b })), lines: m.lines.map(l => ({ ...old.get(end(l)), ...l })) }));
+    if (!update) this.path = [];
+    this.load();
+    if (!update) this.editor.fit();
+    this.linkBlocks();
+    project.changed();
+  }
+
+  undo() { if (this.doc?.history.undo() !== undefined) { this.load(); project.changed(); } }
+  redo() { if (this.doc?.history.redo() !== undefined) { this.load(); project.changed(); } }
+
+  /** Modelldatei von außerhalb als neue Datei ins Projekt übernehmen. */
+  async importFile() {
     const f = await openFile();
-    if (!f || !(await this.mayReplaceAll())) return;
-    try {
-      const doc = parse(f.text);
-      if (!doc.name || doc.name === 'Modell') doc.name = baseName(f.name);
-      await this.applyDocument(doc, { dirty: true });
-      detach(this, false);
-      log('Modell', `${f.name} geöffnet`);
-    } catch (e) {
-      const msg = e instanceof ModelFileError ? e.message : `Datei nicht lesbar: ${(e as Error).message}`;
-      this.result = { text: msg, kind: 'error' };
-      log('Modell', `${f.name}: ${msg}`, 'error');
-    }
+    if (!f) return;
+    parse(f.text); // kaputte Dateien gar nicht erst anlegen
+    await createFile('model', f.text, baseName(f.name));
   }
-
-  private async mayReplaceAll() { return (await mayReplace('model')) && (await mayReplace('blocks')); }
 
   /** Kopie außerhalb des Projekts speichern. */
   async exportFile() {
+    if (!this.doc) return;
     try {
-      const saved = await saveFile(this.name, serialize({ name: this.name, model, csharp: csharp.get() }));
+      const saved = await saveFile(this.doc.name, this.doc.fileText(this.doc.name));
       if (!saved) return;
       log('Modell', `Kopie gespeichert als ${saved}`);
     } catch (e) {
@@ -150,120 +274,486 @@ export class ModelApp extends LitElement implements WorkspaceApp, FileEditor {
     }
   }
 
+  private knob(b: BlockInstance) { return knobOf(numericParams(b, this.values)); }
+  private knobValue(b: BlockInstance, key = this.key(b)) { const k = this.knob(b); return limit(k, this.knobs.get(key) ?? k.start); }
+  /** done = false: der Slider bewegt sich noch, dann darf das Diagramm nicht neu entstehen. */
+  private turn(b: BlockInstance, v: number, done = true, key = this.key(b)) { this.knobs.set(key, v); this.run(done); this.requestUpdate(); }
+
+  /** Modell zum Simulieren, mit den Werten der Bedienelemente */
+  private runnable(): Model {
+    const m = withValues(flatten(model), this.values);
+    return { ...m, blocks: m.blocks.map(b => (this.knobs.has(b.id) ? { ...b, params: { ...b.params, Startwert: this.knobs.get(b.id)! } } : b)) };
+  }
+
+  /** Tasten der Blöcke "Variable Value" */
+  private onKnobKey(e: KeyboardEvent) {
+    if (this.hidden || !this.doc || e.ctrlKey || e.metaKey || e.altKey) return;
+    if ((e.target as Element).closest?.('textarea, select, dialog, .monaco-editor, [contenteditable], input:not([type=range])')) return;
+    const key = e.key.toLowerCase(), is = (b: BlockInstance, name: string) => String(b.params[name] ?? '').toLowerCase() === key;
+    for (const { block: b, key: k } of allBlocks(model)) {
+      const dir = b.type !== 'VariableValue' || knobProblem(this.knob(b)) ? 0 : is(b, 'TasteAuf') ? 1 : is(b, 'TasteAb') ? -1 : 0;
+      if (dir) { e.preventDefault(); this.turn(b, stepped(this.knob(b), this.knobValue(b, k), dir), true, k); }
+    }
+  }
+
+  private setGrid(on: boolean) { this.grid = this.editor.grid = on; localStorage.setItem('matperfekt.grid', on ? '1' : '0'); }
+
   private onKey(e: KeyboardEvent) {
     if (this.hidden || !(e.ctrlKey || e.metaKey)) return;
     const t = e.target as HTMLElement;
-    if (t instanceof HTMLInputElement || t.closest?.('.monaco-editor')) return;
-    const k = e.key.toLowerCase();
-    if (k === 'z' && !e.shiftKey) { e.preventDefault(); this.undo(); }
+    if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || t.closest?.('.monaco-editor')) return;
+    const k = e.key.toLowerCase(), view = this.doc && { '+': 1.25, '=': 1.25, '-': 0.8, '0': 0 }[k];
+    if (view !== undefined && !e.altKey) { e.preventDefault(); if (view) this.editor.zoom(view); else this.editor.actualSize(); }
+    else if (k === 'z' && !e.shiftKey) { e.preventDefault(); this.undo(); }
     else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); this.redo(); }
-    else if (k === 'o') { e.preventDefault(); void this.open(); }
   }
   onHide() {}
 
   protected willUpdate() {
     setAppStatus(this, { text: this.result.text, kind: this.result.kind,
-      extra: html`<span class="sb-chip" title="Modellname${this.dirty ? ', ungespeicherte Änderungen (im Browser gesichert)' : ''}">${this.name}${this.dirty ? ' *' : ''}</span>` });
-    const sel = this.selected || this.selectedLine;
+      extra: this.doc ? html`<span class="sb-chip">${Math.round(this.zoom * 100)} %</span><span class="sb-chip">${SOLVERS[model.solver ?? 'rk4']}, ${model.step} s</span>` : null });
+    const sel = this.selected || this.selectedLine || this.shape, noDoc = !this.doc, d = this.doc;
     setAppRibbon(this, [
-      { id: 'sim', label: 'Start', groups: [
-        { label: 'Datei', commands: [
-          { id: 'new', label: 'Neu', icon: 'add', title: 'Leeres Modell', run: () => void guarded('Neues Modell', () => this.newModel()) },
-          { id: 'open', label: 'Öffnen', icon: 'open', title: `Modelldatei von außerhalb des Projekts öffnen (Strg+O)`, run: () => void this.open() },
-          { id: 'save', label: 'Speichern', icon: 'save', title: 'Im Projekt speichern, mit C#-Code (Strg+S)', run: () => void guarded('Speichern', () => save('model')) },
-          { id: 'export', label: 'Exportieren', icon: 'export', title: 'Kopie als Datei außerhalb des Projekts speichern', run: () => void this.exportFile() },
+      { id: 'doc', label: 'Simulation', groups: [
+        { label: 'Simulieren', commands: [
+          { id: 'back', label: 'Schritt zurück', icon: 'left', disabled: noDoc || !this.at, title: 'Einen Zeitschritt zurück', run: () => this.step(-1) },
+          { id: 'run', label: 'Simulieren', icon: 'run', disabled: noDoc, title: 'Ganzes Modell simulieren', run: () => this.simulate() },
+          { id: 'live', label: 'Echtzeit', icon: 'device', disabled: noDoc, active: this.live instanceof Realtime, title: 'Modell im Takt der Uhr rechnen. Hardware-Blöcke sprechen dabei mit dem verbundenen Gerät', run: () => (this.live ? this.stopLive() : void this.startLive()) },
+          { id: 'device', label: 'Auf Gerät', icon: 'download-run', disabled: noDoc, active: this.live instanceof DeviceRun, title: 'Modell auf das verbundene Gerät laden und dort rechnen. Hier erscheinen live die Signale mit „To Workspace“', run: () => (this.live ? this.stopLive() : void this.startOnDevice()) },
+          { id: 'capture', label: 'Aufzeichnen', icon: 'import', disabled: noDoc || !!this.live || this.capturing, title: 'Analoge Eingänge schnell in den Speicher des Geräts messen, danach das Modell damit rechnen. Die Schrittweite bestimmt die Abtastrate', run: () => void this.capture() },
+          { id: 'forward', label: 'Schritt vor', icon: 'right', disabled: noDoc, title: 'Einen Zeitschritt weiter: zeigt die Werte aller Signale', run: () => this.step(1) },
+          { id: 'stop', label: 'Stopp', icon: 'stop', disabled: this.at === undefined && !this.live, title: 'Echtzeit oder schrittweise Simulation beenden', run: () => this.halt() },
         ] },
-        { label: 'Simulation', commands: [
-          { id: 'run', label: 'Simulieren', icon: 'run', title: 'Modell mit festem Schritt (RK4) simulieren', run: () => this.run() },
+        { label: 'Ansicht', commands: [
+          { id: 'palette', label: 'Bibliothek', icon: 'new-object', active: this.palette, title: 'Blockbibliothek ein- oder ausblenden', run: () => (this.palette = !this.palette) },
+          { id: 'fit', label: 'Einpassen', icon: 'open', size: 'small', disabled: noDoc, title: 'Ganzes Modell zeigen (Mausrad zoomt, Ziehen am Hintergrund verschiebt)', run: () => this.editor.fit() },
+          { id: 'zoom-in', label: 'Vergrößern', icon: 'add', size: 'small', disabled: noDoc, title: 'Vergrößern (Strg+Plus, Strg+Mausrad)', run: () => this.editor.zoom(1.25) },
+          { id: 'zoom-out', label: 'Verkleinern', icon: 'collapse', size: 'small', disabled: noDoc, title: 'Verkleinern (Strg+Minus)', run: () => this.editor.zoom(0.8) },
+          { id: 'actual', label: '100 %', icon: 'reset', size: 'small', disabled: noDoc, title: 'Originalgröße (Strg+0)', run: () => this.editor.actualSize() },
+          { id: 'grid', label: 'Raster', icon: 'registers', size: 'small', active: this.grid, title: 'Raster anzeigen. Blöcke rasten immer ein', run: () => this.setGrid(!this.grid) },
         ] },
         { label: 'Bearbeiten', commands: [
-          { id: 'undo', label: 'Rückgängig', icon: 'left', size: 'small', disabled: !this.history.canUndo, title: 'Rückgängig (Strg+Z)', run: () => this.undo() },
-          { id: 'redo', label: 'Wiederholen', icon: 'right', size: 'small', disabled: !this.history.canRedo, title: 'Wiederholen (Strg+Y)', run: () => this.redo() },
-          { id: 'delete', label: 'Löschen', icon: 'clear', disabled: !sel, title: 'Markierten Block oder markierte Linie löschen (Entf)', run: () => this.editor.deleteSelected() },
+          { id: 'undo', label: 'Rückgängig', icon: 'left', size: 'small', disabled: !d?.history.canUndo, title: 'Rückgängig (Strg+Z)', run: () => this.undo() },
+          { id: 'redo', label: 'Wiederholen', icon: 'right', size: 'small', disabled: !d?.history.canRedo, title: 'Wiederholen (Strg+Y)', run: () => this.redo() },
+          { id: 'delete', label: 'Löschen', icon: 'clear', disabled: !sel, title: 'Markierten Block, Leitung oder Grafik löschen (Entf)', run: () => this.editor.deleteSelected() },
         ] },
         { label: 'Modell', commands: [
-          { id: 'example', label: 'Beispiel', icon: 'example', title: 'Beispiel-Regelkreis laden (PI-Regler, PT1-Strecke)', run: () => void guarded('Beispiel', () => this.loadExample()) },
+          { id: 'code', label: 'C#-Code', icon: 'build', disabled: !d?.code, title: 'C#-Blöcke öffnen, die dieses Modell benutzt', run: () => documents.activate(d!.code!) },
+          { id: 'export', label: 'Exportieren', icon: 'export', disabled: noDoc, title: 'Kopie als Datei außerhalb des Projekts speichern', run: () => void this.exportFile() },
         ] },
       ] },
     ]);
   }
 
-  run() {
+  /** Berechnet alle Ausdrücke neu. Simuliert nur, wenn sich dadurch etwas ändert. */
+  private evaluate() {
+    const list = expressionsOf(this.flat()), id = ++this.asked;
+    if (!list.length) return;
+    scripts.evaluate(list, v => {
+      if (id !== this.asked || JSON.stringify([...v]) === JSON.stringify([...this.values])) return;
+      this.values = v;
+      this.rev++;
+      this.run();
+      this.editor.render();
+    });
+  }
+
+  /** Pins und PWM-Frequenzen, die nicht zum Gerät passen. Ohne Gerät gilt der ESP32-S3. */
+  private ioProblems() { return ioProblems(this.flat().blocks.map(b => ({ ...b, params: numericParams(b, this.values) })), connectedDevice()?.io ?? ESP32S3); }
+
+  private starting = false;
+  private async startLive() {
+    if (this.starting) return;
+    this.at = undefined;
+    this.knobs.clear(); // der Lauf beginnt mit den Startwerten
+    this.recording = undefined;
+    const hasHw = this.flat().blocks.some(b => isIo(b.type)), hw = hasHw ? connectedDevice() : undefined;
+    const where = !hasHw ? '' : hw ? `, verbunden mit ${hw.deviceName ?? 'Gerät'}` : ', ohne Gerät (Start ▸ Gerät verbinden)';
+    let live: Realtime;
+    try {
+      const m = structuredClone(this.runnable()), doc = this.doc, [problem] = this.ioProblems();
+      if (hw) {
+        if (problem) throw new Error(`${problem[0]}: ${problem[1]}`);
+        this.starting = true;
+        try { await hw.configure(ioPins(m.blocks)); } finally { this.starting = false; }
+        if (doc !== this.doc || document.hidden) { hw.release(); return; }
+      }
+      live = new Realtime(m, hw, () => performance.now(), where);
+    } catch (e) { hw?.release(); this.fail(e as Error); return; }
+    log('Simulation', `Echtzeit gestartet${where}`);
+    this.follow(live);
+  }
+
+  private async startOnDevice() {
+    if (this.starting) return;
+    const hw = connectedDevice(), doc = this.doc;
+    let run: DeviceRun | undefined;
+    this.at = undefined;
+    this.knobs.clear();
+    this.recording = undefined;
+    try {
+      if (!hw) throw new Error('Kein Gerät verbunden (Start ▸ Gerät verbinden)');
+      run = new DeviceRun(structuredClone(this.runnable()), hw);
+      this.starting = true;
+      this.result = { text: 'Modell wird auf das Gerät geladen …', kind: 'busy' };
+      try { await run.start(); } finally { this.starting = false; }
+      if (doc !== this.doc) { run.stop(); return; }
+      if (!run.tune(this.runnable())) throw new Error('Das Modell hat sich beim Laden geändert. Bitte noch einmal starten');
+      log('Simulation', `Modell läuft auf ${hw.deviceName ?? 'dem Gerät'}`);
+      if (run.hidden) log('Simulation', 'Scopes zeigen nur Signale, die auch in einen Block „To Workspace“ gehen', 'warn');
+      this.follow(run);
+    } catch (e) { run?.stop(); this.fail(e as Error); }
+  }
+
+  /** Zeigt ein laufendes Modell an. */
+  private follow(live: LiveRun) {
+    let drawn = 0;
+    this.live = live;
+    this.editor.render();
+    this.timer = window.setInterval(() => {
+      try { live.tick(); } catch (e) { this.stopLive(); this.fail(e as Error); return; }
+      this.sim = live.result;
+      if (live.done) { this.stopLive(); return; }
+      if (performance.now() - drawn < 100) return;
+      drawn = performance.now();
+      this.result = { text: live.status, kind: 'busy' };
+      this.draw();
+    }, 10);
+  }
+
+  /** Beendet den Lauf in Echtzeit. Die Ausgänge des Geräts gehen aus. */
+  private stopLive(reason = this.live instanceof DeviceRun ? 'Modell auf dem Gerät beendet' : 'Echtzeit beendet', kind: 'ok' | 'error' = 'ok') {
+    if (!this.live) return;
+    clearInterval(this.timer);
+    this.live.stop();
+    this.live = undefined;
+    this.result = { text: reason, kind };
+    log('Simulation', reason, kind === 'error' ? 'error' : 'info');
+    if (this.sim) try { scripts.store(this.sim.t, workspaceSignals(this.flat(), this.sim)); } catch (e) { this.fail(e as Error); }
+    this.draw();
+  }
+
+  private simulate() {
+    this.stopLive();
+    this.recording = undefined;
+    this.at = undefined;
+    this.run();
+  }
+
+  /** Buffered: erst im Gerät messen, dann rechnen. Für Abtastraten, die live nicht gehen. */
+  private async capture() {
+    const hw = connectedDevice(), doc = this.doc;
+    try {
+      if (!hw) throw new Error('Kein Gerät verbunden (Start ▸ Gerät verbinden)');
+      const pins = ioPins(this.runnable().blocks).filter(p => p.mode === 3).map(p => p.pin), [problem] = this.ioProblems();
+      if (problem) throw new Error(`${problem[0]}: ${problem[1]}`);
+      if (!pins.length) throw new Error('Das Modell hat keinen analogen Eingang');
+      const rate = Math.round(1 / model.step), samples = Math.round(model.stopTime * rate) + 1;
+      this.capturing = true;
+      this.result = { text: `Das Gerät misst ${model.stopTime} s mit ${rate} Hz …`, kind: 'busy' };
+      const rec = await hw.capture(pins, rate, samples, f => (this.result = { text: `Messwerte abholen: ${Math.round(f * 100)} %`, kind: 'busy' }));
+      if (doc !== this.doc) return;
+      this.recording = rec;
+      this.at = undefined;
+      log('Simulation', `${samples} Messwerte je Eingang mit ${rate} Hz aufgezeichnet`);
+      this.run();
+    } catch (e) { this.fail(e as Error); } finally { this.capturing = false; }
+  }
+
+  private halt() {
+    if (this.live) { this.stopLive(); return; }
+    this.at = undefined;
+    this.run();
+  }
+
+  private fail(e: Error) {
+    this.result = { text: e.message, kind: 'error' };
+    log('Simulation', e.message, 'error');
+  }
+
+  private step(d: 1 | -1) {
+    this.stopLive();
+    const last = Math.round(model.stopTime / model.step);
+    this.at = this.at === undefined ? 0 : Math.max(0, Math.min(last, this.at + d));
+    this.run();
+  }
+
+  private async rename(l: Line) {
+    const name = await promptDialog({ title: 'Signalname', label: 'Name des Signals (leer: keiner)', value: l.name ?? '', confirm: 'Übernehmen' });
+    if (name !== null) this.editor.rename(l, name.trim());
+  }
+
+  run(render = true) {
+    if (expressionsOf(this.flat()).some(e => !this.values.has(e))) {
+      this.result = { text: 'Blockparameter werden im Workspace berechnet …', kind: 'busy' };
+      this.evaluate();
+      return;
+    }
+    if (this.live) {
+      // Einstellbare Parameter wirken sofort, alles andere beendet den Lauf
+      try { if (this.live.tune(this.runnable())) { if (render) this.editor.render(); return; } } catch { /* Fehler meldet der Lauf unten */ }
+      this.stopLive(this.live instanceof DeviceRun ? 'Modell auf dem Gerät beendet: Diese Änderung braucht einen neuen Start' : 'Echtzeit beendet: Modell geändert');
+    }
     try {
       const t0 = performance.now();
-      const res = new Simulator(model).run();
+      const sim = new Simulator(this.runnable());
+      sim.hardware = this.recording;
+      const res = sim.run(this.at);
       const ms = (performance.now() - t0).toFixed(1);
-      const [id, series] = [...res.scopes.entries()][0] ?? [];
-      const names = id ? model.lines.filter(l => l.to.block === id).sort((a, b) => a.to.port - b.to.port).map(l => l.from.block) : [];
-      this.scope = { t: res.t, s: series ?? [], n: names };
-      this.result = { text: `${res.t.length} Schritte in ${ms} ms`, kind: 'ok' };
+      const hardware = this.recording ? ', mit der Aufzeichnung vom Gerät' : this.flat().blocks.some(b => isIo(b.type)) ? ', Hardware-Blöcke ohne Gerät simuliert' : '';
+      this.result = { text: this.at === undefined ? `Bereit: ${res.t.length} Schritte in ${ms} ms${hardware}` : `Schritt ${this.at}: t = ${+res.t[this.at].toPrecision(6)} s`, kind: 'ok' };
+      this.sim = res;
+      scripts.store(res.t, workspaceSignals(this.flat(), res));
       this.draw();
+      if (render) this.editor.render();
     } catch (e) {
-      this.result = { text: (e as Error).message, kind: 'error' };
-      log('Simulation', (e as Error).message, 'error');
+      if (this.sim) this.sim.probe = undefined;
+      this.draw();
+      if (render) this.editor.render();
+      this.fail(e as Error);
     }
   }
 
-  private draw() { if (this.canvas) drawScope(this.canvas, this.scope.t, this.scope.s, this.scope.n); }
-
-  private async loadExample() {
-    if (!(await this.mayReplaceAll())) return;
-    await this.applyDocument({ format: 'matperfekt-model', version: 1, name: 'Regelkreis', model: exampleModel(), csharp: '' });
-    detach(this, false);
-  }
-  private async newModel() {
-    if (!(await this.mayReplaceAll())) return;
-    await this.applyDocument({ format: 'matperfekt-model', version: 1, name: 'Unbenannt', model: { ...exampleModel(), blocks: [], lines: [] }, csharp: '' });
-    detach(this, false);
-    this.scope = { t: [], s: [], n: [] }; this.draw();
+  /** Signale eines Scopes mit den Namen der Leitungen; beim schrittweisen Simulieren bis zum aktuellen Schritt. */
+  private scopeData(id: string): ScopeData {
+    const until = this.at === undefined ? undefined : this.at + 1, out: ScopeData = { t: this.sim?.t.slice(0, until) ?? [], s: [], n: [] };
+    this.sim?.scopes.get(id)?.forEach((y, port) => {
+      const l = this.flat().lines.find(l => l.to.block === id && l.to.port === port);
+      if (l) { out.s.push(y.slice(0, until)); out.n.push(l.name ?? l.from.block); }
+    });
+    return out;
   }
 
-  private setParam(b: BlockInstance, name: string, v: ParamValue) { b.params[name] = v; this.editor.render(); this.commit(); }
+  /** Für die Browser-Tests: das markierte, sonst das erste Scope. Ohne Scope die aufgezeichneten Signale. */
+  get scope(): ScopeData {
+    const r = this.sim, sel = this.editor?.selected?.kind === 'block' ? keyOf(this.path, this.editor.selected.id as string) : '', id = r?.scopes.has(sel) ? sel : [...r?.scopes.keys() ?? []][0];
+    return id ? this.scopeData(id) : { t: r?.t ?? [], s: [...r?.recorded.values() ?? []], n: [...r?.recorded.keys() ?? []] };
+  }
+
+  private draw() {
+    for (const [id, w] of this.windows) {
+      if (!allBlocks(model).some(p => p.key === id)) { w.close(); this.windows.delete(id); continue; }
+      const data = this.scopeData(id);
+      Object.assign(w, { data, stepping: this.at !== undefined || !!this.live, status: `${this.result.text}${this.at === undefined ? `, T = ${model.stopTime} s` : ''}` });
+    }
+  }
+
+  openScope(id: string) {
+    const b = allBlocks(model).find(p => p.key === id)?.block, n = this.windows.size, old = this.windows.get(id);
+    if (!b) return;
+    if (old) { old.front(); return; }
+    const w = new ScopeWindow();
+    w.name = id;
+    const remember = (s: BlockInstance['window']) => {
+      const block = allBlocks(model).find(p => p.key === id)?.block;
+      if (!block || !this.doc) return;
+      block.window = s;
+      this.doc.history.amend(JSON.stringify(model));
+      project.changed();
+    };
+    w.pos = { x: 30 + n * 30, y: 30 + n * 30, w: 560, h: 380, ...b.window, open: true };
+    if (!b.window?.open) remember(w.pos);
+    w.onClose = () => { w.close(); this.windows.delete(id); remember({ ...w.pos, open: undefined }); };
+    w.onCommand = c => { if (c === 'forward' || c === 'back') this.step(c === 'forward' ? 1 : -1); else if (c === 'stop') this.halt(); else this.simulate(); };
+    w.onState = remember;
+    this.windows.set(id, w);
+    this.center.append(w);
+    w.front();
+    this.draw();
+  }
+  private closeWindows() { for (const w of this.windows.values()) w.close(); this.windows.clear(); }
+
+
+  private setParam(b: BlockInstance, name: string, v: ParamValue) { if (name === 'Startwert') this.knobs.delete(this.key(b)); b.params[name] = v; this.editor.render(); this.commit(); }
+
+  /** Feldinhalt. In Echtzeit zeichnet sich die Ansicht ständig neu und darf angefangene Eingaben nicht überschreiben. */
+  private field(v: string) { return this.live ? v : live(v); }
 
   private paramInput(b: BlockInstance, d: ParamDef) {
-    const cur = b.params[d.name] ?? d.default;
-    if (Array.isArray(d.default)) {
-      return html`<input type="text" .value=${formatVector(Array.isArray(cur) ? cur : [cur])} title=${d.help ?? 'Zahlen mit Leerzeichen getrennt'}
-        @change=${(e: Event) => {
-          const inp = e.target as HTMLInputElement, v = parseVector(inp.value);
-          if (v) { inp.classList.remove('bad'); this.setParam(b, d.name, v); } else inp.classList.add('bad');
-        }}>`;
-    }
-    return html`<input type="number" step="any" .value=${String(cur)} title=${d.help ?? ''}
-      @change=${(e: Event) => { const v = +(e.target as HTMLInputElement).value; if (Number.isFinite(v)) this.setParam(b, d.name, v); }}>`;
+    const cur = b.params[d.name] ?? d.default, vector = Array.isArray(d.default), isText = typeof d.default === 'string';
+    if (d.check) return html`<input type="checkbox" class="ma-check" .checked=${live(Number(cur) > 0)} @change=${(e: Event) => this.setParam(b, d.name, +(e.target as HTMLInputElement).checked)}>`;
+    if (d.options) return html`<select class="ma-param" .value=${String(cur)} @change=${(e: Event) => this.setParam(b, d.name, +(e.target as HTMLSelectElement).value)}>
+      ${d.options.map((o, i) => html`<option value=${i} ?selected=${i === cur}>${o}</option>`)}</select>`;
+    if (d.key) return html`<input type="text" readonly class="ma-param" placeholder="Anklicken, dann Taste drücken" .value=${keyName(String(cur))} title="Entf löscht die Taste"
+      @keydown=${(e: KeyboardEvent) => {
+        if (['Tab', 'Shift', 'Control', 'Alt', 'Meta', 'AltGraph'].includes(e.key)) return;
+        e.preventDefault();
+        this.setParam(b, d.name, ['Delete', 'Backspace', 'Escape'].includes(e.key) ? '' : e.key);
+        this.requestUpdate();
+      }}>`;
+    const error = typeof cur === 'string' && !isText ? this.values.get(cur)?.error : undefined;
+    const value = typeof cur === 'string' ? cur : formatVector(Array.isArray(cur) ? cur : [cur]);
+    return html`<input type="text" spellcheck="false" class="ma-param ${error ? 'bad' : ''}" .value=${this.field(value)} title=${d.help ?? (vector ? 'Zahlen mit Leerzeichen getrennt oder Ausdruck' : 'Zahl oder Ausdruck mit Variablen aus dem Workspace')}
+      @change=${(e: Event) => {
+        const s = (e.target as HTMLInputElement).value.trim(), n = Number(s.replace(/^([-+]?\d+),(\d+)$/, '$1.$2'));
+        // Zahl, Zahlenvektor, sonst ein Ausdruck, den der Workspace berechnet
+        this.setParam(b, d.name, !s ? d.default : isText ? s : vector ? parseVector(s) ?? s : Number.isFinite(n) ? n : s);
+        this.requestUpdate();
+      }}>${error ? html`<small class="ma-error">${error}</small>` : ''}`;
+  }
+
+  /** Eine Zeile im Panel: Beschriftung, Eingabe, Markierung für Tune. Hinweise stehen im Tooltip. */
+  private row(label: string, control: unknown, help?: string, tunable = false) {
+    return html`<label class="ma-row" title=${help ?? label}><span class="ma-key">${label}</span>${control}${tunable && this.showTune
+      ? html`<span class="ma-tune" title="Im Betrieb einstellbar (Monitor & Tune)">${TUNE}</span>` : nothing}</label>`;
+  }
+
+  /** Trenner links am Panel: Breite ziehen, Doppelklick stellt sie zurück. */
+  private resize(e: MouseEvent) {
+    if (e.button) return;
+    e.preventDefault();
+    const x0 = e.clientX, w0 = this.propsWidth, set = (w: number) => { this.propsWidth = Math.round(Math.min(Math.max(180, w), Math.min(700, innerWidth * 0.6))); };
+    const move = (m: MouseEvent) => set(w0 + x0 - m.clientX);
+    const up = () => { removeEventListener('mousemove', move); removeEventListener('mouseup', up); localStorage.setItem('matperfekt.propsWidth', String(this.propsWidth)); this.editor.render(); };
+    addEventListener('mousemove', move); addEventListener('mouseup', up);
   }
 
   private renderProps() {
-    const b = this.selected;
-    if (!b) return html`<p class="hint">Block anklicken. Blöcke aus der Bibliothek hineinziehen, Ausgang → Eingang ziehen zum Verbinden, Entf löscht.</p>`;
+    const b = this.selected, s = this.shape;
+    if (s) return html`${shapeProps(s, done => { this.editor.render(); if (done) this.commit(); this.requestUpdate(); })}
+      <p class="hint">Grafik ändert die Simulation nicht. Rechtecke liegen unter den Blöcken, Texte darüber.</p>
+      <div class="ma-buttons"><button @click=${() => this.editor.arrange(true)}>Nach vorn</button><button @click=${() => this.editor.arrange(false)}>Nach hinten</button></div>`;
+    if (!b) return html`<p class="hint">Block, Leitung oder Grafik anklicken. Blöcke aus der Bibliothek hineinziehen, von Port zu Port ziehen verbindet, Entf löscht. Leitungen lassen sich mit der Maus verschieben, „…“ an der Leitung ändert den Signalnamen.</p>`;
     const bt = byType.get(b.type);
     if (!bt) return html`<p><b>${b.id}</b></p><p class="hint">Blocktyp fehlt. C#-Code neu kompilieren.</p>`;
-    return html`<p><b>${b.id}</b> <span class="chip">${bt.label ?? bt.type}</span></p>
-      ${bt.params.length ? bt.params.map(p => html`<label>${p.name}${p.tunable ? html` <span class="chip ok" title="im Betrieb einstellbar">Tune</span>` : ''}
-        ${this.paramInput(b, p)}${p.help ? html`<small class="hint">${p.help}</small>` : ''}</label>`)
-        : html`<p class="hint">Keine Parameter</p>`}`;
+    const pin = isIo(b.type) ? this.ioProblems().get(this.key(b)) : undefined;
+    return html`<p><span class="chip">${bt.label ?? bt.type}</span></p>${pin ? html`<small class="ma-error">${pin}</small>` : ''}
+      ${this.row('Name', html`<input type="text" spellcheck="false" class="ma-name" .value=${this.field(b.id)}
+        @input=${(e: Event) => (e.target as HTMLInputElement).setCustomValidity('')}
+        @change=${(e: Event) => {
+          const inp = e.target as HTMLInputElement, error = this.editor.renameBlock(b, inp.value.trim());
+          if (error) { inp.setCustomValidity(error); inp.reportValidity(); }
+        }}>`, 'Beschriftung unter dem Block')}
+      ${bt.params.length ? bt.params.filter(p => !p.when || p.when(resolve(bt, numericParams(b, this.values)).p)).map(p => this.row(p.name, this.paramInput(b, p), p.help, p.tunable))
+        : html`<p class="hint">Keine Parameter</p>`}
+      ${b.type === 'Lookup' ? this.renderCurve(b) : ''}
+      ${b.type === 'PTn' ? this.renderPtn(b) : ''}
+      ${b.type === 'Submodel' ? html`<button class="ma-keep" @click=${() => this.enter([...this.path, b.id])}>Submodell öffnen</button><small class="hint">Oder Doppelklick auf den Block. Ein- und Ausgänge sind die Blöcke Submodelleingang und Submodellausgang darin.</small>` : ''}
+      ${b.type === 'VariableValue' && this.knobs.has(this.key(b)) ? html`<button class="ma-keep" @click=${() => this.setParam(b, 'Startwert', this.knobValue(b))}>${this.knobValue(b)} als Startwert übernehmen</button>` : ''}`;
+  }
+
+  /** Was Strejc aus T_E und T_B macht, nur zum Lesen; auf Wunsch als n und T übernehmen */
+  private renderPtn(b: BlockInstance) {
+    const p = resolve(byType.get('PTn')!, numericParams(b, this.values)).p;
+    let q: Ptn;
+    try { q = ptnOf(p); } catch (e) { return html`<small class="ma-error">${(e as Error).message}</small>`; }
+    const out = (v: string) => html`<output class="ma-out">${v}</output>`, num = (v: number) => +v.toPrecision(4);
+    const strejcMode = p.Eingabe !== 1;
+    return html`<div class="ma-ptn">
+      ${strejcMode ? html`<small class="hint">Nach Strejc: ${q.n} gleiche PT1-Glieder, der Rest von T_E als Totzeit.</small>` : nothing}
+      ${this.row('n', out(String(q.n)), 'Ordnung')}
+      ${this.row('T', out(`${num(q.T)} s`), 'Zeitkonstante je PT1-Glied')}
+      ${this.row('T_t', out(`${num(q.Tt)} s`), 'Totzeit')}
+      ${strejcMode ? html`<button class="ma-keep" title="Eingabe auf n und T umstellen, mit diesen Werten" @click=${() => {
+        Object.assign(b.params, { Eingabe: 1, n: q.n, T: num(q.T), Totzeit: num(q.Tt) });
+        this.editor.render(); this.commit(); this.requestUpdate();
+      }}>Als n und T übernehmen</button>` : nothing}
+    </div>`;
+  }
+
+  /** Stützpunkte der Kennlinie als Tabelle, mit Vorschau, CSV und Einfügen aus der Zwischenablage */
+  private renderCurve(b: BlockInstance) {
+    const X = b.params.X ?? [0, 1], Y = b.params.Y ?? [0, 1];
+    if (!Array.isArray(X) || !Array.isArray(Y)) return html`<p class="hint">Die Stützpunkte kommen aus Ausdrücken. Für die Tabelle Zahlen eintragen.</p>`;
+    const set = (x: number[], y: number[]) => { b.params.X = x; b.params.Y = y; this.editor.render(); this.commit(); this.requestUpdate(); };
+    const n = Math.max(X.length, Y.length), problem = lookupProblem(X, Y), bad = (i: number) => i > 0 && !(X[i] > X[i - 1]);
+    const cell = (i: number, col: 'x' | 'y') => html`<input type="text" inputmode="decimal" spellcheck="false" class=${col === 'x' && bad(i) ? 'bad' : ''} .value=${live(String((col === 'x' ? X : Y)[i] ?? ''))}
+      @change=${(e: Event) => {
+        const v = Number((e.target as HTMLInputElement).value.trim().replace(',', '.')), x = [...X], y = [...Y];
+        if (!Number.isFinite(v)) { this.requestUpdate(); return; }
+        (col === 'x' ? x : y)[i] = v;
+        set(x, y);
+      }}>`;
+    const paste = (text: string) => { try { const r = parseCsv(text); set(r.x, r.y); } catch (e) { this.fail(e as Error); } };
+    return html`<div class="ma-curve">
+      <svg viewBox="0 0 160 80" class="ma-preview" aria-label="Vorschau"><path class="axes" d="M1 79H159M1 1V79"/><path d=${curvePath(X, Y, 160, 80, b.params.Interpolation === 1)}/></svg>
+      ${problem ? html`<small class="ma-error">${problem}</small>` : nothing}
+      <table class="ma-table" @paste=${(e: ClipboardEvent) => { const t = e.clipboardData?.getData('text') ?? ''; if (/[\n;\t]/.test(t.trim())) { e.preventDefault(); paste(t); } }}>
+        <thead><tr><th>x</th><th>y</th><th></th></tr></thead>
+        <tbody>${Array.from({ length: n }, (_, i) => html`<tr><td>${cell(i, 'x')}</td><td>${cell(i, 'y')}</td>
+          <td><button title="Zeile löschen" ?disabled=${n < 2} @click=${() => set(X.filter((_, k) => k !== i), Y.filter((_, k) => k !== i))}>×</button></td></tr>`)}</tbody>
+      </table>
+      <div class="ma-buttons">
+        <button title="Stützpunkt hinten anfügen" @click=${() => { const d = n > 1 ? X[n - 1] - X[n - 2] : 1; set([...X, (X[n - 1] ?? 0) + d], [...Y, Y[n - 1] ?? 0]); }}>+ Zeile</button>
+        <button title="CSV-Datei mit zwei Spalten x und y (Trennzeichen ; oder , oder Tab, Dezimalkomma geht)" @click=${() => void this.importCsv(paste)}>CSV …</button>
+        <button title="Als CSV speichern" @click=${() => void saveFile(`${b.id}.csv`, toCsv(X, Y)).catch(e => this.fail(e as Error))}>Export</button>
+      </div>
+      <small class="hint">Zellen mit Tab/Enter wechseln. Tabelle aus Excel einfach hineinkopieren (Strg+V).</small>
+    </div>`;
+  }
+
+  private async importCsv(take: (text: string) => void) {
+    const f = await openFile('.csv,.txt,text/csv,text/plain');
+    if (f) take(f.text);
+  }
+
+  /** Felder im Ribbon, wie "Stop Time" in Simulink. */
+  private renderSettings() {
+    const number = (label: string, key: 'stopTime' | 'step', title: string) => html`<label title=${title}>${label}
+      <input .value=${this.field(String(model[key]))} ?disabled=${!this.doc} @change=${(e: Event) => {
+        const inp = e.target as HTMLInputElement, v = Number(inp.value.replace(',', '.'));
+        inp.classList.toggle('bad', !(v > 0 && Number.isFinite(v)));
+        if (v > 0 && Number.isFinite(v)) { model[key] = v; this.commit(); }
+      }}></label>`;
+    return html`<div class="rb-group-body">
+      ${number('Stoppzeit in s', 'stopTime', 'Ende der Simulation')}
+      ${number('Schrittweite in s', 'step', 'Feste Schrittweite des Solvers')}
+      <label>Solver <select ?disabled=${!this.doc} .value=${live(model.solver ?? 'rk4')} @change=${(e: Event) => { model.solver = (e.target as HTMLSelectElement).value as Solver; this.commit(); }}>
+        ${Object.entries(SOLVERS).map(([k, v]) => html`<option value=${k}>${v}</option>`)}</select></label>
+    </div><span class="rb-group-caption">Einstellungen</span>`;
+  }
+  protected updated() { render(this.renderSettings(), this.settings); }
+
+  private renderMenu() {
+    if (!this.menu) return nothing;
+    const { line, x, y } = this.menu;
+    const item = (label: string, run: () => void, disabled = false) => html`<button ?disabled=${disabled} @click=${() => { this.menu = undefined; run(); }}>${label}</button>`;
+    return html`<div class="ma-menu" style="left:${x}px;top:${y}px">
+      ${item('Signalname …', () => void this.rename(line))}
+      ${item('Automatisch verlegen', () => this.editor.autoRoute(line), !line.route)}
+      ${item('Löschen', () => this.editor.deleteSelected())}</div>`;
+  }
+
+  private renderLibrary() {
+    const find = this.filter.trim().toLowerCase();
+    const hits = library.filter(b => (this.path.length || (b.type !== 'SubIn' && b.type !== 'SubOut')) && `${b.label ?? ''} ${b.type} ${b.category}`.toLowerCase().includes(find));
+    return [...new Set(hits.map(b => b.category))].map(c => html`<details open><summary>${c}</summary>${hits.filter(b => b.category === c).map(b => {
+      const g = look(b, {}), cs = b.type.startsWith(CS_PREFIX);
+      return html`<div class="ma-item ${cs ? 'cs' : ''}" draggable="true" data-type=${b.type} title="${cs ? 'C#-Block: ' : ''}ins Modell ziehen oder doppelklicken"
+        @dragstart=${(e: DragEvent) => e.dataTransfer!.setData('text/plain', b.type)} @dblclick=${() => { if (this.doc) this.editor.addBlockInView(b.type); }}>
+        <svg class="blk ${cs ? 'cs' : ''}" viewBox="-1 -1 ${g.w + 2} ${g.h + 2}">${unsafeSVG(g.svg)}</svg><span>${b.label ?? b.type}</span></div>`;
+    })}</details>`).concat(this.renderShapes(find));
+  }
+
+  /** Text, Linie und Rechteck: wie Blöcke hineinziehen oder doppelklicken */
+  private renderShapes(find: string) {
+    const hits = (Object.entries(SHAPES) as [ShapeType, typeof SHAPES[ShapeType]][]).filter(([, s]) => `${s.label} grafik`.toLowerCase().includes(find));
+    return hits.length ? [html`<details open><summary>Grafik</summary>${hits.map(([type, s]) => html`<div class="ma-item" draggable="true" data-shape=${type} title="ins Modell ziehen oder doppelklicken"
+      @dragstart=${(e: DragEvent) => e.dataTransfer!.setData('text/plain', 'shape:' + type)} @dblclick=${() => { if (this.doc) this.editor.addShape(type); }}>
+      <svg class="ma-shape" viewBox="0 0 60 40">${unsafeSVG(s.icon)}</svg><span>${s.label}</span></div>`)}</details>`] : [];
   }
 
   render() {
     void this.libVersion;
-    const cats = [...new Set(library.map(b => b.category))];
+    this.classList.toggle('no-palette', !this.palette);
     return html`
       <aside class="ma-palette">
-        ${cats.map(c => html`<h4>${c}</h4>${library.filter(b => b.category === c).map(b => html`
-          <div class="ma-item ${b.type.startsWith(CS_PREFIX) ? 'cs' : ''}" draggable="true" data-type=${b.type}
-            title=${b.type.startsWith(CS_PREFIX) ? 'C#-Block' : ''}
-            @dragstart=${(e: DragEvent) => e.dataTransfer!.setData('text/plain', b.type)}>${b.label ?? b.type}</div>`)}`)}
+        <input type="search" placeholder="Block suchen" .value=${live(this.filter)} @input=${(e: Event) => (this.filter = (e.target as HTMLInputElement).value)}>
+        ${this.renderLibrary()}
       </aside>
       <section class="ma-center">
+        ${this.path.length ? html`<nav class="ma-path" aria-label="Submodell"><button title="Eine Ebene nach außen" @click=${() => this.enter(this.path.slice(0, -1))}>▲ Nach außen</button>
+          ${['Modell', ...this.path].map((name, i) => i === this.path.length ? html`<b>${name}</b>` : html`<a href="#" @click=${(e: Event) => { e.preventDefault(); this.enter(this.path.slice(0, i)); }}>${name}</a> ›`)}</nav>` : nothing}
         <svg id="diagram"></svg>
-        <div class="ma-scope"><canvas id="scope"></canvas></div>
       </section>
-      <aside class="ma-props">
-        <h3>Eigenschaften</h3>
-        ${this.renderProps()}
-        <h3>Simulation</h3>
-        <label>Stoppzeit in s <input type="number" step="any" min="0" .value=${String(model.stopTime)} @change=${(e: Event) => { model.stopTime = +(e.target as HTMLInputElement).value; this.commit(); }}></label>
-        <label>Schrittweite in s <input type="number" step="any" min="0" .value=${String(model.step)} @change=${(e: Event) => { model.step = +(e.target as HTMLInputElement).value; this.commit(); }}></label>
-      </aside>`;
+      <aside class="ma-props" style="width:${this.propsWidth}px">
+        <div class="ma-split" title="Breite ziehen, Doppelklick: Standard" @mousedown=${(e: MouseEvent) => this.resize(e)}
+          @dblclick=${() => { this.propsWidth = 260; localStorage.removeItem('matperfekt.propsWidth'); }}></div>
+        <div class="ma-props-body">
+          <h3>Eigenschaften<button class="ma-tune-toggle ${this.showTune ? 'on' : ''}" title="Im Betrieb einstellbare Parameter markieren (Tune)" aria-pressed=${this.showTune}
+            @click=${() => { this.showTune = !this.showTune; localStorage.setItem('matperfekt.tune', this.showTune ? '1' : '0'); }}>${TUNE}</button></h3>
+          ${this.renderProps()}
+        </div>
+      </aside>${this.renderMenu()}`;
   }
 }

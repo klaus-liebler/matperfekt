@@ -1,0 +1,250 @@
+// Modell in Echtzeit mit einem nachgebildeten USB-Gerät (docs/protocol.md).
+// Voraussetzung: npm run build:dotnet && npm run build
+import { chromium } from 'playwright';
+import { preview } from 'vite';
+
+const server = await preview({ preview: { port: 4177, strictPort: true } });
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+let failed = false;
+const check = (ok, msg) => { console.log(`${ok ? '✓' : '✗'} ${msg}`); if (!ok) failed = true; };
+page.on('pageerror', e => check(false, `Fehler auf der Seite: ${e.message}`));
+const cmd = name => page.locator('.rb-cmd', { has: page.locator(`.rb-label:text-is("${name}")`) });
+const until = (f, arg) => page.waitForFunction(f, arg, { timeout: 20000 });
+const status = () => page.textContent('.shell-status');
+
+/** Pin 1 misst ein PT1-Glied, das an der PWM von Pin 2 hängt. */
+function fakeUsb() {
+  const dev = window.fake = { out: 0, writes: 0, y: 0, pins: [], gone: false };
+  const queue = [];
+  let wake, timer, tick = 0;
+  const send = (type, bytes) => { queue.push(new Uint8Array([0xa5, type, bytes.length & 255, bytes.length >> 8, ...bytes])); wake?.(); };
+  const u16 = v => [v & 255, v >> 8], u32 = v => [...new Uint8Array(new Uint32Array([v]).buffer)];
+  const f32 = v => [...new Uint8Array(new Float32Array([v]).buffer)];
+  const str = s => [s.length, ...new TextEncoder().encode(s)];
+  const values = t => send(0x88, [...u32(t), 1, ...u16(Math.round(dev.y))]);
+  const alternate = { interfaceClass: 0xff, endpoints: [{ direction: 'in', endpointNumber: 1 }, { direction: 'out', endpointNumber: 1 }] };
+  const usb = {
+    vendorId: 0x303a, productId: 0x8150, configuration: { interfaces: [{ interfaceNumber: 0, alternates: [alternate] }] },
+    open: async () => {}, claimInterface: async () => {}, releaseInterface: async () => {}, close: async () => { dev.gone = true; wake?.(); },
+    async transferIn() {
+      while (!queue.length && !dev.gone) await new Promise(r => (wake = r));
+      if (dev.gone) throw new Error('getrennt');
+      return { data: new DataView(queue.shift().buffer) };
+    },
+    async transferOut(_, f) {
+      const v = new DataView(f.buffer);
+      const m = dev.model;
+      if (f[1] === 1) send(0x81, [dev.version ?? 3, ...u32(m ? 100 : 1000), m ? 1 : 0, m ? 1 : 0, ...str('Testgeraet')]);
+      if (f[1] === 2) {
+        send(0x82, m ? [1, 0, ...str('y')] : [0]);
+        send(0x83, m ? [1, 0, ...f32(m.value), ...f32(0), ...f32(10), ...str('Regler')] : [0]);
+      }
+      // Modell: ein Signal, das immer den Wert des ersten Parameters hat
+      if (f[1] === 5 && m) { m.value = v.getFloat32(5, true); send(0x86, [f[4], ...f32(m.value)]); }
+      if (f[1] === 10) {
+        clearInterval(m?.timer);
+        dev.model = undefined;
+        if (v.getUint32(4, true)) { dev.image = f.slice(12); dev.model = { value: 1, tick: 0, seq: 0 }; }
+        send(0x8a, [0, ...u32(0), ...u32(0), 0]);
+      }
+      if (f[1] === 11 && m) {
+        dev.alive = (dev.alive ?? 0) + 1;
+        if (m.timer) return;
+        const state = () => send(0x8a, [1, ...u32(m.tick), ...u32(42), 0]);
+        state();
+        m.timer = setInterval(() => {
+          if (dev.trouble) { clearInterval(m.timer); send(0x8a, [0, ...u32(m.tick), ...u32(42), ...str(dev.trouble)]); return; }
+          send(0x85, [...u16(m.seq++), ...u32(m.tick), 1, 2, ...f32(m.value), ...f32(m.value)]);
+          m.tick += 2;
+          if (m.tick % 20 === 0) state();
+        }, 20);
+      }
+      // ein Timer, Pins 1 bis 3 können alles
+      if (f[1] === 6) send(0x87, [1, 8, ...u32(20), ...u32(19531), 3, 1, 15, 255, 2, 15, 255, 3, 15, 255]);
+      if (f[1] === 7) {
+        clearInterval(timer);
+        dev.out = 0;
+        dev.pins = Array.from({ length: f[8] }, (_, i) => [f[9 + 6 * i], f[10 + 6 * i], f[11 + 6 * i] | f[12 + 6 * i] << 8]);
+        if (!f[8]) return;
+        values(0);
+        timer = setInterval(() => { dev.y += 0.1 * (dev.out - dev.y); values(tick += 10); }, 10);
+      }
+      // Aufzeichnen: Sägezahn mit 100 Werten je Periode
+      if (f[1] === 9 && f[12]) {
+        const rate = v.getUint32(4, true), total = v.getUint32(8, true);
+        dev.rate = rate;
+        for (let o = 0; o < total; o += 240) send(0x89, [...u32(total), ...u32(o), ...Array.from({ length: Math.min(240, total - o) }, (_, i) => u16((o + i) % 100)).flat()]);
+      }
+      if (f[1] === 8) { dev.out = f[5] | f[6] << 8; dev.writes++; }
+    },
+  };
+  Object.defineProperty(navigator, 'usb', { value: { requestDevice: async () => { dev.gone = false; queue.length = 0; return usb; }, getDevices: async () => [], addEventListener() {} } });
+}
+
+try {
+  await page.addInitScript(fakeUsb);
+  await page.addInitScript(() => { window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('Hardware', { create: true }); });
+  await page.goto('http://localhost:4177/');
+  await page.click('start-page .sp-main');
+  await page.waitForSelector('.pe-root');
+  await cmd('Modell').click();
+  await page.fill('dialog[open] input', 'Regler');
+  await page.click('dialog[open] button:text-is("Anlegen")');
+  await until(() => document.querySelector('.rb-tab-active')?.textContent.trim() === 'Simulation');
+
+  // Regler im Browser, Strecke im Gerät: Sollwert 3000 → PI → PWM an Pin 2, Istwert an Pin 1
+  await page.evaluate(() => {
+    const e = window.mp.editor, m = window.mp.model;
+    for (const [t, x, y] of [['Constant', 40, 40], ['AnalogIn', 40, 140], ['Sum', 200, 40], ['PID', 300, 40], ['PwmOut', 440, 40], ['Scope', 440, 140]]) e.addBlock(t, x, y);
+    const id = t => m.blocks.find(b => b.type === t).id, set = (t, p) => Object.assign(m.blocks.find(b => b.type === t).params, p);
+    set('Constant', { Wert: 3000 }); set('AnalogIn', { Pin: 1 }); set('PwmOut', { Pin: 2, Frequenz: 500 }); set('Sum', { Vorzeichen2: -1 }); set('PID', { Kp: 0.5, Ki: 2, Kd: 0 });
+    m.stopTime = 60; m.step = 0.01;
+    for (const [a, b, port] of [['Constant', 'Sum', 0], ['AnalogIn', 'Sum', 1], ['Sum', 'PID', 0], ['PID', 'PwmOut', 0], ['AnalogIn', 'Scope', 0]]) m.lines.push({ from: { block: id(a), port: 0 }, to: { block: id(b), port } });
+    e.fit();
+  });
+  await cmd('Echtzeit').click();
+  await until(() => /Echtzeit: t = .*ohne Gerät/.test(document.querySelector('.shell-status').textContent));
+  check(await page.evaluate(() => window.fake.writes === 0), 'Ohne Gerät läuft das Modell mit dem Testwert');
+  await cmd('Stopp').click();
+
+  const tab = name => page.locator('.doc-tab, .dt-tab, [role=tab]', { hasText: name }).first();
+  check(!(await page.isVisible('.tb')) && (await page.locator('.rb').boundingBox()).y === 0, 'Keine Titelzeile');
+  await page.click('.shell-status .sb-ws');
+  await until(() => document.querySelector('.shell-status').textContent.includes('Verbunden: Testgeraet'));
+  check(await page.evaluate(() => getComputedStyle(document.querySelector('.sb-ws'), '::after').content.includes('Testgeraet')), 'Statusleiste: Klick auf die Verbindung verbindet, danach steht dort der Gerätename');
+  check(await page.evaluate(() => !window.fake.writes && !window.fake.pins.length), 'Verbinden stellt nichts am Gerät');
+  await tab('Regler').click();
+  await page.locator('.rb-tab', { hasText: 'Simulation' }).first().click();
+  await cmd('Echtzeit').click();
+  await until(() => Math.abs(window.fake.y - 3000) < 30 && window.fake.writes > 20);
+  check((await status()).includes('verbunden mit Testgeraet') && await page.evaluate(() => JSON.stringify(window.fake.pins) === '[[1,3,0],[2,4,500]]'), 'Regler im Browser führt den Istwert des Geräts auf den Sollwert');
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/echtzeit.png` });
+
+  // Bedienelement im Betrieb: Slider, Eingabefeld und Tasten
+  await cmd('Stopp').click();
+  await page.evaluate(() => {
+    const e = window.mp.editor, m = window.mp.model;
+    e.addBlock('VariableValue', 40, 260);
+    Object.assign(m.blocks.at(-1).params, { Startwert: 1000, Min: 0, Max: 4000, Schrittweite: 100 });
+    m.lines.find(l => l.from.block === 'Konstante').from.block = m.blocks.at(-1).id;
+    e.fit(); window.mp.run();
+  });
+  await page.click('[data-block="VariableValue"] .lbl');
+  for (const [i, key] of [[0, 'ArrowUp'], [1, 'ArrowDown']]) { await page.locator('.ma-param[readonly]').nth(i).focus(); await page.keyboard.press(key); }
+  check(await page.evaluate(() => { const p = window.mp.model.blocks.at(-1).params; return p.TasteAuf === 'ArrowUp' && p.TasteAb === 'ArrowDown'; }), 'Tasten für Auf und Ab festlegen');
+  await cmd('Echtzeit').click();
+  await until(() => Math.abs(window.fake.y - 1000) < 30);
+  await page.evaluate(() => document.activeElement.blur());
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowDown');
+  await until(() => Math.abs(window.fake.y - 1200) < 20);
+  check((await page.inputValue('.knob input[type=text]')) === '1200', 'Variable Value: Tasten ändern den Wert um die Schrittweite');
+  const r = await page.locator('.knob input[type=range]').boundingBox();
+  await page.mouse.move(r.x + r.width * 0.3, r.y + r.height / 2); await page.mouse.down();
+  await page.mouse.move(r.x + r.width * 0.6, r.y + r.height / 2, { steps: 5 });
+  await page.mouse.move(r.x + r.width + 20, r.y + r.height / 2, { steps: 5 });
+  const during = await page.inputValue('.knob input[type=text]');
+  await page.mouse.up();
+  check(during === '4000' && (await status()).includes('Echtzeit: t ='), 'Variable Value: Slider wirkt schon beim Ziehen, der Lauf geht weiter');
+  await page.fill('.knob input[type=text]', '3000'); await page.keyboard.press('Enter');
+  await until(() => Math.abs(window.fake.y - 3000) < 30);
+  check(await page.evaluate(() => window.mp.model.blocks.at(-1).params.Startwert === 1000), 'Variable Value: Eingabefeld, der Startwert bleibt im Modell');
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/knob.png` });
+  await cmd('Stopp').click();
+  await page.evaluate(() => { const m = window.mp.model; m.lines.find(l => l.from.block === 'VariableValue').from.block = 'Konstante'; window.mp.run(); });
+  await cmd('Echtzeit').click();
+  await until(() => Math.abs(window.fake.y - 3000) < 30);
+
+  // Sollwert im Betrieb ändern
+  await page.click('[data-block="Konstante"]');
+  await page.fill('.ma-param', '2000');
+  await page.waitForTimeout(400); // Tippen dauert länger als ein Bildaufbau
+  await page.press('.ma-param', 'Tab');
+  await until(() => Math.abs(window.fake.y - 2000) < 30);
+  check((await status()).includes('Echtzeit: t ='), 'Parameter im Betrieb ändern, ohne neu zu starten');
+
+  await cmd('Stopp').click();
+  await until(() => !window.fake.pins.length);
+  const n = await page.evaluate(() => window.fake.writes);
+  await page.waitForTimeout(200);
+  check(await page.evaluate(k => window.fake.writes === k && window.fake.out === 0, n), 'Stopp: Pins frei, Ausgang aus, danach wird nichts mehr gesendet');
+
+  // Dieses Gerät kann nur eine PWM-Frequenz
+  await page.evaluate(() => { window.mp.editor.addBlock('PwmOut', 440, 260); const m = window.mp.model; Object.assign(m.blocks.at(-1).params, { Pin: 3, Frequenz: 800 }); window.mp.run(); });
+  check((await page.$$('.blk.bad')).length === 2 && (await page.textContent('.blk.bad title')).includes('nur 1 verschiedene PWM-Frequenzen'), 'Zwei Frequenzen an einem Timer: beide Blöcke rot, mit Erklärung');
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/pwm.png` });
+  await cmd('Echtzeit').click();
+  await until(() => document.querySelector('.shell-status').textContent.includes('PWM-Frequenzen'));
+  check(await page.evaluate(k => window.fake.writes === k, n), 'Mit Konflikt startet die Echtzeit nicht');
+  await page.evaluate(() => { window.mp.editor.deleteSelected(); });
+  check(!(await page.$('.blk.bad')), 'Ohne den zweiten Block ist alles wieder in Ordnung');
+
+  // Buffered: das Gerät misst mit 10 kHz, danach rechnet das Modell mit den Werten
+  await page.evaluate(() => { const m = window.mp.model; m.step = 0.0001; m.stopTime = 0.5; window.mp.run(); });
+  await cmd('Aufzeichnen').click();
+  await until(() => document.querySelector('.shell-status').textContent.includes('mit der Aufzeichnung vom Gerät'));
+  check(await page.evaluate(() => { const s = window.mp.scope(); return window.fake.rate === 10000 && s.t.length === 5001 && s.s[0].every((y, k) => Math.abs(y - k % 100) < 1e-9); }), 'Aufzeichnen: 5001 Werte mit 10 kHz, alle am richtigen Platz');
+  await cmd('Simulieren').click();
+  check(await page.evaluate(() => window.mp.scope().s[0].every(y => y === 0)), 'Simulieren rechnet wieder ohne Aufzeichnung');
+  await page.evaluate(() => { const m = window.mp.model; m.step = 0.01; m.stopTime = 60; window.mp.run(); });
+
+  // Modell rechnet auf dem Gerät, der Browser bekommt nur "To Workspace"
+  await page.evaluate(() => {
+    const e = window.mp.editor, m = window.mp.model;
+    window.saved = structuredClone(m);
+    m.blocks.length = m.lines.length = 0;
+    e.addBlock('VariableValue', 40, 40); e.addBlock('ToWorkspace', 240, 40); e.addBlock('Scope', 240, 140);
+    const [a, b, s] = m.blocks.map(b => b.id);
+    m.lines.push({ from: { block: a, port: 0 }, to: { block: b, port: 0 } }, { from: { block: a, port: 0 }, to: { block: s, port: 0 } });
+    e.fit(); window.mp.run();
+  });
+  await cmd('Auf Gerät').click();
+  await until(() => /Auf dem Gerät: t = [1-9].*42 µs/.test(document.querySelector('.shell-status').textContent));
+  check(await page.evaluate(() => { const s = window.mp.scope(); return s.t.length > 50 && s.t.every((t, k) => Math.abs(t - k * 0.01) < 1e-9) && s.s[0].every(y => y === 1) && window.fake.image.length > 20; }), 'Modell läuft auf dem Gerät, die Signale kommen live');
+  await page.fill('.knob input[type=text]', '4'); await page.keyboard.press('Enter');
+  await until(() => window.mp.scope().s[0].at(-1) === 4);
+  check((await status()).includes('Auf dem Gerät') && await page.evaluate(() => window.fake.alive > 2), 'Variable Value wirkt sofort auf dem Gerät, der Browser meldet sich regelmäßig');
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/auf-geraet.png` });
+  await cmd('Stopp').click();
+  await until(() => !window.fake.model);
+  check(true, 'Stopp entfernt das Modell vom Gerät');
+  await cmd('Auf Gerät').click();
+  await until(() => document.querySelector('.shell-status').textContent.includes('Auf dem Gerät: t'));
+  await page.evaluate(() => { window.fake.trouble = 'zu langsam'; });
+  await until(() => document.querySelector('.shell-status').textContent.includes('Gerät: zu langsam'));
+  check(true, 'Fehler auf dem Gerät beendet den Lauf mit der Meldung');
+  await page.evaluate(() => { window.mp.model.step = 0.003; window.mp.run(); });
+  await cmd('Auf Gerät').click();
+  await until(() => document.querySelector('.shell-status').textContent.includes('Schrittweite'));
+  await page.evaluate(() => { Object.assign(window.mp.model, window.saved); window.mp.run(); });
+
+  // PID: nur passende Parameter, I und D als Häkchen
+  await page.evaluate(() => { window.saved = structuredClone(window.mp.model); const e = window.mp.editor; e.addBlock('PIDT1', 40, 340); e.addBlock('PID', 200, 340); e.addBlock('AdcSampling', 360, 340); e.fit(); });
+  await page.click('[data-block="PIDT1Regler"]');
+  const shown = () => page.$$eval('.ma-props label', l => l.map(x => x.textContent.trim().split(/\s/)[0]).join(' '));
+  const before = await shown();
+  await page.locator('.ma-props select').first().selectOption({ label: 'Ideal' });
+  await page.locator('.ma-props select').last().selectOption('2');
+  await page.locator('.ma-check').last().uncheck();
+  const after = await shown();
+  check(/Ki.*Kd.*T1/.test(before) && !/Tn|u_max/.test(before) && /Tn.*Tv.*u_min.*u_max/.test(after) && !/Ki/.test(after)
+    && await page.evaluate(() => { const p = window.mp.model.blocks.find(b => b.type === 'PIDT1').params; return p.Struktur === 1 && p.AntiWindup === 2 && p.D_aktiv === 0; }), 'PID: Struktur, Anti-Windup und Häkchen in den Eigenschaften');
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/pid.png` });
+  await page.evaluate(() => { Object.assign(window.mp.model, window.saved); window.mp.editor.select(null); window.mp.run(); });
+
+  // Gerät abgezogen
+  await cmd('Echtzeit').click();
+  await until(k => window.fake.writes > k + 5, n);
+  await page.evaluate(() => { window.fake.gone = true; });
+  await until(() => document.querySelector('.shell-status').textContent.includes('Verbindung zum Gerät verloren'));
+  check(true, 'Gerät abgezogen: der Lauf endet mit einer Meldung');
+} catch (e) {
+  check(false, 'Ausnahme: ' + e.message);
+  console.log(await status().catch(() => ''));
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/fehler.png` });
+} finally {
+  await browser.close();
+  server.httpServer.close();
+}
+process.exit(failed ? 1 : 0);

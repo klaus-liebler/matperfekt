@@ -17,9 +17,51 @@ const consoleLines = [];
 page.on('console', m => consoleLines.push(`[${m.type()}] ${m.text()}`));
 const check = (ok, msg) => { console.log(`${ok ? '✓' : '✗'} ${msg}`); if (!ok) failed = true; };
 
+// Statt des Ordnerdialogs: ein Ordner im Browser-Speicher. test.prompt: der Browser will erst wieder gefragt werden.
+await page.addInitScript(() => {
+  window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('Regelung', { create: true });
+  FileSystemHandle.prototype.queryPermission = async () => (localStorage.getItem('test.prompt') ? 'prompt' : 'granted');
+  FileSystemHandle.prototype.requestPermission = async () => 'granted';
+});
+const dialog = async (value, button) => {
+  await page.waitForSelector('dialog[open]');
+  if (value !== undefined) await page.fill('dialog[open] input', value);
+  await page.click(`dialog[open] button:text-is("${button}")`);
+  await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+};
+const ribbon = () => page.$$eval('.rb-tab', e => e.map(x => x.textContent.trim()).join());
+const menu = name => page.click(`.rb-tab:text-is("${name}")`);
+const cmd = name => page.locator('.rb-cmd', { has: page.locator(`.rb-label:text-is("${name}")`) });
+const tabs = () => page.$$eval('.dt > span', e => e.map(x => x.textContent));
+const tab = name => page.locator('.dt', { has: page.locator(`span:text-is("${name}")`) });
+/** Legt über das Menü Start eine Datei an und wartet auf ihren Tab. */
+const create = async (command, name, file) => {
+  await menu('Start');
+  await cmd(command).click();
+  await dialog(name, 'Anlegen');
+  await page.waitForFunction(f => document.querySelector('.dt.active > span')?.textContent === f, file);
+};
+
 try {
   await page.goto(url);
   await page.waitForFunction(() => window.mp);
+  await page.waitForSelector('start-page .sp-main');
+
+  // Ohne Ordner: keine Dokumente, nichts anzulegen
+  check((await tabs()).length === 0 && await ribbon() === 'Start,Ansicht', `Start ohne Dokumente, nur das Menü Start (${await ribbon()})`);
+  check(await cmd('Modell').isDisabled() && await cmd('Speichern').isDisabled() && await cmd('Ordner öffnen').isEnabled(), 'Ohne Ordner lässt sich nichts anlegen');
+  check(!(await page.isVisible('.rb-switcher')) && !(await page.isVisible('.tb-quick')), 'Kein Umschalter für Arbeitsbereiche');
+  await page.click('start-page .sp-main');
+  await page.waitForFunction(() => document.querySelector('.pe-root')?.textContent === 'Regelung');
+  check((await tabs()).length === 0, 'Ordner geöffnet: noch immer kein Dokument ohne Datei');
+
+  // Die Menüs folgen der geöffneten Datei
+  await create('Regelkreis', undefined, 'Regelkreis.mpm.json');
+  await page.waitForFunction(() => document.querySelector('.rb-tab-active')?.textContent.trim() === 'Simulation');
+  check(await ribbon() === 'Start,Simulation,Ansicht', `Modell offen: ${await ribbon()}`);
+  await create('Beispielblöcke', undefined, 'Beispielblöcke.blocks.cs');
+  await page.waitForFunction(() => document.querySelector('.rb-tab-active')?.textContent.trim() === 'C#');
+  check(await ribbon() === 'Start,C#,Ansicht', `C#-Blöcke offen: ${await ribbon()}`);
 
   let t0 = Date.now();
   const ok = await page.evaluate(() => window.mp.compile());
@@ -27,7 +69,7 @@ try {
   check(ok, `Beispielcode kompiliert (inkl. Laden der .NET-Laufzeit: ${firstMs} ms)`);
   console.log('  Status:', (await page.textContent('.shell-status')).replace(/\s+/g, ' ').trim());
 
-  const palette = await page.$$eval('.ma-item.cs', els => els.map(e => e.textContent));
+  const palette = await page.$$eval('.ma-item.cs span', els => els.map(e => e.textContent));
   check(palette.includes('Sättigung') && palette.includes('PT2'), `C#-Blöcke in der Palette: ${palette.join(', ')}`);
 
   t0 = Date.now();
@@ -74,7 +116,9 @@ try {
   check(!errOk.ok && errOk.out.includes('CS0029') && errOk.out.includes('Zeile 1'), `Kompilierfehler wird gemeldet: ${errOk.status} / ${errOk.out.trim()}`);
 
   // C#-Skript: Beispielskript baut Modelle, simuliert, plottet und öffnet ein Modell im Diagramm
-  await page.evaluate(() => { location.hash = '#/script'; });
+  await create('Simulation', undefined, 'Simulation.cs');
+  await page.waitForFunction(() => document.querySelector('.rb-tab-active')?.textContent.trim() === 'Skript');
+  check(await ribbon() === 'Start,Skript,Ansicht', `Skript offen: ${await ribbon()}`);
   await page.waitForSelector('script-app .monaco-editor');
   t0 = Date.now();
   const scriptOk = await within(90000, 'Beispielskript', page.evaluate(() => window.mp.runScript()));
@@ -90,8 +134,22 @@ try {
   check(axesCount === 4, `Vier Subplots (${axesCount})`);
   const shown = await page.evaluate(() => window.mp.model.blocks.map(b => b.type).join(','));
   check(shown === 'Step,Sum,PID,TransferFcn,Scope', `Show() öffnet das Modell im Diagramm (${shown})`);
+  check((await tabs()).includes('Skriptmodell *') && await page.isVisible('script-app'), 'Das Modell bekommt einen Tab, das Skript bleibt vorn');
   await page.evaluate(() => window.mp.undo());
   check(await page.evaluate(() => !window.mp.model.blocks.some(b => b.type === 'TransferFcn')), 'Rückgängig stellt das vorige Modell her');
+
+  // Workspace-Explorer: Variablen nach dem Lauf, Doppelklick zeigt den ganzen Wert
+  await page.evaluate(() => window.mp.command('clear'));
+  await within(60000, 'Skript mit Variablen', page.evaluate(() => window.mp.runScript('var A = Mat("1 2; 3 4");\nvar G = 4 / (Tf("s") + 2);\nvar x = 0.0;\nfor (int i = 0; i < 10; i++) x += i;')));
+  const vars = await page.$$eval('.ws tbody tr', rows => rows.map(r => [...r.cells].map(c => c.textContent).join('|')));
+  check(vars.join(' ; ') === 'A|Matrix|2×2|[1 2; 3 4] ; G|Tf|1|(4) / (s + 2) ; x|double|1|45', `Workspace zeigt die Variablen (${vars.join(' ; ')})`);
+  await page.dblclick('.ws tr[data-var="A"]');
+  await page.waitForSelector('.ws-detail[open]');
+  check(await page.$$eval('.ws-detail td', t => t.map(c => c.textContent).join()) === '1,2,3,4', 'Doppelklick öffnet die Detailansicht');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.querySelector('.ws-detail'));
+  const loopMs = await page.evaluate(async () => { const t = performance.now(); await window.mp.runScript('var s = 0.0;\nfor (int i = 0; i < 5000000; i++) s += i;'); return performance.now() - t; });
+  console.log(`  Schleife mit 5 Mio. Durchläufen: ${loopMs.toFixed(0)} ms`);
 
   const rtErr = await within(60000, 'Skript mit Laufzeitfehler', page.evaluate(() => window.mp.runScript('var m = new Model();\nm.Add("Gibtsnicht");\nSimulate(m);')));
   const rtOut = await page.textContent('.sa-out');
@@ -126,56 +184,216 @@ try {
   const second = Date.now() - t0;
   check((await page.textContent('.sa-out')).includes('0.66667'), `Weiterer Lauf mit Control-Funktionen (${second} ms)`);
 
-  // Projekt-Explorer: Datei anlegen, ändern, mit Strg+S speichern, lokalen Ordner öffnen
-  const dialog = async (value, button) => {
-    await page.waitForSelector('dialog[open]');
-    if (value !== undefined) await page.fill('dialog[open] input', value);
-    await page.click(`dialog[open] button:text-is("${button}")`);
+  // Command Window: Befehle und Skripte teilen sich die Variablen
+  const type = async text => {
+    const n = await page.evaluate(() => document.querySelectorAll('.sa-out > div').length);
+    await page.fill('.op-cmd textarea', text);
+    await page.press('.op-cmd textarea', 'Enter');
+    await page.waitForFunction(n => document.querySelectorAll('.sa-out > div').length > n && document.querySelector('.op-cmd label span').textContent === '>>', n, { timeout: 30000 });
+    return page.$$eval('.sa-out > div', (e, n) => e.slice(n + 1).map(x => x.textContent).join('|'), n);
   };
+  await page.evaluate(() => window.mp.command('clear'));
+  check(await type('K = 3') === 'K = 3' && await type('K * 2') === 'ans = 6' && await type('K = K + 0.5;') === '', 'Befehle: Ergebnis ohne Semikolon, sonst still');
+  await page.evaluate(() => window.mp.runScript('var doppelt = 2 * K;'));
+  check(await type('doppelt') === 'doppelt = 7', 'Skript und Command Window teilen sich die Variablen');
+  check((await type('gibtsnicht + 1')).includes('gibtsnicht'), 'Fehler im Befehl wird gemeldet');
+  await page.press('.op-cmd textarea', 'ArrowUp');
+  await page.press('.op-cmd textarea', 'ArrowUp');
+  check(await page.inputValue('.op-cmd textarea') === 'doppelt', 'Pfeil nach oben holt frühere Befehle');
+  check(await type('whos') === 'K        double|ans      int|doppelt  double', 'whos listet die Variablen');
+  await type('clear K');
+  check(await page.$$eval('.ws tbody tr', r => r.map(x => x.dataset.var).join()) === 'ans,doppelt', 'clear entfernt eine Variable');
+  await type('Plot(Linspace(0, 1, 5))');
+  await type('Title("Aus dem Command Window")');
+  check(await page.$$eval('script-app .sa-fig', e => e.length) === 1, 'Plot als Befehl ersetzt die Diagramme');
+  await page.press('.op-cmd textarea', 'Control+l');
+  check(!(await page.$('.sa-out > div:not(.info)')), 'Strg+L leert die Ausgabe');
+
+  // Abschnitte: nur der mit der Schreibmarke läuft, die Zeilennummern stimmen
+  await page.evaluate(() => window.mp.editScript('var a = 1;\nPrint("eins");\n//%% Zwei\nPrint("zwei " + (a + 1));\n//%% Drei\nthrow new Exception("drei");'));
+  await page.click('script-app .monaco-editor .view-lines');
+  await page.keyboard.press('Control+Home');
+  const ran = async (keys, text) => {
+    await page.keyboard.press(keys);
+    await page.waitForFunction(t => document.querySelector('.sa-out').textContent.includes(t) && document.querySelector('.op-cmd label span').textContent === '>>', text, { timeout: 30000 });
+  };
+  await ran('Control+Shift+Enter', 'eins');
+  check(!(await page.textContent('.sa-out')).includes('zwei'), 'Strg+Umschalt+Enter führt nur den ersten Abschnitt aus');
+  await ran('Control+Enter', 'zwei 2');
+  check(await page.$$eval('.sec-break', e => e.length) === 2, 'Abschnitt 2 kennt die Variable aus Abschnitt 1, Trennlinien sichtbar');
+  await page.keyboard.press('Control+End');
+  await ran('Control+Enter', 'Zeile 6: Exception: drei');
+  check(true, 'Fehler im Abschnitt nennt die Zeile im Skript');
+
+  // Statusleiste: Position und Code-Analyse
+  const analysed = async kind => page.waitForSelector(`.sb-check.${kind}`, { timeout: 30000 });
+  await page.evaluate(() => window.mp.editScript('Print(1);\nint x = "a";'));
+  await analysed('error');
+  await page.keyboard.press('Control+End');
+  check((await page.textContent('.shell-status')).includes('Zeile 2, Spalte 13'), 'Statusleiste zeigt die Position, die Analyse den Fehler');
+
+  // IntelliSense im Editor
+  await page.evaluate(() => window.mp.editScript('var A = Eye(2);\n'));
+  await page.click('script-app .monaco-editor .view-lines');
+  await page.keyboard.press('Control+End');
+  t0 = Date.now();
+  await page.keyboard.type('A.');
+  await page.waitForSelector('.suggest-widget.visible .monaco-list-row', { timeout: 30000 });
+  console.log(`  Erste Vorschläge nach ${Date.now() - t0} ms`);
+  await page.keyboard.type('Row');
+  await page.waitForFunction(() => document.querySelector('.suggest-widget.visible .monaco-list-row.focused')?.textContent.includes('Rows'));
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/intellisense.png` });
+  await page.keyboard.press('Enter');
+  check((await page.evaluate(() => window.mp.source())).endsWith('A.Rows'), 'Vorschläge nach dem Punkt, Enter übernimmt');
+  await page.keyboard.type(';\nvar x = Linspace(');
+  await page.waitForSelector('.parameter-hints-widget.visible', { timeout: 30000 });
+  check((await page.textContent('.parameter-hints-widget')).includes('double a, double b, int n'), 'Signatur nach der Klammer');
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => window.mp.editScript('Figure("x");'));
+  await page.locator('script-app .view-line span span', { hasText: 'Figure' }).first().hover();
+  await page.waitForFunction(() => document.querySelector('.monaco-hover:not(.hidden)')?.textContent.includes('Beginnt ein neues Diagrammfenster'), null, { timeout: 30000 });
+  check(true, 'Hover zeigt Signatur und Beschreibung');
+
+  // Command Window: Tab vervollständigt
+  await page.click('.op-cmd textarea');
+  await page.keyboard.type('Linsp');
+  await page.keyboard.press('Tab');
+  await page.waitForFunction(() => document.querySelector('.op-cmd textarea').value === 'Linspace', null, { timeout: 30000 });
+  await page.keyboard.type('(0, ');
+  await page.waitForFunction(() => document.querySelector('.op-help b')?.textContent === 'double b', null, { timeout: 30000 });
+  await page.fill('.op-cmd textarea', 'Li');
+  await page.keyboard.press('Tab');
+  await page.waitForSelector('.op-hints li[aria-selected=true]');
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/tab.png` });
+  await page.keyboard.press('Escape');
+  check(!(await page.$('.op-hints')), 'Command Window: Tab vervollständigt, Signatur in Klammern, Liste bei mehreren Treffern');
+  await page.fill('.op-cmd textarea', '');
+
+  // Run and Time: Zeit je Zeile
+  await page.evaluate(() => window.mp.editScript('var s = 0.0;\nfor (int i = 0; i < 1000; i++)\n    s += i;\nPrint(s);'));
+  await analysed('ok');
+  await cmd('Run and Time').click();
+  await page.waitForSelector('.op-time tbody tr');
+  const rows = await page.$$eval('.op-time tbody tr', r => r.map(x => `${x.cells[0].textContent}:${x.cells[1].textContent}`).sort().join());
+  check(rows === '1:1,2:1,3:1000,4:1', `Zeitprofil je Zeile (${rows})`);
+
+  // Publish: Bericht als HTML im Projekt
+  await page.evaluate(() => window.mp.editScript('Plot(Linspace(0, 1, 5));\n//%% Ergebnis\nPrint("fertig");'));
+  await cmd('Publish').click();
+  await page.waitForFunction(() => document.querySelector('.sa-out')?.textContent.includes('Bericht gespeichert: html/Simulation.html') || document.querySelector('dialog[open]'), null, { timeout: 30000 });
+  const html = await page.evaluate(() => window.mp.project.read('html/Simulation.html'));
+  check(html.includes('<h2>Ergebnis</h2>') && html.includes('<pre>fertig</pre>') && html.includes('data:image/png'), 'Publish speichert Code, Ausgabe und Diagramm als HTML');
+
+  // Favoriten: Befehl als Schaltfläche
+  await menu('Start');
+  await cmd('Favorit anlegen').click();
+  await page.waitForSelector('dialog[open]');
+  await page.fill('dialog[open] input', 'Print(40 + 2)');
+  await page.click('dialog[open] button:text-is("Weiter")');
+  await page.waitForSelector('dialog[open] button:text-is("Anlegen")');
+  await dialog('Antwort', 'Anlegen');
+  await cmd('Antwort').click();
+  await page.waitForFunction(() => [...document.querySelectorAll('.sa-out > div')].some(e => e.textContent === '42'), null, { timeout: 30000 });
+  check(true, 'Favorit führt seinen Befehl aus');
+  check(await page.isVisible('.dt-new') && (await page.getAttribute('.dt.active', 'title')) === 'Skript: Regelung/Simulation.cs', 'Plus-Schaltfläche und Dateipfad an den Tabs');
+  await menu('Skript');
+
+  // F5 führt das Skript aus, Strg+S speichert es
   const tree = () => page.$$eval('.pe-file', e => e.map(x => x.dataset.file));
-  await page.evaluate(() => { location.hash = '#/script'; window.mp.editScript('Print(1);'); });
-  await page.waitForSelector('project-explorer .pe-tree');
+  await page.evaluate(() => window.mp.editScript('Print("per F5");'));
+  await page.click('script-app .monaco-editor .view-lines');
+  await page.keyboard.press('F5');
+  await page.waitForFunction(() => document.querySelector('.sa-out')?.textContent.includes('per F5'), null, { timeout: 30000 });
+  check(true, 'F5 führt das sichtbare Skript aus');
   await page.keyboard.press('Control+s');
-  await dialog('Ordner/Test', 'Speichern');
-  await page.waitForSelector('.pe-file[data-file="Ordner/Test.cs"]');
-  await page.evaluate(() => window.mp.editScript('Print(2);'));
-  await page.waitForFunction(() => document.querySelector('.pe-file')?.textContent.includes('*'));
-  await page.keyboard.press('Control+s');
-  await page.waitForFunction(() => !document.querySelector('.pe-file').textContent.includes('*'));
-  check(await page.evaluate(() => window.mp.project.read('Ordner/Test.cs')) === 'Print(2);', 'Strg+S speichert das Skript in die Projektdatei');
+  await page.waitForFunction(() => document.querySelector('.dt.active > span').textContent === 'Simulation.cs');
+  check(await page.evaluate(() => window.mp.project.read('Simulation.cs')) === 'Print("per F5");', 'Strg+S speichert das Skript in die Projektdatei');
 
-  await page.evaluate(() => { location.hash = '#/'; });
-  await page.waitForSelector('model-app:not([hidden])');
-  await page.click('.rb-cmd:has-text("Speichern")');
-  await dialog('Regler', 'Speichern');
-  await page.waitForSelector('.pe-file[data-file="Regler.mpm.json"]');
-  const blocksBefore = await page.evaluate(() => window.mp.model.blocks.length);
-  await page.focus('.pe-file[data-file="Regler.mpm.json"]');
+  // Meldungen und Gerät
+  await page.click('.op-bar [data-tab=log]');
+  check((await page.textContent('.log-table')).includes('CS0029'), 'Meldungen stehen im Panel unten');
+  await page.click('.op-bar [data-tab=log]');
+  check(!(await page.$('.log-table')), 'Das Panel lässt sich einklappen');
+  await page.evaluate(() => { navigator.usb.requestDevice = async () => { throw new DOMException('kein Gerät', 'NotFoundError'); }; });
+  await menu('Start');
+  await cmd('Gerät verbinden').click();
+  await page.waitForSelector('monitor-app:not([hidden])');
+  await page.waitForFunction(() => document.querySelector('.rb-tab-active')?.textContent.trim() === 'Gerät');
+  check(await ribbon() === 'Start,Gerät,Ansicht' && (await tabs()).includes('Gerät'), 'Monitor & Tune ist ein eigener Tab');
+  await tab('Gerät').locator('button').click();
+  check(!(await tabs()).includes('Gerät'), 'Gerät-Tab geschlossen');
+
+  // Projekt-Explorer: umbenennen, öffnen, löschen
+  await page.focus('.pe-file[data-file="Regelkreis.mpm.json"]');
   await page.keyboard.press('F2');
-  await dialog('Regler2.mpm.json', 'Umbenennen');
-  await page.waitForSelector('.pe-file[data-file="Regler2.mpm.json"]');
-  check((await tree()).join() === 'Ordner/Test.cs,Regler2.mpm.json', `Explorer zeigt die Projektdateien (${await tree()})`);
-  await page.dblclick('.pe-file[data-file="Ordner/Test.cs"] .pe-name');
-  await page.waitForSelector('script-app:not([hidden])');
-  check(true, 'Doppelklick öffnet die Datei in ihrem Arbeitsbereich');
-
-  await page.evaluate(() => {
-    window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('Lokal', { create: true });
-  });
-  await page.click('project-explorer button[title="Lokalen Ordner öffnen"]');
-  await page.waitForFunction(() => document.querySelector('.pe-root')?.textContent === 'Lokal');
-  check((await tree()).length === 0 && await page.evaluate(() => window.mp.source()) === 'Print(2);', 'Ordnerwechsel: offener Inhalt bleibt erhalten');
-  await page.keyboard.press('Control+s');
-  await dialog('Lokal', 'Speichern');
-  await page.waitForSelector('.pe-file[data-file="Lokal.cs"]');
-  await page.reload();
-  await page.waitForSelector('.pe-file[data-file="Lokal.cs"]');
-  check(true, 'Lokaler Ordner ist nach dem Neuladen wieder offen');
-  await page.focus('.pe-file[data-file="Lokal.cs"]');
+  await dialog('Ordner/Kreis.mpm.json', 'Umbenennen');
+  await page.waitForSelector('.pe-file[data-file="Ordner/Kreis.mpm.json"]');
+  await page.dblclick('.pe-file[data-file="Ordner/Kreis.mpm.json"] .pe-name');
+  await page.waitForSelector('model-app:not([hidden])');
+  check((await tabs()).some(n => n.startsWith('Kreis.mpm.json')), 'Doppelklick öffnet die umbenannte Datei');
+  await page.dblclick('.pe-tree summary:text-is("Ordner")');
+  await page.waitForFunction(() => document.querySelector('.pe-root').textContent === 'Regelung›Ordner');
+  check((await tree()).join() === 'Ordner/Kreis.mpm.json', 'Pfadleiste: Doppelklick auf einen Ordner zeigt nur dessen Dateien');
+  await page.click('.pe-root button');
+  await page.waitForSelector('.pe-file[data-file="Simulation.cs"]');
+  const blocksBefore = await page.evaluate(() => window.mp.model.blocks.length);
+  await page.focus('.pe-file[data-file="Beispielblöcke.blocks.cs"]');
   await page.keyboard.press('Delete');
   await dialog(undefined, 'Löschen');
-  await page.waitForFunction(() => !document.querySelector('.pe-file'));
-  check(await page.evaluate(() => window.mp.model.blocks.length) === blocksBefore, 'Entf löscht nur die Datei, keinen Block');
+  await page.waitForFunction(() => !document.querySelector('.pe-file[data-file="Beispielblöcke.blocks.cs"]'));
+  check(blocksBefore > 0 && await page.evaluate(() => window.mp.model.blocks.length) === blocksBefore, 'Entf löscht nur die Datei, keinen Block');
+
+  // Tabs: je eigener Inhalt und Rückgängig-Verlauf; ungespeicherte überstehen das Neuladen
+  const ids = () => page.evaluate(() => window.mp.model.blocks.map(b => b.type).join());
+  const add = type => page.evaluate(t => window.mp.editor.addBlock(t, 50, 50), type);
+  await create('Modell', 'A', 'A.mpm.json');
+  await add('Gain');
+  await create('Modell', 'B', 'B.mpm.json');
+  await add('Step'); await add('Scope');
+  await page.waitForFunction(() => document.querySelector('.dt.active > span').textContent === 'B.mpm.json *');
+  await tab('A.mpm.json *').click();
+  const inFirst = await ids();
+  await page.evaluate(() => window.mp.undo());
+  await page.waitForFunction(() => document.querySelector('.dt.active > span').textContent === 'A.mpm.json');
+  const undone = await ids();
+  await page.evaluate(() => window.mp.redo());
+  await tab('B.mpm.json *').click();
+  check(inFirst === 'Gain' && undone === '' && await ids() === 'Step,Scope', 'Jeder Tab hat seinen eigenen Inhalt und Rückgängig-Verlauf');
+  const before = (await tabs()).join();
+  await page.reload();
+  await page.waitForSelector('.dt.active');
+  await page.waitForFunction(() => window.mp.model.blocks.length === 2);
+  check((await tabs()).join() === before && await page.textContent('.dt.active > span') === 'B.mpm.json *', `Nach dem Neuladen sind Ordner und Tabs wieder da (${await tabs()})`);
+
+  await page.evaluate(() => localStorage.setItem('test.prompt', '1'));
+  await page.reload();
+  await page.waitForSelector('start-page .sp-recent');
+  check((await tabs()).length === 0 && (await page.textContent('start-page .sp-recent')).includes('Regelung'), 'Ohne Freigabe: kein Tab, aber „wieder öffnen“');
+  await page.click('start-page .sp-recent');
+  await page.waitForSelector('.dt.active');
+  check((await tabs()).join() === before, 'Wieder geöffnet: alle Tabs zurück');
+
+  await tab('B.mpm.json *').locator('button').click();
+  await dialog(undefined, 'Abbrechen');
+  check((await tabs()).includes('B.mpm.json *'), 'Schließen fragt nach, Abbrechen behält den Tab');
+  await tab('B.mpm.json *').locator('button').click();
+  await dialog(undefined, 'Verwerfen');
+  await page.waitForFunction(() => ![...document.querySelectorAll('.dt > span')].some(e => e.textContent.startsWith('B.')));
+
+  await menu('Start');
+  await cmd('Ordner schließen').click();
+  await dialog(undefined, 'Abbrechen');
+  check((await tabs()).includes('A.mpm.json *'), 'Ordner schließen fragt bei ungespeicherten Tabs');
+  await cmd('Ordner schließen').click();
+  await dialog(undefined, 'Verwerfen');
+  await page.waitForSelector('start-page:not([hidden]) .sp-main');
+  check((await tabs()).length === 0 && await ribbon() === 'Start,Ansicht', 'Ordner geschlossen: keine Tabs, nur das Menü Start');
+  await page.click('start-page .sp-recent');
+  await page.waitForSelector('.pe-tree');
+  await page.dblclick('.pe-file[data-file="A.mpm.json"] .pe-name');
+  await tab('A.mpm.json').locator('button').click();
+  await page.waitForSelector('start-page:not([hidden])');
+  check((await tabs()).length === 0 && (await tree()).includes('A.mpm.json'), 'Letzter Tab geschlossen: es entsteht kein „Unbenannt“');
 
   check(errors.length === 0, `Keine Fehler in der Browser-Konsole${errors.length ? ': ' + errors.join(' | ') : ''}`);
 } catch (e) {

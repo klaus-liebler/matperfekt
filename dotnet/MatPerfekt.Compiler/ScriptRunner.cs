@@ -13,11 +13,11 @@ public sealed record ScriptResult(bool Success, Diagnostic[] Diagnostics, string
 /// Übersetzt ein C#-Skript (Top-Level-Anweisungen, wie ein MATLAB-Skript) mit Roslyn und führt es aus.
 /// Alle Aufrufe in die Web-App (Simulieren, Plotten, Ausgabe) gehen über host(op, json) → json.
 /// </summary>
-public sealed class ScriptRunner
+public sealed partial class ScriptRunner
 {
     public const string ScriptFile = "Skript.cs";
     private static readonly (string File, string Source)[] ApiSources =
-        new[] { "ScriptApi.cs", "Matrix.cs", "Control.cs" }.Select(f => (f, BlockCompiler.ReadResource("MatPerfekt." + f))).ToArray();
+        new[] { "ScriptApi.cs", "Matrix.cs", "Control.cs", "Numerics.cs", "Workspace.cs" }.Select(f => (f, BlockCompiler.ReadResource("MatPerfekt." + f))).ToArray();
     private const string ApiAssemblyName = "MatPerfekt.ScriptApi";
     private const string GlobalUsings = """
         global using System;
@@ -36,58 +36,117 @@ public sealed class ScriptRunner
     /// Die Skript-API (Matrizen, Regelungstechnik, Plots …) wird einmal pro Sitzung übersetzt und geladen.
     /// Skripte referenzieren sie nur noch: so bleibt jede Skript-Kompilierung klein und schnell.
     /// </summary>
-    private static (MetadataReference Ref, Assembly Asm)? api;
+    private static (MetadataReference[] Refs, Assembly Asm)? api;
 
-    private static (MetadataReference Ref, Assembly Asm) Api()
+    private static (MetadataReference[] Refs, Assembly Asm) Api()
     {
         if (api is { } a) return a;
+        using var resource = typeof(ScriptRunner).Assembly.GetManifestResourceStream("MathNet.Numerics.dll")!;
+        var mathNet = new byte[resource.Length];
+        resource.ReadExactly(mathNet);
+        var (mathNetAsm, mathNetRef) = (Assembly.Load(mathNet), MetadataReference.CreateFromImage(mathNet));
+        mathNetAsm.GetType("MathNet.Numerics.Control")!.GetMethod("UseSingleThread")!.Invoke(null, null); // keine Threads im Browser
         var compilation = CSharpCompilation.Create(
             ApiAssemblyName,
             ApiSources.Select(x => CSharpSyntaxTree.ParseText(x.Source, ParseOptions, x.File)),
-            BlockCompiler.References,
+            [.. BlockCompiler.References, mathNetRef],
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary,
                 optimizationLevel: OptimizationLevel.Release,
                 nullableContextOptions: NullableContextOptions.Disable,
                 concurrentBuild: false));
-        using var pe = new MemoryStream();
-        var emit = compilation.Emit(pe);
+        using MemoryStream pe = new(), xml = new();
+        var emit = compilation.Emit(pe, xmlDocumentationStream: xml);
         if (!emit.Success)
             throw new InvalidOperationException("Skript-API ließ sich nicht übersetzen: " +
                 string.Join("; ", emit.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Select(d => d.ToString())));
         var image = pe.ToArray();
         var asm = Assembly.Load(image);
         // Skript-Assemblies verweisen per Name auf die API: beim Laden auf die schon geladene umleiten.
-        AppDomain.CurrentDomain.AssemblyResolve += (_, e) => new AssemblyName(e.Name).Name == ApiAssemblyName ? asm : null;
-        api = (MetadataReference.CreateFromImage(image), asm);
+        AppDomain.CurrentDomain.AssemblyResolve += (_, e) => new AssemblyName(e.Name).Name switch { ApiAssemblyName => asm, "MathNet.Numerics" => mathNetAsm, _ => null };
+        api = ([MetadataReference.CreateFromImage(image, documentation: new ApiDocs(xml.ToArray())), mathNetRef], asm);
         return api.Value;
     }
 
-    private CSharpCompilation CreateCompilation(SyntaxTree script) => CSharpCompilation.Create(
+    private CSharpCompilation CreateCompilation(SyntaxTree script, SyntaxTree workspace) => CSharpCompilation.Create(
         $"MatPerfekt.Script{++generation}",
-        [script, GlobalUsingsTree],
-        [.. BlockCompiler.References, Api().Ref],
+        [script, GlobalUsingsTree, workspace],
+        [.. BlockCompiler.References, .. Api().Refs],
         new CSharpCompilationOptions(OutputKind.ConsoleApplication,
             optimizationLevel: OptimizationLevel.Release,
             nullableContextOptions: NullableContextOptions.Disable,
             concurrentBuild: false)); // keine Threads im Browser
 
-    public ScriptResult Run(string source, Func<string, string, string> host)
+    private (SyntaxTree Tree, string[] Fields, SyntaxTree FieldsTree, CSharpCompilation Compilation, Diagnostic[] Diagnostics) Analyze(string source)
+    {
+        while (true)
+        {
+            var tree = CSharpSyntaxTree.ParseText(source, ParseOptions, ScriptFile);
+            var (fields, fieldsTree) = WorkspaceFields(tree);
+            var compilation = CreateCompilation(tree, fieldsTree);
+            var found = compilation.GetDiagnostics()
+                .Where(d => d.Severity == DiagnosticSeverity.Error || (d.Severity == DiagnosticSeverity.Warning && d.Location.SourceTree?.FilePath == ScriptFile)).ToArray();
+            var better = MatlabNames(source, compilation, tree, found);
+            if (better == source) return (tree, fields, fieldsTree, compilation, [.. found.Select(d => BlockCompiler.ToDiagnostic(d, ScriptFile))]);
+            source = better;
+        }
+    }
+
+    /// <summary>Unbekannte Funktionen wie inv(A) und sin(x) schreibt C# groß. Die Länge bleibt gleich, also auch jede Position.</summary>
+    private static string MatlabNames(string source, CSharpCompilation compilation, SyntaxTree tree, IEnumerable<Microsoft.CodeAnalysis.Diagnostic> found)
+    {
+        foreach (var d in found.Where(d => d.Id == "CS0103" && d.Location.SourceTree == tree))
+        {
+            if (tree.GetRoot().FindNode(d.Location.SourceSpan, getInnermostNodeForTie: true) is not IdentifierNameSyntax x) continue;
+            var (name, call) = (x.Identifier.Text, x.Parent is InvocationExpressionSyntax i && i.Expression == x);
+            var known = new[] { "MatPerfekt.Scripting.Script", "System.Math" }.SelectMany(t => compilation.GetTypeByMetadataName(t)!.GetMembers())
+                .FirstOrDefault(s => s.Name.Equals(name, StringComparison.OrdinalIgnoreCase) && (call ? s is IMethodSymbol : s.Name == "PI"));
+            if (known != null) source = source.Remove(x.SpanStart, name.Length).Insert(x.SpanStart, known.Name);
+        }
+        return source;
+    }
+
+    private static bool Empty(Diagnostic d) => d.Id is "CS5001" or "CS8937";
+
+    /// <summary>Code-Analyse beim Tippen: nur prüfen, nicht ausführen.</summary>
+    public ScriptResult Check(string source)
     {
         var sw = Stopwatch.StartNew();
-        var tree = CSharpSyntaxTree.ParseText(source, ParseOptions, ScriptFile);
-        // Erst das unveränderte Skript prüfen: Meldungen mit den Positionen, die der Benutzer sieht.
-        var diagnostics = CreateCompilation(tree).GetDiagnostics()
-            .Where(d => d.Severity == DiagnosticSeverity.Error || (d.Severity == DiagnosticSeverity.Warning && d.Location.SourceTree?.FilePath == ScriptFile))
-            .Select(d => BlockCompiler.ToDiagnostic(d, ScriptFile))
-            .ToArray();
+        // Ein Skript nur aus Kommentaren ist kein Fehler (CS5001: kein Einstiegspunkt, CS8937: nur leere Anweisungen)
+        var found = Analyze(source).Diagnostics.Where(d => !Empty(d)).ToArray();
+        return new ScriptResult(!found.Any(d => d.Severity == "error"), found, null, -1, sw.Elapsed.TotalMilliseconds, 0);
+    }
+
+    /// <summary>"Run and Time": führt das Skript aus und meldet über host("profile") die Zeit je Zeile.</summary>
+    public ScriptResult Profile(string source, Func<string, string, string> host)
+    {
+        profiling = true;
+        try { return Run(source, host); }
+        finally { profiling = false; }
+    }
+    private bool profiling;
+
+    /// <summary>Führt ein Skript im gemeinsamen Workspace aus. echo: diese Variablen danach ausgeben.</summary>
+    public ScriptResult Run(string source, Func<string, string, string> host, params string[] echo)
+    {
+        var sw = Stopwatch.StartNew();
+        // Erst ohne Zeilenmarken prüfen: Meldungen mit den Positionen, die der Benutzer sieht.
+        var (tree, fields, fieldsTree, original, diagnostics) = Analyze(source);
+        var types = new Dictionary<string, Variable>();
+        if (diagnostics.Any(Empty) && diagnostics.All(Empty)) return new ScriptResult(true, [], null, -1, sw.Elapsed.TotalMilliseconds, 0);
         if (diagnostics.Any(d => d.Severity == "error"))
             return new ScriptResult(false, diagnostics, null, -1, sw.Elapsed.TotalMilliseconds, 0);
 
         // Dann mit Zeilenmarken übersetzen. Ein PDB ginge auch, aber Roslyn berechnet dafür Prüfsummen in
         // Task.Run und wartet darauf, das blockiert in der single-threaded WebAssembly-Laufzeit.
-        var instrumented = tree.WithRootAndOptions(new LineMarker().Visit(tree.GetRoot()), tree.Options);
-        using var pe = new MemoryStream();
-        var emit = CreateCompilation(instrumented).Emit(pe);
+        var pe = new MemoryStream();
+        var emit = Emit(WatchableVariables(original.GetSemanticModel(tree), tree, types));
+        // Lässt sich eine Variable wider Erwarten nicht beobachten, läuft das Skript ohne Workspace-Anzeige.
+        if (!emit.Success) emit = Emit([]);
+        Microsoft.CodeAnalysis.Emit.EmitResult Emit(Dictionary<int, List<StatementSyntax>> watches)
+        {
+            pe = new MemoryStream();
+            return CreateCompilation(tree.WithRootAndOptions(new LineMarker(watches, profiling).Visit(tree.GetRoot())!, tree.Options), fieldsTree).Emit(pe);
+        }
         var compileMs = sw.Elapsed.TotalMilliseconds;
         if (!emit.Success)
         {
@@ -100,7 +159,24 @@ public sealed class ScriptRunner
         hostType.GetField("Call")!.SetValue(null, host);
         var lineField = hostType.GetField("Line")!;
         lineField.SetValue(null, -1);
+        var profile = (SortedDictionary<int, (int Count, long Ticks)>)hostType.GetField("Profile")!.GetValue(null)!;
+        profile.Clear();
+        var workspace = Api().Asm.GetType("MatPerfekt.Scripting.Workspace")!;
+        var watched = (List<(string Name, Func<object> Get)>)workspace.GetField("Watched")!.GetValue(null)!;
+        watched.Clear();
         var entry = asm.EntryPoint ?? throw new InvalidOperationException("Skript hat keine Anweisungen");
+        FieldInfo Field(string name) => entry.DeclaringType!.GetField(name)!;
+        foreach (var name in fields) Field(name).SetValue(null, variables[name].Value);
+
+        sync = StoreValues;
+        assigned = name =>
+        {
+            // Benutzt das Skript die Variable schon mit anderem Typ, sieht erst der nächste Lauf den neuen Wert
+            if (!fields.Contains(name)) return;
+            if (Field(name).FieldType.IsInstanceOfType(variables[name].Value)) Field(name).SetValue(null, variables[name].Value);
+            else fields = [.. fields.Where(f => f != name)];
+        };
+        workspace.GetField("Assign")!.SetValue(null, (Action<string, object>)Assign);
 
         var oldOut = Console.Out;
         var oldCulture = System.Globalization.CultureInfo.CurrentCulture;
@@ -112,30 +188,108 @@ public sealed class ScriptRunner
         {
             entry.Invoke(null, entry.GetParameters().Length == 0 ? null : [Array.Empty<string>()]);
             writer.Flush();
-            return new ScriptResult(true, diagnostics, null, -1, compileMs, sw.Elapsed.TotalMilliseconds);
+            var runMs = sw.Elapsed.TotalMilliseconds;
+            KeepVariables();
+            foreach (var name in echo) if (variables.TryGetValue(name, out var v)) workspace.GetMethod("Echo")!.Invoke(null, [name, v.Value]);
+            writer.Flush();
+            return new ScriptResult(true, diagnostics, null, -1, compileMs, runMs);
         }
         catch (TargetInvocationException tie) when (tie.InnerException is { } ex)
         {
             writer.Flush();
-            return new ScriptResult(false, diagnostics, $"{ex.GetType().Name}: {ex.Message}", (int)lineField.GetValue(null)!, compileMs, sw.Elapsed.TotalMilliseconds, ex.ToString());
+            var (runMs, line) = (sw.Elapsed.TotalMilliseconds, (int)lineField.GetValue(null)!);
+            KeepVariables(); // Werte zum Zeitpunkt des Fehlers
+            return new ScriptResult(false, diagnostics, $"{ex.GetType().Name}: {ex.Message}", line, compileMs, runMs, ex.ToString());
         }
         finally
         {
+            sync = null;
+            assigned = null;
             Console.SetOut(oldOut);
             System.Globalization.CultureInfo.CurrentCulture = oldCulture;
         }
+
+        void KeepVariables()
+        {
+            if (profiling)
+            {
+                hostType.GetMethod("Mark")!.Invoke(null, [-1]);
+                host("profile", $"[{string.Join(",", profile.Select(p => FormattableString.Invariant($"[{p.Key},{p.Value.Count},{Stopwatch.GetElapsedTime(0, p.Value.Ticks).TotalMilliseconds}]")))}]");
+            }
+            StoreValues();
+            watched.Clear(); // Werte des Laufs freigeben
+            Report(host);
+        }
+
+        void StoreValues()
+        {
+            foreach (var name in fields) variables[name] = variables[name] with { Value = Field(name).GetValue(null) };
+            foreach (var (name, get) in watched) variables[PlainName(name)] = types[name] with { Value = get() };
+        }
+    }
+
+    /// <summary>
+    /// Anweisungen "Workspace.Watch(…)" je Top-Level-Anweisung (Index in Members): für jede Variable hinter der
+    /// ersten Anweisung, nach der sie sicher einen Wert hat. Die Closure liefert später den aktuellen Wert.
+    /// </summary>
+    private static Dictionary<int, List<StatementSyntax>> WatchableVariables(SemanticModel model, SyntaxTree tree, Dictionary<string, Variable> types)
+    {
+        var result = new Dictionary<int, List<StatementSyntax>>();
+        var seen = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
+        var members = ((CompilationUnitSyntax)tree.GetRoot()).Members;
+        for (int i = 0; i < members.Count; i++)
+        {
+            if (members[i] is not GlobalStatementSyntax { Statement: var s } || s is LocalFunctionStatementSyntax) continue;
+            var flow = model.AnalyzeDataFlow(s);
+            if (flow is not { Succeeded: true }) continue;
+            foreach (var v in flow.AlwaysAssigned.OfType<ILocalSymbol>())
+            {
+                if (v.IsRef || v.Type.IsRefLikeType || v.Type.TypeKind is TypeKind.Pointer or TypeKind.FunctionPointer || !IsTopLevel(v) || !seen.Add(v)) continue;
+                var id = SyntaxFacts.GetKeywordKind(v.Name) == SyntaxKind.None ? v.Name : "@" + v.Name;
+                var type = v.Type.IsAnonymousType ? "anonym" : v.Type.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
+                types[v.Name] = new Variable(type, Reusable(v.Type, model.Compilation.Assembly) ? v.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) : null, null);
+                if (!result.TryGetValue(i, out var list)) result[i] = list = [];
+                list.Add(SyntaxFactory.ParseStatement($"global::MatPerfekt.Scripting.Workspace.Watched.Add(({SymbolDisplay.FormatLiteral(v.Name, true)}, () => {id}));"));
+            }
+        }
+        return result;
+    }
+
+    /// <summary>Im ganzen Skript sichtbar, also nicht in einem Block, einer Schleife oder einem Lambda deklariert.</summary>
+    private static bool IsTopLevel(ILocalSymbol v)
+    {
+        for (var n = v.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(); n != null; n = n.Parent)
+        {
+            if (n is GlobalStatementSyntax) return true;
+            if (n is AnonymousFunctionExpressionSyntax or QueryExpressionSyntax or SwitchExpressionArmSyntax) return false;
+            if (n is StatementSyntax and not (LocalDeclarationStatementSyntax or ExpressionStatementSyntax)) return false;
+        }
+        return false;
     }
 
     /// <summary>
     /// Setzt vor jede Anweisung des Skripts "Host.Line = zeile;". Bei einer Ausnahme steht dort die Zeile
     /// der zuletzt begonnenen Anweisung.
     /// </summary>
-    private sealed class LineMarker : CSharpSyntaxRewriter
+    private sealed class LineMarker(Dictionary<int, List<StatementSyntax>> watches, bool profiling) : CSharpSyntaxRewriter
     {
-        private static StatementSyntax Mark(SyntaxNode s) =>
-            SyntaxFactory.ParseStatement($"global::MatPerfekt.Scripting.Host.Line = {s.GetLocation().GetLineSpan().StartLinePosition.Line};");
+        private StatementSyntax Mark(SyntaxNode s)
+        {
+            var line = s.GetLocation().GetLineSpan().StartLinePosition.Line;
+            return SyntaxFactory.ParseStatement($"global::MatPerfekt.Scripting.Host.{(profiling ? $"Mark({line})" : $"Line = {line}")};");
+        }
 
         private static bool Markable(StatementSyntax s) => s is not LocalFunctionStatementSyntax and not BlockSyntax;
+
+        /// <summary>Rümpfe ohne geschweifte Klammern: "if (x) f();" wird zu "if (x) { Marke; f(); }".</summary>
+        public override SyntaxNode? Visit(SyntaxNode? node)
+        {
+            var visited = base.Visit(node);
+            return node is StatementSyntax s and not BlockSyntax && visited is StatementSyntax v
+                && node.Parent is ForStatementSyntax or CommonForEachStatementSyntax or WhileStatementSyntax or DoStatementSyntax
+                    or IfStatementSyntax or ElseClauseSyntax or UsingStatementSyntax or LockStatementSyntax
+                ? SyntaxFactory.Block(Mark(s), v) : visited;
+        }
 
         public override SyntaxNode? VisitBlock(BlockSyntax node)
         {
@@ -157,6 +311,7 @@ public sealed class ScriptRunner
             {
                 if (node.Members[i] is GlobalStatementSyntax g && Markable(g.Statement)) list.Add(SyntaxFactory.GlobalStatement(Mark(g)));
                 list.Add(visited.Members[i]);
+                if (watches.TryGetValue(i, out var w)) list.AddRange(w.Select(SyntaxFactory.GlobalStatement));
             }
             return visited.WithMembers(SyntaxFactory.List(list));
         }

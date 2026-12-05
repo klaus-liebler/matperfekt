@@ -1,10 +1,13 @@
-/* Der Explorer steht als erstes Element im Arbeitsbereich der ui-shell, daneben die aktive App. */
-.app-shell-content:has(> project-explorer) { display: flex; }
-.app-shell-content:has(> project-explorer) > :not(project-explorer) { flex: 1 1 0; min-width: 0; }
-.app-shell-content:has(> monitor-app:not([hidden]), > log-app:not([hidden])) > project-explorer { display: none; }
-project-explorer { flex: 0 0 210px; order: -1; height: 100%; box-sizing: border-box; border-right: 1px solid var(--ui-color-border); background: var(--ui-color-bg-subtle); font-size: 13px; }
-.app-shell-content > project-explorer { display: flex; flex-direction: column; min-height: 0; }
-project-explorer.collapsed { flex-basis: 26px; }
+/* Eine Oberfläche: links der Explorer, rechts Tabs, sichtbares Dokument und Ausgabe. */
+studio-app { display: grid !important; height: 100%; grid-template: "ex tabs" auto "ex view" minmax(0, 1fr) "ex out" auto / auto minmax(0, 1fr); }
+studio-app > * { grid-area: view; min-width: 0; min-height: 0; }
+studio-app > [hidden] { display: none !important; }
+studio-app > output-panel { grid-area: out; }
+/* Die ui-shell kann mehrere Arbeitsbereiche; hier gibt es nur einen. */
+.rb-switcher, .tb-quick, .rb-groups[aria-label="Ansicht"] > .rb-group:first-child { display: none !important; }
+project-explorer { width: 210px; height: 100%; box-sizing: border-box; border-right: 1px solid var(--ui-color-border); background: var(--ui-color-bg-subtle); font-size: 13px; }
+studio-app > project-explorer { grid-area: ex; display: flex; flex-direction: column; min-height: 0; }
+project-explorer.collapsed { width: 26px; }
 project-explorer button { border: 0; background: none; cursor: pointer; padding: 3px 5px; color: inherit; font: inherit; border-radius: var(--ui-radius-sm); }
 project-explorer button:hover:not(:disabled) { background: var(--ui-color-accent-soft); }
 project-explorer button:disabled { opacity: .4; cursor: default; }
@@ -12,7 +15,8 @@ project-explorer button:disabled { opacity: .4; cursor: default; }
 .pe-head { display: flex; justify-content: space-between; align-items: center; padding: 6px 6px 2px 10px; }
 .pe-tools { display: flex; gap: 2px; padding: 0 6px 4px; border-bottom: 1px solid var(--ui-color-border-soft); }
 .pe-root { padding: 6px 10px 2px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-project-explorer .pe-pending { margin: 4px 8px; border: 1px solid var(--ui-color-accent); text-align: left; }
+.pe-root button { padding: 1px 3px; font-weight: 600; color: var(--ui-color-accent); }
+.pe-root span { margin: 0 2px; color: var(--ui-color-text-muted); }
 .pe-tree { flex: 1; overflow: auto; padding: 2px 4px 8px; }
 .pe-tree details > :not(summary) { margin-left: 12px; }
 .pe-tree summary { cursor: pointer; padding: 3px 4px; }
@@ -23,3 +27,20 @@ project-explorer .pe-pending { margin: 4px 8px; border: 1px solid var(--ui-color
 .pe-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pe-file button { visibility: hidden; padding: 0 3px; }
 .pe-file:hover button, .pe-file:focus-within button { visibility: visible; }
+studio-app > doc-tabs { grid-area: tabs; display: flex; overflow-x: auto; scrollbar-width: thin; background: var(--ui-color-bg-subtle); border-bottom: 1px solid var(--ui-color-border); font-size: 13px; }
+.dt { display: flex; align-items: center; gap: 5px; padding: 4px 4px 4px 10px; border-right: 1px solid var(--ui-color-border-soft); white-space: nowrap; cursor: pointer; user-select: none; }
+.dt:hover { background: var(--ui-color-bg-muted); }
+.dt.active { background: var(--ui-color-bg-surface); box-shadow: inset 0 2px var(--ui-color-accent); font-weight: 600; }
+.dt button { border: 0; background: none; cursor: pointer; color: inherit; padding: 0 4px; font-size: 11px; opacity: .55; }
+.dt button:hover { opacity: 1; }
+.dt-new { border: 0; background: none; color: inherit; cursor: pointer; padding: 4px 12px; font-size: 16px; }
+.dt-new:hover { background: var(--ui-color-bg-muted); }
+.pe-close { margin-left: auto; font-size: 12px; }
+.pe-none, .pe-note { padding: 4px 10px; margin: 0; }
+start-page { place-items: center; background: var(--ui-color-bg-app); overflow: auto; }
+studio-app > start-page:not([hidden]) { display: grid; }
+start-page > div { max-width: 420px; padding: 24px; text-align: center; }
+.sp-main, .sp-recent { display: block; width: 100%; margin: 8px 0; padding: 8px 12px; cursor: pointer; font: inherit; border-radius: var(--ui-radius-sm); border: 1px solid var(--ui-color-border-input); background: var(--ui-color-bg-surface); color: inherit; }
+.sp-main, project-explorer .sp-main { border: 1px solid var(--ui-color-accent); font-weight: 600; }
+.sp-main:hover, .sp-recent:hover { background: var(--ui-color-accent-soft); }
+

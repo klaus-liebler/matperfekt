@@ -1,4 +1,6 @@
-# MatPerfekt Monitor & Tune – Binärprotokoll (Version 1)
+# MatPerfekt Monitor & Tune – Binärprotokoll (Version 3)
+
+Version 2 ergänzt Ein- und Ausgänge (`IO_…`), Version 3 Modelle, die auf dem Gerät rechnen (`MODEL_…`). Alles Ältere gilt unverändert.
 
 Transport: USB Vendor-Klasse (WebUSB), je ein Bulk-OUT- und Bulk-IN-Endpunkt, Full Speed (64 Byte Pakete).
 Weil USB-Bulk Pakete aneinanderhängen oder aufteilen kann, ist jede Nachricht gerahmt.
@@ -27,16 +29,26 @@ USB sichert die Pakete bereits per CRC ab, daher hat der Rahmen keine eigene Pr�
 | `0x03` | START | u16 Dezimierung (≥ 1), u32 Signalmaske (Bit i = Signal i) |
 | `0x04` | STOP | – |
 | `0x05` | SET_PARAM | u8 Parameter-ID, f32 Wert |
+| `0x06` | IO_LIST | – |
+| `0x07` | IO_CONFIG | u16 Periode der Messwerte in Takten, u16 Zeitlimit in ms (0: keines), u8 Anzahl, dann je: u8 Pin, u8 Modus, u32 PWM-Frequenz in Hz |
+| `0x08` | IO_WRITE | u8 Anzahl Ausgänge, dann je u16 Wert |
+| `0x09` | CAPTURE | u32 Abtastrate in Hz, u32 Werte je Pin, u8 Anzahl Pins, dann je u8 Pin |
+| `0x0A` | MODEL_LOAD | u32 Größe des Bildes, u32 Stelle dieses Stücks, Bytes |
+| `0x0B` | MODEL_RUN | u16 Zeitlimit in ms (0: keines) |
 
 ## Gerät → Host
 
 | Typ | Name | Nutzdaten |
 |---|---|---|
-| `0x81` | INFO | u8 Protokollversion (=1), u32 Basisrate in Hz, u8 Anzahl Signale, u8 Anzahl Parameter, str Gerätename |
+| `0x81` | INFO | u8 Protokollversion (=3), u32 Basisrate in Hz, u8 Anzahl Signale, u8 Anzahl Parameter, str Gerätename |
 | `0x82` | SIGNALS | u8 Anzahl, dann je: u8 ID, str Name |
 | `0x83` | PARAMS | u8 Anzahl, dann je: u8 ID, f32 Wert, f32 Min, f32 Max, str Name |
 | `0x85` | DATA | u16 Sequenznummer, u32 Tick des ersten Samples (in Basisrate), u8 Anzahl Signale k, u8 Anzahl Samples m, dann m × k f32 (Sample-major) |
 | `0x86` | PARAM_VALUE | u8 Parameter-ID, f32 tatsächlich gesetzter Wert (nach Begrenzung) |
+| `0x87` | IO_PINS | u8 PWM-Timer, u8 PWM-Kanäle, u32 kleinste und u32 größte PWM-Frequenz in Hz, u8 Anzahl, dann je: u8 Pin, u8 Fähigkeiten, u8 PWM-Gruppe |
+| `0x88` | IO_VALUES | u32 Takt, u8 Anzahl Eingänge, dann je u16 Wert |
+| `0x89` | CAPTURE_DATA | u32 Gesamtzahl der Werte, u32 Nummer des ersten Werts, dann u16 Werte (reihum je Pin) |
+| `0x8A` | MODEL_STATE | u8 läuft (0/1), u32 Takt, u32 längste Rechenzeit eines Schritts in µs seit der letzten Meldung, str Meldung |
 | `0xEE` | ERROR | u8 Fehlercode, str Meldung |
 
 Antworten: HELLO → INFO. LIST → SIGNALS, dann PARAMS. SET_PARAM → PARAM_VALUE.
@@ -46,6 +58,48 @@ Lücken in der Sequenznummer zeigen verlorene Rahmen an (z. B. bei vollem Sendep
 
 Zeitstempel eines Samples j: `(tick + j · Dezimierung) / Basisrate` Sekunden.
 
+## Ein- und Ausgänge
+
+Fähigkeiten (Bits): 1 digitaler Eingang, 2 digitaler Ausgang, 4 analoger Eingang, 8 PWM.
+Modus: 1 digitaler Eingang, 2 digitaler Ausgang, 3 analoger Eingang, 4 PWM, 5 Eingang mit Pull-up, 6 Eingang mit Pull-down.
+Digitale Werte sind 0 oder 1, analoge Werte und PWM 0 bis 4095 (12 Bit, PWM 4095 ist dauernd an).
+
+**PWM-Frequenz:** Pins derselben PWM-Gruppe haben immer dieselbe Frequenz. Gruppe 255 heißt: Das Gerät teilt selbst einen Timer zu.
+Es gehen dann so viele verschiedene Frequenzen gleichzeitig, wie es PWM-Timer gibt (ESP32-S3: 4 Timer, 8 Kanäle).
+
+**Ablauf:** IO_CONFIG ersetzt die bisherige Einrichtung vollständig, 0 Pins gibt alle frei. Das Gerät antwortet mit IO_VALUES (Takt 0)
+oder ERROR und sendet dann regelmäßig IO_VALUES. Eingänge und Ausgänge stehen jeweils in der Reihenfolge aus IO_CONFIG.
+
+**Sicherheit:** Kommt länger als das Zeitlimit kein IO_WRITE, gehen alle Ausgänge auf 0, bis zum nächsten IO_WRITE. Trennt der Rechner USB, gibt das Gerät die Pins frei.
+
+## Aufzeichnen
+
+CAPTURE gibt alle Pins frei, misst die analogen Pins in den Speicher des Geräts und sendet danach alles als CAPTURE_DATA.
+0 Pins bricht ab. Grenzen des ESP32-S3: 100000 Werte insgesamt, Abtastrate mal Zahl der Pins zwischen 611 und 83333 Hz.
+
+## Modelle auf dem Gerät
+
+1. MODEL_LOAD schickt das Bild in Stücken, der Reihe nach. Das erste Stück entfernt das bisherige Modell und gibt alle Pins frei. Nach dem letzten antwortet das Gerät mit MODEL_STATE oder ERROR.
+2. HELLO und LIST liefern jetzt Takt, Signale und Parameter des geladenen Modells. START und SET_PARAM wirken darauf.
+3. MODEL_RUN richtet die Pins ein und startet. Jedes weitere MODEL_RUN ist ein Lebenszeichen.
+
+Während des Laufs kommt etwa alle 200 ms MODEL_STATE. Das Modell hält an und schaltet seine Ausgänge ab, wenn das Lebenszeichen länger als das Zeitlimit ausbleibt, die Zustände ins Unendliche laufen oder die Rechenzeit nicht reicht. Dann muss es neu geladen werden.
+MODEL_LOAD mit Größe 0 entfernt das Modell, Trennen von USB auch. Solange eines geladen ist, lehnt das Gerät IO_… und CAPTURE ab.
+
+### Bild
+
+| Typ | Inhalt |
+|---|---|
+| u8, u8, u16 | Format (=1), Solver (0 Runge-Kutta, 1 Heun, 2 Euler), Schrittweite in ms |
+| u16, u8 | Anzahl Blöcke, Anzahl Pins |
+| je Pin | u8 Pin, u8 Modus, u32 PWM-Frequenz, u16 Quelle (nur Ausgänge) |
+| je Block | u8 Typ, u16 Quelle je Eingang, f64 je Parameter; Blöcke mit Zahlenfeld: u16 Anzahl, f32 Werte |
+| u8, je Signal | u16 Quelle, str Name |
+| u8, je Parameter | u16 Block, u8 Nummer im Block, f32 Min, f32 Max, str Name |
+
+Die Blöcke stehen in der Reihenfolge der Ausführung. Eine Quelle ist die Nummer eines Blocks, `0xFFFF` heißt nicht verbunden.
+Typen und Parameter stehen in `firmware/common/mp_model.c` und `web/src/engine/device-model.ts`.
+
 ## Fehlercodes
 
 | Code | Bedeutung |
@@ -54,6 +108,8 @@ Zeitstempel eines Samples j: `(tick + j · Dezimierung) / Basisrate` Sekunden.
 | 2 | Falsche Nutzdatenlänge |
 | 3 | Unbekannte Parameter-ID |
 | 4 | Ungültiges Argument |
+| 5 | Ein- oder Ausgang nicht möglich (Meldung nennt den Grund) |
+| 6 | Modell lässt sich nicht laden oder starten (Meldung nennt den Grund) |
 
 ## USB-Deskriptoren
 

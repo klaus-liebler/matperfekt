@@ -4,19 +4,23 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { deviceModel } from '../src/engine/device-model';
 import { encode, FrameDecoder, type DeviceMessage } from '../src/hw/protocol';
 
 const fw = resolve(__dirname, '../../firmware');
 let exe = '';
+/** Ohne cc im Pfad: mit Emscripten vorab übersetztes host_harness.js */
+const js = process.env.MT_HARNESS;
 beforeAll(() => {
+  if (js) return;
   exe = join(mkdtempSync(join(tmpdir(), 'mt-')), 'harness');
   execFileSync('cc', ['-std=c11', '-Wall', '-Wextra', '-Werror', '-I', join(fw, 'common'),
-    join(fw, 'test/host_harness.c'), join(fw, 'common/mt_protocol.c'), '-o', exe]);
+    join(fw, 'test/host_harness.c'), join(fw, 'common/mt_protocol.c'), join(fw, 'common/mp_model.c'), '-lm', '-o', exe]);
 });
 
 function run(frames: Uint8Array[], ticks = 1000): DeviceMessage[] {
   const input = Buffer.concat(frames.map(f => Buffer.from(f)));
-  const out: Buffer = execFileSync(exe, [String(ticks)], { input });
+  const out: Buffer = execFileSync(js ? process.execPath : exe, [...(js ? [js] : []), String(ticks)], { input });
   const msgs: DeviceMessage[] = [];
   const dec = new FrameDecoder();
   // in kleinen Stücken dekodieren, wie bei USB-Transfers
@@ -27,7 +31,7 @@ function run(frames: Uint8Array[], ticks = 1000): DeviceMessage[] {
 describe('Monitor & Tune Protokoll', () => {
   it('beantwortet HELLO und LIST', () => {
     const m = run([encode.hello(), encode.list()], 0);
-    expect(m[0]).toEqual({ type: 'info', info: { version: 1, baseRateHz: 1000, nSignals: 4, nParams: 3, name: 'Host-Test' } });
+    expect(m[0]).toEqual({ type: 'info', info: { version: 3, baseRateHz: 1000, nSignals: 4, nParams: 3, name: 'Host-Test' } });
     expect(m[1]).toEqual({ type: 'signals', signals: ['a', 'b', 'c', 'd'].map((name, id) => ({ id, name })) });
     expect(m[2].type).toBe('params');
     if (m[2].type === 'params') expect(m[2].params[1]).toEqual({ id: 1, value: 2, min: -5, max: 5, name: 'Ki' });
@@ -65,7 +69,72 @@ describe('Monitor & Tune Protokoll', () => {
     expect(expectTick).toBe(1000); // 200 Samples, alle angekommen
   });
 
+  it('Ein- und Ausgänge: auflisten, einrichten, schreiben, lesen', () => {
+    const pins = [{ pin: 3, mode: 4, freq: 1000 }, { pin: 1, mode: 3, freq: 0 }];
+    const m = run([encode.ioList(), encode.ioConfig(pins, 10, 0), encode.ioWrite([9999])], 25);
+    expect(m[0]).toEqual({ type: 'ioPins', caps: { timers: 4, channels: 8, minHz: 20, maxHz: 19531, pins: [{ pin: 1, caps: 15, group: 255 }, { pin: 2, caps: 3, group: 0 }, { pin: 3, caps: 8, group: 1 }] } });
+    expect(m[1]).toEqual({ type: 'ioValues', tick: 0, values: [1000] });
+    expect(m.slice(2)).toEqual([{ type: 'ioValues', tick: 9, values: [5095] }, { type: 'ioValues', tick: 19, values: [5095] }]); // begrenzt auf 4095
+  });
+
+  it('schaltet Ausgänge ab, wenn der Browser schweigt', () => {
+    const m = run([encode.ioConfig([{ pin: 3, mode: 4, freq: 1000 }, { pin: 1, mode: 3, freq: 0 }], 100, 250), encode.ioWrite([500])], 400);
+    expect(m.map(x => x.type === 'ioValues' && x.values[0])).toEqual([1000, 1500, 1500, 1000, 1000]);
+  });
+
+  it('misst in den Speicher und liefert alles in der richtigen Reihenfolge', () => {
+    const m = run([encode.capture([1, 2], 20000, 1000)], 10), values: number[] = [];
+    for (const x of m) if (x.type === 'capture') { expect(x.offset).toBe(values.length); expect(x.total).toBe(2000); values.push(...x.values); }
+    expect(values).toEqual(Array.from({ length: 2000 }, (_, i) => i));
+    expect(run([encode.capture([1], 20000, 6000)], 10)).toMatchObject([{ type: 'error', code: 5 }]);
+  });
+
+  it('meldet falsche Pins und Längen', () => {
+    const m = run([encode.ioConfig([{ pin: 9, mode: 1, freq: 0 }], 10, 0), encode.ioWrite([1]), encode.ioConfig([], 0, 0)], 50);
+    expect(m.map(x => x.type === 'error' && x.code)).toEqual([5, 4, 4]);
+  });
+
   it('lehnt leere Maske ab', () => {
     expect(run([encode.start(1, 0)], 10)[0]).toMatchObject({ type: 'error', code: 4 });
+  });
+
+  describe('Modell laden', () => {
+    const b = (id: string, type: string, params = {}) => ({ id, type, x: 0, y: 0, params });
+    const l = (from: string, to: string) => ({ from: { block: from, port: 0 }, to: { block: to, port: 0 } });
+    const step = (pins: boolean) => ({ stopTime: 1, step: 0.002,
+      blocks: [b('x', 'VariableValue', { Startwert: 3 }), b('k', 'Gain', { K: 2 }), b('w', 'ToWorkspace', { Variable: 'y' }), ...(pins ? [b('a', 'PwmOut', { Pin: 1 })] : []),
+        // mehr als eine Nachricht
+        ...Array.from({ length: 80 }, (_, i) => b('s' + i, 'Sine'))],
+      lines: [l('x', 'k'), l('k', 'w'), ...(pins ? [l('k', 'a')] : [])] });
+    const load = (pins = false) => encode.modelLoad(deviceModel(step(pins)).image);
+
+    it('rechnet es, streamt die Signale und stellt Parameter', () => {
+      expect(load().length).toBeGreaterThan(1);
+      const m = run([...load(), encode.hello(), encode.list(), encode.start(1, 1), encode.setParam(0, 5), encode.modelRun(0)], 200);
+      expect(m.filter(x => x.type === 'error')).toEqual([]);
+      expect(m[0]).toEqual({ type: 'modelState', running: false, tick: 0, us: 0, message: '' });
+      expect(m[1]).toMatchObject({ info: { baseRateHz: 500, nSignals: 1 } });
+      expect(m[2]).toEqual({ type: 'signals', signals: [{ id: 0, name: 'y' }] });
+      const data = m.flatMap(x => (x.type === 'data' ? [...x.data.values] : []));
+      expect(data.length).toBeGreaterThan(80);
+      expect(data.every(v => v === 10)).toBe(true);
+    });
+
+    it('hält ohne Lebenszeichen an und gibt die Pins frei', () => {
+      const m = run([...load(true), encode.modelRun(50)], 300);
+      expect(m.at(-1)).toMatchObject({ type: 'modelState', running: false, tick: 25, message: expect.stringContaining('Browser') });
+    });
+
+    it('lehnt Beschädigtes und Unpassendes ab', () => {
+      const [first, second] = load();
+      for (const frames of [[second], [first, first.slice(), second, second], [...encode.modelLoad(new Uint8Array([1, 2, 3]))], [encode.modelRun(0)]])
+        expect(run(frames, 5).find(x => x.type === 'error'), String(frames.length)).toMatchObject({ code: 6 });
+      expect(run([...load(), encode.ioConfig([], 1, 0)], 5).at(-1)).toMatchObject({ type: 'error', code: 5 });
+    });
+
+    it('kehrt nach dem Entladen zum eigenen Modell zurück', () => {
+      const m = run([...load(), ...encode.modelLoad(new Uint8Array()), encode.hello()], 5);
+      expect(m.at(-1)).toMatchObject({ type: 'info', info: { nSignals: 4 } });
+    });
   });
 });

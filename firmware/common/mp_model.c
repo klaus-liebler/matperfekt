@@ -1,0 +1,465 @@
+// Dieselben Formeln wie in web/src/engine/library.ts. web/test/device-model.test.ts vergleicht beide.
+#include "mp_model.h"
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+typedef struct block block_t;
+typedef struct {
+    uint8_t inputs, params, states;
+    /** Feld mit Zahlen: 0 keines, 1 Koeffizienten einer Übertragungsfunktion, 2 Wertepaare t y, 3 Kennlinie x… y… m… */
+    uint8_t vector;
+    const char *(*init)(block_t *b);
+    void (*out)(block_t *b, const float *x, double t, bool major);
+    void (*deriv)(const block_t *b, const float *x, float *dx);
+    void (*update)(block_t *b, double t);
+} type_t;
+
+struct block {
+    const type_t *type;
+    const float *u[3];
+    float *y;
+    volatile float *p;       // Parameter, im Betrieb einstellbar
+    const double *d;         // dieselben Parameter, genau genug für Zeiten
+    const float *v; uint16_t nv;
+    uint16_t first, states;  // Zustände ab x[first]
+    // Speicher des Blocks
+    uint32_t n, size;
+    float m, next, *buf;
+    double at;
+};
+
+mp_model_t mp_model;
+static block_t *blocks;
+static uint16_t n_blocks, nx;
+static uint8_t solver;
+static double h;
+static uint32_t tick;
+static float *y, *held, *x, *xs, *k1, *k2, *k3, *k4;
+static const float **out_src;
+static float hw_in[MT_MAX_IO];
+static const float zero;
+
+// ---- Speicher: alles auf einmal frei -------------------------------------------------
+typedef union chunk { union chunk *next; double align; } chunk_t;
+static chunk_t *chunks;
+static size_t used;
+
+static void *take(size_t n, size_t size) {
+    size_t bytes = sizeof(chunk_t) + (n ? n : 1) * size;
+    if (bytes > MP_MAX_MEMORY - used) return NULL;
+    chunk_t *c = calloc(1, bytes);
+    if (!c) return NULL;
+    used += bytes;
+    c->next = chunks; chunks = c;
+    return c + 1;
+}
+
+void mp_free(void) {
+    while (chunks) { chunk_t *c = chunks; chunks = c->next; free(c); }
+    used = 0; n_blocks = 0;
+    memset(&mp_model, 0, sizeof mp_model);
+}
+
+// ---- Blöcke ----------------------------------------------------------------------------
+#define NC __attribute__((unused))
+#define OUT(name) static void name##_out(NC block_t *b, NC const float *x, NC double t, NC bool major)
+#define DERIV(name) static void name##_deriv(NC const block_t *b, NC const float *x, float *dx)
+#define UPDATE(name) static void name##_update(block_t *b, NC double t)
+#define INIT(name) static const char *name##_init(block_t *b)
+#define U (*b->u[0])
+#define V (*b->u[1])
+#define W (*b->u[2])
+#define Y (*b->y)
+#define P(i) b->p[i]
+#define D(i) b->d[i]
+#define PI2 6.2831853f
+#define DYNAMIC 255   // type_t.states: Zahl der Zustände aus Parameter 1
+
+static bool hit(double t, double ts) { return !(ts > 0) || fabs(t - round(t / ts) * ts) <= 1e-9 * fmax(1, fabs(t)); }
+
+static float uniform(uint32_t *seed) {
+    uint32_t t = (*seed += 0x6d2b79f5u);
+    t = (t ^ t >> 15) * (t | 1);
+    t ^= t + (t ^ t >> 7) * (t | 61);
+    return (float)((t ^ t >> 14) / 4294967296.0);
+}
+static float gaussian(uint32_t *seed) {
+    float a = fmaxf(uniform(seed), 1e-12f), b = uniform(seed);
+    return sqrtf(-2.0f * logf(a)) * cosf(PI2 * b);
+}
+
+OUT(sine) { double n = (double)P(1) * t; Y = P(3) + P(0) * sinf(PI2 * (float)(n - floor(n)) + P(2)); }
+OUT(step) { Y = t >= D(0) - 1e-12 ? P(1) : P(2); }
+OUT(ramp) { Y = P(2) + (t > D(1) ? P(0) * (float)(t - D(1)) : 0.0f); }
+OUT(pulse) {
+    double a = t - D(3), n = a - D(1) * floor(a / D(1) + 1e-12);
+    Y = a >= -1e-12 && n < D(1) * D(2) / 100 - 1e-12 ? P(0) : 0.0f;
+}
+OUT(constant) { Y = P(0); }
+OUT(clock) { Y = (float)t; }
+
+INIT(noise) { b->n = (uint32_t)(int64_t)fmod(D(3), 4294967296.0); b->m = gaussian(&b->n); return NULL; }
+OUT(noise) { Y = P(1) + P(0) * b->m; }
+UPDATE(noise) { if (hit(t + h, D(2))) b->m = gaussian(&b->n); }
+
+OUT(lookup) {   // Wertepaare t y, linear interpoliert
+    const float *d = b->v, s = (float)t;
+    int lo = 0, hi = b->nv / 2 - 1;
+    if (s <= d[0]) { Y = d[1]; return; }
+    if (s >= d[2 * hi]) { Y = d[2 * hi + 1]; return; }
+    while (hi - lo > 1) { int m = (lo + hi) / 2; if (d[2 * m] <= s) lo = m; else hi = m; }
+    Y = d[2 * lo + 1] + (d[2 * hi + 1] - d[2 * lo + 1]) * (s - d[2 * lo]) / (d[2 * hi] - d[2 * lo]);
+}
+
+/** Kennlinie wie web/src/engine/lookup.ts: P(0) 0 linear, 1 Stufe, 2 Spline; P(1) 0 halten, 1 linear */
+OUT(curve) {
+    const int n = b->nv / 3;
+    const float *xs = b->v, *ys = xs + n, *m = ys + n, u = U;
+    const int mode = (int)P(0), ext = (int)P(1) && mode != 1;
+    if (n == 1) { Y = ys[0]; return; }
+    int lo = 0, hi = n - 1;
+    if (u <= xs[0] || u >= xs[n - 1]) {
+        const int last = u >= xs[n - 1];
+        if (!ext) { Y = ys[last ? n - 1 : 0]; return; }
+        lo = last ? n - 2 : 0; hi = lo + 1;
+    } else {
+        while (hi - lo > 1) { int k = (lo + hi) / 2; if (xs[k] <= u) lo = k; else hi = k; }
+        if (mode == 1) { Y = ys[lo]; return; }
+    }
+    const float h = xs[hi] - xs[lo];
+    if (mode != 2 || u <= xs[0] || u >= xs[n - 1]) { Y = ys[lo] + (ys[hi] - ys[lo]) * (u - xs[lo]) / h; return; }
+    const float a = (xs[hi] - u) / h, c = (u - xs[lo]) / h;
+    Y = a * ys[lo] + c * ys[hi] + ((a * a * a - a) * m[lo] + (c * c * c - c) * m[hi]) * h * h / 6.0f;
+}
+
+OUT(gain) { Y = P(0) * U; }
+OUT(sum) { Y = U + P(0) * V; }
+OUT(product) { Y = U * V; }
+OUT(abs) { Y = fabsf(U); }
+OUT(sqrt) { Y = copysignf(sqrtf(fabsf(U)), U); }
+OUT(switch) { Y = V >= P(0) ? U : W; }
+OUT(saturation) { Y = fminf(P(1), fmaxf(P(0), U)); }
+OUT(deadzone) { float u = U, lo = P(0), hi = P(1); Y = u > hi ? u - hi : u < lo ? u - lo : 0.0f; }
+OUT(relay) {
+    if (major) { if (U >= P(0)) b->n = 1; else if (U <= P(1)) b->n = 0; }
+    Y = b->n ? P(2) : P(3);
+}
+OUT(rate) {
+    float dt = (float)(t - b->at);
+    Y = b->n ? fminf(b->m + P(0) * dt, fmaxf(b->m + P(1) * dt, U)) : U;
+}
+UPDATE(rate) { b->n = 1; b->m = Y; b->at = t; }
+
+INIT(integrator) { x[b->first] = P(0); return NULL; }
+OUT(state) { Y = x[0]; }
+DERIV(integrator) { dx[0] = U; }
+DERIV(pt1) { dx[0] = (P(0) * U - x[0]) / P(1); }
+OUT(dt1) { Y = P(0) / P(1) * (U - x[0]); }
+DERIV(dt1) { dx[0] = (U - x[0]) / P(1); }
+
+// v: b0, dann je n Werte b[j] - a[j]·b0 und a[j]
+OUT(tf) {
+    uint16_t n = b->states;
+    float s = b->v[0] * U;
+    for (uint16_t j = 1; j <= n; j++) s += b->v[j] * x[n - j];
+    Y = s;
+}
+DERIV(tf) {
+    uint16_t n = b->states;
+    if (!n) return;
+    float s = U;
+    for (uint16_t i = 0; i + 1 < n; i++) dx[i] = x[i + 1];
+    for (uint16_t j = 1; j <= n; j++) s -= b->v[n + j] * x[n - j];
+    dx[n - 1] = s;
+}
+
+// Parallel- und Idealform. x[0] ist der I-Anteil am Ausgang, x[1] der Filter des D-Anteils.
+// P: Kp Ki Kd N Struktur Tn Tv I_aktiv D_aktiv AntiWindup I_min I_max u_min u_max T1 (kleiner 0: N gilt)
+static float pid_n(const block_t *b) { return P(14) >= 0 ? 1 / fmaxf(P(14), (float)h) : P(3); }
+static float pid(const block_t *b, const float *x, float *di) {
+    float e = U, i = x[0];
+    bool ideal = P(4) == 1;
+    float ki = !(P(7) > 0) ? 0 : !ideal ? P(1) : P(5) > 0 ? P(0) / P(5) : 0;
+    float kd = !(P(8) > 0) ? 0 : ideal ? P(0) * P(6) : P(2);
+    if (P(9) == 1) i = fminf(P(11), fmaxf(P(10), i));
+    *di = ki * e;
+    return P(0) * e + i + kd * pid_n(b) * (e - x[1]);
+}
+static void pid_major(block_t *b, float *i) {
+    float e = U;
+    if (!(P(7) > 0) || (P(9) == 3 && ((e > 0 && b->m < 0) || (e < 0 && b->m > 0)))) *i = 0;
+    if (P(9) == 1) *i = fminf(P(11), fmaxf(P(10), *i));
+    if (e != 0) b->m = e > 0 ? 1 : -1;
+}
+static float *state(const block_t *b) { return x + b->first; }
+OUT(pid) {
+    float di;
+    if (major) pid_major(b, state(b));   // x zeigt jetzt auf denselben Speicher
+    float v = pid(b, x, &di);
+    Y = P(9) == 2 ? fminf(P(13), fmaxf(P(12), v)) : v;
+}
+DERIV(pid) {
+    float di, v = pid(b, x, &di);
+    dx[0] = P(9) == 2 && ((v >= P(13) && di > 0) || (v <= P(12) && di < 0)) ? 0 : di;
+    dx[1] = pid_n(b) * (U - x[1]);
+}
+
+// Begrenzter Integrator. P: Startwert Min Max
+INIT(limint) { x[b->first] = fminf(P(2), fmaxf(P(1), P(0))); return P(2) > P(1) ? NULL : "Integrator (begrenzt): Min muss kleiner als Max sein"; }
+OUT(limint) {
+    if (major) state(b)[0] = fminf(P(2), fmaxf(P(1), x[0]));   // x zeigt jetzt auf denselben Speicher
+    Y = fminf(P(2), fmaxf(P(1), x[0]));
+}
+DERIV(limint) { float v = x[0], u = U; dx[0] = (v >= P(2) && u > 0) || (v <= P(1) && u < 0) ? 0.0f : u; }
+
+// buf: Ringspeicher mit einem Wert je Schritt, n: so viele kamen bisher
+static const char *ring(block_t *b, double T) {
+    double steps = ceil(T / h) + 3;
+    if (steps > 20000) return "Totzeit braucht zu viel Speicher: höchstens 20000 Schritte";
+    b->size = steps < 3 ? 3 : (uint32_t)steps;
+    return (b->buf = take(b->size, sizeof(float))) ? NULL : "Zu wenig Speicher auf dem Gerät";
+}
+static float delayed(const block_t *b, double t, double T, float initial) {
+    double q = (t - T) / h;
+    if (!b->n || q < -1e-9) return initial;
+    uint32_t i = (uint32_t)(q + 1e-9);
+    float a = b->buf[(i >= b->n - 1 ? b->n - 1 : i) % b->size];
+    return i >= b->n - 1 ? a : a + (float)(q - i) * (b->buf[(i + 1) % b->size] - a);
+}
+INIT(delay) { return ring(b, D(0)); }
+OUT(delay) { Y = D(0) > 0 ? delayed(b, t, D(0), P(1)) : U; }
+UPDATE(delay) { b->buf[b->n++ % b->size] = U; }
+
+// PTn: n gleiche PT1-Glieder und eine Totzeit. P: K n T Totzeit (n bestimmt die Zahl der Zustände)
+INIT(ptn) { return D(3) > 0 ? ring(b, D(3)) : NULL; }
+OUT(ptn) {
+    float last = x[b->states - 1];
+    if (major) b->m = last;
+    Y = D(3) > 0 ? delayed(b, t, D(3), 0.0f) : last;
+}
+DERIV(ptn) {
+    dx[0] = (P(0) * U - x[0]) / P(2);
+    for (uint16_t i = 1; i < b->states; i++) dx[i] = (x[i - 1] - x[i]) / P(2);
+}
+UPDATE(ptn) { if (D(3) > 0) b->buf[b->n++ % b->size] = b->m; }
+
+// Der neue Wert ist erst ab dem nächsten Abtastzeitpunkt sichtbar
+INIT(unit) { b->m = P(1); return NULL; }
+OUT(unit) { if (major && b->n && hit(t, D(0))) { b->m = b->next; b->n = 0; } Y = b->m; }
+UPDATE(unit) { if (hit(t, D(0))) { b->next = U; b->n = 1; } }
+OUT(zoh) { if (major && hit(t, D(0))) b->m = U; Y = b->m; }
+INIT(adc) { return P(1) > P(0) && P(2) >= 1 && P(2) <= 24 ? NULL : "Rauschen durch Abtasten: ungültige Parameter"; }
+OUT(adc) {   // Min Max Bits Abtastintervall
+    if (major && hit(t, D(3))) {
+        double lsb = (D(1) - D(0)) / (exp2(D(2)) - 1), u = fmin(D(1), fmax(D(0), (double)U));
+        b->m = (float)(D(0) + floor((u - D(0)) / lsb + 0.5) * lsb);
+    }
+    Y = b->m;
+}
+INIT(dint) { b->m = P(2); return NULL; }
+OUT(dint) { if (major && b->n && hit(t, D(1))) { b->m = b->next; b->n = 0; } Y = b->m; }
+UPDATE(dint) { if (hit(t, D(1))) { b->next = b->m + P(0) * P(1) * U; b->n = 1; } }
+
+INIT(hardware) {
+    if (!(D(0) >= 0 && D(0) < mp_model.n_io)) return "Hardware-Block ohne Pin";
+    b->u[0] = &hw_in[(uint8_t)D(0)];
+    return NULL;
+}
+OUT(digital) { Y = U; }
+OUT(analog) { Y = P(1) + U * (P(2) - P(1)) / 4095.0f; }
+
+/** Die Nummer ist Teil des Formats (web/src/engine/device-model.ts): nur hinten anfügen. */
+static const type_t types[] = {
+    [0] = {0, 4, 0, 0, NULL, sine_out, NULL, NULL},
+    [1] = {0, 3, 0, 0, NULL, step_out, NULL, NULL},
+    [2] = {0, 3, 0, 0, NULL, ramp_out, NULL, NULL},
+    [3] = {0, 4, 0, 0, NULL, pulse_out, NULL, NULL},
+    [4] = {0, 1, 0, 0, NULL, constant_out, NULL, NULL},
+    [5] = {0, 0, 0, 0, NULL, clock_out, NULL, NULL},
+    [6] = {0, 4, 0, 0, noise_init, noise_out, NULL, noise_update},
+    [7] = {0, 0, 0, 2, NULL, lookup_out, NULL, NULL},
+    [8] = {1, 1, 0, 0, NULL, gain_out, NULL, NULL},
+    [9] = {2, 1, 0, 0, NULL, sum_out, NULL, NULL},
+    [10] = {2, 0, 0, 0, NULL, product_out, NULL, NULL},
+    [11] = {1, 0, 0, 0, NULL, abs_out, NULL, NULL},
+    [12] = {1, 0, 0, 0, NULL, sqrt_out, NULL, NULL},
+    [13] = {3, 1, 0, 0, NULL, switch_out, NULL, NULL},
+    [14] = {1, 2, 0, 0, NULL, saturation_out, NULL, NULL},
+    [15] = {1, 2, 0, 0, NULL, deadzone_out, NULL, NULL},
+    [16] = {1, 4, 0, 0, NULL, relay_out, NULL, NULL},
+    [17] = {1, 2, 0, 0, NULL, rate_out, NULL, rate_update},
+    [18] = {1, 1, 1, 0, integrator_init, state_out, integrator_deriv, NULL},
+    [19] = {1, 2, 1, 0, NULL, state_out, pt1_deriv, NULL},
+    [20] = {1, 2, 1, 0, NULL, dt1_out, dt1_deriv, NULL},
+    [21] = {1, 0, 0, 1, NULL, tf_out, tf_deriv, NULL},
+    [22] = {1, 15, 2, 0, NULL, pid_out, pid_deriv, NULL},
+    [23] = {1, 2, 0, 0, delay_init, delay_out, NULL, delay_update},
+    [24] = {1, 2, 0, 0, unit_init, unit_out, NULL, unit_update},
+    [25] = {1, 1, 0, 0, NULL, zoh_out, NULL, NULL},
+    [26] = {1, 3, 0, 0, dint_init, dint_out, NULL, dint_update},
+    [27] = {0, 1, 0, 0, hardware_init, digital_out, NULL, NULL},
+    [28] = {0, 3, 0, 0, hardware_init, analog_out, NULL, NULL},
+    [29] = {1, 4, 0, 0, adc_init, adc_out, NULL, NULL},
+    [30] = {1, 2, 0, 3, NULL, curve_out, NULL, NULL},
+    [31] = {1, 4, DYNAMIC, 0, ptn_init, ptn_out, ptn_deriv, ptn_update},
+    [32] = {1, 3, 1, 0, limint_init, limint_out, limint_deriv, NULL},
+};
+
+// ---- Rechnen ---------------------------------------------------------------------------
+static void outputs(double t, const float *s, bool major) {
+    for (block_t *b = blocks; b < blocks + n_blocks; b++) b->type->out(b, s + b->first, t, major);
+}
+static void derivatives(const float *s, float *dx) {
+    for (const block_t *b = blocks; b < blocks + n_blocks; b++) if (b->type->deriv) b->type->deriv(b, s + b->first, dx + b->first);
+}
+static void stage(double t, float f, const float *k, float *dx) {
+    for (uint16_t i = 0; i < nx; i++) xs[i] = x[i] + f * k[i];
+    outputs(t, xs, false);
+    derivatives(xs, dx);
+}
+
+bool mp_step(const uint16_t *in, uint16_t *out) {
+    double t = tick++ * h;
+    float s = (float)h;
+    for (uint8_t i = 0; i < mp_model.n_io; i++) hw_in[i] = in[i];
+    outputs(t, x, true);
+    for (uint8_t i = 0; i < mp_model.n_io; i++) {
+        float v = *out_src[i];
+        out[i] = mp_model.io[i].mode == MT_IO_DO ? v >= 0.5f : v > 0 ? (v < 4095 ? (uint16_t)(v + 0.5f) : 4095) : 0;
+    }
+    if (nx) {
+        memcpy(held, y, n_blocks * sizeof *y);   // update() rechnet mit den Werten des Hauptschritts
+        derivatives(x, k1);
+        if (solver == 2) for (uint16_t i = 0; i < nx; i++) x[i] += s * k1[i];
+        else if (solver == 1) {
+            stage(t + h, s, k1, k2);
+            for (uint16_t i = 0; i < nx; i++) x[i] += s / 2 * (k1[i] + k2[i]);
+        } else {
+            stage(t + h / 2, s / 2, k1, k2);
+            stage(t + h / 2, s / 2, k2, k3);
+            stage(t + h, s, k3, k4);
+            for (uint16_t i = 0; i < nx; i++) x[i] += s / 6 * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]);
+        }
+        memcpy(y, held, n_blocks * sizeof *y);
+        for (uint16_t i = 0; i < nx; i++) if (!isfinite(x[i])) return false;
+    }
+    for (block_t *b = blocks; b < blocks + n_blocks; b++) if (b->type->update) b->type->update(b, t);
+    return true;
+}
+
+// ---- Laden -----------------------------------------------------------------------------
+static const uint8_t *in, *end;
+static bool bad;   // Bild zu kurz oder ungültig
+
+static void get(void *to, size_t n) {   // Little Endian, wie der Prozessor
+    if ((size_t)(end - in) < n) { bad = true; memset(to, 0, n); return; }
+    memcpy(to, in, n); in += n;
+}
+static uint8_t u8(void) { uint8_t v; get(&v, 1); return v; }
+static uint16_t u16(void) { uint16_t v; get(&v, 2); return v; }
+static uint32_t u32(void) { uint32_t v; get(&v, 4); return v; }
+static float f32(void) { float v; get(&v, 4); if (!isfinite(v)) { bad = true; v = 0; } return v; }
+static const char *text(void) {
+    uint8_t n = u8();
+    char *s = take(n + 1u, 1);
+    if (s) get(s, n); else bad = true;
+    return s;
+}
+/** Ausgang eines Blocks, 0xFFFF: nicht verbunden */
+static float *source(void) {
+    uint16_t i = u16();
+    if (i == 0xFFFF) return (float *)&zero;
+    if (i >= n_blocks) { bad = true; i = 0; }
+    return &y[i];
+}
+
+static const char *const INVALID = "Modell ist beschädigt oder passt nicht zur Firmware";
+static const char *const MEMORY = "Zu wenig Speicher auf dem Gerät";
+
+static const char *load_block(block_t *b, uint32_t *states) {
+    uint8_t type = u8();
+    if (type >= sizeof types / sizeof *types) return "Die Firmware kennt einen Block noch nicht. Bitte neu flashen";
+    const type_t *q = b->type = &types[type];
+    b->y = &y[b - blocks];
+    for (uint8_t i = 0; i < 3; i++) b->u[i] = i < q->inputs ? source() : &zero;
+    double *d = take(q->params, sizeof *d);
+    float *p = take(q->params, sizeof *p);
+    if (!d || !p) return MEMORY;
+    for (uint8_t i = 0; i < q->params; i++) {
+        get(&d[i], 8);
+        p[i] = (float)d[i];
+        if (!isfinite(p[i])) return INVALID;
+    }
+    b->d = d; b->p = p;
+    b->states = q->states;
+    if (q->states == DYNAMIC) {   // Zahl der Zustände steht im Parameter 1
+        if (!(d[1] >= 1 && d[1] <= 20 && d[1] == floor(d[1]) && p[2] > 0)) return INVALID;
+        b->states = (uint16_t)d[1];
+    }
+    if (q->vector) {
+        b->nv = u16();
+        if (b->nv * 4u > (size_t)(end - in) || (q->vector == 1 ? b->nv % 2 != 1 : q->vector == 3 ? b->nv < 3 || b->nv % 3 : b->nv < 2 || b->nv % 2)) return INVALID;
+        float *v = take(b->nv, sizeof *v);
+        if (!v) return MEMORY;
+        for (uint16_t i = 0; i < b->nv; i++) v[i] = f32();
+        b->v = v;
+        if (q->vector == 1) b->states = b->nv / 2;
+    }
+    b->first = (uint16_t)*states;
+    *states += b->states;
+    return bad || *states > 2000 ? INVALID : NULL;
+}
+
+static const char *load(void) {
+    if (u8() != 1) return "Das Modell hat ein anderes Format. Bitte die Firmware neu flashen";
+    solver = u8();
+    mp_model.step_ms = u16();
+    n_blocks = u16();
+    mp_model.n_io = u8();
+    if (bad || solver > 2 || !mp_model.step_ms || mp_model.n_io > MT_MAX_IO || n_blocks > (size_t)(end - in)) return INVALID;
+    h = mp_model.step_ms / 1000.0;
+    tick = 0;
+    y = take(n_blocks, sizeof *y); held = take(n_blocks, sizeof *held);
+    blocks = take(n_blocks, sizeof *blocks);
+    mt_io_t *io = take(mp_model.n_io, sizeof *io);
+    out_src = take(mp_model.n_io, sizeof *out_src);
+    if (!y || !held || !blocks || !io || !out_src) return MEMORY;
+    for (uint8_t i = 0; i < mp_model.n_io; i++) { io[i].pin = u8(); io[i].mode = u8(); io[i].freq_hz = u32(); out_src[i] = source(); }
+    mp_model.io = io;
+
+    uint32_t states = 0;
+    for (uint16_t i = 0; i < n_blocks; i++) { const char *e = load_block(&blocks[i], &states); if (e) return e; }
+    nx = (uint16_t)states;
+    float **all[] = {&x, &xs, &k1, &k2, &k3, &k4};
+    for (uint8_t i = 0; i < 6; i++) if (!(*all[i] = take(nx, sizeof(float)))) return MEMORY;
+    for (uint16_t i = 0; i < n_blocks; i++) if (blocks[i].type->init) { const char *e = blocks[i].type->init(&blocks[i]); if (e) return e; }
+
+    mp_model.n_signals = u8();
+    if (mp_model.n_signals > MT_MAX_SIGNALS) return INVALID;
+    mt_signal_t *s = take(mp_model.n_signals, sizeof *s);
+    if (!s) return MEMORY;
+    for (uint8_t i = 0; i < mp_model.n_signals; i++) { s[i].value = source(); s[i].name = text(); }
+    mp_model.signals = s;
+
+    mp_model.n_params = u8();
+    mt_param_t *p = take(mp_model.n_params, sizeof *p);
+    if (!p) return MEMORY;
+    for (uint8_t i = 0; i < mp_model.n_params; i++) {
+        uint16_t block = u16();
+        uint8_t k = u8();
+        if (block >= n_blocks || k >= blocks[block].type->params) return INVALID;
+        p[i].value = &blocks[block].p[k];
+        p[i].min = f32(); p[i].max = f32(); p[i].name = text();
+    }
+    mp_model.params = p;
+    return bad || in != end ? INVALID : NULL;
+}
+
+const char *mp_load(const uint8_t *image, size_t len) {
+    mp_free();
+    in = image; end = image + len; bad = false;
+    const char *error = load();
+    if (error) mp_free();
+    return error;
+}

@@ -1,5 +1,5 @@
-// Meldungen der Anwendung (Kompilierfehler, Simulation, Hardware). Der Arbeitsbereich "Meldungen" zeigt sie,
-// die Glocke in der Titelleiste zählt Warnungen und Fehler, bis er geöffnet wird.
+// Meldungen der Anwendung (Kompilierfehler, Simulation, Hardware). Das Panel unten zeigt sie
+// und zählt Warnungen und Fehler.
 export type LogLevel = 'info' | 'warn' | 'error';
 export interface LogEntry { time: Date; level: LogLevel; source: string; text: string }
 

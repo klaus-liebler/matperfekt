@@ -1,0 +1,283 @@
+// Modelleditor im echten Browser: Leitungen, Signalnamen, Scopes, Simulationseinstellungen, Workspace-Variablen.
+// Voraussetzung: npm run build:dotnet && npm run build
+import { chromium } from 'playwright';
+import { preview } from 'vite';
+
+const server = await preview({ preview: { port: 4177, strictPort: true } });
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+let failed = false;
+const check = (ok, msg) => { console.log(`${ok ? '✓' : '✗'} ${msg}`); if (!ok) failed = true; };
+page.on('pageerror', e => check(false, `Fehler auf der Seite: ${e.message}`));
+const cmd = name => page.locator('.rb-cmd', { has: page.locator(`.rb-label:text-is("${name}")`) });
+const lines = () => page.evaluate(() => structuredClone(window.mp.model.lines));
+const until = (f, arg) => page.waitForFunction(f, arg, { timeout: 60000 });
+/** Mitte eines Elements */
+const center = async sel => { const r = await page.locator(sel).first().evaluate(e => { const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }); return r; };
+const drag = async ([x, y], [x2, y2]) => { await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move((x + x2) / 2, (y + y2) / 2); await page.mouse.move(x2, y2); await page.mouse.up(); };
+
+try {
+  await page.addInitScript(() => { window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('Modelle', { create: true }); });
+  await page.goto('http://localhost:4177/');
+  await page.click('start-page .sp-main');
+  await page.waitForSelector('.pe-root');
+  await cmd('Modell').click();
+  await page.fill('dialog[open] input', 'Test');
+  await page.click('dialog[open] button:text-is("Anlegen")');
+  await until(() => document.querySelector('.rb-tab-active')?.textContent.trim() === 'Simulation');
+  await page.evaluate(() => {
+    const e = window.mp.editor;
+    for (const [t, x, y] of [['Step', 40, 40], ['Gain', 200, 100], ['ToWorkspace', 400, 200]]) e.addBlock(t, x, y);
+    e.fit();
+  });
+
+  // Bibliothek: suchen, per Doppelklick einfügen, Namen zählen hoch
+  await page.fill('.ma-palette input', 'scope');
+  check(await page.$$eval('.ma-item', e => e.length) === 1, 'Suche in der Bibliothek');
+  await page.dblclick('.ma-item[data-type="Scope"]');
+  await page.dblclick('.ma-item[data-type="Scope"]');
+  await page.fill('.ma-palette input', '');
+  const scopes = await page.evaluate(() => window.mp.model.blocks.filter(b => b.type === 'Scope').map(b => b.id).join());
+  check(scopes === 'Scope,Scope1' && (await page.$$('[data-block="Scope"] [data-in]')).length === 4, `Mehrere Scopes mit vier Eingängen (${scopes})`);
+  await page.evaluate(() => { const b = id => window.mp.model.blocks.find(b => b.id === id); Object.assign(b('Scope'), { x: 400, y: 40 }); Object.assign(b('Scope1'), { x: 560, y: 40 }); window.mp.editor.fit(); });
+
+  // Verbinden: vom Ausgang zum Eingang und umgekehrt
+  await drag(await center('[data-out="Sprung:0"]'), await center('[data-in="Verstärkung:0"]'));
+  await drag(await center('[data-in="Scope:0"]'), await center('[data-out="Verstärkung:0"]'));
+  await drag(await center('[data-out="Verstärkung:0"]'), await center('[data-in="Scope1:1"]'));
+  await drag(await center('[data-out="Verstärkung:0"]'), await center('[data-in="ToWorkspace:0"]'));
+  check((await lines()).length === 4 && (await page.$$('.dot')).length >= 1, 'Vier Leitungen mit Abzweigpunkt');
+  check(await page.$$eval('.line > path', p => p.every(e => { const q = e.getAttribute('d').slice(1).split(' L').map(s => s.split(',')); return q.slice(1).every((b, i) => b[0] === q[i][0] || b[1] === q[i][1]); })), 'Alle Leitungen sind rechtwinklig');
+
+  // Leitung verschieben: bleibt gespeichert, "Automatisch verlegen" nimmt es zurück
+  const seg = '.line[data-line="0"] .hit.v', [x, y] = await center(seg);
+  await drag([x, y], [x - 20, y]);
+  const route = (await lines())[0].route;
+  check(route?.length === 1 && await page.isVisible('.line.sel') && await page.isVisible('.more'), `Leitung markiert und verschoben (${route})`);
+  await page.click('.more');
+  await page.click('.ma-menu button:text-is("Automatisch verlegen")');
+  check(!(await lines())[0].route, 'Automatisch verlegen');
+  await page.evaluate(() => window.mp.undo());
+  check((await lines())[0].route?.length === 1, 'Rückgängig stellt den Verlauf wieder her');
+
+  // Signalname über das Menü der Leitung, gilt für alle Abzweige
+  await page.locator('.line[data-line="1"] .hit').first().click({ button: 'right', force: true });
+  await page.click('.ma-menu button:text-is("Signalname …")');
+  await page.fill('dialog[open] input', 'y');
+  await page.click('dialog[open] button:text-is("Übernehmen")');
+  await until(() => document.querySelector('.signal')?.textContent === 'y');
+  check((await lines()).filter(l => l.name === 'y').length === 3 && await page.evaluate(() => window.mp.scope().n.join()) === 'y', 'Signalname an der Leitung und im Scope');
+  check(await page.evaluate(() => document.querySelector('#diagram').clientHeight === document.querySelector('.ma-center').clientHeight && !document.querySelector('model-app canvas')), 'Das Diagramm nutzt die volle Höhe');
+
+  // Block umbenennen: Doppelklick auf die Beschriftung, oder Feld "Name"
+  const box = await page.evaluate(() => { const r = document.querySelector('[data-block="Verstärkung"] .body').getBBox(); return [r.width, r.height]; });
+  check(box[0] === box[1], `Das Dreieck der Verstärkung ist so breit wie hoch (${box})`);
+  await page.dblclick('[data-block="Verstärkung"] .lbl');
+  await page.fill('.ma-rename', 'Scope'); await page.press('.ma-rename', 'Enter');
+  check(await page.$eval('.ma-rename', e => e.validationMessage.includes('gibt es schon')), 'Doppelter Blockname wird abgelehnt');
+  await page.fill('.ma-rename', 'Kp'); await page.press('.ma-rename', 'Enter');
+  check(!(await page.$('.ma-rename')) && (await page.textContent('[data-block="Kp"] .lbl')) === 'Kp' && (await lines()).filter(l => l.from.block === 'Kp').length === 3, 'Beschriftung per Doppelklick geändert, Leitungen bleiben');
+  await page.evaluate(() => window.mp.undo());
+  check(!!(await page.$('[data-block="Verstärkung"]')), 'Umbenennen lässt sich rückgängig machen');
+  await page.click('[data-block="Verstärkung"] .body');
+  await page.fill('.ma-name', 'K2'); await page.press('.ma-name', 'Tab');
+  check(!!(await page.$('[data-block="K2"]')), 'Umbenennen im Feld "Name"');
+  await page.evaluate(() => window.mp.undo());
+
+  // Einstellungen im Ribbon
+  const field = i => page.locator('.ma-settings input').nth(i);
+  await field(0).fill('5'); await field(0).press('Tab');
+  await field(1).fill('0,05'); await field(1).press('Tab');
+  await page.selectOption('.ma-settings select', 'euler');
+  check(await page.evaluate(() => { const m = window.mp.model; return m.stopTime === 5 && m.step === 0.05 && m.solver === 'euler' && window.mp.scope().t.length === 101; }), 'Stoppzeit, Schrittweite und Solver im Menü Simulation');
+  await cmd('Schritt vor').click(); await cmd('Schritt vor').click();
+  check((await page.textContent('.shell-status')).includes('Schritt 1: t = 0.05 s') && (await page.$$('.val')).length > 0, 'Schrittweise simulieren zeigt Signalwerte');
+  await cmd('Stopp').click();
+
+  // Scope-Fenster: mehrere, verschiebbar, Lage im Modell
+  await page.dblclick('[data-block="Scope"] .body');
+  await page.evaluate(() => { const w = document.querySelector('scope-window'); w.change({ x: 10, y: 160, w: 360, h: 260 }); });
+  await page.dblclick('[data-block="Scope1"] .body');
+  check((await page.$$('scope-window')).length === 2, 'Zwei Scope-Fenster gleichzeitig');
+  const [hx, hy] = await center('scope-window:last-of-type header b');
+  await drag([hx, hy], [hx + 30, hy + 20]);
+  const win = await page.evaluate(() => window.mp.model.blocks.find(b => b.id === 'Scope1').window);
+  check(win?.x === 90 && win.y === 80, `Lage des Fensters steht im Modell (${JSON.stringify(win)})`);
+  await page.evaluate(() => { window.mp.run(); window.mp.undo(); window.mp.redo(); });
+  check((await page.$$('scope-window')).length === 2, 'Fenster bleiben beim Simulieren und Rückgängig offen');
+  await page.evaluate(() => { const d = window.mp.documents, m = d.active('model'); d.setCurrent('model', undefined); d.setCurrent('model', m); });
+  check((await page.$$('scope-window')).length === 2, 'Modell erneut gezeigt: die Scope-Fenster sind wieder offen');
+  const popup = page.waitForEvent('popup');
+  await page.locator('scope-window').first().locator('button:text-is("Abdocken")').click();
+  const p = await popup;
+  await p.waitForSelector('scope-window canvas');
+  check((await page.$$('scope-window')).length === 1, 'Abgedockt in ein eigenes Browserfenster');
+  await p.locator('button:text-is("Andocken")').click().catch(() => {}); // das Fenster schließt sich dabei
+  await until(() => document.querySelectorAll('scope-window').length === 2);
+  for (let i = 0; i < 2; i++) await page.locator('scope-window').first().locator('button[title="Schließen"]').click();
+  check(!(await page.$('scope-window')), 'Andocken und schließen');
+
+  // To Workspace und Variablen in Blockparametern
+  await until(() => document.querySelector('.ma-settings'));
+  await page.click('.op-bar [data-tab=out]');
+  await page.waitForSelector('.ws tr[data-var="simout"]', { timeout: 60000 });
+  check(true, 'To Workspace legt das Signal als Variable ab');
+  await page.click('[data-block="Verstärkung"]');
+  await page.fill('.ma-param', '2*c1'); await page.press('.ma-param', 'Tab');
+  await page.waitForSelector('.blk.bad', { timeout: 60000 });
+  check((await page.textContent('.blk.bad title')) === 'Variable c1 ist nicht definiert' && (await page.textContent('.shell-status')).includes('c1 ist nicht definiert'), 'Undefinierte Variable: roter Rahmen und Meldung');
+  await page.evaluate(() => window.mp.command('c1 = 1.5;'));
+  await until(() => !document.querySelector('.blk.bad'));
+  check(await page.evaluate(() => Math.abs(window.mp.scope().s[0].at(-1) - 3) < 1e-9), 'Variable definiert: Modell rechnet damit');
+  await page.evaluate(() => window.mp.command('var r = Simulate(CurrentModel());\nPrint($"{r.Out["simout"].Y.Last()} {simout.Y.Last()}");\nc1 = 2.0;\nPrint(Simulate(CurrentModel()).Out["simout"].Y.Last());'));
+  const printed = await page.$$eval('.sa-out > div', e => e.slice(-2).map(x => x.textContent).join('|'));
+  check(printed === '3 3|4', `Simulate() im Skript kennt die Variablen und liefert To Workspace (${printed})`);
+  await until(() => Math.abs(window.mp.scope().s[0].at(-1) - 4) < 1e-9);
+  // Eingabezeile im Command Window ganz sichtbar, auch nach vielen Ausgaben, bei 125 % Skalierung und im kleinen Fenster
+  const zoom = await browser.newContext({ deviceScaleFactor: 1.25, viewport: { width: 1200, height: 500 } }), z = await zoom.newPage();
+  await z.addInitScript(() => { window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('Befehle', { create: true }); });
+  await z.goto('http://localhost:4177/');
+  await z.click('start-page .sp-main');
+  await z.waitForSelector('.pe-root');
+  if (!(await z.$('.op-cmd'))) await z.click('.op-bar [data-tab=out]');
+  for (let i = 0; i < 12; i++) { await z.evaluate(i => window.mp.command(`${i}+1`), i); }
+  await z.waitForFunction(() => document.querySelector('.sa-out').textContent.includes('ans = 12'), null, { timeout: 60000 });
+  await z.fill('.op-cmd textarea', '4');
+  const seen = await z.evaluate(() => {
+    const t = document.querySelector('.op-cmd textarea'), r = t.getBoundingClientRect(), p = document.querySelector('output-panel').getBoundingClientRect(), o = document.querySelector('.sa-out');
+    return { ok: t.clientHeight >= t.scrollHeight && r.height >= 17 && r.bottom <= p.bottom && o.scrollTop + o.clientHeight >= o.scrollHeight - 1, height: r.height, need: t.scrollHeight };
+  });
+  check(seen.ok, `Eingabezeile im Command Window ganz sichtbar (${seen.height} von ${seen.need} px)`);
+  if (process.env.SHOTS) await z.screenshot({ path: `${process.env.SHOTS}/befehl.png` });
+  // Matrizen ohne String, alle Zeilen auf einmal eingefügt; gerechnet mit Math.NET
+  await z.evaluate(() => window.mp.command(`A=[[-2, 0], [-1, -1]]
+V=[[1, 0], [1, 1]]
+V_inv=inv(V)
+A_snake=(V_inv*A)*V
+w = Abs(Fft([1, 2, 3, 4]))[0] + Eig(A)[0].Real`));
+  await z.waitForFunction(() => /w = |Fehler|error/i.test(document.querySelector('.sa-out').textContent), null, { timeout: 60000 });
+  const calc = (await z.textContent('.sa-out')).replace(/\s+/g, ' ');
+  check(/A_snake = -2 0 0 -1 ?w = 8/.test(calc), 'Matrizen im Command Window: ' + calc.slice(-60));
+  await zoom.close();
+  await page.evaluate(() => window.mp.command('clear'));
+  await page.waitForSelector('.blk.bad', { timeout: 30000 });
+  check(true, 'clear: der Rahmen wird wieder rot');
+  // Ansicht: Tasten, 100 % und Raster
+  const zoomText = async () => (await page.textContent('.shell-status')).match(/(\d+) %/)?.[1];
+  await page.click('#diagram', { position: { x: 5, y: 5 } });
+  await page.keyboard.press('Control+0');
+  const z100 = await zoomText();
+  await page.keyboard.press('Control+Equal');
+  const z125 = await zoomText();
+  await page.keyboard.press('Control+Minus');
+  const gridBefore = await page.evaluate(() => document.querySelector('#diagram').classList.contains('grid'));
+  await cmd('Raster').click();
+  const gridAfter = await page.evaluate(() => [document.querySelector('#diagram').classList.contains('grid'), localStorage.getItem('matperfekt.grid')]);
+  await cmd('Raster').click();
+  check(z100 === '100' && z125 === '125' && (await zoomText()) === '100' && gridBefore && gridAfter[0] === false && gridAfter[1] === '0',
+    `Strg+0/Plus/Minus und Raster (${z100}, ${z125}, ${gridBefore}, ${gridAfter})`);
+  // Grafik: Rechteck, Linie und Text aus der Bibliothek, Eigenschaften im Panel
+  const shapes = () => page.evaluate(() => JSON.stringify(window.mp.model.shapes ?? []));
+  await page.dblclick('.ma-item[data-shape=rect]');
+  await page.locator('.ma-props label', { hasText: 'Konturstrichart' }).locator('select').selectOption('dotted');
+  await page.locator('.ma-props label', { hasText: 'Konturdicke' }).locator('input').fill('3');
+  await page.locator('.ma-props label', { hasText: 'Konturdicke' }).locator('input').press('Enter');
+  await page.dblclick('.ma-item[data-shape=line]');
+  await page.locator('.ma-props label', { hasText: 'Pfeil' }).locator('input').check();
+  await page.dblclick('.ma-item[data-shape=text]');
+  await page.locator('.ma-props textarea').fill('Regelstrecke');
+  await page.locator('.ma-props textarea').blur();
+  await page.locator('.ma-props label', { hasText: 'Fett' }).locator('input').check();
+  const drawn = JSON.parse(await shapes());
+  check(drawn.length === 3 && drawn[0].dash === 'dotted' && drawn[0].width === 3 && drawn[1].arrow && drawn[2].text === 'Regelstrecke' && drawn[2].bold
+    && await page.$$eval('#diagram .shape', g => g.length) === 3, 'Grafik: Rechteck, Linie und Text mit ihren Eigenschaften');
+  const tb = await page.locator('#diagram .shape[data-shape="2"] .grab').boundingBox();
+  await page.mouse.move(tb.x + 5, tb.y + 5); await page.mouse.down(); await page.mouse.move(tb.x + 65, tb.y + 45, { steps: 4 }); await page.mouse.up();
+  const moved = JSON.parse(await shapes())[2];
+  check(moved.x !== drawn[2].x && moved.y !== drawn[2].y, 'Text lässt sich verschieben');
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/grafik.png` });
+  await page.keyboard.press('Delete');
+  await page.evaluate(() => window.mp.undo());
+  check(JSON.parse(await shapes()).length === 3 && await page.evaluate(() => { window.mp.undo(); window.mp.undo(); return true; }), 'Entf löscht, Rückgängig holt die Grafik zurück');
+  // Eigenschaften: Breite ziehen, Tune-Markierung ausblenden
+  await page.evaluate(() => window.mp.editor.select({ kind: 'block', id: 'Verstärkung' }));
+  const sp = await page.locator('.ma-split').boundingBox(), w0 = (await page.locator('.ma-props').boundingBox()).width;
+  await page.mouse.move(sp.x + 2, sp.y + 100); await page.mouse.down(); await page.mouse.move(sp.x - 98, sp.y + 100, { steps: 5 }); await page.mouse.up();
+  const w1 = (await page.locator('.ma-props').boundingBox()).width, tunes = await page.$$eval('.ma-tune', t => t.length);
+  await page.click('.ma-tune-toggle');
+  const hidden = await page.$$eval('.ma-tune', t => t.length);
+  await page.click('.ma-tune-toggle');
+  check(Math.abs(w1 - w0 - 100) <= 2 && await page.evaluate(() => localStorage.getItem('matperfekt.propsWidth')) === String(Math.round(w1)) && tunes > 0 && hidden === 0
+    && await page.$eval('.ma-row', r => getComputedStyle(r).display === 'grid'), `Eigenschaften: Breite ${w0} → ${w1}, Tune-Markierung ausblendbar, einzeilig`);
+  await page.dblclick('.ma-split');
+
+  // PTn: berechnete Ordnung, Zeitkonstante und Totzeit, übernehmen als n und T
+  const pt = await page.evaluate(() => { const e = window.mp.editor; e.addBlock('PTn', 700, 640); const id = e.selected.id; e.select({ kind: 'block', id }); return id; });
+  await page.waitForSelector('.ma-ptn');
+  const shown = await page.$$eval('.ma-ptn output', o => o.map(x => x.textContent).join('|'));
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/ptn.png` });
+  await page.click('.ma-ptn button');
+  const taken = await page.evaluate(id => window.mp.model.blocks.find(b => b.id === id).params, pt);
+  check(shown === '2|1.839 s|0.4818 s' && taken.Eingabe === 1 && taken.n === 2 && taken.T === 1.839 && await page.isVisible('.ma-props input[value="2"], .ma-props .ma-row:has-text("n")'),
+    `PTn: Strejc aus T_E = 1 s und T_B = 5 s ergibt ${shown}, als n und T übernommen`);
+  await page.evaluate(id => { window.mp.editor.select({ kind: 'block', id }); window.mp.editor.deleteSelected(); }, pt);
+
+  // Kennlinie: Tabelle aus der Zwischenablage, Zelle ändern, nicht steigende x rot
+  const kl = await page.evaluate(() => { const e = window.mp.editor; e.addBlock('Lookup', 700, 560); const id = e.selected.id; e.select({ kind: 'block', id }); return id; });
+  await page.waitForSelector('.ma-table');
+  await page.$eval('.ma-table', (t, text) => { const d = new DataTransfer(); d.setData('text/plain', text); t.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); },
+    ['Spannung;Durchfluss', '0;0', '1,5;3', '3;4,5'].join(String.fromCharCode(10)));
+  await page.waitForFunction(() => document.querySelectorAll('.ma-table tbody tr').length === 3);
+  const pasted = await page.evaluate(id => JSON.stringify(window.mp.model.blocks.find(b => b.id === id).params), kl);
+  await page.fill('.ma-table tbody tr:nth-child(3) td:first-child input', '1');
+  await page.press('.ma-table tbody tr:nth-child(3) td:first-child input', 'Enter');
+  const red = await page.$$eval('.ma-table input.bad', l => l.length), err = await page.textContent('.ma-curve .ma-error').catch(() => '');
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/kennlinie.png` });
+  await page.click('.ma-curve button[title="Stützpunkt hinten anfügen"]');
+  const rows = await page.$$eval('.ma-table tbody tr', l => l.length), sym = await page.$eval(`[data-block="${kl}"] path`, p => !!p.getAttribute('d'));
+  check(pasted.startsWith('{"X":[0,1.5,3],"Y":[0,3,4.5]') && red === 1 && /steigen/.test(err) && rows === 4 && sym, `Kennlinie: Einfügen mit Dezimalkomma ${pasted}, rote Zelle, Zeile anfügen`);
+  await page.evaluate(id => { window.mp.editor.select({ kind: 'block', id }); window.mp.editor.deleteSelected(); }, kl);
+
+  // Submodell: anlegen, öffnen, innen ändern, außen verbinden und rechnen
+  const sm = await page.evaluate(() => {
+    window.mp.model.shapes = [];
+    const e = window.mp.editor, add = (type, x, y) => { e.addBlock(type, x, y); return e.selected.id; };
+    const r = { sub: add('Submodel', 300, 560), c: add('Constant', 120, 560), s: add('Scope', 520, 560) };
+    e.fit();
+    return r;
+  });
+  await page.dblclick(`[data-block="${sm.sub}"]`, { position: { x: 10, y: 10 } });
+  await page.waitForSelector('.ma-path');
+  const inside = await page.evaluate(() => window.mp.editor.model.blocks.map(b => b.type).join());
+  const palette = await page.$$eval('.ma-item', l => l.map(x => x.dataset.type));
+  await page.evaluate(() => {
+    const e = window.mp.editor; e.addBlock('Gain', 140, 60); const k = e.selected.id;
+    e.addBlock('SubOut', 240, 160);
+    e.model.lines = [{ from: { block: 'Eingang', port: 0 }, to: { block: k, port: 0 } }, { from: { block: k, port: 0 }, to: { block: 'Ausgang', port: 0 } }];
+    e.onChange(); e.render();
+  });
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/submodell-innen.png` });
+  await page.click('.ma-path button');
+  await page.waitForSelector('.ma-path', { state: 'detached' });
+  const ports = await page.$$eval(`[data-block="${sm.sub}"] .port`, p => p.length);
+  await page.evaluate(({ sub, c, s }) => {
+    const m = window.mp.model;
+    m.blocks.find(b => b.id === c).params.Wert = 3;
+    m.blocks.find(b => b.id === 'Verstärkung').params.K = 1; // c1 ist seit clear weg
+    m.lines.push({ from: { block: c, port: 0 }, to: { block: sub, port: 0 } }, { from: { block: sub, port: 0 }, to: { block: s, port: 0 } });
+    window.mp.editor.onChange(); window.mp.editor.select({ kind: 'block', id: s }); window.mp.run();
+  }, sm);
+  await page.waitForFunction(() => window.mp.scope().s[0]?.at(-1) === 6, null, { timeout: 10000 }).catch(() => {});
+  const sy = await page.evaluate(() => window.mp.scope().s[0]?.at(-1));
+  check(inside === 'SubIn,SubOut' && palette.includes('SubIn') && palette.includes('SubOut') && ports === 3 && sy === 6,
+    `Submodell: Doppelklick öffnet, innen Eingang/Ausgang, außen 1 Ein- und 2 Ausgänge, rechnet 3·2 = ${sy} (${inside}, ${ports} Ports)`);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/submodell.png` });
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/modell.png` });
+} catch (e) {
+  check(false, 'Ausnahme: ' + e.message);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/fehler.png` });
+} finally {
+  await browser.close();
+  server.httpServer.close();
+}
+process.exit(failed ? 1 : 0);

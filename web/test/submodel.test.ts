@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest';
+import type { BlockInstance, Diagram, Line, Model } from '../src/engine/model';
+import { Simulator } from '../src/engine/simulator';
+import { allBlocks, flatten, portsOf, reconnect } from '../src/engine/submodel';
+
+const blk = (id: string, type: string, params: BlockInstance['params'] = {}, sub?: Diagram): BlockInstance => ({ id, type, x: 0, y: 0, params, ...(sub ? { sub } : {}) });
+const ln = (a: string, b: string, from = 0, to = 0): Line => ({ from: { block: a, port: from }, to: { block: b, port: to } });
+
+/** Strecke als Submodell: zwei Eingänge (Stellgröße, Störung), zwei Ausgänge (y, 2·y) */
+const plant = (inner: Diagram['blocks'] = [blk('PT1', 'PT1', { K: 1, T: 0.5 })]): Diagram => ({
+  blocks: [blk('u', 'SubIn', { Nummer: 1 }), blk('z', 'SubIn', { Nummer: 2 }), blk('Summe', 'Sum', { Vorzeichen2: 1 }), ...inner,
+    blk('Doppelt', 'Gain', { K: 2 }), blk('y', 'SubOut', { Nummer: 1 }), blk('y2', 'SubOut', { Nummer: 2 })],
+  lines: [ln('u', 'Summe'), ln('z', 'Summe', 0, 1), ln('Summe', inner[0].id), ln(inner[0].id, 'y'), ln(inner[0].id, 'Doppelt'), ln('Doppelt', 'y2')],
+});
+
+describe('Submodelle', () => {
+  it('rechnet wie dasselbe Modell ohne Submodell', () => {
+    const outer = (p: Diagram): Model => ({ stopTime: 3, step: 0.01, blocks: [blk('Soll', 'Step', { Zeit: 0.5 }), blk('Stoer', 'Constant', { Wert: 0.2 }), blk('Strecke', 'Submodel', {}, p), blk('Scope', 'Scope', { Eingaenge: 2 })],
+      lines: [ln('Soll', 'Strecke'), ln('Stoer', 'Strecke', 0, 1), ln('Strecke', 'Scope'), ln('Strecke', 'Scope', 1, 1)] });
+    const m = outer(plant()), f = flatten(m);
+    expect(f.blocks.map(b => b.id)).toEqual(['Soll', 'Stoer', 'Strecke/u', 'Strecke/z', 'Strecke/Summe', 'Strecke/PT1', 'Strecke/Doppelt', 'Strecke/y', 'Strecke/y2', 'Scope']);
+    expect(f.lines.some(l => l.from.block === 'Strecke/y2' && l.to.block === 'Scope' && l.to.port === 1)).toBe(true);
+    const [y, y2] = new Simulator(f).run().scopes.get('Scope')!;
+    const flat: Model = { stopTime: 3, step: 0.01, blocks: [blk('Soll', 'Step', { Zeit: 0.5 }), blk('Stoer', 'Constant', { Wert: 0.2 }), blk('S', 'Sum', { Vorzeichen2: 1 }), blk('P', 'PT1', { K: 1, T: 0.5 }), blk('G', 'Gain', { K: 2 }), blk('Scope', 'Scope', { Eingaenge: 2 })],
+      lines: [ln('Soll', 'S'), ln('Stoer', 'S', 0, 1), ln('S', 'P'), ln('P', 'Scope'), ln('P', 'G'), ln('G', 'Scope', 0, 1)] };
+    const [ry, ry2] = new Simulator(flat).run().scopes.get('Scope')!;
+    expect(y).toEqual(ry);
+    expect(y2).toEqual(ry2);
+    expect(y.at(-1)).toBeCloseTo(1.2 * (1 - Math.exp(-5)), 2);
+  });
+
+  it('löst verschachtelte Submodelle auf und nummeriert Ports nach "Nummer"', () => {
+    const inner: Diagram = { blocks: [blk('b', 'SubIn', { Nummer: 2 }), blk('a', 'SubIn', { Nummer: 1 }), blk('Diff', 'Sum', { Vorzeichen2: -1 }), blk('o', 'SubOut', { Nummer: 1 })],
+      lines: [ln('a', 'Diff'), ln('b', 'Diff', 0, 1), ln('Diff', 'o')] };
+    const middle: Diagram = { blocks: [blk('e1', 'SubIn', { Nummer: 1 }), blk('e2', 'SubIn', { Nummer: 2 }), blk('Innen', 'Submodel', {}, inner), blk('r', 'SubOut', { Nummer: 1 })],
+      lines: [ln('e1', 'Innen'), ln('e2', 'Innen', 0, 1), ln('Innen', 'r')] };
+    expect(portsOf(inner).in.map(b => b.id)).toEqual(['a', 'b']);
+    const m: Model = { stopTime: 0.1, step: 0.1, blocks: [blk('A', 'Constant', { Wert: 5 }), blk('B', 'Constant', { Wert: 2 }), blk('Mitte', 'Submodel', {}, middle), blk('Out', 'ToWorkspace', { Variable: 'x' })],
+      lines: [ln('A', 'Mitte'), ln('B', 'Mitte', 0, 1), ln('Mitte', 'Out')] };
+    expect(allBlocks(m).map(p => p.key)).toContain('Mitte/Innen/Diff');
+    expect(new Simulator(flatten(m)).run().recorded.get('Out')![0]).toBe(3);
+  });
+
+  it('erkennt eine algebraische Schleife durch das Submodell hindurch', () => {
+    const pass: Diagram = { blocks: [blk('i', 'SubIn', { Nummer: 1 }), blk('K', 'Gain', { K: 0.5 }), blk('o', 'SubOut', { Nummer: 1 })], lines: [ln('i', 'K'), ln('K', 'o')] };
+    const m: Model = { stopTime: 1, step: 0.1, blocks: [blk('U', 'Constant'), blk('S', 'Sum', { Vorzeichen2: -1 }), blk('Sub', 'Submodel', {}, pass)], lines: [ln('U', 'S'), ln('S', 'Sub'), ln('Sub', 'S', 0, 1)] };
+    expect(() => new Simulator(flatten(m)).run()).toThrow(/Algebraische Schleife/);
+  });
+
+  it('nicht verbundene Ports und leere Submodelle stören nicht', () => {
+    const m: Model = { stopTime: 0.2, step: 0.1, blocks: [blk('Leer', 'Submodel', {}, { blocks: [], lines: [] }), blk('Halb', 'Submodel', {}, plant()), blk('W', 'ToWorkspace')], lines: [ln('Halb', 'W', 1)] };
+    expect(new Simulator(flatten(m)).run().recorded.get('W')).toEqual([0, 0, 0]);
+  });
+
+  it('passt die Leitungen außen an, wenn sich die Ports ändern', () => {
+    const p = plant(), parent: Diagram = { blocks: [blk('Sub', 'Submodel', {}, p), blk('A', 'Constant'), blk('B', 'Constant'), blk('W', 'ToWorkspace'), blk('V', 'ToWorkspace')],
+      lines: [ln('A', 'Sub'), ln('B', 'Sub', 0, 1), ln('Sub', 'W'), ln('Sub', 'V', 1)] };
+    const old = portsOf(p);
+    p.blocks = p.blocks.filter(b => b.id !== 'u');          // erster Eingang gelöscht
+    p.blocks.find(b => b.id === 'y')!.params.Nummer = 3;     // Ausgänge getauscht
+    reconnect(parent, 'Sub', old, portsOf(p));
+    expect(parent.lines.map(l => `${l.from.block}:${l.from.port}>${l.to.block}:${l.to.port}`)).toEqual(['B:0>Sub:0', 'Sub:1>W:0', 'Sub:0>V:0']);
+  });
+
+  it('meldet doppelte Namen nach dem Auflösen', () => {
+    const m: Model = { stopTime: 1, step: 0.1, blocks: [blk('Sub', 'Submodel', {}, { blocks: [blk('K', 'Gain')], lines: [] }), blk('Sub/K', 'Gain')], lines: [] };
+    expect(() => flatten(m)).toThrow(/Sub\/K/);
+  });
+});

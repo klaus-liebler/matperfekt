@@ -1,32 +1,38 @@
-// Verbindet Projektdateien mit den Arbeitsbereichen: öffnen, speichern, umbenennen, löschen.
+// Dokumente und Projektdateien: öffnen, speichern, schließen, umbenennen, löschen.
 import { choiceDialog, confirmDialog, messageDialog, promptDialog } from '@klaus-liebler/ui-shell/shell/dialogs.ts';
-import { openWorkspace } from '@klaus-liebler/ui-shell/shell/ribbon.ts';
 import { log } from '../log';
+import { parse, serialize } from '../model-io';
+import { csharp, exampleModel } from '../model-store';
+import { sampleCs } from '../sample.cs';
+import { sampleControl } from '../script/sample-control';
+import { sampleScript } from '../script/sample-script';
+import { DeviceDoc, ModelDoc, TextDoc, documents, type Doc, type FileDoc } from './documents';
 import { EXT, kindOf, nameProblem, stem, withExt, type FileKind } from './files';
 import { project } from './project';
-
-/** Ein Arbeitsbereich, der eine Projektdatei bearbeitet. */
-export interface FileEditor {
-  /** Pfad der geöffneten Datei im Projekt */
-  file?: string;
-  /** Dateiinhalt beim letzten Lesen oder Schreiben: erkennt Änderungen durch andere Programme */
-  synced?: string;
-  readonly dirty: boolean;
-  readonly suggestedName: string;
-  /** Inhalt für die Datei; name ist der Dateiname ohne Endung. */
-  fileText(name: string): string;
-  /** Zeigt den Dateiinhalt an. Wirft, wenn er nicht lesbar ist, und lässt den bisherigen dann stehen. */
-  loadText(text: string, name: string): void | Promise<void>;
-  /** Der Inhalt text ist jetzt gespeichert; undefined: er gehört zu keiner Datei mehr. */
-  markSaved(text: string | undefined, name?: string): void;
-}
+import { dropSession } from './session';
 
 export const KIND_LABEL: Record<FileKind, string> = { model: 'Modell', script: 'Skript', blocks: 'C#-Blöcke' };
-const WORKSPACE: Record<FileKind, string> = { model: '/', script: '/script', blocks: '/csharp' };
-const editors = new Map<FileKind, FileEditor>();
 
-export const registerEditor = (kind: FileKind, e: FileEditor) => void editors.set(kind, e);
-export const openFiles = () => [...editors.values()].flatMap(e => (e.file ? [{ file: e.file, dirty: e.dirty }] : []));
+const modelText = (name: string, empty = false) => serialize({ name, model: { ...exampleModel(), ...(empty ? { blocks: [], lines: [] } : {}) }, csharp: '' });
+const EMPTY: Record<FileKind, () => string> = {
+  model: () => modelText('Neu', true),
+  script: () => '',
+  blocks: () => `[Block("Mein Block")]
+public sealed class MeinBlock : Block
+{
+    [Input]  public double U;
+    [Output] public double Y;
+
+    public override void Output(double t) => Y = U;
+}
+`,
+};
+/** Beispiele: werden als neue Datei im Projekt angelegt. */
+export const EXAMPLES: Record<FileKind, { name: string; text: () => string }[]> = {
+  model: [{ name: 'Regelkreis', text: () => modelText('Regelkreis') }],
+  script: [{ name: 'Simulation', text: () => sampleScript }, { name: 'Regelung', text: () => sampleControl }],
+  blocks: [{ name: 'Beispielblöcke', text: () => sampleCs }],
+};
 
 /** Zeigt Fehler als Dialog und in den Meldungen. */
 export async function guarded(what: string, action: () => Promise<unknown>): Promise<void> {
@@ -36,66 +42,88 @@ export async function guarded(what: string, action: () => Promise<unknown>): Pro
   }
 }
 
-/** Löst den Inhalt von seiner Datei (neues Dokument, anderes Projekt). */
-export function detach(e: FileEditor, dirty: boolean) {
-  e.file = e.synced = undefined;
-  if (dirty) e.markSaved(undefined);
-  project.changed();
+/** Dokument aus einem Dateiinhalt. Wirft bei kaputten Dateien. */
+export function docFromText(kind: FileKind, name: string, text: string): FileDoc {
+  if (kind !== 'model') return new TextDoc(kind, name, text);
+  const file = parse(text);
+  // Der C#-Code im Modell bekommt erst einen Tab, wenn man ihn öffnet
+  const code = !file.csharp ? undefined : documents.list.find((d): d is TextDoc => d.kind === 'blocks' && (d as TextDoc).text === file.csharp) ?? new TextDoc('blocks', `C#-Code von ${name}`, file.csharp);
+  return new ModelDoc(name, file.model, code);
 }
 
-export async function save(kind: FileKind): Promise<boolean> {
-  const e = editors.get(kind)!;
-  let file = e.file;
+export async function save(d: FileDoc): Promise<boolean> {
+  let file = d.file;
   if (file) {
     const disk = (await project.exists(file)) ? await project.read(file) : undefined;
-    if (disk !== undefined && disk !== e.synced && !(await confirmDialog({
+    if (disk !== undefined && disk !== d.synced && !(await confirmDialog({
       title: 'Datei überschreiben?', message: `„${file}“ wurde außerhalb von MatPerfekt geändert.`, confirm: 'Überschreiben', danger: true }))) return false;
   } else {
-    const name = await promptDialog({ title: `${KIND_LABEL[kind]} speichern`, message: `Im Projekt „${project.name}“`, label: 'Dateiname',
-      value: e.suggestedName + EXT[kind], confirm: 'Speichern', validate: v => problem(v, kind) });
+    const name = await promptDialog({ title: `${KIND_LABEL[d.kind]} speichern`, message: `Im Projekt „${project.name}“`, label: 'Dateiname',
+      value: project.folder + d.name + EXT[d.kind], confirm: 'Speichern', validate: v => problem(v, d.kind) });
     if (!name) return false;
-    file = withExt(name, kind);
+    file = withExt(name, d.kind);
+    if (documents.list.some(o => o !== d && o.file === file)) throw new Error(`„${file}“ ist in einem anderen Tab geöffnet`);
     if ((await project.exists(file)) && !(await confirmDialog({ title: 'Datei überschreiben?', message: `„${file}“ gibt es schon.`, confirm: 'Überschreiben', danger: true }))) return false;
   }
-  const text = e.fileText(stem(file));
+  const text = d.fileText(stem(file));
   await project.write(file, text);
-  e.file = file; e.synced = text;
-  e.markSaved(text, stem(file));
+  d.name = stem(file);
+  d.attach(file, text);
+  d.mark(d.fileText(d.name) === text); // während des Schreibens weitergetippt: bleibt ungespeichert
   log('Projekt', `${file} gespeichert`);
   project.changed();
   return true;
 }
 
-/** Vor dem Ersetzen des Inhalts: ungespeicherte Änderungen sichern? false: abbrechen. */
-export async function mayReplace(kind: FileKind): Promise<boolean> {
-  const e = editors.get(kind)!;
-  if (!e.dirty) return true;
-  const a = await choiceDialog({ title: 'Ungespeicherte Änderungen', message: `${KIND_LABEL[kind]} „${e.file ?? e.suggestedName}“ speichern?`,
-    choices: [{ id: 'drop', label: 'Verwerfen', danger: true }, { id: 'save', label: 'Speichern', primary: true }] });
-  return a === 'drop' || (a === 'save' && (await save(kind)));
+/** Der C#-Code steckt in einem offenen Modell und wird mit ihm gespeichert. */
+const inModel = (d: FileDoc) => !d.file && documents.list.some(m => m instanceof ModelDoc && m.code === d && m.codeText !== '');
+
+export async function close(d: Doc): Promise<void> {
+  if (!(d instanceof DeviceDoc) && d.dirty && !inModel(d)) {
+    const a = await choiceDialog({ title: 'Ungespeicherte Änderungen', message: `${KIND_LABEL[d.kind]} „${d.title}“ speichern?`,
+      choices: [{ id: 'drop', label: 'Verwerfen', danger: true }, { id: 'save', label: 'Speichern', primary: true }] });
+    if (a !== 'drop' && !(a === 'save' && (await save(d)))) return;
+  }
+  documents.remove(d);
+}
+
+/** Ordner schließen; fragt bei ungespeicherten Tabs. */
+export async function closeProject(): Promise<void> {
+  const dirty = documents.files.filter(d => d.dirty && !inModel(d));
+  if (dirty.length) {
+    const a = await choiceDialog({ title: 'Ungespeicherte Änderungen', message: `Vor dem Schließen speichern? ${dirty.map(d => d.title).join(', ')}`,
+      choices: [{ id: 'drop', label: 'Verwerfen', danger: true }, { id: 'save', label: 'Alle speichern', primary: true }] });
+    if (!a) return;
+    if (a === 'save') for (const d of dirty) if (!(await save(d))) return;
+  }
+  dropSession();
+  documents.clear();
+  csharp.reset();
+  project.close();
 }
 
 export async function openProjectFile(path: string): Promise<void> {
   const kind = kindOf(path);
   if (!kind) return;
-  const e = editors.get(kind)!;
-  if (e.file !== path) {
+  let d = documents.files.find(o => o.file === path);
+  if (!d) {
     const text = await project.read(path);
-    // Ein Modell bringt seinen C#-Code mit und ersetzt den im Arbeitsbereich "C#-Blöcke"
-    if (!(await mayReplace(kind)) || (kind === 'model' && !(await mayReplace('blocks')))) return;
-    await e.loadText(text, stem(path));
-    e.file = path; e.synced = text;
-    e.markSaved(e.fileText(stem(path)), stem(path));
-    project.changed();
+    d = documents.files.find(o => o.file === path); // Doppelklick: inzwischen schon geöffnet
+    if (!d) { d = docFromText(kind, stem(path), text); d.attach(path, text); }
   }
-  openWorkspace(WORKSPACE[kind]);
+  documents.activate(d);
 }
 
 const problem = (v: string, kind: FileKind) => nameProblem(v) ??
   (kindOf(withExt(v, kind)) !== kind ? `Die Endung gehört zu einer anderen Dateiart (${KIND_LABEL[kind]}: ${EXT[kind]})` : null);
 
-export async function createFile(kind: FileKind, text: string): Promise<void> {
-  const name = await promptDialog({ title: `Neu: ${KIND_LABEL[kind]}`, label: 'Dateiname (Unterordner mit /)', value: `Neu${EXT[kind]}`, confirm: 'Anlegen', validate: v => problem(v, kind) });
+/** Legt eine Datei im Projekt an (fragt nach dem Namen) und öffnet sie. */
+export async function createFile(kind: FileKind, text = EMPTY[kind](), suggested = 'Neu'): Promise<void> {
+  const taken = (v: string) => project.files.some(f => f.toLowerCase() === withExt(v, kind).toLowerCase());
+  let free = project.folder + suggested;
+  for (let n = 2; taken(free); n++) free = `${project.folder}${suggested} ${n}`;
+  const name = await promptDialog({ title: `Neu: ${KIND_LABEL[kind]}`, label: 'Dateiname (Unterordner mit /)', value: free + EXT[kind], confirm: 'Anlegen',
+    validate: v => problem(v, kind) ?? (taken(v) ? 'Diese Datei gibt es schon' : null) });
   if (!name) return;
   const file = withExt(name, kind);
   if (await project.exists(file)) throw new Error(`„${file}“ gibt es schon`);
@@ -103,20 +131,29 @@ export async function createFile(kind: FileKind, text: string): Promise<void> {
   await openProjectFile(file);
 }
 
+/** Fragt nach der Dateiart und legt eine Datei an. */
+export async function newFile(): Promise<void> {
+  const kind = await choiceDialog({ title: 'Neue Datei', choices: (Object.keys(KIND_LABEL) as FileKind[]).map(k => ({ id: k, label: KIND_LABEL[k] })) }) as FileKind | null;
+  if (kind) await createFile(kind);
+}
+
 export async function renameFile(path: string): Promise<void> {
   const kind = kindOf(path)!;
   const name = await promptDialog({ title: 'Umbenennen', label: 'Dateiname (Unterordner mit /)', value: path, confirm: 'Umbenennen', validate: v => problem(v, kind) });
   if (!name || withExt(name, kind) === path) return;
-  await project.rename(path, withExt(name, kind));
-  for (const e of editors.values()) if (e.file === path) e.file = withExt(name, kind);
+  const to = withExt(name, kind), open = documents.list.filter(d => d.file === path);
+  await project.rename(path, to);
+  for (const d of open) { d.file = to; d.name = stem(to); }
   project.changed();
 }
 
 export async function deleteFile(path: string): Promise<void> {
   if (!(await confirmDialog({ title: 'Datei löschen?', message: `„${path}“ wird endgültig gelöscht (${project.name}).`, confirm: 'Löschen', danger: true }))) return;
+  const open = documents.list.filter(d => d.file === path);
   await project.remove(path);
-  for (const e of editors.values()) if (e.file === path) detach(e, true);
+  for (const d of open) {
+    if (!d.dirty) documents.remove(d);
+    else d.file = d.synced = undefined; // ungespeicherte Änderungen bleiben im Tab
+  }
+  project.changed();
 }
-
-/** Anderes Projekt: die Inhalte bleiben offen, gehören aber zu keiner Datei mehr. */
-project.onSwitch = () => { for (const e of editors.values()) if (e.file) detach(e, true); };

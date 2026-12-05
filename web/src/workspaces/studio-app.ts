@@ -1,0 +1,136 @@
+// Die eine Oberfläche: Projekt-Explorer, Tabs, sichtbares Dokument, Ausgabe.
+// Das Ribbon hat immer "Start"; dazu kommt der Reiter der Ansicht, die das sichtbare Dokument zeigt.
+import { LitElement, html } from 'lit';
+import { customElement, query, state } from 'lit/decorators.js';
+import type { WorkspaceApp } from '@klaus-liebler/ui-shell/shell/workspace-app.ts';
+import { appStatusOf, onAppStatusChange, setAppStatus, type AppStatus } from '@klaus-liebler/ui-shell/shell/status-bar.ts';
+import { appRibbonOf, onAppRibbonChange, setAppRibbon, type RibbonCommand, type RibbonTab } from '@klaus-liebler/ui-shell/shell/ribbon.ts';
+import { DeviceDoc, documents, type Doc, type DocKind } from '../project/documents';
+import { EXAMPLES, KIND_LABEL, closeProject, createFile, guarded, save } from '../project/editors';
+import type { FileKind } from '../project/files';
+import { project } from '../project/project';
+import { favorites } from '../script/favorites';
+import { KIND_ICON } from '../project/project-explorer';
+import '../project/doc-tabs';
+import '../project/start-page';
+import './output-panel';
+import type { ModelApp } from './model-app';
+import './model-app';
+import type { CodeApp } from './code-app';
+import './code-app';
+import type { ScriptApp } from './script-app';
+import './script-app';
+import type { MonitorApp } from './monitor-app';
+import './monitor-app';
+
+const KINDS = Object.keys(KIND_LABEL) as FileKind[];
+
+@customElement('studio-app')
+export class StudioApp extends LitElement implements WorkspaceApp {
+  @query('model-app') model!: ModelApp;
+  @query('script-app') script!: ScriptApp;
+  @query('code-app') code!: CodeApp;
+  @query('monitor-app') monitor!: MonitorApp;
+  @state() private kind?: DocKind;
+  private view?: HTMLElement & WorkspaceApp;
+  private front?: Doc;
+  /** Zuletzt veröffentlichter Stand: ohne Änderung wird nichts neu gezeichnet. */
+  private ribbon?: RibbonTab[];
+  private startState = '';
+  private status?: AppStatus | null;
+
+  protected createRenderRoot() { return this; }
+
+  protected firstUpdated() {
+    project.subscribe(() => this.sync());
+    onAppRibbonChange(() => this.publish());
+    onAppStatusChange(() => this.publish());
+    this.sync();
+  }
+  onShow() {}
+  onHide() {}
+
+  private sync() {
+    const d = documents.front;
+    this.kind = d?.kind;
+    if (d !== this.front) {
+      this.front = d;
+      // Zum Dokument gehört sein Reiter. Eingeklappt bleibt das Ribbon zu.
+      if (d) void this.updateComplete.then(() => setTimeout(() => {
+        if (documents.front === d && !document.querySelector('.shell-ribbon-collapsed')) document.querySelectorAll<HTMLElement>('.rb-tab')[1]?.click();
+      }));
+    }
+    this.publish();
+  }
+
+  protected updated() {
+    const next = this.kind && { model: this.model, script: this.script, blocks: this.code, device: this.monitor }[this.kind];
+    if (next === this.view) return;
+    this.view?.onHide();
+    this.view = next;
+    next?.onShow();
+    this.publish();
+  }
+
+  private publish() {
+    const tabs = this.view && appRibbonOf(this.view), d = documents.front;
+    const state = [project.ready, project.kind, project.canOpenFolder, !!d && !(d instanceof DeviceDoc), JSON.stringify(favorites.list)].join();
+    if (tabs !== this.ribbon || state !== this.startState) {
+      this.ribbon = tabs;
+      this.startState = state;
+      setAppRibbon(this, [this.start(), ...(tabs ?? [])]);
+    }
+    const status = this.view ? appStatusOf(this.view) : { text: project.ready ? 'Keine Datei geöffnet' : 'Kein Ordner geöffnet', kind: 'idle' as const };
+    if (status && (status !== this.status) && !(status.text === this.status?.text && status.kind === this.status.kind && !status.extra && !this.status.extra)) {
+      this.status = status;
+      setAppStatus(this, status);
+    }
+  }
+
+  private start(): RibbonTab {
+    const closed = !project.ready, d = documents.front, file = d && !(d instanceof DeviceDoc) ? d : undefined;
+    return { id: 'start', label: 'Start', groups: [
+      { label: 'Ordner', commands: [
+        { id: 'open', label: 'Ordner öffnen', icon: 'open', disabled: !closed || !project.canOpenFolder, title: closed ? 'Ordner auf diesem Rechner öffnen' : 'Erst den offenen Ordner schließen', run: () => void guarded('Ordner öffnen', () => project.openFolder()) },
+        { id: 'close', label: 'Ordner schließen', icon: 'clear', disabled: closed || project.kind !== 'folder', run: () => void guarded('Ordner schließen', closeProject) },
+      ] },
+      { label: 'Neu', commands: KINDS.map((k): RibbonCommand => ({ id: `new-${k}`, label: KIND_LABEL[k], icon: KIND_ICON[k], disabled: closed, title: `${KIND_LABEL[k]} als neue Datei im Projekt`,
+        run: () => void guarded('Datei anlegen', () => createFile(k)) })) },
+      { label: 'Datei', commands: [
+        { id: 'save', label: 'Speichern', icon: 'save', disabled: !file, title: 'Im Projekt speichern (Strg+S)', run: () => this.save() },
+        { id: 'import', label: 'Importieren', icon: 'import', disabled: closed, title: 'Modelldatei von außerhalb ins Projekt übernehmen', run: () => void guarded('Importieren', () => this.model.importFile()) },
+      ] },
+      { label: 'Beispiele', commands: KINDS.flatMap(k => EXAMPLES[k].map((x): RibbonCommand => ({ id: `example-${x.name}`, label: x.name, icon: 'example', size: 'small', disabled: closed,
+        title: `Beispiel als neue Datei anlegen (${KIND_LABEL[k]})`, run: () => void guarded('Beispiel anlegen', () => createFile(k, x.text(), x.name)) }))) },
+      { label: 'Favoriten', commands: [
+        { id: 'fav-add', label: 'Favorit anlegen', icon: 'add', size: 'small', title: 'Befehl als Schaltfläche speichern', run: () => void favorites.add() },
+        { id: 'fav-remove', label: 'Favorit entfernen', icon: 'clear', size: 'small', disabled: !favorites.list.length, run: () => void favorites.remove() },
+        ...favorites.list.map((x): RibbonCommand => ({ id: `fav-${x.name}`, label: x.name, icon: 'run', size: 'small', title: x.command, run: () => favorites.run(x) })),
+      ] },
+      { label: 'Hardware', commands: [
+        { id: 'device', label: 'Gerät verbinden', icon: 'device', title: 'ESP32-S3 über WebUSB: Signale live, Parameter verstellen (Chrome/Edge)', run: () => this.openDevice() },
+      ] },
+    ] };
+  }
+
+  openDevice() {
+    documents.activate(documents.active('device') ?? new DeviceDoc());
+    this.monitor.connect();
+  }
+
+  /** Speichert das sichtbare Dokument. */
+  save() {
+    const d = documents.front;
+    if (!d || d instanceof DeviceDoc) return;
+    if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur(); // Eingabe übernehmen
+    void guarded('Speichern', () => save(d));
+  }
+
+  render() {
+    const k = this.kind;
+    return html`<project-explorer></project-explorer><doc-tabs></doc-tabs><start-page ?hidden=${!!k}></start-page>
+      <model-app ?hidden=${k !== 'model'}></model-app><script-app ?hidden=${k !== 'script'}></script-app>
+      <code-app ?hidden=${k !== 'blocks'}></code-app><monitor-app ?hidden=${k !== 'device'}></monitor-app>
+      <output-panel></output-panel>`;
+  }
+}

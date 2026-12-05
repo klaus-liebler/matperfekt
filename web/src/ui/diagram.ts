@@ -1,9 +1,13 @@
+// Blockdiagramm: Blöcke ziehen und verbinden, Leitungen verlegen (routing.ts), Zoom und Verschieben.
 import { byType } from '../engine/library';
-import type { Model, BlockInstance } from '../engine/model';
-import { inputsOf, outputsOf, resolve, type BlockType, type ParamValue } from '../engine/block';
+import type { BlockInstance, Diagram, Line, Shape, ShapeType } from '../engine/model';
+import type { BlockType, ParamValue } from '../engine/block';
+import { GRID, junctions, manualPath, moveSegment, routeAll, routeOf, type Pt, type Wire } from './routing';
+import { bounds, drawOrder, drawShape, SHAPES } from './shapes';
+import { portsOf } from '../engine/submodel';
+import { look, portY, type Look } from './symbols';
 
 const NS = 'http://www.w3.org/2000/svg';
-const W = 100, H = 50;
 const el = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number>, parent?: Element) => {
   const e = document.createElementNS(NS, tag);
   for (const k in attrs) e.setAttribute(k, String(attrs[k]));
@@ -12,71 +16,215 @@ const el = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, 
 };
 // Fehlt ein Blocktyp (z. B. C#-Block nach Neukompilierung entfernt), wird ein Platzhalter gezeichnet.
 const typeOf = (t: string): BlockType => byType.get(t) ?? { type: t, label: `⚠ ${t}`, category: '', inputs: 0, outputs: 0, directFeedthrough: false, params: [], output() {} };
-/** Größe, Ports und Beschriftung eines Blocks (Ports können von Parametern abhängen, z. B. Scope-Eingänge). */
-function geom(b: BlockInstance) {
-  const bt = typeOf(b.type);
-  let text = bt.label ?? bt.type, ni = 0, no = 0;
-  try {
-    const r = resolve(bt, b.params);
-    ni = inputsOf(bt, r); no = outputsOf(bt, r);
-    text = bt.text?.(r) ?? text;
-  } catch { /* ungültige Parameter: Platzhalter zeichnen */ }
-  const w = Math.max(W, Math.min(320, text.length * 7 + 24));
-  const h = Math.max(H, Math.max(ni, no) * 18 + 8);
-  return { bt, text, ni, no, w, h };
+const snap = (v: number) => Math.round(v / GRID) * GRID;
+const netOf = (l: Line) => `${l.from.block}:${l.from.port}`;
+const sameEnd = (a: Line['to'], b: Line['to']) => a.block === b.block && a.port === b.port;
+/** Längstes waagerechtes Stück */
+const longest = (p: readonly Pt[]) => p.slice(1).map((b, i) => ({ a: p[i], b, length: p[i][1] === b[1] ? Math.abs(b[0] - p[i][0]) : -1 })).sort((s, t) => t.length - s.length)[0];
+const mid = (s: { a: Pt; b: Pt }) => [(s.a[0] + s.b[0]) / 2, s.a[1]];
+
+/** Verfolgt die Maus bis zum Loslassen. */
+function drag(move: (e: MouseEvent) => void, up: (e: MouseEvent) => void) {
+  const end = (e: MouseEvent) => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', end); up(e); };
+  window.addEventListener('mousemove', move);
+  window.addEventListener('mouseup', end);
 }
-const portY = (n: number, i: number, h = H) => (h * (i + 1)) / (n + 1);
 
 export class DiagramEditor {
-  selected: { kind: 'block' | 'line'; id: string | number } | null = null;
+  selected: { kind: 'block' | 'line' | 'shape'; id: string | number } | null = null;
+  private lastDown?: { id: string; at: number };
   onSelect: (b: BlockInstance | null) => void = () => {};
   /** Nach jeder Änderung des Modells durch den Benutzer (für Rückgängig und automatisches Speichern). */
   onChange: () => void = () => {};
-  private counter = 1;
+  /** Menü der markierten Leitung (Schaltfläche "…", Rechtsklick) */
+  onLineMenu: (l: Line, x: number, y: number) => void = () => {};
+  /** Doppelklick auf einen Block */
+  onOpen: (b: BlockInstance) => void = () => {};
+  onRename: (l: Line) => void = () => {};
+  /** Block heißt jetzt anders (vor onChange) */
+  onBlockRenamed: (b: BlockInstance, old: string) => void = () => {};
+  onZoom: () => void = () => {};
+  /** Fehler eines Blocks, etwa eine undefinierte Variable */
+  problem: (b: BlockInstance) => string | undefined = () => undefined;
+  /** Parameter mit ausgerechneten Ausdrücken */
+  numeric: (b: BlockInstance) => Record<string, ParamValue> = b => b.params;
+  /** Bedienelemente im Block */
+  widget: (b: BlockInstance, g: Element) => void = () => {};
+  /** Signalwert an einem Ausgang (schrittweise Simulation) */
+  value: (block: string, port: number) => number | undefined = () => undefined;
+  private view = { x: 20, y: 20, k: 1 };
+  private fitting = false;
+  private looks = new Map<string, Look>();
+  private paths: Pt[][] = [];
+  private layout = '';
 
-  constructor(private svg: SVGSVGElement, public model: Model) {
+  constructor(private svg: SVGSVGElement, public model: Diagram) {
     window.addEventListener('keydown', e => {
-      if ((e.key === 'Delete' || e.key === 'Backspace') && this.selected && !this.svg.closest('[hidden]') && !(e.target instanceof HTMLInputElement)
-        && !(e.target as HTMLElement).closest?.('#monaco')) this.deleteSelected();
+      const t = e.target as HTMLElement;
+      if ((e.key === 'Delete' || e.key === 'Backspace') && this.selected && !this.svg.closest('[hidden]') && !t.closest?.('input, textarea, select, dialog, .monaco-editor')) this.deleteSelected();
     });
-    svg.addEventListener('mousedown', e => { if (e.target === svg) { this.select(null); } });
+    svg.addEventListener('mousedown', e => { if (e.target === svg) this.pan(e); });
+    svg.addEventListener('wheel', e => { e.preventDefault(); this.zoom(Math.exp(-e.deltaY / 500), e); }, { passive: false });
     svg.addEventListener('dragover', e => e.preventDefault());
     svg.addEventListener('drop', e => {
       e.preventDefault();
       const type = e.dataTransfer?.getData('text/plain');
-      if (type) { const p = this.pt(e); this.addBlock(type, p.x - W / 2, p.y - H / 2); }
+      if (type?.startsWith('shape:')) { const p = this.pt(e); this.addShape(type.slice(6) as ShapeType, p.x, p.y); }
+      else if (type && byType.has(type)) { const p = this.pt(e), g = look(byType.get(type)!, {}); this.addBlock(type, p.x - g.w / 2, p.y - g.h / 2); }
     });
-    this.syncCounter();
+    new ResizeObserver(() => { if (this.fitting) this.fit(); }).observe(svg);
     this.render();
   }
 
-  /** Nach dem Laden eines Modells: neue Block-IDs nicht doppelt vergeben. */
-  syncCounter() {
-    for (const b of this.model.blocks) { const n = parseInt(b.id.replace(/\D/g, '')) || 0; if (n >= this.counter) this.counter = n + 1; }
+  /** Zeigt ein anderes Diagramm, etwa den Inhalt eines Submodells. */
+  open(d: Diagram) { this.model = d; this.layout = ''; this.select(null); }
+
+  // ---- Ansicht ------------------------------------------------------------------------------------
+  get scale() { return this.view.k; }
+  private pt(e: MouseEvent) { const r = this.svg.getBoundingClientRect(), v = this.view; return { x: (e.clientX - r.left - v.x) / v.k, y: (e.clientY - r.top - v.y) / v.k }; }
+
+  /** Ohne Mausposition um die Mitte. */
+  zoom(factor: number, e?: MouseEvent) {
+    const r = this.svg.getBoundingClientRect(), v = this.view, k = Math.min(4, Math.max(0.2, v.k * factor));
+    const px = e ? e.clientX - r.left : r.width / 2, py = e ? e.clientY - r.top : r.height / 2;
+    this.view = { k, x: px - (px - v.x) * k / v.k, y: py - (py - v.y) * k / v.k };
+    this.render();
+    this.onZoom();
   }
 
-  private pt(e: MouseEvent) { const r = this.svg.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+  /** Originalgröße, um die Mitte */
+  actualSize() { this.zoom(1 / this.view.k); }
 
+  /** Raster zeigen. Eingerastet wird immer. */
+  get grid() { return this.svg.classList.contains('grid'); }
+  set grid(on: boolean) { this.svg.classList.toggle('grid', on); this.place(); }
+
+  /** Das ganze Modell zeigen, höchstens in Originalgröße. */
+  fit() {
+    const { clientWidth: w, clientHeight: h } = this.svg;
+    this.fitting = !w || !h; // noch nicht sichtbar: nachholen
+    if (this.fitting) return;
+    this.render();
+    const pts = [...this.paths.flat(), ...this.model.blocks.flatMap(b => { const g = this.looks.get(b.id)!; return [[snap(b.x), snap(b.y)], [snap(b.x) + g.w, snap(b.y) + g.h + 18]] as Pt[]; }),
+      ...(this.model.shapes ?? []).flatMap(s => { const b = bounds(s); return [[b.x, b.y], [b.x + b.w, b.y + b.h]] as Pt[]; })];
+    if (pts.length) {
+      const [xs, ys] = [pts.map(p => p[0]), pts.map(p => p[1])], x0 = Math.min(...xs), y0 = Math.min(...ys), bw = Math.max(...xs) - x0, bh = Math.max(...ys) - y0;
+      const k = Math.max(0.2, Math.min(1, (w - 60) / bw, (h - 60) / bh));
+      this.view = { k, x: Math.round((w - bw * k) / 2 - x0 * k), y: Math.round((h - bh * k) / 2 - y0 * k) };
+    } else this.view = { x: 20, y: 20, k: 1 };
+    this.render();
+    this.onZoom();
+  }
+
+  private pan(e: MouseEvent) {
+    if (this.selected) this.select(null);
+    const { x, y } = this.view;
+    drag(m => { this.view = { ...this.view, x: x + m.clientX - e.clientX, y: y + m.clientY - e.clientY }; this.place(); }, () => {});
+  }
+  private place() { const { x, y, k } = this.view; this.svg.querySelector(':scope > g')?.setAttribute('transform', `translate(${x},${y}) scale(${k})`);
+    const g = GRID * 2 * k; this.svg.style.backgroundSize = `${g}px ${g}px`; this.svg.style.backgroundPosition = `${x}px ${y}px`; }
+
+  // ---- Modell ändern ------------------------------------------------------------------------------
   addBlock(type: string, x: number, y: number) {
     const bt = byType.get(type)!;
     const params: Record<string, ParamValue> = {};
     bt.params.forEach(p => (params[p.name] = Array.isArray(p.default) ? [...p.default] : p.default));
-    const b = { id: `${(bt.label ?? type).replace(/[^A-Za-z0-9]/g, '')}${this.counter++}`, type, x: Math.round(x / 10) * 10, y: Math.round(y / 10) * 10, params };
+    // Scope, Scope1, Scope2 …
+    const base = type === 'SubIn' ? 'Eingang' : type === 'SubOut' ? 'Ausgang' : (bt.label ?? type).replace(/ \(.*/, '').replace(/[^\p{L}\p{N}]/gu, '');
+    let id = base;
+    for (let n = 1; this.model.blocks.some(b => b.id === id); n++) id = base + n;
+    const b: BlockInstance = { id, type, x: snap(x), y: snap(y), params };
+    if (type === 'SubIn' || type === 'SubOut') params.Nummer = 1 + Math.max(0, ...portsOf(this.model)[type === 'SubIn' ? 'in' : 'out'].map(o => Number(o.params.Nummer) || 0));
+    if (type === 'Submodel') b.sub = {
+      blocks: [{ id: 'Eingang', type: 'SubIn', x: 40, y: 60, params: { Nummer: 1 } }, { id: 'Ausgang', type: 'SubOut', x: 240, y: 60, params: { Nummer: 1 } }],
+      lines: [{ from: { block: 'Eingang', port: 0 }, to: { block: 'Ausgang', port: 0 } }] };
     this.model.blocks.push(b);
     this.select({ kind: 'block', id: b.id });
     this.onChange();
   }
 
+  /** An eine freie Stelle im sichtbaren Bereich (Doppelklick in der Bibliothek). */
+  addBlockInView(type: string) {
+    const v = this.view, x = snap((this.svg.clientWidth / 2 - v.x) / v.k - 30);
+    let y = snap((this.svg.clientHeight / 2 - v.y) / v.k - 20);
+    while (this.model.blocks.some(b => Math.abs(b.x - x) < 80 && Math.abs(b.y - y) < 60)) y += 70;
+    this.addBlock(type, x, y);
+  }
+
+  addShape(type: ShapeType, x?: number, y?: number) {
+    const v = this.view, s: Shape = { ...SHAPES[type].make(), x: 0, y: 0 };
+    s.x = snap(x ?? (this.svg.clientWidth / 2 - v.x) / v.k - s.w / 2);
+    s.y = snap(y ?? (this.svg.clientHeight / 2 - v.y) / v.k - s.h / 2);
+    (this.model.shapes ??= []).push(s);
+    this.select({ kind: 'shape', id: this.model.shapes.length - 1 });
+    this.onChange();
+  }
+
+  /** Markierte Grafik ganz nach vorn oder hinten (Rechtecke bleiben unter Linien, Linien unter Texten) */
+  arrange(front: boolean) {
+    const list = this.model.shapes!, [s] = list.splice(this.selected!.id as number, 1);
+    if (front) list.push(s); else list.unshift(s);
+    this.select({ kind: 'shape', id: list.indexOf(s) });
+    this.onChange();
+  }
+
   deleteSelected() {
-    if (!this.selected) return;
-    const s = this.selected!;
+    const s = this.selected;
+    if (!s) return;
     if (s.kind === 'block') {
       this.model.blocks = this.model.blocks.filter(b => b.id !== s.id);
       this.model.lines = this.model.lines.filter(l => l.from.block !== s.id && l.to.block !== s.id);
-    } else this.model.lines.splice(s.id as number, 1);
+    } else (s.kind === 'shape' ? this.model.shapes! : this.model.lines).splice(s.id as number, 1);
     this.select(null);
     this.onChange();
   }
+
+  /** Der Name gehört zum Signal, also zu allen Leitungen desselben Ausgangs. */
+  rename(l: Line, name: string) {
+    for (const o of this.model.lines) if (netOf(o) === netOf(l)) { if (name) o.name = name; else delete o.name; }
+    this.render();
+    this.onChange();
+  }
+
+  /** Benennt einen Block um. Gibt zurück, was dagegen spricht. */
+  renameBlock(b: BlockInstance, name: string): string | undefined {
+    const old = b.id;
+    if (name === old) return undefined;
+    if (!name) return 'Ein Block braucht einen Namen';
+    if (name.includes('/')) return 'Der Schrägstrich trennt die Namen von Submodell und Block';
+    if (this.model.blocks.some(o => o.id === name)) return `Im Modell gibt es schon einen Block "${name}"`;
+    b.id = name;
+    for (const l of this.model.lines) for (const end of [l.from, l.to]) if (end.block === old) end.block = name;
+    this.onBlockRenamed(b, old);
+    this.select({ kind: 'block', id: name });
+    this.onChange();
+    return undefined;
+  }
+
+  /** Eingabefeld über der Beschriftung. Enter übernimmt, Escape bricht ab. */
+  private editName(b: BlockInstance, label: Element) {
+    const r = label.getBoundingClientRect(), inp = Object.assign(document.createElement('input'), { className: 'ma-rename', value: b.id, spellcheck: false });
+    const w = Math.max(90, r.width + 24);
+    Object.assign(inp.style, { left: `${r.x + r.width / 2 - w / 2}px`, top: `${r.y - 4}px`, width: `${w}px` });
+    let open = true;
+    const close = () => { if (open) { open = false; inp.remove(); } };
+    inp.addEventListener('input', () => inp.setCustomValidity(''));
+    inp.addEventListener('keydown', e => {
+      e.stopPropagation();
+      if (e.key === 'Escape') close();
+      if (e.key !== 'Enter') return;
+      const error = this.renameBlock(b, inp.value.trim());
+      if (!error) { close(); return; }
+      inp.setCustomValidity(error);
+      inp.reportValidity();
+    });
+    inp.addEventListener('blur', () => { if (open) { const name = inp.value.trim(); close(); this.renameBlock(b, name); } });
+    document.body.append(inp);
+    inp.select();
+  }
+
+  /** Von Hand verlegte Leitung wieder selbst den Weg suchen lassen. */
+  autoRoute(l: Line) { delete l.route; this.render(); this.onChange(); }
 
   select(s: DiagramEditor['selected']) {
     this.selected = s;
@@ -84,69 +232,199 @@ export class DiagramEditor {
     this.render();
   }
 
-  render() {
-    this.svg.replaceChildren();
-    const find = (id: string) => this.model.blocks.find(b => b.id === id);
-    this.model.lines.forEach((l, i) => {
-      const a = find(l.from.block), b = find(l.to.block);
-      if (!a || !b) return;
-      const ga = geom(a), gb = geom(b);
-      const x1 = a.x + ga.w, y1 = a.y + portY(ga.no, l.from.port, ga.h);
-      const x2 = b.x, y2 = b.y + portY(gb.ni, l.to.port, gb.h);
-      const dx = Math.max(40, Math.abs(x2 - x1) / 2);
-      const path = el('path', { d: `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}`,
-        class: 'line' + (this.selected?.kind === 'line' && this.selected.id === i ? ' sel' : ''), 'marker-end': 'url(#arr)' }, this.svg);
-      path.addEventListener('mousedown', e => { e.stopPropagation(); this.select({ kind: 'line', id: i }); });
-    });
-    const defs = el('defs', {}, this.svg);
-    const m = el('marker', { id: 'arr', viewBox: '0 0 10 10', refX: 10, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto' }, defs);
-    el('path', { d: 'M0,0 L10,5 L0,10 z', fill: '#3b4252' }, m);
+  // ---- Zeichnen -----------------------------------------------------------------------------------
+  private port(end: Line['to'], out: boolean): Pt | undefined {
+    const b = this.model.blocks.find(b => b.id === end.block), g = this.looks.get(end.block);
+    return b && g && [snap(b.x) + (out ? g.w : 0), snap(b.y) + portY(out ? g.no : g.ni, end.port, g.h)];
+  }
 
-    for (const b of this.model.blocks) {
-      const { text, ni, no, w, h } = geom(b);
-      const g = el('g', { class: 'blk' + (this.selected?.kind === 'block' && this.selected.id === b.id ? ' sel' : '') + (b.type.startsWith('cs:') ? ' cs' : ''), transform: `translate(${b.x},${b.y})` }, this.svg);
-      el('rect', { width: w, height: h }, g);
-      el('text', { x: w / 2, y: h / 2 + 4, 'text-anchor': 'middle' }, g).textContent = text;
-      el('text', { x: w / 2, y: h + 13, 'text-anchor': 'middle', class: 'lbl' }, g).textContent = b.id;
-      g.addEventListener('mousedown', e => this.dragBlock(e, b));
-      for (let i = 0; i < ni; i++) el('circle', { cx: 0, cy: portY(ni, i, h), r: 5, class: 'port', 'data-in': `${b.id}:${i}` }, g);
-      for (let i = 0; i < no; i++) {
-        const c = el('circle', { cx: w, cy: portY(no, i, h), r: 5, class: 'port' }, g);
-        c.addEventListener('mousedown', e => this.dragLine(e, b, i));
+  /** Verlegt die Leitungen neu, wenn sich etwas bewegt hat. keep: diese bleiben, wie sie sind. */
+  private route(keep?: (l: Line) => boolean) {
+    const wires = this.model.lines.map((l): Wire | undefined => {
+      const from = this.port(l.from, true), to = this.port(l.to, false);
+      return from && to && { net: netOf(l), from, to, route: l.route };
+    });
+    const rects = this.model.blocks.map(b => { const g = this.looks.get(b.id)!; return { x: snap(b.x), y: snap(b.y), w: g.w, h: g.h }; });
+    const layout = JSON.stringify([wires, rects]);
+    if (layout !== this.layout) {
+      const some = wires.map((w, i) => ({ w, i })).filter((x): x is { w: Wire; i: number } => !!x.w);
+      const routed = routeAll(some.map(x => x.w), rects, some.map(x => (keep?.(this.model.lines[x.i]) ? this.paths[x.i] : undefined)));
+      this.paths = wires.map(() => []);
+      some.forEach((x, k) => (this.paths[x.i] = routed[k]));
+      this.layout = keep ? '' : layout; // nach dem Ziehen noch einmal alle
+    }
+    return wires;
+  }
+
+  render(keep?: (l: Line) => boolean) {
+    this.looks = new Map(this.model.blocks.map(b => [b.id, look(typeOf(b.type), b.params, this.numeric(b), b.sub)]));
+    const wires = this.route(keep), root = el('g', {});
+    const m = el('marker', { id: 'arr', viewBox: '0 0 8 8', refX: 8, refY: 4, markerWidth: 8, markerHeight: 8, markerUnits: 'userSpaceOnUse', orient: 'auto' }, el('defs', {}, root));
+    el('path', { d: 'M0,0.5 L8,4 L0,7.5 z' }, m);
+
+    const isSel = (kind: string, id: string | number) => (this.selected?.kind === kind && this.selected.id === id ? ' sel' : '');
+    for (const i of drawOrder(this.model.shapes ?? [])) {
+      const s = this.model.shapes![i], g = el('g', { class: `shape ${s.type}` + isSel('shape', i), 'data-shape': i }, root);
+      drawShape(s, g, el);
+      g.addEventListener('mousedown', e => this.dragShape(e, i));
+      if (!isSel('shape', i)) continue;
+      if (s.type === 'text') { const b = bounds(s); el('rect', { x: b.x - 4, y: b.y - 2, width: b.w + 8, height: b.h + 4, class: 'frame' }, g); continue; }
+      for (const [hx, hy] of s.type === 'line' ? [[0, 0], [1, 1]] : [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+        const c = el('rect', { x: s.x + hx * s.w - 4, y: s.y + hy * s.h - 4, width: 8, height: 8, class: 'handle' }, g);
+        c.addEventListener('mousedown', e => this.dragShape(e, i, hx, hy));
       }
     }
+    const order = this.model.lines.map((_, i) => i).sort((a, b) => +!!isSel('line', a) - +!!isSel('line', b)); // markierte zuoberst
+    for (const i of order) {
+      const p = this.paths[i];
+      if (!p?.length) continue;
+      const g = el('g', { class: 'line' + isSel('line', i), 'data-line': i }, root);
+      el('path', { d: 'M' + p.map(q => q.join(',')).join(' L'), 'marker-end': 'url(#arr)' }, g);
+      p.slice(1).forEach((q, k) => {
+        const [a, b] = [p[k], q];
+        const hit = el('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], class: a[1] === b[1] ? 'hit h' : 'hit v' }, g);
+        hit.addEventListener('mousedown', e => this.grabLine(e, i, k));
+        hit.addEventListener('contextmenu', e => { e.preventDefault(); this.onLineMenu(this.model.lines[i], e.clientX, e.clientY); });
+      });
+    }
+    const used = wires.flatMap((w, i) => (w ? [{ w, p: this.paths[i] }] : []));
+    for (const [x, y] of junctions(used.map(u => u.w), used.map(u => u.p))) el('circle', { cx: x, cy: y, r: 2.5, class: 'dot' }, root);
+
+    for (const b of this.model.blocks) {
+      const { ni, no, w, h, svg } = this.looks.get(b.id)!, problem = this.problem(b);
+      const g = el('g', { class: 'blk' + isSel('block', b.id) + (b.type.startsWith('cs:') ? ' cs' : '') + (problem ? ' bad' : ''), transform: `translate(${snap(b.x)},${snap(b.y)})`, 'data-block': b.id }, root);
+      g.innerHTML = svg;
+      this.widget(b, g);
+      if (problem) el('title', {}, g).textContent = problem;
+      const name = el('text', { x: w / 2, y: h + 13, 'text-anchor': 'middle', class: 'lbl' }, g);
+      name.textContent = b.id;
+      name.addEventListener('mousedown', e => { if (e.detail === 2) { e.stopPropagation(); e.preventDefault(); this.editName(b, name); } });
+      g.addEventListener('mousedown', e => this.dragBlock(e, b));
+      const port = (out: boolean, i: number) => {
+        const x = out ? w : 0, y = portY(out ? no : ni, i, h), end = { block: b.id, port: i };
+        // kleine Pfeilspitze an offenen Ports
+        if (!this.model.lines.some(l => sameEnd(out ? l.from : l.to, end))) el('path', { class: 'open', d: out ? `M${x + 1},${y - 4} l5,4 l-5,4` : `M${x - 6},${y - 4} l5,4 l-5,4` }, g);
+        const c = el('circle', { cx: x, cy: y, r: 7, class: 'port', [out ? 'data-out' : 'data-in']: `${b.id}:${i}` }, g);
+        c.addEventListener('mousedown', e => this.dragLine(e, end, out));
+      };
+      for (let i = 0; i < ni; i++) port(false, i);
+      for (let i = 0; i < no; i++) port(true, i);
+    }
+
+    // Signalname einmal je Signal, am längsten waagerechten Stück
+    const named = new Map<string, NonNullable<ReturnType<typeof longest>>>();
+    this.model.lines.forEach((l, i) => {
+      const s = l.name && this.paths[i]?.length ? longest(this.paths[i]) : undefined, old = named.get(netOf(l));
+      if (s && (!old || s.length > old.length)) named.set(netOf(l), s);
+    });
+    for (const [net, s] of named) {
+      const l = this.model.lines.find(l => netOf(l) === net)!, [x, y] = mid(s);
+      const t = el('text', { x, y: y + 13, 'text-anchor': 'middle', class: 'signal' }, root);
+      t.textContent = l.name!;
+      t.addEventListener('mousedown', e => { e.stopPropagation(); if (e.detail === 2) this.onRename(l); else this.select({ kind: 'line', id: this.model.lines.indexOf(l) }); });
+    }
+    for (const b of this.model.blocks) for (let i = 0; i < this.looks.get(b.id)!.no; i++) {
+      const v = this.value(b.id, i), p = this.port({ block: b.id, port: i }, true)!;
+      if (v !== undefined) el('text', { x: p[0] + 4, y: p[1] - 5, class: 'val' }, root).textContent = String(+v.toPrecision(4));
+    }
+
+    const sel = this.selected?.kind === 'line' ? this.selected.id as number : -1, path = this.paths[sel];
+    if (path?.length) {
+      const [x, y] = mid(longest(path));
+      const g = el('g', { class: 'more', transform: `translate(${x - 11},${y - 22})` }, root);
+      el('rect', { width: 22, height: 15, rx: 4 }, g);
+      for (const cx of [6, 11, 16]) el('circle', { cx, cy: 7.5, r: 1.5 }, g);
+      el('title', {}, g).textContent = 'Signalname und weitere Befehle';
+      g.addEventListener('mousedown', e => { e.stopPropagation(); this.onLineMenu(this.model.lines[sel], e.clientX, e.clientY); });
+    }
+    root.append(...root.querySelectorAll(':scope > .shape.text')); // Beschriftungen über den Blöcken
+    this.svg.replaceChildren(root);
+    this.place();
   }
 
+  // ---- Grafik -------------------------------------------------------------------------------------
+  /** Verschiebt die Grafik oder, mit hx und hy, eine ihrer Ecken. */
+  private dragShape(e: MouseEvent, i: number, hx?: number, hy?: number) {
+    if (e.button) return;
+    e.stopPropagation();
+    const s = this.model.shapes![i], old = { ...s }, p0 = this.pt(e);
+    this.select({ kind: 'shape', id: i });
+    drag(ev => {
+      const p = this.pt(ev), dx = snap(p.x - p0.x), dy = snap(p.y - p0.y);
+      if (hx === undefined) { s.x = old.x + dx; s.y = old.y + dy; } else {
+        if (hx) s.w = old.w + dx; else { s.x = old.x + dx; s.w = old.w - dx; }
+        if (hy) s.h = old.h + dy; else { s.y = old.y + dy; s.h = old.h - dy; }
+      }
+      this.render();
+    }, () => { if (JSON.stringify(s) !== JSON.stringify(old)) this.onChange(); });
+  }
+
+  // ---- Maus ---------------------------------------------------------------------------------------
   private dragBlock(e: MouseEvent, b: BlockInstance) {
-    if ((e.target as Element).classList.contains('port')) return;
+    if (e.button || (e.target as Element).classList.contains('port')) return;
     e.stopPropagation();
+    // Doppelklick selbst erkennen: der erste Klick zeichnet den Block neu, dann zählt der Browser nicht weiter
+    const again = this.lastDown?.id === b.id && e.timeStamp - this.lastDown.at < 400;
+    this.lastDown = again ? undefined : { id: b.id, at: e.timeStamp };
     this.select({ kind: 'block', id: b.id });
-    const s = this.pt(e), ox = b.x, oy = b.y;
-    const move = (ev: MouseEvent) => { const p = this.pt(ev); b.x = Math.round((ox + p.x - s.x) / 10) * 10; b.y = Math.round((oy + p.y - s.y) / 10) * 10; this.render(); };
-    const up = () => {
-      window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up);
-      if (b.x !== ox || b.y !== oy) this.onChange();
-    };
-    window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
+    if (again) { this.onOpen(b); return; }
+    const s = this.pt(e), ox = snap(b.x), oy = snap(b.y);
+    drag(ev => {
+      const p = this.pt(ev), x = snap(ox + p.x - s.x), y = snap(oy + p.y - s.y);
+      if (x === b.x && y === b.y) return;
+      b.x = x; b.y = y;
+      this.render(l => l.from.block !== b.id && l.to.block !== b.id);
+    }, () => { if (b.x !== ox || b.y !== oy) { this.render(); this.onChange(); } });
   }
 
-  private dragLine(e: MouseEvent, b: BlockInstance, port: number) {
+  /** Leitung markieren; mit gedrückter Taste verschiebt sich das Stück k. */
+  private grabLine(e: MouseEvent, i: number, k: number) {
     e.stopPropagation();
-    const gb = geom(b);
-    const x1 = b.x + gb.w, y1 = b.y + portY(gb.no, port, gb.h);
-    const tmp = el('path', { class: 'tmp' }, this.svg);
-    const move = (ev: MouseEvent) => { const p = this.pt(ev); tmp.setAttribute('d', `M${x1},${y1} L${p.x},${p.y}`); };
-    const up = (ev: MouseEvent) => {
-      window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up);
-      const target = (ev.target as Element).getAttribute?.('data-in');
+    const l = this.model.lines[i], base = this.paths[i], before = JSON.stringify(this.model.lines);
+    this.select({ kind: 'line', id: i });
+    if (e.button) return;
+    if (e.detail === 2) { this.onRename(l); return; }
+    const vertical = base[k][0] === base[k + 1][0], s = this.pt(e), start = vertical ? base[k][0] : base[k][1];
+    // Leitungen desselben Signals, die sich das innere Stück teilen, gehen mit
+    const trunk = this.model.lines.map((o, j) => ({ o, path: this.paths[j] })).filter(({ o, path }) => o !== l && netOf(o) === netOf(l)
+      && k > 0 && k < base.length - 2 && k < path.length - 2 && path[k][0] === base[k][0] && path[k][1] === base[k][1] && path[k + 1][vertical ? 0 : 1] === start);
+    drag(ev => {
+      const p = this.pt(ev), v = snap(start + (vertical ? p.x - s.x : p.y - s.y));
+      if (v === start && JSON.stringify(this.model.lines) === before) return;
+      l.route = moveSegment(base, k, v);
+      for (const t of trunk) t.o.route = moveSegment(t.path, k, v);
+      this.render(o => o !== l && !trunk.some(t => t.o === o));
+    }, () => {
+      if (JSON.stringify(this.model.lines) === before) return;
+      // überflüssige Knicke weglassen; eine gerade Leitung braucht keine Vorgabe
+      for (const o of [l, ...trunk.map(t => t.o)]) {
+        const from = this.port(o.from, true)!, to = this.port(o.to, false)!, path = manualPath({ net: '', from, to, route: o.route });
+        o.route = path && routeOf(path);
+        if (!o.route?.length) delete o.route;
+      }
+      this.render();
+      this.onChange();
+    });
+  }
+
+  /** Verbindung ziehen, vom Ausgang zum Eingang oder umgekehrt. */
+  private dragLine(e: MouseEvent, start: Line['to'], out: boolean) {
+    if (e.button) return;
+    e.stopPropagation();
+    const [x, y] = this.port(start, out)!;
+    const tmp = el('path', { class: 'tmp' }, this.svg.querySelector(':scope > g')!);
+    drag(ev => { const p = this.pt(ev), m = snap((x + p.x) / 2); tmp.setAttribute('d', `M${x},${y} H${m} V${p.y} H${p.x}`); }, ev => {
+      const target = (ev.target as Element).getAttribute?.(out ? 'data-in' : 'data-out');
       if (target) {
-        const cut = target.lastIndexOf(':'), block = target.slice(0, cut), p = target.slice(cut + 1);
-        this.model.lines = this.model.lines.filter(l => !(l.to.block === block && l.to.port === +p)); // ein Eingang = eine Leitung
-        this.model.lines.push({ from: { block: b.id, port }, to: { block, port: +p } });
+        const cut = target.lastIndexOf(':'), other = { block: target.slice(0, cut), port: +target.slice(cut + 1) };
+        const [from, to] = out ? [start, other] : [other, start];
+        const name = this.model.lines.find(l => sameEnd(l.from, from))?.name;
+        this.model.lines = this.model.lines.filter(l => !sameEnd(l.to, to)); // ein Eingang = eine Leitung
+        this.model.lines.push({ from, to, ...(name && { name }) });
+        this.selected = null;
         this.onChange();
       }
       this.render();
-    };
-    window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
+    });
   }
 }

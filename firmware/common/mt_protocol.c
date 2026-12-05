@@ -1,7 +1,9 @@
-#include "mt_protocol.h"
+#include "mp_model.h"
+#include <stdlib.h>
 #include <string.h>
 
-static const mt_config_t *cfg;
+static const mt_config_t *cfg;    // gilt gerade: das eigene oder das geladene Modell
+static const mt_config_t *own;
 
 // ---- Senden -----------------------------------------------------------------
 static uint8_t tx[4 + MT_MAX_PAYLOAD];
@@ -23,6 +25,9 @@ static bool tx_end(void) {
     return cfg->write(tx, tx_len, cfg->ctx);
 }
 static void send_error(uint8_t code, const char *msg) { tx_begin(MT_ERROR); put_u8(code); put_str(msg); tx_end(); }
+
+static uint16_t get_u16(const uint8_t *p) { return (uint16_t)(p[0] | p[1] << 8); }
+static uint32_t get_u32(const uint8_t *p) { return get_u16(p) | (uint32_t)get_u16(p + 2) << 16; }
 
 // ---- Streaming-Zustand -------------------------------------------------------
 static bool streaming;
@@ -46,7 +51,10 @@ static void start(uint16_t dec, uint32_t mask) {
     streaming = true;
 }
 
+static void io_tick(uint32_t tick);
+
 void mt_sample(uint32_t tick) {
+    if (cfg->io) io_tick(tick);
     if (!streaming) return;
     if (dec_count++ % decimation) return;
     if (batch_n == 0) batch_tick = tick;
@@ -62,12 +70,199 @@ void mt_sample(uint32_t tick) {
 bool mt_streaming(void) { return streaming; }
 uint32_t mt_dropped_frames(void) { return dropped; }
 
+// ---- Ein- und Ausgänge ---------------------------------------------------------
+static mt_io_t io[MT_MAX_IO];
+static uint8_t n_io, n_out;
+static uint16_t io_period, io_timeout_ms;
+static uint32_t io_count, io_silent;
+static bool io_safe;
+
+static bool is_output(uint8_t mode) { return mode == MT_IO_DO || mode == MT_IO_PWM; }
+
+static void io_release(void) {
+    if (n_io) cfg->io->configure(io, 0);
+    n_io = n_out = 0;
+}
+
+static void io_send(uint32_t tick) {
+    tx_begin(MT_IO_VALUES); put_u32(tick); put_u8(n_io - n_out);
+    for (uint8_t i = 0; i < n_io; i++) if (!is_output(io[i].mode)) put_u16(cfg->io->read(i));
+    tx_end();
+}
+
+static void io_outputs_off(void) {
+    for (uint8_t i = 0; i < n_io; i++) if (is_output(io[i].mode)) cfg->io->write(i, 0);
+}
+
+static void io_config(const uint8_t *p, uint16_t n) {
+    if (n < 5 || n != 5 + 6 * p[4]) { send_error(MT_ERR_LENGTH, "IO_CONFIG: falsche Länge"); return; }
+    if (p[4] > MT_MAX_IO || !get_u16(p)) { send_error(MT_ERR_ARG, "IO_CONFIG: zu viele Pins oder Periode 0"); return; }
+    io_release();
+    uint8_t count = p[4], outputs = 0;
+    for (uint8_t i = 0; i < count; i++) {
+        const uint8_t *q = p + 5 + 6 * i;
+        io[i] = (mt_io_t){q[0], q[1], get_u32(q + 2)};
+        outputs += is_output(q[1]);
+    }
+    const char *error = count ? cfg->io->configure(io, count) : NULL;
+    if (error) { send_error(MT_ERR_IO, error); return; }
+    n_io = count; n_out = outputs;
+    io_period = get_u16(p); io_timeout_ms = get_u16(p + 2);
+    io_count = io_silent = 0; io_safe = false;
+    io_send(0);   // Bestätigung
+}
+
+static void io_write(const uint8_t *p, uint16_t n) {
+    if (!n || n != 1 + 2 * p[0]) { send_error(MT_ERR_LENGTH, "IO_WRITE: falsche Länge"); return; }
+    if (p[0] != n_out) { send_error(MT_ERR_ARG, "IO_WRITE: Anzahl passt nicht zu IO_CONFIG"); return; }
+    p++;
+    for (uint8_t i = 0; i < n_io; i++) if (is_output(io[i].mode)) {
+        uint16_t v = get_u16(p), max = io[i].mode == MT_IO_DO ? 1 : 4095;
+        cfg->io->write(i, v > max ? max : v);
+        p += 2;
+    }
+    io_silent = 0; io_safe = false;
+}
+
+static uint32_t cap_total, cap_sent;
+
+static void capture_stop(void) {
+    if (cap_total) cfg->io->capture(NULL, 0, 0, 0);
+    cap_total = 0;
+}
+
+static void capture(const uint8_t *p, uint16_t n) {
+    if (n < 9 || n != 9 + p[8]) { send_error(MT_ERR_LENGTH, "CAPTURE: falsche Länge"); return; }
+    capture_stop();
+    io_release();
+    if (!p[8]) return;
+    const char *error = cfg->io->capture(p + 9, p[8], get_u32(p), get_u32(p + 4));
+    if (error) { send_error(MT_ERR_IO, error); return; }
+    cap_total = p[8] * get_u32(p + 4); cap_sent = 0;
+}
+
+static void capture_tick(void) {
+    const uint16_t *d = cfg->io->captured();
+    if (!d) return;
+    // Was nicht in den Sendepuffer passt, kommt im nächsten Takt noch einmal.
+    for (uint8_t k = 0; k < 4 && cap_sent < cap_total; k++) {
+        uint32_t m = cap_total - cap_sent < 240 ? cap_total - cap_sent : 240;
+        tx_begin(MT_CAPTURE_DATA); put_u32(cap_total); put_u32(cap_sent);
+        for (uint32_t i = 0; i < m; i++) put_u16(d[cap_sent + i]);
+        if (!tx_end()) return;
+        cap_sent += m;
+    }
+    if (cap_sent == cap_total) capture_stop();
+}
+
+static void io_tick(uint32_t tick) {
+    if (cap_total) capture_tick();
+    if (!n_io) return;
+    // Kommt nichts mehr vom Browser (Kabel, Absturz), gehen die Ausgänge auf 0.
+    if (n_out && io_timeout_ms && !io_safe && ++io_silent > (uint64_t)io_timeout_ms * cfg->base_rate_hz / 1000) { io_outputs_off(); io_safe = true; }
+    if (++io_count >= io_period) { io_count = 0; io_send(tick); }
+}
+
+// ---- Modelle vom Browser ---------------------------------------------------------
+static uint8_t *image;
+static uint32_t image_size, image_len;
+static mt_config_t loaded;
+static bool running;
+static uint32_t run_timeout, run_silent, run_ms, run_tick, run_us;
+static uint8_t overruns;
+
+static void model_state(const char *msg) {
+    tx_begin(MT_MODEL_STATE);
+    put_u8(running); put_u32(run_tick); put_u32(run_us); put_str(msg);
+    tx_end();
+    run_us = 0;
+}
+
+/** Hält das Modell an. Es bleibt geladen, seine Ausgänge stehen auf 0. */
+static void model_halt(const char *msg) {
+    if (running && mp_model.n_io) own->io->configure(mp_model.io, 0);
+    if (running && msg) { running = false; model_state(msg); }
+    running = false;
+}
+
+static void model_unload(void) {
+    model_halt(NULL);
+    free(image);
+    image = NULL; image_size = image_len = 0;
+    if (cfg == own) return;
+    cfg = own;
+    streaming = false;
+    mp_free();
+}
+
+static void model_load(const uint8_t *p, uint16_t n) {
+    if (n < 8) { send_error(MT_ERR_LENGTH, "MODEL_LOAD: falsche Länge"); return; }
+    uint32_t total = get_u32(p), offset = get_u32(p + 4);
+    n -= 8;
+    if (!offset) {
+        model_unload();
+        if (own->io) { io_release(); capture_stop(); }
+        if (!total) { model_state(""); return; }
+        if (total > MP_MAX_IMAGE || !(image = malloc(total))) { send_error(MT_ERR_MODEL, "Modell ist zu groß für das Gerät"); return; }
+        image_size = total;
+    }
+    if (!image || total != image_size || offset != image_len || n > image_size - image_len) { send_error(MT_ERR_MODEL, "Modell kam unvollständig an"); return; }
+    memcpy(image + image_len, p + 8, n);
+    image_len += n;
+    if (image_len < image_size) return;
+    const char *error = mp_load(image, image_size);
+    if (!error && mp_model.n_io && !own->io) error = "Gerät hat keine Ein- und Ausgänge";
+    free(image);
+    image = NULL;
+    if (error) { mp_free(); send_error(MT_ERR_MODEL, error); return; }
+    loaded = *own;
+    loaded.base_rate_hz = 1000 / mp_model.step_ms;
+    loaded.signals = mp_model.signals; loaded.n_signals = mp_model.n_signals;
+    loaded.params = mp_model.params; loaded.n_params = mp_model.n_params;
+    cfg = &loaded;
+    streaming = false;
+    run_tick = run_us = 0;
+    model_state("");
+}
+
+static void model_run(const uint8_t *p, uint16_t n) {
+    if (n != 2) { send_error(MT_ERR_LENGTH, "MODEL_RUN erwartet 2 Byte"); return; }
+    if (cfg == own) { send_error(MT_ERR_MODEL, "Kein Modell geladen"); return; }
+    run_timeout = get_u16(p); run_silent = 0;
+    if (running) return;   // Lebenszeichen
+    if (run_tick) { send_error(MT_ERR_MODEL, "Modell ist beendet und muss neu geladen werden"); return; }
+    const char *error = mp_model.n_io ? own->io->configure(mp_model.io, mp_model.n_io) : NULL;
+    if (error) { send_error(MT_ERR_IO, error); return; }
+    run_ms = 0; overruns = 0;
+    running = true;
+    model_state("");
+}
+
+bool mt_model_tick(void) {
+    if (cfg == own) return false;
+    if (!running) return true;
+    if (run_timeout && ++run_silent > run_timeout) { model_halt("Der Browser meldet sich nicht mehr"); return true; }
+    if (run_ms++ % mp_model.step_ms) return true;
+    uint16_t in[MT_MAX_IO] = {0}, out[MT_MAX_IO];
+    uint32_t start = cfg->micros ? cfg->micros() : 0;
+    for (uint8_t i = 0; i < mp_model.n_io; i++) if (!is_output(mp_model.io[i].mode)) in[i] = own->io->read(i);
+    bool stable = mp_step(in, out);
+    for (uint8_t i = 0; i < mp_model.n_io; i++) if (is_output(mp_model.io[i].mode)) own->io->write(i, out[i]);
+    uint32_t us = cfg->micros ? cfg->micros() - start : 0;
+    if (us > run_us) run_us = us;
+    mt_sample(run_tick++);
+    // Dauernd zu langsam: lieber anhalten, als mit falschem Takt zu regeln
+    overruns = us > mp_model.step_ms * 900u ? overruns + 1 : 0;
+    if (!stable) model_halt("Modell ist instabil (Schrittweite zu groß?)");
+    else if (overruns >= 20) model_halt("Modell rechnet zu lange für diese Schrittweite");
+    else if ((run_ms - 1) / 200 != (run_ms - 1 + mp_model.step_ms) / 200) model_state("");
+    return true;
+}
+
 // ---- Empfangen ---------------------------------------------------------------
 static uint8_t rx[4 + MT_MAX_PAYLOAD];
 static size_t rx_len;
 
-static uint16_t get_u16(const uint8_t *p) { return (uint16_t)(p[0] | p[1] << 8); }
-static uint32_t get_u32(const uint8_t *p) { return get_u16(p) | (uint32_t)get_u16(p + 2) << 16; }
 static float get_f32(const uint8_t *p) { uint32_t u = get_u32(p); float f; memcpy(&f, &u, 4); return f; }
 
 static void handle(uint8_t type, const uint8_t *p, uint16_t n) {
@@ -108,6 +303,20 @@ static void handle(uint8_t type, const uint8_t *p, uint16_t n) {
         tx_begin(MT_PARAM_VALUE); put_u8(p[0]); put_f32(v); tx_end();
         break;
     }
+    case MT_IO_LIST: case MT_IO_CONFIG: case MT_IO_WRITE: case MT_CAPTURE:
+        if (cfg != own) { send_error(MT_ERR_IO, "Auf dem Gerät ist ein Modell geladen"); break; }
+        if (!cfg->io) { send_error(MT_ERR_IO, "Gerät hat keine Ein- und Ausgänge"); break; }
+        if (type == MT_CAPTURE) { capture(p, n); break; }
+        if (type == MT_IO_CONFIG) { capture_stop(); io_config(p, n); break; }
+        if (type == MT_IO_WRITE) { io_write(p, n); break; }
+        tx_begin(MT_IO_PINS);
+        put_u8(cfg->io->pwm_timers); put_u8(cfg->io->pwm_channels);
+        put_u32(cfg->io->pwm_min_hz); put_u32(cfg->io->pwm_max_hz); put_u8(cfg->io->n_pins);
+        for (uint8_t i = 0; i < cfg->io->n_pins; i++) { put_u8(cfg->io->pins[i].pin); put_u8(cfg->io->pins[i].caps); put_u8(cfg->io->pins[i].pwm_group); }
+        tx_end();
+        break;
+    case MT_MODEL_LOAD: model_load(p, n); break;
+    case MT_MODEL_RUN: model_run(p, n); break;
     default:
         send_error(MT_ERR_UNKNOWN_TYPE, "Unbekannter Nachrichtentyp");
     }
@@ -126,4 +335,9 @@ void mt_rx(const uint8_t *data, size_t len) {
     }
 }
 
-void mt_init(const mt_config_t *c) { cfg = c; streaming = false; rx_len = 0; dropped = 0; }
+void mt_init(const mt_config_t *c) {
+    if (cfg) model_unload();
+    if (cfg && cfg->io) { io_release(); capture_stop(); }   // USB getrennt: Ausgänge aus
+    cfg = own = c;
+    streaming = false; rx_len = 0; dropped = 0;
+}

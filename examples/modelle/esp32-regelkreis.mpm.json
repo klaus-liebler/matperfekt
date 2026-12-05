@@ -1,0 +1,220 @@
+{
+  "format": "matperfekt-model",
+  "version": 1,
+  "name": "esp32-regelkreis",
+  "model": {
+    "stopTime": 600,
+    "step": 0.01,
+    "solver": "rk4",
+    "blocks": [
+      {
+        "id": "Sollwert",
+        "type": "VariableValue",
+        "x": 20,
+        "y": 40,
+        "params": {
+          "Startwert": 1000,
+          "Min": 0,
+          "Max": 4095,
+          "Skalierung": 0,
+          "Schrittweite": 100,
+          "TasteAuf": "ArrowUp",
+          "TasteAb": "ArrowDown"
+        }
+      },
+      {
+        "id": "Kp",
+        "type": "VariableValue",
+        "x": 20,
+        "y": 240,
+        "params": {
+          "Startwert": 0.5,
+          "Min": 0.01,
+          "Max": 10,
+          "Skalierung": 1,
+          "Schrittweite": 0.1,
+          "TasteAuf": "+",
+          "TasteAb": "-"
+        }
+      },
+      {
+        "id": "Messwert",
+        "type": "AnalogIn",
+        "x": 100,
+        "y": 140,
+        "params": {
+          "Pin": 1,
+          "Min": 0,
+          "Max": 4095,
+          "Testwert": 0
+        }
+      },
+      {
+        "id": "Regelabweichung",
+        "type": "Sum",
+        "x": 240,
+        "y": 60,
+        "params": {
+          "Vorzeichen2": -1
+        }
+      },
+      {
+        "id": "mal Kp",
+        "type": "Product",
+        "x": 340,
+        "y": 70,
+        "params": {}
+      },
+      {
+        "id": "Regler",
+        "type": "PID",
+        "x": 440,
+        "y": 70,
+        "params": {
+          "Kp": 1,
+          "Ki": 2,
+          "Kd": 0,
+          "N": 100
+        }
+      },
+      {
+        "id": "Begrenzung",
+        "type": "Saturation",
+        "x": 560,
+        "y": 70,
+        "params": {
+          "Min": 0,
+          "Max": 4095
+        }
+      },
+      {
+        "id": "PWM",
+        "type": "PwmOut",
+        "x": 680,
+        "y": 70,
+        "params": {
+          "Pin": 2,
+          "Frequenz": 5000
+        }
+      },
+      {
+        "id": "Scope",
+        "type": "Scope",
+        "x": 700,
+        "y": 200,
+        "params": {
+          "Eingaenge": 3
+        }
+      }
+    ],
+    "lines": [
+      {
+        "from": {
+          "block": "Sollwert",
+          "port": 0
+        },
+        "to": {
+          "block": "Regelabweichung",
+          "port": 0
+        },
+        "name": "w"
+      },
+      {
+        "from": {
+          "block": "Messwert",
+          "port": 0
+        },
+        "to": {
+          "block": "Regelabweichung",
+          "port": 1
+        },
+        "name": "y"
+      },
+      {
+        "from": {
+          "block": "Regelabweichung",
+          "port": 0
+        },
+        "to": {
+          "block": "mal Kp",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Kp",
+          "port": 0
+        },
+        "to": {
+          "block": "mal Kp",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "mal Kp",
+          "port": 0
+        },
+        "to": {
+          "block": "Regler",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Regler",
+          "port": 0
+        },
+        "to": {
+          "block": "Begrenzung",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Begrenzung",
+          "port": 0
+        },
+        "to": {
+          "block": "PWM",
+          "port": 0
+        },
+        "name": "u"
+      },
+      {
+        "from": {
+          "block": "Sollwert",
+          "port": 0
+        },
+        "to": {
+          "block": "Scope",
+          "port": 0
+        },
+        "name": "w"
+      },
+      {
+        "from": {
+          "block": "Messwert",
+          "port": 0
+        },
+        "to": {
+          "block": "Scope",
+          "port": 1
+        },
+        "name": "y"
+      },
+      {
+        "from": {
+          "block": "Begrenzung",
+          "port": 0
+        },
+        "to": {
+          "block": "Scope",
+          "port": 2
+        },
+        "name": "u"
+      }
+    ]
+  },
+  "csharp": ""
+}
