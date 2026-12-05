@@ -1,0 +1,1870 @@
+{
+ "id": "pid-lehrstrecken",
+ "title": "Regelkreis & PID mit Lehrstrecken",
+ "description": "Die beiden Laborstrecken als Modell: Schwebekörper (Totzeit + PT1 bzw. PTn) und Füllstand (Integrator mit Kennlinie). P-, PI- und PID-Regler, Einstellregeln, Stellgrößenbegrenzung und Anti-Windup.",
+ "order": 4,
+ "lessons": [
+  {
+   "id": "schwebekoerper",
+   "title": "Die Schwebekörper-Strecke",
+   "text": "01-schwebekoerper.md",
+   "start": {
+    "kind": "model",
+    "content": {
+     "stopTime": 10,
+     "step": 0.01,
+     "blocks": [],
+     "lines": []
+    }
+   },
+   "tasks": [
+    {
+     "id": "kuepfmueller",
+     "text": "Modelliere die Strecke nach Küpfmüller: **Sprung (t = 0) → Totzeit (T_u = 0,3 s) → PT1 (K = 1, T = T_g = 2 s) → Scope**.",
+     "hint": "Die Totzeit liegt unter **Kontinuierlich**. Parameter `Totzeit` = 0.3, beim PT1 `T` = 2.",
+     "solution": {
+      "model": {
+       "stopTime": 10,
+       "step": 0.01,
+       "blocks": [
+        {
+         "id": "Sprung",
+         "type": "Step",
+         "params": {
+          "Zeit": 0
+         }
+        },
+        {
+         "id": "Totzeit",
+         "type": "TransportDelay",
+         "params": {
+          "Totzeit": 0.3
+         }
+        },
+        {
+         "id": "PT1",
+         "type": "PT1",
+         "params": {
+          "K": 1,
+          "T": 2
+         }
+        },
+        {
+         "id": "Scope",
+         "type": "Scope",
+         "params": {
+          "Eingaenge": 1
+         }
+        }
+       ],
+       "lines": [
+        {
+         "from": {
+          "block": "Sprung",
+          "port": 0
+         },
+         "to": {
+          "block": "Totzeit",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Totzeit",
+          "port": 0
+         },
+         "to": {
+          "block": "PT1",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "PT1",
+          "port": 0
+         },
+         "to": {
+          "block": "Scope",
+          "port": 0
+         }
+        }
+       ]
+      }
+     },
+     "checks": [
+      {
+       "block": "TransportDelay",
+       "params": {
+        "Totzeit": 0.3
+       }
+      },
+      {
+       "block": "PT1",
+       "params": {
+        "K": 1,
+        "T": 2
+       }
+      },
+      {
+       "line": {
+        "from": "TransportDelay",
+        "to": "PT1"
+       }
+      },
+      {
+       "signal": "PT1",
+       "at": 0.25,
+       "value": 0,
+       "tol": 0.001,
+       "message": "Während der Totzeit (bis 0,3 s) darf sich noch nichts tun."
+      },
+      {
+       "signal": "PT1",
+       "at": 2.3,
+       "value": 0.632,
+       "tol": 0.005,
+       "message": "Eine Zeitkonstante nach Ende der Totzeit (t = 2,3 s) sollten 63 % erreicht sein."
+      }
+     ]
+    },
+    {
+     "id": "ptn",
+     "text": "Vergleiche mit dem **PTn-Glied**, das direkt mit Verzugszeit `T_E = 0.3` und Ausgleichszeit `T_B = 2` eingestellt wird. Schließe es ebenfalls an den Sprung an und zeige beide Kurven im Scope.",
+     "hint": "Das Scope auf 2 Eingänge stellen (`Eingaenge`), PTn an den Sprung, Ausgang auf Eingang 2 des Scopes.",
+     "solution": {
+      "model": {
+       "stopTime": 10,
+       "step": 0.01,
+       "blocks": [
+        {
+         "id": "Sprung",
+         "type": "Step",
+         "params": {
+          "Zeit": 0
+         }
+        },
+        {
+         "id": "Totzeit",
+         "type": "TransportDelay",
+         "params": {
+          "Totzeit": 0.3
+         }
+        },
+        {
+         "id": "PT1",
+         "type": "PT1",
+         "params": {
+          "K": 1,
+          "T": 2
+         }
+        },
+        {
+         "id": "PTn",
+         "type": "PTn",
+         "params": {
+          "T_E": 0.3,
+          "T_B": 2
+         }
+        },
+        {
+         "id": "Scope",
+         "type": "Scope",
+         "params": {
+          "Eingaenge": 2
+         }
+        }
+       ],
+       "lines": [
+        {
+         "from": {
+          "block": "Sprung",
+          "port": 0
+         },
+         "to": {
+          "block": "Totzeit",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Totzeit",
+          "port": 0
+         },
+         "to": {
+          "block": "PT1",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "PT1",
+          "port": 0
+         },
+         "to": {
+          "block": "Scope",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Sprung",
+          "port": 0
+         },
+         "to": {
+          "block": "PTn",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "PTn",
+          "port": 0
+         },
+         "to": {
+          "block": "Scope",
+          "port": 1
+         }
+        }
+       ]
+      }
+     },
+     "checks": [
+      {
+       "block": "PTn",
+       "params": {
+        "T_E": 0.3,
+        "T_B": 2
+       }
+      },
+      {
+       "line": {
+        "from": "Step",
+        "to": "PTn"
+       }
+      },
+      {
+       "line": {
+        "from": "PTn",
+        "to": "Scope",
+        "input": 2
+       }
+      },
+      {
+       "signal": "PTn",
+       "final": 1,
+       "tol": 0.01
+      },
+      {
+       "signal": "PTn",
+       "at": 0.1,
+       "value": 0,
+       "tol": 0.01,
+       "message": "Das PTn steigt am Anfang kaum an, wie die echte Strecke."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p-regler",
+   "title": "P-Regler an der Schwebekörper-Strecke",
+   "text": "02-p-regler.md",
+   "start": {
+    "kind": "model",
+    "content": {
+     "stopTime": 20,
+     "step": 0.01,
+     "blocks": [
+      {
+       "id": "Sollwert",
+       "type": "Step",
+       "params": {
+        "Zeit": 0
+       },
+       "x": 30,
+       "y": 60
+      },
+      {
+       "id": "Totzeit",
+       "type": "TransportDelay",
+       "params": {
+        "Totzeit": 0.3
+       },
+       "x": 420,
+       "y": 60
+      },
+      {
+       "id": "Strecke",
+       "type": "PT1",
+       "params": {
+        "K": 1,
+        "T": 2
+       },
+       "x": 580,
+       "y": 60
+      },
+      {
+       "id": "Scope",
+       "type": "Scope",
+       "params": {
+        "Eingaenge": 2
+       },
+       "x": 760,
+       "y": 160
+      }
+     ],
+     "lines": [
+      {
+       "from": {
+        "block": "Totzeit",
+        "port": 0
+       },
+       "to": {
+        "block": "Strecke",
+        "port": 0
+       }
+      },
+      {
+       "from": {
+        "block": "Sollwert",
+        "port": 0
+       },
+       "to": {
+        "block": "Scope",
+        "port": 0
+       }
+      },
+      {
+       "from": {
+        "block": "Strecke",
+        "port": 0
+       },
+       "to": {
+        "block": "Scope",
+        "port": 1
+       }
+      }
+     ]
+    }
+   },
+   "tasks": [
+    {
+     "id": "p",
+     "text": "Schließe den Regelkreis mit einem P-Regler (**Verstärkung** `K = 2`) zwischen Summe und Totzeit. Die Rückführung kommt vom Ausgang der Strecke auf Eingang 2 der Summe.",
+     "hint": "Summe einfügen: Sollwert auf Eingang 1, Strecke auf Eingang 2. Dahinter die Verstärkung, deren Ausgang auf die Totzeit.",
+     "solution": {
+      "model": {
+       "stopTime": 20,
+       "step": 0.01,
+       "blocks": [
+        {
+         "id": "Sollwert",
+         "type": "Step",
+         "params": {
+          "Zeit": 0
+         },
+         "x": 30,
+         "y": 60
+        },
+        {
+         "id": "Summe",
+         "type": "Sum",
+         "params": {
+          "Vorzeichen2": -1
+         },
+         "x": 170,
+         "y": 60
+        },
+        {
+         "id": "Regler",
+         "type": "Gain",
+         "params": {
+          "K": 2
+         },
+         "x": 280,
+         "y": 60
+        },
+        {
+         "id": "Totzeit",
+         "type": "TransportDelay",
+         "params": {
+          "Totzeit": 0.3
+         },
+         "x": 420,
+         "y": 60
+        },
+        {
+         "id": "Strecke",
+         "type": "PT1",
+         "params": {
+          "K": 1,
+          "T": 2
+         },
+         "x": 580,
+         "y": 60
+        },
+        {
+         "id": "Scope",
+         "type": "Scope",
+         "params": {
+          "Eingaenge": 2
+         },
+         "x": 760,
+         "y": 160
+        }
+       ],
+       "lines": [
+        {
+         "from": {
+          "block": "Sollwert",
+          "port": 0
+         },
+         "to": {
+          "block": "Summe",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Summe",
+          "port": 0
+         },
+         "to": {
+          "block": "Regler",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Regler",
+          "port": 0
+         },
+         "to": {
+          "block": "Totzeit",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Totzeit",
+          "port": 0
+         },
+         "to": {
+          "block": "Strecke",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Strecke",
+          "port": 0
+         },
+         "to": {
+          "block": "Summe",
+          "port": 1
+         }
+        },
+        {
+         "from": {
+          "block": "Sollwert",
+          "port": 0
+         },
+         "to": {
+          "block": "Scope",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Strecke",
+          "port": 0
+         },
+         "to": {
+          "block": "Scope",
+          "port": 1
+         }
+        }
+       ]
+      }
+     },
+     "checks": [
+      {
+       "block": "Gain",
+       "params": {
+        "K": 2
+       }
+      },
+      {
+       "line": {
+        "from": "Strecke",
+        "to": "Sum",
+        "input": 2
+       }
+      },
+      {
+       "line": {
+        "from": "Gain",
+        "to": "TransportDelay"
+       }
+      },
+      {
+       "connected": true
+      },
+      {
+       "signal": "Strecke",
+       "final": 0.6667,
+       "tol": 0.005,
+       "message": "Mit K = 2 sollte die Regelgröße bei 2/3 enden."
+      }
+     ]
+    },
+    {
+     "id": "grenze",
+     "text": "Erhöhe die Verstärkung auf `K = 6`. Was passiert mit dem Überschwingen? Die Prüfung erwartet mehr als 30 % Überschwingen (bezogen auf den Endwert).",
+     "hint": "Mit Totzeit wird der Kreis bei großer Verstärkung schnell schwingend, bei noch größerer instabil.",
+     "solution": {
+      "model": {
+       "stopTime": 20,
+       "step": 0.01,
+       "blocks": [
+        {
+         "id": "Sollwert",
+         "type": "Step",
+         "params": {
+          "Zeit": 0
+         },
+         "x": 30,
+         "y": 60
+        },
+        {
+         "id": "Summe",
+         "type": "Sum",
+         "params": {
+          "Vorzeichen2": -1
+         },
+         "x": 170,
+         "y": 60
+        },
+        {
+         "id": "Regler",
+         "type": "Gain",
+         "params": {
+          "K": 6
+         },
+         "x": 280,
+         "y": 60
+        },
+        {
+         "id": "Totzeit",
+         "type": "TransportDelay",
+         "params": {
+          "Totzeit": 0.3
+         },
+         "x": 420,
+         "y": 60
+        },
+        {
+         "id": "Strecke",
+         "type": "PT1",
+         "params": {
+          "K": 1,
+          "T": 2
+         },
+         "x": 580,
+         "y": 60
+        },
+        {
+         "id": "Scope",
+         "type": "Scope",
+         "params": {
+          "Eingaenge": 2
+         },
+         "x": 760,
+         "y": 160
+        }
+       ],
+       "lines": [
+        {
+         "from": {
+          "block": "Sollwert",
+          "port": 0
+         },
+         "to": {
+          "block": "Summe",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Summe",
+          "port": 0
+         },
+         "to": {
+          "block": "Regler",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Regler",
+          "port": 0
+         },
+         "to": {
+          "block": "Totzeit",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Totzeit",
+          "port": 0
+         },
+         "to": {
+          "block": "Strecke",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Strecke",
+          "port": 0
+         },
+         "to": {
+          "block": "Summe",
+          "port": 1
+         }
+        },
+        {
+         "from": {
+          "block": "Sollwert",
+          "port": 0
+         },
+         "to": {
+          "block": "Scope",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Strecke",
+          "port": 0
+         },
+         "to": {
+          "block": "Scope",
+          "port": 1
+         }
+        }
+       ]
+      }
+     },
+     "checks": [
+      {
+       "block": "Gain",
+       "params": {
+        "K": 6
+       }
+      },
+      {
+       "signal": "Strecke",
+       "overshoot": {
+        "min": 30
+       },
+       "message": "Mit K = 6 schwingt der Kreis deutlich über (mehr als 30 %, bezogen auf den Endwert 6/7)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "pi-regler",
+   "title": "PI-Regler und Einstellregel",
+   "text": "03-pi-regler.md",
+   "start": {
+    "kind": "model",
+    "content": {
+     "stopTime": 20,
+     "step": 0.01,
+     "blocks": [
+      {
+       "id": "Sollwert",
+       "type": "Step",
+       "params": {
+        "Zeit": 0
+       },
+       "x": 30,
+       "y": 60
+      },
+      {
+       "id": "Totzeit",
+       "type": "TransportDelay",
+       "params": {
+        "Totzeit": 0.3
+       },
+       "x": 420,
+       "y": 60
+      },
+      {
+       "id": "Strecke",
+       "type": "PT1",
+       "params": {
+        "K": 1,
+        "T": 2
+       },
+       "x": 580,
+       "y": 60
+      },
+      {
+       "id": "Scope",
+       "type": "Scope",
+       "params": {
+        "Eingaenge": 2
+       },
+       "x": 760,
+       "y": 160
+      }
+     ],
+     "lines": [
+      {
+       "from": {
+        "block": "Totzeit",
+        "port": 0
+       },
+       "to": {
+        "block": "Strecke",
+        "port": 0
+       }
+      },
+      {
+       "from": {
+        "block": "Sollwert",
+        "port": 0
+       },
+       "to": {
+        "block": "Scope",
+        "port": 0
+       }
+      },
+      {
+       "from": {
+        "block": "Strecke",
+        "port": 0
+       },
+       "to": {
+        "block": "Scope",
+        "port": 1
+       }
+      }
+     ]
+    }
+   },
+   "tasks": [
+    {
+     "id": "pi",
+     "text": "Setze einen **PID-Regler** als PI-Regler ein (D-Anteil aus) mit `Kp = 1` und `Ki = 0.5`. Die Regelgröße soll den Sollwert ohne bleibende Abweichung erreichen.",
+     "hint": "PID-Regler aus **Kontinuierlich**. Bei den Eigenschaften `D_aktiv` ausschalten, Struktur `Parallel`.",
+     "solution": {
+      "model": {
+       "stopTime": 20,
+       "step": 0.01,
+       "blocks": [
+        {
+         "id": "Sollwert",
+         "type": "Step",
+         "params": {
+          "Zeit": 0
+         },
+         "x": 30,
+         "y": 60
+        },
+        {
+         "id": "Summe",
+         "type": "Sum",
+         "params": {
+          "Vorzeichen2": -1
+         },
+         "x": 170,
+         "y": 60
+        },
+        {
+         "id": "Regler",
+         "type": "PID",
+         "params": {
+          "Kp": 1,
+          "Ki": 0.5,
+          "D_aktiv": 0
+         },
+         "x": 280,
+         "y": 60
+        },
+        {
+         "id": "Totzeit",
+         "type": "TransportDelay",
+         "params": {
+          "Totzeit": 0.3
+         },
+         "x": 420,
+         "y": 60
+        },
+        {
+         "id": "Strecke",
+         "type": "PT1",
+         "params": {
+          "K": 1,
+          "T": 2
+         },
+         "x": 580,
+         "y": 60
+        },
+        {
+         "id": "Scope",
+         "type": "Scope",
+         "params": {
+          "Eingaenge": 2
+         },
+         "x": 760,
+         "y": 160
+        }
+       ],
+       "lines": [
+        {
+         "from": {
+          "block": "Sollwert",
+          "port": 0
+         },
+         "to": {
+          "block": "Summe",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Summe",
+          "port": 0
+         },
+         "to": {
+          "block": "Regler",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Regler",
+          "port": 0
+         },
+         "to": {
+          "block": "Totzeit",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Totzeit",
+          "port": 0
+         },
+         "to": {
+          "block": "Strecke",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Strecke",
+          "port": 0
+         },
+         "to": {
+          "block": "Summe",
+          "port": 1
+         }
+        },
+        {
+         "from": {
+          "block": "Sollwert",
+          "port": 0
+         },
+         "to": {
+          "block": "Scope",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Strecke",
+          "port": 0
+         },
+         "to": {
+          "block": "Scope",
+          "port": 1
+         }
+        }
+       ]
+      }
+     },
+     "checks": [
+      {
+       "block": "PID",
+       "params": {
+        "Kp": 1,
+        "Ki": 0.5,
+        "D_aktiv": 0
+       }
+      },
+      {
+       "connected": true
+      },
+      {
+       "signal": "Strecke",
+       "final": 1,
+       "tol": 0.01,
+       "message": "Mit I-Anteil sollte die Regelgröße auf 1 kommen."
+      }
+     ]
+    },
+    {
+     "id": "chr",
+     "text": "Stelle den Regler nach **Chien, Hrones und Reswick** ein (aperiodisch, Führung): Lege im Command Window `Tu = 0.3`, `Tg = 2`, `Kp = 0.35 * Tg / Tu` und `Tn = 1.2 * Tg` an und trage im Block `Kp` und `Kp/Tn` als Parameter ein.",
+     "hint": "Blockparameter dürfen Ausdrücke mit Workspace-Variablen sein. Ki = Kp/Tn, weil die Parallelform Kp + Ki/s ist.",
+     "solution": {
+      "command": "Tu = 0.3\nTg = 2\nKp = 0.35 * Tg / Tu\nTn = 1.2 * Tg",
+      "model": {
+       "stopTime": 20,
+       "step": 0.01,
+       "blocks": [
+        {
+         "id": "Sollwert",
+         "type": "Step",
+         "params": {
+          "Zeit": 0
+         },
+         "x": 30,
+         "y": 60
+        },
+        {
+         "id": "Summe",
+         "type": "Sum",
+         "params": {
+          "Vorzeichen2": -1
+         },
+         "x": 170,
+         "y": 60
+        },
+        {
+         "id": "Regler",
+         "type": "PID",
+         "params": {
+          "Kp": "Kp",
+          "Ki": "Kp/Tn",
+          "D_aktiv": 0
+         },
+         "x": 280,
+         "y": 60
+        },
+        {
+         "id": "Totzeit",
+         "type": "TransportDelay",
+         "params": {
+          "Totzeit": 0.3
+         },
+         "x": 420,
+         "y": 60
+        },
+        {
+         "id": "Strecke",
+         "type": "PT1",
+         "params": {
+          "K": 1,
+          "T": 2
+         },
+         "x": 580,
+         "y": 60
+        },
+        {
+         "id": "Scope",
+         "type": "Scope",
+         "params": {
+          "Eingaenge": 2
+         },
+         "x": 760,
+         "y": 160
+        }
+       ],
+       "lines": [
+        {
+         "from": {
+          "block": "Sollwert",
+          "port": 0
+         },
+         "to": {
+          "block": "Summe",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Summe",
+          "port": 0
+         },
+         "to": {
+          "block": "Regler",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Regler",
+          "port": 0
+         },
+         "to": {
+          "block": "Totzeit",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Totzeit",
+          "port": 0
+         },
+         "to": {
+          "block": "Strecke",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Strecke",
+          "port": 0
+         },
+         "to": {
+          "block": "Summe",
+          "port": 1
+         }
+        },
+        {
+         "from": {
+          "block": "Sollwert",
+          "port": 0
+         },
+         "to": {
+          "block": "Scope",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Strecke",
+          "port": 0
+         },
+         "to": {
+          "block": "Scope",
+          "port": 1
+         }
+        }
+       ]
+      }
+     },
+     "checks": [
+      {
+       "var": "Kp",
+       "value": 2.3333,
+       "tol": 0.001
+      },
+      {
+       "var": "Tn",
+       "value": 2.4
+      },
+      {
+       "block": "PID",
+       "params": {
+        "Kp": 2.3333,
+        "Ki": 0.9722
+       },
+       "tol": 0.001,
+       "message": "Im PID-Block sollten Kp und Kp/Tn stehen."
+      },
+      {
+       "signal": "Strecke",
+       "final": 1,
+       "tol": 0.01
+      },
+      {
+       "signal": "Strecke",
+       "overshoot": {
+        "max": 10,
+        "reference": 1
+       },
+       "message": "Nach Chien/Hrones/Reswick (aperiodisch) sollte kaum Überschwingen entstehen."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "stellgroesse",
+   "title": "Stellgrößenbegrenzung und Anti-Windup",
+   "text": "04-stellgroesse.md",
+   "start": {
+    "kind": "model",
+    "content": {
+     "stopTime": 20,
+     "step": 0.01,
+     "blocks": [
+      {
+       "id": "Sollwert",
+       "type": "Step",
+       "params": {
+        "Zeit": 0
+       },
+       "x": 30,
+       "y": 60
+      },
+      {
+       "id": "Summe",
+       "type": "Sum",
+       "params": {
+        "Vorzeichen2": -1
+       },
+       "x": 170,
+       "y": 60
+      },
+      {
+       "id": "Regler",
+       "type": "PID",
+       "params": {
+        "Kp": "Kp",
+        "Ki": "Kp/Tn",
+        "D_aktiv": 0
+       },
+       "x": 280,
+       "y": 60
+      },
+      {
+       "id": "Totzeit",
+       "type": "TransportDelay",
+       "params": {
+        "Totzeit": 0.3
+       },
+       "x": 420,
+       "y": 60
+      },
+      {
+       "id": "Strecke",
+       "type": "PT1",
+       "params": {
+        "K": 1,
+        "T": 2
+       },
+       "x": 580,
+       "y": 60
+      },
+      {
+       "id": "Scope",
+       "type": "Scope",
+       "params": {
+        "Eingaenge": 2
+       },
+       "x": 760,
+       "y": 160
+      }
+     ],
+     "lines": [
+      {
+       "from": {
+        "block": "Sollwert",
+        "port": 0
+       },
+       "to": {
+        "block": "Summe",
+        "port": 0
+       }
+      },
+      {
+       "from": {
+        "block": "Summe",
+        "port": 0
+       },
+       "to": {
+        "block": "Regler",
+        "port": 0
+       }
+      },
+      {
+       "from": {
+        "block": "Regler",
+        "port": 0
+       },
+       "to": {
+        "block": "Totzeit",
+        "port": 0
+       }
+      },
+      {
+       "from": {
+        "block": "Totzeit",
+        "port": 0
+       },
+       "to": {
+        "block": "Strecke",
+        "port": 0
+       }
+      },
+      {
+       "from": {
+        "block": "Strecke",
+        "port": 0
+       },
+       "to": {
+        "block": "Summe",
+        "port": 1
+       }
+      },
+      {
+       "from": {
+        "block": "Sollwert",
+        "port": 0
+       },
+       "to": {
+        "block": "Scope",
+        "port": 0
+       }
+      },
+      {
+       "from": {
+        "block": "Strecke",
+        "port": 0
+       },
+       "to": {
+        "block": "Scope",
+        "port": 1
+       }
+      }
+     ]
+    }
+   },
+   "tasks": [
+    {
+     "id": "begrenzung",
+     "text": "Das Gebläse kann nur Stellwerte von 0 bis 1,5. Setze eine **Begrenzung** (Min 0, Max 1.5) zwischen Regler und Totzeit und schalte im PID-Regler `AntiWindup` auf **Anhalten an der Stellgrößenbeschränkung** mit `u_min = 0`, `u_max = 1.5`.",
+     "hint": "Die Leitung Regler → Totzeit löschen und über die Begrenzung führen. Ohne Anti-Windup integriert der I-Anteil weiter, solange die Stellgröße begrenzt ist, und der Kreis schwingt über.",
+     "solution": {
+      "command": "Tu = 0.3\nTg = 2\nKp = 0.35 * Tg / Tu\nTn = 1.2 * Tg",
+      "model": {
+       "stopTime": 20,
+       "step": 0.01,
+       "blocks": [
+        {
+         "id": "Sollwert",
+         "type": "Step",
+         "params": {
+          "Zeit": 0
+         },
+         "x": 30,
+         "y": 60
+        },
+        {
+         "id": "Summe",
+         "type": "Sum",
+         "params": {
+          "Vorzeichen2": -1
+         },
+         "x": 170,
+         "y": 60
+        },
+        {
+         "id": "Regler",
+         "type": "PID",
+         "params": {
+          "Kp": "Kp",
+          "Ki": "Kp/Tn",
+          "D_aktiv": 0,
+          "AntiWindup": 2,
+          "u_min": 0,
+          "u_max": 1.5
+         },
+         "x": 250,
+         "y": 60
+        },
+        {
+         "id": "Stellglied",
+         "type": "Saturation",
+         "params": {
+          "Min": 0,
+          "Max": 1.5
+         },
+         "x": 340,
+         "y": 60
+        },
+        {
+         "id": "Totzeit",
+         "type": "TransportDelay",
+         "params": {
+          "Totzeit": 0.3
+         },
+         "x": 420,
+         "y": 60
+        },
+        {
+         "id": "Strecke",
+         "type": "PT1",
+         "params": {
+          "K": 1,
+          "T": 2
+         },
+         "x": 580,
+         "y": 60
+        },
+        {
+         "id": "Scope",
+         "type": "Scope",
+         "params": {
+          "Eingaenge": 2
+         },
+         "x": 760,
+         "y": 160
+        }
+       ],
+       "lines": [
+        {
+         "from": {
+          "block": "Sollwert",
+          "port": 0
+         },
+         "to": {
+          "block": "Summe",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Summe",
+          "port": 0
+         },
+         "to": {
+          "block": "Regler",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Regler",
+          "port": 0
+         },
+         "to": {
+          "block": "Stellglied",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Stellglied",
+          "port": 0
+         },
+         "to": {
+          "block": "Totzeit",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Totzeit",
+          "port": 0
+         },
+         "to": {
+          "block": "Strecke",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Strecke",
+          "port": 0
+         },
+         "to": {
+          "block": "Summe",
+          "port": 1
+         }
+        },
+        {
+         "from": {
+          "block": "Sollwert",
+          "port": 0
+         },
+         "to": {
+          "block": "Scope",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Strecke",
+          "port": 0
+         },
+         "to": {
+          "block": "Scope",
+          "port": 1
+         }
+        }
+       ]
+      }
+     },
+     "checks": [
+      {
+       "block": "Saturation",
+       "params": {
+        "Min": 0,
+        "Max": 1.5
+       }
+      },
+      {
+       "line": {
+        "from": "PID",
+        "to": "Saturation"
+       }
+      },
+      {
+       "line": {
+        "from": "Saturation",
+        "to": "TransportDelay"
+       }
+      },
+      {
+       "block": "PID",
+       "params": {
+        "AntiWindup": 2,
+        "u_min": 0,
+        "u_max": 1.5
+       }
+      },
+      {
+       "signal": "Saturation",
+       "max": 1.5,
+       "min": 0
+      },
+      {
+       "signal": "Strecke",
+       "final": 1,
+       "tol": 0.01
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fuellstand",
+   "title": "Die Füllstandsstrecke mit Kennlinie",
+   "text": "05-fuellstand.md",
+   "start": {
+    "kind": "model",
+    "content": {
+     "stopTime": 30,
+     "step": 0.01,
+     "blocks": [],
+     "lines": []
+    }
+   },
+   "tasks": [
+    {
+     "id": "tank",
+     "text": "Baue den Tank: **Zufluss (Sprung auf 1 bei t = 0) → Summe → Verstärkung 1/A (A = 1) → Integrator** (Füllstand h). Der Abfluss hängt über eine **Kennlinie** vom Füllstand ab und geht auf Eingang 2 der Summe. Kennlinie: X = `0 0.25 1 2.25 4`, Y = `0 0.5 1 1.5 2` (Wurzel-Gesetz nach Torricelli).",
+     "hint": "Integrator unter **Kontinuierlich**, Kennlinie unter **Unstetigkeiten**. Im Gleichgewicht fließt so viel ab wie zu: √h = 1, also h = 1.",
+     "solution": {
+      "model": {
+       "stopTime": 30,
+       "step": 0.01,
+       "blocks": [
+        {
+         "id": "Zufluss",
+         "type": "Step",
+         "params": {
+          "Zeit": 0,
+          "Endwert": 1
+         }
+        },
+        {
+         "id": "Bilanz",
+         "type": "Sum",
+         "params": {
+          "Vorzeichen2": -1
+         }
+        },
+        {
+         "id": "Querschnitt",
+         "type": "Gain",
+         "params": {
+          "K": 1
+         }
+        },
+        {
+         "id": "Füllstand",
+         "type": "Integrator",
+         "params": {
+          "Startwert": 0
+         }
+        },
+        {
+         "id": "Abfluss",
+         "type": "Lookup",
+         "params": {
+          "X": [
+           0,
+           0.25,
+           1,
+           2.25,
+           4
+          ],
+          "Y": [
+           0,
+           0.5,
+           1,
+           1.5,
+           2
+          ]
+         }
+        },
+        {
+         "id": "Scope",
+         "type": "Scope",
+         "params": {
+          "Eingaenge": 1
+         }
+        }
+       ],
+       "lines": [
+        {
+         "from": {
+          "block": "Zufluss",
+          "port": 0
+         },
+         "to": {
+          "block": "Bilanz",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Bilanz",
+          "port": 0
+         },
+         "to": {
+          "block": "Querschnitt",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Querschnitt",
+          "port": 0
+         },
+         "to": {
+          "block": "Füllstand",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Füllstand",
+          "port": 0
+         },
+         "to": {
+          "block": "Abfluss",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Abfluss",
+          "port": 0
+         },
+         "to": {
+          "block": "Bilanz",
+          "port": 1
+         }
+        },
+        {
+         "from": {
+          "block": "Füllstand",
+          "port": 0
+         },
+         "to": {
+          "block": "Scope",
+          "port": 0
+         }
+        }
+       ]
+      }
+     },
+     "checks": [
+      {
+       "block": "Integrator"
+      },
+      {
+       "block": "Lookup"
+      },
+      {
+       "line": {
+        "from": "Integrator",
+        "to": "Lookup"
+       }
+      },
+      {
+       "line": {
+        "from": "Lookup",
+        "to": "Sum",
+        "input": 2
+       }
+      },
+      {
+       "connected": true
+      },
+      {
+       "signal": "Integrator",
+       "final": 1,
+       "tol": 0.01,
+       "message": "Im Gleichgewicht sollte der Füllstand bei 1 liegen (Zufluss 1 = Abfluss √h)."
+      }
+     ]
+    },
+    {
+     "id": "tankregler",
+     "text": "Regle den Füllstand auf **h = 2**: Sollwert (Sprung auf 2) → Summe (Regelabweichung) → PI-Regler (`Kp = 2`, `Ki = 0.5`, D aus) → **Pumpe** als Begrenzung 0 … 3 → Zufluss des Tanks. Der Füllstand geht auf Eingang 2 der Regelabweichung.",
+     "hint": "Den Sprung als Zufluss durch die Kette Sollwert → Summe → PID → Begrenzung ersetzen. Die Pumpe kann nicht absaugen, deshalb Min = 0.",
+     "solution": {
+      "model": {
+       "stopTime": 30,
+       "step": 0.01,
+       "blocks": [
+        {
+         "id": "Sollwert",
+         "type": "Step",
+         "params": {
+          "Zeit": 0,
+          "Endwert": 2
+         }
+        },
+        {
+         "id": "Regelabweichung",
+         "type": "Sum",
+         "params": {
+          "Vorzeichen2": -1
+         }
+        },
+        {
+         "id": "Regler",
+         "type": "PID",
+         "params": {
+          "Kp": 2,
+          "Ki": 0.5,
+          "D_aktiv": 0
+         }
+        },
+        {
+         "id": "Pumpe",
+         "type": "Saturation",
+         "params": {
+          "Min": 0,
+          "Max": 3
+         }
+        },
+        {
+         "id": "Bilanz",
+         "type": "Sum",
+         "params": {
+          "Vorzeichen2": -1
+         }
+        },
+        {
+         "id": "Querschnitt",
+         "type": "Gain",
+         "params": {
+          "K": 1
+         }
+        },
+        {
+         "id": "Füllstand",
+         "type": "Integrator",
+         "params": {
+          "Startwert": 0
+         }
+        },
+        {
+         "id": "Abfluss",
+         "type": "Lookup",
+         "params": {
+          "X": [
+           0,
+           0.25,
+           1,
+           2.25,
+           4
+          ],
+          "Y": [
+           0,
+           0.5,
+           1,
+           1.5,
+           2
+          ]
+         }
+        },
+        {
+         "id": "Scope",
+         "type": "Scope",
+         "params": {
+          "Eingaenge": 2
+         }
+        }
+       ],
+       "lines": [
+        {
+         "from": {
+          "block": "Sollwert",
+          "port": 0
+         },
+         "to": {
+          "block": "Regelabweichung",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Regelabweichung",
+          "port": 0
+         },
+         "to": {
+          "block": "Regler",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Regler",
+          "port": 0
+         },
+         "to": {
+          "block": "Pumpe",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Pumpe",
+          "port": 0
+         },
+         "to": {
+          "block": "Bilanz",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Bilanz",
+          "port": 0
+         },
+         "to": {
+          "block": "Querschnitt",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Querschnitt",
+          "port": 0
+         },
+         "to": {
+          "block": "Füllstand",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Füllstand",
+          "port": 0
+         },
+         "to": {
+          "block": "Abfluss",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Abfluss",
+          "port": 0
+         },
+         "to": {
+          "block": "Bilanz",
+          "port": 1
+         }
+        },
+        {
+         "from": {
+          "block": "Füllstand",
+          "port": 0
+         },
+         "to": {
+          "block": "Regelabweichung",
+          "port": 1
+         }
+        },
+        {
+         "from": {
+          "block": "Sollwert",
+          "port": 0
+         },
+         "to": {
+          "block": "Scope",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Füllstand",
+          "port": 0
+         },
+         "to": {
+          "block": "Scope",
+          "port": 1
+         }
+        }
+       ]
+      }
+     },
+     "checks": [
+      {
+       "block": "PID",
+       "params": {
+        "Kp": 2,
+        "Ki": 0.5
+       }
+      },
+      {
+       "block": "Saturation",
+       "params": {
+        "Min": 0,
+        "Max": 3
+       }
+      },
+      {
+       "line": {
+        "from": "Integrator",
+        "to": "Sum",
+        "input": 2
+       }
+      },
+      {
+       "connected": true
+      },
+      {
+       "signal": "Integrator",
+       "final": 2,
+       "tol": 0.01,
+       "message": "Der Füllstand sollte auf den Sollwert 2 geregelt werden."
+      },
+      {
+       "signal": "Saturation",
+       "max": 3,
+       "min": 0
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
