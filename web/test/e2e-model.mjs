@@ -125,6 +125,20 @@ try {
   check((await page.$$('scope-window')).length === 1, 'Abgedockt in ein eigenes Browserfenster');
   await p.locator('button:text-is("Andocken")').click().catch(() => {}); // das Fenster schließt sich dabei
   await until(() => document.querySelectorAll('scope-window').length === 2);
+  // Messen: Min, Max und Mittel nur zwischen den beiden Messlinien (hier rückwärts gesetzt: 3 s und 1 s)
+  await page.locator('scope-window').first().locator('button:text-is("Messen")').click();
+  const measured = await page.evaluate(async () => {
+    const w = document.querySelector('scope-window');
+    w.cursors = [3, 1];
+    await w.updateComplete;
+    const { t, s } = w.data, y = s[0], inside = y.filter((_, i) => t[i] >= 1 - 1e-9 && t[i] <= 3 + 1e-9);
+    const cells = [...w.querySelectorAll('.sw-measure tbody tr:first-child td')].slice(4, 7).map(c => +c.textContent);
+    return { range: w.querySelector('.sw-range')?.textContent.trim(), cells, expected: [Math.min(...inside), Math.max(...inside)], whole: [Math.min(...y), Math.max(...y)] };
+  });
+  const near = (a, b) => Math.abs(a - b) <= 1e-4 * Math.max(1, Math.abs(b));
+  check(measured.range === 'Bereich 1 … 3 s' && near(measured.cells[0], measured.expected[0]) && near(measured.cells[1], measured.expected[1])
+    && (measured.expected[0] !== measured.whole[0] || measured.expected[1] !== measured.whole[1]),
+    `Statistik nur zwischen den Messlinien (${JSON.stringify(measured)})`);
   for (let i = 0; i < 2; i++) await page.locator('scope-window').first().locator('button[title="Schließen"]').click();
   check(!(await page.$('scope-window')), 'Andocken und schließen');
 

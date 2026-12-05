@@ -3,20 +3,12 @@ import { LitElement, html, nothing } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import type { ScopeWindowState } from '../engine/model';
+import { rangeStats, valueAt } from './measure';
 import { DARK_SERIES, drawPlot, type Plotted } from './scope';
 
 export interface ScopeData { t: number[]; s: number[][]; n: string[] }
 
 const num = (v: number) => (Number.isFinite(v) ? String(+v.toPrecision(5)) : '–');
-/** Wert zur Zeit t, linear interpoliert */
-function valueAt(t: number[], y: number[], at: number) {
-  let lo = 0, hi = t.length - 1;
-  if (at <= t[0]) return y[0];
-  if (at >= t[hi]) return y[hi];
-  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (t[m] <= at) lo = m; else hi = m; }
-  return y[lo] + (y[hi] - y[lo]) * (at - t[lo]) / (t[hi] - t[lo]);
-}
-
 @customElement('scope-window')
 export class ScopeWindow extends LitElement {
   @property({ attribute: false }) data: ScopeData = { t: [], s: [], n: [] };
@@ -127,15 +119,17 @@ export class ScopeWindow extends LitElement {
     }}></label>`;
   }
 
+  /** Werte an den Messlinien; Min, Max, Mittel und Effektivwert nur über den Bereich zwischen den beiden Linien */
   private renderMeasure() {
     if (!this.cursors) return nothing;
-    const { t, s, n } = this.data, [a, b] = this.cursors, dt = Math.abs(b - a);
-    return html`<table class="sw-measure"><thead><tr><th>Δt = ${num(dt)} s, 1/Δt = ${num(1 / dt)} Hz</th><th>t = ${num(a)}</th><th>t = ${num(b)}</th><th>Δ</th><th>Min</th><th>Max</th><th>Mittel</th></tr></thead>
+    const { t, s, n } = this.data, [a, b] = this.cursors, dt = Math.abs(b - a), stats = s.map(y => rangeStats(t, y, a, b));
+    const range = stats[0] ? `${num(stats[0].from)} … ${num(stats[0].to)}` : `${num(Math.min(a, b))} … ${num(Math.max(a, b))}`;
+    return html`<table class="sw-measure"><thead><tr><th colspan="4">Δt = ${num(dt)} s, 1/Δt = ${num(1 / dt)} Hz</th>
+        <th colspan="4" class="sw-range" title="Statistik nur zwischen den beiden Messlinien">Bereich ${range}${this.xUnit}</th></tr>
+      <tr><th></th><th>t = ${num(a)}</th><th>t = ${num(b)}</th><th>Δ</th><th>Min</th><th>Max</th><th>Mittel</th><th>Effektiv</th></tr></thead>
       <tbody>${s.map((y, k) => {
-        const [ya, yb] = [valueAt(t, y, a), valueAt(t, y, b)];
-        let lo = Infinity, hi = -Infinity, sum = 0;
-        for (const v of y) { if (v < lo) lo = v; if (v > hi) hi = v; sum += v; }
-        return html`<tr><td style="color:${DARK_SERIES[k % DARK_SERIES.length]}">${n[k]}</td>${[ya, yb, yb - ya, lo, hi, sum / y.length].map(v => html`<td>${num(v)}</td>`)}</tr>`;
+        const [ya, yb] = [valueAt(t, y, a), valueAt(t, y, b)], st = stats[k];
+        return html`<tr><td style="color:${DARK_SERIES[k % DARK_SERIES.length]}">${n[k]}</td>${[ya, yb, yb - ya, st.min, st.max, st.mean, st.rms].map(v => html`<td>${num(v)}</td>`)}</tr>`;
       })}</tbody></table>`;
   }
 
