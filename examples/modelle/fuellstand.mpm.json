@@ -1,0 +1,456 @@
+{
+  "format": "matperfekt-model",
+  "version": 1,
+  "name": "Füllstand",
+  "model": {
+    "stopTime": 200,
+    "step": 0.05,
+    "solver": "rk4",
+    "blocks": [
+      {
+        "id": "Sollwert",
+        "type": "Step",
+        "x": 40,
+        "y": 70,
+        "params": {
+          "Zeit": 5,
+          "Endwert": 0.5,
+          "Anfangswert": 0
+        }
+      },
+      {
+        "id": "Regelabweichung",
+        "type": "Sum",
+        "x": 160,
+        "y": 70,
+        "params": {
+          "Vorzeichen2": -1
+        }
+      },
+      {
+        "id": "Regler",
+        "type": "PID",
+        "x": 270,
+        "y": 60,
+        "params": {
+          "Struktur": 1,
+          "Kp": 40,
+          "Tn": 30,
+          "I_aktiv": 1,
+          "D_aktiv": 0,
+          "N": 10,
+          "AntiWindup": 2,
+          "u_min": 0,
+          "u_max": 10
+        }
+      },
+      {
+        "id": "Tank",
+        "type": "Submodel",
+        "x": 420,
+        "y": 60,
+        "params": {},
+        "sub": {
+          "blocks": [
+            {
+              "id": "Pumpenspannung",
+              "type": "SubIn",
+              "x": 30,
+              "y": 60,
+              "params": {
+                "Nummer": 1
+              }
+            },
+            {
+              "id": "Pumpe",
+              "type": "Lookup",
+              "x": 150,
+              "y": 60,
+              "params": {
+                "X": [
+                  0,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6,
+                  7,
+                  8,
+                  9,
+                  10
+                ],
+                "Y": [
+                  0,
+                  0,
+                  0.04,
+                  0.09,
+                  0.14,
+                  0.18,
+                  0.215,
+                  0.245,
+                  0.27,
+                  0.29
+                ],
+                "Interpolation": 0,
+                "Extrapolation": 0
+              }
+            },
+            {
+              "id": "Bilanz",
+              "type": "Sum",
+              "x": 290,
+              "y": 70,
+              "params": {
+                "Vorzeichen2": -1
+              }
+            },
+            {
+              "id": "durch A",
+              "type": "Gain",
+              "x": 390,
+              "y": 70,
+              "params": {
+                "K": 0.05
+              }
+            },
+            {
+              "id": "Füllstand",
+              "type": "IntegratorLimited",
+              "x": 490,
+              "y": 60,
+              "params": {
+                "Startwert": 0,
+                "Min": 0,
+                "Max": 1
+              }
+            },
+            {
+              "id": "h",
+              "type": "SubOut",
+              "x": 640,
+              "y": 60,
+              "params": {
+                "Nummer": 1
+              }
+            },
+            {
+              "id": "Zufluss",
+              "type": "SubOut",
+              "x": 290,
+              "y": 0,
+              "params": {
+                "Nummer": 2
+              }
+            },
+            {
+              "id": "2g",
+              "type": "Gain",
+              "x": 530,
+              "y": 180,
+              "params": {
+                "K": 19.62
+              }
+            },
+            {
+              "id": "Wurzel",
+              "type": "Sqrt",
+              "x": 420,
+              "y": 180,
+              "params": {}
+            },
+            {
+              "id": "A_ab",
+              "type": "Gain",
+              "x": 320,
+              "y": 180,
+              "params": {
+                "K": 0.05
+              }
+            }
+          ],
+          "lines": [
+            {
+              "from": {
+                "block": "Pumpenspannung",
+                "port": 0
+              },
+              "to": {
+                "block": "Pumpe",
+                "port": 0
+              }
+            },
+            {
+              "from": {
+                "block": "Pumpe",
+                "port": 0
+              },
+              "to": {
+                "block": "Bilanz",
+                "port": 0
+              },
+              "name": "q_zu"
+            },
+            {
+              "from": {
+                "block": "Pumpe",
+                "port": 0
+              },
+              "to": {
+                "block": "Zufluss",
+                "port": 0
+              }
+            },
+            {
+              "from": {
+                "block": "Bilanz",
+                "port": 0
+              },
+              "to": {
+                "block": "durch A",
+                "port": 0
+              }
+            },
+            {
+              "from": {
+                "block": "durch A",
+                "port": 0
+              },
+              "to": {
+                "block": "Füllstand",
+                "port": 0
+              }
+            },
+            {
+              "from": {
+                "block": "Füllstand",
+                "port": 0
+              },
+              "to": {
+                "block": "h",
+                "port": 0
+              }
+            },
+            {
+              "from": {
+                "block": "Füllstand",
+                "port": 0
+              },
+              "to": {
+                "block": "2g",
+                "port": 0
+              }
+            },
+            {
+              "from": {
+                "block": "2g",
+                "port": 0
+              },
+              "to": {
+                "block": "Wurzel",
+                "port": 0
+              }
+            },
+            {
+              "from": {
+                "block": "Wurzel",
+                "port": 0
+              },
+              "to": {
+                "block": "A_ab",
+                "port": 0
+              }
+            },
+            {
+              "from": {
+                "block": "A_ab",
+                "port": 0
+              },
+              "to": {
+                "block": "Bilanz",
+                "port": 1
+              },
+              "name": "q_ab"
+            }
+          ],
+          "shapes": [
+            {
+              "type": "text",
+              "x": 20,
+              "y": 230,
+              "w": 0,
+              "h": 0,
+              "text": "Torricelli: q_ab = A_ab·√(2·g·h)    dh/dt = (q_zu − q_ab)/A    0 ≤ h ≤ h_max = 1 m",
+              "size": 13,
+              "color": "#475569"
+            }
+          ]
+        }
+      },
+      {
+        "id": "Scope",
+        "type": "Scope",
+        "x": 640,
+        "y": 60,
+        "params": {
+          "Eingaenge": 3
+        }
+      },
+      {
+        "id": "h",
+        "type": "ToWorkspace",
+        "x": 640,
+        "y": 200,
+        "params": {
+          "Variable": "h"
+        }
+      },
+      {
+        "id": "u",
+        "type": "ToWorkspace",
+        "x": 420,
+        "y": 200,
+        "params": {
+          "Variable": "u"
+        }
+      },
+      {
+        "id": "q_zu",
+        "type": "ToWorkspace",
+        "x": 640,
+        "y": 270,
+        "params": {
+          "Variable": "q_zu"
+        }
+      }
+    ],
+    "lines": [
+      {
+        "from": {
+          "block": "Sollwert",
+          "port": 0
+        },
+        "to": {
+          "block": "Regelabweichung",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Regelabweichung",
+          "port": 0
+        },
+        "to": {
+          "block": "Regler",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Regler",
+          "port": 0
+        },
+        "to": {
+          "block": "Tank",
+          "port": 0
+        },
+        "name": "u"
+      },
+      {
+        "from": {
+          "block": "Tank",
+          "port": 0
+        },
+        "to": {
+          "block": "Regelabweichung",
+          "port": 1
+        },
+        "name": "h"
+      },
+      {
+        "from": {
+          "block": "Sollwert",
+          "port": 0
+        },
+        "to": {
+          "block": "Scope",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Tank",
+          "port": 0
+        },
+        "to": {
+          "block": "Scope",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Regler",
+          "port": 0
+        },
+        "to": {
+          "block": "Scope",
+          "port": 2
+        }
+      },
+      {
+        "from": {
+          "block": "Tank",
+          "port": 0
+        },
+        "to": {
+          "block": "h",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Regler",
+          "port": 0
+        },
+        "to": {
+          "block": "u",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Tank",
+          "port": 1
+        },
+        "to": {
+          "block": "q_zu",
+          "port": 0
+        },
+        "name": "q_zu"
+      }
+    ],
+    "shapes": [
+      {
+        "type": "text",
+        "x": 20,
+        "y": -40,
+        "w": 0,
+        "h": 0,
+        "text": "Füllstandsregelung: Tank mit Pumpe (Kennlinie) und freiem Ablauf (Torricelli)",
+        "size": 18,
+        "color": "#111827",
+        "bold": true
+      },
+      {
+        "type": "text",
+        "x": 20,
+        "y": 340,
+        "w": 0,
+        "h": 0,
+        "text": "Doppelklick auf „Tank“ zeigt die Strecke. Die Pumpenkennlinie steht im Block „Pumpe“ als Tabelle.",
+        "size": 13,
+        "color": "#475569"
+      }
+    ]
+  },
+  "csharp": ""
+}

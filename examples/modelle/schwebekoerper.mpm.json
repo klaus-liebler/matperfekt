@@ -1,0 +1,543 @@
+{
+  "format": "matperfekt-model",
+  "version": 1,
+  "name": "Schwebekörper",
+  "model": {
+    "stopTime": 20,
+    "step": 0.01,
+    "solver": "rk4",
+    "blocks": [
+      {
+        "id": "Lüfter",
+        "type": "Step",
+        "x": 40,
+        "y": 110,
+        "params": {
+          "Zeit": 1,
+          "Endwert": 5,
+          "Anfangswert": 0
+        }
+      },
+      {
+        "id": "Schwebekörper",
+        "type": "Submodel",
+        "x": 220,
+        "y": 60,
+        "params": {},
+        "sub": {
+          "blocks": [
+            {
+              "id": "Lüfterspannung",
+              "type": "SubIn",
+              "x": 40,
+              "y": 80,
+              "params": {
+                "Nummer": 1
+              }
+            },
+            {
+              "id": "PTn",
+              "type": "PTn",
+              "x": 160,
+              "y": 80,
+              "params": {
+                "K": 0.1,
+                "Eingabe": 0,
+                "T_E": 0.8,
+                "T_B": 3.5
+              }
+            },
+            {
+              "id": "Höhe",
+              "type": "SubOut",
+              "x": 300,
+              "y": 80,
+              "params": {
+                "Nummer": 1
+              }
+            }
+          ],
+          "lines": [
+            {
+              "from": {
+                "block": "Lüfterspannung",
+                "port": 0
+              },
+              "to": {
+                "block": "PTn",
+                "port": 0
+              }
+            },
+            {
+              "from": {
+                "block": "PTn",
+                "port": 0
+              },
+              "to": {
+                "block": "Höhe",
+                "port": 0
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "Küpfmüller",
+        "type": "Submodel",
+        "x": 220,
+        "y": 160,
+        "params": {},
+        "sub": {
+          "blocks": [
+            {
+              "id": "Lüfterspannung",
+              "type": "SubIn",
+              "x": 40,
+              "y": 80,
+              "params": {
+                "Nummer": 1
+              }
+            },
+            {
+              "id": "Totzeit",
+              "type": "TransportDelay",
+              "x": 160,
+              "y": 80,
+              "params": {
+                "Totzeit": 0.8,
+                "Anfangswert": 0
+              }
+            },
+            {
+              "id": "PT1",
+              "type": "PT1",
+              "x": 280,
+              "y": 80,
+              "params": {
+                "K": 0.1,
+                "T": 3.5
+              }
+            },
+            {
+              "id": "Höhe",
+              "type": "SubOut",
+              "x": 420,
+              "y": 80,
+              "params": {
+                "Nummer": 1
+              }
+            }
+          ],
+          "lines": [
+            {
+              "from": {
+                "block": "Lüfterspannung",
+                "port": 0
+              },
+              "to": {
+                "block": "Totzeit",
+                "port": 0
+              }
+            },
+            {
+              "from": {
+                "block": "Totzeit",
+                "port": 0
+              },
+              "to": {
+                "block": "PT1",
+                "port": 0
+              }
+            },
+            {
+              "from": {
+                "block": "PT1",
+                "port": 0
+              },
+              "to": {
+                "block": "Höhe",
+                "port": 0
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "Vergleich",
+        "type": "Scope",
+        "x": 460,
+        "y": 90,
+        "params": {
+          "Eingaenge": 3
+        }
+      },
+      {
+        "id": "h_ptn",
+        "type": "ToWorkspace",
+        "x": 460,
+        "y": 30,
+        "params": {
+          "Variable": "h_ptn"
+        }
+      },
+      {
+        "id": "h_kuepf",
+        "type": "ToWorkspace",
+        "x": 460,
+        "y": 230,
+        "params": {
+          "Variable": "h_kuepf"
+        }
+      },
+      {
+        "id": "Sollwert",
+        "type": "Step",
+        "x": 40,
+        "y": 400,
+        "params": {
+          "Zeit": 1,
+          "Endwert": 0.5,
+          "Anfangswert": 0
+        }
+      },
+      {
+        "id": "Regelabweichung",
+        "type": "Sum",
+        "x": 160,
+        "y": 400,
+        "params": {
+          "Vorzeichen2": -1
+        }
+      },
+      {
+        "id": "Regler",
+        "type": "PID",
+        "x": 270,
+        "y": 390,
+        "params": {
+          "Struktur": 1,
+          "Kp": 26.25,
+          "Tn": 3.5,
+          "Tv": 0.4,
+          "N": 20,
+          "AntiWindup": 2,
+          "u_min": 0,
+          "u_max": 10
+        }
+      },
+      {
+        "id": "Strecke",
+        "type": "Submodel",
+        "x": 420,
+        "y": 380,
+        "params": {},
+        "sub": {
+          "blocks": [
+            {
+              "id": "Lüfterspannung",
+              "type": "SubIn",
+              "x": 40,
+              "y": 80,
+              "params": {
+                "Nummer": 1
+              }
+            },
+            {
+              "id": "PTn",
+              "type": "PTn",
+              "x": 160,
+              "y": 80,
+              "params": {
+                "K": 0.1,
+                "Eingabe": 0,
+                "T_E": 0.8,
+                "T_B": 3.5
+              }
+            },
+            {
+              "id": "Höhe",
+              "type": "SubOut",
+              "x": 300,
+              "y": 80,
+              "params": {
+                "Nummer": 1
+              }
+            }
+          ],
+          "lines": [
+            {
+              "from": {
+                "block": "Lüfterspannung",
+                "port": 0
+              },
+              "to": {
+                "block": "PTn",
+                "port": 0
+              }
+            },
+            {
+              "from": {
+                "block": "PTn",
+                "port": 0
+              },
+              "to": {
+                "block": "Höhe",
+                "port": 0
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "Scope",
+        "type": "Scope",
+        "x": 640,
+        "y": 400,
+        "params": {
+          "Eingaenge": 3
+        }
+      },
+      {
+        "id": "h",
+        "type": "ToWorkspace",
+        "x": 640,
+        "y": 520,
+        "params": {
+          "Variable": "h"
+        }
+      },
+      {
+        "id": "u",
+        "type": "ToWorkspace",
+        "x": 420,
+        "y": 520,
+        "params": {
+          "Variable": "u"
+        }
+      }
+    ],
+    "lines": [
+      {
+        "from": {
+          "block": "Lüfter",
+          "port": 0
+        },
+        "to": {
+          "block": "Schwebekörper",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Lüfter",
+          "port": 0
+        },
+        "to": {
+          "block": "Küpfmüller",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Lüfter",
+          "port": 0
+        },
+        "to": {
+          "block": "Vergleich",
+          "port": 0
+        },
+        "name": "u_Lüfter"
+      },
+      {
+        "from": {
+          "block": "Schwebekörper",
+          "port": 0
+        },
+        "to": {
+          "block": "Vergleich",
+          "port": 1
+        },
+        "name": "h_PTn"
+      },
+      {
+        "from": {
+          "block": "Küpfmüller",
+          "port": 0
+        },
+        "to": {
+          "block": "Vergleich",
+          "port": 2
+        },
+        "name": "h_Küpfmüller"
+      },
+      {
+        "from": {
+          "block": "Schwebekörper",
+          "port": 0
+        },
+        "to": {
+          "block": "h_ptn",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Küpfmüller",
+          "port": 0
+        },
+        "to": {
+          "block": "h_kuepf",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Sollwert",
+          "port": 0
+        },
+        "to": {
+          "block": "Regelabweichung",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Regelabweichung",
+          "port": 0
+        },
+        "to": {
+          "block": "Regler",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Regler",
+          "port": 0
+        },
+        "to": {
+          "block": "Strecke",
+          "port": 0
+        },
+        "name": "u"
+      },
+      {
+        "from": {
+          "block": "Strecke",
+          "port": 0
+        },
+        "to": {
+          "block": "Regelabweichung",
+          "port": 1
+        },
+        "name": "h"
+      },
+      {
+        "from": {
+          "block": "Sollwert",
+          "port": 0
+        },
+        "to": {
+          "block": "Scope",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Strecke",
+          "port": 0
+        },
+        "to": {
+          "block": "Scope",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Regler",
+          "port": 0
+        },
+        "to": {
+          "block": "Scope",
+          "port": 2
+        }
+      },
+      {
+        "from": {
+          "block": "Strecke",
+          "port": 0
+        },
+        "to": {
+          "block": "h",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Regler",
+          "port": 0
+        },
+        "to": {
+          "block": "u",
+          "port": 0
+        }
+      }
+    ],
+    "shapes": [
+      {
+        "type": "text",
+        "x": 20,
+        "y": -40,
+        "w": 0,
+        "h": 0,
+        "text": "Schwebekörper: PTn nach Strejc und Küpfmüller-Näherung",
+        "size": 18,
+        "color": "#111827",
+        "bold": true
+      },
+      {
+        "type": "rect",
+        "x": 10,
+        "y": 10,
+        "w": 600,
+        "h": 290,
+        "color": "#64748b",
+        "width": 1,
+        "dash": "dashed",
+        "fill": "#f8fafc"
+      },
+      {
+        "type": "text",
+        "x": 20,
+        "y": 16,
+        "w": 0,
+        "h": 0,
+        "text": "Sprungantworten: 5 V auf den Lüfter",
+        "size": 13,
+        "color": "#475569"
+      },
+      {
+        "type": "rect",
+        "x": 10,
+        "y": 330,
+        "w": 760,
+        "h": 260,
+        "color": "#64748b",
+        "width": 1,
+        "dash": "dashed",
+        "fill": "#f8fafc"
+      },
+      {
+        "type": "text",
+        "x": 20,
+        "y": 336,
+        "w": 0,
+        "h": 0,
+        "text": "Regelkreis, PID nach Chien-Hrones-Reswick (aperiodisch)",
+        "size": 13,
+        "color": "#475569"
+      }
+    ]
+  },
+  "csharp": ""
+}

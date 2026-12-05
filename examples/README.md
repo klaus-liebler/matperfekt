@@ -14,6 +14,9 @@ Ein Modell simuliert sofort nach dem Öffnen. Parameter lassen sich rechts ände
 | `zweipunktregler` | Heizung mit Relais und Hysterese |
 | `tank` | Tank mit Ablauf. Die Blöcke benutzen die Variablen `u0`, `c1` und `c2`: erst `skripte/06-tank-parameter` ausführen |
 | `esp32-regelkreis` | Regler im Browser, Strecke am ESP32-S3: PWM an GPIO 2, 10 kΩ zu GPIO 1, dort 10 µF gegen GND. **Gerät verbinden**, dann **Echtzeit**. Sollwert mit ↑ und ↓, Kp mit + und − oder am Slider |
+| `schwebekoerper` | Lehrstrecke Schwebekörper: PTn nach Strejc (T_E = 0,8 s, T_B = 3,5 s) und Küpfmüller-Näherung (Totzeit + PT1) als Submodelle im Vergleich, darunter ein PID-Regelkreis nach Chien-Hrones-Reswick. Auswertung: `skripte/08-schwebekoerper-auswertung` |
+| `fuellstand` | Lehrstrecke Füllstand: Tank als Submodell mit Pumpenkennlinie (Kennlinie), Ablauf nach Torricelli q_ab = A_ab·√(2gh) und begrenztem Integrator 0 ≤ h ≤ 1 m, PI-Regler mit Stellgrößenbegrenzung. Auswertung: `skripte/09-fuellstand-auswertung` |
+| `submodell-regelkreis` | Regelkreis mit der Strecke als Submodell, beschriftet mit Text und Rechteck |
 | `eigener-csharp-block` | Regelkreis mit Sättigung und PT2 aus eigenem C#-Code |
 
 ## Skripte (`skripte/`)
@@ -29,6 +32,8 @@ Mit F5 ausführen.
 | `05-offenes-modell-simulieren` | Das geöffnete Modell aus dem Skript heraus verändern |
 | `06-tank-parameter` | Variablen für das Modell `tank` |
 | `07-tank-auswertung` | Auswertung des Signals, das `tank` in den Workspace schreibt |
+| `08-schwebekoerper-auswertung` | Erst `schwebekoerper` öffnen. Misst T_E und T_B über die Wendetangente, vergleicht PTn und Küpfmüller, Kennwerte des Regelkreises |
+| `09-fuellstand-auswertung` | Erst `fuellstand` öffnen. Anstiegs- und Ausregelzeit, Überschwingen, Arbeitspunkt der Pumpe, linearisierte Strecke |
 
 ## C#-Blöcke (`bloecke/`)
 

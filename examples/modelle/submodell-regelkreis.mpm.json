@@ -1,0 +1,249 @@
+{
+  "format": "matperfekt-model",
+  "version": 1,
+  "name": "Submodell-Regelkreis",
+  "model": {
+    "stopTime": 15,
+    "step": 0.01,
+    "solver": "rk4",
+    "blocks": [
+      {
+        "id": "Sollwert",
+        "type": "Step",
+        "x": 30,
+        "y": 80,
+        "params": {
+          "Zeit": 1,
+          "Endwert": 1
+        }
+      },
+      {
+        "id": "Differenz",
+        "type": "Sum",
+        "x": 150,
+        "y": 80,
+        "params": {
+          "Vorzeichen2": -1
+        }
+      },
+      {
+        "id": "Regler",
+        "type": "PID",
+        "x": 260,
+        "y": 70,
+        "params": {
+          "Kp": 1.2,
+          "Ki": 0.6,
+          "Kd": 0.3,
+          "N": 20
+        }
+      },
+      {
+        "id": "Strecke",
+        "type": "Submodel",
+        "x": 410,
+        "y": 70,
+        "params": {},
+        "sub": {
+          "blocks": [
+            {
+              "id": "u",
+              "type": "SubIn",
+              "x": 30,
+              "y": 60,
+              "params": {
+                "Nummer": 1
+              }
+            },
+            {
+              "id": "Antrieb",
+              "type": "PT1",
+              "x": 140,
+              "y": 60,
+              "params": {
+                "K": 2,
+                "T": 0.5
+              }
+            },
+            {
+              "id": "Last",
+              "type": "TransferFcn",
+              "x": 260,
+              "y": 60,
+              "params": {
+                "Zaehler": [
+                  1
+                ],
+                "Nenner": [
+                  1,
+                  1.2,
+                  1
+                ]
+              }
+            },
+            {
+              "id": "y",
+              "type": "SubOut",
+              "x": 400,
+              "y": 60,
+              "params": {
+                "Nummer": 1
+              }
+            }
+          ],
+          "lines": [
+            {
+              "from": {
+                "block": "u",
+                "port": 0
+              },
+              "to": {
+                "block": "Antrieb",
+                "port": 0
+              }
+            },
+            {
+              "from": {
+                "block": "Antrieb",
+                "port": 0
+              },
+              "to": {
+                "block": "Last",
+                "port": 0
+              }
+            },
+            {
+              "from": {
+                "block": "Last",
+                "port": 0
+              },
+              "to": {
+                "block": "y",
+                "port": 0
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "Scope",
+        "type": "Scope",
+        "x": 600,
+        "y": 80,
+        "params": {
+          "Eingaenge": 2
+        }
+      }
+    ],
+    "lines": [
+      {
+        "from": {
+          "block": "Sollwert",
+          "port": 0
+        },
+        "to": {
+          "block": "Differenz",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Differenz",
+          "port": 0
+        },
+        "to": {
+          "block": "Regler",
+          "port": 0
+        },
+        "name": "e"
+      },
+      {
+        "from": {
+          "block": "Regler",
+          "port": 0
+        },
+        "to": {
+          "block": "Strecke",
+          "port": 0
+        },
+        "name": "u"
+      },
+      {
+        "from": {
+          "block": "Strecke",
+          "port": 0
+        },
+        "to": {
+          "block": "Differenz",
+          "port": 1
+        },
+        "name": "y"
+      },
+      {
+        "from": {
+          "block": "Sollwert",
+          "port": 0
+        },
+        "to": {
+          "block": "Scope",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Strecke",
+          "port": 0
+        },
+        "to": {
+          "block": "Scope",
+          "port": 1
+        }
+      }
+    ],
+    "shapes": [
+      {
+        "type": "text",
+        "x": 20,
+        "y": -30,
+        "w": 0,
+        "h": 0,
+        "text": "Regelkreis mit der Strecke als Submodell",
+        "size": 18,
+        "color": "#111827",
+        "bold": true
+      },
+      {
+        "type": "rect",
+        "x": 390,
+        "y": 30,
+        "w": 170,
+        "h": 110,
+        "color": "#2563eb",
+        "width": 1,
+        "dash": "dashed",
+        "fill": "#eff6ff"
+      },
+      {
+        "type": "text",
+        "x": 400,
+        "y": 36,
+        "w": 0,
+        "h": 0,
+        "text": "Strecke: PT1 · PT2",
+        "size": 12,
+        "color": "#1d4ed8"
+      },
+      {
+        "type": "text",
+        "x": 20,
+        "y": 190,
+        "w": 0,
+        "h": 0,
+        "text": "Doppelklick auf „Strecke“ öffnet das Submodell, „▲ Nach außen“ führt zurück.",
+        "size": 13,
+        "color": "#475569"
+      }
+    ]
+  },
+  "csharp": ""
+}

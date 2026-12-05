@@ -94,6 +94,14 @@ ungespeichert, Strg+S speichert. Nach dem Neuladen sind die Tabs wieder da, soba
 - **Scopes:** Ein Doppelklick öffnet das Anzeigefenster mit Achsen und Messlinien. „Abdocken“ macht daraus ein eigenes Browserfenster. Offene Fenster merkt sich das Modell.
 - **Blockparameter** sind Zahlen, Vektoren oder Ausdrücke mit Variablen aus dem Workspace: `2*c1`, `[1 2*w0 w0^2]`. Fehlt eine Variable, ist der Block rot umrandet.
 - **To Workspace** legt ein Signal als Variable ab (`h.T`, `h.Y`), **From Workspace** speist eine Zeitreihe oder eine Matrix `[t y]` ein.
+- **Submodelle:** Block „Submodell“, innen Submodelleingang und -ausgang. Doppelklick öffnet, „▲ Nach außen“ führt zurück.
+- **Grafik** (Bibliothek ▸ Grafik): Text, Linie und Rechteck zum Beschriften; Zoom mit Strg+Plus/Minus/0, Raster im Menü Simulation.
+- **Kennlinie** (Unstetigkeiten): Stützpunkte als Tabelle, Einfügen aus Excel mit Strg+V, CSV-Import und -Export (Trennzeichen `;`, `,` oder Tab,
+  Dezimalkomma geht). Interpolation linear, Stufe oder Spline, außerhalb halten oder linear verlängern.
+- **PTn (T_E, T_B)** (Kontinuierlich): Strecke aus Verzugszeit T_E und Ausgleichszeit T_B der Wendetangente. Nach Strejc werden daraus n gleiche
+  PT1-Glieder mit der Zeitkonstante T und eine Rest-Totzeit T_t, sodass T_E und T_B genau stimmen; die Eigenschaften zeigen n, T und T_t.
+  Wahlweise n und T direkt. Genauer als die Küpfmüller-Näherung (Totzeit + PT1), siehe Beispiel `schwebekoerper`.
+- **Integrator (begrenzt)** hält an Min und Max an, z. B. für einen Füllstand zwischen leer und voll.
 - **Variable Value** (Quellen): Slider und Eingabefeld im Block, auf Wunsch mit Tasten für Auf und Ab. Wirkt sofort, auch in Echtzeit.
 - **Hardware-Blöcke:** digitaler Ein- und Ausgang, analoger Eingang (0 bis 4095), PWM-Ausgang (0 bis 4095, Frequenz einstellbar).
   Passt ein Pin oder eine Frequenz nicht zum Gerät, ist der Block rot umrandet. Der ESP32-S3 kann vier verschiedene PWM-Frequenzen gleichzeitig.
