@@ -24,6 +24,8 @@ export class ScopeWindow extends LitElement {
   @property() status = '';
   @property({ attribute: false }) pos: ScopeWindowState = { x: 40, y: 40, w: 520, h: 360 };
   @property({ type: Boolean }) stepping = false;
+  /** Einheit der x-Achse: Zeit beim Scope, Frequenz bei der FFT-Senke */
+  @property() xUnit = ' s';
   /** run, forward, back oder stop */
   onCommand: (c: 'run' | 'forward' | 'back' | 'stop') => void = () => {};
   onClose: () => void = () => {};
@@ -51,7 +53,7 @@ export class ScopeWindow extends LitElement {
   private draw() {
     if (!this.canvas?.clientWidth) return;
     const { t, s, n } = this.data, { xlim, ylim } = this.pos;
-    this.plot = drawPlot(this.canvas, s.map((y, k) => ({ x: t, y, label: n[k] })), { xUnit: ' s', title: n.length === 1 ? n[0] : undefined, xlim, ylim, dark: true, cursors: this.cursors });
+    this.plot = drawPlot(this.canvas, s.map((y, k) => ({ x: t, y, label: n[k] })), { xUnit: this.xUnit, title: n.length === 1 ? n[0] : undefined, xlim, ylim, dark: true, cursors: this.cursors });
   }
 
   private change(s: Partial<ScopeWindowState>) { this.pos = { ...this.pos, ...s }; this.onState(this.pos); }

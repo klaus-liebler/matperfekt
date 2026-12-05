@@ -59,7 +59,9 @@ const CODE: Record<string, Code> = {
   AdcSampling: { id: 29, params: ['Min', 'Max', 'Bits', 'Abtastintervall'] },
   AnalogIn: { id: 28, params: ['', 'Min', 'Max'], values: (n, pin) => [pin, n.p.Min, n.p.Max] },
 };
-const SINKS = new Set(['Scope', 'ToWorkspace', 'DigitalOut', 'PwmOut', ...DISPLAYS]);
+/** Anzeigen und FFT-Senke: bekommen ihr Signal wie „To Workspace“ */
+const SHOWN = new Set([...DISPLAYS, 'Spectrum']);
+const SINKS = new Set(['Scope', 'ToWorkspace', 'DigitalOut', 'PwmOut', ...SHOWN]);
 
 class Writer {
   bytes: number[] = [];
@@ -139,7 +141,7 @@ export function deviceModel(model: Model, caps: IoCaps = ESP32S3): DeviceModel {
   }
 
   // Anzeigen bekommen ihren Wert wie die Blöcke „To Workspace“ als Signal vom Gerät
-  const recorders = nodes.filter(n => n.bt.type === 'ToWorkspace' || DISPLAYS.has(n.bt.type));
+  const recorders = nodes.filter(n => n.bt.type === 'ToWorkspace' || SHOWN.has(n.bt.type));
   if (recorders.length > MAX_SIGNALS) throw new SimulationError(`Höchstens ${MAX_SIGNALS} Blöcke „To Workspace“ und Anzeigen auf dem Gerät`);
   w.u8(recorders.length);
   for (const n of recorders) {

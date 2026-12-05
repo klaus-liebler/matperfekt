@@ -2,6 +2,7 @@
 import { PWM_HZ } from './io';
 import { EXTRAPOLATION, INTERPOLATION, lookup, lookupProblem, splineM } from './lookup';
 import { ptnOf } from './ptn';
+import { SCALES, WINDOWS } from './spectrum';
 import { hit, type BlockContext, type BlockType, type ParamDef, type Resolved } from './block';
 
 /** Normierte Koeffizienten einer Übertragungsfunktion Zähler/Nenner (absteigende Potenzen). */
@@ -376,6 +377,11 @@ export const library: BlockType[] = [
     output: () => {} },
   { type: 'Lamp', category: 'Senken', label: 'Lampe (LED)', inputs: 1, outputs: 0, directFeedthrough: true, record: true,
     params: [{ name: 'Schwelle', default: 0.5, help: 'Leuchtet ab diesem Wert' }, { name: 'Farbe', default: 0, options: ['Grün', 'Rot', 'Gelb', 'Blau'] }],
+    output: () => {} },
+  { type: 'Spectrum', category: 'Senken', label: 'FFT (Spektrum)', inputs: 1, outputs: 0, directFeedthrough: true, record: true,
+    params: [{ name: 'Start', default: 0, help: 'Erst ab dieser Zeit in s auswerten, z. B. nach dem Einschwingen' },
+      { name: 'Fenster', default: 1, options: WINDOWS, help: 'Hann dämpft den Leckeffekt, Rechteck trifft Amplituden auf den Frequenzstützen genau' },
+      { name: 'Skala', default: 0, options: SCALES }],
     output: () => {} },
   { type: 'ToWorkspace', category: 'Workspace', label: 'To Workspace', inputs: 1, outputs: 0, directFeedthrough: true, record: true,
     params: [{ name: 'Variable', default: 'simout', help: 'Name der Variablen im Workspace. Skripte lesen sie mit simout.T und simout.Y' }],

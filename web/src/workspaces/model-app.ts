@@ -19,7 +19,8 @@ import { DiagramEditor } from '../ui/diagram';
 import { ScopeWindow, type ScopeData } from '../ui/scope-window';
 import { knobWidget } from '../ui/knob';
 import { displayWidget } from '../ui/displays';
-import { DISPLAYS } from '../engine/displays';
+import { DISPLAYS, WINDOWED } from '../engine/displays';
+import { spectrum } from '../engine/spectrum';
 import { openInputText, openInputs } from '../engine/checks';
 import { curvePath, look } from '../ui/symbols';
 import { lookupProblem, parseCsv, toCsv } from '../engine/lookup';
@@ -99,7 +100,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     };
     this.editor.onChange = () => this.commit();
     this.editor.onLineMenu = (line, x, y) => { this.editor.select({ kind: 'line', id: this.editor.model.lines.indexOf(line) }); this.menu = { line, x, y }; };
-    this.editor.onOpen = b => { if (b.type === 'Submodel') this.enter([...this.path, b.id]); else if (b.type === 'Scope') this.openScope(this.key(b)); else void this.updateComplete.then(() => this.querySelector<HTMLInputElement>('.ma-param')?.select()); };
+    this.editor.onOpen = b => { if (b.type === 'Submodel') this.enter([...this.path, b.id]); else if (WINDOWED.has(b.type)) this.openScope(this.key(b)); else void this.updateComplete.then(() => this.querySelector<HTMLInputElement>('.ma-param')?.select()); };
     this.editor.onRename = l => void this.rename(l);
     this.editor.onBlockRenamed = (b, old) => {
       // Auch die Blöcke im Inneren eines umbenannten Submodells heißen jetzt anders
@@ -566,11 +567,22 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     }
   }
 
+  /** Spektrum der FFT-Senke über das bis jetzt aufgezeichnete Signal */
+  private spectrumData(id: string, b: BlockInstance): ScopeData {
+    const y = this.sim?.recorded.get(id), until = this.at === undefined || this.live ? undefined : this.at + 1;
+    if (!y?.length || !this.sim) return { t: [], s: [], n: [] };
+    const p = this.displayParams(b), { f, a } = spectrum(this.sim.t.slice(0, until), y.slice(0, until), Number(p.Start), Number(p.Fenster), Number(p.Skala));
+    const l = this.flat().lines.find(l => l.to.block === id);
+    return { t: f, s: [a], n: [`${l?.name ?? l?.from.block ?? id}${Number(p.Skala) === 1 ? ' in dB' : ''}`] };
+  }
+
   private draw() {
     this.refreshDisplays();
     for (const [id, w] of this.windows) {
-      if (!allBlocks(model).some(p => p.key === id)) { w.close(); this.windows.delete(id); continue; }
-      const data = this.scopeData(id);
+      const placed = allBlocks(model).find(p => p.key === id);
+      if (!placed) { w.close(); this.windows.delete(id); continue; }
+      const fft = placed.block.type === 'Spectrum', data = fft ? this.spectrumData(id, placed.block) : this.scopeData(id);
+      w.xUnit = fft ? ' Hz' : ' s';
       Object.assign(w, { data, stepping: this.at !== undefined || !!this.live, status: `${this.result.text}${this.at === undefined ? `, T = ${model.stopTime} s` : ''}` });
     }
   }

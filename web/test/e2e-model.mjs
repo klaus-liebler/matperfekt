@@ -239,6 +239,25 @@ w = Abs(Fft([1, 2, 3, 4]))[0] + Eig(A)[0].Real`));
     `Offener Eingang orange (${warnArrows}), Warnung ${warned}, Status „${status.match(/\d+ Eing\S+ offen/)?.[0]}“; Block in Leitung eingefügt (${wired} Leitungen)`);
   await page.evaluate(d => { const e = window.mp.editor; for (const id of Object.values(d)) { e.select({ kind: 'block', id }); e.deleteSelected(); } }, ins);
 
+  // FFT-Senke: Doppelklick öffnet das Spektrum mit Frequenzachse
+  const ff = await page.evaluate(() => {
+    const e = window.mp.editor, add = (type, x, y, params = {}) => { e.addBlock(type, x, y); const id = e.selected.id; Object.assign(e.model.blocks.find(b => b.id === id).params, params); return id; };
+    window.mp.model.blocks.find(b => b.id === 'Verstärkung').params.K = 1; // c1 ist seit clear weg
+    const r = { sin: add('Sine', 60, 1100, { Amplitude: 2, Frequenz_Hz: 3 }), fft: add('Spectrum', 220, 1100) };
+    e.model.lines.push({ from: { block: r.sin, port: 0 }, to: { block: r.fft, port: 0 } });
+    e.onChange(); e.render(); e.fit(); window.mp.run();
+    return r;
+  });
+  await page.waitForTimeout(300);
+  await page.dblclick(`[data-block="${ff.fft}"]`, { position: { x: 8, y: 8 } });
+  await page.waitForFunction(id => [...document.querySelectorAll('scope-window')].some(w => w.name === id && w.data.t.length > 0), ff.fft, { timeout: 10000 }).catch(() => {});
+  const spec = await page.evaluate(id => { const w = [...document.querySelectorAll('scope-window')].find(w => w.name === id); if (!w) return null;
+    const a = w.data.s[0], k = a.indexOf(Math.max(...a)); return { f: w.data.t[k], a: a[k], unit: w.xUnit, fmax: w.data.t.at(-1) }; }, ff.fft);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/fft.png` });
+  check(!!spec && Math.abs(spec.f - 3) < 0.2 && spec.a > 1.6 && spec.a < 2.05 && spec.unit === ' Hz' && Math.abs(spec.fmax - 10) < 1e-9,
+    `FFT-Senke: Spitze bei ${spec?.f?.toFixed(3)} Hz mit ${spec?.a?.toFixed(3)} (Sinus 3 Hz, Amplitude 2), bis ${spec?.fmax} Hz`);
+  await page.evaluate(d => { document.querySelectorAll('scope-window').forEach(w => { if (w.name === d.fft) w.onClose(); }); const e = window.mp.editor; for (const id of Object.values(d)) { e.select({ kind: 'block', id }); e.deleteSelected(); } }, ff);
+
   // Anzeigen: Zahl, Balken und Lampe zeigen den Endwert, beim schrittweisen Simulieren den Wert des Schritts
   const disp = await page.evaluate(() => {
     const e = window.mp.editor, add = (type, x, y, params = {}) => { e.addBlock(type, x, y); const id = e.selected.id; Object.assign(e.model.blocks.find(b => b.id === id).params, params); return id; };

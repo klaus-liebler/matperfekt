@@ -71,6 +71,7 @@ function draw(bt: BlockType, p: (name: string) => ParamValue, h: number): { w: n
     }
     case 'Sum': return { w: 40, art: text(12, 14, '+', 'sign') + text(12, 34, +shown(p('Vorzeichen2')) < 0 ? '−' : '+', 'sign') };
     case 'Comparator': return { w: 40, art: text(12, 14, 'w', 'small') + text(12, 34, 'x', 'small') + text(28, 24, '−', 'sign') };
+    case 'Spectrum': return { w: 40, art: `<rect x="7" y="${h / 2 - 12}" width="26" height="18" class="screen"/><path d="M11 ${h / 2 + 4}V${h / 2 - 2}M15 ${h / 2 + 4}V${h / 2 - 8}M19 ${h / 2 + 4}V${h / 2}M23 ${h / 2 + 4}V${h / 2 + 1}M27 ${h / 2 + 4}V${h / 2 + 2}"/>` };
     case 'Display': return { w: 90, art: '<rect x="5" y="9" width="80" height="22" rx="2" class="screen"/>' };
     case 'Bargraph': return { w: 40, art: '<rect x="12" y="5" width="16" height="30" class="screen"/>' };
     case 'Lamp': return { w: 40, art: '<circle cx="20" cy="20" r="11"/>' };

@@ -111,3 +111,30 @@ describe('Anzeigen', () => {
     for (const id of ['a', 'b', 'l']) expect(rec.get(id)!.at(-1)).toBeCloseTo(2, 9);
   });
 });
+
+describe('FFT-Senke', () => {
+  it('findet Frequenz und Amplitude von Sinusanteilen', async () => {
+    const { spectrum } = await import('../src/engine/spectrum');
+    const h = 1 / 1024, t = Array.from({ length: 1024 }, (_, i) => i * h);
+    const y = t.map(s => 0.5 + 2 * Math.sin(2 * Math.PI * 50 * s) + 0.3 * Math.sin(2 * Math.PI * 120 * s));
+    const r = spectrum(t, y, 0, 0, 0), at = (f: number) => r.a[r.f.findIndex(x => Math.abs(x - f) < 1e-9)];
+    expect(r.f[1]).toBeCloseTo(1, 12);                     // 1024 Werte mit 1 kHz Abtastung: 1 Hz Auflösung
+    expect(at(0)).toBeCloseTo(0.5, 9);
+    expect(at(50)).toBeCloseTo(2, 9);
+    expect(at(120)).toBeCloseTo(0.3, 9);
+    expect(at(80)).toBeLessThan(1e-9);
+    // Hann: Spitze an derselben Stelle, Amplitude kohärent korrigiert; dB-Skala
+    const hann = spectrum(t, y, 0, 1, 0), k = hann.a.indexOf(Math.max(...hann.a.slice(10)));
+    expect(hann.f[k]).toBe(50);
+    expect(hann.a[k]).toBeCloseTo(2, 1);
+    expect(spectrum(t, y, 0, 0, 1).a[50]).toBeCloseTo(20 * Math.log10(2), 6);
+  });
+
+  it('lässt den Anfang weg und füllt auf eine Zweierpotenz auf', async () => {
+    const { spectrum } = await import('../src/engine/spectrum');
+    const t = Array.from({ length: 1500 }, (_, i) => i * 0.01), r = spectrum(t, t.map(() => 1), 10, 0, 0);
+    expect(r.f.length).toBe(512 / 2 + 1);                  // 500 Werte ab t = 10 s → 512
+    expect(r.a[0]).toBeCloseTo(1, 12);
+    expect(spectrum(t.slice(0, 3), [1, 2, 3]).f).toEqual([]);
+  });
+});

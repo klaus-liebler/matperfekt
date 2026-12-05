@@ -109,6 +109,8 @@ ungespeichert, Strg+S speichert. Nach dem Neuladen sind die Tabs wieder da, soba
   (z. B. vom Dreipunktglied) fährt mit konstanter Geschwindigkeit bis zum Anschlag. **Vergleichsglied** w − x mit festen Vorzeichen.
 - **Anzeigen** (Senken): Anzeige (Zahl mit Einheit), Bargraph und Lampe (LED). Sie zeigen den Endwert, beim schrittweisen Simulieren den
   Wert des Schritts und in Echtzeit oder auf dem Gerät laufend den aktuellen Wert.
+- **FFT (Spektrum)** (Senken): Doppelklick zeigt das Amplitudenspektrum des Eingangs (einseitig, auf die Sinusamplitude normiert), wahlweise
+  mit Hann-Fenster, in dB und erst ab einer Startzeit. Läuft auch in Echtzeit und mit dem Gerät mit.
 - **Integrator (begrenzt)** hält an Min und Max an, z. B. für einen Füllstand zwischen leer und voll.
 - **Variable Value** (Quellen): Slider und Eingabefeld im Block, auf Wunsch mit Tasten für Auf und Ab. Wirkt sofort, auch in Echtzeit.
 - **Hardware-Blöcke:** digitaler Ein- und Ausgang, analoger Eingang (0 bis 4095), PWM-Ausgang (0 bis 4095, Frequenz einstellbar).
