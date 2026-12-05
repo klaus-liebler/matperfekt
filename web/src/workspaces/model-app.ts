@@ -20,6 +20,7 @@ import { ScopeWindow, type ScopeData } from '../ui/scope-window';
 import { knobWidget } from '../ui/knob';
 import { displayWidget } from '../ui/displays';
 import { DISPLAYS } from '../engine/displays';
+import { openInputText, openInputs } from '../engine/checks';
 import { curvePath, look } from '../ui/symbols';
 import { lookupProblem, parseCsv, toCsv } from '../engine/lookup';
 import { ptnOf, type Ptn } from '../engine/ptn';
@@ -486,6 +487,18 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     if (name !== null) this.editor.rename(l, name.trim());
   }
 
+  private openWarned = '';
+  /** Offene Eingänge als Warnung in die Meldungen, aber nur, wenn sich etwas geändert hat. Liefert die Anzahl. */
+  private warnOpenInputs(): number {
+    const open = openInputs(this.flat()), key = open.map(o => `${o.block}:${o.port}`).join();
+    if (key !== this.openWarned) {
+      this.openWarned = key;
+      for (const o of open.slice(0, 5)) log('Simulation', openInputText(o), 'warn');
+      if (open.length > 5) log('Simulation', `… und ${open.length - 5} weitere offene Eingänge`, 'warn');
+    }
+    return open.length;
+  }
+
   run(render = true) {
     if (expressionsOf(this.flat()).some(e => !this.values.has(e))) {
       this.result = { text: 'Blockparameter werden im Workspace berechnet …', kind: 'busy' };
@@ -504,7 +517,8 @@ export class ModelApp extends LitElement implements WorkspaceApp {
       const res = sim.run(this.at);
       const ms = (performance.now() - t0).toFixed(1);
       const hardware = this.recording ? ', mit der Aufzeichnung vom Gerät' : this.flat().blocks.some(b => isIo(b.type)) ? ', Hardware-Blöcke ohne Gerät simuliert' : '';
-      this.result = { text: this.at === undefined ? `Bereit: ${res.t.length} Schritte in ${ms} ms${hardware}` : `Schritt ${this.at}: t = ${+res.t[this.at].toPrecision(6)} s`, kind: 'ok' };
+      const open = this.warnOpenInputs(), note = open ? `, ${open} ${open === 1 ? 'Eingang' : 'Eingänge'} offen` : '';
+      this.result = { text: this.at === undefined ? `Bereit: ${res.t.length} Schritte in ${ms} ms${hardware}${note}` : `Schritt ${this.at}: t = ${+res.t[this.at].toPrecision(6)} s`, kind: 'ok' };
       this.sim = res;
       scripts.store(res.t, workspaceSignals(this.flat(), res));
       this.draw();

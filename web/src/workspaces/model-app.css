@@ -51,6 +51,7 @@ model-app.no-palette { grid-template-columns: minmax(0, 1fr) auto; }
 #diagram .blk.bad.sel .body { stroke: #dc2626; fill: #fef2f2; }
 #diagram .port { fill: transparent; cursor: crosshair; } #diagram .port:hover { fill: var(--ui-color-accent); fill-opacity: .35; }
 #diagram .open { fill: none; stroke: #1f2937; stroke-width: 1.2; pointer-events: none; }
+#diagram .open.warn { stroke: #d97706; stroke-width: 2; pointer-events: auto; }
 #arr path, #diagram .dot { fill: #1f2937; } #diagram .dot { pointer-events: none; }
 .blk .art { pointer-events: none; }
 #diagram .line path { shape-rendering: crispEdges; fill: none; stroke: #1f2937; stroke-width: 1.2; pointer-events: none; }

@@ -70,7 +70,7 @@ export class DiagramEditor {
       e.preventDefault();
       const type = e.dataTransfer?.getData('text/plain');
       if (type?.startsWith('shape:')) { const p = this.pt(e); this.addShape(type.slice(6) as ShapeType, p.x, p.y); }
-      else if (type && byType.has(type)) { const p = this.pt(e), g = look(byType.get(type)!, {}); this.addBlock(type, p.x - g.w / 2, p.y - g.h / 2); }
+      else if (type && byType.has(type)) { const p = this.pt(e), g = look(byType.get(type)!, {}); this.addBlock(type, p.x - g.w / 2, p.y - g.h / 2, true); }
     });
     new ResizeObserver(() => { if (this.fitting) this.fit(); }).observe(svg);
     this.render();
@@ -125,7 +125,8 @@ export class DiagramEditor {
     const g = GRID * 2 * k; this.svg.style.backgroundSize = `${g}px ${g}px`; this.svg.style.backgroundPosition = `${x}px ${y}px`; }
 
   // ---- Modell ändern ------------------------------------------------------------------------------
-  addBlock(type: string, x: number, y: number) {
+  /** insert: auf eine Leitung abgelegt, dann dazwischen einfügen (wie in BORIS) */
+  addBlock(type: string, x: number, y: number, insert = false) {
     const bt = byType.get(type)!;
     const params: Record<string, ParamValue> = {};
     bt.params.forEach(p => (params[p.name] = Array.isArray(p.default) ? [...p.default] : p.default));
@@ -139,8 +140,39 @@ export class DiagramEditor {
       blocks: [{ id: 'Eingang', type: 'SubIn', x: 40, y: 60, params: { Nummer: 1 } }, { id: 'Ausgang', type: 'SubOut', x: 240, y: 60, params: { Nummer: 1 } }],
       lines: [{ from: { block: 'Eingang', port: 0 }, to: { block: 'Ausgang', port: 0 } }] };
     this.model.blocks.push(b);
+    if (insert) this.insertIntoLine(b);
     this.select({ kind: 'block', id: b.id });
     this.onChange();
+  }
+
+  /**
+   * Liegt der Block (noch ganz unverbunden, mit Ein- und Ausgang) auf einer Leitung, kommt er in sie hinein:
+   * Quelle → Eingang 1, Ausgang 1 → altes Ziel. Der Block rückt so, dass die Leitung gerade durchläuft.
+   */
+  insertIntoLine(b: BlockInstance): boolean {
+    const bt = byType.get(b.type);
+    if (!bt || this.model.lines.some(l => l.from.block === b.id || l.to.block === b.id)) return false;
+    const g = look(bt, b.params, this.numeric?.(b) ?? b.params, b.sub);
+    if (!g.ni || !g.no) return false;
+    const x0 = snap(b.x), y0 = snap(b.y), x1 = x0 + g.w, y1 = y0 + g.h;
+    for (const [i, path] of this.paths.entries()) {
+      const l = this.model.lines[i];
+      if (!l || !path?.length) continue;
+      for (let k = 0; k + 1 < path.length; k++) {
+        const [[ax, ay], [bx, by]] = [path[k], path[k + 1]];
+        const horizontal = ay === by, inside = horizontal
+          ? ay >= y0 && ay <= y1 && Math.min(ax, bx) <= x1 && Math.max(ax, bx) >= x0
+          : ax >= x0 && ax <= x1 && Math.min(ay, by) <= y1 && Math.max(ay, by) >= y0;
+        if (!inside) continue;
+        const to = l.to;
+        l.to = { block: b.id, port: 0 };
+        delete l.route;
+        this.model.lines.push({ from: { block: b.id, port: 0 }, to });
+        if (horizontal) b.y = snap(ay - portY(g.ni, 0, g.h));
+        return true;
+      }
+    }
+    return false;
   }
 
   /** An eine freie Stelle im sichtbaren Bereich (Doppelklick in der Bibliothek). */
@@ -303,7 +335,12 @@ export class DiagramEditor {
       const port = (out: boolean, i: number) => {
         const x = out ? w : 0, y = portY(out ? no : ni, i, h), end = { block: b.id, port: i };
         // kleine Pfeilspitze an offenen Ports
-        if (!this.model.lines.some(l => sameEnd(out ? l.from : l.to, end))) el('path', { class: 'open', d: out ? `M${x + 1},${y - 4} l5,4 l-5,4` : `M${x - 6},${y - 4} l5,4 l-5,4` }, g);
+        // Offener Eingang (außer am Scope): rechnet mit 0, meist ein Versehen. Darum orange und mit Hinweis
+        if (!this.model.lines.some(l => sameEnd(out ? l.from : l.to, end))) {
+          const warn = !out && b.type !== 'Scope';
+          const a = el('path', { class: warn ? 'open warn' : 'open', d: out ? `M${x + 1},${y - 4} l5,4 l-5,4` : `M${x - 6},${y - 4} l5,4 l-5,4` }, g);
+          if (warn) el('title', {}, a).textContent = `Eingang ${i + 1} ist nicht verbunden und rechnet mit 0`;
+        }
         const c = el('circle', { cx: x, cy: y, r: 7, class: 'port', [out ? 'data-out' : 'data-in']: `${b.id}:${i}` }, g);
         c.addEventListener('mousedown', e => this.dragLine(e, end, out));
       };
@@ -374,7 +411,7 @@ export class DiagramEditor {
       if (x === b.x && y === b.y) return;
       b.x = x; b.y = y;
       this.render(l => l.from.block !== b.id && l.to.block !== b.id);
-    }, () => { if (b.x !== ox || b.y !== oy) { this.render(); this.onChange(); } });
+    }, () => { if (b.x !== ox || b.y !== oy) { this.insertIntoLine(b); this.render(); this.onChange(); } });
   }
 
   /** Leitung markieren; mit gedrückter Taste verschiebt sich das Stück k. */

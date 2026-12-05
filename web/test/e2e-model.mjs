@@ -211,6 +211,34 @@ w = Abs(Fft([1, 2, 3, 4]))[0] + Eig(A)[0].Real`));
     && await page.$eval('.ma-row', r => getComputedStyle(r).display === 'grid'), `Eigenschaften: Breite ${w0} → ${w1}, Tune-Markierung ausblendbar, einzeilig`);
   await page.dblclick('.ma-split');
 
+  // Offene Eingänge: orange markiert, Warnung in den Meldungen; Block auf eine Leitung ziehen fügt ihn ein
+  const ins = await page.evaluate(() => {
+    const e = window.mp.editor, add = (type, x, y) => { e.addBlock(type, x, y); return e.selected.id; };
+    window.mp.model.blocks.find(b => b.id === 'Verstärkung').params.K = 1; // c1 ist seit clear weg
+    const r = { c: add('Constant', 60, 820), sum: add('Sum', 200, 820), s: add('Scope', 400, 820), k: add('Gain', 200, 960) };
+    e.model.lines.push({ from: { block: r.c, port: 0 }, to: { block: r.sum, port: 0 } }, { from: { block: r.sum, port: 0 }, to: { block: r.s, port: 0 } });
+    e.onChange(); e.render(); e.fit(); window.mp.run();
+    return r;
+  });
+  await page.waitForTimeout(300);
+  const warnArrows = await page.$$eval(`[data-block="${ins.sum}"] .open.warn`, l => l.length), scopeWarn = await page.$$eval(`[data-block="${ins.s}"] .open.warn`, l => l.length);
+  const warned = await page.evaluate(id => window.mp.log().some(e => e.level === 'warn' && e.text.startsWith(`${id}: Eingang 2 ist nicht verbunden`)), ins.sum);
+  const status = await page.textContent('.shell-status');
+  // Verstärkung mit der Maus auf das waagerechte Stück zwischen Summe und Scope ziehen
+  const mid = await page.evaluate(({ sum }) => {
+    const i = window.mp.editor.model.lines.findIndex(l => l.from.block === sum);
+    const r = document.querySelector(`[data-line="${i}"] path`).getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  }, ins);
+  const kb = await page.locator(`[data-block="${ins.k}"] .art, [data-block="${ins.k}"] path`).first().boundingBox();
+  await page.mouse.move(kb.x + kb.width / 2, kb.y + kb.height / 2); await page.mouse.down();
+  await page.mouse.move(mid.x, mid.y, { steps: 8 }); await page.mouse.up();
+  const wired = await page.evaluate(({ sum, s, k }) => window.mp.editor.model.lines.filter(l => (l.from.block === sum && l.to.block === k) || (l.from.block === k && l.to.block === s)).length, ins);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/einfuegen.png` });
+  check(warnArrows === 1 && scopeWarn === 0 && warned && /Eingang offen|Eingänge offen/.test(status) && wired === 2,
+    `Offener Eingang orange (${warnArrows}), Warnung ${warned}, Status „${status.match(/\d+ Eing\S+ offen/)?.[0]}“; Block in Leitung eingefügt (${wired} Leitungen)`);
+  await page.evaluate(d => { const e = window.mp.editor; for (const id of Object.values(d)) { e.select({ kind: 'block', id }); e.deleteSelected(); } }, ins);
+
   // Anzeigen: Zahl, Balken und Lampe zeigen den Endwert, beim schrittweisen Simulieren den Wert des Schritts
   const disp = await page.evaluate(() => {
     const e = window.mp.editor, add = (type, x, y, params = {}) => { e.addBlock(type, x, y); const id = e.selected.id; Object.assign(e.model.blocks.find(b => b.id === id).params, params); return id; };

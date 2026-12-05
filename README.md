@@ -89,6 +89,8 @@ ungespeichert, Strg+S speichert. Nach dem Neuladen sind die Tabs wieder da, soba
 ### Modelle
 
 - **Leitungen** suchen sich rechtwinklig ihren Weg. Anklicken markiert, Ziehen verschiebt ein Stück, „…“ an der Leitung ändert den Signalnamen.
+- **Block in eine Leitung einfügen:** einen unverbundenen Block (aus der Bibliothek oder im Diagramm) auf eine Leitung ziehen.
+- **Offene Eingänge** (außer am Scope) sind orange markiert und rechnen mit 0; die Simulation meldet sie als Warnung.
 - **Blöcke umbenennen:** Doppelklick auf die Beschriftung unter dem Block, oder Feld „Name“ in den Eigenschaften.
 - **Menü Simulation:** Stoppzeit, Schrittweite, Solver und schrittweises Simulieren.
 - **Scopes:** Ein Doppelklick öffnet das Anzeigefenster mit Achsen und Messlinien. „Abdocken“ macht daraus ein eigenes Browserfenster. Offene Fenster merkt sich das Modell.
