@@ -768,7 +768,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     const hits = library.filter(b => (this.path.length || (b.type !== 'SubIn' && b.type !== 'SubOut')) && `${b.label ?? ''} ${b.type} ${b.category}`.toLowerCase().includes(find));
     return [...new Set(hits.map(b => b.category))].map(c => html`<details open><summary>${c}</summary>${hits.filter(b => b.category === c).map(b => {
       const g = look(b, {}), cs = b.type.startsWith(CS_PREFIX);
-      return html`<div class="ma-item ${cs ? 'cs' : ''}" draggable="true" data-type=${b.type} title="${cs ? 'C#-Block: ' : ''}ins Modell ziehen oder doppelklicken"
+      return html`<div class="ma-item ${cs ? 'cs' : ''}" draggable="true" data-type=${b.type} title="${b.label ?? b.type}${cs ? ' (C#-Block)' : ''}: ins Modell ziehen oder doppelklicken"
         @dragstart=${(e: DragEvent) => e.dataTransfer!.setData('text/plain', b.type)} @dblclick=${() => { if (this.doc) this.editor.addBlockInView(b.type); }}>
         <svg class="blk ${cs ? 'cs' : ''}" viewBox="-1 -1 ${g.w + 2} ${g.h + 2}">${unsafeSVG(g.svg)}</svg><span>${b.label ?? b.type}</span></div>`;
     })}</details>`).concat(this.renderShapes(find));
@@ -777,7 +777,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   /** Text, Linie und Rechteck: wie Blöcke hineinziehen oder doppelklicken */
   private renderShapes(find: string) {
     const hits = (Object.entries(SHAPES) as [ShapeType, typeof SHAPES[ShapeType]][]).filter(([, s]) => `${s.label} grafik`.toLowerCase().includes(find));
-    return hits.length ? [html`<details open><summary>Grafik</summary>${hits.map(([type, s]) => html`<div class="ma-item" draggable="true" data-shape=${type} title="ins Modell ziehen oder doppelklicken"
+    return hits.length ? [html`<details open><summary>Grafik</summary>${hits.map(([type, s]) => html`<div class="ma-item" draggable="true" data-shape=${type} title="${s.label}: ins Modell ziehen oder doppelklicken"
       @dragstart=${(e: DragEvent) => e.dataTransfer!.setData('text/plain', 'shape:' + type)} @dblclick=${() => { if (this.doc) this.editor.addShape(type); }}>
       <svg class="ma-shape" viewBox="0 0 60 40">${unsafeSVG(s.icon)}</svg><span>${s.label}</span></div>`)}</details>`] : [];
   }

@@ -3,7 +3,7 @@ model-app { grid-template-columns: 190px minmax(0, 1fr) auto; height: 100%; min-
 model-app.no-palette { grid-template-columns: minmax(0, 1fr) auto; }
 .no-palette > .ma-palette { display: none; }
 .ma-palette, .ma-props { padding: 8px 10px; overflow: auto; background: var(--ui-color-bg-subtle); }
-.ma-palette { border-right: 1px solid var(--ui-color-border); }
+.ma-palette { border-right: 1px solid var(--ui-color-border); min-width: 0; box-sizing: border-box; overflow-x: hidden; }
 .ma-props { border-left: 1px solid var(--ui-color-border); display: flex; padding: 0; overflow: hidden; box-sizing: border-box; }
 .ma-split { flex: none; width: 5px; margin-right: -5px; position: relative; z-index: 1; cursor: col-resize; }
 .ma-split:hover, .ma-split:active { background: var(--ui-color-accent); opacity: .5; }
@@ -19,11 +19,13 @@ model-app.no-palette { grid-template-columns: minmax(0, 1fr) auto; }
 .ma-props h3 { display: flex; align-items: center; }
 .ma-tune-toggle { margin-left: auto; padding: 2px 4px; min-height: 0; border: 1px solid transparent; border-radius: 3px; background: none; color: var(--ui-color-text-muted); fill: currentColor; cursor: pointer; display: flex; }
 .ma-tune-toggle.on { color: #15803d; border-color: #86efac; background: #f0fdf4; }
-.ma-palette > input { width: 100%; margin-bottom: 6px; }
-.ma-palette summary { padding: 4px 0; font-size: 13px; font-weight: 600; cursor: pointer; }
-.ma-item { display: flex; align-items: center; gap: 8px; padding: 3px 6px; border-radius: var(--ui-radius-sm); cursor: grab; font-size: 13px; }
+.ma-palette > input { width: 100%; min-width: 0; box-sizing: border-box; margin-bottom: 6px; }
+/* Nie quer scrollen: lange Namen enden mit …, das Bild wird bei schmaler Leiste kleiner */
+.ma-palette summary { padding: 4px 0; font-size: 13px; font-weight: 600; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ma-item { display: flex; align-items: center; gap: 8px; padding: 3px 6px; border-radius: var(--ui-radius-sm); cursor: grab; font-size: 13px; min-width: 0; }
 .ma-item:hover { background: var(--ui-color-accent-soft); }
-.ma-item svg { flex: 0 0 44px; width: 44px; height: 28px; }
+.ma-item svg { flex: 0 1 44px; width: 44px; min-width: 24px; height: 28px; }
+.ma-item > span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ma-center { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 #diagram { flex: 1; min-height: 200px; background: #fff; user-select: none; }
 .mon-live canvas { width: 100%; height: 100%; display: block; }

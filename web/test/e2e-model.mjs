@@ -37,6 +37,14 @@ try {
   await page.dblclick('.ma-item[data-type="Scope"]');
   await page.dblclick('.ma-item[data-type="Scope"]');
   await page.fill('.ma-palette input', '');
+  // Bibliothek scrollt nie quer, auch nicht bei schmaler Leiste
+  const across = () => page.$eval('.ma-palette', p => [p.scrollWidth, p.clientWidth, [...p.querySelectorAll('.ma-item, summary, input')].filter(e => e.getBoundingClientRect().right > p.getBoundingClientRect().right + 0.5).length]);
+  for (const width of [null, 140, 100]) {
+    await page.evaluate(w => { document.querySelector('model-app').style.gridTemplateColumns = w ? `${w}px minmax(0, 1fr) auto` : ''; }, width);
+    const [sw, cw, out] = await across();
+    check(sw <= cw && out === 0, `Bibliothek ohne Querscrollen bei ${width ? `${width} px` : 'Standardbreite'} (${sw}/${cw}, ${out} Elemente ragen hinaus)`);
+  }
+  await page.evaluate(() => { document.querySelector('model-app').style.gridTemplateColumns = ''; });
   const scopes = await page.evaluate(() => window.mp.model.blocks.filter(b => b.type === 'Scope').map(b => b.id).join());
   check(scopes === 'Scope,Scope1' && (await page.$$('[data-block="Scope"] [data-in]')).length === 4, `Mehrere Scopes mit vier Eingängen (${scopes})`);
   await page.evaluate(() => { const b = id => window.mp.model.blocks.find(b => b.id === id); Object.assign(b('Scope'), { x: 400, y: 40 }); Object.assign(b('Scope1'), { x: 560, y: 40 }); window.mp.editor.fit(); });
