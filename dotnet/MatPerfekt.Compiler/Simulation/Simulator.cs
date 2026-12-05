@@ -100,8 +100,10 @@ public abstract class SimBlock
     public virtual int States(Resolved r) => 0;
     /// <summary>y hängt direkt von u ab (Reihenfolge, algebraische Schleifen)</summary>
     public virtual bool Feedthrough(Resolved r) => true;
-    /// <summary>Eingang 0 aufzeichnen</summary>
+    /// <summary>Eingang 0 aufzeichnen (oder, was Recorded daraus macht)</summary>
     public virtual bool Record => false;
+    /// <summary>Aufgezeichneter Wert aus den Eingängen</summary>
+    public virtual double Recorded(double[] u) => u.Length > 0 ? u[0] : double.NaN;
     /// <summary>
     /// Breiten der Ausgänge aus den Breiten der Eingänge (Vektorsignale), nur bei Blöcken, die selbst mit Vektoren umgehen
     /// (Mux, Demux, Scope). null: elementweise. Dann rechnet der Kern den Block für jedes Element mit einer eigenen Instanz
@@ -513,7 +515,7 @@ public sealed class Simulator
             var ch = Result.Scopes[i].Channels;
             for (var j = 0; j < ch.Length; j++) ch[j].Add(j < s.U.Length ? s.U[j] : double.NaN);
         }
-        for (var i = 0; i < recorders.Length; i++) Result.Recorded[i].Y.Add(recorders[i].U.Length > 0 ? recorders[i].U[0] : double.NaN);
+        for (var i = 0; i < recorders.Length; i++) Result.Recorded[i].Y.Add(recorders[i].Block.Recorded(recorders[i].U));
         if (step == probe) Result.Probe = nodes.ToDictionary(n => n.Id, n => (double[])n.Y.Clone());
     }
 

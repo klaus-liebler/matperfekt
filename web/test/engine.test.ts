@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { SimulationError } from '../src/engine/simulator';
 import { Simulator } from './core';
-import { ESP32S3, ioProblems } from '../src/engine/io';
+import { ESP32S3, ioPins, ioProblems, rgbChannel, toOutput } from '../src/engine/io';
 import { knobOf, knobProblem, position, stepped, valueAt } from '../src/engine/knob';
 import { Realtime } from '../src/engine/realtime';
 import { parseVector } from '../src/engine/block';
@@ -268,6 +268,17 @@ describe('Ein- und Ausgänge', () => {
     expect(five.get('P1')).toContain('nur 4 verschiedene PWM-Frequenzen');
     expect(ioProblems([adc(12), pwm(19, 100), pwm(1, 30000)], ESP32S3)).toMatchObject(new Map([['A12', /analoger Eingang/], ['P19', /Möglich/], ['P1', /19531/]].map(([k, v]) => [k as string, expect.stringMatching(v)])));
     expect(ioProblems([pwm(1, 100), adc(1)], ESP32S3).get('A1')).toBe('Pin 1 benutzt auch P1');
+  });
+  it('RGB-LED: drei Kanäle auf Pin 48, Farbfolge und Helligkeit im Feld der Frequenz', () => {
+    const led = (params = {}) => ({ id: 'L', type: 'RgbLed', x: 0, y: 0, params });
+    expect(ioPins([led({ Farbfolge: 1, Helligkeit: 40 })])).toEqual([7, 8, 9].map((mode, port) => ({ block: 'L', pin: 48, mode, freq: 1 | 40 << 8, output: true, port })));
+    expect(ioPins([led()])[0].freq).toBe(30 << 8); // GRB, 30 %
+    expect(ioProblems([led()], ESP32S3).size).toBe(0);
+    expect(ioProblems([led({ Pin: 5 })], ESP32S3).get('L')).toBe('Pin 5 geht nicht als RGB-LED. Möglich: 48');
+    expect(ioProblems([led(), pwm(48, 100)], ESP32S3).get('P48')).toBe('Pin 48 benutzt auch L');
+    const packed = 255 * 65536 + 128 * 256 + 7;
+    expect([0, 1, 2].map(k => rgbChannel(packed, k))).toEqual([255, 128, 7]);
+    expect([7, 8, 9].map(m => toOutput(m, packed))).toEqual([255, 128, 7]);
   });
   it('kennt Pins mit gemeinsamer Frequenz', () => {
     const caps = { ...ESP32S3, pins: [{ pin: 1, caps: 8, group: 2 }, { pin: 2, caps: 8, group: 2 }, { pin: 3, caps: 8, group: 3 }] };

@@ -1,34 +1,46 @@
 // Ein- und Ausgänge eines Geräts: Welche Pins braucht das Modell, und geht das zusammen?
 import type { BlockInstance } from './model';
 
-export const Cap = { DI: 1, DO: 2, AI: 4, PWM: 8 } as const;
+export const Cap = { DI: 1, DO: 2, AI: 4, PWM: 8, RGB: 16 } as const;
+/** Modus der drei Kanäle einer RGB-LED (WS2812): Rot, Grün, Blau auf demselben Pin */
+export const RGB_MODES = [7, 8, 9];
 /** group: Pins derselben Gruppe haben immer dieselbe PWM-Frequenz. 255: frei zuteilbar */
 export interface PinInfo { pin: number; caps: number; group: number }
 /** timers: so viele verschiedene PWM-Frequenzen gleichzeitig */
 export interface IoCaps { timers: number; channels: number; minHz: number; maxHz: number; pins: PinInfo[] }
-/** mode: wie im Protokoll (docs/protocol.md) */
-export interface IoPin { block: string; pin: number; mode: number; freq: number; output: boolean }
+/** mode: wie im Protokoll (docs/protocol.md). freq: PWM-Frequenz, bei der RGB-LED Farbfolge und Helligkeit. port: Eingang des Blocks */
+export interface IoPin { block: string; pin: number; mode: number; freq: number; output: boolean; port?: number }
 
 const FREE = 255;
 const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 /** Gilt, solange kein Gerät verbunden ist (wie firmware/esp32s3/main/io.c). */
 export const ESP32S3: IoCaps = { timers: 4, channels: 8, minHz: 20, maxHz: 19531,
-  pins: [...range(1, 18), 21, ...range(38, 42), 47, 48].map(pin => ({ pin, caps: Cap.DI | Cap.DO | Cap.PWM | (pin <= 10 ? Cap.AI : 0), group: FREE })) };
+  pins: [...range(1, 18), 21, ...range(38, 42), 47, 48].map(pin => ({ pin, caps: Cap.DI | Cap.DO | Cap.PWM | (pin <= 10 ? Cap.AI : 0) | (pin === 48 ? Cap.RGB : 0), group: FREE })) };
 
 const TYPES: Record<string, { name: string; cap: number; mode: (p: (n: string) => number) => number }> = {
   DigitalIn: { name: 'digitaler Eingang', cap: Cap.DI, mode: p => [1, 5, 6][p('Pull')] ?? 1 },
   DigitalOut: { name: 'digitaler Ausgang', cap: Cap.DO, mode: () => 2 },
   AnalogIn: { name: 'analoger Eingang', cap: Cap.AI, mode: () => 3 },
   PwmOut: { name: 'PWM-Ausgang', cap: Cap.PWM, mode: () => 4 },
+  RgbLed: { name: 'RGB-LED', cap: Cap.RGB, mode: () => RGB_MODES[0] },
 };
 export const isIo = (type: string) => type in TYPES;
 export const PWM_HZ = 1000;
+/** RGB-LED des ESP32-S3 SuperMini (und DevKitC-1 v1.0): WS2812 an GPIO 48 */
+export const RGB_PIN = 48, RGB_BRIGHTNESS = 30;
+/** Im Feld der PWM-Frequenz: Bit 0…7 Farbfolge (0 GRB, 1 RGB), Bit 8…15 größte Helligkeit in Prozent */
+export const rgbConfig = (order: number, brightness: number) => (order === 1 ? 1 : 0) | (Math.max(0, Math.min(100, Math.round(brightness))) << 8);
 
 /** Blöcke mit ausgerechneten Parametern. */
 export function ioPins(blocks: BlockInstance[]): IoPin[] {
-  return blocks.filter(b => isIo(b.type)).map(b => {
+  return blocks.filter(b => isIo(b.type)).flatMap(b => {
     const p = (n: string) => Number(b.params[n] ?? (n === 'Pin' ? 1 : n === 'Frequenz' ? PWM_HZ : 0));
-    return { block: b.id, pin: p('Pin'), mode: TYPES[b.type].mode(p), freq: b.type === 'PwmOut' ? p('Frequenz') : 0, output: TYPES[b.type].cap === Cap.DO || TYPES[b.type].cap === Cap.PWM };
+    if (b.type === 'RgbLed') {
+      // Drei Kanäle auf einem Pin, Blau zuletzt: Dann schreibt das Gerät die Farbe
+      const freq = rgbConfig(Number(b.params.Farbfolge ?? 0), Number(b.params.Helligkeit ?? RGB_BRIGHTNESS));
+      return RGB_MODES.map((mode, port) => ({ block: b.id, pin: Number(b.params.Pin ?? RGB_PIN), mode, freq, output: true, port }));
+    }
+    return [{ block: b.id, pin: p('Pin'), mode: TYPES[b.type].mode(p), freq: b.type === 'PwmOut' ? p('Frequenz') : 0, output: TYPES[b.type].cap === Cap.DO || TYPES[b.type].cap === Cap.PWM }];
   });
 }
 
@@ -37,7 +49,8 @@ export function ioProblems(blocks: BlockInstance[], caps: IoCaps): Map<string, s
   const out = new Map<string, string>(), pins = ioPins(blocks), type = new Map(blocks.map(b => [b.id, b.type]));
   const pwm = pins.filter(p => type.get(p.block) === 'PwmOut'), freqs = [...new Set(pwm.map(p => p.freq))];
   for (const p of pins) {
-    const t = TYPES[type.get(p.block)!], info = caps.pins.find(i => i.pin === p.pin), twin = pins.find(q => q !== p && q.pin === p.pin);
+    if (out.has(p.block)) continue; // RGB-LED: nur eine Meldung für die drei Kanäle
+    const t = TYPES[type.get(p.block)!], info = caps.pins.find(i => i.pin === p.pin), twin = pins.find(q => q.block !== p.block && q.pin === p.pin);
     const able = caps.pins.filter(i => i.caps & t.cap).map(i => i.pin).join(', ');
     let e: string | undefined;
     if (!info || !(info.caps & t.cap)) e = `Pin ${p.pin} geht nicht als ${t.name}. Möglich: ${able}`;
@@ -65,5 +78,11 @@ export class Recording {
   toJSON() { return { pins: this.pins, rate: this.rate, data: Array.from(this.data) }; }
 }
 
-/** Wert für den Ausgang: digital 0/1, PWM 0…4095 */
-export const toOutput = (mode: number, v: number) => (mode === 2 ? +(v >= 0.5) : Math.max(0, Math.min(4095, Math.round(v))));
+/** Farbe der RGB-LED, wie sie der Simulationskern aufzeichnet: R·65536 + G·256 + B, jeder Kanal 0…255 */
+export const rgbChannel = (packed: number, k: number) => (Math.floor(packed / 256 ** (2 - k)) % 256);
+
+/** Wert für den Ausgang: digital 0/1, PWM 0…4095, RGB-Kanal 0…255 (aus der gepackten Farbe) */
+export const toOutput = (mode: number, v: number) => {
+  const k = RGB_MODES.indexOf(mode);
+  return k >= 0 ? rgbChannel(v, k) : mode === 2 ? +(v >= 0.5) : Math.max(0, Math.min(4095, Math.round(v)));
+};

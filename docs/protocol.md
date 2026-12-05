@@ -60,9 +60,11 @@ Zeitstempel eines Samples j: `(tick + j · Dezimierung) / Basisrate` Sekunden.
 
 ## Ein- und Ausgänge
 
-Fähigkeiten (Bits): 1 digitaler Eingang, 2 digitaler Ausgang, 4 analoger Eingang, 8 PWM.
-Modus: 1 digitaler Eingang, 2 digitaler Ausgang, 3 analoger Eingang, 4 PWM, 5 Eingang mit Pull-up, 6 Eingang mit Pull-down.
-Digitale Werte sind 0 oder 1, analoge Werte und PWM 0 bis 4095 (12 Bit, PWM 4095 ist dauernd an).
+Fähigkeiten (Bits): 1 digitaler Eingang, 2 digitaler Ausgang, 4 analoger Eingang, 8 PWM, 16 RGB-LED (WS2812).
+Modus: 1 digitaler Eingang, 2 digitaler Ausgang, 3 analoger Eingang, 4 PWM, 5 Eingang mit Pull-up, 6 Eingang mit Pull-down, 7/8/9 Rot/Grün/Blau einer RGB-LED.
+Digitale Werte sind 0 oder 1, analoge Werte und PWM 0 bis 4095 (12 Bit, PWM 4095 ist dauernd an), RGB-Kanäle 0 bis 255.
+
+**RGB-LED:** Die drei Kanäle stehen als eigene Einträge mit demselben Pin in der Liste, Blau zuletzt: Beim Schreiben von Blau schickt das Gerät die Farbe (nur wenn sie sich geändert hat). Statt der PWM-Frequenz steht im u32: Bit 0…7 Farbfolge (0 GRB wie WS2812, 1 RGB), Bit 8…15 größte Helligkeit in Prozent. Es geht eine RGB-LED je Gerät.
 
 **PWM-Frequenz:** Pins derselben PWM-Gruppe haben immer dieselbe Frequenz. Gruppe 255 heißt: Das Gerät teilt selbst einen Timer zu.
 Es gehen dann so viele verschiedene Frequenzen gleichzeitig, wie es PWM-Timer gibt (ESP32-S3: 4 Timer, 8 Kanäle).

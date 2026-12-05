@@ -386,7 +386,8 @@ bool mp_step(const uint16_t *in, uint16_t *out) {
     outputs(t, x, true);
     for (uint8_t i = 0; i < mp_model.n_io; i++) {
         float v = *out_src[i];
-        out[i] = mp_model.io[i].mode == MT_IO_DO ? v >= 0.5f : v > 0 ? (v < 4095 ? (uint16_t)(v + 0.5f) : 4095) : 0;
+        uint16_t max = mt_io_max(mp_model.io[i].mode);
+        out[i] = max == 1 ? v >= 0.5f : v > 0 ? (v < max ? (uint16_t)(v + 0.5f) : max) : 0;
     }
     if (nx) {
         memcpy(held, y, n_blocks * sizeof *y);   // update() rechnet mit den Werten des Hauptschritts

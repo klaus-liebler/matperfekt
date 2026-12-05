@@ -1,0 +1,130 @@
+{
+  "format": "matperfekt-model",
+  "version": 1,
+  "name": "RGB-LED",
+  "model": {
+    "stopTime": 60,
+    "step": 0.02,
+    "blocks": [
+      {
+        "id": "Rot",
+        "type": "Sine",
+        "x": 40,
+        "y": 40,
+        "params": {
+          "Amplitude": 127.5,
+          "Frequenz_Hz": 0.25,
+          "Phase_rad": 0,
+          "Offset": 127.5
+        }
+      },
+      {
+        "id": "Gruen",
+        "type": "Sine",
+        "x": 40,
+        "y": 120,
+        "params": {
+          "Amplitude": 127.5,
+          "Frequenz_Hz": 0.25,
+          "Phase_rad": 2.0944,
+          "Offset": 127.5
+        }
+      },
+      {
+        "id": "Blau",
+        "type": "Sine",
+        "x": 40,
+        "y": 200,
+        "params": {
+          "Amplitude": 127.5,
+          "Frequenz_Hz": 0.25,
+          "Phase_rad": 4.1888,
+          "Offset": 127.5
+        }
+      },
+      {
+        "id": "LED",
+        "type": "RgbLed",
+        "x": 260,
+        "y": 100,
+        "params": {
+          "Pin": 48,
+          "Farbfolge": 0,
+          "Helligkeit": 30
+        }
+      },
+      {
+        "id": "Scope",
+        "type": "Scope",
+        "x": 260,
+        "y": 220,
+        "params": {
+          "Eingaenge": 3
+        }
+      }
+    ],
+    "lines": [
+      {
+        "from": {
+          "block": "Rot",
+          "port": 0
+        },
+        "to": {
+          "block": "LED",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Gruen",
+          "port": 0
+        },
+        "to": {
+          "block": "LED",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Blau",
+          "port": 0
+        },
+        "to": {
+          "block": "LED",
+          "port": 2
+        }
+      },
+      {
+        "from": {
+          "block": "Rot",
+          "port": 0
+        },
+        "to": {
+          "block": "Scope",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Gruen",
+          "port": 0
+        },
+        "to": {
+          "block": "Scope",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Blau",
+          "port": 0
+        },
+        "to": {
+          "block": "Scope",
+          "port": 2
+        }
+      }
+    ]
+  },
+  "csharp": ""
+}

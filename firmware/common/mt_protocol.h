@@ -28,8 +28,15 @@ typedef struct { const char *name; volatile float *value; } mt_signal_t;
 typedef struct { const char *name; volatile float *value; float min, max; } mt_param_t;
 
 // ---- Ein- und Ausgänge (Protokoll v2) ---------------------------------------------
-enum { MT_CAP_DI = 1, MT_CAP_DO = 2, MT_CAP_AI = 4, MT_CAP_PWM = 8 };
-enum { MT_IO_DI = 1, MT_IO_DO = 2, MT_IO_AI = 3, MT_IO_PWM = 4, MT_IO_DI_PULLUP = 5, MT_IO_DI_PULLDOWN = 6 };
+enum { MT_CAP_DI = 1, MT_CAP_DO = 2, MT_CAP_AI = 4, MT_CAP_PWM = 8, MT_CAP_RGB = 16 };
+/** MT_IO_RGB_R/G/B: die drei Kanäle einer adressierbaren LED (WS2812) auf demselben Pin, je 0…255.
+    Im Feld freq_hz: Bit 0…7 Farbfolge (0 GRB, 1 RGB), Bit 8…15 größte Helligkeit in Prozent. */
+enum { MT_IO_DI = 1, MT_IO_DO = 2, MT_IO_AI = 3, MT_IO_PWM = 4, MT_IO_DI_PULLUP = 5, MT_IO_DI_PULLDOWN = 6,
+       MT_IO_RGB_R = 7, MT_IO_RGB_G = 8, MT_IO_RGB_B = 9 };
+static inline bool mt_io_rgb(uint8_t mode) { return mode >= MT_IO_RGB_R && mode <= MT_IO_RGB_B; }
+static inline bool mt_io_output(uint8_t mode) { return mode == MT_IO_DO || mode == MT_IO_PWM || mt_io_rgb(mode); }
+/** Größter Wert eines Ausgangs: digital 1, PWM 4095, RGB-Kanal 255 */
+static inline uint16_t mt_io_max(uint8_t mode) { return mode == MT_IO_DO ? 1 : mt_io_rgb(mode) ? 255 : 4095; }
 #define MT_PWM_FREE 255   // Pin ist an keinen PWM-Timer gebunden
 
 /** pwm_group: Pins derselben Gruppe haben immer dieselbe Frequenz. MT_PWM_FREE: das Gerät teilt selbst einen Timer zu. */
@@ -42,7 +49,7 @@ typedef struct {
     /** Richtet genau diese Pins ein und gibt alle anderen frei (n = 0: alle). Ausgänge stehen danach auf 0.
         Ergebnis: NULL oder Fehlermeldung, dann ist kein Pin eingerichtet. */
     const char *(*configure)(const mt_io_t *list, uint8_t n);
-    /** i: Stelle in der Liste. Digital 0/1, analog 0…4095 */
+    /** i: Stelle in der Liste. Digital 0/1, analog 0…4095, RGB-Kanal 0…255 */
     uint16_t (*read)(uint8_t i);
     void (*write)(uint8_t i, uint16_t value);
     /** Analoge Pins schnell in den Speicher messen: samples Werte je Pin mit rate Hz. n = 0: abbrechen, Speicher freigeben. Ergebnis wie configure. */

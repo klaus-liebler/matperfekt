@@ -75,6 +75,8 @@ function draw(bt: BlockType, p: (name: string) => ParamValue, h: number): { w: n
     case 'Display': return { w: 90, art: '<rect x="5" y="9" width="80" height="22" rx="2" class="screen"/>' };
     case 'Bargraph': return { w: 40, art: '<rect x="12" y="5" width="16" height="30" class="screen"/>' };
     case 'Lamp': return { w: 40, art: '<circle cx="20" cy="20" r="11"/>' };
+    // Mit drei Eingängen 60 hoch, die Zeichnung ist dann um 10 nach unten verschoben
+    case 'RgbLed': return { w: 60, art: ['R', 'G', 'B'].map((c, i) => text(10, portY(3, i, h) - 6, c, 'small')).join('') + '<circle cx="38" cy="20" r="12"/>' };
     case 'Product': return { w: 40, art: text(21, 26, '×', 'big') };
     case 'Abs': return { w: 40, art: text(20, 24, '|u|') };
     case 'Sqrt': return { w: 40, art: '<path d="M8 21L11 19L15 28L19 12H31"/>' + text(25, 25, 'u') };

@@ -57,6 +57,12 @@ try {
         // Breite 3: Regelfehler, Regler, Mux (zwei Leitungen: Scope und Rückführung) – der Sollwert bleibt skalar
         check(v.names === 'y[1],y[2],y[3],w' && v.vec === 4 && v.widths === '3,3,3,3', `Vektorsignale: Kanäle ${v.names}, ${v.vec} breite Leitungen (${v.widths})`);
       }
+      if (path.includes('rgb-led')) {
+        // Ohne Board zeigt der Block die Farbe am Ende: R, G, B aus den drei Sinus
+        const led = await page.evaluate(() => { const c = document.querySelector('#diagram [data-block="LED"] .disp-lamp'); return { fill: c?.style.fill, title: c?.parentElement.querySelector('title')?.textContent }; });
+        const [r, g, b] = [0, 2.0944, 4.1888].map(ph => Math.round(127.5 + 127.5 * Math.sin(2 * Math.PI * 0.25 * 60 + ph)));
+        check(led.fill === `rgb(${r}, ${g}, ${b})` && led.title === `R ${r}, G ${g}, B ${b}`, `RGB-LED zeigt die Farbe im Block (${led.fill}, ${led.title})`);
+      }
     } else if (path.endsWith('.blocks.cs')) {
       await open(path);
       check(await page.evaluate(() => window.mp.compile()), `${path} übersetzt`);

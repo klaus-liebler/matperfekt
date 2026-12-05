@@ -31,6 +31,11 @@ export function displayWidget(g: Element, type: string, p: Record<string, unknow
     const f = barFill(v, Number(p.Min), Number(p.Max));
     el('rect', { x: 13, y: 6 + 28 * (1 - f), width: 14, height: 28 * f, class: 'disp-bar' }, d);
     el('title', {}, d).textContent = displayText(v, 3, '');
+  } else if (type === 'RgbLed') {
+    // Farbe wie auf der Platine, aber ohne Helligkeitsgrenze: Sonst wäre sie im Editor kaum zu sehen
+    const on = v !== undefined && Number.isFinite(v) && v > 0, rgb = [0, 1, 2].map(k => Math.floor(on ? v / 256 ** (2 - k) : 0) % 256);
+    el('circle', { cx: 38, cy: 30, r: 9, class: on ? 'disp-lamp on' : 'disp-lamp', style: on ? `fill:rgb(${rgb.join(',')})` : '' }, d);
+    el('title', {}, d).textContent = on || v === 0 ? `R ${rgb[0]}, G ${rgb[1]}, B ${rgb[2]}` : '—';
   } else if (type === 'Lamp') {
     const on = v !== undefined && v >= Number(p.Schwelle);
     el('circle', { cx: 20, cy: 20, r: 8, class: on ? 'disp-lamp on' : 'disp-lamp', style: on ? `fill:${LAMP_COLORS[Number(p.Farbe)] ?? LAMP_COLORS[0]}` : '' }, d);

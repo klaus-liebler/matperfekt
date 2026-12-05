@@ -24,7 +24,7 @@ public static class Library
         ["VariableValue"] = () => new VariableValue(),
         ["Mux"] = () => new Mux(), ["Demux"] = () => new Demux(),
         ["Submodel"] = () => new Submodel(), ["SubIn"] = () => new PassThrough(), ["SubOut"] = () => new PassThrough(),
-        ["DigitalIn"] = () => new DigitalIn(), ["DigitalOut"] = () => new Recorder(), ["AnalogIn"] = () => new AnalogIn(), ["PwmOut"] = () => new Recorder(),
+        ["DigitalIn"] = () => new DigitalIn(), ["DigitalOut"] = () => new Recorder(), ["AnalogIn"] = () => new AnalogIn(), ["PwmOut"] = () => new Recorder(), ["RgbLed"] = () => new RgbLed(),
     };
 
     public static IEnumerable<string> Names => Types.Keys;
@@ -702,6 +702,25 @@ internal sealed class Recorder : SimBlock
     public override bool Record => true;
     public override bool ScalarOnly => true;
     public override void Output(Ctx c) { }
+}
+/// <summary>RGB-LED auf der Platine: zeichnet die Farbe als R·65536 + G·256 + B auf, jeder Kanal 0…255 (begrenzt, gerundet)</summary>
+internal sealed class RgbLed : SimBlock
+{
+    public override int Inputs(Resolved r) => 3;
+    public override int Outputs(Resolved r) => 0;
+    public override bool Record => true;
+    public override bool ScalarOnly => true;
+    public override void Output(Ctx c) { }
+    public override double Recorded(double[] u)
+    {
+        var packed = 0.0;
+        foreach (var v in u)
+        {
+            if (double.IsNaN(v)) return double.NaN;
+            packed = packed * 256 + Math.Clamp(Math.Round(v, MidpointRounding.AwayFromZero), 0, 255);
+        }
+        return packed;
+    }
 }
 // ---- Signalführung ---------------------------------------------------------------------------------
 /// <summary>Fasst die Eingänge (Skalare oder Vektoren) zu einem Vektor zusammen</summary>

@@ -77,7 +77,7 @@ static uint16_t io_period, io_timeout_ms;
 static uint32_t io_count, io_silent;
 static bool io_safe;
 
-static bool is_output(uint8_t mode) { return mode == MT_IO_DO || mode == MT_IO_PWM; }
+static bool is_output(uint8_t mode) { return mt_io_output(mode); }
 
 static void io_release(void) {
     if (n_io) cfg->io->configure(io, 0);
@@ -117,7 +117,7 @@ static void io_write(const uint8_t *p, uint16_t n) {
     if (p[0] != n_out) { send_error(MT_ERR_ARG, "IO_WRITE: Anzahl passt nicht zu IO_CONFIG"); return; }
     p++;
     for (uint8_t i = 0; i < n_io; i++) if (is_output(io[i].mode)) {
-        uint16_t v = get_u16(p), max = io[i].mode == MT_IO_DO ? 1 : 4095;
+        uint16_t v = get_u16(p), max = mt_io_max(io[i].mode);
         cfg->io->write(i, v > max ? max : v);
         p += 2;
     }

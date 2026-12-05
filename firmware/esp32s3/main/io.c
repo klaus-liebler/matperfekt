@@ -1,10 +1,12 @@
-// Ein- und Ausgänge des ESP32-S3: GPIO, ADC1 (12 Bit) und LEDC-PWM (12 Bit).
+// Ein- und Ausgänge des ESP32-S3: GPIO, ADC1 (12 Bit), LEDC-PWM (12 Bit) und die RGB-LED (WS2812 über RMT).
 #include "driver/gpio.h"
 #include "driver/ledc.h"
+#include "driver/rmt_tx.h"
 #include "esp_adc/adc_continuous.h"
 #include "esp_adc/adc_oneshot.h"
 #include "soc/soc_caps.h"
 #include <stdlib.h>
+#include <string.h>
 #include "mt_protocol.h"
 
 #define LEDC_MODE LEDC_LOW_SPEED_MODE
@@ -16,7 +18,7 @@
 static const mt_pin_t pins[] = {
     P(1, A), P(2, A), P(3, A), P(4, A), P(5, A), P(6, A), P(7, A), P(8, A), P(9, A), P(10, A),
     P(11, D), P(12, D), P(13, D), P(14, D), P(15, D), P(16, D), P(17, D), P(18, D), P(21, D),
-    P(38, D), P(39, D), P(40, D), P(41, D), P(42, D), P(47, D), P(48, D),
+    P(38, D), P(39, D), P(40, D), P(41, D), P(42, D), P(47, D), P(48, D | MT_CAP_RGB),   // 48: RGB-LED des SuperMini
 };
 
 static adc_oneshot_unit_handle_t adc;
@@ -24,14 +26,55 @@ static mt_io_t conf[MT_MAX_IO];
 static uint8_t n_conf, channel[MT_MAX_IO];   // LEDC- oder ADC-Kanal
 static uint16_t last[MT_MAX_IO];
 
+// ---- RGB-LED: eine WS2812 an einem Pin, 800 kHz, 24 Bit je Farbe --------------------
+static rmt_channel_handle_t rgb_chan;
+static rmt_encoder_handle_t rgb_enc;
+static uint8_t rgb_value[3], rgb_sent[3] = {1, 1, 1}, rgb_order, rgb_percent;   // value: R, G, B wie vom Modell
+static uint8_t rgb_buf[3];
+
+static void rgb_free(void) {
+    if (rgb_chan) { rmt_tx_wait_all_done(rgb_chan, 10); rmt_disable(rgb_chan); rmt_del_channel(rgb_chan); rgb_chan = NULL; }
+    if (rgb_enc) { rmt_del_encoder(rgb_enc); rgb_enc = NULL; }
+}
+
+static const char *rgb_setup(gpio_num_t pin, uint32_t conf) {
+    if (rgb_chan) return NULL;   // die anderen beiden Kanäle derselben LED
+    rmt_tx_channel_config_t c = {.gpio_num = pin, .clk_src = RMT_CLK_SRC_DEFAULT, .resolution_hz = 10000000, .mem_block_symbols = 48, .trans_queue_depth = 2};
+    // 0: 0,3 µs an, 0,9 µs aus; 1: 0,9 µs an, 0,3 µs aus (Takt 0,1 µs)
+    rmt_bytes_encoder_config_t e = {.bit0 = {.level0 = 1, .duration0 = 3, .level1 = 0, .duration1 = 9}, .bit1 = {.level0 = 1, .duration0 = 9, .level1 = 0, .duration1 = 3}, .flags.msb_first = 1};
+    if (rmt_new_tx_channel(&c, &rgb_chan) != ESP_OK) { rgb_chan = NULL; return "RGB-LED: kein RMT-Kanal frei"; }
+    if (rmt_new_bytes_encoder(&e, &rgb_enc) != ESP_OK || rmt_enable(rgb_chan) != ESP_OK) { rgb_free(); return "RGB-LED lässt sich nicht einrichten"; }
+    rgb_order = conf & 0xFF;
+    rgb_percent = (conf >> 8) & 0xFF;
+    if (rgb_percent > 100) rgb_percent = 100;
+    memset(rgb_value, 0, sizeof rgb_value);
+    memset(rgb_sent, 1, sizeof rgb_sent);   // erste Ausgabe sicher schicken (LED aus)
+    return NULL;
+}
+
+/** Schickt die Farbe, wenn sie sich geändert hat */
+static void rgb_show(void) {
+    if (!rgb_chan || !memcmp(rgb_value, rgb_sent, 3)) return;
+    if (rmt_tx_wait_all_done(rgb_chan, 2) != ESP_OK) return;   // vorige Übertragung (30 µs) noch nicht fertig: beim nächsten Mal
+    memcpy(rgb_sent, rgb_value, 3);
+    uint8_t r = rgb_value[0] * rgb_percent / 100, g = rgb_value[1] * rgb_percent / 100, b = rgb_value[2] * rgb_percent / 100;
+    if (rgb_order == 1) { rgb_buf[0] = r; rgb_buf[1] = g; } else { rgb_buf[0] = g; rgb_buf[1] = r; }
+    rgb_buf[2] = b;
+    rmt_transmit_config_t t = {.loop_count = 0};
+    rmt_transmit(rgb_chan, rgb_enc, rgb_buf, sizeof rgb_buf, &t);
+}
+
 static const mt_pin_t *find(uint8_t pin) {
     for (size_t i = 0; i < sizeof pins / sizeof pins[0]; i++) if (pins[i].pin == pin) return &pins[i];
     return NULL;
 }
 
 static void release(void) {
+    if (rgb_chan) { memset(rgb_value, 0, sizeof rgb_value); rgb_show(); }   // LED aus
+    rgb_free();
     for (uint8_t i = 0; i < n_conf; i++) {
         if (conf[i].mode == MT_IO_PWM) ledc_stop(LEDC_MODE, channel[i], 0);
+        if (mt_io_rgb(conf[i].mode)) continue;   // gibt rgb_free() frei
         gpio_reset_pin(conf[i].pin);
         gpio_set_pull_mode(conf[i].pin, GPIO_FLOATING);
     }
@@ -39,14 +82,16 @@ static void release(void) {
 }
 
 static const char *setup(const mt_io_t *list, uint8_t n) {
-    static const uint8_t need[] = {0, MT_CAP_DI, MT_CAP_DO, MT_CAP_AI, MT_CAP_PWM, MT_CAP_DI, MT_CAP_DI};
+    static const uint8_t need[] = {0, MT_CAP_DI, MT_CAP_DO, MT_CAP_AI, MT_CAP_PWM, MT_CAP_DI, MT_CAP_DI, MT_CAP_RGB, MT_CAP_RGB, MT_CAP_RGB};
     uint32_t freq[LEDC_TIMER_MAX];
     uint8_t timers = 0, channels = 0;
     for (uint8_t i = 0; i < n; i++) {
         const mt_pin_t *p = find(list[i].pin);
         if (!p) return "Pin gibt es nicht";
         if (list[i].mode >= sizeof need || !(p->caps & need[list[i].mode])) return "Pin kann diese Funktion nicht";
-        for (uint8_t k = 0; k < i; k++) if (list[k].pin == list[i].pin) return "Pin doppelt belegt";
+        for (uint8_t k = 0; k < i; k++)
+            if (list[k].pin == list[i].pin && !(mt_io_rgb(list[k].mode) && mt_io_rgb(list[i].mode) && list[k].mode != list[i].mode)) return "Pin doppelt belegt";
+            else if (mt_io_rgb(list[k].mode) && mt_io_rgb(list[i].mode) && list[k].pin != list[i].pin) return "Nur eine RGB-LED";
         conf[i] = list[i];
         n_conf = i + 1;
         gpio_num_t pin = list[i].pin;
@@ -77,6 +122,12 @@ static const char *setup(const mt_io_t *list, uint8_t n) {
             channel[i] = channels++;
             break;
         }
+        case MT_IO_RGB_R: case MT_IO_RGB_G: case MT_IO_RGB_B: {
+            if (!rgb_chan) gpio_reset_pin(pin);
+            const char *e = rgb_setup(pin, list[i].freq_hz);
+            if (e) return e;
+            break;
+        }
         default: {
             bool out = list[i].mode == MT_IO_DO;
             gpio_reset_pin(pin);
@@ -105,6 +156,11 @@ static uint16_t read_pin(uint8_t i) {
 
 static void write_pin(uint8_t i, uint16_t v) {
     if (conf[i].mode == MT_IO_DO) { gpio_set_level(conf[i].pin, v); return; }
+    if (mt_io_rgb(conf[i].mode)) {
+        rgb_value[conf[i].mode - MT_IO_RGB_R] = v > 255 ? 255 : v;
+        if (conf[i].mode == MT_IO_RGB_B) rgb_show();   // Blau kommt zuletzt (web/src/engine/io.ts)
+        return;
+    }
     ledc_set_duty(LEDC_MODE, channel[i], v == 4095 ? 4096 : v);   // 4095 ist dauernd an
     ledc_update_duty(LEDC_MODE, channel[i]);
 }

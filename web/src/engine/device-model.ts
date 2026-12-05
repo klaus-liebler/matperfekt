@@ -71,8 +71,9 @@ const CODE: Record<string, Code> = {
   AnalogIn: { id: 28, params: ['', 'Min', 'Max'], values: (n, pin) => [pin, n.p.Min, n.p.Max] },
 };
 /** Anzeigen und FFT-Senke: bekommen ihr Signal wie „To Workspace“ */
-const SHOWN = new Set([...DISPLAYS, 'Spectrum']);
-const SINKS = new Set(['Scope', 'ToWorkspace', 'DigitalOut', 'PwmOut', ...SHOWN]);
+const SHOWN = new Set([...DISPLAYS, 'Spectrum'].filter(t => t !== 'RgbLed'));
+/** Die RGB-LED leuchtet auf dem Gerät selbst und schickt kein Signal */
+const SINKS = new Set(['Scope', 'ToWorkspace', 'DigitalOut', 'PwmOut', 'RgbLed', ...SHOWN]);
 
 class Writer {
   bytes: number[] = [];
@@ -121,12 +122,12 @@ export function deviceModel(model: Model, caps: IoCaps = ESP32S3): DeviceModel {
   const blocks = order.filter(n => !SINKS.has(n.bt.type)), index = new Map(blocks.map((n, i) => [n, i]));
   const source = (n: Node, port: number) => { const s = n.src[port]; return s ? index.get(s.node)! : NONE; };
   if (blocks.length >= NONE) throw new SimulationError('Zu viele Blöcke für das Gerät');
-  if (pins.length > 32) throw new SimulationError('Höchstens 32 Hardware-Blöcke');
+  if (pins.length > 32) throw new SimulationError('Höchstens 32 Hardware-Kanäle (eine RGB-LED zählt drei)');
 
   w.u8(1);
   w.u8({ rk4: 0, heun: 1, euler: 2 }[model.solver ?? 'rk4']);
   w.u16(ms); w.u16(blocks.length); w.u8(pins.length);
-  for (const q of pins) { w.u8(q.pin); w.u8(q.mode); w.u32(q.freq); w.u16(q.output ? source(nodes.find(n => n.id === q.block)!, 0) : NONE); }
+  for (const q of pins) { w.u8(q.pin); w.u8(q.mode); w.u32(q.freq); w.u16(q.output ? source(nodes.find(n => n.id === q.block)!, q.port ?? 0) : NONE); }
 
   const tunable: (DeviceParam & { block: number; param: number; knob: boolean })[] = [];
   for (const [i, n] of blocks.entries()) {

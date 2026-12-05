@@ -122,7 +122,7 @@ ungespeichert, Strg+S speichert. Nach dem Neuladen sind die Tabs wieder da, soba
   mit Hann-Fenster, in dB und erst ab einer Startzeit. Läuft auch in Echtzeit und mit dem Gerät mit.
 - **Integrator (begrenzt)** hält an Min und Max an, z. B. für einen Füllstand zwischen leer und voll.
 - **Variable Value** (Quellen): Slider und Eingabefeld im Block, auf Wunsch mit Tasten für Auf und Ab. Wirkt sofort, auch in Echtzeit.
-- **Hardware-Blöcke:** digitaler Ein- und Ausgang, analoger Eingang (0 bis 4095), PWM-Ausgang (0 bis 4095, Frequenz einstellbar).
+- **Hardware-Blöcke:** digitaler Ein- und Ausgang, analoger Eingang (0 bis 4095), PWM-Ausgang (0 bis 4095, Frequenz einstellbar), „On Board RGB LED“ (WS2812 auf der Platine, GPIO 48 beim ESP32-S3 SuperMini; Eingänge R, G, B je 0 bis 255, Farbfolge GRB/RGB und größte Helligkeit einstellbar, ohne Board zeigt der Block die Farbe).
   Passt ein Pin oder eine Frequenz nicht zum Gerät, ist der Block rot umrandet. Der ESP32-S3 kann vier verschiedene PWM-Frequenzen gleichzeitig.
 - **Echtzeit** (Menü Simulation) rechnet das Modell im Takt der Uhr und verbindet die Hardware-Blöcke mit dem Gerät.
   Der Regler läuft im Browser, alle 10 ms oder seltener: nur für langsame Strecken. Beim Stopp gehen die Ausgänge aus,

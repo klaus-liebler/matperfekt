@@ -137,6 +137,14 @@ describe('Modell auf dem Gerät', () => {
     expect(runC(m, 2)).toEqual([[1000, 2500], [1000, 2500], [1000, 2500]]);
   }, 60000);
 
+  it('steuert die RGB-LED: Eingänge R, G, B je 0 bis 255, begrenzt und gerundet', () => {
+    const m: Model = { stopTime: 1, step: 0.001, blocks: [block('r', 'Constant', { Wert: 300 }), block('g', 'Constant', { Wert: 127.6 }), block('b', 'Constant', { Wert: -5 }), block('L', 'RgbLed')],
+      lines: [line('r', 'L'), line('g', 'L', 1), line('b', 'L', 2)] };
+    expect(runC(m, 1)).toEqual([[255, 128, 0], [255, 128, 0]]);
+    expect(new Simulator(m).run().recorded.get('L')!.at(-1)).toBe(255 * 65536 + 128 * 256);
+    expect(deviceModel(m).recorders).toEqual([]); // leuchtet auf dem Gerät, schickt kein Signal
+  }, 60000);
+
   it('meldet instabile Modelle', () => {
     const m: Model = { stopTime: 1, step: 0.1, solver: 'euler', blocks: [block('i', 'Integrator', { Startwert: 1 }), block('k', 'Gain', { K: 1e30 })], lines: [line('i', 'k'), line('k', 'i')] };
     expect(runImage(deviceModel(m).image, 10)).toContain('instabil');

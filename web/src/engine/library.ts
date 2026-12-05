@@ -1,5 +1,5 @@
 // Eingebaute Blöcke. Parameternamen sind Teil des Dateiformats (.mpm.json): nicht umbenennen.
-import { PWM_HZ } from './io';
+import { PWM_HZ, RGB_BRIGHTNESS, RGB_PIN } from './io';
 import { EXTRAPOLATION, INTERPOLATION, lookup, lookupProblem, splineM } from './lookup';
 import { ptnOf } from './ptn';
 import { SCALES, WINDOWS } from './spectrum';
@@ -200,6 +200,11 @@ export const library: BlockType[] = [
       { ...TEST, help: 'Messwert 0 bis 4095, wenn kein Gerät mitläuft' }] },
   { type: 'PwmOut', category: 'Hardware', label: 'PWM-Ausgang', inputs: 1, outputs: 0, directFeedthrough: true, record: true,
     params: [{ name: 'Pin', default: 1, help: 'Eingang 0 bis 4095, 4095 ist dauernd an' }, { name: 'Frequenz', default: PWM_HZ, help: 'In Hz. Je nach Gerät teilen sich mehrere Ausgänge eine Frequenz' }] },
+  // Eingänge R, G, B je 0 bis 255. Der Block zeigt die Farbe auch ohne Gerät.
+  { type: 'RgbLed', category: 'Hardware', label: 'On Board RGB LED', inputs: 3, outputs: 0, directFeedthrough: true, record: true,
+    params: [{ name: 'Pin', default: RGB_PIN, help: 'WS2812-LED auf der Platine: GPIO 48 beim ESP32-S3 SuperMini' },
+      { name: 'Farbfolge', default: 0, options: ['GRB (WS2812)', 'RGB'], help: 'Reihenfolge, in der die LED die Farben erwartet. Stimmen Rot und Grün nicht, umstellen' },
+      { name: 'Helligkeit', default: RGB_BRIGHTNESS, help: 'Höchstens so viel Prozent der vollen Helligkeit (blendet sonst). Eingänge R, G, B je 0 bis 255' }] },
 ];
 
 export const byType = new Map(library.map(b => [b.type, b]));

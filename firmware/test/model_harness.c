@@ -13,7 +13,7 @@ int main(int argc, char **argv) {
     for (int k = 0; k <= steps; k++) {
         bool ok = mp_step(in, out);
         for (int i = 0; i < mp_model.n_signals; i++) printf("%.9g ", (double)*mp_model.signals[i].value);
-        for (int i = 0; i < mp_model.n_io; i++) if (mp_model.io[i].mode == MT_IO_PWM) printf("%d ", out[i]);
+        for (int i = 0; i < mp_model.n_io; i++) if (mt_io_output(mp_model.io[i].mode) && mp_model.io[i].mode != MT_IO_DO) printf("%d ", out[i]);
         puts("");
         if (!ok) { printf("Fehler: %s\n", mp_model.error ? mp_model.error : "instabil"); return 0; }
     }

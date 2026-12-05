@@ -46,7 +46,7 @@ Die Firmware enthält alle eingebauten Blöcke und wird nur einmal geflasht. Im 
 
 ## Ein- und Ausgänge
 
-`esp32s3/main/io.c` stellt die Pins bereit: GPIO 1 bis 18, 21, 38 bis 42, 47 und 48. Analog messen GPIO 1 bis 10 (ADC1, bis etwa 3,1 V).
+`esp32s3/main/io.c` stellt die Pins bereit: GPIO 1 bis 18, 21, 38 bis 42, 47 und 48. Analog messen GPIO 1 bis 10 (ADC1, bis etwa 3,1 V). An GPIO 48 sitzt beim SuperMini die RGB-LED (WS2812), angesteuert über RMT.
 Für einen anderen Chip füllt eine eigene `mt_io_driver_t` dieselben Funktionen, siehe `common/mt_protocol.h`.
 
 ## VID/PID
