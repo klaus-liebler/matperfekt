@@ -73,6 +73,8 @@ function draw(bt: BlockType, p: (name: string) => ParamValue, h: number): { w: n
     case 'Integrator': return { ...fraction('1', 's'), w: 60 };
     case 'IntegratorLimited': { const f = fraction('1', 's'); return { w: 60, art: f.art + '<path class="axes" d="M44 9H54M44 35H54"/>' }; }
     case 'PT1': return fraction(shown(p('K')), `${shown(p('T'))}s+1`.replace(/^1s/, 's'));
+    case 'PT1T2': return fraction(shown(p('K')), `(${shown(p('T1'))}s+1)(${shown(p('T2'))}s+1)`);
+    case 'PT2': return { w: 60, art: '<g transform="translate(14,8)"><path class="axes" d="M1 23H31M1 1V23"/><path d="M1 22C6 22 7 2 12 2S17 14 21 11S27 8 31 9"/></g>' };
     case 'DT1': return fraction(`${shown(p('K'))}s`.replace(/^1s/, 's'), `${shown(p('T'))}s+1`.replace(/^1s/, 's'));
     case 'TransferFcn': return fraction(poly(p('Zaehler'), '0'), poly(p('Nenner'), '0'));
     case 'PID': case 'PIDT1': {

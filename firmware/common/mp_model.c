@@ -156,6 +156,9 @@ OUT(state) { Y = x[0]; }
 DERIV(integrator) { dx[0] = U; }
 DERIV(pt1) { dx[0] = (P(0) * U - x[0]) / P(1); }
 OUT(dt1) { Y = P(0) / P(1) * (U - x[0]); }
+DERIV(pt1t2) { dx[0] = (P(0) * U - x[0]) / P(1); dx[1] = (x[0] - x[1]) / P(2); }
+OUT(state1) { Y = x[1]; }
+DERIV(pt2) { float w = P(2); dx[0] = x[1]; dx[1] = w * w * (P(0) * U - x[0]) - 2 * P(1) * w * x[1]; }
 DERIV(dt1) { dx[0] = (U - x[0]) / P(1); }
 
 // v: b0, dann je n Werte b[j] - a[j]·b0 und a[j]
@@ -305,6 +308,8 @@ static const type_t types[] = {
     [30] = {1, 2, 0, 3, NULL, curve_out, NULL, NULL},
     [31] = {1, 4, DYNAMIC, 0, ptn_init, ptn_out, ptn_deriv, ptn_update},
     [32] = {1, 3, 1, 0, limint_init, limint_out, limint_deriv, NULL},
+    [33] = {1, 3, 2, 0, NULL, state1_out, pt1t2_deriv, NULL},
+    [34] = {1, 3, 2, 0, NULL, state_out, pt2_deriv, NULL},
 };
 
 // ---- Rechnen ---------------------------------------------------------------------------

@@ -48,6 +48,8 @@ const CODE: Record<string, Code> = {
   Lookup: { id: 30, params: ['Interpolation', 'Extrapolation'], vector: n => [...n.v.X, ...n.v.Y, ...(n.p.Interpolation === 2 ? splineM(n.v.X, n.v.Y) : n.v.X.map(() => 0))] },
   PTn: { id: 31, params: ['K'], values: n => { const q = ptnOf(n.p); return [n.p.K, q.n, q.T, q.Tt]; } },
   IntegratorLimited: { id: 32, params: ['Startwert', 'Min', 'Max'] },
+  PT1T2: { id: 33, params: ['K', 'T1', 'T2'] },
+  PT2: { id: 34, params: ['K', 'D', 'w0'] },
   AdcSampling: { id: 29, params: ['Min', 'Max', 'Bits', 'Abtastintervall'] },
   AnalogIn: { id: 28, params: ['', 'Min', 'Max'], values: (n, pin) => [pin, n.p.Min, n.p.Max] },
 };
@@ -124,7 +126,7 @@ export function deviceModel(model: Model, caps: IoCaps = ESP32S3): DeviceModel {
         if (!d.tunable || param < 0 || d.when?.(n.p) === false) continue;
         const v = values[param], reach = Math.abs(v) * 10 || 10, knob = n.bt.type === 'VariableValue';
         // Zeitkonstanten dürfen nicht 0 werden
-        const [min, max] = knob ? [n.p.Min, n.p.Max] : d.check ? [0, 1] : [d.name === 'T' || d.name === 'Tn' ? v / 100 : v > 0 ? 0 : -reach, v < 0 ? 0 : reach];
+        const [min, max] = knob ? [n.p.Min, n.p.Max] : d.check ? [0, 1] : [['T', 'Tn', 'T1', 'T2', 'w0'].includes(d.name) ? v / 100 : v > 0 ? 0 : -reach, v < 0 ? 0 : reach];
         tunable.push({ name: knob ? n.id : `${n.id}.${d.name}`, value: v, min, max, block: i, param, knob });
       }
     } catch (e) { throw new SimulationError(`${n.id}: ${(e as Error).message}`, n.id); }

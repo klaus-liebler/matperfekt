@@ -92,6 +92,11 @@ describe('Modell auf dem Gerät', () => {
         lines: [line('w', 'e'), line('g', 'e', 1), line('e', 'r'), line('r', 'g')] });
   }, 60000);
 
+  it('rechnet die Strecken PT1T2 und PT2 wie der Simulator', () => {
+    for (const [type, params] of [['PT1T2', { K: 2, T1: 0.8, T2: 0.15 }], ['PT2', { K: 1.5, D: 0.2, w0: 4 }], ['PT2', { K: 1, D: 2, w0: 1 }]] as const)
+      compare({ stopTime: 8, step: 0.01, blocks: [block('p', 'Pulse', { Periode: 4 }), block('g', type, params)], lines: [line('p', 'g')] });
+  }, 60000);
+
   it('rechnet Submodelle wie der Simulator (aufgelöst)', () => {
     const strecke = { blocks: [block('u', 'SubIn', { Nummer: 1 }), block('g', 'TransferFcn'), block('y', 'SubOut', { Nummer: 1 })], lines: [line('u', 'g'), line('g', 'y')] };
     compare(flatten({ stopTime: 5, step: 0.01, blocks: [block('w', 'Step'), block('e', 'Sum'), block('r', 'PID'), { ...block('Strecke', 'Submodel'), sub: strecke }],
