@@ -104,7 +104,7 @@ ungespeichert, Strg+S speichert. Nach dem Neuladen sind die Tabs wieder da, soba
 - **Grafik** (Bibliothek ▸ Grafik): Text, Linie und Rechteck zum Beschriften; Zoom mit Strg+Plus/Minus/0, Raster im Menü Simulation.
 - **Kennlinie** (Unstetigkeiten): Stützpunkte als Tabelle, Einfügen aus Excel mit Strg+V, CSV-Import und -Export (Trennzeichen `;`, `,` oder Tab,
   Dezimalkomma geht). Interpolation linear, Stufe oder Spline, außerhalb halten oder linear verlängern.
-- **PTn (T_E, T_B)** (Kontinuierlich): Strecke aus Verzugszeit T_E und Ausgleichszeit T_B der Wendetangente. Nach Strejc werden daraus n gleiche
+- **PTn (T_E, T_B)** (Kontinuierlich): Strecke aus Ersatztotzeit T_E und Ausgleichszeit T_B der Wendetangente. Nach Strejc werden daraus n gleiche
   PT1-Glieder mit der Zeitkonstante T und eine Rest-Totzeit T_t, sodass T_E und T_B genau stimmen; die Eigenschaften zeigen n, T und T_t.
   Wahlweise n und T direkt. Genauer als die Küpfmüller-Näherung (Totzeit + PT1), siehe Beispiel `schwebekoerper`.
 - **Strecken wie in BORIS:** PT1T2 (zwei Zeitkonstanten) und PT2 mit Dämpfung D und Kennkreisfrequenz ω0, ohne Umweg über die Übertragungsfunktion.

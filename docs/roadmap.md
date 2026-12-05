@@ -27,7 +27,7 @@ Aufwand: **S** ≤ 1 Tag, **M** einige Tage, **L** mehr als eine Woche.
 - **Diagramm-Simulation läuft in C#** (Klaus, 5.12.2026). Der TypeScript-Simulator wird abgelöst, neue Blöcke werden nur noch in C# implementiert. Der Diagramm-Editor bleibt in TypeScript.
 - **Lehrstrecken im Labor** (Klaus, 5.12.2026): eine **Schwebekörper-Strecke** und eine **Füllstandsstrecke**.
   Die Schwebekörper-Strecke zeigt PTn-Verhalten und wird vereinfacht als **Totzeit + PT1 nach Küpfmüller** modelliert
-  (Verzugszeit Tu als Totzeit, Ausgleichszeit Tg als Zeitkonstante). Ein fertiges Vorbild dafür hat MATLAB nicht.
+  (Ersatztotzeit T_E als Totzeit, Ausgleichszeit T_B als Zeitkonstante). Ein fertiges Vorbild dafür hat MATLAB nicht.
   Für die Füllstandsstrecke wird ein **Kennlinienglied** gebraucht.
 
 ## Was schon da ist
@@ -158,7 +158,7 @@ Ziel: Monitor & Tune wie im Simulink-External-Mode, mit ESP32-S3, später STM32.
 
 | Feature | Vorbild | Prio | Aufwand | Anmerkung |
 |---|---|---|---|---|
-| Systemidentifikation aus Messdaten | `tfest`, `procest`, System Identification App | P1 | M | PT1/PT2/PT1Tt aus Sprungantwort anpassen, Tu/Tg per Wendetangente (Küpfmüller) für die Schwebekörper-Strecke; zusammen mit Phase 6 der Laborklassiker |
+| Systemidentifikation aus Messdaten | `tfest`, `procest`, System Identification App | P1 | M | PT1/PT2/PT1Tt aus Sprungantwort anpassen, T_E/T_B per Wendetangente (Küpfmüller) für die Schwebekörper-Strecke; zusammen mit Phase 6 der Laborklassiker |
 | Live-Skripte: Text, Formeln, Code und Diagramme in einem Dokument | Live Editor (`.mlx`) | P2 | L | Für Übungsblätter und Laborberichte |
 | Aufgaben mit automatischer Prüfung | MATLAB Grader | P2 | M | Erwartete Kennwerte (z. B. Phasenreserve ≥ 45°) prüfen |
 | **Lernsystem mit Kursen** (Klaus, 5.12.2026) — **erledigt** | MATLAB/Simulink Onramp | P1 | L | Eigene Gestaltung und eigene Inhalte. Reiter „Lernen“ mit Kursübersicht und Fortschritt, Lernpanel rechts (Text, Aufgabe, Prüfen/Hinweis/Lösung), gearbeitet wird im echten Editor, Command Window und Modelleditor. Kurse als `kurs.json` + Markdown, eingebaut oder im Projekt unter `kurse/`. Prüfungen deklarativ (Workspace, Ausgabe, Diagramme, Blöcke, Leitungen, Simulationsergebnis, Gerätebild), Fortschritt im Browser mit Export. Fertig: C# für MATLAB-Umsteiger, Regelungstechnik im Skript, Einstieg Modelleditor, Regelkreis & PID mit Lehrstrecken, ESP32 (Board-Schritte freiwillig). Siehe `docs/lernsystem.md` |

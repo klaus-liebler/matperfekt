@@ -20,7 +20,7 @@
    "tasks": [
     {
      "id": "kuepfmueller",
-     "text": "Modelliere die Strecke nach Küpfmüller: **Sprung (t = 0) → Totzeit (T_u = 0,3 s) → PT1 (K = 1, T = T_g = 2 s) → Scope**.",
+     "text": "Modelliere die Strecke nach Küpfmüller: **Sprung (t = 0) → Totzeit (T_E = 0,3 s) → PT1 (K = 1, T = T_B = 2 s) → Scope**.",
      "hint": "Die Totzeit liegt unter **Kontinuierlich**. Parameter `Totzeit` = 0.3, beim PT1 `T` = 2.",
      "solution": {
       "model": {
@@ -129,7 +129,7 @@
     },
     {
      "id": "ptn",
-     "text": "Vergleiche mit dem **PTn-Glied**, das direkt mit Verzugszeit `T_E = 0.3` und Ausgleichszeit `T_B = 2` eingestellt wird. Schließe es ebenfalls an den Sprung an und zeige beide Kurven im Scope.",
+     "text": "Vergleiche mit dem **PTn-Glied**, das direkt mit Ersatztotzeit `T_E = 0.3` und Ausgleichszeit `T_B = 2` eingestellt wird. Schließe es ebenfalls an den Sprung an und zeige beide Kurven im Scope.",
      "hint": "Das Scope auf 2 Eingänge stellen (`Eingaenge`), PTn an den Sprung, Ausgang auf Eingang 2 des Scopes.",
      "solution": {
       "model": {
@@ -921,10 +921,10 @@
     },
     {
      "id": "chr",
-     "text": "Stelle den Regler nach **Chien, Hrones und Reswick** ein (aperiodisch, Führung): Lege im Command Window `Tu = 0.3`, `Tg = 2`, `Kp = 0.35 * Tg / Tu` und `Tn = 1.2 * Tg` an und trage im Block `Kp` und `Kp/Tn` als Parameter ein.",
+     "text": "Stelle den Regler nach **Chien, Hrones und Reswick** ein (aperiodisch, Führung): Lege im Command Window `TE = 0.3`, `TB = 2`, `Kp = 0.35 * TB / TE` und `Tn = 1.2 * TB` an und trage im Block `Kp` und `Kp/Tn` als Parameter ein.",
      "hint": "Blockparameter dürfen Ausdrücke mit Workspace-Variablen sein. Ki = Kp/Tn, weil die Parallelform Kp + Ki/s ist.",
      "solution": {
-      "command": "Tu = 0.3\nTg = 2\nKp = 0.35 * Tg / Tu\nTn = 1.2 * Tg",
+      "command": "TE = 0.3\nTB = 2\nKp = 0.35 * TB / TE\nTn = 1.2 * TB",
       "model": {
        "stopTime": 20,
        "step": 0.01,
@@ -1245,7 +1245,7 @@
      "text": "Das Gebläse kann nur Stellwerte von 0 bis 1,5. Setze eine **Begrenzung** (Min 0, Max 1.5) zwischen Regler und Totzeit und schalte im PID-Regler `AntiWindup` auf **Anhalten an der Stellgrößenbeschränkung** mit `u_min = 0`, `u_max = 1.5`.",
      "hint": "Die Leitung Regler → Totzeit löschen und über die Begrenzung führen. Ohne Anti-Windup integriert der I-Anteil weiter, solange die Stellgröße begrenzt ist, und der Kreis schwingt über.",
      "solution": {
-      "command": "Tu = 0.3\nTg = 2\nKp = 0.35 * Tg / Tu\nTn = 1.2 * Tg",
+      "command": "TE = 0.3\nTB = 2\nKp = 0.35 * TB / TE\nTn = 1.2 * TB",
       "model": {
        "stopTime": 20,
        "step": 0.01,

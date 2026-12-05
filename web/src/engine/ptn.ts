@@ -1,4 +1,4 @@
-// PTn-Glied aus Verzugszeit T_E (T_u) und Ausgleichszeit T_B (T_g) der Wendetangente, nach Strejc.
+// PTn-Glied aus Ersatztotzeit T_E und Ausgleichszeit T_B der Wendetangente, nach Strejc.
 //
 // n gleiche Zeitkonstanten T: G(s) = K / (1 + T·s)^n. Wendepunkt bei t_w = (n−1)·T, dort
 //   h(t_w) = 1 − e^−a · Σ_{k=0..a} a^k/k!   und   T·h'(t_w) = a^a·e^−a / a!   mit a = n − 1.
