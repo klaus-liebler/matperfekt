@@ -94,6 +94,7 @@ MODEL_LOAD mit Größe 0 entfernt das Modell, Trennen von USB auch. Solange eine
 | u16, u8 | Anzahl Blöcke, Anzahl Pins |
 | je Pin | u8 Pin, u8 Modus, u32 PWM-Frequenz, u16 Quelle (nur Ausgänge) |
 | je Block | u8 Typ, u16 Quelle je Eingang, f64 je Parameter; Blöcke mit Zahlenfeld: u16 Anzahl, f32 Werte |
+| C#-Block (Typ 39) | u8 Typ, drei u16 Quellen, u8 Anzahl Parameter, f64 je Parameter, u16 Länge, Bytecode (`firmware/common/mp_vm.h`) |
 | u8, je Signal | u16 Quelle, str Name |
 | u8, je Parameter | u16 Block, u8 Nummer im Block, f32 Min, f32 Max, str Name |
 

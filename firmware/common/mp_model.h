@@ -10,6 +10,8 @@ typedef struct {
     const mt_signal_t *signals; uint8_t n_signals;
     const mt_param_t *params; uint8_t n_params;
     const mt_io_t *io; uint8_t n_io;
+    /** Grund, warum mp_step false liefert, wenn nicht Instabilität */
+    const char *error;
 } mp_model_t;
 
 extern mp_model_t mp_model;

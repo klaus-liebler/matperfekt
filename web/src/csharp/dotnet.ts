@@ -5,7 +5,9 @@ import type { Evaluated, Values } from '../engine/expressions';
 
 export interface Diagnostic { severity: 'error' | 'warning'; id: string; message: string; line: number; column: number; endLine: number; endColumn: number }
 export interface ParamInfo { name: string; default: number; tunable: boolean }
-export interface BlockInfo { type: string; name: string; category: string; directFeedthrough: boolean; inputs: string[]; outputs: string[]; params: ParamInfo[]; states: number }
+export interface BlockInfo { type: string; name: string; category: string; directFeedthrough: boolean; inputs: string[]; outputs: string[]; params: ParamInfo[]; states: number;
+  /** Bytecode für das Gerät (Base64) oder warum der Block dort nicht läuft (dotnet/MatPerfekt.Compiler/DeviceCode.cs) */
+  device?: string | null; deviceError?: string | null }
 export interface CompileResult { success: boolean; diagnostics: Diagnostic[]; blocks: BlockInfo[]; milliseconds: number }
 
 interface Interop {
@@ -76,6 +78,7 @@ function adapter(dn: Interop, info: BlockInfo): BlockType {
     states: info.states,
     directFeedthrough: info.directFeedthrough,
     params: info.params.map(p => ({ name: p.name, default: p.default, tunable: p.tunable })),
+    device: info.device ? { program: [...atob(info.device)].map(c => c.charCodeAt(0)) } : { error: info.deviceError ?? undefined },
     init(c) {
       const handle = dn.Instantiate(c.id, info.type);
       handles.set(c.id, handle);

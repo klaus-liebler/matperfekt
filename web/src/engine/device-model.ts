@@ -1,7 +1,7 @@
 // Macht aus einem Modell das Binärbild für den Interpreter auf dem Gerät (firmware/common/mp_model.c, Format: docs/protocol.md).
 import { ESP32S3, ioPins, ioProblems, type IoCaps } from './io';
 import { knobOf, limit } from './knob';
-import { tfCoeffs } from './library';
+import { byType, tfCoeffs } from './library';
 import { ptnOf } from './ptn';
 import { DISPLAYS } from './displays';
 import { splineM } from './lookup';
@@ -12,7 +12,18 @@ import { Simulator, SimulationError, type Node } from './simulator';
 const MAX_SIGNALS = 32, MAX_PAYLOAD = 1024, MAX_NAME = 29, MAX_IMAGE = 65535;
 const NONE = 0xffff;
 
-interface Code { id: number; params?: string[]; values?(n: Node, pin: number): number[]; vector?(n: Node): number[] }
+interface Code {
+  id: number; params?: string[]; values?(n: Node, pin: number): number[]; vector?(n: Node): number[];
+  /** Eigene C#-Blöcke: immer drei Quellen, vor den Parametern ihre Zahl, statt Zahlen Bytecode */
+  csharp?: number[];
+}
+const CS_TYPE = 39;
+/** Eigener C#-Block: Bytecode aus dotnet/MatPerfekt.Compiler/DeviceCode.cs für firmware/common/mp_vm.c */
+function csharpCode(n: Node): Code {
+  const d = n.bt.device;
+  if (!d?.program) throw new Error(d?.error ?? 'Kein Code für das Gerät. Bitte die C#-Blöcke neu kompilieren');
+  return { id: CS_TYPE, params: n.bt.params.map(p => p.name), csharp: d.program };
+}
 const PID_PARAMS = ['Kp', 'Ki', 'Kd', 'N', 'Struktur', 'Tn', 'Tv', 'I_aktiv', 'D_aktiv', 'AntiWindup', 'I_min', 'I_max', 'u_min', 'u_max', 'T1'];
 /** −1: Diesen Parameter gibt es nur beim anderen Regler. */
 const PID_CODE: Code = { id: 22, params: PID_PARAMS, values: n => PID_PARAMS.map(k => n.p[k] ?? -1) };
@@ -96,8 +107,10 @@ export interface DeviceModel {
 export function deviceModel(model: Model, caps: IoCaps = ESP32S3): DeviceModel {
   const ms = Math.round(model.step * 1000);
   if (!(ms >= 1) || Math.abs(model.step * 1000 - ms) > 1e-9 || 1000 % ms) throw new SimulationError('Auf dem Gerät muss die Schrittweite 1, 2, 4, 5, 8, 10, 20, 25, 40, 50, 100 … Millisekunden sein');
-  const foreign = model.blocks.find(b => !SINKS.has(b.type) && !Object.hasOwn(CODE, b.type));
-  if (foreign) throw new SimulationError(`${foreign.id}: Eigene C#-Blöcke laufen noch nicht auf dem Gerät`, foreign.id);
+  const foreign = model.blocks.find(b => !SINKS.has(b.type) && !Object.hasOwn(CODE, b.type) && !b.type.startsWith('cs:'));
+  if (foreign) throw new SimulationError(`${foreign.id}: Dieser Block läuft nicht auf dem Gerät`, foreign.id);
+  const unknown = model.blocks.find(b => b.type.startsWith('cs:') && !byType.has(b.type));
+  if (unknown) throw new SimulationError(`${unknown.id}: Eigene C#-Blöcke erst kompilieren (Tab mit den .blocks.cs)`, unknown.id);
   const [problem] = ioProblems(model.blocks, caps);
   if (problem) throw new SimulationError(`${problem[0]}: ${problem[1]}`, problem[0]);
 
@@ -116,12 +129,17 @@ export function deviceModel(model: Model, caps: IoCaps = ESP32S3): DeviceModel {
 
   const tunable: (DeviceParam & { block: number; param: number; knob: boolean })[] = [];
   for (const [i, n] of blocks.entries()) {
-    const code = CODE[n.bt.type], names = code.params ?? [];
     try {
+      const code = CODE[n.bt.type] ?? csharpCode(n), names = code.params ?? [];
       const values = code.values?.(n, pins.findIndex(p => p.block === n.id)) ?? names.map(k => n.p[k]);
       w.u8(code.id);
-      for (let k = 0; k < n.src.length; k++) w.u16(source(n, k));
+      for (let k = 0; k < (code.csharp ? 3 : n.src.length); k++) w.u16(source(n, k));
+      if (code.csharp) {
+        if (values.length > 255) throw new Error('Höchstens 255 Parameter');
+        w.u8(values.length);
+      }
       values.forEach(v => w.f64(v));
+      if (code.csharp) { w.u16(code.csharp.length); w.bytes.push(...code.csharp); }
       if (code.vector) {
         const v = code.vector(n);
         if (v.length >= 8192) throw new Error('Zu viele Werte für das Gerät: höchstens 4095 Zeitpunkte');

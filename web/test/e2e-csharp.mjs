@@ -104,6 +104,9 @@ try {
   check(Math.abs(res.satMax - 0.5) < 1e-9 && Math.abs(res.satMin + 0.5) < 1e-9, `Sättigung begrenzt auf ±0,5 (${res.satMin} … ${res.satMax})`);
   check(Math.abs(res.pt2At1) < 1e-9, `PT2 vor dem Sprung in Ruhe (${res.pt2At1})`);
   check(Math.abs(res.pt2End - 2) < 1e-3, `PT2 läuft gegen K·1 = 2 (${res.pt2End.toFixed(5)})`);
+  // Die .NET-Laufzeit im Browser übersetzt die Blöcke auch für das Gerät (DeviceCode.cs)
+  const image = await page.evaluate(() => window.mp.device());
+  check(typeof image === 'number' && image > 100, `Modell mit C#-Blöcken als Gerätebild: ${image}`);
 
   // Kompilierfehler: Diagnose mit Zeile
   const errOk = await page.evaluate(async () => {

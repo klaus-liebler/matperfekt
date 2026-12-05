@@ -253,7 +253,7 @@ bool mt_model_tick(void) {
     mt_sample(run_tick++);
     // Dauernd zu langsam: lieber anhalten, als mit falschem Takt zu regeln
     overruns = us > mp_model.step_ms * 900u ? overruns + 1 : 0;
-    if (!stable) model_halt("Modell ist instabil (Schrittweite zu groß?)");
+    if (!stable) model_halt(mp_model.error ? mp_model.error : "Modell ist instabil (Schrittweite zu groß?)");
     else if (overruns >= 20) model_halt("Modell rechnet zu lange für diese Schrittweite");
     else if ((run_ms - 1) / 200 != (run_ms - 1 + mp_model.step_ms) / 200) model_state("");
     return true;

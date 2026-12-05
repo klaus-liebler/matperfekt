@@ -38,7 +38,8 @@ Kein Treiber nötig: Die Firmware meldet per Microsoft-OS-2.0-Deskriptor WinUSB 
 
 Die Firmware enthält alle eingebauten Blöcke und wird nur einmal geflasht. Im Modell lädt **Simulation ▸ Auf Gerät** das Modell hoch und startet es. Im Browser erscheinen live die Signale mit „To Workspace“, einstellbare Parameter wirken sofort.
 
-- Schrittweite: 1 ms oder mehr, als Teiler von 1 s (1, 2, 4, 5, 8, 10, 20 … ms). Eigene C#-Blöcke gehen noch nicht.
+- Schrittweite: 1 ms oder mehr, als Teiler von 1 s (1, 2, 4, 5, 8, 10, 20 … ms).
+- Eigene C#-Blöcke laufen als Bytecode in `common/mp_vm.c` (Blocktyp 39), siehe [docs/codeerzeugung.md](../docs/codeerzeugung.md).
 - Der Takt hängt nicht vom Browser ab. Meldet der sich 3 s lang nicht, hält das Modell an, die Ausgänge gehen aus.
 - Gerechnet wird mit 32-Bit-Gleitkommazahlen. Ein Test vergleicht jeden Block mit dem Simulator im Browser.
 - Neuer Block: C-Funktion in `common/mp_model.c`, Eintrag in `web/src/engine/device-model.ts`, neu flashen.

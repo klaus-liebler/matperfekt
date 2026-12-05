@@ -15,7 +15,7 @@ beforeAll(() => {
   if (js) return;
   exe = join(mkdtempSync(join(tmpdir(), 'mt-')), 'harness');
   execFileSync('cc', ['-std=c11', '-Wall', '-Wextra', '-Werror', '-I', join(fw, 'common'),
-    join(fw, 'test/host_harness.c'), join(fw, 'common/mt_protocol.c'), join(fw, 'common/mp_model.c'), '-lm', '-o', exe]);
+    join(fw, 'test/host_harness.c'), join(fw, 'common/mt_protocol.c'), join(fw, 'common/mp_model.c'), join(fw, 'common/mp_vm.c'), '-lm', '-o', exe]);
 });
 
 function run(frames: Uint8Array[], ticks = 1000): DeviceMessage[] {

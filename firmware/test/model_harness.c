@@ -15,7 +15,7 @@ int main(int argc, char **argv) {
         for (int i = 0; i < mp_model.n_signals; i++) printf("%.9g ", (double)*mp_model.signals[i].value);
         for (int i = 0; i < mp_model.n_io; i++) if (mp_model.io[i].mode == MT_IO_PWM) printf("%d ", out[i]);
         puts("");
-        if (!ok) { puts("Fehler: instabil"); return 0; }
+        if (!ok) { printf("Fehler: %s\n", mp_model.error ? mp_model.error : "instabil"); return 0; }
     }
     mp_free();
     return 0;

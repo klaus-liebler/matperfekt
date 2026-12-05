@@ -66,7 +66,8 @@ public sealed class BlockCompiler
             {
                 var bt = BlockType.FromType(t);
                 Types[bt.Info.Type] = bt;
-                blocks.Add(bt.Info);
+                var (program, deviceError) = DeviceCode.Translate(bt);
+                blocks.Add(bt.Info with { Device = program == null ? null : Convert.ToBase64String(program), DeviceError = deviceError });
             }
             catch (BlockDefinitionException ex)
             {

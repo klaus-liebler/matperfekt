@@ -12,6 +12,8 @@ public sealed record BlockInfo(
     string[] Inputs,
     string[] Outputs,
     ParamInfo[] Params,
-    int States);
+    int States,
+    string? Device = null,        // Bytecode für das Gerät (DeviceCode.cs), Base64
+    string? DeviceError = null);  // warum der Block nicht auf dem Gerät läuft
 
 public sealed record CompileResult(bool Success, Diagnostic[] Diagnostics, BlockInfo[] Blocks, double Milliseconds);

@@ -1,5 +1,6 @@
 // Dieselben Formeln wie in web/src/engine/library.ts. web/test/device-model.test.ts vergleicht beide.
 #include "mp_model.h"
+#include "mp_vm.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -7,7 +8,7 @@
 typedef struct block block_t;
 typedef struct {
     uint8_t inputs, params, states;
-    /** Feld mit Zahlen: 0 keines, 1 Koeffizienten einer Übertragungsfunktion, 2 Wertepaare t y, 3 Kennlinie x… y… m… */
+    /** Feld: 0 keines, 1 Koeffizienten einer Übertragungsfunktion, 2 Wertepaare t y, 3 Kennlinie x… y… m…, 4 Bytecode (mp_vm.h) */
     uint8_t vector;
     const char *(*init)(block_t *b);
     void (*out)(block_t *b, const float *x, double t, bool major);
@@ -22,6 +23,8 @@ struct block {
     volatile float *p;       // Parameter, im Betrieb einstellbar
     const double *d;         // dieselben Parameter, genau genug für Zeiten
     const float *v; uint16_t nv;
+    uint8_t np;              // Zahl der Parameter
+    mp_vm_t *vm;             // eigener C#-Block
     uint16_t first, states;  // Zustände ab x[first]
     // Speicher des Blocks
     uint32_t n, size;
@@ -33,7 +36,7 @@ mp_model_t mp_model;
 static block_t *blocks;
 static uint16_t n_blocks, nx;
 static uint8_t solver;
-static double h;
+static double h, now;   // now: Zeit der laufenden Stufe, für C#-Blöcke in derivative()
 static uint32_t tick;
 static float *y, *held, *x, *xs, *k1, *k2, *k3, *k4;
 static const float **out_src;
@@ -74,7 +77,7 @@ void mp_free(void) {
 #define P(i) b->p[i]
 #define D(i) b->d[i]
 #define PI2 6.2831853f
-#define DYNAMIC 255   // type_t.states: Zahl der Zustände aus Parameter 1
+#define DYNAMIC 255   // type_t.states: Zahl der Zustände aus Parameter 1; type_t.params: Zahl steht davor (u8)
 
 static bool hit(double t, double ts) { return !(ts > 0) || fabs(t - round(t / ts) * ts) <= 1e-9 * fmax(1, fabs(t)); }
 
@@ -301,6 +304,23 @@ INIT(hardware) {
 OUT(digital) { Y = U; }
 OUT(analog) { Y = P(1) + U * (P(2) - P(1)) / 4095.0f; }
 
+// Eigener C#-Block: Bytecode für mp_vm.c. Ein Fehler (Endlosschleife) hält das Modell an.
+INIT(cs) {
+    mp_vm_reset(b->vm);
+    if (!mp_vm_call(b->vm, MP_VM_INIT, 0, NULL, b->p, NULL)) return "C#-Block: Init() bricht nicht ab";
+    memcpy(x + b->first, mp_vm_states(b->vm), b->states * sizeof *x);
+    return NULL;
+}
+OUT(cs) {
+    if (!mp_vm_call(b->vm, MP_VM_OUTPUT, (float)t, b->u, b->p, x)) mp_model.error = "C#-Block: Output() bricht nicht ab";
+    Y = b->vm->out != 255 ? b->vm->slot[b->vm->out] : 0.0f;
+}
+DERIV(cs) {
+    if (!b->states) return;
+    if (!mp_vm_call(b->vm, MP_VM_DERIV, (float)now, b->u, b->p, x)) mp_model.error = "C#-Block: Derivative() bricht nicht ab";
+    memcpy(dx, mp_vm_derivs(b->vm), b->states * sizeof *dx);
+}
+
 /** Die Nummer ist Teil des Formats (web/src/engine/device-model.ts): nur hinten anfügen. */
 static const type_t types[] = {
     [0] = {0, 4, 0, 0, NULL, sine_out, NULL, NULL},
@@ -342,10 +362,12 @@ static const type_t types[] = {
     [36] = {1, 1, 0, 0, NULL, preload_out, NULL, NULL},
     [37] = {1, 4, 0, 0, stell1_init, stell1_out, NULL, stell1_update},
     [38] = {1, 4, 1, 0, stell2_init, stell2_out, stell2_deriv, NULL},
+    [39] = {3, DYNAMIC, 0, 4, cs_init, cs_out, cs_deriv, NULL},
 };
 
 // ---- Rechnen ---------------------------------------------------------------------------
 static void outputs(double t, const float *s, bool major) {
+    now = t;
     for (block_t *b = blocks; b < blocks + n_blocks; b++) b->type->out(b, s + b->first, t, major);
 }
 static void derivatives(const float *s, float *dx) {
@@ -383,7 +405,7 @@ bool mp_step(const uint16_t *in, uint16_t *out) {
         for (uint16_t i = 0; i < nx; i++) if (!isfinite(x[i])) return false;
     }
     for (block_t *b = blocks; b < blocks + n_blocks; b++) if (b->type->update) b->type->update(b, t);
-    return true;
+    return !mp_model.error;
 }
 
 // ---- Laden -----------------------------------------------------------------------------
@@ -421,10 +443,11 @@ static const char *load_block(block_t *b, uint32_t *states) {
     const type_t *q = b->type = &types[type];
     b->y = &y[b - blocks];
     for (uint8_t i = 0; i < 3; i++) b->u[i] = i < q->inputs ? source() : &zero;
-    double *d = take(q->params, sizeof *d);
-    float *p = take(q->params, sizeof *p);
+    b->np = q->params == DYNAMIC ? u8() : q->params;
+    double *d = take(b->np, sizeof *d);
+    float *p = take(b->np, sizeof *p);
     if (!d || !p) return MEMORY;
-    for (uint8_t i = 0; i < q->params; i++) {
+    for (uint8_t i = 0; i < b->np; i++) {
         get(&d[i], 8);
         p[i] = (float)d[i];
         if (!isfinite(p[i])) return INVALID;
@@ -435,7 +458,18 @@ static const char *load_block(block_t *b, uint32_t *states) {
         if (!(d[1] >= 1 && d[1] <= 20 && d[1] == floor(d[1]) && p[2] > 0)) return INVALID;
         b->states = (uint16_t)d[1];
     }
-    if (q->vector) {
+    if (q->vector == 4) {   // Bytecode
+        uint16_t n = u16();
+        uint8_t *code = take(n, 1);
+        if (!code || !(b->vm = take(1, sizeof *b->vm))) return MEMORY;
+        get(code, n);
+        if (bad) return INVALID;
+        const char *e = mp_vm_check(b->vm, code, n);
+        if (e) return e;
+        if (b->vm->np != b->np) return INVALID;
+        if (!(b->vm->slot = take(b->vm->n, sizeof(float)))) return MEMORY;
+        b->states = b->vm->ns;
+    } else if (q->vector) {
         b->nv = u16();
         if (b->nv * 4u > (size_t)(end - in) || (q->vector == 1 ? b->nv % 2 != 1 : q->vector == 3 ? b->nv < 3 || b->nv % 3 : b->nv < 2 || b->nv % 2)) return INVALID;
         float *v = take(b->nv, sizeof *v);
@@ -486,7 +520,7 @@ static const char *load(void) {
     for (uint8_t i = 0; i < mp_model.n_params; i++) {
         uint16_t block = u16();
         uint8_t k = u8();
-        if (block >= n_blocks || k >= blocks[block].type->params) return INVALID;
+        if (block >= n_blocks || k >= blocks[block].np) return INVALID;
         p[i].value = &blocks[block].p[k];
         p[i].min = f32(); p[i].max = f32(); p[i].name = text();
     }

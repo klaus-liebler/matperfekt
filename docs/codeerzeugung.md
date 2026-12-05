@@ -1,6 +1,6 @@
 # Konzept: Modelle auf dem ESP32 ausführen
 
-Stand: Weg A ist gebaut (Schritte 1 und 2 der Reihenfolge unten), aber noch nicht auf einem echten ESP32 gelaufen. Die VM für eigene C#-Blöcke kommt danach.
+Stand: Weg A ist gebaut (Schritte 1 und 2 der Reihenfolge unten), dazu die VM für eigene C#-Blöcke (Schritt 4). Beides ist noch nicht auf einem echten ESP32 gelaufen, nur im Vergleichstest auf dem PC.
 
 ## Ziel
 
@@ -48,8 +48,25 @@ Für den ESP32 ist etwas Anpassung nötig: Die VM nutzt C++26-Contracts, die der
 
 Auf dem ESP32 läuft kein .NET. Roslyn erzeugt im Browser aber schon Zwischencode (IL), und der ist ebenfalls für eine Stack-Maschine gemacht. Er lässt sich in den Bytecode der VM übersetzen.
 
-- **Geht:** Zahlen, `if`, Schleifen, eigene Methoden und `Math`-Funktionen, also typische Regler und Filter.
-- **Geht nicht:** Texte, Listen, LINQ, neue Objekte. Solche Blöcke bekommen eine Meldung.
+- **Geht:** Zahlen und `bool`, Felder als Speicher zwischen den Aufrufen, `if`, `switch`, Schleifen, `const` und `static readonly`,
+  die Funktionen aus `Math`, also typische Regler und Filter.
+- **Geht nicht:** Texte, Arrays, Listen, LINQ, neue Objekte, `try`. Solche Blöcke laufen weiter im Browser, beim Laden aufs Gerät
+  nennt die Meldung den Grund.
+- Höchstens 3 Eingänge und ein Ausgang, wie bei den eingebauten Blöcken des Interpreters.
+
+So ist es gebaut:
+
+| Teil | Datei |
+|---|---|
+| Übersetzer IL → Bytecode, beim Kompilieren im Browser | `dotnet/MatPerfekt.Compiler/DeviceCode.cs` |
+| VM, 29 Befehle, Blocktyp 39 im Interpreter | `firmware/common/mp_vm.c`, `mp_vm.h` (Format) |
+| Gerätebild | `web/src/engine/device-model.ts` |
+| Tests | `DeviceCodeTests.cs` rechnet mit den echten C#-Blöcken Sollwerte nach `web/test/fixtures/cs-device.json`, `web/test/vm.test.ts` vergleicht die VM damit, `device-model.test.ts` ganze Modelle |
+
+Wie in rto5s ist es eine Stack-VM, die den Code beim Laden prüft (Befehle, Sprungziele, Speicherplätze) und je Aufruf
+höchstens 20000 Befehle ausführt. Anders als dort: Sie rechnet nur mit 32-Bit-Gleitkommazahlen (auch ganze Zahlen), kennt keine
+Tasks und keine SPS-Befehle und ist C statt C++26, damit die ESP-IDF sie übersetzt. Felder, Parameter, Ein- und Ausgänge sind
+Speicherplätze; `ldarg.0` (das Blockobjekt) entfällt, `ldfld`/`stfld` werden zu Lade- und Speicherbefehlen.
 
 ## Ablauf und Protokoll
 

@@ -44,6 +44,8 @@ export interface BlockType {
   params: ParamDef[];
   /** Eingang 0 während der Simulation aufzeichnen */
   record?: boolean;
+  /** Eigener C#-Block: Bytecode für das Gerät (firmware/common/mp_vm.c) oder der Grund, warum er dort nicht läuft */
+  device?: { program?: number[]; error?: string };
   init?(c: BlockContext): void;
   output(c: BlockContext): void;
   update?(c: BlockContext): void;

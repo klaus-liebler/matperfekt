@@ -9,6 +9,7 @@ import type { StudioApp } from './workspaces/studio-app';
 import './workspaces/studio-app';
 import { deviceConnection } from './workspaces/monitor-app';
 import { log, logEntries } from './log';
+import { deviceModel } from './engine/device-model';
 import { csharp, model } from './model-store';
 import { documents } from './project/documents';
 import { guarded } from './project/editors';
@@ -73,6 +74,8 @@ void shell.updateComplete.then(async () => {
     get editor() { return modelApp.editor; },
     run: () => modelApp.run(),
     scope: () => modelApp.scope,
+    /** Größe des Binärbilds für das Gerät oder die Fehlermeldung */
+    device: () => { try { return deviceModel(model).image.length; } catch (e) { return (e as Error).message; } },
     compile: () => codeApp.compile(),
     runScript: (src?: string) => { if (src !== undefined) scriptApp.source = src; return scriptApp.run(); },
     stopScript: () => scriptApp.stop(),

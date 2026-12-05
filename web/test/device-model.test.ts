@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { deviceModel } from '../src/engine/device-model';
-import { library } from '../src/engine/library';
+import type { BlockType } from '../src/engine/block';
+import { library, replaceBlocks } from '../src/engine/library';
 import type { Model } from '../src/engine/model';
 import { Simulator } from '../src/engine/simulator';
 import { flatten } from '../src/engine/submodel';
@@ -16,7 +17,7 @@ let exe = '';
 beforeAll(() => {
   exe = join(mkdtempSync(join(tmpdir(), 'mp-')), cc ? 'model.cjs' : 'model');
   execFileSync(cc ?? 'cc', ['-std=gnu11', '-O1', '-Wall', '-Wextra', '-Werror', '-I', join(fw, 'common'),
-    join(fw, 'test/model_harness.c'), join(fw, 'common/mp_model.c'), '-lm', '-o', exe], { shell: !!cc, stdio: 'pipe' });
+    join(fw, 'test/model_harness.c'), join(fw, 'common/mp_model.c'), join(fw, 'common/mp_vm.c'), '-lm', '-o', exe], { shell: !!cc, stdio: 'pipe' });
 }, 120000);
 
 const runImage = (image: Uint8Array, steps: number) =>
@@ -146,11 +147,33 @@ describe('Modell auf dem Gerät', () => {
     for (const f of readdirSync(dir)) {
       const m = parse(readFileSync(join(dir, f), 'utf8')).model;
       let image;
-      try { image = deviceModel(m).image; } catch (e) { expect((e as Error).message).toMatch(/C#-Blöcke|Schrittweite/); continue; }
+      try { image = deviceModel(m).image; } catch (e) { expect((e as Error).message).toMatch(/C#-Blöcke|Schrittweite|nicht auf dem Gerät/); continue; }
       expect(runImage(image, 5), f).not.toContain('Fehler');
       ok++;
     }
     expect(ok).toBeGreaterThan(2);
+  });
+
+  it('rechnet eigene C#-Blöcke wie der Simulator', () => {
+    // Bytecode wie von DeviceCodeTests.cs übersetzt, im Simulator dieselben Formeln in TypeScript
+    const { cases } = JSON.parse(readFileSync(join(__dirname, 'fixtures/cs-device.json'), 'utf8')) as { cases: { name: string; program: number[] }[] };
+    const program = (name: string) => cases.find(c => c.name === name)!.program;
+    const cs = (type: string, device: string, inputs: number, states: number, params: Record<string, number>, rest: Pick<BlockType, 'output' | 'derivative'>): BlockType =>
+      ({ type: 'cs:' + type, category: 'Benutzer', inputs, outputs: 1, states, directFeedthrough: !states, device: { program: program(device) },
+        params: Object.entries(params).map(([name, v]) => ({ name, default: v, tunable: true })), ...rest });
+    replaceBlocks('cs:', [
+      cs('Saettigung', 'Sättigung', 1, 0, { Min: -0.4, Max: 0.3 }, { output: c => { c.y[0] = Math.min(c.p.Max, Math.max(c.p.Min, c.u[0])); } }),
+      cs('Pt2', 'PT2', 1, 2, { K: 1, D: 0.3, W0: 2 }, {
+        output: c => { c.y[0] = c.x[0]; },
+        derivative: c => { const { K, D, W0 } = c.p; c.dx[0] = c.x[1]; c.dx[1] = W0 * W0 * (K * c.u[0] - c.x[0]) - 2 * D * W0 * c.x[1]; },
+      }),
+      cs('Dreieck', 'Dreieck', 0, 0, { Periode: 0.37, Amplitude: 2 }, { output: c => { const p = c.t / c.p.Periode - Math.floor(c.t / c.p.Periode); c.y[0] = c.p.Amplitude * (p < 0.5 ? 4 * p - 1 : 3 - 4 * p); } }),
+    ]);
+    try {
+      for (const solver of ['rk4', 'euler'] as const) compare({ stopTime: 4, step: 0.01, solver,
+        blocks: [block('d', 'cs:Dreieck', { Periode: 0.9 }), block('s', 'cs:Saettigung', { Min: -1.5, Max: 0.8 }), block('g', 'cs:Pt2', { D: 0.5, W0: 3 }), block('k', 'Gain', { K: 2 })],
+        lines: [line('d', 's'), line('s', 'g'), line('g', 'k')] });
+    } finally { replaceBlocks('cs:', []); }
   });
 
   it('lehnt ab, was nicht geht', () => {
