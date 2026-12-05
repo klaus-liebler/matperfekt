@@ -112,3 +112,8 @@ scope-window footer { padding: 3px 10px; border-top: 1px solid #3b4252; color: #
 
 .ma-out { font-variant-numeric: tabular-nums; padding: 2px 4px; color: var(--ui-color-text-muted); }
 .ma-ptn { margin-top: 6px; }
+
+.blk .disp-text { font: 600 14px ui-monospace, Consolas, monospace; fill: #0f172a; }
+.blk .disp-bar { fill: #2563eb; stroke: none; }
+.blk .disp-lamp { fill: #e5e7eb; stroke: #6b7280; stroke-width: 1; }
+.blk .disp-lamp.on { stroke: none; filter: drop-shadow(0 0 3px currentColor); }

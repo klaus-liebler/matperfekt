@@ -211,6 +211,28 @@ w = Abs(Fft([1, 2, 3, 4]))[0] + Eig(A)[0].Real`));
     && await page.$eval('.ma-row', r => getComputedStyle(r).display === 'grid'), `Eigenschaften: Breite ${w0} → ${w1}, Tune-Markierung ausblendbar, einzeilig`);
   await page.dblclick('.ma-split');
 
+  // Anzeigen: Zahl, Balken und Lampe zeigen den Endwert, beim schrittweisen Simulieren den Wert des Schritts
+  const disp = await page.evaluate(() => {
+    const e = window.mp.editor, add = (type, x, y, params = {}) => { e.addBlock(type, x, y); const id = e.selected.id; Object.assign(e.model.blocks.find(b => b.id === id).params, params); return id; };
+    const r = { ramp: add('Ramp', 60, 700, { Steigung: 0.2 }), num: add('Display', 220, 680, { Einheit: 'V', Stellen: 2 }), bar: add('Bargraph', 220, 740), lamp: add('Lamp', 300, 740, { Schwelle: 0.5 }) };
+    for (const id of [r.num, r.bar, r.lamp]) e.model.lines.push({ from: { block: r.ramp, port: 0 }, to: { block: id, port: 0 } });
+    window.mp.model.blocks.find(b => b.id === 'Verstärkung').params.K = 1; // c1 ist seit clear weg
+    e.onChange(); e.render(); e.fit(); window.mp.run();
+    return r;
+  });
+  const shownDisp = () => page.evaluate(d => ({ text: document.querySelector(`[data-block="${d.num}"] .disp-text`)?.textContent,
+    bar: +document.querySelector(`[data-block="${d.bar}"] .disp-bar`)?.getAttribute('height'), on: document.querySelector(`[data-block="${d.lamp}"] .disp-lamp`)?.classList.contains('on') }), disp);
+  await page.waitForFunction(d => document.querySelector(`[data-block="${d.num}"] .disp-text`)?.textContent !== '—', disp, { timeout: 10000 }).catch(() => {});
+  const atEnd = await shownDisp(), stop = await page.evaluate(() => window.mp.model.stopTime);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/anzeigen.png` });
+  await cmd('Schritt vor').click(); await cmd('Schritt vor').click();
+  await page.waitForFunction(() => document.querySelector('.shell-status')?.textContent.includes('Schritt 1'), null, { timeout: 10000 }).catch(() => {});
+  const atStep = await shownDisp();
+  await cmd('Stopp').click();
+  check(atEnd.text === `${(0.2 * stop).toFixed(2)} V` && Math.abs(atEnd.bar - 28 * Math.min(1, 0.2 * stop)) < 0.01 && atEnd.on === (0.2 * stop >= 0.5) && atStep.on === false && atStep.text !== atEnd.text,
+    `Anzeigen: am Ende ${JSON.stringify(atEnd)}, im Schritt 1 ${JSON.stringify(atStep)}`);
+  await page.evaluate(d => { const e = window.mp.editor; for (const id of Object.values(d)) { e.select({ kind: 'block', id }); e.deleteSelected(); } }, disp);
+
   // PTn: berechnete Ordnung, Zeitkonstante und Totzeit, übernehmen als n und T
   const pt = await page.evaluate(() => { const e = window.mp.editor; e.addBlock('PTn', 700, 640); const id = e.selected.id; e.select({ kind: 'block', id }); return id; });
   await page.waitForSelector('.ma-ptn');

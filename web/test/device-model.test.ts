@@ -111,6 +111,13 @@ describe('Modell auf dem Gerät', () => {
         lines: [line('s', 'v'), line('p', 'v', 1), line('v', 'd'), line('d', 'm'), line('s', 'a')] });
   }, 60000);
 
+  it('schickt die Werte der Anzeigen wie Signale', () => {
+    const m = { stopTime: 2, step: 0.01, blocks: [block('s', 'Sine'), block('a', 'Display'), block('b', 'Bargraph'), block('l', 'Lamp'), block('g', 'PT1')],
+      lines: [line('s', 'g'), line('g', 'a'), line('g', 'b'), line('s', 'l')] };
+    expect(deviceModel(m).recorders).toEqual(['a', 'b', 'l']);
+    compare(m);
+  }, 60000);
+
   it('rechnet Submodelle wie der Simulator (aufgelöst)', () => {
     const strecke = { blocks: [block('u', 'SubIn', { Nummer: 1 }), block('g', 'TransferFcn'), block('y', 'SubOut', { Nummer: 1 })], lines: [line('u', 'g'), line('g', 'y')] };
     compare(flatten({ stopTime: 5, step: 0.01, blocks: [block('w', 'Step'), block('e', 'Sum'), block('r', 'PID'), { ...block('Strecke', 'Submodel'), sub: strecke }],

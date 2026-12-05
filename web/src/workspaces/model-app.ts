@@ -18,6 +18,8 @@ import { Simulator, type SimResult } from '../engine/simulator';
 import { DiagramEditor } from '../ui/diagram';
 import { ScopeWindow, type ScopeData } from '../ui/scope-window';
 import { knobWidget } from '../ui/knob';
+import { displayWidget } from '../ui/displays';
+import { DISPLAYS } from '../engine/displays';
 import { curvePath, look } from '../ui/symbols';
 import { lookupProblem, parseCsv, toCsv } from '../engine/lookup';
 import { ptnOf, type Ptn } from '../engine/ptn';
@@ -109,6 +111,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     this.editor.problem = b => problemOf(b, this.values) ?? this.ioProblems().get(this.key(b)) ?? (b.type === 'VariableValue' ? knobProblem(this.knob(b)) : undefined)
       ?? (!this.path.length && (b.type === 'SubIn' || b.type === 'SubOut') ? 'Gehört in ein Submodell' : undefined);
     this.editor.widget = (b, g) => {
+      if (DISPLAYS.has(b.type)) { displayWidget(g, b.type, this.displayParams(b), this.displayValue(b)); return; }
       if (b.type !== 'VariableValue' || knobProblem(this.knob(b))) return;
       knobWidget(g, this.knob(b), this.knobValue(b), (v, done) => this.turn(b, v, done));
     };
@@ -530,7 +533,27 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     return id ? this.scopeData(id) : { t: r?.t ?? [], s: [...r?.recorded.values() ?? []], n: [...r?.recorded.keys() ?? []] };
   }
 
+  /** Parameter einer Anzeige, fehlende mit ihrem Vorgabewert */
+  private displayParams(b: BlockInstance): Record<string, unknown> {
+    return { ...Object.fromEntries((byType.get(b.type)?.params ?? []).map(d => [d.name, d.default])), ...numericParams(b, this.values) };
+  }
+
+  /** Wert einer Anzeige: am Ende, beim schrittweisen Simulieren im aktuellen Schritt, in Echtzeit der letzte */
+  private displayValue(b: BlockInstance): number | undefined {
+    const y = this.sim?.recorded.get(this.key(b));
+    return y?.length ? y[this.at !== undefined && !this.live ? Math.min(this.at, y.length - 1) : y.length - 1] : undefined;
+  }
+
+  /** Anzeigen im sichtbaren Diagramm auf den neuen Wert setzen, ohne alles neu zu zeichnen */
+  private refreshDisplays() {
+    for (const b of this.editor?.model.blocks ?? []) if (DISPLAYS.has(b.type)) {
+      const g = this.querySelector(`#diagram [data-block="${CSS.escape(b.id)}"]`);
+      if (g) displayWidget(g, b.type, this.displayParams(b), this.displayValue(b));
+    }
+  }
+
   private draw() {
+    this.refreshDisplays();
     for (const [id, w] of this.windows) {
       if (!allBlocks(model).some(p => p.key === id)) { w.close(); this.windows.delete(id); continue; }
       const data = this.scopeData(id);

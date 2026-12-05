@@ -3,6 +3,7 @@ import { ESP32S3, ioPins, ioProblems, type IoCaps } from './io';
 import { knobOf, limit } from './knob';
 import { tfCoeffs } from './library';
 import { ptnOf } from './ptn';
+import { DISPLAYS } from './displays';
 import { splineM } from './lookup';
 import type { Model } from './model';
 import { Simulator, SimulationError, type Node } from './simulator';
@@ -58,7 +59,7 @@ const CODE: Record<string, Code> = {
   AdcSampling: { id: 29, params: ['Min', 'Max', 'Bits', 'Abtastintervall'] },
   AnalogIn: { id: 28, params: ['', 'Min', 'Max'], values: (n, pin) => [pin, n.p.Min, n.p.Max] },
 };
-const SINKS = new Set(['Scope', 'ToWorkspace', 'DigitalOut', 'PwmOut']);
+const SINKS = new Set(['Scope', 'ToWorkspace', 'DigitalOut', 'PwmOut', ...DISPLAYS]);
 
 class Writer {
   bytes: number[] = [];
@@ -137,11 +138,12 @@ export function deviceModel(model: Model, caps: IoCaps = ESP32S3): DeviceModel {
     } catch (e) { throw new SimulationError(`${n.id}: ${(e as Error).message}`, n.id); }
   }
 
-  const recorders = nodes.filter(n => n.bt.type === 'ToWorkspace');
-  if (recorders.length > MAX_SIGNALS) throw new SimulationError(`Höchstens ${MAX_SIGNALS} Blöcke „To Workspace“ auf dem Gerät`);
+  // Anzeigen bekommen ihren Wert wie die Blöcke „To Workspace“ als Signal vom Gerät
+  const recorders = nodes.filter(n => n.bt.type === 'ToWorkspace' || DISPLAYS.has(n.bt.type));
+  if (recorders.length > MAX_SIGNALS) throw new SimulationError(`Höchstens ${MAX_SIGNALS} Blöcke „To Workspace“ und Anzeigen auf dem Gerät`);
   w.u8(recorders.length);
   for (const n of recorders) {
-    const name = model.blocks.find(b => b.id === n.id)!.params.Variable;
+    const name = n.bt.type === 'ToWorkspace' ? model.blocks.find(b => b.id === n.id)!.params.Variable : n.id;
     w.u16(source(n, 0)); w.text(short(typeof name === 'string' && name ? name : 'simout'));
   }
 

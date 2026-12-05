@@ -88,3 +88,26 @@ describe('Stellglieder und Vergleichsglied', () => {
     expect(new Simulator(m).run().recorded.get('r')!.every(v => v === 3)).toBe(true);
   });
 });
+
+describe('Anzeigen', () => {
+  it('formatiert Zahl, Einheit und Balken', async () => {
+    const { displayText, barFill } = await import('../src/ui/displays');
+    expect(displayText(0.123456, 3, 'm')).toBe('0.123 m');
+    expect(displayText(-2, 1, '')).toBe('−2.0');
+    expect(displayText(undefined, 3, 'V')).toBe('—');
+    expect(displayText(1.5e7, 2, '')).toBe('1.50e+7');
+    expect(barFill(5, 0, 10)).toBe(0.5);
+    expect(barFill(12, 0, 10)).toBe(1);
+    expect(barFill(-1, 0, 10)).toBe(0);
+    expect(barFill(1, 2, 2)).toBe(0);
+  });
+
+  it('zeichnen ihren Eingang auf', () => {
+    const m: Model = { stopTime: 1, step: 0.1, blocks: [
+      { id: 'r', type: 'Ramp', x: 0, y: 0, params: { Steigung: 2, Startzeit: 0 } },
+      { id: 'a', type: 'Display', x: 0, y: 0, params: {} }, { id: 'b', type: 'Bargraph', x: 0, y: 0, params: {} }, { id: 'l', type: 'Lamp', x: 0, y: 0, params: {} }],
+    lines: ['a', 'b', 'l'].map(id => ({ from: { block: 'r', port: 0 }, to: { block: id, port: 0 } })) };
+    const rec = new Simulator(m).run().recorded;
+    for (const id of ['a', 'b', 'l']) expect(rec.get(id)!.at(-1)).toBeCloseTo(2, 9);
+  });
+});
