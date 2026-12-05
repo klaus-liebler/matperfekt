@@ -169,8 +169,10 @@ static void write_pin(uint8_t i, uint16_t v) {
 #define CAP_MAX 100000   // Werte zu 2 Byte
 static adc_continuous_handle_t dma;
 static uint16_t *cap;
-static uint32_t cap_samples, cap_count[12];   // Werte je Pin, bisher gemessen
+static uint32_t cap_samples, cap_count[12];   // Werte je Pin, bisher gemessen (im Ringpuffer: insgesamt)
 static uint8_t cap_n, cap_index[SOC_ADC_MAX_CHANNEL_NUM];
+static bool cap_ring, cap_done;
+static uint32_t cap_kept;
 
 static void dma_stop(void) {
     if (!dma) return;
@@ -179,11 +181,13 @@ static void dma_stop(void) {
     dma = NULL;
 }
 
-static const char *capture(const uint8_t *list, uint8_t n, uint32_t rate, uint32_t samples) {
+static const char *capture(const uint8_t *list, uint8_t n, uint32_t rate, uint32_t samples, bool ring) {
     dma_stop();
     free(cap);
     cap = NULL;
+    cap_done = false;
     if (!n) return NULL;
+    if (ring && samples < 2) return "Ringpuffer: mindestens 2 Werte je Pin";
     uint64_t freq = (uint64_t)rate * n, total = (uint64_t)samples * n;
     if (n > 10) return "Höchstens 10 analoge Eingänge";
     if (!total || total > CAP_MAX) return "Zu viele Messwerte: höchstens 100000, geteilt durch die Zahl der Eingänge";
@@ -199,7 +203,7 @@ static const char *capture(const uint8_t *list, uint8_t n, uint32_t rate, uint32
         cap_count[i] = 0;
     }
     if (!(cap = malloc(total * sizeof *cap))) return "Zu wenig Speicher für so viele Messwerte";
-    cap_n = n; cap_samples = samples;
+    cap_n = n; cap_samples = samples; cap_ring = ring;
     adc_continuous_handle_cfg_t h = {.max_store_buf_size = 16384, .conv_frame_size = 256 * SOC_ADC_DIGI_RESULT_BYTES};
     adc_continuous_config_t c = {.pattern_num = n, .adc_pattern = pattern, .sample_freq_hz = freq, .conv_mode = ADC_CONV_SINGLE_UNIT_1};
     if (adc_continuous_new_handle(&h, &dma) == ESP_OK && adc_continuous_config(dma, &c) == ESP_OK && adc_continuous_start(dma) == ESP_OK) return NULL;
@@ -209,7 +213,28 @@ static const char *capture(const uint8_t *list, uint8_t n, uint32_t rate, uint32
     return "Messung lässt sich nicht starten";
 }
 
-static const uint16_t *captured(void) {
+/** Zeilen (je cap_n Werte) im Bereich [a, b) umdrehen */
+static void reverse_rows(uint32_t a, uint32_t b) {
+    for (; a + 1 < b; a++, b--)
+        for (uint8_t k = 0; k < cap_n; k++) { uint16_t t = cap[a * cap_n + k]; cap[a * cap_n + k] = cap[(b - 1) * cap_n + k]; cap[(b - 1) * cap_n + k] = t; }
+}
+
+/** Aufhören: Wie viele Werte je Pin gelten, im Ringpuffer die ältesten nach vorn drehen */
+static void finish(void) {
+    dma_stop();
+    uint32_t m = cap_count[0];
+    for (uint8_t k = 1; k < cap_n; k++) if (cap_count[k] < m) m = cap_count[k];
+    cap_kept = m < cap_samples ? m : cap_samples;
+    if (cap_ring && m >= cap_samples) {
+        // Pins mit einem Wert mehr haben die Zeile m % S schon neu beschrieben: Sie fällt weg, die älteste ist (m + 1) % S
+        uint32_t start = (m + 1) % cap_samples;
+        cap_kept = cap_samples - 1;
+        reverse_rows(0, start); reverse_rows(start, cap_samples); reverse_rows(0, cap_samples);
+    }
+    cap_done = true;
+}
+
+static const uint16_t *captured(bool end, uint32_t *samples) {
     static uint8_t raw[256 * SOC_ADC_DIGI_RESULT_BYTES];
     uint32_t len;
     while (dma && adc_continuous_read(dma, raw, sizeof raw, &len, 0) == ESP_OK) {
@@ -217,13 +242,18 @@ static const uint16_t *captured(void) {
             const adc_digi_output_data_t *d = (const void *)&raw[i];
             if (d->type2.channel >= SOC_ADC_MAX_CHANNEL_NUM) continue;
             uint8_t k = cap_index[d->type2.channel];
-            if (k < cap_n && cap_count[k] < cap_samples) cap[cap_count[k]++ * cap_n + k] = d->type2.data;
+            if (k >= cap_n) continue;
+            if (cap_ring) cap[cap_count[k]++ % cap_samples * cap_n + k] = d->type2.data;
+            else if (cap_count[k] < cap_samples) cap[cap_count[k]++ * cap_n + k] = d->type2.data;
         }
-        bool full = true;
+        bool full = !cap_ring;
         for (uint8_t k = 0; k < cap_n; k++) full &= cap_count[k] == cap_samples;
-        if (full) dma_stop();
+        if (full) finish();
     }
-    return dma ? NULL : cap;
+    if (end && !cap_done && cap) finish();
+    if (!cap_done) return NULL;
+    *samples = cap_kept;
+    return cap;
 }
 
 const mt_io_driver_t io_driver = {

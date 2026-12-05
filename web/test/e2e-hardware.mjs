@@ -73,11 +73,15 @@ function fakeUsb() {
         timer = setInterval(() => { dev.y += 0.1 * (dev.out - dev.y); values(tick += 10); }, 10);
       }
       // Aufzeichnen: Sägezahn mit 100 Werten je Periode
+      const capture = (total, value) => { for (let o = 0; o < total; o += 240) send(0x89, [...u32(total), ...u32(o), ...Array.from({ length: Math.min(240, total - o) }, (_, i) => u16(value(o + i))).flat()]); };
       if (f[1] === 9 && f[12]) {
-        const rate = v.getUint32(4, true), total = v.getUint32(8, true);
+        const rate = v.getUint32(4, true), samples = v.getUint32(8, true) * f[12];
         dev.rate = rate;
-        for (let o = 0; o < total; o += 240) send(0x89, [...u32(total), ...u32(o), ...Array.from({ length: Math.min(240, total - o) }, (_, i) => u16((o + i) % 100)).flat()]);
+        // Ringpuffer (Schalter nach den Pins): erst mit CAPTURE_END, dann die neuesten Werte, einer weniger als Platz
+        if ((f[2] | f[3] << 8) === 10 + f[12] && f[13 + f[12]] & 1) dev.ring = samples - f[12];
+        else capture(samples, i => i % 100);
       }
+      if (f[1] === 12 && dev.ring) { capture(dev.ring, i => (i + 37) % 100); dev.ring = 0; }
       if (f[1] === 8) { dev.out = f[5] | f[6] << 8; dev.writes++; }
     },
   };
@@ -189,7 +193,16 @@ try {
   check(await page.evaluate(() => { const s = window.mp.scope(); return window.fake.rate === 10000 && s.t.length === 5001 && s.s[0].every((y, k) => Math.abs(y - k % 100) < 1e-9); }), 'Aufzeichnen: 5001 Werte mit 10 kHz, alle am richtigen Platz');
   await cmd('Simulieren').click();
   check(await soon(() => window.mp.scope().s[0].every(y => y === 0)), 'Simulieren rechnet wieder ohne Aufzeichnung');
-  await page.evaluate(() => { const m = window.mp.model; m.step = 0.01; m.stopTime = 60; window.mp.run(); });
+  // Stoppzeit inf: Ringpuffer im Gerät, bis Stopp; behalten wird „Speicher“
+  await page.evaluate(() => { const m = window.mp.model; m.stopTime = Infinity; m.buffer = 0.05; window.mp.run(); });
+  await cmd('Aufzeichnen').click();
+  check(await soon(() => /Aufzeichnen: \d+ s, behalten werden die letzten 0.05 s/.test(document.querySelector('.shell-status').textContent)), 'Aufzeichnen mit Stoppzeit inf: misst weiter, bis Stopp');
+  await page.waitForTimeout(300);
+  await cmd('Stopp').click();
+  await until(() => document.querySelector('.shell-status').textContent.includes('mit der Aufzeichnung vom Gerät'));
+  check(await page.evaluate(() => { const s = window.mp.scope(); return s.t.length === 500 && Math.abs(s.t.at(-1) - 0.0499) < 1e-9 && s.s[0].every((y, k) => y === (k + 37) % 100); }),
+    `Aufzeichnen im Ringpuffer: Stopp holt die neuesten 500 Werte, der älteste bei t = 0 (${await page.evaluate(() => window.mp.scope().t.length)})`);
+  await page.evaluate(() => { const m = window.mp.model; m.step = 0.01; m.stopTime = 60; m.buffer = undefined; window.mp.run(); });
 
   // Modell rechnet auf dem Gerät, der Browser bekommt nur "To Workspace"
   await page.evaluate(() => {

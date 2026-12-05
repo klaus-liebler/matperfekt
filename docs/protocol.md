@@ -32,9 +32,10 @@ USB sichert die Pakete bereits per CRC ab, daher hat der Rahmen keine eigene Pr�
 | `0x06` | IO_LIST | – |
 | `0x07` | IO_CONFIG | u16 Periode der Messwerte in Takten, u16 Zeitlimit in ms (0: keines), u8 Anzahl, dann je: u8 Pin, u8 Modus, u32 PWM-Frequenz in Hz |
 | `0x08` | IO_WRITE | u8 Anzahl Ausgänge, dann je u16 Wert |
-| `0x09` | CAPTURE | u32 Abtastrate in Hz, u32 Werte je Pin, u8 Anzahl Pins, dann je u8 Pin |
+| `0x09` | CAPTURE | u32 Abtastrate in Hz, u32 Werte je Pin, u8 Anzahl Pins, dann je u8 Pin, optional u8 Schalter (Bit 0: Ringpuffer) |
 | `0x0A` | MODEL_LOAD | u32 Größe des Bildes, u32 Stelle dieses Stücks, Bytes |
 | `0x0B` | MODEL_RUN | u16 Zeitlimit in ms (0: keines) |
+| `0x0C` | CAPTURE_END | – |
 
 ## Gerät → Host
 
@@ -77,7 +78,11 @@ oder ERROR und sendet dann regelmäßig IO_VALUES. Eingänge und Ausgänge stehe
 ## Aufzeichnen
 
 CAPTURE gibt alle Pins frei, misst die analogen Pins in den Speicher des Geräts und sendet danach alles als CAPTURE_DATA.
-0 Pins bricht ab. Grenzen des ESP32-S3: 100000 Werte insgesamt, Abtastrate mal Zahl der Pins zwischen 611 und 83333 Hz.
+0 Pins bricht ab. CAPTURE_END beendet die Messung vorzeitig, das Gerät schickt, was es bis dahin hat (Gesamtzahl 0: noch nichts).
+
+**Ringpuffer** (Schalter Bit 0): Das Gerät misst weiter und überschreibt die ältesten Werte, bis CAPTURE_END kommt. Dann schickt es die neuesten Werte, die ältesten zuerst; das sind höchstens „Werte je Pin“ minus eins (eine Zeile ist beim Anhalten schon teilweise neu beschrieben).
+
+Grenzen des ESP32-S3: 100000 Werte insgesamt, Abtastrate mal Zahl der Pins zwischen 611 und 83333 Hz.
 
 ## Modelle auf dem Gerät
 

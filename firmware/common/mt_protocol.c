@@ -124,26 +124,40 @@ static void io_write(const uint8_t *p, uint16_t n) {
     io_silent = 0; io_safe = false;
 }
 
+static bool cap_on, cap_end, cap_ready;
+static uint8_t cap_pins;
 static uint32_t cap_total, cap_sent;
+static const uint16_t *cap_data;
 
 static void capture_stop(void) {
-    if (cap_total) cfg->io->capture(NULL, 0, 0, 0);
-    cap_total = 0;
+    if (cap_on) cfg->io->capture(NULL, 0, 0, 0, false);
+    cap_on = cap_ready = false;
 }
 
 static void capture(const uint8_t *p, uint16_t n) {
-    if (n < 9 || n != 9 + p[8]) { send_error(MT_ERR_LENGTH, "CAPTURE: falsche Länge"); return; }
+    // Am Ende darf ein Byte mit Schaltern stehen: Bit 0 Ringpuffer
+    if (n < 9 || (n != 9 + p[8] && n != 10 + p[8])) { send_error(MT_ERR_LENGTH, "CAPTURE: falsche Länge"); return; }
+    bool ring = n == 10 + p[8] && (p[9 + p[8]] & 1);
     capture_stop();
     io_release();
     if (!p[8]) return;
-    const char *error = cfg->io->capture(p + 9, p[8], get_u32(p), get_u32(p + 4));
+    const char *error = cfg->io->capture(p + 9, p[8], get_u32(p), get_u32(p + 4), ring);
     if (error) { send_error(MT_ERR_IO, error); return; }
-    cap_total = p[8] * get_u32(p + 4); cap_sent = 0;
+    cap_on = true; cap_end = cap_ready = false; cap_pins = p[8]; cap_sent = 0;
 }
 
 static void capture_tick(void) {
-    const uint16_t *d = cfg->io->captured();
-    if (!d) return;
+    if (!cap_ready) {
+        uint32_t samples;
+        if (!(cap_data = cfg->io->captured(cap_end, &samples))) return;
+        cap_ready = true; cap_total = samples * cap_pins; cap_sent = 0;
+        if (!cap_total) {   // noch nichts gemessen: leere Antwort, damit der Browser nicht wartet
+            tx_begin(MT_CAPTURE_DATA); put_u32(0); put_u32(0);
+            if (tx_end()) capture_stop(); else cap_ready = false;
+            return;
+        }
+    }
+    const uint16_t *d = cap_data;
     // Was nicht in den Sendepuffer passt, kommt im nächsten Takt noch einmal.
     for (uint8_t k = 0; k < 4 && cap_sent < cap_total; k++) {
         uint32_t m = cap_total - cap_sent < 240 ? cap_total - cap_sent : 240;
@@ -156,7 +170,7 @@ static void capture_tick(void) {
 }
 
 static void io_tick(uint32_t tick) {
-    if (cap_total) capture_tick();
+    if (cap_on) capture_tick();
     if (!n_io) return;
     // Kommt nichts mehr vom Browser (Kabel, Absturz), gehen die Ausgänge auf 0.
     if (n_out && io_timeout_ms && !io_safe && ++io_silent > (uint64_t)io_timeout_ms * cfg->base_rate_hz / 1000) { io_outputs_off(); io_safe = true; }
@@ -303,10 +317,11 @@ static void handle(uint8_t type, const uint8_t *p, uint16_t n) {
         tx_begin(MT_PARAM_VALUE); put_u8(p[0]); put_f32(v); tx_end();
         break;
     }
-    case MT_IO_LIST: case MT_IO_CONFIG: case MT_IO_WRITE: case MT_CAPTURE:
+    case MT_IO_LIST: case MT_IO_CONFIG: case MT_IO_WRITE: case MT_CAPTURE: case MT_CAPTURE_END:
         if (cfg != own) { send_error(MT_ERR_IO, "Auf dem Gerät ist ein Modell geladen"); break; }
         if (!cfg->io) { send_error(MT_ERR_IO, "Gerät hat keine Ein- und Ausgänge"); break; }
         if (type == MT_CAPTURE) { capture(p, n); break; }
+        if (type == MT_CAPTURE_END) { cap_end = true; break; }
         if (type == MT_IO_CONFIG) { capture_stop(); io_config(p, n); break; }
         if (type == MT_IO_WRITE) { io_write(p, n); break; }
         tx_begin(MT_IO_PINS);

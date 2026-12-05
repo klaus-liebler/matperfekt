@@ -18,7 +18,7 @@ extern "C" {
 enum {
     MT_HELLO = 0x01, MT_LIST = 0x02, MT_START = 0x03, MT_STOP = 0x04, MT_SET_PARAM = 0x05,
     MT_IO_LIST = 0x06, MT_IO_CONFIG = 0x07, MT_IO_WRITE = 0x08, MT_CAPTURE = 0x09,
-    MT_MODEL_LOAD = 0x0A, MT_MODEL_RUN = 0x0B,
+    MT_MODEL_LOAD = 0x0A, MT_MODEL_RUN = 0x0B, MT_CAPTURE_END = 0x0C,
     MT_INFO = 0x81, MT_SIGNALS = 0x82, MT_PARAMS = 0x83, MT_DATA = 0x85, MT_PARAM_VALUE = 0x86,
     MT_IO_PINS = 0x87, MT_IO_VALUES = 0x88, MT_CAPTURE_DATA = 0x89, MT_MODEL_STATE = 0x8A, MT_ERROR = 0xEE,
 };
@@ -52,10 +52,12 @@ typedef struct {
     /** i: Stelle in der Liste. Digital 0/1, analog 0…4095, RGB-Kanal 0…255 */
     uint16_t (*read)(uint8_t i);
     void (*write)(uint8_t i, uint16_t value);
-    /** Analoge Pins schnell in den Speicher messen: samples Werte je Pin mit rate Hz. n = 0: abbrechen, Speicher freigeben. Ergebnis wie configure. */
-    const char *(*capture)(const uint8_t *pins, uint8_t n, uint32_t rate, uint32_t samples);
-    /** Jeden Takt aufgerufen. Wenn alles gemessen ist: die Werte, reihum je Pin. Sonst NULL. */
-    const uint16_t *(*captured)(void);
+    /** Analoge Pins schnell in den Speicher messen: samples Werte je Pin mit rate Hz. n = 0: abbrechen, Speicher freigeben.
+        ring: immer weiter messen, die ältesten Werte überschreiben, bis captured(true, …). Ergebnis wie configure. */
+    const char *(*capture)(const uint8_t *pins, uint8_t n, uint32_t rate, uint32_t samples, bool ring);
+    /** Jeden Takt aufgerufen. end: jetzt aufhören. Wenn fertig: die Werte, reihum je Pin, die ältesten zuerst,
+        und in *samples, wie viele je Pin. Sonst NULL. */
+    const uint16_t *(*captured)(bool end, uint32_t *samples);
 } mt_io_driver_t;
 
 typedef struct {

@@ -26,6 +26,8 @@ const TYPES: Record<string, { name: string; cap: number; mode: (p: (n: string) =
 };
 export const isIo = (type: string) => type in TYPES;
 export const PWM_HZ = 1000;
+/** So viele Messwerte fasst der Speicher des ESP32-S3 beim Aufzeichnen (alle Pins zusammen, firmware/esp32s3/main/io.c) */
+export const CAPTURE_VALUES = 100000;
 /** RGB-LED des ESP32-S3 SuperMini (und DevKitC-1 v1.0): WS2812 an GPIO 48 */
 export const RGB_PIN = 48, RGB_BRIGHTNESS = 30;
 /** Im Feld der PWM-Frequenz: Bit 0…7 Farbfolge (0 GRB, 1 RGB), Bit 8…15 größte Helligkeit in Prozent */
@@ -70,6 +72,10 @@ export function ioProblems(blocks: BlockInstance[], caps: IoCaps): Map<string, s
 /** Messung aus dem Speicher des Geräts: je Pin ein Wert alle 1/rate Sekunden */
 export class Recording {
   constructor(private pins: number[], private rate: number, private data: Uint16Array) {}
+  /** Werte je Pin */
+  get samples() { return this.data.length / this.pins.length; }
+  /** Dauer in s, der erste Wert gilt bei t = 0 */
+  get duration() { return (this.samples - 1) / this.rate; }
   read(pin: number, t: number): number | undefined {
     const k = this.pins.indexOf(pin), n = this.data.length / this.pins.length;
     return k < 0 ? undefined : this.data[Math.min(n - 1, Math.floor(t * this.rate + 1e-6)) * this.pins.length + k];

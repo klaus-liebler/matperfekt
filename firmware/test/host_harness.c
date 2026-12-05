@@ -22,13 +22,24 @@ static const char *configure(const mt_io_t *l, uint8_t n) {
 static uint16_t rd(uint8_t i) { return (uint16_t)(conf[i].mode == MT_IO_AI ? 1000 * conf[i].pin + level[0] : 1); }
 static void set(uint8_t i, uint16_t v) { level[i] = v; }
 static uint16_t cap[5000];
-static const char *capture(const uint8_t *p, uint8_t n, uint32_t rate, uint32_t samples) {
+static uint32_t cap_n, cap_s;
+static bool cap_ring;
+static const char *capture(const uint8_t *p, uint8_t n, uint32_t rate, uint32_t samples, bool ring) {
     (void)p; (void)rate;
     if (n * samples > 5000) return "Zu viele Messwerte";
+    cap_n = n; cap_s = samples; cap_ring = ring;
     for (uint32_t i = 0; i < n * samples; i++) cap[i] = (uint16_t)i;
     return NULL;
 }
-static const uint16_t *captured(void) { return cap; }
+// Ringpuffer: tut so, als wären schon 250 Werte je Pin gemessen. Wie io.c bleibt einer frei, die ältesten kommen zuerst.
+static const uint16_t *captured(bool end, uint32_t *samples) {
+    if (!cap_ring) { *samples = cap_s; return cap; }
+    if (!end) return NULL;
+    uint32_t written = 250, kept = written > cap_s ? cap_s - 1 : written;
+    for (uint32_t r = 0; r < kept; r++) for (uint32_t k = 0; k < cap_n; k++) cap[r * cap_n + k] = (uint16_t)((written - kept + r) * cap_n + k);
+    *samples = kept;
+    return cap;
+}
 static const mt_pin_t pins[] = {{1, 15, MT_PWM_FREE}, {2, 3, 0}, {3, 8, 1}};
 static const mt_io_driver_t io = {pins, 3, 4, 8, 20, 19531, configure, rd, set, capture, captured};
 

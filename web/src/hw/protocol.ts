@@ -4,7 +4,7 @@ import type { IoCaps, IoPin } from '../engine/io';
 export const SYNC = 0xa5;
 export const MAX_PAYLOAD = 1024;
 export const Msg = {
-  Hello: 0x01, List: 0x02, Start: 0x03, Stop: 0x04, SetParam: 0x05, IoList: 0x06, IoConfig: 0x07, IoWrite: 0x08, Capture: 0x09, ModelLoad: 0x0a, ModelRun: 0x0b,
+  Hello: 0x01, List: 0x02, Start: 0x03, Stop: 0x04, SetParam: 0x05, IoList: 0x06, IoConfig: 0x07, IoWrite: 0x08, Capture: 0x09, ModelLoad: 0x0a, ModelRun: 0x0b, CaptureEnd: 0x0c,
   Info: 0x81, Signals: 0x82, Params: 0x83, Data: 0x85, ParamValue: 0x86, IoPins: 0x87, IoValues: 0x88, CaptureData: 0x89, ModelState: 0x8a, Error: 0xee,
 } as const;
 
@@ -57,13 +57,17 @@ export const encode = {
     pins.forEach((q, i) => { p.setUint8(5 + 6 * i, q.pin); p.setUint8(6 + 6 * i, q.mode); p.setUint32(7 + 6 * i, q.freq, true); });
     return frame(Msg.IoConfig, new Uint8Array(p.buffer));
   },
-  /** samples Werte je Pin mit rate Hz in den Speicher des Geräts messen; ohne Pins abbrechen */
-  capture(pins: number[], rate: number, samples: number) {
-    const p = new DataView(new ArrayBuffer(9 + pins.length));
+  /** samples Werte je Pin mit rate Hz in den Speicher des Geräts messen; ohne Pins abbrechen.
+   *  ring: weiter messen und die ältesten Werte überschreiben, bis captureEnd */
+  capture(pins: number[], rate: number, samples: number, ring = false) {
+    const p = new DataView(new ArrayBuffer(9 + pins.length + (ring ? 1 : 0)));
     p.setUint32(0, rate, true); p.setUint32(4, samples, true); p.setUint8(8, pins.length);
     pins.forEach((q, i) => p.setUint8(9 + i, q));
+    if (ring) p.setUint8(9 + pins.length, 1);
     return frame(Msg.Capture, new Uint8Array(p.buffer));
   },
+  /** Aufzeichnung jetzt beenden: Das Gerät schickt, was es hat (im Ringpuffer die neuesten Werte) */
+  captureEnd: () => frame(Msg.CaptureEnd),
   /** Modell in Stücken laden (engine/device-model.ts). Ein leeres Bild entfernt das Modell. */
   modelLoad(image: Uint8Array) {
     const size = MAX_PAYLOAD - 8;

@@ -94,27 +94,39 @@ export class Monitor implements Hardware, DeviceLink {
     Object.assign(s, { key, at: now, busy: true });
     this.dev.send(encode.ioWrite(values)).catch(e => this.log((e as Error).message, 'error')).finally(() => (s.busy = false));
   }
-  /** Misst analoge Pins in den Speicher des Geräts und holt die Werte ab. progress: 0 bis 1 beim Abholen */
-  async capture(pins: number[], rate: number, samples: number, progress: (f: number) => void): Promise<Recording> {
+  /** Misst analoge Pins in den Speicher des Geräts und holt die Werte ab. progress: 0 bis 1 beim Abholen.
+   *  ring: misst weiter (die ältesten Werte fallen heraus), bis endCapture(). Auch sonst endet endCapture() vorzeitig. */
+  async capture(pins: number[], rate: number, samples: number, progress: (f: number) => void, ring = false): Promise<Recording> {
     if (!this.io) throw new Error(OLD_FIRMWARE);
-    const data = new Uint16Array(pins.length * samples);
-    let alive = performance.now() + samples / rate * 1000, got = 0;
+    let data = new Uint16Array(0), alive = ring ? Infinity : performance.now() + samples / rate * 1000, got = 0;
+    this.capturing = () => { alive = performance.now(); };
     return new Promise((done, fail) => {
-      const end = () => { clearInterval(timer); this.onCapture = undefined; };
+      const end = () => { clearInterval(timer); this.onCapture = undefined; this.capturing = undefined; };
       const timer = setInterval(() => {
         if (!this.dev) { end(); fail(new Error('Verbindung zum Gerät verloren')); }
         else if (performance.now() > alive + 3000) { end(); fail(new Error('Das Gerät antwortet nicht')); }
       }, 200);
       this.onCapture = m => {
         if (m.type === 'error') { end(); fail(new Error(m.message)); return; }
-        if (m.type !== 'capture' || m.total !== data.length) return;
+        if (m.type !== 'capture') return;
+        if (m.offset === 0 && !got) data = new Uint16Array(m.total);
+        if (m.total !== data.length) return;
+        if (!m.total) { end(); fail(new Error('Noch keine Messwerte')); return; }
         data.set(m.values, m.offset);
         got += m.values.length; alive = performance.now();
         progress(got / data.length);
         if (got >= data.length) { end(); done(new Recording(pins, rate, data)); }
       };
-      this.dev!.send(encode.capture(pins, rate, samples)).catch(e => { end(); fail(e as Error); });
+      this.dev!.send(encode.capture(pins, rate, samples, ring)).catch(e => { end(); fail(e as Error); });
     });
+  }
+  /** Läuft eine Aufzeichnung: beenden, das Gerät schickt dann die Werte */
+  private capturing?: () => void;
+  endCapture() {
+    if (!this.capturing || !this.dev) return false;
+    this.capturing();
+    this.dev.send(encode.captureEnd()).catch(e => this.log((e as Error).message, 'error'));
+    return true;
   }
   release() {
     if (this.pins.length) this.dev?.send(encode.ioConfig([], 1, 0)).catch(() => {}); // weg: dann schaltet das Gerät selbst ab

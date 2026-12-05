@@ -10,7 +10,7 @@ import { setAppRibbon } from '@klaus-liebler/ui-shell/shell/ribbon.ts';
 import { library, byType, onLibraryChange } from '../engine/library';
 import { expressionsOf, numericParams, problemOf, withValues, workspaceSignals, type Values } from '../engine/expressions';
 import { BUFFER_S, SOLVERS, type BlockInstance, type Diagram, type Line, type Shape, type ShapeType, type Solver } from '../engine/model';
-import { ESP32S3, ioPins, ioProblems, isIo, type Recording } from '../engine/io';
+import { CAPTURE_VALUES, ESP32S3, ioPins, ioProblems, isIo, type Recording } from '../engine/io';
 import { keyName, knobOf, knobProblem, limit, stepped } from '../engine/knob';
 import { DeviceRun } from '../engine/device-run';
 import { Realtime, type LiveRun } from '../engine/realtime';
@@ -73,7 +73,8 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   private timer = 0;
   /** Messung vom Gerät, mit der das Modell rechnet */
   private recording?: Recording;
-  @state() private capturing = false;
+  /** true: das Gerät misst, 'fetch': Werte kommen */
+  @state() private capturing: boolean | 'fetch' = false;
   private windows = new Map<string, ScopeWindow>();
   @query('.ma-center') private center!: HTMLElement;
   /** Ausgerechnete Ausdrücke in Blockparametern */
@@ -327,9 +328,9 @@ export class ModelApp extends LitElement implements WorkspaceApp {
           { id: 'run', label: 'Simulieren', icon: 'run', disabled: noDoc, title: 'Ganzes Modell simulieren', run: () => this.simulate() },
           { id: 'live', label: 'Echtzeit', icon: 'device', disabled: noDoc, active: this.realtime, title: 'Modell im Takt der Uhr rechnen. Hardware-Blöcke sprechen dabei mit dem verbundenen Gerät', run: () => (this.live ? this.stopLive() : void this.startLive()) },
           { id: 'device', label: 'Auf Gerät', icon: 'download-run', disabled: noDoc, active: this.live instanceof DeviceRun, title: 'Modell auf das verbundene Gerät laden und dort rechnen. Hier erscheinen live die Signale mit „To Workspace“', run: () => (this.live ? this.stopLive() : void this.startOnDevice()) },
-          { id: 'capture', label: 'Aufzeichnen', icon: 'import', disabled: noDoc || !!this.live || this.capturing, title: 'Analoge Eingänge schnell in den Speicher des Geräts messen, danach das Modell damit rechnen. Die Schrittweite bestimmt die Abtastrate', run: () => void this.capture() },
+          { id: 'capture', label: 'Aufzeichnen', icon: 'import', disabled: noDoc || !!this.live || !!this.capturing, title: 'Analoge Eingänge schnell in den Speicher des Geräts messen, danach das Modell damit rechnen. Die Schrittweite bestimmt die Abtastrate. Mit Stoppzeit inf misst das Gerät im Ringpuffer weiter, bis Stopp: Es bleiben die neuesten Werte', run: () => void this.capture() },
           { id: 'forward', label: 'Schritt vor', icon: 'right', disabled: noDoc, title: 'Einen Zeitschritt weiter: zeigt die Werte aller Signale', run: () => this.step(1) },
-          { id: 'stop', label: 'Stopp', icon: 'stop', disabled: this.at === undefined && !this.live, title: 'Echtzeit oder schrittweise Simulation beenden', run: () => this.halt() },
+          { id: 'stop', label: 'Stopp', icon: 'stop', disabled: this.at === undefined && !this.live && this.capturing !== true, title: 'Echtzeit, Aufzeichnen oder schrittweise Simulation beenden', run: () => this.halt() },
         ] },
         { label: 'Ansicht', commands: [
           { id: 'palette', label: 'Bibliothek', icon: 'new-object', active: this.palette, title: 'Blockbibliothek ein- oder ausblenden', run: () => (this.palette = !this.palette) },
@@ -465,19 +466,30 @@ export class ModelApp extends LitElement implements WorkspaceApp {
       const pins = ioPins(this.runnable().blocks).filter(p => p.mode === 3).map(p => p.pin), [problem] = this.ioProblems();
       if (problem) throw new Error(`${problem[0]}: ${problem[1]}`);
       if (!pins.length) throw new Error('Das Modell hat keinen analogen Eingang');
-      const rate = Math.round(1 / model.step), samples = Math.round(model.stopTime * rate) + 1;
+      // Stoppzeit inf: Ringpuffer im Gerät, bis Stopp. Es bleiben die letzten Sekunden laut „Speicher“, soweit der Speicher des Geräts reicht.
+      const rate = Math.round(1 / model.step), ring = model.stopTime === Infinity, fit = Math.floor(CAPTURE_VALUES / pins.length);
+      const samples = Math.min(fit, Math.round((ring ? model.buffer ?? BUFFER_S : model.stopTime) * rate) + 1);
+      if (!ring && samples < Math.round(model.stopTime * rate) + 1) throw new Error(`Das Gerät fasst ${fit} Werte je Eingang, also ${((fit - 1) / rate).toFixed(1)} s bei ${rate} Hz: Stoppzeit verkleinern oder inf (Ringpuffer)`);
       this.capturing = true;
-      this.result = { text: `Das Gerät misst ${model.stopTime} s mit ${rate} Hz …`, kind: 'busy' };
-      const rec = await hw.capture(pins, rate, samples, f => (this.result = { text: `Messwerte abholen: ${Math.round(f * 100)} %`, kind: 'busy' }));
+      const t0 = performance.now(), window = +((samples - 1) / rate).toPrecision(3);
+      const tick = setInterval(() => {
+        const s = (performance.now() - t0) / 1000;
+        if (this.capturing === true) this.result = { text: ring ? `Aufzeichnen: ${s.toFixed(0)} s, behalten werden die letzten ${window} s (${rate} Hz). Ende mit Stopp` : `Das Gerät misst ${model.stopTime} s mit ${rate} Hz … (${Math.min(100, Math.round(s / model.stopTime * 100))} %)`, kind: 'busy' };
+      }, 250);
+      let rec;
+      try {
+        rec = await hw.capture(pins, rate, samples, f => { this.capturing = 'fetch'; this.result = { text: `Messwerte abholen: ${Math.round(f * 100)} %`, kind: 'busy' }; }, ring);
+      } finally { clearInterval(tick); }
       if (doc !== this.doc) return;
       this.recording = rec;
       this.at = undefined;
-      log('Simulation', `${samples} Messwerte je Eingang mit ${rate} Hz aufgezeichnet`);
+      log('Simulation', `${rec.samples} Messwerte je Eingang mit ${rate} Hz aufgezeichnet${ring ? ' (die neuesten, Zeit 0 ist der älteste)' : ''}`);
       this.run();
     } catch (e) { this.fail(e as Error); } finally { this.capturing = false; }
   }
 
   private halt() {
+    if (this.capturing) { connectedDevice()?.endCapture(); return; }
     if (this.live) { this.stopLive(); return; }
     this.at = undefined;
     this.run();
@@ -534,8 +546,11 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   /** Rechnet im Simulationskern (C# im Web Worker, engine/sim-core.ts). Ältere Läufe, die später fertig werden, zählen nicht. */
   private async runCore(id: number, render: boolean) {
     try {
-      const m = this.runnable(), t0 = performance.now();
-      if (m.stopTime === Infinity && !this.recording) {
+      let m = this.runnable();
+      const t0 = performance.now();
+      // Aufzeichnung im Ringpuffer: gerechnet wird über die Zeit, die im Speicher blieb
+      if (m.stopTime === Infinity && this.recording) m = { ...m, stopTime: this.recording.duration };
+      if (m.stopTime === Infinity) {
         // Ohne Ende lässt sich nicht vorab rechnen: Der Lauf braucht Echtzeit, das Gerät oder die Aufzeichnung, und endet mit Stopp
         this.result = { text: 'Stoppzeit inf: mit Echtzeit, Auf Gerät oder Aufzeichnen starten, der Lauf endet mit Stopp', kind: 'idle' };
         return;

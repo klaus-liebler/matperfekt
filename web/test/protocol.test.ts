@@ -89,6 +89,13 @@ describe('Monitor & Tune Protokoll', () => {
     expect(run([encode.capture([1], 20000, 6000)], 10)).toMatchObject([{ type: 'error', code: 5 }]);
   });
 
+  it('Ringpuffer: misst bis CAPTURE_END, dann die neuesten Werte, die ältesten zuerst', () => {
+    expect(run([encode.capture([1, 2], 20000, 100, true)], 10).filter(x => x.type === 'capture')).toEqual([]);
+    const m = run([encode.capture([1, 2], 20000, 100, true), encode.captureEnd()], 10), values: number[] = [];
+    for (const x of m) if (x.type === 'capture') { expect(x.total).toBe(2 * 99); values.push(...x.values); }
+    expect(values).toEqual(Array.from({ length: 198 }, (_, i) => 2 * 151 + i)); // gemessen 250 je Pin: Zeilen 151 bis 249
+  });
+
   it('meldet falsche Pins und Längen', () => {
     const m = run([encode.ioConfig([{ pin: 9, mode: 1, freq: 0 }], 10, 0), encode.ioWrite([1]), encode.ioConfig([], 0, 0)], 50);
     expect(m.map(x => x.type === 'error' && x.code)).toEqual([5, 4, 4]);
