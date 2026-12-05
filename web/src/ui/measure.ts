@@ -1,7 +1,7 @@
 // Messung im Scope-Fenster: Werte an den beiden Messlinien und Statistik über den Bereich dazwischen.
 
 /** Wert zur Zeit at, linear interpoliert; außerhalb der Daten der erste bzw. letzte Wert */
-export function valueAt(t: number[], y: number[], at: number) {
+export function valueAt(t: ArrayLike<number>, y: ArrayLike<number>, at: number) {
   let lo = 0, hi = t.length - 1;
   if (at <= t[0]) return y[0];
   if (at >= t[hi]) return y[hi];
@@ -16,7 +16,7 @@ export interface RangeStats { from: number; to: number; min: number; max: number
  * Die Ränder zählen mit ihren interpolierten Werten. Mittel und Effektivwert sind Zeitmittel (Trapezregel),
  * damit ungleiche Schrittweiten und die angeschnittenen Randintervalle richtig gewichtet sind.
  */
-export function rangeStats(t: number[], y: number[], a: number, b: number): RangeStats {
+export function rangeStats(t: ArrayLike<number>, y: ArrayLike<number>, a: number, b: number): RangeStats {
   const n = t.length;
   if (!n) return { from: a, to: b, min: NaN, max: NaN, mean: NaN, rms: NaN };
   const from = Math.max(t[0], Math.min(a, b, t[n - 1])), to = Math.min(t[n - 1], Math.max(a, b, t[0]));
@@ -38,4 +38,10 @@ export function rangeStats(t: number[], y: number[], a: number, b: number): Rang
   const span = to - from;
   return span > 0 ? { from, to, min, max, mean: area / span, rms: Math.sqrt(square / span) }
     : { from, to, min, max, mean: ys[0], rms: Math.abs(ys[0]) };
+}
+
+/** x steigt nicht ab (sonst gibt es keinen eindeutigen Bereich, etwa bei der Ortskurve) */
+export function ascending(x: ArrayLike<number>) {
+  for (let i = 1; i < x.length; i++) if (!(x[i] >= x[i - 1])) return false;
+  return x.length > 0;
 }

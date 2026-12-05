@@ -3,12 +3,11 @@ import { LitElement, html, nothing } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import type { ScopeWindowState } from '../engine/model';
-import { rangeStats, valueAt } from './measure';
+import { measureTable } from './measure-table';
 import { DARK_SERIES, drawPlot, type Plotted } from './scope';
 
 export interface ScopeData { t: number[]; s: number[][]; n: string[] }
 
-const num = (v: number) => (Number.isFinite(v) ? String(+v.toPrecision(5)) : '–');
 @customElement('scope-window')
 export class ScopeWindow extends LitElement {
   @property({ attribute: false }) data: ScopeData = { t: [], s: [], n: [] };
@@ -122,15 +121,8 @@ export class ScopeWindow extends LitElement {
   /** Werte an den Messlinien; Min, Max, Mittel und Effektivwert nur über den Bereich zwischen den beiden Linien */
   private renderMeasure() {
     if (!this.cursors) return nothing;
-    const { t, s, n } = this.data, [a, b] = this.cursors, dt = Math.abs(b - a), stats = s.map(y => rangeStats(t, y, a, b));
-    const range = stats[0] ? `${num(stats[0].from)} … ${num(stats[0].to)}` : `${num(Math.min(a, b))} … ${num(Math.max(a, b))}`;
-    return html`<table class="sw-measure"><thead><tr><th colspan="4">Δt = ${num(dt)} s, 1/Δt = ${num(1 / dt)} Hz</th>
-        <th colspan="4" class="sw-range" title="Statistik nur zwischen den beiden Messlinien">Bereich ${range}${this.xUnit}</th></tr>
-      <tr><th></th><th>t = ${num(a)}</th><th>t = ${num(b)}</th><th>Δ</th><th>Min</th><th>Max</th><th>Mittel</th><th>Effektiv</th></tr></thead>
-      <tbody>${s.map((y, k) => {
-        const [ya, yb] = [valueAt(t, y, a), valueAt(t, y, b)], st = stats[k];
-        return html`<tr><td style="color:${DARK_SERIES[k % DARK_SERIES.length]}">${n[k]}</td>${[ya, yb, yb - ya, st.min, st.max, st.mean, st.rms].map(v => html`<td>${num(v)}</td>`)}</tr>`;
-      })}</tbody></table>`;
+    const { t, s, n } = this.data;
+    return measureTable(s.map((y, k) => ({ label: n[k], x: t, y, color: DARK_SERIES[k % DARK_SERIES.length] })), this.cursors, { unit: this.xUnit, time: this.xUnit === ' s' });
   }
 
   render() {

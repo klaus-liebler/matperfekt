@@ -4,7 +4,7 @@ export const DARK_SERIES = ['#facc15', '#38bdf8', '#fb7185', '#4ade80', '#c084fc
 const LIGHT = { grid: '#e3e6ec', fine: '#f0f2f5', label: '#667', text: '#334', empty: '#99a', legend: 'rgba(255,255,255,0.85)', series: SERIES as readonly string[] };
 const DARK: typeof LIGHT = { grid: '#3b4252', fine: '#2a303c', label: '#aeb6c4', text: '#e5e7eb', empty: '#7b8494', legend: 'rgba(22,26,34,0.8)', series: DARK_SERIES };
 /** Gezeichneter Bereich: x rechnet Pixel in x-Werte um. */
-export interface Plotted { x(px: number): number; xlim: [number, number] }
+export interface Plotted { x(px: number): number; xlim: [number, number]; log?: boolean }
 
 /** style: Linie (Standard), "x"/"o" Marker, "stairs" Treppe (Halteglied), "dash" gestrichelt */
 export interface PlotSeries { x: ArrayLike<number>; y: ArrayLike<number>; label: string; style?: string }
@@ -25,7 +25,7 @@ export interface PlotOptions {
   xlim?: [number | null, number | null]; ylim?: [number | null, number | null];
   /** logarithmische x-Achse (Bode-Diagramm) */
   xscale?: 'linear' | 'log';
-  /** senkrechte Linien */
+  /** senkrechte Linien (x-Werte wie in den Daten, auch bei log. Achse) */
   cursors?: number[];
   dark?: boolean;
 }
@@ -127,7 +127,7 @@ export function drawPlot(canvas: HTMLCanvasElement, input: PlotSeries[], opts: P
     g.setLineDash([]);
   });
   g.strokeStyle = '#ef4444'; g.lineWidth = 1;
-  for (const v of opts.cursors ?? []) { g.beginPath(); g.moveTo(X(v), T); g.lineTo(X(v), h - B); g.stroke(); }
+  for (const c of opts.cursors ?? []) { const v = logX ? Math.log10(c) : c; g.beginPath(); g.moveTo(X(v), T); g.lineTo(X(v), h - B); g.stroke(); }
   g.restore();
   // Legende rechts oben mit hellem Hintergrund
   g.font = '11px system-ui';
@@ -144,5 +144,7 @@ export function drawPlot(canvas: HTMLCanvasElement, input: PlotSeries[], opts: P
       g.fillStyle = c.text; g.fillText(s.label, w - R - lw + 20, y);
     });
   }
-  return { x: px => x0 + Math.min(1, Math.max(0, (px - L) / (w - L - R))) * (x1 - x0), xlim: [x0, x1] };
+  // Werte auf der x-Achse wie in den Daten, auch bei log. Achse
+  const real = (v: number) => (logX ? Math.pow(10, v) : v);
+  return { x: px => real(x0 + Math.min(1, Math.max(0, (px - L) / (w - L - R))) * (x1 - x0)), xlim: [real(x0), real(x1)], log: logX };
 }

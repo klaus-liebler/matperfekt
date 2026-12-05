@@ -97,9 +97,11 @@ try {
   // Einstellungen im Ribbon
   const field = i => page.locator('.ma-settings input').nth(i);
   await field(0).fill('5'); await field(0).press('Tab');
+  // Erst das Ergebnis des Laufs abwarten: Danach zeichnet das Menü neu und würde ein halb eingegebenes Feld zurücksetzen
+  await soon(() => window.mp.model.stopTime === 5 && window.mp.scope().t.length === 501);
   await field(1).fill('0,05'); await field(1).press('Tab');
   await page.selectOption('.ma-settings select', 'euler');
-  check(await soon(() => { const m = window.mp.model; return m.stopTime === 5 && m.step === 0.05 && m.solver === 'euler' && window.mp.scope().t.length === 101; }), 'Stoppzeit, Schrittweite und Solver im Menü Simulation');
+  check(await soon(() => { const m = window.mp.model; return m.stopTime === 5 && m.step === 0.05 && m.solver === 'euler' && window.mp.scope().t.length === 101; }), `Stoppzeit, Schrittweite und Solver im Menü Simulation (${await page.evaluate(() => { const m = window.mp.model; return [m.stopTime, m.step, m.solver, window.mp.scope().t.length, document.querySelectorAll('.ma-settings input').length].join(); })})`);
   await cmd('Schritt vor').click(); await cmd('Schritt vor').click();
   // Mit dem C#-Kern kommt das Ergebnis aus dem Worker: kurz warten
   check(await soon(() => document.querySelector('.shell-status')?.textContent.includes('Schritt 1: t = 0.05 s') && document.querySelectorAll('.val').length > 0), 'Schrittweise simulieren zeigt Signalwerte');

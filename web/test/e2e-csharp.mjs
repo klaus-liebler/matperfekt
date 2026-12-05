@@ -182,6 +182,26 @@ try {
   check(/Gm = 2 \(6\.0206 dB\) bei Wcg = 1 rad\/s/.test(ctrlOut) && /Pm = 21\.38\d°/.test(ctrlOut), 'Margin wie in der MATLAB-Doku (Gm = 2, Pm = 21.4°)');
   const ctrlFigs = await page.$$eval('.sa-fig', e => e.length);
   check(ctrlFigs === 4, `Vier Fenster (${ctrlFigs})`);
+  // Messlinien in Skript-Diagrammen: in jedem Teilbild, auch bei log. Achse (Bode: nur Min und Max)
+  const tools = page.locator('script-app .sa-fig-tool');
+  for (let i = 0; i < await tools.count(); i++) await tools.nth(i).click();
+  const tables = await page.$$eval('script-app .sa-fig-measure table', ts => ts.map(t => ({
+    head: t.querySelector('thead').textContent.replace(/\s+/g, ' ').trim(),
+    filled: [...t.querySelectorAll('tbody td')].slice(1).some(td => td.textContent !== '–') })));
+  const lin = tables.find(t => t.head.includes('Effektiv')), log = tables.find(t => t.head.includes('x₂/x₁'));
+  check(tables.length >= 4 && lin?.filled && log?.filled && !log.head.includes('Mittel') && /Bereich \S+ … \S+/.test(lin.head),
+    `Messen in Skript-Diagrammen: ${tables.length} Tabellen, linear und logarithmisch (${lin?.head} | ${log?.head})`);
+  // Linie ziehen: der Wert an der Linie ändert sich
+  const firstCanvas = page.locator("script-app .sa-fig canvas").first();
+  await firstCanvas.scrollIntoViewIfNeeded();
+  const box = await firstCanvas.boundingBox();
+  const lineAt = () => page.$eval('script-app .sa-fig-measure table thead tr:nth-child(2) th:nth-child(2)', th => th.textContent);
+  const lineBefore = await lineAt();
+  await page.mouse.move(box.x + box.width * 0.3, box.y + box.height / 2);
+  await page.mouse.down(); await page.mouse.move(box.x + box.width * 0.15, box.y + box.height / 2, { steps: 3 }); await page.mouse.up();
+  check(await lineAt() !== lineBefore, `Messlinie im Skript-Diagramm lässt sich ziehen (${lineBefore} → ${await lineAt()})`);
+  for (let i = 0; i < await tools.count(); i++) await tools.nth(i).click();
+  check(!(await page.$('script-app .sa-fig-measure')), 'Messen aus: Tabellen verschwinden');
   t0 = Date.now();
   await within(60000, 'Zweiter Lauf', page.evaluate(() => window.mp.runScript('var s = Tf("s"); Print(DcGain(Feedback(2 / (s + 1), 1)));')));
   const second = Date.now() - t0;
