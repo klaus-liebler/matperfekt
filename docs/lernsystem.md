@@ -21,6 +21,7 @@ Eingebaute Kurse: `web/src/learn/courses/`. Tests: `web/test/learn.test.ts` (Pr�
 | Kurs | Inhalt |
 |---|---|
 | C# für MATLAB-Umsteiger | Command Window, Skripte, Vektoren (Index ab 0), Matrizen, Schleifen, Lambdas, Diagramme |
+| Regelungstechnik im Skript | Übertragungsfunktionen, Sprungantwort und StepInfo, Pole und Hurwitz, Bode und Margin, Regelkreis mit P- und PI-Regler, Diskretisierung mit C2d |
 | Einstieg Modelleditor | Blöcke einfügen und verbinden, Parameter und Stoppzeit, PT1 und Zeitkonstante, To Workspace, erster Regelkreis, Übertragungsfunktion, Begrenzung |
 
 ## Eigene Kurse

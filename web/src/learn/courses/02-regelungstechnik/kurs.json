@@ -1,0 +1,89 @@
+{
+  "id": "regelungstechnik-skript",
+  "title": "Regelungstechnik im Skript",
+  "description": "Übertragungsfunktionen, Sprungantwort und Kennwerte, Pole und Stabilität, Bode-Diagramm und Stabilitätsreserven, Regelkreis schließen, Diskretisierung: die Control-Funktionen von MatPerfekt.",
+  "order": 2,
+  "lessons": [
+    {
+      "id": "tf", "title": "Übertragungsfunktionen", "text": "01-tf.md",
+      "start": { "kind": "script", "content": "// Übertragungsfunktionen\nvar s = Tf(\"s\");\n" },
+      "tasks": [
+        { "id": "G", "text": "Lege die Strecke G(s) = 4 / (s² + 2s + 10) als Variable `G` an und berechne ihre statische Verstärkung `k = DcGain(G)`.",
+          "hint": "Mit `var s = Tf(\"s\");` schreibst du G wie auf dem Papier: `var G = 4 / (s * s + 2 * s + 10);`",
+          "solution": { "script": "// Übertragungsfunktionen\nvar s = Tf(\"s\");\nvar G = 4 / (s * s + 2 * s + 10);\ndouble k = DcGain(G);\nPrint(G);\n" },
+          "checks": [{ "var": "G" }, { "var": "k", "value": 0.4, "message": "k sollte G(0) = 4/10 = 0,4 sein." }, { "expr": "DcGain(G)", "value": 0.4 }] },
+        { "id": "num-den", "text": "Lege dieselbe Strecke noch einmal mit Zähler- und Nennerkoeffizienten an, als `G2 = Tf([4], [1, 2, 10])`.",
+          "hint": "Die Koeffizienten stehen in absteigenden Potenzen von s, wie bei `tf(num, den)` in MATLAB.",
+          "solution": { "script": "// Übertragungsfunktionen\nvar s = Tf(\"s\");\nvar G = 4 / (s * s + 2 * s + 10);\ndouble k = DcGain(G);\nvar G2 = Tf([4], [1, 2, 10]);\n" },
+          "checks": [{ "var": "G2" }, { "expr": "DcGain(G2)", "value": 0.4 }, { "expr": "Pole(G2).Min(p => p.Imaginary)", "value": -3, "message": "Die Pole von G2 sollten bei −1 ± 3j liegen." }] }
+      ]
+    },
+    {
+      "id": "sprung", "title": "Sprungantwort und Kennwerte", "text": "02-sprung.md",
+      "start": { "kind": "script", "content": "// Sprungantwort\nvar s = Tf(\"s\");\nvar G = 4 / (s * s + 2 * s + 10);\n" },
+      "tasks": [
+        { "id": "step", "text": "Zeichne die Sprungantwort von `G` und speichere die Kennwerte in `info = StepInfo(G)`.",
+          "hint": "`Step(G);` zeichnet, `var info = StepInfo(G);` rechnet Anstiegszeit, Einschwingzeit, Überschwingen und Spitze aus.",
+          "solution": { "script": "// Sprungantwort\nvar s = Tf(\"s\");\nvar G = 4 / (s * s + 2 * s + 10);\nFigure();\nStep(G);\nvar info = StepInfo(G);\nPrint(info);\n" },
+          "checks": [{ "figure": { "series": 1 } }, { "var": "info" }, { "expr": "info.Overshoot", "min": 34, "max": 36, "message": "Das Überschwingen von G liegt bei etwa 35 %." }] },
+        { "id": "ablesen", "text": "Lies aus `info` die Spitzenzeit ab und speichere sie in `tp`. Vergleiche mit der Formel tp = π / ω_d, ω_d = 3 (Imaginärteil der Pole).",
+          "hint": "`double tp = info.PeakTime;`",
+          "solution": { "script": "// Sprungantwort\nvar s = Tf(\"s\");\nvar G = 4 / (s * s + 2 * s + 10);\nFigure();\nStep(G);\nvar info = StepInfo(G);\ndouble tp = info.PeakTime;\nPrint($\"tp = {tp:F3} s, pi/3 = {PI / 3:F3} s\");\n" },
+          "checks": [{ "var": "tp", "value": 1.0472, "tol": 0.01 }] }
+      ]
+    },
+    {
+      "id": "pole", "title": "Pole und Stabilität", "text": "03-pole.md",
+      "start": { "kind": "script", "content": "// Pole und Stabilität\nvar s = Tf(\"s\");\n" },
+      "tasks": [
+        { "id": "stabil", "text": "Untersuche H(s) = 1 / (s³ + 2s² + 3s + 10): Speichere die Pole in `p` und das Ergebnis von `IsStable(H)` in `stabil`.",
+          "hint": "`var H = 1 / (s * s * s + 2 * s * s + 3 * s + 10);`, `var p = Pole(H);`, `bool stabil = IsStable(H);`. Ein Pol mit positivem Realteil macht das System instabil.",
+          "solution": { "script": "// Pole und Stabilität\nvar s = Tf(\"s\");\nvar H = 1 / (s * s * s + 2 * s * s + 3 * s + 10);\nvar p = Pole(H);\nbool stabil = IsStable(H);\nPrint(p);\n" },
+          "checks": [{ "var": "p" }, { "var": "stabil", "value": 0, "message": "H ist instabil: Für s³ + 2s² + 3s + 10 verletzt 2 · 3 < 10 das Hurwitz-Kriterium." }, { "expr": "p.Max(x => x.Real)", "min": 0 }] },
+        { "id": "pzmap", "text": "Zeichne die Pol-Nullstellen-Karte von `H` mit `Pzmap`.",
+          "hint": "`Figure(); Pzmap(H);`",
+          "solution": { "script": "// Pole und Stabilität\nvar s = Tf(\"s\");\nvar H = 1 / (s * s * s + 2 * s * s + 3 * s + 10);\nvar p = Pole(H);\nbool stabil = IsStable(H);\nFigure();\nPzmap(H);\n" },
+          "checks": [{ "source": "Pzmap\\s*\\(" }, { "figure": { "series": 1 } }] }
+      ]
+    },
+    {
+      "id": "bode", "title": "Bode-Diagramm und Stabilitätsreserven", "text": "04-bode.md",
+      "start": { "kind": "script", "content": "// Bode-Diagramm\nvar s = Tf(\"s\");\nvar L = 10 / (s * (s + 1) * (s + 5));\n" },
+      "tasks": [
+        { "id": "bode", "text": "Zeichne das Bode-Diagramm des offenen Kreises `L`.",
+          "hint": "`Figure(); Bode(L);` Betrag und Phase erscheinen in zwei Teildiagrammen mit logarithmischer Frequenzachse.",
+          "solution": { "script": "// Bode-Diagramm\nvar s = Tf(\"s\");\nvar L = 10 / (s * (s + 1) * (s + 5));\nFigure();\nBode(L);\n" },
+          "checks": [{ "figure": { "subplots": 2, "xscale": "log" } }] },
+        { "id": "margin", "text": "Berechne Amplituden- und Phasenreserve von `L` mit `var m = Margin(L);`.",
+          "hint": "`m.Gm` ist die Amplitudenreserve als Faktor, `m.Pm` die Phasenreserve in Grad, `m.Wcg` und `m.Wcp` die zugehörigen Frequenzen. `MarginPlot(L)` zeichnet sie ins Bode-Diagramm.",
+          "solution": { "script": "// Bode-Diagramm\nvar s = Tf(\"s\");\nvar L = 10 / (s * (s + 1) * (s + 5));\nFigure();\nBode(L);\nvar m = Margin(L);\nPrint(m);\n" },
+          "checks": [{ "var": "m" }, { "expr": "m.Gm", "value": 3, "tol": 0.001, "message": "Die Amplitudenreserve von L ist 3 (bei ω = √5)." }, { "expr": "m.Pm", "min": 24, "max": 27 }, { "expr": "m.Wcg", "value": 2.2361, "tol": 0.001 }] }
+      ]
+    },
+    {
+      "id": "regelkreis", "title": "Regelkreis schließen", "text": "05-regelkreis.md",
+      "start": { "kind": "script", "content": "// Regelkreis\nvar s = Tf(\"s\");\nvar P = 1 / ((s + 1) * (s + 1));\n" },
+      "tasks": [
+        { "id": "p-regler", "text": "Schließe den Kreis mit einem P-Regler `K = 4`: `T = Feedback(4 * P, 1)`. Speichere den Endwert der Sprungantwort in `endwert`.",
+          "hint": "Der Endwert ist die statische Verstärkung: `double endwert = DcGain(T);` Er ist kleiner als 1, es bleibt eine Regelabweichung.",
+          "solution": { "script": "// Regelkreis\nvar s = Tf(\"s\");\nvar P = 1 / ((s + 1) * (s + 1));\nvar T = Feedback(4 * P, 1);\ndouble endwert = DcGain(T);\n" },
+          "checks": [{ "var": "T" }, { "var": "endwert", "value": 0.8, "message": "Mit K = 4 ist der Endwert 4/(1 + 4) = 0,8." }] },
+        { "id": "pi-regler", "text": "Nimm einen PI-Regler `C = 2 + 1 / s` und schließe damit den Kreis in `Tpi`. Er soll ohne bleibende Abweichung ausregeln. Zeichne beide Sprungantworten in ein Diagramm.",
+          "hint": "`var C = 2 + 1 / s;`, `var Tpi = Feedback(C * P, 1);`, dann `Figure(); Step(T, Tpi);`",
+          "solution": { "script": "// Regelkreis\nvar s = Tf(\"s\");\nvar P = 1 / ((s + 1) * (s + 1));\nvar T = Feedback(4 * P, 1);\ndouble endwert = DcGain(T);\nvar C = 2 + 1 / s;\nvar Tpi = Feedback(C * P, 1);\nFigure();\nStep(T, Tpi);\n" },
+          "checks": [{ "var": "Tpi" }, { "expr": "DcGain(Tpi)", "value": 1, "tol": 1e-6, "message": "Mit I-Anteil sollte der Endwert genau 1 sein." }, { "expr": "IsStable(Tpi)", "value": 1 }, { "figure": { "series": 2 } }] }
+      ]
+    },
+    {
+      "id": "diskret", "title": "Zeitdiskrete Regelung", "text": "06-diskret.md",
+      "start": { "kind": "script", "content": "// Diskretisierung\nvar s = Tf(\"s\");\nvar G = 4 / (s * s + 2 * s + 10);\n" },
+      "tasks": [
+        { "id": "c2d", "text": "Diskretisiere `G` mit der Abtastzeit 0,1 s (Halteglied) zu `Gd` und vergleiche beide Sprungantworten in einem Diagramm.",
+          "hint": "`var Gd = C2d(G, 0.1);` und `Figure(); Step(G, Gd);` Die diskrete Antwort erscheint als Treppe.",
+          "solution": { "script": "// Diskretisierung\nvar s = Tf(\"s\");\nvar G = 4 / (s * s + 2 * s + 10);\nvar Gd = C2d(G, 0.1);\nPrint(Gd);\nFigure();\nStep(G, Gd);\n" },
+          "checks": [{ "var": "Gd" }, { "expr": "DcGain(Gd)", "value": 0.4, "tol": 1e-6, "message": "Mit Halteglied bleibt die statische Verstärkung gleich (0,4)." },
+            { "expr": "Pole(Gd).Max(p => p.Magnitude)", "max": 1, "message": "Die Pole von Gd sollten im Einheitskreis liegen." }, { "figure": { "series": 2 } }] }
+      ]
+    }
+  ]
+}
