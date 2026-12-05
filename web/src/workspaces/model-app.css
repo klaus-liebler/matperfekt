@@ -17,8 +17,6 @@ model-app.no-palette { grid-template-columns: minmax(0, 1fr) auto; }
 .ma-row > .ma-error { grid-area: 2 / 2 / 3 / 4; }
 .ma-row > textarea { grid-area: 1 / 2 / 2 / 4; }
 .ma-props h3 { display: flex; align-items: center; }
-.ma-tune-toggle { margin-left: auto; padding: 2px 4px; min-height: 0; border: 1px solid transparent; border-radius: 3px; background: none; color: var(--ui-color-text-muted); fill: currentColor; cursor: pointer; display: flex; }
-.ma-tune-toggle.on { color: #15803d; border-color: #86efac; background: #f0fdf4; }
 .ma-palette > input { width: 100%; min-width: 0; box-sizing: border-box; margin-bottom: 6px; }
 /* Nie quer scrollen: lange Namen enden mit …, das Bild wird bei schmaler Leiste kleiner */
 .ma-palette summary { padding: 4px 0; font-size: 13px; font-weight: 600; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

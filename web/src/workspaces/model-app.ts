@@ -53,8 +53,6 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   private ports = portsOf(undefined);
   /** Breite des Eigenschaften-Panels in Pixeln */
   @state() private propsWidth = Number(localStorage.getItem('matperfekt.propsWidth')) || 260;
-  /** Einstellbare Parameter (Tune) markieren */
-  @state() private showTune = localStorage.getItem('matperfekt.tune') !== '0';
   /** Markierte Grafik */
   @state() private shape?: Shape;
   @state() private result: { text: string; kind: 'ok' | 'error' | 'idle' | 'busy' } = { text: 'Bereit', kind: 'idle' };
@@ -644,7 +642,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
 
   /** Eine Zeile im Panel: Beschriftung, Eingabe, Markierung für Tune. Hinweise stehen im Tooltip. */
   private row(label: string, control: unknown, help?: string, tunable = false) {
-    return html`<label class="ma-row" title=${help ?? label}><span class="ma-key">${label}</span>${control}${tunable && this.showTune
+    return html`<label class="ma-row" title=${help ?? label}><span class="ma-key">${label}</span>${control}${tunable
       ? html`<span class="ma-tune" title="Im Betrieb einstellbar (Monitor & Tune)">${TUNE}</span>` : nothing}</label>`;
   }
 
@@ -800,8 +798,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
         <div class="ma-split" title="Breite ziehen, Doppelklick: Standard" @mousedown=${(e: MouseEvent) => this.resize(e)}
           @dblclick=${() => { this.propsWidth = 260; localStorage.removeItem('matperfekt.propsWidth'); }}></div>
         <div class="ma-props-body">
-          <h3>Eigenschaften<button class="ma-tune-toggle ${this.showTune ? 'on' : ''}" title="Im Betrieb einstellbare Parameter markieren (Tune)" aria-pressed=${this.showTune}
-            @click=${() => { this.showTune = !this.showTune; localStorage.setItem('matperfekt.tune', this.showTune ? '1' : '0'); }}>${TUNE}</button></h3>
+          <h3>Eigenschaften</h3>
           ${this.renderProps()}
         </div>
       </aside>${this.renderMenu()}`;

@@ -207,16 +207,13 @@ w = Abs(Fft([1, 2, 3, 4]))[0] + Eig(A)[0].Real`));
   await page.keyboard.press('Delete');
   await page.evaluate(() => window.mp.undo());
   check(JSON.parse(await shapes()).length === 3 && await page.evaluate(() => { window.mp.undo(); window.mp.undo(); return true; }), 'Entf löscht, Rückgängig holt die Grafik zurück');
-  // Eigenschaften: Breite ziehen, Tune-Markierung ausblenden
+  // Eigenschaften: Breite ziehen; die Tune-Markierung steht immer da (kein Schalter mehr)
   await page.evaluate(() => window.mp.editor.select({ kind: 'block', id: 'Verstärkung' }));
   const sp = await page.locator('.ma-split').boundingBox(), w0 = (await page.locator('.ma-props').boundingBox()).width;
   await page.mouse.move(sp.x + 2, sp.y + 100); await page.mouse.down(); await page.mouse.move(sp.x - 98, sp.y + 100, { steps: 5 }); await page.mouse.up();
   const w1 = (await page.locator('.ma-props').boundingBox()).width, tunes = await page.$$eval('.ma-tune', t => t.length);
-  await page.click('.ma-tune-toggle');
-  const hidden = await page.$$eval('.ma-tune', t => t.length);
-  await page.click('.ma-tune-toggle');
-  check(Math.abs(w1 - w0 - 100) <= 2 && await page.evaluate(() => localStorage.getItem('matperfekt.propsWidth')) === String(Math.round(w1)) && tunes > 0 && hidden === 0
-    && await page.$eval('.ma-row', r => getComputedStyle(r).display === 'grid'), `Eigenschaften: Breite ${w0} → ${w1}, Tune-Markierung ausblendbar, einzeilig`);
+  check(Math.abs(w1 - w0 - 100) <= 2 && await page.evaluate(() => localStorage.getItem('matperfekt.propsWidth')) === String(Math.round(w1)) && tunes > 0
+    && !(await page.$('.ma-props h3 button')) && await page.$eval('.ma-row', r => getComputedStyle(r).display === 'grid'), `Eigenschaften: Breite ${w0} → ${w1}, Tune-Markierung immer sichtbar, einzeilig`);
   await page.dblclick('.ma-split');
 
   // Offene Eingänge: orange markiert, Warnung in den Meldungen; Block auf eine Leitung ziehen fügt ihn ein
