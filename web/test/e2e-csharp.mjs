@@ -143,7 +143,7 @@ try {
 
   // Workspace-Explorer: Variablen nach dem Lauf, Doppelklick zeigt den ganzen Wert
   await page.evaluate(() => window.mp.command('clear'));
-  await within(60000, 'Skript mit Variablen', page.evaluate(() => window.mp.runScript('var A = Mat("1 2; 3 4");\nvar G = 4 / (Tf("s") + 2);\nvar x = 0.0;\nfor (int i = 0; i < 10; i++) x += i;')));
+  await within(60000, 'Skript mit Variablen', page.evaluate(() => window.mp.runScript('Matrix A = [[1, 2], [3, 4]];\nvar G = 4 / (Tf("s") + 2);\nvar x = 0.0;\nfor (int i = 0; i < 10; i++) x += i;')));
   const vars = await page.$$eval('.ws tbody tr', rows => rows.map(r => [...r.cells].map(c => c.textContent).join('|')));
   check(vars.join(' ; ') === 'A|Matrix|2×2|[1 2; 3 4] ; G|Tf|1|(4) / (s + 2) ; x|double|1|45', `Workspace zeigt die Variablen (${vars.join(' ; ')})`);
   await page.dblclick('.ws tr[data-var="A"]');
@@ -196,16 +196,22 @@ try {
     return page.$$eval('.sa-out > div', (e, n) => e.slice(n + 1).map(x => x.textContent).join('|'), n);
   };
   await page.evaluate(() => window.mp.command('clear'));
-  check(await type('K = 3') === 'K = 3' && await type('K * 2') === 'ans = 6' && await type('K = K + 0.5;') === '', 'Befehle: Ergebnis ohne Semikolon, sonst still');
+  // Matrizen und Vektoren schreibt man wie im Skript, nur ohne Typ
+  check(await type('A = [[1, 2], [3, 4]];') === '' && /7\s+10.*15\s+22/s.test(await type('A * A')), 'Befehle: A = [[1, 2], [3, 4]] ist eine Matrix');
+  check(await type('v = [1, 2, 3];') === '' && await type('Sum(v)') === 'ans = 6', 'Befehle: v = [1, 2, 3] ist ein Vektor');
+  await type('clear A v');
+  check(!(await type('who')).includes('A ') && await type('K = 3') === 'K = 3' && await type('K * 2') === 'ans = 6' && await type('K = K + 0.5;') === '', 'Befehle: Ergebnis ohne Semikolon, sonst still; clear entfernt mehrere Variablen');
   await page.evaluate(() => window.mp.runScript('var doppelt = 2 * K;'));
   check(await type('doppelt') === 'doppelt = 7', 'Skript und Command Window teilen sich die Variablen');
   check((await type('gibtsnicht + 1')).includes('gibtsnicht'), 'Fehler im Befehl wird gemeldet');
   await page.press('.op-cmd textarea', 'ArrowUp');
   await page.press('.op-cmd textarea', 'ArrowUp');
   check(await page.inputValue('.op-cmd textarea') === 'doppelt', 'Pfeil nach oben holt frühere Befehle');
-  check(await type('whos') === 'K        double|ans      int|doppelt  double', 'whos listet die Variablen');
+  const whos = await type('whos');
+  check(whos === 'ans      int|K        double|doppelt  double', `whos listet die Variablen (${whos})`);
   await type('clear K');
-  check(await page.$$eval('.ws tbody tr', r => r.map(x => x.dataset.var).join()) === 'ans,doppelt', 'clear entfernt eine Variable');
+  const left = await page.$$eval('.ws tbody tr', r => r.map(x => x.dataset.var).join());
+  check(left === 'ans,doppelt', `clear entfernt eine Variable (${left})`);
   await type('Plot(Linspace(0, 1, 5))');
   await type('Title("Aus dem Command Window")');
   check(await page.$$eval('script-app .sa-fig', e => e.length) === 1, 'Plot als Befehl ersetzt die Diagramme');

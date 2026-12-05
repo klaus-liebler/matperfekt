@@ -44,7 +44,7 @@ public class AssistTests
     public void KnowsWorkspace()
     {
         var runner = new ScriptRunner();
-        Assert.True(runner.Command("A = Mat(\"1 2; 3 4\");", (_, _) => "null").Success);
+        Assert.True(runner.Command("A = [[1, 2], [3, 4]];", (_, _) => "null").Success);
         Assert.Contains("A", Complete("|", runner: runner));
         Assert.Contains("Rows", Complete("A.|", runner: runner));
         Assert.Equal("Matrix A", Ask("hover", "Print(|A);", runner: runner)!.Text);

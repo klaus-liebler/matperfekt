@@ -27,9 +27,10 @@ Klassen und lokale Funktionen gelten nur im Skript oder Abschnitt, in dem sie st
 
 | MATLAB | MatPerfekt |
 |---|---|
-| `A = [1 2; 3 4]` im Command Window | `A = [[1, 2], [3, 4]]` |
-| `A = [1 2; 3 4]` im Skript | `Matrix A = [[1, 2], [3, 4]];` oder `var A = Mat("1 2; 3 4");` |
-| `v = [1 2 3]`, `v = [1; 2; 3]` | `Matrix v = [1, 2, 3];`, `Matrix v = [[1], [2], [3]];` |
+| `A = [1 2; 3 4]` im Command Window | `A = [[1, 2], [3, 4]]` (ohne Typ wird daraus eine Matrix) |
+| `v = [1 2 3]`, `v = [1; 2; 3]` im Command Window | `v = [1, 2, 3]`, `v = [[1], [2], [3]]` |
+| `A = [1 2; 3 4]` im Skript | `Matrix A = [[1, 2], [3, 4]];` (dieselbe Schreibweise, im Skript mit Typ) |
+| `v = [1 2 3]`, `v = [1; 2; 3]` im Skript | `Matrix v = [1, 2, 3];`, `Matrix v = [[1], [2], [3]];` |
 | `eye(n)`, `zeros(r,c)`, `ones(r,c)`, `diag(v)` | `Eye(n)`, `Zeros(r, c)`, `Ones(r, c)`, `Diag(1, 2, 3)` |
 | `A'`, `A*B`, `A.*B`, `A./B`, `A^n` | `A.T`, `A * B`, `A.Times(B)`, `A.Over(B)`, `A.Pow(n)` |
 | `A\b`, `inv(A)`, `det(A)` | `Solve(A, b)` bzw. `A.Solve(b)`, `Inv(A)`, `Det(A)`. Nicht quadratisch: kleinste Quadrate bzw. Basislösung wie MATLAB |

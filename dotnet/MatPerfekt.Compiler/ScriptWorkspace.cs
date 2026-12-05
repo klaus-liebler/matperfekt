@@ -151,7 +151,13 @@ public sealed partial class ScriptRunner
         if (m.Groups[1].Value.StartsWith("clear"))
         {
             if (args is [] or ["all"]) variables.Clear();
-            else foreach (var a in args) variables.Remove(a);
+            else
+            {
+                // Neu aufbauen: Sonst setzt das Dictionary spätere Variablen auf die freien Plätze, und die Reihenfolge stimmt nicht mehr
+                KeyValuePair<string, Variable>[] keep = [.. variables.Where(v => !args.Contains(v.Key))];
+                variables.Clear();
+                foreach (var (name, v) in keep) variables[name] = v;
+            }
             Report(host);
         }
         else

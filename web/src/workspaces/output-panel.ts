@@ -147,7 +147,7 @@ export class OutputPanel extends LitElement {
 
   private renderOut() {
     return html`<div class="op-body op-out"><div class="op-cmd" @click=${(e: Event) => { if (!getSelection()?.toString() && e.target !== this.input) this.input?.focus(); }}>
-      <pre class="sa-out">${output.lines.length ? output.lines.map(l => html`<div class=${l.kind}>${l.text}</div>`) : html`<div class="info">Befehle in C#, zum Beispiel x = 3 oder A = Mat("1 2; 3 4"). Ohne Semikolon erscheint das Ergebnis.</div>`}</pre>
+      <pre class="sa-out">${output.lines.length ? output.lines.map(l => html`<div class=${l.kind}>${l.text}</div>`) : html`<div class="info">Befehle in C#, zum Beispiel x = 3, v = [1, 2, 3] oder A = [[1, 2], [3, 4]]. Ohne Semikolon erscheint das Ergebnis.</div>`}</pre>
       <label><span>${scripts.busy ? '…' : '>>'}</span><textarea rows="1" spellcheck="false" autocomplete="off" aria-label="Befehl" title="Enter führt aus, Tab vervollständigt, Umschalt+Enter neue Zeile, ↑/↓ Verlauf, Strg+L leert"
         @keydown=${(e: KeyboardEvent) => this.onKey(e)} @input=${() => this.onInput()} @blur=${() => (this.hints = [])}></textarea></label>${this.renderHints()}</div>
       ${this.renderVars()}</div>`;

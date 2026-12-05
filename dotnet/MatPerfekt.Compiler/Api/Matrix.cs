@@ -1,6 +1,6 @@
 // MatPerfekt Skript-API: Matrizen und lineare Algebra (wie in MATLAB).
 //
-//   Matrix A = [[0, 1], [-2, -3]];    // wie [0 1; -2 -3], auch Mat("0 1; -2 -3")
+//   Matrix A = [[0, 1], [-2, -3]];    // wie [0 1; -2 -3]; im Command Window auch ohne Typ
 //   var x = A.Solve([[0], [1]]);      // A \ b
 //   Print(A.T * A);  Print(Inv(A));  Print(Eig(A));  Print(Expm(A));
 #nullable disable

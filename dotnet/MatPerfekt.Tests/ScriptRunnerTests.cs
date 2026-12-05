@@ -41,7 +41,7 @@ public class ScriptRunnerTests
     {
         var runner = new ScriptRunner();
         var host = new FakeHost();
-        Assert.True(runner.Command("w0 = 3; n = 2; K = new[] { 4.0, 5 }; A = Mat(\"0 1; 2 3\");", host.Call).Success);
+        Assert.True(runner.Command("w0 = 3; n = 2; K = new[] { 4.0, 5 }; A = [[0, 1], [2, 3]];", host.Call).Success);
         string Show(string e) => runner.Evaluate([e])[0] is var v && v.Error != null ? v.Error : (v.Scalar ? "" : "v") + string.Join(" ", v.Value!.Select(x => x.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)));
         Assert.Equal("6", Show("2*w0"));
         Assert.Equal("18", Show("2*w0^2"));
@@ -249,6 +249,7 @@ public class ScriptRunnerTests
     [InlineData("0|1|s = 1", "var s = 0;", "for (int i = 0; i < 2; i++) { Print(i); s = i; }", "s")]
     [InlineData("CS0103", "gibtsnicht + 1")]
     [InlineData("CS0103|k = 2", "k = 1", "clear k", "k", "k = 2")]
+    [InlineData("Variablen: c  d  e", "a = 1;", "b = 2;", "c = 3;", "clear a b", "d = 4;", "e = 5;", "who")]
     public void Commands(string expected, params string[] inputs)
     {
         if (expected.StartsWith("CS0103|k")) expected = "k = 1|" + expected;
@@ -256,8 +257,11 @@ public class ScriptRunnerTests
     }
 
     [Fact]
-    public void MatrixProductIsNoPointerDeclaration() =>
-        Assert.Equal("ans =|   7  10|  15  22", Session("A = Mat(\"1 2; 3 4\");", "B = A;", "A * B"));
+    public void MatrixProductIsNoPointerDeclaration()
+    {
+        Assert.Equal("ans =|   7  10|  15  22", Session("A = [[1, 2], [3, 4]];", "B = A;", "A * B"));
+        Assert.Equal("ans =|   7  10|  15  22", Session("A = Mat(\"1 2; 3 4\");", "A * A")); // alte Schreibweise geht weiter
+    }
 
     private const string Solution = "V_inv =|   1   0|  -1   1|A_snake =|  -2   0|   0  -1";
 
@@ -268,6 +272,7 @@ public class ScriptRunnerTests
         Assert.EndsWith(Solution, Session(lines));
         Assert.EndsWith(Solution, Session(string.Join("\n", lines))); // alle Zeilen auf einmal eingefügt
         Assert.Equal("x = [1 2 3]|ans = 6", Session("x = [1, 2, 3]", "Sum(x)").Replace("x =|  1  2  3", "x = [1 2 3]"));
+        Assert.Equal("ans = 3|ans = 1", Session("v = [[1], [2], [3]];", "v.Rows", "v.Cols")); // Spaltenvektor
         Assert.Equal("inv = 3|ans = 4", Session("inv = 3", "inv + 1")); // eigene Variablen gehen vor
         Assert.Equal("CS0103", Session("gibtsnicht(1)"));
     }
