@@ -103,6 +103,14 @@ describe('Modell auf dem Gerät', () => {
       compare({ stopTime: 4, step: 0.01, blocks: [block('s', 'Sine', { Frequenz_Hz: 0.7, Phase_rad: 0.1 }), block('g', type, params)], lines: [line('s', 'g')] });
   }, 60000);
 
+  it('rechnet Stellglieder und Vergleichsglied wie der Simulator', () => {
+    for (const solver of ['rk4', 'euler'] as const)
+      compare({ stopTime: 12, step: 0.01, solver, blocks: [block('s', 'Sine', { Amplitude: 2, Frequenz_Hz: 0.2, Phase_rad: 0.1 }), block('p', 'Pulse', { Periode: 3 }),
+        block('v', 'Comparator'), block('d', 'ThreePoint', { Ansprechwert: 0.53, Hysterese: 0.21 }), block('m', 'ActuatorMotor', { Stellzeit: 2.5, Min: -1, Max: 1.5 }),
+        block('a', 'ActuatorRate', { Stellzeit: 1.7, Min: -1, Max: 1, Startwert: 0.2 })],
+        lines: [line('s', 'v'), line('p', 'v', 1), line('v', 'd'), line('d', 'm'), line('s', 'a')] });
+  }, 60000);
+
   it('rechnet Submodelle wie der Simulator (aufgelöst)', () => {
     const strecke = { blocks: [block('u', 'SubIn', { Nummer: 1 }), block('g', 'TransferFcn'), block('y', 'SubOut', { Nummer: 1 })], lines: [line('u', 'g'), line('g', 'y')] };
     compare(flatten({ stopTime: 5, step: 0.01, blocks: [block('w', 'Step'), block('e', 'Sum'), block('r', 'PID'), { ...block('Strecke', 'Submodel'), sub: strecke }],

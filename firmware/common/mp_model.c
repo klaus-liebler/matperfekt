@@ -158,7 +158,6 @@ OUT(rate) {
     Y = b->n ? fminf(b->m + P(0) * dt, fmaxf(b->m + P(1) * dt, U)) : U;
 }
 UPDATE(rate) { b->n = 1; b->m = Y; b->at = t; }
-
 INIT(integrator) { x[b->first] = P(0); return NULL; }
 OUT(state) { Y = x[0]; }
 DERIV(integrator) { dx[0] = U; }
@@ -224,6 +223,27 @@ OUT(limint) {
     Y = fminf(P(2), fmaxf(P(1), x[0]));
 }
 DERIV(limint) { float v = x[0], u = U; dx[0] = (v >= P(2) && u > 0) || (v <= P(1) && u < 0) ? 0.0f : u; }
+
+// Stellglieder. P: Stellzeit Min Max Startwert
+static const char *stell_check(const block_t *b) {
+    return P(2) > P(1) && P(0) > 0 && P(3) >= P(1) && P(3) <= P(2) ? NULL : "Stellglied: ungültige Parameter";
+}
+INIT(stell1) { b->m = P(3); b->at = 0; return stell_check(b); }
+OUT(stell1) {
+    float v = (P(2) - P(1)) / P(0) * (float)(t - b->at), u = fminf(P(2), fmaxf(P(1), U));
+    Y = fminf(b->m + v, fmaxf(b->m - v, u));
+}
+UPDATE(stell1) { b->m = Y; b->at = t; }
+INIT(stell2) { x[b->first] = P(3); return stell_check(b); }
+OUT(stell2) {
+    if (major) state(b)[0] = fminf(P(2), fmaxf(P(1), x[0]));
+    Y = fminf(P(2), fmaxf(P(1), x[0]));
+}
+DERIV(stell2) {
+    float v = x[0], r = (P(2) - P(1)) / P(0) * fminf(1.0f, fmaxf(-1.0f, U));
+    dx[0] = (v >= P(2) && r > 0) || (v <= P(1) && r < 0) ? 0.0f : r;
+}
+
 
 // buf: Ringspeicher mit einem Wert je Schritt, n: so viele kamen bisher
 static const char *ring(block_t *b, double T) {
@@ -320,6 +340,8 @@ static const type_t types[] = {
     [34] = {1, 3, 2, 0, NULL, state_out, pt2_deriv, NULL},
     [35] = {1, 3, 0, 0, NULL, threepoint_out, NULL, NULL},
     [36] = {1, 1, 0, 0, NULL, preload_out, NULL, NULL},
+    [37] = {1, 4, 0, 0, stell1_init, stell1_out, NULL, stell1_update},
+    [38] = {1, 4, 1, 0, stell2_init, stell2_out, stell2_deriv, NULL},
 };
 
 // ---- Rechnen ---------------------------------------------------------------------------

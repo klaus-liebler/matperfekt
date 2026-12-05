@@ -52,6 +52,9 @@ const CODE: Record<string, Code> = {
   PT2: { id: 34, params: ['K', 'D', 'w0'] },
   ThreePoint: { id: 35, params: ['Ansprechwert', 'Hysterese', 'Wert'] },
   Preload: { id: 36, params: ['Vorlast'] },
+  ActuatorRate: { id: 37, params: ['Stellzeit', 'Min', 'Max', 'Startwert'] },
+  ActuatorMotor: { id: 38, params: ['Stellzeit', 'Min', 'Max', 'Startwert'] },
+  Comparator: { id: 9, values: () => [-1] },   // wie Summe mit Vorzeichen −1
   AdcSampling: { id: 29, params: ['Min', 'Max', 'Bits', 'Abtastintervall'] },
   AnalogIn: { id: 28, params: ['', 'Min', 'Max'], values: (n, pin) => [pin, n.p.Min, n.p.Max] },
 };

@@ -64,3 +64,27 @@ describe('Schaltglieder', () => {
     u.forEach((v, i) => expect(y[i]).toBeCloseTo(v + 0.3 * Math.sign(v), 12));
   });
 });
+
+describe('Stellglieder und Vergleichsglied', () => {
+  it('Typ I folgt mit (Max − Min)/Stellzeit und bleibt im Stellbereich', () => {
+    const { t, y } = stepOf('ActuatorRate', { Stellzeit: 4, Min: -1, Max: 1, Startwert: 0 }, 6, 0.01, { Endwert: 3 });
+    t.forEach((s, i) => expect(y[i]).toBeCloseTo(Math.min(1, s / 2), 9));
+  });
+
+  it('Typ II fährt mit konstanter Geschwindigkeit bis zum Anschlag', () => {
+    const up = stepOf('ActuatorMotor', { Stellzeit: 5, Min: 0, Max: 2, Startwert: 0.5 }, 6, 0.01, { Endwert: 1 });
+    // Am Anschlag läuft ein RK4-Schritt über die Ecke (einige Stufen stehen schon): einmal knapp darunter
+    up.t.forEach((s, i) => expect(Math.abs(up.y[i] - Math.min(2, 0.5 + 0.4 * s))).toBeLessThan(1e-3));
+    expect(up.y.at(-1)).toBe(2);
+    const half = stepOf('ActuatorMotor', { Stellzeit: 5, Min: 0, Max: 2, Startwert: 1 }, 6, 0.01, { Endwert: -0.5 });
+    half.t.forEach((s, i) => expect(Math.abs(half.y[i] - Math.max(0, 1 - 0.2 * s))).toBeLessThan(1e-3));
+  });
+
+  it('Vergleichsglied rechnet w − x', () => {
+    const m: Model = { stopTime: 1, step: 0.1, blocks: [
+      { id: 'w', type: 'Constant', x: 0, y: 0, params: { Wert: 5 } }, { id: 'x', type: 'Constant', x: 0, y: 0, params: { Wert: 2 } },
+      { id: 'v', type: 'Comparator', x: 0, y: 0, params: {} }, { id: 'r', type: 'ToWorkspace', x: 0, y: 0, params: { Variable: 'e' } }],
+    lines: [{ from: { block: 'w', port: 0 }, to: { block: 'v', port: 0 } }, { from: { block: 'x', port: 0 }, to: { block: 'v', port: 1 } }, { from: { block: 'v', port: 0 }, to: { block: 'r', port: 0 } }] };
+    expect(new Simulator(m).run().recorded.get('r')!.every(v => v === 3)).toBe(true);
+  });
+});

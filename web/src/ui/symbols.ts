@@ -36,6 +36,8 @@ const CURVES: Record<string, { d: string; axes: string }> = {
   DeadZone: curve('M4 20L11 12H21L28 4'),
   ThreePoint: curve('M3 21H9V12H23V3H29M7 21V12M21 12V3'),
   Preload: curve('M3 20L15 14V10L29 4', 'M15 1V23M1 12H31'),
+  ActuatorRate: curve('M3 20H8L20 5H29', 'M3 1V23M1 22H31'),
+  ActuatorMotor: curve('M3 20H8L15 12H20L27 5H30', 'M3 1V23M1 22H31'),
   Relay: curve('M3 19H21V5H29M11 19V5H21'),
   RateLimiter: curve('M4 21L13 5H19L28 21'),
   AdcSampling: curve('M3 20H9V15H15V10H21V5H30', 'M3 22C10 19 20 8 30 2M1 23H31'),
@@ -68,6 +70,7 @@ function draw(bt: BlockType, p: (name: string) => ParamValue, h: number): { w: n
       return { w: 40, art: text(15, 24, k.length > 4 ? '-K-' : k, k.length > 2 ? 'small' : ''), outline: 'M0 0L40 20L0 40z' };
     }
     case 'Sum': return { w: 40, art: text(12, 14, '+', 'sign') + text(12, 34, +shown(p('Vorzeichen2')) < 0 ? '−' : '+', 'sign') };
+    case 'Comparator': return { w: 40, art: text(12, 14, 'w', 'small') + text(12, 34, 'x', 'small') + text(28, 24, '−', 'sign') };
     case 'Product': return { w: 40, art: text(21, 26, '×', 'big') };
     case 'Abs': return { w: 40, art: text(20, 24, '|u|') };
     case 'Sqrt': return { w: 40, art: '<path d="M8 21L11 19L15 28L19 12H31"/>' + text(25, 25, 'u') };

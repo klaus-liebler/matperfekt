@@ -101,6 +101,15 @@ const pidBlock = (type: string, label: string, filter: ParamDef, d = { Kd: 0, Tv
       c.dx[1] = n * (c.u[0] - c.x[1]);
     } });
 
+const STELLZEIT: ParamDef = { name: 'Stellzeit', default: 5, tunable: true, help: 'Zeit in s für den ganzen Stellbereich von Min bis Max' };
+const STELLBEREICH: ParamDef[] = [{ name: 'Min', default: 0, help: 'Unterer Anschlag' }, { name: 'Max', default: 1, help: 'Oberer Anschlag' },
+  { name: 'Startwert', default: 0, help: 'Stellung bei t = 0' }];
+function stellbereich(c: BlockContext) {
+  if (!(c.p.Max > c.p.Min)) throw new Error('Min muss kleiner als Max sein');
+  if (!(c.p.Stellzeit > 0)) throw new Error('Stellzeit muss größer als 0 sein');
+  if (!(c.p.Startwert >= c.p.Min && c.p.Startwert <= c.p.Max)) throw new Error('Startwert muss zwischen Min und Max liegen');
+}
+
 const TEST = { name: 'Testwert', default: 0, tunable: true, help: 'Wert, wenn kein Gerät mitläuft' };
 
 export const library: BlockType[] = [
@@ -194,6 +203,30 @@ export const library: BlockType[] = [
       c.y[0] = Math.min(c.s.prev + c.p.Steigend * dt, Math.max(c.s.prev + c.p.Fallend * dt, u));
     },
     update: c => { c.s.prev = c.y[0]; c.s.tPrev = c.t; } },
+
+  { type: 'ActuatorRate', category: 'Unstetigkeiten', label: 'Stellglied Typ I (Anstiegsbegrenzung)', inputs: 1, outputs: 1, directFeedthrough: true,
+    params: [STELLZEIT, ...STELLBEREICH],
+    init: c => { stellbereich(c); c.s.prev = c.p.Startwert; c.s.tPrev = 0; },
+    output: c => {
+      // Folgt dem (begrenzten) Eingang höchstens mit (Max − Min)/Stellzeit, wie der Steigungsbegrenzer
+      const v = (c.p.Max - c.p.Min) / c.p.Stellzeit, dt = c.t - c.s.tPrev, u = Math.min(c.p.Max, Math.max(c.p.Min, c.u[0]));
+      c.y[0] = Math.min(c.s.prev + v * dt, Math.max(c.s.prev - v * dt, u));
+    },
+    update: c => { c.s.prev = c.y[0]; c.s.tPrev = c.t; } },
+  { type: 'ActuatorMotor', category: 'Unstetigkeiten', label: 'Stellglied Typ II (Stellmotor)', inputs: 1, outputs: 1, states: 1, directFeedthrough: false,
+    params: [STELLZEIT, ...STELLBEREICH],
+    init: c => { stellbereich(c); c.x[0] = c.p.Startwert; },
+    output: c => {
+      if (c.major) c.x[0] = Math.min(c.p.Max, Math.max(c.p.Min, c.x[0]));
+      c.y[0] = Math.min(c.p.Max, Math.max(c.p.Min, c.x[0]));
+    },
+    // Eingang −1 … +1 (z. B. vom Dreipunktglied): fährt mit konstanter Geschwindigkeit, hält an den Anschlägen
+    derivative: c => {
+      const x = c.x[0], r = (c.p.Max - c.p.Min) / c.p.Stellzeit * Math.min(1, Math.max(-1, c.u[0]));
+      c.dx[0] = (x >= c.p.Max && r > 0) || (x <= c.p.Min && r < 0) ? 0 : r;
+    } },
+  { type: 'Comparator', category: 'Mathematik', label: 'Vergleichsglied (w − x)', inputs: 2, outputs: 1, directFeedthrough: true,
+    params: [], output: c => { c.y[0] = c.u[0] - c.u[1]; } },
 
   // ---- Kontinuierlich -----------------------------------------------------------------------------
   { type: 'Integrator', category: 'Kontinuierlich', inputs: 1, outputs: 1, states: 1, directFeedthrough: false,
