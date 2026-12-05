@@ -34,11 +34,12 @@ export function parse(text: string): ModelDocument {
   const m = d.model;
   checkDiagram(m);
   if (!isNum(m.stopTime) || m.stopTime <= 0 || !isNum(m.step) || m.step <= 0) throw new ModelFileError('Stoppzeit und Schrittweite müssen positive Zahlen sein.');
+  if (m.relTol !== undefined && !(isNum(m.relTol) && m.relTol > 0 && m.relTol < 1)) throw new ModelFileError('Die Toleranz (relTol) muss zwischen 0 und 1 liegen.');
   if (m.solver !== undefined && !(m.solver in SOLVERS)) throw new ModelFileError(`Solver ${m.solver} gibt es nicht (${Object.keys(SOLVERS).join(', ')}).`);
   return {
     format: FORMAT, version: d.version,
     name: isStr(d.name) ? d.name : 'Modell',
-    model: { stopTime: m.stopTime, step: m.step, ...(m.solver && { solver: m.solver }), blocks: m.blocks, lines: m.lines, ...(m.shapes && { shapes: m.shapes }) },
+    model: { stopTime: m.stopTime, step: m.step, ...(m.solver && { solver: m.solver }), ...(m.relTol !== undefined && { relTol: m.relTol }), blocks: m.blocks, lines: m.lines, ...(m.shapes && { shapes: m.shapes }) },
     csharp: isStr(d.csharp) ? d.csharp : '',
   };
 }

@@ -51,6 +51,9 @@ public sealed class SimModel
     public double StopTime { get; set; }
     public double Step { get; set; }
     public string? Solver { get; set; }
+    /// <summary>ode45: relative und absolute Toleranz des Fehlers je Zustand (wie RelTol und AbsTol in MATLAB, Vorgabe 1e-3 und RelTol/1000)</summary>
+    public double? RelTol { get; set; }
+    public double? AbsTol { get; set; }
     public SimBlockInstance[] Blocks { get; set; } = [];
     public SimLine[] Lines { get; set; } = [];
 }
@@ -166,6 +169,10 @@ public sealed class SimResult
     public List<(string Id, List<double> Y)> Recorded { get; } = new();
     /// <summary>Ausgänge aller Blöcke im Schritt probe</summary>
     public Dictionary<string, double[]>? Probe { get; set; }
+    /// <summary>ode45: angenommene und verworfene Integrationsschritte, kleinster Schritt</summary>
+    public int Accepted { get; set; }
+    public int Rejected { get; set; }
+    public double MinStep { get; set; } = double.PositiveInfinity;
 }
 
 public sealed class Simulator
@@ -512,6 +519,7 @@ public sealed class Simulator
 
     private void Integrate(double t)
     {
+        if (model.Solver == "ode45") { Ode45(t); return; }
         if (k1.Length != nx) { k1 = new double[nx]; k2 = new double[nx]; k3 = new double[nx]; k4 = new double[nx]; tmp = new double[nx]; stage = new double[nx]; }
         Deriv(t, x, k1);
         // Die Zwischenstufen bekommen jedes Mal ein neues Feld: Blöcke dürfen x in Hauptschritten ändern, und das soll
@@ -541,6 +549,85 @@ public sealed class Simulator
         for (var i = 0; i < nx; i++)
             if (!double.IsFinite(x[i]))
                 throw new SimulationException($"Zustand divergiert bei t = {(t + h).ToString("F4", CultureInfo.InvariantCulture)} s (Schrittweite zu groß oder instabiles System?)");
+    }
+
+    // ---- ode45: Dormand-Prince 5(4) mit Schrittweitensteuerung --------------------------------------------
+    // Die Schrittweite des Modells bleibt das Raster für Ausgaben, diskrete Blöcke und Update(); dazwischen wählt der
+    // Solver seine Schritte selbst nach dem geschätzten Fehler, kleiner, wo sich viel tut (Sprünge, schnelle Moden).
+    // Die Zwischenschritte sind Nebenschritte (Major = false): Speicher der Blöcke ändert sich nur auf dem Raster.
+    private static readonly double[][] A =
+    [
+        [],
+        [1.0 / 5],
+        [3.0 / 40, 9.0 / 40],
+        [44.0 / 45, -56.0 / 15, 32.0 / 9],
+        [19372.0 / 6561, -25360.0 / 2187, 64448.0 / 6561, -212.0 / 729],
+        [9017.0 / 3168, -355.0 / 33, 46732.0 / 5247, 49.0 / 176, -5103.0 / 18656],
+        [35.0 / 384, 0, 500.0 / 1113, 125.0 / 192, -2187.0 / 6784, 11.0 / 84],
+    ];
+    private static readonly double[] C = [0, 1.0 / 5, 3.0 / 10, 4.0 / 5, 8.0 / 9, 1, 1];
+    /// <summary>Differenz der Gewichte 5. und 4. Ordnung: Fehlerschätzung</summary>
+    private static readonly double[] E = [71.0 / 57600, 0, -71.0 / 16695, 71.0 / 1920, -17253.0 / 339200, 22.0 / 525, -1.0 / 40];
+    private double[][] ks = [];
+    /// <summary>Zuletzt gewählter Schritt, Startwert für das nächste Intervall</summary>
+    private double hs;
+
+    private void Ode45(double t0)
+    {
+        if (ks.Length != 7 || ks[0].Length != nx) { ks = Enumerable.Range(0, 7).Select(_ => new double[nx]).ToArray(); stage = new double[nx]; }
+        double rel = model.RelTol is > 0 and var r ? r : 1e-3, abs = model.AbsTol is > 0 and var a ? a : rel * 1e-3;
+        var end = t0 + h;
+        var y = (double[])x.Clone();
+        if (!(hs > 0)) hs = h / 4; // erstes Intervall vorsichtig beginnen
+        var t = t0;
+        var fresh = true; // ks[0] = f(t, y) muss neu berechnet werden
+        var ynew = new double[nx];
+        while (t < end - 1e-12 * Math.Max(1, Math.Abs(end)))
+        {
+            var step = Math.Min(hs, end - t);
+            if (end - (t + step) < 1e-9 * step) step = end - t; // nicht mit einem winzigen Rest enden
+            if (fresh) { Deriv(t, y, ks[0]); fresh = false; }
+            for (var s = 1; s < 7; s++)
+            {
+                for (var i = 0; i < nx; i++)
+                {
+                    var sum = 0.0;
+                    for (var j = 0; j < s; j++) sum += A[s][j] * ks[j][i];
+                    (s < 6 ? stage : ynew)[i] = y[i] + step * sum;
+                }
+                Deriv(t + C[s] * step, s < 6 ? stage : ynew, ks[s]);
+            }
+            var err = 0.0;
+            for (var i = 0; i < nx; i++)
+            {
+                var e = 0.0;
+                for (var j = 0; j < 7; j++) e += E[j] * ks[j][i];
+                var scale = abs + rel * Math.Max(Math.Abs(y[i]), Math.Abs(ynew[i]));
+                err = Math.Max(err, Math.Abs(step * e) / scale);
+            }
+            if (double.IsNaN(err)) err = double.PositiveInfinity;
+            if (err <= 1)
+            {
+                t += step;
+                (y, ynew) = (ynew, y);
+                (ks[0], ks[6]) = (ks[6], ks[0]); // FSAL: Ableitung am Ende ist die am Anfang des nächsten Schritts
+                Result.Accepted++;
+                Result.MinStep = Math.Min(Result.MinStep, step);
+                hs = step * Math.Min(5, Math.Max(0.2, 0.9 * Math.Pow(err, -0.2)));
+            }
+            else
+            {
+                Result.Rejected++;
+                hs = step * Math.Max(0.1, 0.9 * Math.Pow(err, -0.2));
+                fresh = false; // ks[0] gilt weiter für t
+            }
+            if (hs < 1e-12 * Math.Max(1, Math.Abs(t)) || double.IsInfinity(err) && hs < 1e-14)
+                throw new SimulationException($"ode45: Schrittweite bei t = {t.ToString("F4", CultureInfo.InvariantCulture)} s zu klein (Unstetigkeit oder sehr steifes System?). Toleranz vergrößern oder einen Solver mit fester Schrittweite wählen.");
+        }
+        x = y;
+        for (var i = 0; i < nx; i++)
+            if (!double.IsFinite(x[i]))
+                throw new SimulationException($"Zustand divergiert bei t = {end.ToString("F4", CultureInfo.InvariantCulture)} s (Schrittweite zu groß oder instabiles System?)");
     }
 
     /// <summary>Math.round aus JavaScript (halbe Werte nach oben)</summary>

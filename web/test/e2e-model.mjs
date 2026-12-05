@@ -106,6 +106,16 @@ try {
   // Mit dem C#-Kern kommt das Ergebnis aus dem Worker: kurz warten
   check(await soon(() => document.querySelector('.shell-status')?.textContent.includes('Schritt 1: t = 0.05 s') && document.querySelectorAll('.val').length > 0), 'Schrittweise simulieren zeigt Signalwerte');
   await cmd('Stopp').click();
+  // ode45: Feld Toleranz erscheint, Statuszeile nennt die Rechenschritte
+  await page.selectOption('.ma-settings select', 'ode45');
+  // Lauf abwarten, sonst setzt das neu gezeichnete Menü das Feld zurück
+  await soon(() => document.querySelectorAll('.ma-settings input').length === 3 && document.querySelector('.shell-status')?.textContent.includes('ode45), variabel'));
+  await page.evaluate(() => window.mp.lastRun);
+  await field(2).fill('1e-6'); await field(2).press('Tab');
+  check(await soon(() => window.mp.model.relTol === 1e-6 && document.querySelector('.shell-status')?.textContent.includes('Toleranz 0.000001')),
+    `ode45 mit Toleranz im Menü Simulation (${await page.evaluate(() => window.mp.model.relTol + ' ' + [...document.querySelectorAll('.ma-settings input')].map(i => i.value + '/' + i.className) + ' ' + document.querySelector('.shell-status')?.textContent.replace(/\s+/g, ' '))})`);
+  await page.selectOption('.ma-settings select', 'euler');
+  await soon(() => document.querySelectorAll('.ma-settings input').length === 2);
 
   // Scope-Fenster: mehrere, verschiebbar, Lage im Modell
   await page.dblclick('[data-block="Scope"] .body');

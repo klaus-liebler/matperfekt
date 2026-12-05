@@ -78,8 +78,10 @@ namespace MatPerfekt.Scripting
         public Model(double stopTime = 10, double step = 0.01) { StopTime = stopTime; Step = step; }
         public double StopTime { get; set; }
         public double Step { get; set; }
-        /// <summary>Verfahren mit fester Schrittweite: "rk4", "heun" oder "euler".</summary>
+        /// <summary>"rk4", "heun" oder "euler" mit fester Schrittweite, oder "ode45" mit variabler (Step ist dann das Ausgaberaster).</summary>
         public string Solver { get; set; } = "rk4";
+        /// <summary>ode45: relative Toleranz, null heißt 1e-3.</summary>
+        public double? RelTol { get; set; }
         public IReadOnlyList<BlockRef> Blocks => blocks;
 
         /// <summary>Fügt einen Block hinzu. parameters: anonymes Objekt, z. B. new { K = 2, T = 0.5 }.</summary>
@@ -133,6 +135,7 @@ namespace MatPerfekt.Scripting
                 w.WriteNumber("stopTime", StopTime);
                 w.WriteNumber("step", Step);
                 w.WriteString("solver", Solver);
+                if (RelTol is double tol) w.WriteNumber("relTol", tol);
                 w.WriteStartArray("blocks");
                 foreach (var b in blocks)
                 {
@@ -172,6 +175,7 @@ namespace MatPerfekt.Scripting
             var r = doc.RootElement;
             var m = new Model(r.GetProperty("stopTime").GetDouble(), r.GetProperty("step").GetDouble());
             if (r.TryGetProperty("solver", out var solver)) m.Solver = solver.GetString();
+            if (r.TryGetProperty("relTol", out var tol)) m.RelTol = tol.GetDouble();
             foreach (var e in r.GetProperty("blocks").EnumerateArray())
             {
                 var b = m.Add(e.GetProperty("type").GetString(), null, e.GetProperty("id").GetString());

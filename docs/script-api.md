@@ -21,7 +21,7 @@ Klassen und lokale Funktionen gelten nur im Skript oder Abschnitt, in dem sie st
 | Variable im Blockparameter | `m["Gain1"]["K"] = "2*c1"` oder im Eigenschaftenfeld |
 | `out = sim(mdl)` | `var r = Simulate(CurrentModel());` |
 | `out.h` (To Workspace) | `r.Out["h"].T`, `r.Out["h"].Y`, ab dem nächsten Lauf auch `h.T`, `h.Y` |
-| Solver wählen | `m.Solver = "rk4"`, `"heun"` oder `"euler"` |
+| Solver wählen | `m.Solver = "rk4"`, `"heun"` oder `"euler"` (feste Schrittweite), `"ode45"` mit variabler Schrittweite; `m.RelTol = 1e-6` setzt dessen Toleranz, `m.Step` ist dann das Ausgaberaster |
 
 ## Matrizen und lineare Algebra
 

@@ -9,7 +9,7 @@ export interface Line {
   /** Von Hand verlegt (ui/routing.ts); ohne Angabe sucht sich die Leitung ihren Weg */
   route?: number[];
 }
-export const SOLVERS = { rk4: 'Runge-Kutta (ode4)', heun: 'Heun (ode2)', euler: 'Euler (ode1)' };
+export const SOLVERS = { ode45: 'Dormand-Prince (ode45), variabel', rk4: 'Runge-Kutta (ode4)', heun: 'Heun (ode2)', euler: 'Euler (ode1)' };
 export type Solver = keyof typeof SOLVERS;
 export const DASHES = { solid: 'durchgezogen', dashed: 'gestrichelt', dotted: 'gepunktet' };
 export type ShapeType = 'text' | 'line' | 'rect';
@@ -20,4 +20,10 @@ export interface Shape {
   width?: number; dash?: keyof typeof DASHES; arrow?: boolean; fill?: string;
 }
 export interface Diagram { blocks: BlockInstance[]; lines: Line[]; shapes?: Shape[] }
-export interface Model extends Diagram { stopTime: number; step: number; solver?: Solver }
+export interface Model extends Diagram {
+  stopTime: number;
+  /** Schrittweite der festen Solver; bei ode45 das Raster für Ausgaben und diskrete Blöcke */
+  step: number; solver?: Solver;
+  /** ode45: relative Toleranz (Vorgabe 1e-3) */
+  relTol?: number;
+}

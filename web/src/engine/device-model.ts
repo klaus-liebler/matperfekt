@@ -106,6 +106,7 @@ export interface DeviceModel {
 /** model: mit ausgerechneten Parametern */
 export function deviceModel(model: Model, caps: IoCaps = ESP32S3): DeviceModel {
   const ms = Math.round(model.step * 1000);
+  if (model.solver === 'ode45') throw new SimulationError('Auf dem Gerät rechnet nur ein Solver mit fester Schrittweite (Runge-Kutta, Heun oder Euler), nicht ode45');
   if (!(ms >= 1) || Math.abs(model.step * 1000 - ms) > 1e-9 || 1000 % ms) throw new SimulationError('Auf dem Gerät muss die Schrittweite 1, 2, 4, 5, 8, 10, 20, 25, 40, 50, 100 … Millisekunden sein');
   const foreign = model.blocks.find(b => !SINKS.has(b.type) && !Object.hasOwn(CODE, b.type) && !b.type.startsWith('cs:'));
   if (foreign) throw new SimulationError(foreign.type === 'Mux' || foreign.type === 'Demux'

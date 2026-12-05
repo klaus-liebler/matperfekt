@@ -167,7 +167,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   }
 
   private load(run = true) {
-    Object.assign(model, { solver: undefined, shapes: undefined }, this.doc!.model);
+    Object.assign(model, { solver: undefined, relTol: undefined, shapes: undefined }, this.doc!.model);
     // Rückgängig ändert das Modell, nicht die offenen Scope-Fenster
     for (const { block: b, key } of allBlocks(model)) {
       const w = this.windows.get(key);
@@ -318,7 +318,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
 
   protected willUpdate() {
     setAppStatus(this, { text: this.result.text, kind: this.result.kind,
-      extra: this.doc ? html`<span class="sb-chip">${Math.round(this.zoom * 100)} %</span><span class="sb-chip">${SOLVERS[model.solver ?? 'rk4']}, ${model.step} s</span>` : null });
+      extra: this.doc ? html`<span class="sb-chip">${Math.round(this.zoom * 100)} %</span><span class="sb-chip">${SOLVERS[model.solver ?? 'rk4']}, ${model.step} s${model.solver === 'ode45' ? `, Toleranz ${model.relTol ?? 1e-3}` : ''}</span>` : null });
     const sel = this.selected || this.selectedLine || this.shape, noDoc = !this.doc, d = this.doc;
     setAppRibbon(this, [
       { id: 'doc', label: 'Simulation', groups: [
@@ -544,8 +544,9 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   private finish(res: SimResult, ms: number, render: boolean) {
     const hardware = this.recording ? ', mit der Aufzeichnung vom Gerät' : this.flat().blocks.some(b => isIo(b.type)) ? ', Hardware-Blöcke ohne Gerät simuliert' : '';
     const open = this.warnOpenInputs(), note = open ? `, ${open} ${open === 1 ? 'Eingang' : 'Eingänge'} offen` : '';
-    const time = `${ms.toFixed(1)} ms`;
-    this.result = { text: this.at === undefined ? `Bereit: ${res.t.length} Schritte in ${time}${hardware}${note}` : `Schritt ${this.at}: t = ${+res.t[this.at].toPrecision(6)} s`, kind: 'ok' };
+    const time = `${ms.toFixed(1)} ms`, st = res.steps;
+    const steps = st ? ` (ode45: ${st.accepted} Rechenschritte${st.rejected ? `, ${st.rejected} verworfen` : ''}, kleinster ${+st.minStep.toPrecision(2)} s)` : '';
+    this.result = { text: this.at === undefined ? `Bereit: ${res.t.length} Schritte${steps} in ${time}${hardware}${note}` : `Schritt ${this.at}: t = ${+res.t[this.at].toPrecision(6)} s`, kind: 'ok' };
     this.sim = res;
     scripts.store(res.t, workspaceSignals(this.flat(), res));
     this.draw();
@@ -783,7 +784,13 @@ export class ModelApp extends LitElement implements WorkspaceApp {
       }}></label>`;
     return html`<div class="rb-group-body">
       ${number('Stoppzeit in s', 'stopTime', 'Ende der Simulation')}
-      ${number('Schrittweite in s', 'step', 'Feste Schrittweite des Solvers')}
+      ${number('Schrittweite in s', 'step', model.solver === 'ode45' ? 'Raster für Ausgaben, Scopes und diskrete Blöcke. Dazwischen wählt ode45 die Schrittweite selbst' : 'Feste Schrittweite des Solvers')}
+      ${model.solver === 'ode45' ? html`<label title="Relative Toleranz des Fehlers je Schritt (RelTol). Kleiner: genauer, aber mehr Rechenschritte">Toleranz
+        <input .value=${this.field(String(model.relTol ?? 1e-3))} ?disabled=${!this.doc} @change=${(e: Event) => {
+          const inp = e.target as HTMLInputElement, v = Number(inp.value.replace(',', '.')), ok = v > 0 && v < 1;
+          inp.classList.toggle('bad', !ok);
+          if (ok) { model.relTol = v === 1e-3 ? undefined : v; this.commit(); }
+        }}></label>` : nothing}
       <label>Solver <select ?disabled=${!this.doc} .value=${live(model.solver ?? 'rk4')} @change=${(e: Event) => { model.solver = (e.target as HTMLSelectElement).value as Solver; this.commit(); }}>
         ${Object.entries(SOLVERS).map(([k, v]) => html`<option value=${k}>${v}</option>`)}</select></label>
     </div><span class="rb-group-caption">Einstellungen</span>`;

@@ -11,7 +11,7 @@ import type { Interop } from '../csharp/dotnet';
 /** Modell, wie es der Kern liest: jeder Parameter als Zahl oder Vektor, auch die Vorgabewerte */
 export function coreModel(m: Model): string {
   return JSON.stringify({
-    stopTime: m.stopTime, step: m.step, solver: m.solver ?? 'rk4',
+    stopTime: m.stopTime, step: m.step, solver: m.solver ?? 'rk4', ...(m.solver === 'ode45' && m.relTol && { relTol: m.relTol }),
     blocks: m.blocks.map(b => { const bt = byType.get(b.type); return { id: b.id, type: b.type, ...(bt ? resolve(bt, b.params) : { p: {}, v: {} }) }; }),
     lines: m.lines.map(l => ({ from: l.from, to: l.to })),
   }, (_k, v) => (typeof v === 'number' && !Number.isFinite(v) ? String(v) : v)); // "Infinity" und "NaN" liest .NET als Zahl
@@ -25,6 +25,8 @@ export interface Header {
   recorded: string[];
   probe?: { id: string; n: number }[];
   vectors?: { id: string; in: number[]; out: number[] }[];
+  /** ode45: angenommene und verworfene Schritte, kleinste Schrittweite (bisher) */
+  accepted?: number; rejected?: number; minStep?: number;
 }
 
 /** Hängt die Schritte aus data an res an (oder legt res an). */
@@ -43,6 +45,7 @@ export function unpack(h: Header, data: ArrayLike<number>, res: SimResult = { t:
     if (!y) res.recorded.set(id, y = []);
     take(y);
   }
+  if (h.accepted) res.steps = { accepted: h.accepted, rejected: h.rejected ?? 0, minStep: h.minStep ?? 0 };
   if (h.vectors) res.vectors = new Map(h.vectors.map(v => [v.id, { in: v.in, out: v.out }]));
   if (h.probe) {
     res.probe = new Map();
