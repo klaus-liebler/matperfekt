@@ -101,6 +101,24 @@ Ziel: Simulink-Modelle aus dem Skript analysieren, wie `linearize` und `sim` in 
 | 3D-Grafik | `plot3`, `surf`, `mesh`, `contour` | P3 | L | Für Regelung selten nötig |
 | Symbolisches Rechnen | Symbolic Math Toolbox | P3 | L | Nicht geplant, höchstens einfache Ableitungen |
 
+### Import von MATLAB-Skripten (`.m` → C#)
+
+Einmalige Konvertierung beim Import, kein MATLAB-Interpreter zur Laufzeit. Das Ergebnis ist normales C# auf Basis der Skript-API,
+das man danach weiterbearbeitet. Prio **P2**, Aufwand **L**, sinnvoll erst nach Phase 2 und 4, weil der Konverter nur das abbilden kann, was die API kann.
+
+- **Ansatz:** Parser für MATLAB-Syntax in C# (Lexer + rekursiver Abstieg), leichte Typableitung (Skalar, Matrix, System, Text),
+  Ausgabe als C#-Top-Level-Skript. Eine Zuordnungstabelle MATLAB-Funktion → API (`tf` → `Tf`, `step` → `Step`, `plot` → `Plot` …)
+  ist die gleiche wie in `docs/script-api.md` und wird daraus gepflegt. Ansicht nebeneinander: links `.m`, rechts C#, Hinweise pro Zeile.
+- **Gut machbar (typische Übungsskripte):** Zuweisungen, Matrix-Literale `[1 2; 3 4]`, Bereiche `a:h:b`, `'`, `.*`, `./`, `.^`, `\`,
+  `for`/`while`/`if`/`switch`, Indizes 1-basiert → 0-basiert inkl. `end`, `A(:,2)`, Kommentare `%`, `disp`/`fprintf`,
+  lokale Funktionen und Funktionsdateien → C#-Methoden, alle Funktionen, die die Skript-API kennt.
+- **Mit Einschränkungen:** Mehrfachrückgabe `[y,t] = step(G)` → Tupel/Ergebnisobjekt, Strukturen mit festen Feldern,
+  Implizite Erweiterung (Matrix + Zeilenvektor), `hold on`/`figure`-Zustand.
+- **Nicht automatisch:** `eval`, dynamische Feldnamen, Cell-Arrays mit gemischten Typen, `global`, `nargin`/`varargout`-Tricks,
+  Funktionen ohne Gegenstück in der API. Diese Stellen werden als `// TODO (MATLAB): …` mit der Originalzeile ausgegeben, sodass der Code
+  trotzdem kompiliert oder die Fehlermeldung direkt auf die Stelle zeigt.
+- **Tests:** Beispielskripte aus der Control-Toolbox-Doku konvertieren, ausführen und mit den bekannten Ergebnissen vergleichen.
+
 ## Phase 5: Blockbibliothek ausbauen (P1/P2)
 
 Gegliedert wie die Simulink-Bibliotheken. Fett = P1.
@@ -157,7 +175,7 @@ Requirements/Verifikations-Toolboxen, Fach-Toolboxen (Aerospace, HDL, Vehicle) u
 2. Phase 2 P1 (PID-Entwurf, Totzeit, `lqr`/`place`) und Phase 3 (`Sim`, Linearisieren)
 3. Phase 5 P1-Blöcke inkl. Dashboard und Lehrstrecken
 4. Phase 6 (Hardware-Blöcke, generische Firmware), danach Systemidentifikation aus Phase 7
-5. Control System Designer (interaktiv), Phase 4 Rest
+5. Control System Designer (interaktiv), Phase 4 Rest, danach `.m`-Import
 6. Übrige P2/P3
 
 ## Offene Fragen
