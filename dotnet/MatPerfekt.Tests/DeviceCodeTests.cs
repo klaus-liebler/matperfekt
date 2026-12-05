@@ -50,6 +50,37 @@ public class DeviceCodeTests
             }
         }
 
+        // Eigene Methoden werden an der Aufrufstelle eingesetzt
+        [Block("Methoden")]
+        public sealed class Methoden : Block
+        {
+            [Input] public double U, V;
+            [Output] public double Y;
+            [Param] public double Grenze = 0.4;
+            private double summe;
+            private int aufrufe;
+
+            private static double Quadrat(double a) => a * a;
+            private double Begrenzt(double x)
+            {
+                if (x > Grenze) return Grenze;
+                if (x < -Grenze) return -Grenze;
+                return x;
+            }
+            private static int Stufe(double x, int stufen)
+            {
+                stufen = Math.Max(stufen, 1);
+                return (int)Math.Floor(x * stufen + 0.5);
+            }
+            private void Merken(double x) { summe += x; aufrufe++; }
+
+            public override void Output(double t)
+            {
+                Merken(U);
+                Y = Begrenzt(Quadrat(U) - V) + Stufe(V, 3) * 0.1 + summe / aufrufe + Quadrat(Begrenzt(V + t * 0.1));
+            }
+        }
+
         // Fast alles, was auf dem Gerät geht: Felder als Speicher, Schleifen, switch, ganze Zahlen, bool, Math
         [Block("Alles")]
         public sealed class Alles : Block
@@ -108,7 +139,7 @@ public class DeviceCodeTests
     public void TranslatesBlocksForTheDevice()
     {
         var (_, r) = Compile(Blocks);
-        Assert.Equal(4, r.Blocks.Length);
+        Assert.Equal(5, r.Blocks.Length);
         foreach (var b in r.Blocks)
         {
             Assert.True(b.DeviceError == null, $"{b.Name}: {b.DeviceError}");
@@ -123,7 +154,8 @@ public class DeviceCodeTests
     [Theory]
     [InlineData("public override void Output(double t) { Console.WriteLine(\"x\"); Y = U; }", "Zeichenketten")]
     [InlineData("private double[] buf = new double[4]; public override void Output(double t) => Y = buf[0];", "Arrays gehen auf dem Gerät nicht")]
-    [InlineData("private double Sq(double a) => a * a; public override void Output(double t) => Y = Sq(U);", "Eigene Methoden (Sq)")]
+    [InlineData("private double F(double a) => a < 1 ? a : F(a / 2); public override void Output(double t) => Y = F(U);", "Rekursive Methoden")]
+    [InlineData("private double[] Liste() => new double[2]; public override void Output(double t) => Y = Liste()[0];", "Arrays")]
     [InlineData("[Param] public double K = 1; public override void Output(double t) { K = U; Y = K; }", "Parameter K ist im Block nur lesbar")]
     [InlineData("[Input] public double A, B, C; public override void Output(double t) => Y = U;", "höchstens 3 Eingänge")]
     [InlineData("[Output] public double Z; public override void Output(double t) => Y = Z = U;", "höchstens ein Ausgang")]

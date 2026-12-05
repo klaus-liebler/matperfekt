@@ -41,6 +41,21 @@ internal sealed class Translator(BlockType bt)
     private enum K { I, F, This }   // Typ eines Stapelplatzes: ganze Zahl/Wahrheitswert, Gleitkomma, das Blockobjekt
     private record struct Ins(int Offset, int Code, long Arg, double Real, int[]? Targets, int Next);
 
+    /// <summary>Eine Methode beim Übersetzen: Init/Output/Derivative oder eine eigene Methode, die an der Aufrufstelle eingesetzt wird.</summary>
+    private sealed class Frame
+    {
+        public required MethodInfo Method;
+        public required K[] Locals;
+        public required int LocalBase;
+        /// <summary>Argumente der eingesetzten Methode (ohne this) ab ArgBase</summary>
+        public K[] Args = [];
+        public int ArgBase;
+        /// <summary>Init, Output oder Derivative: Argument 1 ist t, ret beendet den Aufruf</summary>
+        public bool Top;
+        public int End => LocalBase + Locals.Length;
+    }
+    private readonly HashSet<MethodInfo> active = new();
+
     private readonly Dictionary<int, int> slots = new();   // Metadaten-Token des Felds → Platz
     private readonly List<float> initial = new();
     private readonly List<byte> code = new();
@@ -89,23 +104,34 @@ internal sealed class Translator(BlockType bt)
     {
         var m = bt.ClrType.GetMethod(name, BindingFlags.Public | BindingFlags.Instance, args);
         if (m == null || m.DeclaringType?.FullName == "MatPerfekt.Blocks.Block") return 0xFFFF;
-        method = name;
-        var body = m.GetMethodBody() ?? throw Fail($"{name}(): kein IL-Code");
-        if (body.ExceptionHandlingClauses.Count > 0) throw Fail($"{name}(): try, catch, finally und using gehen auf dem Gerät nicht");
+        var entry = code.Count;
+        Translate(m, fieldSlots, f => f.Top = true);
+        return entry;
+    }
+
+    /// <summary>Übersetzt den Rumpf von m; seine lokalen Variablen liegen ab Platz first.</summary>
+    private void Translate(MethodInfo m, int first, Action<Frame> setup)
+    {
+        var outer = method;
+        method = m.Name;
+        if (!active.Add(m)) throw Fail($"{m.Name}(): Rekursive Methoden gehen auf dem Gerät nicht");
+        var body = m.GetMethodBody() ?? throw Fail($"{method}(): kein IL-Code");
+        if (body.ExceptionHandlingClauses.Count > 0) throw Fail($"{method}(): try, catch, finally und using gehen auf dem Gerät nicht");
         var locals = body.LocalVariables.OrderBy(l => l.LocalIndex).ToArray();
         foreach (var l in locals)
-            if (!Numeric(l.LocalType)) throw Fail($"{name}(): Variablen vom Typ {Name(l.LocalType)} gehen auf dem Gerät nicht, nur Zahlen und bool");
-        slotCount = Math.Max(slotCount, fieldSlots + locals.Length);
-        var ins = Decode(body.GetILAsByteArray()!, m.Module);
-        var entry = code.Count;
-        Emit(ins, locals.Select(l => KindOf(l.LocalType)).ToArray(), m.Module);
-        return entry;
+            if (!Numeric(l.LocalType)) throw Fail($"{method}(): Variablen vom Typ {Name(l.LocalType)} gehen auf dem Gerät nicht, nur Zahlen und bool");
+        var frame = new Frame { Method = m, Locals = locals.Select(l => KindOf(l.LocalType)).ToArray(), LocalBase = first };
+        setup(frame);
+        slotCount = Math.Max(slotCount, frame.End);
+        Emit(Decode(body.GetILAsByteArray()!), frame);
+        active.Remove(m);
+        method = outer;
     }
 
     // ---- IL lesen ------------------------------------------------------------------------
     private const int Prefix = 0xFE00;
 
-    private List<Ins> Decode(byte[] il, Module module)
+    private List<Ins> Decode(byte[] il)
     {
         var list = new List<Ins>();
         for (var pc = 0; pc < il.Length;)
@@ -118,13 +144,13 @@ internal sealed class Translator(BlockType bt)
             int I32() { var v = BitConverter.ToInt32(il, pc); pc += 4; return v; }
             switch (op)
             {
-                case 0x0E: case 0x11: case 0x13: case 0x1F: arg = op == 0x1F ? I8() : il[pc++]; break;   // ldarg.s ldloc.s stloc.s ldc.i4.s
-                case Prefix | 0x09: case Prefix | 0x0C: case Prefix | 0x0E: arg = BitConverter.ToUInt16(il, pc); pc += 2; break;
+                case 0x0E: case 0x10: case 0x11: case 0x13: case 0x1F: arg = op == 0x1F ? I8() : il[pc++]; break;   // ldarg.s starg.s ldloc.s stloc.s ldc.i4.s
+                case Prefix | 0x09: case Prefix | 0x0B: case Prefix | 0x0C: case Prefix | 0x0E: arg = BitConverter.ToUInt16(il, pc); pc += 2; break;
                 case 0x20: arg = I32(); break;
                 case 0x21: arg = BitConverter.ToInt64(il, pc); pc += 8; break;
                 case 0x22: real = BitConverter.ToSingle(il, pc); pc += 4; break;
                 case 0x23: real = BitConverter.ToDouble(il, pc); pc += 8; break;
-                case 0x28: case 0x7B: case 0x7D: case 0x7E: arg = I32(); break;   // call ldfld stfld ldsfld
+                case 0x28: case 0x6F: case 0x7B: case 0x7D: case 0x7E: arg = I32(); break;   // call callvirt ldfld stfld ldsfld
                 case >= 0x2B and <= 0x37: arg = I8(); arg += pc; break;
                 case >= 0x38 and <= 0x44: arg = I32(); arg += pc; break;
                 case 0x45:
@@ -151,7 +177,6 @@ internal sealed class Translator(BlockType bt)
     {
         0x72 => "Zeichenketten",
         0x73 => "Objekte (new)",
-        0x6F => "Methodenaufrufe an Objekten",
         0x8D or >= 0x8E and <= 0xA5 => "Arrays",
         0x7A => "Ausnahmen (throw)",
         0x8C or 0x79 or 0xA5 => "Boxing",
@@ -166,7 +191,7 @@ internal sealed class Translator(BlockType bt)
     /// Erst die Typen auf dem Stapel vor jedem Befehl bestimmen (durch alle Sprünge), dann in IL-Reihenfolge ausgeben.
     /// Das Blockobjekt (ldarg.0) kommt nie auf den Stapel des Geräts: ldfld/stfld werden zu LD/ST mit dem Platz des Felds.
     /// </summary>
-    private void Emit(List<Ins> ins, K[] locals, Module module)
+    private void Emit(List<Ins> ins, Frame f)
     {
         var index = ins.Select((x, i) => (x.Offset, i)).ToDictionary(p => p.Offset, p => p.i);
         var at = new Dictionary<int, K[]>();
@@ -188,7 +213,7 @@ internal sealed class Translator(BlockType bt)
         {
             var x = ins[index[work.Pop()]];
             var stack = at[x.Offset].ToList();
-            var next = Step(x, stack, locals, module, null);
+            var next = Step(x, stack, f, null);
             depth = Math.Max(depth, stack.Count(k => k != K.This));
             foreach (var o in next) Reach(o, stack);
         }
@@ -196,12 +221,14 @@ internal sealed class Translator(BlockType bt)
 
         var start = code.Count;
         var pos = new Dictionary<int, int>();
+        const int Return = -1;   // Sprungziel hinter der eingesetzten Methode
         var patches = new List<(int At, int Target)>();
         foreach (var x in ins)
         {
             pos[x.Offset] = code.Count;
-            if (at.TryGetValue(x.Offset, out var s)) Step(x, s.ToList(), locals, module, patches);
+            if (at.TryGetValue(x.Offset, out var s)) Step(x, s.ToList(), f, patches);
         }
+        pos[Return] = code.Count;
         foreach (var (p, target) in patches)
         {
             var a = pos[target];
@@ -221,9 +248,11 @@ internal sealed class Translator(BlockType bt)
     }
 
     /// <summary>Wirkung eines Befehls auf den Stapel; mit patches wird auch ausgegeben. Ergebnis: Nachfolger.</summary>
-    private int[] Step(Ins x, List<K> s, K[] locals, Module module, List<(int, int)>? patches)
+    private int[] Step(Ins x, List<K> s, Frame frame, List<(int, int)>? patches)
     {
         var emit = patches != null;
+        var module = frame.Method.Module;
+        var locals = frame.Locals;
         K Pop()
         {
             if (s.Count == 0) throw Fail($"{method}(): Stapel leer");
@@ -242,7 +271,7 @@ internal sealed class Translator(BlockType bt)
         {
             if (i >= locals.Length) throw Fail($"{method}(): unbekannte Variable");
             if (store) PopValue(); else s.Add(locals[i]);
-            if (emit) Put(store ? Op.St : Op.Ld, (byte)(fieldSlots + i));
+            if (emit) Put(store ? Op.St : Op.Ld, (byte)(frame.LocalBase + i));
         }
         void Const(double v, K k) { s.Add(k); if (emit) PushConst(v); }
         int[] Branch(Op op, int target)
@@ -273,9 +302,18 @@ internal sealed class Translator(BlockType bt)
             case >= 0x02 and <= 0x05: case 0x0E: case Prefix | 0x09:
                 {
                     var n = op is >= 0x02 and <= 0x05 ? op - 0x02 : (int)x.Arg;
-                    if (n == 0) s.Add(K.This);
-                    else if (n == 1 && method != "Init") { s.Add(K.F); Do(Op.T); }
+                    if (!frame.Method.IsStatic && n-- == 0) s.Add(K.This);
+                    else if (frame.Top) { if (n != 0 || method == "Init") throw Fail($"{method}(): unbekanntes Argument"); s.Add(K.F); Do(Op.T); }
+                    else if (n < frame.Args.Length) { s.Add(frame.Args[n]); if (emit) Put(Op.Ld, (byte)(frame.ArgBase + n)); }
                     else throw Fail($"{method}(): unbekanntes Argument");
+                    break;
+                }
+            case 0x10: case Prefix | 0x0B:
+                {
+                    var n = (int)x.Arg - (frame.Method.IsStatic ? 0 : 1);
+                    if (frame.Top || n < 0 || n >= frame.Args.Length) throw Fail($"{method}(): Zuweisung an t oder this geht auf dem Gerät nicht");
+                    PopValue();
+                    if (emit) Put(Op.St, (byte)(frame.ArgBase + n));
                     break;
                 }
             case >= 0x06 and <= 0x09: Local(op - 0x06, false); break;
@@ -294,10 +332,11 @@ internal sealed class Translator(BlockType bt)
                 }
             case 0x26: if (Pop() != K.This) Do(Op.Pop); break;
             case 0x2A:
-                if (s.Count > 0) throw Fail($"{method}(): Stapel nicht leer am Ende");
-                Do(Op.End);
+                if (s.Count != (frame.Method.ReturnType == typeof(void) ? 0 : 1)) throw Fail($"{method}(): Stapel passt nicht am Ende");
+                if (frame.Top) Do(Op.End);
+                else if (emit) Jump(Op.Jmp, -1, patches!);   // hinter die eingesetzte Methode, ihr Ergebnis bleibt auf dem Stapel
                 return [];
-            case 0x28: Call(x, s, module, emit); break;
+            case 0x28: case 0x6F: Call(x, s, frame, patches); break;
             case 0x7B:
                 {
                     var f = Field();
@@ -396,20 +435,23 @@ internal sealed class Translator(BlockType bt)
         }
     }
 
-    private void Call(Ins x, List<K> s, Module module, bool emit)
+    private void Call(Ins x, List<K> s, Frame frame, List<(int, int)>? patches)
     {
+        var module = frame.Method.Module;
+        var emit = patches != null;
         var m = module.ResolveMethod((int)x.Arg) as MethodInfo;
         var who = m == null ? "Konstruktoren" : $"{m.DeclaringType?.Name}.{m.Name}";
         if (m == null || m.DeclaringType == null) throw Fail($"{method}(): Aufruf von {who} geht auf dem Gerät nicht");
         var ps = m.GetParameters();
         var mathType = m.DeclaringType == typeof(Math) || m.DeclaringType == typeof(MathF) || m.DeclaringType == typeof(double) || m.DeclaringType == typeof(float);
         var f = Array.IndexOf(DeviceCode.Functions, $"{m.Name}/{ps.Length}");
-        if (!mathType || !m.IsStatic || f < 0 || !ps.All(p => Numeric(p.ParameterType)) || !Numeric(m.ReturnType))
+        if (m.DeclaringType.IsAssignableFrom(bt.ClrType) && m.Module == module && m.DeclaringType.FullName != "MatPerfekt.Blocks.Block")
         {
-            if (m.DeclaringType.IsAssignableFrom(bt.ClrType) || m.DeclaringType.Module == module)
-                throw Fail($"{method}(): Eigene Methoden ({m.Name}) laufen noch nicht auf dem Gerät. Bitte den Code dort einsetzen");
-            throw Fail($"{method}(): {who} geht auf dem Gerät nicht. Erlaubt sind Rechenfunktionen aus Math");
+            Inline(m, x, s, frame, patches);
+            return;
         }
+        if (x.Code != 0x28 || !mathType || !m.IsStatic || f < 0 || !ps.All(p => Numeric(p.ParameterType)) || !Numeric(m.ReturnType))
+            throw Fail($"{method}(): {who} geht auf dem Gerät nicht. Erlaubt sind eigene Methoden und Rechenfunktionen aus Math");
         foreach (var _ in ps)
         {
             if (s.Count == 0 || s[^1] == K.This) throw Fail($"{method}(): Stapel passt nicht zum Aufruf von {who}");
@@ -417,5 +459,34 @@ internal sealed class Translator(BlockType bt)
         }
         s.Add(KindOf(m.ReturnType));
         if (emit) Put(Op.Call, (byte)f);
+    }
+
+    /// <summary>
+    /// Eigene Methode: Die Argumente kommen in eigene Plätze hinter den lokalen Variablen des Aufrufers, dann folgt der Rumpf.
+    /// Ein Ergebnis bleibt auf dem Stapel, wie nach einem Aufruf.
+    /// </summary>
+    private void Inline(MethodInfo m, Ins x, List<K> s, Frame frame, List<(int, int)>? patches)
+    {
+        if (m.IsAbstract || (x.Code == 0x6F && m.IsVirtual && !m.IsFinal && !m.DeclaringType!.IsSealed))
+            throw Fail($"{method}(): {m.Name} ist virtuell. Auf dem Gerät gehen nur Methoden, die nicht überschrieben werden (sealed class)");
+        var ps = m.GetParameters();
+        foreach (var p in ps)
+            if (!Numeric(p.ParameterType) || p.ParameterType.IsByRef) throw Fail($"{m.Name}(): Parameter {p.Name} vom Typ {Name(p.ParameterType)} geht auf dem Gerät nicht, nur Zahlen und bool");
+        if (m.ReturnType != typeof(void) && !Numeric(m.ReturnType)) throw Fail($"{m.Name}(): Ergebnis vom Typ {Name(m.ReturnType)} geht auf dem Gerät nicht");
+        for (var i = ps.Length - 1; i >= 0; i--)
+        {
+            if (s.Count == 0 || s[^1] == K.This) throw Fail($"{method}(): Stapel passt nicht zum Aufruf von {m.Name}");
+            s.RemoveAt(s.Count - 1);
+        }
+        if (!m.IsStatic)
+        {
+            if (s.Count == 0 || s[^1] != K.This) throw Fail($"{method}(): {m.Name} nur am eigenen Block aufrufen");
+            s.RemoveAt(s.Count - 1);
+        }
+        if (m.ReturnType != typeof(void)) s.Add(KindOf(m.ReturnType));
+        if (patches == null) return;
+        var args = frame.End;
+        for (var i = ps.Length - 1; i >= 0; i--) Put(Op.St, (byte)(args + i));
+        Translate(m, args + ps.Length, f => { f.Args = ps.Select(p => KindOf(p.ParameterType)).ToArray(); f.ArgBase = args; });
     }
 }

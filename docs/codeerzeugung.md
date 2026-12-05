@@ -49,7 +49,8 @@ Für den ESP32 ist etwas Anpassung nötig: Die VM nutzt C++26-Contracts, die der
 Auf dem ESP32 läuft kein .NET. Roslyn erzeugt im Browser aber schon Zwischencode (IL), und der ist ebenfalls für eine Stack-Maschine gemacht. Er lässt sich in den Bytecode der VM übersetzen.
 
 - **Geht:** Zahlen und `bool`, Felder als Speicher zwischen den Aufrufen, `if`, `switch`, Schleifen, `const` und `static readonly`,
-  die Funktionen aus `Math`, also typische Regler und Filter.
+  eigene Methoden des Blocks und die Funktionen aus `Math`, also typische Regler und Filter. Eigene Methoden setzt der Übersetzer
+  an der Aufrufstelle ein; rekursive und überschreibbare (`virtual`) gehen deshalb nicht.
 - **Geht nicht:** Texte, Arrays, Listen, LINQ, neue Objekte, `try`. Solche Blöcke laufen weiter im Browser, beim Laden aufs Gerät
   nennt die Meldung den Grund.
 - Höchstens 3 Eingänge und ein Ausgang, wie bei den eingebauten Blöcken des Interpreters.
@@ -66,7 +67,8 @@ So ist es gebaut:
 Wie in rto5s ist es eine Stack-VM, die den Code beim Laden prüft (Befehle, Sprungziele, Speicherplätze) und je Aufruf
 höchstens 20000 Befehle ausführt. Anders als dort: Sie rechnet nur mit 32-Bit-Gleitkommazahlen (auch ganze Zahlen), kennt keine
 Tasks und keine SPS-Befehle und ist C statt C++26, damit die ESP-IDF sie übersetzt. Felder, Parameter, Ein- und Ausgänge sind
-Speicherplätze; `ldarg.0` (das Blockobjekt) entfällt, `ldfld`/`stfld` werden zu Lade- und Speicherbefehlen.
+Speicherplätze; `ldarg.0` (das Blockobjekt) entfällt, `ldfld`/`stfld` werden zu Lade- und Speicherbefehlen. Eine eigene Methode
+bekommt Plätze für Argumente und lokale Variablen hinter denen des Aufrufers, `ret` springt hinter ihren Code.
 
 ## Ablauf und Protokoll
 

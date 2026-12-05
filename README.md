@@ -54,7 +54,7 @@ Ein C#-Block ist eine Klasse mit `[Block("Name")]`, die von `Block` erbt. Ports,
 Ohne `build:dotnet` läuft die App normal, nur das Kompilieren meldet dann, dass die Laufzeit fehlt.
 
 Eigene Blöcke laufen auch auf dem ESP32: Beim Kompilieren entsteht zusätzlich Bytecode für die VM der Firmware. Das geht mit
-Zahlen, `bool`, Feldern, `if`, `switch`, Schleifen und `Math`, höchstens 3 Eingängen und einem Ausgang. Was nicht geht
+Zahlen, `bool`, Feldern, `if`, `switch`, Schleifen, eigenen Methoden und `Math`, höchstens 3 Eingängen und einem Ausgang. Was nicht geht
 (Texte, Arrays, neue Objekte), nennt die Meldung beim Laden aufs Gerät. Einzelheiten: [docs/codeerzeugung.md](docs/codeerzeugung.md).
 
 WebUSB funktioniert nur in Chromium-Browsern (Chrome, Edge) und nur über `https://` oder `localhost`.
