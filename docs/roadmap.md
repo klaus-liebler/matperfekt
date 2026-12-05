@@ -37,6 +37,11 @@ Aufwand: **S** ≤ 1 Tag, **M** einige Tage, **L** mehr als eine Woche.
 
 Ziel: Jede Standard-Übung „Regelkreis aufbauen und simulieren“ lässt sich ohne Umwege abbilden.
 
+## Entscheidungen
+
+- **Diagramm-Simulation läuft in C#** (Klaus, 5.12.2026). Der TypeScript-Simulator wird abgelöst; neue Blöcke werden nur noch in C# implementiert.
+
+
 | Feature | Vorbild | Prio | Aufwand | Anmerkung |
 |---|---|---|---|---|
 | Parameter als Ausdrücke mit Workspace-Variablen | Block-Parameter wie `Kp`, `[1 2]`, Model/Base Workspace | P1 | M | Skript setzt `Kp = 2`, Modell nutzt `Kp`; Grundlage für Parameterstudien |
@@ -45,7 +50,7 @@ Ziel: Jede Standard-Übung „Regelkreis aufbauen und simulieren“ lässt sich 
 | Variable Schrittweite mit Fehlerschätzung (ode45 Dormand-Prince, ode23) | Solver `ode45`, `ode23` | P1 | M | Fester Schritt bleibt Standard für Hardware |
 | Nulldurchgangserkennung | Zero-Crossing Detection | P2 | M | Für Relay, Saturation, Switch genaue Schaltzeitpunkte |
 | Mehrere Abtastzeiten, Abtastzeit-Farben, Rate Transition | Sample Time Colors, Rate Transition | P1 | M | Wichtig für digitale Regelung (Regler diskret, Strecke kontinuierlich) |
-| Simulation im Web Worker | – | P1 | M | Oberfläche bleibt bedienbar, Stopp-Knopf wie bei Skripten |
+| **Simulationskern in C#** (WASM, im Web Worker) | – | P1 | L | Entschieden 5.12.2026: ersetzt `web/src/engine/simulator.ts`. Ein Kern für Standardblöcke, eigene C#-Blöcke, ode45, Linearisierung und `Sim()` aus Skripten. Oberfläche bleibt bedienbar, Stopp-Knopf wie bei Skripten. Der Editor bleibt in TypeScript und schickt nur das Modell (`.mpm.json`) |
 | Display-Block, Scope mit mehreren Achsen, Cursor, Messwerte | Display, Scope (Cursor Measurements) | P1 | M | Überschwingen/Anstiegszeit direkt im Scope ablesen |
 | XY Graph | Sinks | P2 | S | Phasenporträts |
 | Masken für Subsysteme (Parameterdialog, Bild) | Mask Editor | P2 | M | Nach den Subsystemen des anderen Threads |
@@ -154,7 +159,5 @@ Requirements/Verifikations-Toolboxen, Fach-Toolboxen (Aerospace, HDL, Vehicle) u
 
 ## Offene Fragen
 
-- Soll die Diagramm-Simulation in C# (WASM) laufen statt in TypeScript? Dann gäbe es einen gemeinsamen Kern für Skript-ODE-Löser,
-  Linearisierung und eigene Blöcke. Vorschlag: ja, als Teil von „Simulation im Web Worker“ entscheiden.
 - Welche Lehrstrecken werden im Labor tatsächlich eingesetzt? Die sollten zuerst als Modelle und als Hardware-Aufbau kommen.
 - Wird `.mat`-Import gebraucht, oder reicht CSV?
