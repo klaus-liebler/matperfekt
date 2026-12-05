@@ -14,7 +14,8 @@ export interface LearnHost extends LearnContext {
   openFile(path: string, kind: 'script' | 'model', content: string | object): Promise<void>;
   runCommand(text: string): Promise<void>;
   runScript(text: string): Promise<void>;
-  setModel(m: Model): void;
+  /** Fertig, wenn das Modell gerechnet ist */
+  setModel(m: Model): Promise<void>;
   /** Panel ein- oder ausblenden */
   show(open: boolean): void;
 }
@@ -97,7 +98,7 @@ class Learn {
     const h = this.host, sol: Solution | undefined = t.solution;
     if (!h || !sol) return;
     if (this.lesson?.start && (sol.script || sol.model)) await this.openStart();
-    if (sol.model) h.setModel({ stopTime: 10, step: 0.01, ...sol.model } as Model);
+    if (sol.model) await h.setModel({ stopTime: 10, step: 0.01, ...sol.model } as Model);
     if (sol.script !== undefined) await h.runScript(sol.script);
     if (sol.command) for (const line of sol.command.split('\n').filter(s => s.trim())) await h.runCommand(line);
   }

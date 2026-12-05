@@ -1,0 +1,97 @@
+// Jeder Block der Bibliothek in einem kleinen Prüfmodell, mit allen Solvern und den wichtigen Parametervarianten,
+// dazu die Beispielmodelle und typische Fehler. Mit MP_SIM_FIXTURES aufgezeichnet sind das die Referenzen für den
+// C#-Simulationskern (dotnet/MatPerfekt.Tests/SimulationParityTests.cs).
+import { readFileSync, readdirSync } from 'node:fs';
+import { join, resolve as resolvePath } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { inputsOf, outputsOf, resolve, type ParamValue } from '../src/engine/block';
+import { expressionsOf } from '../src/engine/expressions';
+import { library } from '../src/engine/library';
+import { SOLVERS, type BlockInstance, type Model, type Solver } from '../src/engine/model';
+import { Simulator } from '../src/engine/simulator';
+import { flatten } from '../src/engine/submodel';
+import { parse } from '../src/model-io';
+
+type Params = Record<string, ParamValue>;
+const VARIANTS: Record<string, Params[]> = {
+  PID: [{ Struktur: 1 }, { AntiWindup: 1, I_min: -0.2, I_max: 0.2 }, { AntiWindup: 2, u_min: -0.5, u_max: 0.5 }, { AntiWindup: 3 }, { I_aktiv: 0, D_aktiv: 0 }],
+  PIDT1: [{ T1: 0 }, { Struktur: 1, Tn: 0.5 }],
+  PTn: [{ Eingabe: 1, n: 3, T: 0.3, Totzeit: 0.2 }, { T_E: 0.3, T_B: 1.5 }, { Eingabe: 1, n: 0 }],
+  Lookup: [{ X: [-1, 0, 0.5, 1], Y: [0, 1, 0.5, 2], Interpolation: 2, Extrapolation: 1 }, { X: [-1, 0, 1], Y: [1, 0, 1], Interpolation: 1 }, { X: [0, 0], Y: [1, 2] }],
+  TransferFcn: [{ Zaehler: [1, 2], Nenner: [1, 3, 2] }, { Zaehler: [2, 1, 1], Nenner: [1, 3, 2] }, { Zaehler: [1], Nenner: [0] }, { Zaehler: [3], Nenner: [0, 2] }],
+  TransportDelay: [{ Totzeit: 0 }, { Totzeit: 0.13, Anfangswert: 0.4 }],
+  UnitDelay: [{ Abtastzeit: 0.05, Anfangswert: 1 }], DiscreteIntegrator: [{ Abtastzeit: 0.05, K: 2 }], ZOH: [{ Abtastzeit: 0.07 }],
+  Noise: [{ Abtastzeit: 0.04, Startwert_Zufall: 7 }, { Startwert_Zufall: -3.7 }], AdcSampling: [{ Bits: 3, Abtastintervall: 0.04, Min: -1, Max: 1 }, { Bits: 2.5 }],
+  Relay: [{ Ein_ab: 0.5, Aus_ab: -0.5 }], ThreePoint: [{ Ansprechwert: 0.3, Hysterese: 0.2 }],
+  PT2: [{ D: 1.5, w0: 5 }, { w0: 0 }], PT1T2: [{ T2: 0 }], ActuatorRate: [{ Max: 0 }, { Stellzeit: 0.5, Min: -1, Max: 1 }], ActuatorMotor: [{ Min: -1, Max: 1, Stellzeit: 1 }],
+  IntegratorLimited: [{ Min: -0.2, Max: 0.3, Startwert: 1 }], FromWorkspace: [{ Daten: [0, 0, 1, 1, 2, 0.5] }, { Daten: [0, 1, 2] }, { Daten: [0, 1, 0, 2] }],
+  Scope: [{ Eingaenge: 3 }], Pulse: [{ Periode: 0.3, Breite_Prozent: 30, Verzoegerung: 0.1 }], RateLimiter: [{ Steigend: 0.5, Fallend: -2 }],
+  VariableValue: [{ Startwert: 20 }], AnalogIn: [{ Testwert: 2000 }], DigitalIn: [{ Testwert: 1 }],
+};
+const SOURCES: [string, Params][] = [['Sine', { Amplitude: 1.5, Frequenz_Hz: 0.7 }], ['Step', { Zeit: 0.5, Endwert: 0.8 }], ['Ramp', { Steigung: -0.4, Startzeit: 0.2 }]];
+
+/** Block mit Quellen an allen Eingängen und To Workspace an allen Ausgängen */
+function harness(type: string, params: Params, solver: Solver): Model {
+  const bt = library.find(b => b.type === type)!, r = resolve(bt, params), ni = inputsOf(bt, r), no = outputsOf(bt, r);
+  const blocks: BlockInstance[] = [{ id: 'B', type, x: 0, y: 0, params }], lines: Model['lines'] = [];
+  for (let i = 0; i < ni; i++) {
+    const [t, p] = SOURCES[i % SOURCES.length];
+    blocks.push({ id: `Q${i}`, type: t, x: 0, y: 0, params: p });
+    lines.push({ from: { block: `Q${i}`, port: 0 }, to: { block: 'B', port: i } });
+  }
+  for (let o = 0; o < no; o++) {
+    blocks.push({ id: `W${o}`, type: 'ToWorkspace', x: 0, y: 0, params: { Variable: `y${o}` } });
+    lines.push({ from: { block: 'B', port: o }, to: { block: `W${o}`, port: 0 } });
+  }
+  return { stopTime: 2, step: 0.02, solver, blocks, lines };
+}
+
+const run = (m: Model, probe?: number) => { try { return new Simulator(m).run(probe); } catch (e) { return e as Error; } };
+
+describe('Alle Blöcke im Prüfmodell', () => {
+  for (const bt of library.filter(b => !b.type.startsWith('cs:') && b.type !== 'Submodel'))
+    for (const params of [{}, ...(VARIANTS[bt.type] ?? [])])
+      it(`${bt.type} ${JSON.stringify(params)}`, () => {
+        for (const solver of Object.keys(SOLVERS) as Solver[]) {
+          const r = run(harness(bt.type, params, solver));
+          if (r instanceof Error) { expect(r.message).toMatch(/^B: /); continue; }
+          expect(r.t.length).toBe(101);
+          for (const y of r.recorded.values()) expect(y.length).toBe(101);
+        }
+      });
+});
+
+describe('Beispielmodelle', () => {
+  const dir = resolvePath(__dirname, '../../examples/modelle');
+  for (const f of readdirSync(dir).filter(f => f.endsWith('.mpm.json'))) {
+    const m = flatten(parse(readFileSync(join(dir, f), 'utf8')).model);
+    // Ausdrücke mit Workspace-Variablen und eigene C#-Blöcke prüft der Browser-Test
+    it.skipIf(expressionsOf(m).length > 0 || m.blocks.some(b => b.type.startsWith('cs:')))(f, () => {
+      const r = run(m, 3);
+      expect(r).not.toBeInstanceOf(Error);
+    });
+  }
+});
+
+describe('Fehler und Sonderfälle', () => {
+  const m = (blocks: [string, string, Params?][], lines: [string, string, number?][], extra: Partial<Model> = {}): Model => ({
+    stopTime: 1, step: 0.01, ...extra,
+    blocks: blocks.map(([id, type, params = {}]) => ({ id, type, x: 0, y: 0, params })),
+    lines: lines.map(([a, b, port = 0]) => ({ from: { block: a, port: 0 }, to: { block: b, port } })),
+  });
+  it('algebraische Schleife', () => expect(run(m([['A', 'Gain'], ['B', 'Gain']], [['A', 'B'], ['B', 'A']]))).toBeInstanceOf(Error));
+  it('unbekannter Blocktyp', () => expect(run(m([['A', 'Gibtsnicht']], []))).toBeInstanceOf(Error));
+  it('Stoppzeit 0', () => expect(run(m([['A', 'Clock']], [], { stopTime: 0 }))).toBeInstanceOf(Error));
+  it('instabil: divergiert', () => expect(run(m([['I', 'Integrator', { Startwert: 1 }], ['K', 'Gain', { K: 1e6 }]], [['I', 'K'], ['K', 'I']], { stopTime: 5, step: 0.1 }))).toBeInstanceOf(Error));
+  it('Werte aller Blöcke in einem Schritt', () => {
+    const r = run(m([['S', 'Sine'], ['P', 'PT1'], ['K', 'Gain'], ['Sc', 'Scope']], [['S', 'P'], ['P', 'K'], ['K', 'Sc'], ['S', 'Sc', 2]]), 17);
+    expect(r).not.toBeInstanceOf(Error);
+  });
+  it('Regelkreis mit Rückführung, Euler und Heun', () => {
+    for (const solver of ['euler', 'heun', 'rk4'] as Solver[]) {
+      const r = run(m([['W', 'Step', { Zeit: 0.1 }], ['E', 'Sum'], ['R', 'PID'], ['G', 'PT2'], ['T', 'TransportDelay', { Totzeit: 0.05 }], ['O', 'ToWorkspace']],
+        [['W', 'E'], ['T', 'E', 1], ['E', 'R'], ['R', 'G'], ['G', 'T'], ['G', 'O']], { solver, stopTime: 3 }));
+      expect(r).not.toBeInstanceOf(Error);
+    }
+  });
+});

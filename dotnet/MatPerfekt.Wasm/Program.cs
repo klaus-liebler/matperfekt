@@ -3,6 +3,7 @@ using System.Runtime.Versioning;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using MatPerfekt.Compiler;
+using MatPerfekt.Simulation;
 
 Console.WriteLine("MatPerfekt .NET-Laufzeit bereit");
 
@@ -79,6 +80,56 @@ namespace MatPerfekt.Wasm
         [JSExport] public static double[] Init(int handle) => Instances[handle].Init();
         [JSExport] public static double[] Output(int handle, double t, double[] u, double[] x) => Instances[handle].Output(t, u, x);
         [JSExport] public static double[] Derivative(int handle, double t, double[] u, double[] x) => Instances[handle].Derivative(t, u, x);
+
+        // ---- Simulationskern (Simulation/*.cs), läuft im Worker web/src/engine/sim-worker.ts ----
+        private static Simulator? session;
+        private static double[] simData = [];
+        private static Func<string, SimBlock?> Blocks => Library.Resolver(CustomBlock.Resolver(Compiler));
+
+        /// <summary>Rechnet ein Modell ganz. Antwort: Kopf als JSON, die Zahlen holt SimData().</summary>
+        [JSExport]
+        public static string Simulate(string model, int probe, string recording)
+        {
+            try
+            {
+                var sim = new Simulator(ParseModel(model), Blocks, probe >= 0 ? probe : null) { Hardware = SimPacking.Recording(recording) };
+                sim.Run();
+                return SimPacking.Pack(sim, 0, out simData);
+            }
+            catch (SimulationException e) { simData = []; return SimPacking.Error(e); }
+        }
+
+        /// <summary>Zahlen zum letzten Kopf (Simulate, SimAdvance)</summary>
+        [JSExport] public static double[] SimData() => simData;
+
+        /// <summary>Beginnt einen Lauf, der Schritt für Schritt weiterrechnet (Echtzeit).</summary>
+        [JSExport]
+        public static string SimStart(string model, string recording)
+        {
+            try { session = new Simulator(ParseModel(model), Blocks) { Hardware = SimPacking.Recording(recording) }; return "{}"; }
+            catch (SimulationException e) { session = null; return SimPacking.Error(e); }
+        }
+
+        /// <summary>Rechnet bis zu steps weitere Schritte. pins: Pin, Messwert, Pin, Messwert … vom Gerät</summary>
+        [JSExport]
+        public static string SimAdvance(int steps, double[] pins)
+        {
+            if (session == null) { simData = []; return "{\"error\":\"Kein Lauf gestartet\"}"; }
+            try
+            {
+                if (pins.Length > 0) session.Hardware = new PinSnapshot(pins);
+                var from = session.Count;
+                for (var i = 0; i < steps && session.Advance(); i++) { }
+                return SimPacking.Pack(session, from, out simData);
+            }
+            catch (SimulationException e) { session = null; simData = []; return SimPacking.Error(e); }
+        }
+
+        [JSExport] public static void SimTune(string model) => session?.Tune(ParseModel(model));
+        [JSExport] public static void SimStop() => session = null;
+
+        private static SimModel ParseModel(string json) =>
+            JsonSerializer.Deserialize(json, Json.Default.SimModel) ?? throw new SimulationException("Kein Modell");
     }
 
     [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals)]
@@ -87,5 +138,6 @@ namespace MatPerfekt.Wasm
     [JsonSerializable(typeof(AssistResult))]
     [JsonSerializable(typeof(string[]))]
     [JsonSerializable(typeof(ParameterValue[]))]
+    [JsonSerializable(typeof(SimModel))]
     internal partial class Json : JsonSerializerContext { }
 }

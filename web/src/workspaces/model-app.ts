@@ -15,6 +15,7 @@ import { keyName, knobOf, knobProblem, limit, stepped } from '../engine/knob';
 import { DeviceRun } from '../engine/device-run';
 import { Realtime, type LiveRun } from '../engine/realtime';
 import { Simulator, type SimResult } from '../engine/simulator';
+import { CsRealtime, csCore, simulateCs } from '../engine/sim-core';
 import { DiagramEditor } from '../ui/diagram';
 import { ScopeWindow, type ScopeData } from '../ui/scope-window';
 import { knobWidget } from '../ui/knob';
@@ -132,7 +133,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     onLibraryChange(() => { this.libVersion++; this.editor.render(); });
     project.subscribe(() => this.requestUpdate());
     // Im Hintergrund drosselt der Browser die Zeitgeber: dann darf kein Modell ein Gerät regeln
-    document.addEventListener('visibilitychange', () => { if (document.hidden && connectedDevice() && this.live instanceof Realtime) this.stopLive('Echtzeit beendet: MatPerfekt war nicht mehr sichtbar', 'error'); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden && connectedDevice() && this.realtime) this.stopLive('Echtzeit beendet: MatPerfekt war nicht mehr sichtbar', 'error'); });
     window.addEventListener('pagehide', () => this.stopLive());
   }
 
@@ -322,7 +323,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
         { label: 'Simulieren', commands: [
           { id: 'back', label: 'Schritt zurück', icon: 'left', disabled: noDoc || !this.at, title: 'Einen Zeitschritt zurück', run: () => this.step(-1) },
           { id: 'run', label: 'Simulieren', icon: 'run', disabled: noDoc, title: 'Ganzes Modell simulieren', run: () => this.simulate() },
-          { id: 'live', label: 'Echtzeit', icon: 'device', disabled: noDoc, active: this.live instanceof Realtime, title: 'Modell im Takt der Uhr rechnen. Hardware-Blöcke sprechen dabei mit dem verbundenen Gerät', run: () => (this.live ? this.stopLive() : void this.startLive()) },
+          { id: 'live', label: 'Echtzeit', icon: 'device', disabled: noDoc, active: this.realtime, title: 'Modell im Takt der Uhr rechnen. Hardware-Blöcke sprechen dabei mit dem verbundenen Gerät', run: () => (this.live ? this.stopLive() : void this.startLive()) },
           { id: 'device', label: 'Auf Gerät', icon: 'download-run', disabled: noDoc, active: this.live instanceof DeviceRun, title: 'Modell auf das verbundene Gerät laden und dort rechnen. Hier erscheinen live die Signale mit „To Workspace“', run: () => (this.live ? this.stopLive() : void this.startOnDevice()) },
           { id: 'capture', label: 'Aufzeichnen', icon: 'import', disabled: noDoc || !!this.live || this.capturing, title: 'Analoge Eingänge schnell in den Speicher des Geräts messen, danach das Modell damit rechnen. Die Schrittweite bestimmt die Abtastrate', run: () => void this.capture() },
           { id: 'forward', label: 'Schritt vor', icon: 'right', disabled: noDoc, title: 'Einen Zeitschritt weiter: zeigt die Werte aller Signale', run: () => this.step(1) },
@@ -373,7 +374,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     this.recording = undefined;
     const hasHw = this.flat().blocks.some(b => isIo(b.type)), hw = hasHw ? connectedDevice() : undefined;
     const where = !hasHw ? '' : hw ? `, verbunden mit ${hw.deviceName ?? 'Gerät'}` : ', ohne Gerät (Start ▸ Gerät verbinden)';
-    let live: Realtime;
+    let live: Realtime | CsRealtime;
     try {
       const m = structuredClone(this.runnable()), doc = this.doc, [problem] = this.ioProblems();
       if (hw) {
@@ -382,7 +383,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
         try { await hw.configure(ioPins(m.blocks)); } finally { this.starting = false; }
         if (doc !== this.doc || document.hidden) { hw.release(); return; }
       }
-      live = new Realtime(m, hw, () => performance.now(), where);
+      live = csCore() ? new CsRealtime(m, hw, () => performance.now(), where, this.blocksSource(m)) : new Realtime(m, hw, () => performance.now(), where);
     } catch (e) { hw?.release(); this.fail(e as Error); return; }
     log('Simulation', `Echtzeit gestartet${where}`);
     this.follow(live);
@@ -436,6 +437,12 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     if (this.sim) try { scripts.store(this.sim.t, workspaceSignals(this.flat(), this.sim)); } catch (e) { this.fail(e as Error); }
     this.draw();
   }
+
+  /** Lauf im Takt der Uhr (im Browser, nicht auf dem Gerät) */
+  private get realtime() { return this.live instanceof Realtime || this.live instanceof CsRealtime; }
+
+  /** Quelltext der C#-Blöcke für den C#-Kern, wenn das Modell welche benutzt */
+  private blocksSource(m: Model) { return usesCSharp(m) ? csharp.compiled()?.text : undefined; }
 
   private simulate() {
     this.stopLive();
@@ -510,25 +517,49 @@ export class ModelApp extends LitElement implements WorkspaceApp {
       try { if (this.live.tune(this.runnable())) { if (render) this.editor.render(); return; } } catch { /* Fehler meldet der Lauf unten */ }
       this.stopLive(this.live instanceof DeviceRun ? 'Modell auf dem Gerät beendet: Diese Änderung braucht einen neuen Start' : 'Echtzeit beendet: Modell geändert');
     }
+    const id = ++this.runs;
+    if (csCore()) { this.lastRun = this.runCore(id, render); return; }
+    this.lastRun = Promise.resolve();
     try {
       const t0 = performance.now();
       const sim = new Simulator(this.runnable());
       sim.hardware = this.recording;
       const res = sim.run(this.at);
-      const ms = (performance.now() - t0).toFixed(1);
-      const hardware = this.recording ? ', mit der Aufzeichnung vom Gerät' : this.flat().blocks.some(b => isIo(b.type)) ? ', Hardware-Blöcke ohne Gerät simuliert' : '';
-      const open = this.warnOpenInputs(), note = open ? `, ${open} ${open === 1 ? 'Eingang' : 'Eingänge'} offen` : '';
-      this.result = { text: this.at === undefined ? `Bereit: ${res.t.length} Schritte in ${ms} ms${hardware}${note}` : `Schritt ${this.at}: t = ${+res.t[this.at].toPrecision(6)} s`, kind: 'ok' };
-      this.sim = res;
-      scripts.store(res.t, workspaceSignals(this.flat(), res));
-      this.draw();
-      if (render) this.editor.render();
-    } catch (e) {
-      if (this.sim) this.sim.probe = undefined;
-      this.draw();
-      if (render) this.editor.render();
-      this.fail(e as Error);
-    }
+      this.finish(res, (performance.now() - t0).toFixed(1), render);
+    } catch (e) { this.failed(e as Error, render); }
+  }
+
+  /** Zähler der Läufe: Ergebnisse älterer Läufe aus dem Worker werden verworfen */
+  private runs = 0;
+  /** Fertig, wenn der letzte Lauf fertig ist (für die Browser-Tests) */
+  lastRun: Promise<void> = Promise.resolve();
+
+  /** Rechnet im C#-Kern (Web Worker, engine/sim-core.ts). */
+  private async runCore(id: number, render: boolean) {
+    try {
+      const m = this.runnable(), t0 = performance.now();
+      const res = await simulateCs(m, { probe: this.at, recording: this.recording, csharp: this.blocksSource(m) });
+      if (id !== this.runs) return;
+      this.finish(res, `${(performance.now() - t0).toFixed(1)} ms (C#-Kern ${res.ms.toFixed(1)}`, render);
+    } catch (e) { if (id === this.runs) this.failed(e as Error, render); }
+  }
+
+  private finish(res: SimResult, ms: string, render: boolean) {
+    const hardware = this.recording ? ', mit der Aufzeichnung vom Gerät' : this.flat().blocks.some(b => isIo(b.type)) ? ', Hardware-Blöcke ohne Gerät simuliert' : '';
+    const open = this.warnOpenInputs(), note = open ? `, ${open} ${open === 1 ? 'Eingang' : 'Eingänge'} offen` : '';
+    const time = ms.includes('(') ? `${ms})` : `${ms} ms`;
+    this.result = { text: this.at === undefined ? `Bereit: ${res.t.length} Schritte in ${time}${hardware}${note}` : `Schritt ${this.at}: t = ${+res.t[this.at].toPrecision(6)} s`, kind: 'ok' };
+    this.sim = res;
+    scripts.store(res.t, workspaceSignals(this.flat(), res));
+    this.draw();
+    if (render) this.editor.render();
+  }
+
+  private failed(e: Error, render: boolean) {
+    if (this.sim) this.sim.probe = undefined;
+    this.draw();
+    if (render) this.editor.render();
+    this.fail(e);
   }
 
   /** Signale eines Scopes mit den Namen der Leitungen; beim schrittweisen Simulieren bis zum aktuellen Schritt. */

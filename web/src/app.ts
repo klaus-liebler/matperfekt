@@ -9,6 +9,8 @@ import type { StudioApp } from './workspaces/studio-app';
 import './workspaces/studio-app';
 import { deviceConnection } from './workspaces/monitor-app';
 import { log, logEntries } from './log';
+import { csCore, setSimCore, simulateCs } from './engine/sim-core';
+import { Simulator } from './engine/simulator';
 import { deviceModel } from './engine/device-model';
 import { csharp, model } from './model-store';
 import { documents } from './project/documents';
@@ -22,7 +24,7 @@ import logoSvg from './assets/logo.svg?raw';
 import { learn } from './learn/learn';
 import { output } from './workspaces/output-panel';
 import { autoLayout } from './script/host';
-import { serialize } from './model-io';
+import { serialize, usesCSharp } from './model-io';
 import { openProjectFile } from './project/editors';
 
 const shell = document.querySelector('app-shell') as AppShell;
@@ -84,6 +86,7 @@ void shell.updateComplete.then(async () => {
       const copy = structuredClone(m);
       for (const b of copy.blocks) b.params ??= {};
       modelApp.replaceModel(autoLayout(copy), true);
+      return modelApp.lastRun; // mit dem C#-Kern rechnet der Worker noch
     },
     show: open => { panel.hidden = !open; },
   };
@@ -117,7 +120,15 @@ void shell.updateComplete.then(async () => {
   (window as any).mp = {
     model,
     get editor() { return modelApp.editor; },
-    run: () => modelApp.run(),
+    run: () => { modelApp.run(); return modelApp.lastRun; },
+    /** Simulationskern umschalten: 'cs' (C# im Worker) oder 'ts' */
+    /** Offenes Modell mit einem bestimmten Kern rechnen: Ergebnis und Rechenzeit (Paritäts- und Zeitvergleich in den Tests) */
+    simulateWith: async (core: 'cs' | 'ts', probe?: number) => {
+      const m = modelApp.runnable(), t0 = performance.now();
+      const r = core === 'cs' ? await simulateCs(m, { probe, csharp: usesCSharp(m) ? csharp.compiled()?.text : undefined }) : new Simulator(m).run(probe);
+      return { ms: performance.now() - t0, coreMs: 'ms' in r ? r.ms : undefined, t: r.t, scopes: Object.fromEntries(r.scopes), recorded: Object.fromEntries(r.recorded), probe: r.probe && Object.fromEntries(r.probe) };
+    },
+    simCore: (core?: 'cs' | 'ts') => { if (core) { setSimCore(core); modelApp.run(); } return csCore() ? 'cs' : 'ts'; },
     scope: () => modelApp.scope,
     /** Größe des Binärbilds für das Gerät oder die Fehlermeldung */
     device: () => { try { return deviceModel(model).image.length; } catch (e) { return (e as Error).message; } },

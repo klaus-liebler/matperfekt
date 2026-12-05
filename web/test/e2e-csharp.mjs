@@ -43,6 +43,8 @@ const create = async (command, name, file) => {
 };
 
 try {
+  // SIMCORE=cs: mit dem Simulationskern in C# (engine/sim-core.ts)
+  if (process.env.SIMCORE) await page.addInitScript(c => localStorage.setItem('matperfekt.simcore', c), process.env.SIMCORE);
   await page.goto(url);
   await page.waitForFunction(() => window.mp);
   await page.waitForSelector('start-page .sp-main');
@@ -76,7 +78,7 @@ try {
   await page.evaluate(() => window.mp.compile());
   console.log(`  Zweite Kompilierung: ${Date.now() - t0} ms`);
 
-  const res = await page.evaluate(() => {
+  const res = await page.evaluate(async () => {
     const { model, editor, run, scope } = window.mp;
     model.blocks = [
       { id: 'Sine1', type: 'Sine', x: 20, y: 40, params: { Amplitude: 1, Frequenz_Hz: 1 } },
@@ -93,7 +95,7 @@ try {
     ];
     editor.render();
     const t0 = performance.now();
-    run();
+    await run(); // mit dem C#-Kern (SIMCORE=cs) kommt das Ergebnis aus dem Worker
     const ms = performance.now() - t0;
     const s = scope();
     return { ms, status: window.mp.status(), n: s.t.length,

@@ -11,6 +11,8 @@ const check = (ok, msg) => { console.log(`${ok ? '✓' : '✗'} ${msg}`); if (!o
 page.on('pageerror', e => check(false, `Fehler auf der Seite: ${e.message}`));
 const cmd = name => page.locator('.rb-cmd', { has: page.locator(`.rb-label:text-is("${name}")`) });
 const until = (f, arg) => page.waitForFunction(f, arg, { timeout: 20000 });
+/** Bedingung wird bald wahr (mit dem C#-Kern kommen Ergebnisse aus dem Worker) */
+const soon = (f, arg) => page.waitForFunction(f, arg, { timeout: 10000 }).then(() => true, () => false);
 const status = () => page.textContent('.shell-status');
 
 /** Pin 1 misst ein PT1-Glied, das an der PWM von Pin 2 hängt. */
@@ -85,6 +87,8 @@ function fakeUsb() {
 try {
   await page.addInitScript(fakeUsb);
   await page.addInitScript(() => { window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('Hardware', { create: true }); });
+  // SIMCORE=cs: mit dem Simulationskern in C# (engine/sim-core.ts)
+  if (process.env.SIMCORE) await page.addInitScript(c => localStorage.setItem('matperfekt.simcore', c), process.env.SIMCORE);
   await page.goto('http://localhost:4177/');
   await page.click('start-page .sp-main');
   await page.waitForSelector('.pe-root');
@@ -172,7 +176,7 @@ try {
 
   // Dieses Gerät kann nur eine PWM-Frequenz
   await page.evaluate(() => { window.mp.editor.addBlock('PwmOut', 440, 260); const m = window.mp.model; Object.assign(m.blocks.at(-1).params, { Pin: 3, Frequenz: 800 }); window.mp.run(); });
-  check((await page.$$('.blk.bad')).length === 2 && (await page.textContent('.blk.bad title')).includes('nur 1 verschiedene PWM-Frequenzen'), 'Zwei Frequenzen an einem Timer: beide Blöcke rot, mit Erklärung');
+  check(await soon(() => document.querySelectorAll('.blk.bad').length === 2 && document.querySelector('.blk.bad title').textContent.includes('nur 1 verschiedene PWM-Frequenzen')), 'Zwei Frequenzen an einem Timer: beide Blöcke rot, mit Erklärung');
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/pwm.png` });
   await cmd('Echtzeit').click();
   await until(() => document.querySelector('.shell-status').textContent.includes('PWM-Frequenzen'));
@@ -186,7 +190,7 @@ try {
   await until(() => document.querySelector('.shell-status').textContent.includes('mit der Aufzeichnung vom Gerät'));
   check(await page.evaluate(() => { const s = window.mp.scope(); return window.fake.rate === 10000 && s.t.length === 5001 && s.s[0].every((y, k) => Math.abs(y - k % 100) < 1e-9); }), 'Aufzeichnen: 5001 Werte mit 10 kHz, alle am richtigen Platz');
   await cmd('Simulieren').click();
-  check(await page.evaluate(() => window.mp.scope().s[0].every(y => y === 0)), 'Simulieren rechnet wieder ohne Aufzeichnung');
+  check(await soon(() => window.mp.scope().s[0].every(y => y === 0)), 'Simulieren rechnet wieder ohne Aufzeichnung');
   await page.evaluate(() => { const m = window.mp.model; m.step = 0.01; m.stopTime = 60; window.mp.run(); });
 
   // Modell rechnet auf dem Gerät, der Browser bekommt nur "To Workspace"

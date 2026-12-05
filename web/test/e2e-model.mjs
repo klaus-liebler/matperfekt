@@ -12,12 +12,16 @@ page.on('pageerror', e => check(false, `Fehler auf der Seite: ${e.message}`));
 const cmd = name => page.locator('.rb-cmd', { has: page.locator(`.rb-label:text-is("${name}")`) });
 const lines = () => page.evaluate(() => structuredClone(window.mp.model.lines));
 const until = (f, arg) => page.waitForFunction(f, arg, { timeout: 60000 });
+/** Bedingung wird bald wahr (mit dem C#-Kern kommen Ergebnisse aus dem Worker) */
+const soon = (f, arg) => page.waitForFunction(f, arg, { timeout: 10000 }).then(() => true, () => false);
 /** Mitte eines Elements */
 const center = async sel => { const r = await page.locator(sel).first().evaluate(e => { const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }); return r; };
 const drag = async ([x, y], [x2, y2]) => { await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move((x + x2) / 2, (y + y2) / 2); await page.mouse.move(x2, y2); await page.mouse.up(); };
 
 try {
   await page.addInitScript(() => { window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('Modelle', { create: true }); });
+  // SIMCORE=cs: mit dem Simulationskern in C# (engine/sim-core.ts)
+  if (process.env.SIMCORE) await page.addInitScript(c => localStorage.setItem('matperfekt.simcore', c), process.env.SIMCORE);
   await page.goto('http://localhost:4177/');
   await page.click('start-page .sp-main');
   await page.waitForSelector('.pe-root');
@@ -97,9 +101,10 @@ try {
   await field(0).fill('5'); await field(0).press('Tab');
   await field(1).fill('0,05'); await field(1).press('Tab');
   await page.selectOption('.ma-settings select', 'euler');
-  check(await page.evaluate(() => { const m = window.mp.model; return m.stopTime === 5 && m.step === 0.05 && m.solver === 'euler' && window.mp.scope().t.length === 101; }), 'Stoppzeit, Schrittweite und Solver im Menü Simulation');
+  check(await soon(() => { const m = window.mp.model; return m.stopTime === 5 && m.step === 0.05 && m.solver === 'euler' && window.mp.scope().t.length === 101; }), 'Stoppzeit, Schrittweite und Solver im Menü Simulation');
   await cmd('Schritt vor').click(); await cmd('Schritt vor').click();
-  check((await page.textContent('.shell-status')).includes('Schritt 1: t = 0.05 s') && (await page.$$('.val')).length > 0, 'Schrittweise simulieren zeigt Signalwerte');
+  // Mit dem C#-Kern kommt das Ergebnis aus dem Worker: kurz warten
+  check(await soon(() => document.querySelector('.shell-status')?.textContent.includes('Schritt 1: t = 0.05 s') && document.querySelectorAll('.val').length > 0), 'Schrittweise simulieren zeigt Signalwerte');
   await cmd('Stopp').click();
 
   // Scope-Fenster: mehrere, verschiebbar, Lage im Modell
@@ -136,7 +141,7 @@ try {
   check((await page.textContent('.blk.bad title')) === 'Variable c1 ist nicht definiert' && (await page.textContent('.shell-status')).includes('c1 ist nicht definiert'), 'Undefinierte Variable: roter Rahmen und Meldung');
   await page.evaluate(() => window.mp.command('c1 = 1.5;'));
   await until(() => !document.querySelector('.blk.bad'));
-  check(await page.evaluate(() => Math.abs(window.mp.scope().s[0].at(-1) - 3) < 1e-9), 'Variable definiert: Modell rechnet damit');
+  check(await soon(() => Math.abs(window.mp.scope().s[0].at(-1) - 3) < 1e-9), 'Variable definiert: Modell rechnet damit');
   await page.evaluate(() => window.mp.command('var r = Simulate(CurrentModel());\nPrint($"{r.Out["simout"].Y.Last()} {simout.Y.Last()}");\nc1 = 2.0;\nPrint(Simulate(CurrentModel()).Out["simout"].Y.Last());'));
   const printed = await page.$$eval('.sa-out > div', e => e.slice(-2).map(x => x.textContent).join('|'));
   check(printed === '3 3|4', `Simulate() im Skript kennt die Variablen und liefert To Workspace (${printed})`);

@@ -61,6 +61,8 @@ export class Recording {
     const k = this.pins.indexOf(pin), n = this.data.length / this.pins.length;
     return k < 0 ? undefined : this.data[Math.min(n - 1, Math.floor(t * this.rate + 1e-6)) * this.pins.length + k];
   }
+  /** Für den C#-Kern (RecordingHw in dotnet/MatPerfekt.Compiler/Simulation/SimPacking.cs) */
+  toJSON() { return { pins: this.pins, rate: this.rate, data: Array.from(this.data) }; }
 }
 
 /** Wert für den Ausgang: digital 0/1, PWM 0…4095 */

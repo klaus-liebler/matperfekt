@@ -1,0 +1,716 @@
+// Eingebaute Blöcke beim Rechnen. Parameternamen, Vorgabewerte, Hilfetexte und Symbole stehen in
+// web/src/engine/library.ts (der Editor braucht sie); hier steht nur, wie die Blöcke rechnen.
+// Der Browser schickt jeden Parameter mit, auch die Vorgabewerte (resolve() in web/src/engine/block.ts).
+namespace MatPerfekt.Simulation;
+
+public static class Library
+{
+    private static readonly Dictionary<string, Func<SimBlock>> Types = new()
+    {
+        ["Sine"] = () => new Sine(), ["Step"] = () => new StepBlock(), ["Ramp"] = () => new Ramp(), ["Pulse"] = () => new Pulse(),
+        ["Constant"] = () => new Constant(), ["Clock"] = () => new Clock(), ["Noise"] = () => new Noise(),
+        ["Gain"] = () => new Gain(), ["Sum"] = () => new Sum(), ["Product"] = () => new Product(), ["Abs"] = () => new AbsBlock(),
+        ["Sqrt"] = () => new SqrtBlock(), ["Switch"] = () => new Switch(), ["Comparator"] = () => new Comparator(),
+        ["Saturation"] = () => new Saturation(), ["DeadZone"] = () => new DeadZone(), ["Relay"] = () => new Relay(),
+        ["ThreePoint"] = () => new ThreePoint(), ["Preload"] = () => new Preload(), ["RateLimiter"] = () => new RateLimiter(),
+        ["ActuatorRate"] = () => new ActuatorRate(), ["ActuatorMotor"] = () => new ActuatorMotor(),
+        ["Integrator"] = () => new Integrator(), ["IntegratorLimited"] = () => new IntegratorLimited(), ["PT1"] = () => new Pt1(),
+        ["PT1T2"] = () => new Pt1T2(), ["PT2"] = () => new Pt2(), ["DT1"] = () => new Dt1(), ["TransferFcn"] = () => new TransferFcn(),
+        ["PID"] = () => new Pid(false), ["PIDT1"] = () => new Pid(true), ["TransportDelay"] = () => new TransportDelay(), ["PTn"] = () => new Ptn(),
+        ["UnitDelay"] = () => new UnitDelay(), ["ZOH"] = () => new Zoh(), ["DiscreteIntegrator"] = () => new DiscreteIntegrator(),
+        ["Lookup"] = () => new LookupBlock(), ["AdcSampling"] = () => new AdcSampling(),
+        ["Scope"] = () => new Scope(), ["Display"] = () => new Recorder(), ["Bargraph"] = () => new Recorder(), ["Lamp"] = () => new Recorder(),
+        ["Spectrum"] = () => new Recorder(), ["ToWorkspace"] = () => new Recorder(), ["FromWorkspace"] = () => new FromWorkspace(),
+        ["VariableValue"] = () => new VariableValue(),
+        ["Submodel"] = () => new Submodel(), ["SubIn"] = () => new PassThrough(), ["SubOut"] = () => new PassThrough(),
+        ["DigitalIn"] = () => new DigitalIn(), ["DigitalOut"] = () => new Recorder(), ["AnalogIn"] = () => new AnalogIn(), ["PwmOut"] = () => new Recorder(),
+    };
+
+    public static IEnumerable<string> Names => Types.Keys;
+
+    /// <summary>Eingebauter Block; sonst fragt custom (eigene C#-Blöcke, "cs:…").</summary>
+    public static Func<string, SimBlock?> Resolver(Func<string, SimBlock?>? custom = null) =>
+        type => Types.TryGetValue(type, out var f) ? f() : custom?.Invoke(type);
+}
+
+/// <summary>Hilfen mit der Semantik von JavaScript, damit die Ergebnisse zu den Tests und zur Firmware passen.</summary>
+internal static class Js
+{
+    public static double Clamp(double v, double lo, double hi) => Math.Min(hi, Math.Max(lo, v));
+    public static double Sign(double v) => double.IsNaN(v) ? double.NaN : v > 0 ? 1 : v < 0 ? -1 : v;
+    public static bool IsInteger(double v) => double.IsFinite(v) && Math.Floor(v) == v;
+    /// <summary>x | 0</summary>
+    public static int ToInt32(double v)
+    {
+        if (!double.IsFinite(v)) return 0;
+        var t = Math.Truncate(v) % 4294967296.0;
+        if (t < 0) t += 4294967296.0;
+        return unchecked((int)(uint)t);
+    }
+
+    /// <summary>true, wenn t ein Abtastzeitpunkt k·Ts ist (mit Toleranz für Gleitkomma).</summary>
+    public static bool Hit(double t, double ts)
+    {
+        if (!(ts > 0)) return true;
+        var k = Simulator.JsRound(t / ts);
+        return Math.Abs(t - k * ts) <= 1e-9 * Math.Max(1, Math.Abs(t));
+    }
+}
+
+// ---- Quellen ----------------------------------------------------------------------------------------
+internal abstract class Source : SimBlock
+{
+    public override int Inputs(Resolved r) => 0;
+    public override bool Feedthrough(Resolved r) => false;
+}
+internal sealed class Sine : Source
+{
+    private double a, f, ph, off;
+    public override void Bind(Resolved r) { a = r["Amplitude"]; f = r["Frequenz_Hz"]; ph = r["Phase_rad"]; off = r["Offset"]; }
+    public override void Output(Ctx c) => c.Y[0] = off + a * Math.Sin(2 * Math.PI * f * c.T + ph);
+}
+internal sealed class StepBlock : Source
+{
+    private double zeit, end, start;
+    public override void Bind(Resolved r) { zeit = r["Zeit"]; end = r["Endwert"]; start = r["Anfangswert"]; }
+    public override void Output(Ctx c) => c.Y[0] = c.T >= zeit - 1e-12 ? end : start;
+}
+internal sealed class Ramp : Source
+{
+    public override void Output(Ctx c) => c.Y[0] = c.P("Anfangswert") + (c.T > c.P("Startzeit") ? c.P("Steigung") * (c.T - c.P("Startzeit")) : 0);
+}
+internal sealed class Pulse : Source
+{
+    public override void Output(Ctx c)
+    {
+        double t = c.T - c.P("Verzoegerung"), p = c.P("Periode");
+        var ph = t - p * Math.Floor(t / p + 1e-12);
+        c.Y[0] = t >= -1e-12 && ph < p * c.P("Breite_Prozent") / 100 - 1e-12 ? c.P("Amplitude") : 0;
+    }
+}
+internal sealed class Constant : Source
+{
+    private double w;
+    public override void Bind(Resolved r) => w = r["Wert"];
+    public override void Output(Ctx c) => c.Y[0] = w;
+}
+internal sealed class Clock : Source { public override void Output(Ctx c) => c.Y[0] = c.T; }
+internal sealed class Noise : Source
+{
+    private int seed;
+    private double val;
+    /// <summary>Box-Muller mit eigenem, reproduzierbarem Zufallsgenerator (mulberry32)</summary>
+    private double Gaussian()
+    {
+        double Rnd()
+        {
+            var t = seed = unchecked(seed + 0x6d2b79f5);
+            t = unchecked((t ^ (t >>> 15)) * (t | 1));
+            t ^= unchecked(t + (t ^ (t >>> 7)) * (t | 61));
+            return (uint)(t ^ (t >>> 14)) / 4294967296.0;
+        }
+        double u1 = Math.Max(Rnd(), 1e-12), u2 = Rnd();
+        return Math.Sqrt(-2 * Math.Log(u1)) * Math.Cos(2 * Math.PI * u2);
+    }
+    public override void Init(Ctx c) { seed = Js.ToInt32(c.P("Startwert_Zufall")); val = Gaussian(); }
+    public override void Output(Ctx c) => c.Y[0] = c.P("Mittelwert") + c.P("Standardabweichung") * val;
+    public override void Update(Ctx c) { if (Js.Hit(c.T + c.H, c.P("Abtastzeit"))) val = Gaussian(); }
+}
+internal sealed class VariableValue : Source
+{
+    public override void Output(Ctx c) => c.Y[0] = Js.Clamp(c.P("Startwert"), c.P("Min"), c.P("Max"));
+}
+internal sealed class FromWorkspace : Source
+{
+    private double[] daten = [];
+    public override void Init(Ctx c)
+    {
+        var d = daten = c.V("Daten");
+        if (d.Length % 2 != 0) throw new Exception("Daten: Zeitreihe oder Matrix mit zwei Spalten [t y] erwartet");
+        for (var i = 2; i < d.Length; i += 2) if (!(d[i] > d[i - 2])) throw new Exception("Daten: die Zeiten müssen aufsteigen");
+    }
+    public override void Output(Ctx c)
+    {
+        // linear interpoliert, außerhalb bleibt der erste oder letzte Wert stehen
+        var d = daten;
+        int n = d.Length / 2, lo = 0, hi = n - 1;
+        if (n == 0) { c.Y[0] = double.NaN; return; }
+        if (c.T <= d[0]) { c.Y[0] = d[1]; return; }
+        if (c.T >= d[2 * hi]) { c.Y[0] = d[2 * hi + 1]; return; }
+        while (hi - lo > 1) { var m = (lo + hi) >> 1; if (d[2 * m] <= c.T) lo = m; else hi = m; }
+        c.Y[0] = d[2 * lo + 1] + (d[2 * hi + 1] - d[2 * lo + 1]) * (c.T - d[2 * lo]) / (d[2 * hi] - d[2 * lo]);
+    }
+}
+
+// ---- Mathematik ---------------------------------------------------------------------------------------
+internal sealed class Gain : SimBlock
+{
+    private double k;
+    public override void Bind(Resolved r) => k = r["K"];
+    public override void Output(Ctx c) => c.Y[0] = k * c.U[0];
+}
+internal sealed class Sum : SimBlock
+{
+    private double sign;
+    public override int Inputs(Resolved r) => 2;
+    public override void Bind(Resolved r) => sign = r["Vorzeichen2"];
+    public override void Output(Ctx c) => c.Y[0] = c.U[0] + sign * c.U[1];
+}
+internal sealed class Product : SimBlock
+{
+    public override int Inputs(Resolved r) => 2;
+    public override void Output(Ctx c) => c.Y[0] = c.U[0] * c.U[1];
+}
+internal sealed class Comparator : SimBlock
+{
+    public override int Inputs(Resolved r) => 2;
+    public override void Output(Ctx c) => c.Y[0] = c.U[0] - c.U[1];
+}
+internal sealed class AbsBlock : SimBlock { public override void Output(Ctx c) => c.Y[0] = Math.Abs(c.U[0]); }
+internal sealed class SqrtBlock : SimBlock { public override void Output(Ctx c) => c.Y[0] = Js.Sign(c.U[0]) * Math.Sqrt(Math.Abs(c.U[0])); }
+internal sealed class Switch : SimBlock
+{
+    public override int Inputs(Resolved r) => 3;
+    public override void Output(Ctx c) => c.Y[0] = c.U[1] >= c.P("Schwelle") ? c.U[0] : c.U[2];
+}
+
+// ---- Unstetigkeiten ---------------------------------------------------------------------------------------
+internal sealed class Saturation : SimBlock
+{
+    private double min, max;
+    public override void Bind(Resolved r) { min = r["Min"]; max = r["Max"]; }
+    public override void Output(Ctx c) => c.Y[0] = Js.Clamp(c.U[0], min, max);
+}
+internal sealed class DeadZone : SimBlock
+{
+    public override void Output(Ctx c)
+    {
+        var u = c.U[0];
+        c.Y[0] = u > c.P("Ende") ? u - c.P("Ende") : u < c.P("Start") ? u - c.P("Start") : 0;
+    }
+}
+internal sealed class Relay : SimBlock
+{
+    private bool on;
+    public override void Init(Ctx c) => on = false;
+    public override void Output(Ctx c)
+    {
+        // Nur in Hauptschritten schalten: sonst bleibt der Solver an der Schwelle hängen
+        if (c.Major) { if (c.U[0] >= c.P("Ein_ab")) on = true; else if (c.U[0] <= c.P("Aus_ab")) on = false; }
+        c.Y[0] = on ? c.P("Wert_Ein") : c.P("Wert_Aus");
+    }
+}
+internal sealed class ThreePoint : SimBlock
+{
+    private double z;
+    public override void Init(Ctx c) => z = 0;
+    public override void Output(Ctx c)
+    {
+        if (c.Major)
+        {
+            double u = c.U[0], a = c.P("Ansprechwert"), off = a - c.P("Hysterese");
+            z = u >= a ? 1 : u <= -a ? -1 : z == 1 && u < off ? 0 : z == -1 && u > -off ? 0 : z;
+        }
+        c.Y[0] = z * c.P("Wert");
+    }
+}
+internal sealed class Preload : SimBlock
+{
+    public override void Output(Ctx c) { var u = c.U[0]; c.Y[0] = u + c.P("Vorlast") * Js.Sign(u); }
+}
+internal sealed class RateLimiter : SimBlock
+{
+    private double? prev;
+    private double tPrev;
+    public override void Init(Ctx c) { prev = null; tPrev = 0; }
+    public override void Output(Ctx c)
+    {
+        var u = c.U[0];
+        if (prev is not double p) { c.Y[0] = u; return; }
+        var dt = c.T - tPrev;
+        c.Y[0] = Math.Min(p + c.P("Steigend") * dt, Math.Max(p + c.P("Fallend") * dt, u));
+    }
+    public override void Update(Ctx c) { prev = c.Y[0]; tPrev = c.T; }
+}
+internal static class Stellbereich
+{
+    public static void Check(Ctx c)
+    {
+        if (!(c.P("Max") > c.P("Min"))) throw new Exception("Min muss kleiner als Max sein");
+        if (!(c.P("Stellzeit") > 0)) throw new Exception("Stellzeit muss größer als 0 sein");
+        if (!(c.P("Startwert") >= c.P("Min") && c.P("Startwert") <= c.P("Max"))) throw new Exception("Startwert muss zwischen Min und Max liegen");
+    }
+}
+internal sealed class ActuatorRate : SimBlock
+{
+    private double prev, tPrev;
+    public override void Init(Ctx c) { Stellbereich.Check(c); prev = c.P("Startwert"); tPrev = 0; }
+    public override void Output(Ctx c)
+    {
+        // Folgt dem (begrenzten) Eingang höchstens mit (Max − Min)/Stellzeit, wie der Steigungsbegrenzer
+        double v = (c.P("Max") - c.P("Min")) / c.P("Stellzeit"), dt = c.T - tPrev, u = Js.Clamp(c.U[0], c.P("Min"), c.P("Max"));
+        c.Y[0] = Math.Min(prev + v * dt, Math.Max(prev - v * dt, u));
+    }
+    public override void Update(Ctx c) { prev = c.Y[0]; tPrev = c.T; }
+}
+internal sealed class ActuatorMotor : SimBlock
+{
+    public override int States(Resolved r) => 1;
+    public override bool Feedthrough(Resolved r) => false;
+    public override void Init(Ctx c) { Stellbereich.Check(c); c.X[0] = c.P("Startwert"); }
+    public override void Output(Ctx c)
+    {
+        if (c.Major) c.X[0] = Js.Clamp(c.X[0], c.P("Min"), c.P("Max"));
+        c.Y[0] = Js.Clamp(c.X[0], c.P("Min"), c.P("Max"));
+    }
+    // Eingang −1 … +1 (z. B. vom Dreipunktglied): fährt mit konstanter Geschwindigkeit, hält an den Anschlägen
+    public override void Derivative(Ctx c)
+    {
+        double x = c.X[0], r = (c.P("Max") - c.P("Min")) / c.P("Stellzeit") * Js.Clamp(c.U[0], -1, 1);
+        c.Dx[0] = (x >= c.P("Max") && r > 0) || (x <= c.P("Min") && r < 0) ? 0 : r;
+    }
+}
+
+// ---- Kontinuierlich -------------------------------------------------------------------------------------
+internal abstract class Continuous : SimBlock
+{
+    public override int States(Resolved r) => 1;
+    public override bool Feedthrough(Resolved r) => false;
+}
+internal sealed class Integrator : Continuous
+{
+    public override void Init(Ctx c) => c.X[0] = c.P("Startwert");
+    public override void Output(Ctx c) => c.Y[0] = c.xs[c.xOff];
+    public override void Derivative(Ctx c) => c.dxs[c.xOff] = c.U[0];
+}
+internal sealed class IntegratorLimited : Continuous
+{
+    public override void Init(Ctx c)
+    {
+        if (!(c.P("Max") > c.P("Min"))) throw new Exception("Min muss kleiner als Max sein");
+        c.X[0] = Js.Clamp(c.P("Startwert"), c.P("Min"), c.P("Max"));
+    }
+    public override void Output(Ctx c)
+    {
+        if (c.Major) c.X[0] = Js.Clamp(c.X[0], c.P("Min"), c.P("Max"));
+        c.Y[0] = Js.Clamp(c.X[0], c.P("Min"), c.P("Max"));
+    }
+    // An der Grenze hält der Integrator an, solange der Eingang weiter hinaus will
+    public override void Derivative(Ctx c)
+    {
+        double x = c.X[0], u = c.U[0];
+        c.Dx[0] = (x >= c.P("Max") && u > 0) || (x <= c.P("Min") && u < 0) ? 0 : u;
+    }
+}
+internal sealed class Pt1 : Continuous
+{
+    private double k, t;
+    public override void Bind(Resolved r) { k = r["K"]; t = r["T"]; }
+    public override void Output(Ctx c) => c.Y[0] = c.xs[c.xOff];
+    public override void Derivative(Ctx c) => c.dxs[c.xOff] = (k * c.U[0] - c.xs[c.xOff]) / t;
+}
+internal sealed class Pt1T2 : Continuous
+{
+    public override int States(Resolved r) => 2;
+    public override void Init(Ctx c) { if (!(c.P("T1") > 0 && c.P("T2") > 0)) throw new Exception("T1 und T2 müssen größer als 0 sein"); }
+    public override void Output(Ctx c) => c.Y[0] = c.X[1];
+    public override void Derivative(Ctx c)
+    {
+        c.Dx[0] = (c.P("K") * c.U[0] - c.X[0]) / c.P("T1");
+        c.Dx[1] = (c.X[0] - c.X[1]) / c.P("T2");
+    }
+}
+internal sealed class Pt2 : Continuous
+{
+    public override int States(Resolved r) => 2;
+    public override void Init(Ctx c)
+    {
+        if (!(c.P("w0") > 0)) throw new Exception("w0 muss größer als 0 sein");
+        if (!(c.P("D") >= 0)) throw new Exception("D darf nicht negativ sein");
+    }
+    private double k, d, w;
+    public override void Bind(Resolved r) { k = r["K"]; d = r["D"]; w = r["w0"]; }
+    public override void Output(Ctx c) => c.Y[0] = c.xs[c.xOff];
+    public override void Derivative(Ctx c)
+    {
+        int o = c.xOff;
+        double x0 = c.xs[o], x1 = c.xs[o + 1];
+        c.dxs[o] = x1;
+        c.dxs[o + 1] = w * w * (k * c.U[0] - x0) - 2 * d * w * x1;
+    }
+}
+internal sealed class Dt1 : SimBlock
+{
+    public override int States(Resolved r) => 1;
+    public override void Output(Ctx c) => c.Y[0] = c.P("K") / c.P("T") * (c.U[0] - c.X[0]);
+    public override void Derivative(Ctx c) => c.Dx[0] = (c.U[0] - c.X[0]) / c.P("T");
+}
+
+/// <summary>Normierte Koeffizienten einer Übertragungsfunktion Zähler/Nenner (absteigende Potenzen)</summary>
+public sealed record Tf(int N, double[] A, double[] B)
+{
+    public static Tf Of(double[] num, double[] den)
+    {
+        // führende Nullen weg, die letzte Stelle bleibt
+        double[] d = TrimLeading(den), nn = TrimLeading(num);
+        if (d.Length == 0 || d[0] == 0) throw new Exception("Übertragungsfunktion: Nenner ist null");
+        if (nn.Length > d.Length) throw new Exception("Übertragungsfunktion: Zählergrad größer als Nennergrad (nicht kausal)");
+        var n = d.Length - 1;
+        var a = d.Select(x => x / d[0]).ToArray();
+        var b = new double[n + 1 - nn.Length].Concat(nn.Select(x => x / d[0])).ToArray();
+        return new Tf(n, a, b);
+    }
+    private static double[] TrimLeading(double[] v)
+    {
+        var i = 0;
+        while (v.Length - i > 1 && v[i] == 0) i++;
+        return v[i..];
+    }
+}
+internal sealed class TransferFcn : SimBlock
+{
+    private Tf tf = new(0, [1], [0]);
+    public override int States(Resolved r) { try { return Tf.Of(V(r, "Zaehler"), V(r, "Nenner")).N; } catch { return 0; } }
+    public override bool Feedthrough(Resolved r) { try { return Tf.Of(V(r, "Zaehler"), V(r, "Nenner")).B[0] != 0; } catch { return true; } }
+    private static double[] V(Resolved r, string n) => r.V.TryGetValue(n, out var v) ? v : [];
+    public override void Init(Ctx c) => tf = Tf.Of(c.V("Zaehler"), c.V("Nenner"));
+    public override void Output(Ctx c)
+    {
+        var (n, a, b) = tf;
+        var x = c.X;
+        var y = b[0] * c.U[0];
+        for (var j = 1; j <= n; j++) y += (b[j] - a[j] * b[0]) * x[n - j];
+        c.Y[0] = y;
+    }
+    public override void Derivative(Ctx c)
+    {
+        var (n, a, _) = tf;
+        if (n == 0) return;
+        var x = c.X;
+        var dx = c.Dx;
+        for (var i = 0; i < n - 1; i++) dx[i] = x[i + 1];
+        var d = c.U[0];
+        for (var j = 1; j <= n; j++) d -= a[j] * x[n - j];
+        dx[n - 1] = d;
+    }
+}
+
+/// <summary>PID in Parallel- und Idealform. X[0] ist der I-Anteil am Ausgang, X[1] der Filter des D-Anteils.</summary>
+internal sealed class Pid(bool t1) : SimBlock
+{
+    private double e0;
+    private bool ideal, iAktiv, dAktiv;
+    private double kp, ki, tn, kd, tv, filter, aw, iMin, iMax, uMin, uMax;
+    public override int States(Resolved r) => 2;
+    public override void Bind(Resolved r)
+    {
+        ideal = r["Struktur"] == 1; iAktiv = r["I_aktiv"] > 0; dAktiv = r["D_aktiv"] > 0;
+        kp = r["Kp"]; ki = r["Ki"]; tn = r["Tn"]; kd = r["Kd"]; tv = r["Tv"]; filter = t1 ? r["T1"] : r["N"];
+        aw = r["AntiWindup"]; iMin = r["I_min"]; iMax = r["I_max"]; uMin = r["u_min"]; uMax = r["u_max"];
+    }
+    private (double di, double n, double y) Calc(Ctx c)
+    {
+        double e = c.U[0];
+        double ki = !iAktiv ? 0 : !ideal ? this.ki : tn > 0 ? kp / tn : 0;
+        double kd = !dAktiv ? 0 : ideal ? kp * tv : this.kd;
+        double x0 = c.xs[c.xOff], x1 = c.xs[c.xOff + 1];
+        double i = aw == 1 ? Js.Clamp(x0, iMin, iMax) : x0;
+        // Filterzeitkonstante mindestens eine Schrittweite: Der Filterzustand läuft immer mit (auch ohne D-Anteil),
+        // mit Eigenwert −n. Bei h·n > 2,8 würde RK4 instabil (Euler schon ab 2).
+        double n = t1 ? 1 / Math.Max(filter, c.H) : Math.Min(filter, 1 / c.H);
+        return (ki * e, n, kp * e + i + kd * n * (e - x1));
+    }
+    public override void Init(Ctx c)
+    {
+        e0 = 0;
+        if (ideal && iAktiv && !(tn > 0)) throw new Exception("Tn muss größer als 0 sein. Den I-Anteil schaltet I_aktiv ab");
+    }
+    public override void Output(Ctx c)
+    {
+        var e = c.U[0];
+        if (c.Major)
+        {
+            // Hier und nicht in Update(): So gilt der neue I-Anteil schon in diesem Schritt
+            if (!iAktiv || (aw == 3 && e * e0 < 0)) c.X[0] = 0;
+            if (aw == 1) c.X[0] = Js.Clamp(c.X[0], iMin, iMax);
+            if (e != 0) e0 = Js.Sign(e);
+        }
+        var y = Calc(c).y;
+        c.Y[0] = aw == 2 ? Js.Clamp(y, uMin, uMax) : y;
+    }
+    public override void Derivative(Ctx c)
+    {
+        var (di, n, y) = Calc(c);
+        var stop = aw == 2 && ((y >= uMax && di > 0) || (y <= uMin && di < 0));
+        c.dxs[c.xOff] = stop ? 0 : di;
+        c.dxs[c.xOff + 1] = n * (c.U[0] - c.xs[c.xOff + 1]);
+    }
+}
+
+/// <summary>Verlauf eines Signals für eine Totzeit: Werte der Hauptschritte, linear interpoliert (wie mp_model.c)</summary>
+internal sealed class DelayLine
+{
+    // Felder statt List<double> und ein Merker für die letzte Fundstelle: Die gefragte Zeit läuft meist nur vorwärts.
+    // Die Zeiten steigen streng, also liefert die Suche ab dem Merker dasselbe Intervall wie die Binärsuche.
+    private double[] ts = new double[64], us = new double[64];
+    private int count, hint, dropped;
+    public void Clear() { count = 0; hint = 0; dropped = 0; }
+    public double At(double t, double T, double initial)
+    {
+        var tq = t - T;
+        if (count == 0 || tq < ts[0] - 1e-12) return initial;
+        int hi = count - 1;
+        if (tq >= ts[hi]) return us[hi];
+        int lo;
+        if (hint < hi && ts[hint] <= tq)
+        {
+            lo = hint;
+            while (lo + 1 < hi && ts[lo + 1] <= tq) lo++;
+        }
+        else
+        {
+            lo = 0;
+            while (hi - lo > 1) { var m = (lo + hi) >> 1; if (ts[m] <= tq) lo = m; else hi = m; }
+        }
+        hint = lo;
+        return us[lo] + (tq - ts[lo]) / (ts[lo + 1] - ts[lo]) * (us[lo + 1] - us[lo]);
+    }
+    public void Push(double t, double u, double T, double h)
+    {
+        if (count == ts.Length) { Array.Resize(ref ts, count * 2); Array.Resize(ref us, count * 2); }
+        ts[count] = t; us[count] = u; count++;
+        // nicht mehr benötigte Werte verwerfen
+        // Die Grenze wandert nur vorwärts (t steigt): ab der letzten Stelle weiterzählen statt jedes Mal von vorn
+        var drop = dropped;
+        while (drop < count - 2 && ts[drop + 1] < t - T - h) drop++;
+        dropped = drop;
+        if (drop > 1000)
+        {
+            Array.Copy(ts, drop, ts, 0, count - drop); Array.Copy(us, drop, us, 0, count - drop);
+            count -= drop; hint = Math.Max(0, hint - drop); dropped = 0;
+        }
+    }
+}
+internal sealed class TransportDelay : SimBlock
+{
+    private readonly DelayLine line = new();
+    public override bool Feedthrough(Resolved r) => !(r["Totzeit"] > 0);
+    private double tt, y0;
+    public override void Bind(Resolved r) { tt = r["Totzeit"]; y0 = r["Anfangswert"]; }
+    public override void Init(Ctx c) => line.Clear();
+    public override void Output(Ctx c) => c.Y[0] = tt > 0 ? line.At(c.T, tt, y0) : c.U[0];
+    public override void Update(Ctx c) => line.Push(c.T, c.U[0], tt, c.H);
+}
+
+/// <summary>PTn-Glied aus Ersatztotzeit T_E und Ausgleichszeit T_B nach Strejc (web/src/engine/ptn.ts).</summary>
+public static class PtnMath
+{
+    public const int MaxOrder = 10;
+    public static (double Te, double Tb) Shape(int n)
+    {
+        if (n <= 1) return (0, 1);
+        var a = n - 1;
+        double fact = 1, sum = 1, term = 1;
+        for (var k = 1; k <= a; k++) { fact *= k; term *= (double)a / k; sum += term; }
+        double h = 1 - Math.Exp(-a) * sum, slope = Math.Pow(a, a) * Math.Exp(-a) / fact;
+        var tb = 1 / slope;
+        return (a - h * tb, tb);
+    }
+    public static (int N, double T, double Tt) Strejc(double te, double tb)
+    {
+        if (!(tb > 0)) throw new Exception("T_B muss größer als 0 sein");
+        if (!(te >= 0)) throw new Exception("T_E darf nicht negativ sein");
+        var r = te / tb;
+        var n = 1;
+        for (var k = 2; k <= MaxOrder; k++) { var s = Shape(k); if (s.Te / s.Tb <= r + 1e-12) n = k; }
+        var sh = Shape(n);
+        var T = tb / sh.Tb;
+        return (n, T, Math.Max(0, te - sh.Te * T));
+    }
+    public static (int N, double T, double Tt) Of(Resolved p)
+    {
+        if (p["Eingabe"] != 1) return Strejc(p["T_E"], p["T_B"]);
+        var n = p["n"];
+        if (!(Js.IsInteger(n) && n >= 1 && n <= 20)) throw new Exception("n: ganze Zahl von 1 bis 20");
+        if (!(p["T"] > 0)) throw new Exception("T muss größer als 0 sein");
+        if (!(p["Totzeit"] >= 0)) throw new Exception("Totzeit darf nicht negativ sein");
+        return ((int)n, p["T"], p["Totzeit"]);
+    }
+}
+internal sealed class Ptn : SimBlock
+{
+    private (int N, double T, double Tt) q;
+    private double m;
+    private readonly DelayLine line = new();
+    public override int States(Resolved r) { try { return PtnMath.Of(r).N; } catch { return 1; } }
+    public override bool Feedthrough(Resolved r) => false;
+    public override void Init(Ctx c)
+    {
+        q = PtnMath.Of(c.R);
+        if (c.X.Length != q.N) throw new Exception("Ordnung passt nicht zu den Zuständen");
+        line.Clear(); m = 0;
+    }
+    public override void Output(Ctx c)
+    {
+        var last = c.xs[c.xOff + q.N - 1];
+        if (c.Major) m = last;
+        c.Y[0] = q.Tt > 0 ? line.At(c.T, q.Tt, 0) : last;
+    }
+    private double k;
+    public override void Bind(Resolved r) => k = r["K"];
+    public override void Derivative(Ctx c)
+    {
+        double[] x = c.xs, dx = c.dxs;
+        int o = c.xOff;
+        double T = q.T;
+        dx[o] = (k * c.U[0] - x[o]) / T;
+        for (var i = 1; i < q.N; i++) dx[o + i] = (x[o + i - 1] - x[o + i]) / T;
+    }
+    public override void Update(Ctx c) { if (q.Tt > 0) line.Push(c.T, m, q.Tt, c.H); }
+}
+
+// ---- Diskret ----------------------------------------------------------------------------------------------
+internal sealed class UnitDelay : SimBlock
+{
+    private double m;
+    private double? next;
+    public override bool Feedthrough(Resolved r) => false;
+    public override void Init(Ctx c) { m = c.P("Anfangswert"); next = null; }
+    // neuer Wert erst ab dem nächsten Abtastzeitpunkt sichtbar: y(k) = u(k−1)
+    public override void Output(Ctx c)
+    {
+        if (c.Major && next is double v && Js.Hit(c.T, c.P("Abtastzeit"))) { m = v; next = null; }
+        c.Y[0] = m;
+    }
+    public override void Update(Ctx c) { if (Js.Hit(c.T, c.P("Abtastzeit"))) next = c.U[0]; }
+}
+internal sealed class Zoh : SimBlock
+{
+    private double m;
+    public override void Init(Ctx c) => m = 0;
+    public override void Output(Ctx c) { if (c.Major && Js.Hit(c.T, c.P("Abtastzeit"))) m = c.U[0]; c.Y[0] = m; }
+}
+internal sealed class DiscreteIntegrator : SimBlock
+{
+    private double m;
+    private double? next;
+    public override bool Feedthrough(Resolved r) => false;
+    public override void Init(Ctx c) { m = c.P("Anfangswert"); next = null; }
+    // Vorwärts-Euler: y(k) = y(k−1) + K·T·u(k−1)
+    public override void Output(Ctx c)
+    {
+        if (c.Major && next is double v && Js.Hit(c.T, c.P("Abtastzeit"))) { m = v; next = null; }
+        c.Y[0] = m;
+    }
+    public override void Update(Ctx c) { if (Js.Hit(c.T, c.P("Abtastzeit"))) next = m + c.P("K") * c.P("Abtastzeit") * c.U[0]; }
+}
+internal sealed class AdcSampling : SimBlock
+{
+    private double m;
+    public override void Init(Ctx c)
+    {
+        if (!(c.P("Max") > c.P("Min"))) throw new Exception("Min muss kleiner als Max sein");
+        var bits = c.P("Bits");
+        if (!(Js.IsInteger(bits) && bits >= 1 && bits <= 24)) throw new Exception("Bits: ganze Zahl von 1 bis 24");
+        m = 0;
+    }
+    public override void Output(Ctx c)
+    {
+        if (c.Major && Js.Hit(c.T, c.P("Abtastintervall")))
+        {
+            double lsb = (c.P("Max") - c.P("Min")) / (Math.Pow(2, c.P("Bits")) - 1), u = Js.Clamp(c.U[0], c.P("Min"), c.P("Max"));
+            m = c.P("Min") + Math.Floor((u - c.P("Min")) / lsb + 0.5) * lsb;
+        }
+        c.Y[0] = m;
+    }
+}
+
+/// <summary>Kennlinie (1-D-Lookup), dieselben Formeln wie web/src/engine/lookup.ts und firmware/common/mp_model.c</summary>
+public static class LookupMath
+{
+    public static string? Problem(double[] x, double[] y)
+    {
+        if (x.Length == 0) return "Die Kennlinie braucht mindestens einen Stützpunkt";
+        if (x.Length != y.Length) return $"Verschieden viele x- und y-Werte ({x.Length} und {y.Length})";
+        if (!x.Concat(y).All(double.IsFinite)) return "Stützpunkte müssen Zahlen sein";
+        for (var k = 1; k < x.Length; k++)
+            if (!(x[k] > x[k - 1])) return $"x muss streng steigen (Zeile {k + 1}: {Num(x[k])} nach {Num(x[k - 1])})";
+        return null;
+    }
+    private static string Num(double v) => v.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+
+    public static double[] SplineM(double[] x, double[] y)
+    {
+        var n = x.Length;
+        var m = new double[n];
+        if (n < 3) return m;
+        double[] c = new double[n], d = new double[n];
+        for (var i = 1; i < n - 1; i++)
+        {
+            double h0 = x[i] - x[i - 1], h1 = x[i + 1] - x[i], r = 6 * ((y[i + 1] - y[i]) / h1 - (y[i] - y[i - 1]) / h0);
+            var piv = 2 * (h0 + h1) - h0 * c[i - 1];
+            c[i] = h1 / piv;
+            d[i] = (r - h0 * d[i - 1]) / piv;
+        }
+        for (var i = n - 2; i > 0; i--) m[i] = d[i] - c[i] * m[i + 1];
+        return m;
+    }
+
+    public static double Lookup(double u, double[] x, double[] y, double[] m, double mode, double extrapolate)
+    {
+        var n = x.Length;
+        if (n == 1) return y[0];
+        double Linear(int i) => y[i] + (y[i + 1] - y[i]) * (u - x[i]) / (x[i + 1] - x[i]);
+        var extra = extrapolate != 0 && !double.IsNaN(extrapolate) && mode != 1;
+        if (u <= x[0]) return extra ? Linear(0) : y[0];
+        if (u >= x[n - 1]) return extra ? Linear(n - 2) : y[n - 1];
+        int lo = 0, hi = n - 1;
+        while (hi - lo > 1) { var k = (lo + hi) >> 1; if (x[k] <= u) lo = k; else hi = k; }
+        if (mode == 1) return y[lo];
+        if (mode != 2) return Linear(lo);
+        double h = x[hi] - x[lo], a = (x[hi] - u) / h, b = (u - x[lo]) / h;
+        return a * y[lo] + b * y[hi] + ((a * a * a - a) * m[lo] + (b * b * b - b) * m[hi]) * h * h / 6;
+    }
+}
+internal sealed class LookupBlock : SimBlock
+{
+    private double[] m = [], x = [], y = [];
+    public override void Init(Ctx c)
+    {
+        x = c.V("X"); y = c.V("Y");
+        var problem = LookupMath.Problem(x, y);
+        if (problem != null) throw new Exception(problem);
+        m = c.P("Interpolation") == 2 ? LookupMath.SplineM(x, y) : new double[x.Length];
+    }
+    public override void Output(Ctx c) => c.Y[0] = LookupMath.Lookup(c.U[0], x, y, m, c.P("Interpolation"), c.P("Extrapolation"));
+}
+
+// ---- Senken, Submodelle, Hardware ------------------------------------------------------------------------
+internal sealed class Scope : SimBlock
+{
+    public override int Inputs(Resolved r) => (int)Math.Max(1, Math.Min(8, Simulator.JsRound(r["Eingaenge"])));
+    public override int Outputs(Resolved r) => 0;
+    public override void Output(Ctx c) { }
+}
+/// <summary>Anzeigen, To Workspace, FFT und Hardware-Ausgänge: zeichnen Eingang 0 auf</summary>
+internal sealed class Recorder : SimBlock
+{
+    public override int Outputs(Resolved r) => 0;
+    public override bool Record => true;
+    public override void Output(Ctx c) { }
+}
+internal sealed class Submodel : SimBlock
+{
+    public override int Inputs(Resolved r) => 0;
+    public override int Outputs(Resolved r) => 0;
+    public override void Output(Ctx c) { }
+}
+internal sealed class PassThrough : SimBlock { public override void Output(Ctx c) => c.Y[0] = c.U[0]; }
+internal sealed class DigitalIn : Source
+{
+    public override void Output(Ctx c) => c.Y[0] = c.Hw?.Read((int)c.P("Pin"), c.T) ?? c.P("Testwert");
+}
+internal sealed class AnalogIn : Source
+{
+    public override void Output(Ctx c) => c.Y[0] = c.P("Min") + (c.Hw?.Read((int)c.P("Pin"), c.T) ?? c.P("Testwert")) * (c.P("Max") - c.P("Min")) / 4095;
+}

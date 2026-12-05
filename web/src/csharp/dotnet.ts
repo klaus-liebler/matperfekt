@@ -10,7 +10,7 @@ export interface BlockInfo { type: string; name: string; category: string; direc
   device?: string | null; deviceError?: string | null }
 export interface CompileResult { success: boolean; diagnostics: Diagnostic[]; blocks: BlockInfo[]; milliseconds: number }
 
-interface Interop {
+export interface Interop {
   Compile(source: string): string;
   Instantiate(blockId: string, type: string): number;
   SetParam(handle: number, name: string, value: number): void;
@@ -25,6 +25,13 @@ interface Interop {
   Evaluate(expressions: string): string;
   SetSeries(name: string, t: number[], y: number[]): void;
   ReportVariables(): void;
+  // Simulationskern (dotnet/MatPerfekt.Compiler/Simulation), benutzt von engine/sim-worker.ts
+  Simulate(model: string, probe: number, recording: string): string;
+  SimData(): number[];
+  SimStart(model: string, recording: string): string;
+  SimAdvance(steps: number, pins: number[]): string;
+  SimTune(model: string): void;
+  SimStop(): void;
 }
 
 export interface ScriptResult { success: boolean; diagnostics: Diagnostic[]; error: string | null; errorLine: number; compileMs: number; runMs: number; detail?: string | null }
