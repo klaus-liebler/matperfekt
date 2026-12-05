@@ -1,0 +1,102 @@
+{
+  "id": "csharp-umstieg",
+  "title": "C# für MATLAB-Umsteiger",
+  "description": "Command Window, Skripte, Vektoren, Matrizen, Schleifen, Funktionen und Diagramme: was in MATLAB vertraut ist, in der C#-Schreibweise von MatPerfekt.",
+  "order": 1,
+  "lessons": [
+    {
+      "id": "command-window", "title": "Command Window und Variablen", "text": "01-command-window.md",
+      "tasks": [
+        { "id": "x", "text": "Lege im Command Window die Variable `x` mit dem Wert 3 an. Lass das Semikolon weg, dann siehst du das Ergebnis.",
+          "hint": "Unten im Command Window hinter `>>` eintippen: `x = 3` und Enter.",
+          "solution": { "command": "x = 3" },
+          "checks": [{ "var": "x", "value": 3 }, { "outputMatch": "^x = 3$", "message": "Im Command Window steht noch kein „x = 3“. Ohne Semikolon wird das Ergebnis angezeigt." }] },
+        { "id": "y", "text": "Berechne `y` als zwei mal `x` plus eins.",
+          "hint": "Variablen aus dem Workspace kannst du direkt benutzen: `y = 2 * x + 1`. Das Malzeichen ist Pflicht, `2x` geht nicht.",
+          "solution": { "command": "y = 2 * x + 1" },
+          "checks": [{ "var": "y", "value": 7, "message": "y sollte 2 · 3 + 1 = 7 sein." }] }
+      ]
+    },
+    {
+      "id": "skript", "title": "Das erste Skript", "text": "02-skript.md",
+      "start": { "kind": "script", "from": "02-start.cs" },
+      "tasks": [
+        { "id": "flaeche", "text": "Ergänze das Skript: Berechne die Kreisfläche `A` für den Radius `r = 0.5` und gib sie mit `Print` aus, so dass im Command Window `Fläche: …` steht. Starte das Skript mit **F5**.",
+          "hint": "`double A = PI * r * r;` und danach `Print($\"Fläche: {A}\");`. Das `$` vor dem Text setzt Werte in geschweiften Klammern ein.",
+          "solution": { "script": "// Das erste Skript\ndouble r = 0.5;\ndouble A = PI * r * r;\nPrint($\"Fläche: {A}\");\n" },
+          "checks": [{ "var": "A", "value": 0.7853981633974483 }, { "output": "Fläche:" }] }
+      ]
+    },
+    {
+      "id": "vektoren", "title": "Vektoren: Indizes ab 0", "text": "03-vektoren.md",
+      "start": { "kind": "script", "content": "// Vektoren\ndouble[] v = [4, 8, 15, 16, 23, 42];\n" },
+      "tasks": [
+        { "id": "index", "text": "Lies aus `v` das erste Element in die Variable `erstes` und das letzte in `letztes`.",
+          "hint": "Das erste Element ist `v[0]`. Das letzte ist `v[v.Length - 1]` oder kurz `v[^1]`.",
+          "solution": { "script": "// Vektoren\ndouble[] v = [4, 8, 15, 16, 23, 42];\ndouble erstes = v[0];\ndouble letztes = v[^1];\n" },
+          "checks": [{ "var": "erstes", "value": 4, "message": "erstes sollte 4 sein. Denk daran: C# zählt ab 0." }, { "var": "letztes", "value": 42 }] },
+        { "id": "linspace", "text": "Lege mit `Linspace` den Vektor `t` an: 11 Werte gleichmäßig von 0 bis 1.",
+          "hint": "`double[] t = Linspace(0, 1, 11);` entspricht `linspace(0, 1, 11)` in MATLAB.",
+          "solution": { "script": "// Vektoren\ndouble[] v = [4, 8, 15, 16, 23, 42];\ndouble erstes = v[0];\ndouble letztes = v[^1];\ndouble[] t = Linspace(0, 1, 11);\n" },
+          "checks": [{ "var": "t", "size": "11" }, { "expr": "t[1]", "value": 0.1 }, { "expr": "t[10]", "value": 1 }] }
+      ]
+    },
+    {
+      "id": "matrizen", "title": "Matrizen und Gleichungssysteme", "text": "04-matrizen.md",
+      "start": { "kind": "script", "content": "// Matrizen\n" },
+      "tasks": [
+        { "id": "solve", "text": "Löse das Gleichungssystem 2·x₁ + x₂ = 3, x₁ + 3·x₂ = 5. Lege dazu die Matrix `A` (2×2) und den Spaltenvektor `b` (2×1) an und speichere die Lösung in `x`.",
+          "hint": "`Matrix A = [[2, 1], [1, 3]];`, `Matrix b = [[3], [5]];` und `var x = Solve(A, b);` (in MATLAB `A\\b`).",
+          "solution": { "script": "// Matrizen\nMatrix A = [[2, 1], [1, 3]];\nMatrix b = [[3], [5]];\nvar x = Solve(A, b);\n" },
+          "checks": [{ "var": "A", "size": "2×2" }, { "var": "b", "size": "2×1", "message": "b soll ein Spaltenvektor sein: [[3], [5]]" },
+            { "expr": "x[0, 0]", "value": 0.8 }, { "expr": "x[1, 0]", "value": 1.4 }] },
+        { "id": "eig", "text": "Berechne die Determinante `d` und die größte Eigenwert-Größe `lmax` von `A`.",
+          "hint": "`double d = Det(A);` und `double lmax = Max(Abs(Eig(A)));`. Eigenwerte können komplex sein, deshalb `Abs`.",
+          "solution": { "script": "// Matrizen\nMatrix A = [[2, 1], [1, 3]];\nMatrix b = [[3], [5]];\nvar x = Solve(A, b);\ndouble d = Det(A);\ndouble lmax = Max(Abs(Eig(A)));\n" },
+          "checks": [{ "var": "d", "value": 5 }, { "var": "lmax", "value": 3.618033988749895, "tol": 1e-9 }] }
+      ]
+    },
+    {
+      "id": "schleifen", "title": "Schleifen und Bedingungen", "text": "05-schleifen.md",
+      "start": { "kind": "script", "content": "// Schleifen\n" },
+      "tasks": [
+        { "id": "summe", "text": "Addiere mit einer `for`-Schleife die Zahlen 1 bis 100 in der Variablen `summe` auf.",
+          "hint": "`double summe = 0;` und dann `for (int k = 1; k <= 100; k++) summe += k;`",
+          "solution": { "script": "// Schleifen\ndouble summe = 0;\nfor (int k = 1; k <= 100; k++) summe += k;\n" },
+          "checks": [{ "var": "summe", "value": 5050 }, { "source": "\\bfor\\s*\\(", "message": "Bitte mit einer for-Schleife lösen." }] },
+        { "id": "gerade", "text": "Zähle in `gerade`, wie viele der Zahlen 1 bis 100 durch 7 teilbar sind. Nimm dafür `if` und den Rest-Operator `%`.",
+          "hint": "`if (k % 7 == 0) gerade++;` in der Schleife. `%` entspricht `mod` in MATLAB.",
+          "solution": { "script": "// Schleifen\ndouble summe = 0;\nint gerade = 0;\nfor (int k = 1; k <= 100; k++)\n{\n    summe += k;\n    if (k % 7 == 0) gerade++;\n}\n" },
+          "checks": [{ "var": "gerade", "value": 14 }, { "source": "\\bif\\s*\\(" }] }
+      ]
+    },
+    {
+      "id": "funktionen", "title": "Funktionen und Lambdas", "text": "06-funktionen.md",
+      "start": { "kind": "script", "content": "// Funktionen\n" },
+      "tasks": [
+        { "id": "lambda", "text": "Lege die Funktion `f(x) = x² − 2` als Lambda in der Variablen `f` an und berechne `wert = f(3)`.",
+          "hint": "`Func<double, double> f = x => x * x - 2;` entspricht `f = @(x) x.^2 - 2` in MATLAB.",
+          "solution": { "script": "// Funktionen\nFunc<double, double> f = x => x * x - 2;\ndouble wert = f(3);\n" },
+          "checks": [{ "var": "wert", "value": 7 }, { "expr": "f(1.5)", "value": 0.25, "message": "f ist noch nicht x² − 2." }] },
+        { "id": "nullstelle", "text": "Suche die positive Nullstelle von `f` mit dem Newton-Verfahren: Starte bei `x0 = 1` und wiederhole zehnmal `x0 = x0 - f(x0) / (2 * x0)`. Das Ergebnis steht in `x0`.",
+          "hint": "Eine `for`-Schleife mit zehn Durchläufen. Ergebnis ist √2 ≈ 1,41421.",
+          "solution": { "script": "// Funktionen\nFunc<double, double> f = x => x * x - 2;\ndouble wert = f(3);\ndouble x0 = 1;\nfor (int i = 0; i < 10; i++) x0 = x0 - f(x0) / (2 * x0);\n" },
+          "checks": [{ "var": "x0", "value": 1.4142135623730951, "tol": 1e-9 }] }
+      ]
+    },
+    {
+      "id": "diagramme", "title": "Diagramme", "text": "07-diagramme.md",
+      "start": { "kind": "script", "content": "// Diagramme\n" },
+      "tasks": [
+        { "id": "sinus", "text": "Zeichne Sinus und Kosinus von 0 bis 2π in **ein** Diagramm. Beschrifte die x-Achse und gib dem Diagramm einen Titel.",
+          "hint": "`var t = Linspace(0, 2 * PI, 200);` dann `Plot(t, t.Map(x => Sin(x)), \"sin\");` und dasselbe mit `Cos`. Danach `Title(\"…\")` und `XLabel(\"…\")`.",
+          "solution": { "script": "// Diagramme\nvar t = Linspace(0, 2 * PI, 200);\nFigure();\nPlot(t, t.Map(x => Sin(x)), \"sin\");\nPlot(t, t.Map(x => Cos(x)), \"cos\");\nTitle(\"Sinus und Kosinus\");\nXLabel(\"t\");\n" },
+          "checks": [{ "figure": { "series": 2, "title": "*", "xlabel": "*" } }] },
+        { "id": "subplot", "text": "Zeichne in einem neuen Fenster mit `Subplot` zwei Teildiagramme übereinander: oben den Sinus, unten die Funktion e^(−t).",
+          "hint": "`Figure(); Subplot(2, 1, 1); Plot(…); Subplot(2, 1, 2); Plot(…);` Die Nummer zählt hier ab 1, wie in MATLAB.",
+          "solution": { "script": "// Diagramme\nvar t = Linspace(0, 2 * PI, 200);\nFigure();\nPlot(t, t.Map(x => Sin(x)), \"sin\");\nPlot(t, t.Map(x => Cos(x)), \"cos\");\nTitle(\"Sinus und Kosinus\");\nXLabel(\"t\");\nFigure();\nSubplot(2, 1, 1);\nPlot(t, t.Map(x => Sin(x)), \"sin\");\nSubplot(2, 1, 2);\nPlot(t, t.Map(x => Exp(-x)), \"exp\");\n" },
+          "checks": [{ "figure": { "subplots": 2 } }] }
+      ]
+    }
+  ]
+}

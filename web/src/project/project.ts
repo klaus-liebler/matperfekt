@@ -104,6 +104,8 @@ class Project {
   }
   read(path: string) { return fs.readText(this.dir, path); }
   exists(path: string) { return fs.fileExists(this.dir, path); }
+  /** Alle Dateien unter einem Unterordner, auch Markdown und JSON */
+  listFolder(folder: string) { return fs.listFolder(this.dir, folder); }
   async write(path: string, text: string) { await fs.writeText(this.dir, path, text); await this.refresh(); }
   async remove(path: string) { await fs.removeFile(this.dir, path); await this.refresh(); }
   async rename(from: string, to: string) { await fs.renameFile(this.dir, from, to); await this.refresh(); }

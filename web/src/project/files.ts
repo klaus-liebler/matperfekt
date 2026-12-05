@@ -45,6 +45,22 @@ export async function listFiles(root: FileSystemDirectoryHandle): Promise<{ file
   return { files: files.sort((a, b) => a.localeCompare(b, 'de', { numeric: true })), truncated: seen > MAX_ENTRIES };
 }
 
+/** Alle Dateien unter einem Unterordner, auch andere Arten (für eigene Kurse unter kurse/). Fehlt der Ordner: leer. */
+export async function listFolder(root: FileSystemDirectoryHandle, folder: string): Promise<string[]> {
+  const files: string[] = [];
+  let dir: FileSystemDirectoryHandle;
+  try { dir = await root.getDirectoryHandle(folder); } catch { return files; }
+  const walk = async (d: FileSystemDirectoryHandle, prefix: string, depth: number) => {
+    for await (const [name, h] of d.entries()) {
+      if (files.length > 500) return;
+      if (h.kind === 'file') files.push(prefix + name);
+      else if (depth < 3 && !name.startsWith('.')) await walk(h as FileSystemDirectoryHandle, prefix + name + '/', depth + 1);
+    }
+  };
+  await walk(dir, folder + '/', 0);
+  return files.sort();
+}
+
 async function locate(root: FileSystemDirectoryHandle, path: string, create = false) {
   const parts = path.split('/'), name = parts.pop()!;
   let dir = root;

@@ -1,0 +1,39 @@
+/* Lernpanel rechts neben dem Dokument */
+learn-panel { width: 380px; display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--ui-color-border); background: var(--ui-color-bg-subtle); font-size: 13px; overflow: hidden; }
+learn-panel[hidden] { display: none !important; }
+.lp-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; border-bottom: 1px solid var(--ui-color-border); flex: none; }
+.lp-head button { border: 0; background: none; cursor: pointer; color: inherit; font: inherit; padding: 2px 6px; border-radius: var(--ui-radius-sm); }
+.lp-head button:hover { background: var(--ui-color-bg-muted); }
+.lp-body { flex: 1; min-height: 0; overflow: auto; overflow-x: hidden; padding: 4px 12px 16px; line-height: 1.5; overflow-wrap: anywhere; }
+.lp-body h3 { margin: 10px 0 6px; font-size: var(--ui-font-size-md); }
+.lp-body h4, .lp-body h5, .lp-body h6 { margin: 12px 0 4px; font-size: 13px; }
+.lp-body p { margin: 6px 0; }
+.lp-body code { font: 12px ui-monospace, Consolas, monospace; background: var(--ui-color-bg-muted); padding: 0 3px; border-radius: 3px; overflow-wrap: anywhere; }
+.lp-body pre { margin: 6px 0; padding: 6px 8px; background: var(--ui-color-bg-surface); border: 1px solid var(--ui-color-border-soft); border-radius: 4px; overflow: auto; font: 12px/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; }
+.lp-body pre code { background: none; padding: 0; }
+.lp-body table { border-collapse: collapse; margin: 6px 0; width: 100%; font-size: 12px; }
+.lp-body th, .lp-body td { border: 1px solid var(--ui-color-border-soft); padding: 2px 6px; text-align: left; vertical-align: top; }
+.lp-body th { background: var(--ui-color-bg-muted); }
+.lp-body blockquote { margin: 6px 0; padding: 2px 10px; border-left: 3px solid var(--ui-color-accent); background: var(--ui-color-accent-soft); }
+.lp-body ul, .lp-body ol { margin: 6px 0; padding-left: 20px; }
+.lp-nav { margin: 6px 0 0; color: var(--ui-color-text-muted); }
+.lp-link { border: 0; background: none; padding: 0; color: var(--ui-color-accent); cursor: pointer; font: inherit; text-align: left; }
+.lp-link:hover { text-decoration: underline; }
+.lp-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+.lp-bar { flex: 1; min-width: 60px; height: 6px; border-radius: 3px; background: var(--ui-color-bg-muted); overflow: hidden; }
+.lp-bar > span { display: block; height: 100%; background: #16a34a; }
+.lp-course, .lp-task { margin: 8px 0; padding: 6px 10px; background: var(--ui-color-bg-surface); border: 1px solid var(--ui-color-border-soft); border-radius: 6px; }
+.lp-task.solved { border-color: #86efac; }
+.lp-ok { color: #15803d; font-weight: 600; }
+.lp-results { list-style: none; padding: 0; margin: 6px 0; }
+.lp-results .ok { color: #15803d; }
+.lp-results .fail { color: var(--ui-color-error-text); }
+.lp-hint { margin: 6px 0; padding: 4px 8px; border-left: 3px solid #f59e0b; background: #fffbeb; color: #1f2937; }
+.lp-solution { margin: 6px 0; }
+.lp-lessons { padding-left: 22px; }
+.lp-lessons li.done { color: #15803d; }
+.lp-done { margin: 12px 0; padding: 8px 10px; border-radius: 6px; background: #f0fdf4; border: 1px solid #86efac; color: #14532d; }
+.lp-main { font-weight: 600; }
+.lp-error { color: var(--ui-color-error-text); }
+learn-panel button:not(.lp-link):not(.lp-head button) { cursor: pointer; }
+learn-panel button[aria-pressed=true] { background: var(--ui-color-accent-soft); }

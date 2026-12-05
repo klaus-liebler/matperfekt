@@ -48,7 +48,7 @@ try {
   await page.waitForSelector('start-page .sp-main');
 
   // Ohne Ordner: keine Dokumente, nichts anzulegen
-  check((await tabs()).length === 0 && await ribbon() === 'Start,Ansicht', `Start ohne Dokumente, nur das Menü Start (${await ribbon()})`);
+  check((await tabs()).length === 0 && await ribbon() === 'Start,Lernen,Ansicht', `Start ohne Dokumente, nur Start und Lernen (${await ribbon()})`);
   check(await cmd('Modell').isDisabled() && await cmd('Speichern').isDisabled() && await cmd('Ordner öffnen').isEnabled(), 'Ohne Ordner lässt sich nichts anlegen');
   check(!(await page.isVisible('.rb-switcher')) && !(await page.isVisible('.tb-quick')), 'Kein Umschalter für Arbeitsbereiche');
   await page.click('start-page .sp-main');
@@ -58,10 +58,10 @@ try {
   // Die Menüs folgen der geöffneten Datei
   await create('Regelkreis', undefined, 'Regelkreis.mpm.json');
   await page.waitForFunction(() => document.querySelector('.rb-tab-active')?.textContent.trim() === 'Simulation');
-  check(await ribbon() === 'Start,Simulation,Ansicht', `Modell offen: ${await ribbon()}`);
+  check(await ribbon() === 'Start,Simulation,Lernen,Ansicht', `Modell offen: ${await ribbon()}`);
   await create('Beispielblöcke', undefined, 'Beispielblöcke.blocks.cs');
   await page.waitForFunction(() => document.querySelector('.rb-tab-active')?.textContent.trim() === 'C#');
-  check(await ribbon() === 'Start,C#,Ansicht', `C#-Blöcke offen: ${await ribbon()}`);
+  check(await ribbon() === 'Start,C#,Lernen,Ansicht', `C#-Blöcke offen: ${await ribbon()}`);
 
   let t0 = Date.now();
   const ok = await page.evaluate(() => window.mp.compile());
@@ -121,7 +121,7 @@ try {
   // C#-Skript: Beispielskript baut Modelle, simuliert, plottet und öffnet ein Modell im Diagramm
   await create('Simulation', undefined, 'Simulation.cs');
   await page.waitForFunction(() => document.querySelector('.rb-tab-active')?.textContent.trim() === 'Skript');
-  check(await ribbon() === 'Start,Skript,Ansicht', `Skript offen: ${await ribbon()}`);
+  check(await ribbon() === 'Start,Skript,Lernen,Ansicht', `Skript offen: ${await ribbon()}`);
   await page.waitForSelector('script-app .monaco-editor');
   t0 = Date.now();
   const scriptOk = await within(90000, 'Beispielskript', page.evaluate(() => window.mp.runScript()));
@@ -322,7 +322,7 @@ try {
   await cmd('Gerät verbinden').click();
   await page.waitForSelector('monitor-app:not([hidden])');
   await page.waitForFunction(() => document.querySelector('.rb-tab-active')?.textContent.trim() === 'Gerät');
-  check(await ribbon() === 'Start,Gerät,Ansicht' && (await tabs()).includes('Gerät'), 'Monitor & Tune ist ein eigener Tab');
+  check(await ribbon() === 'Start,Gerät,Lernen,Ansicht' && (await tabs()).includes('Gerät'), 'Monitor & Tune ist ein eigener Tab');
   await tab('Gerät').locator('button').click();
   check(!(await tabs()).includes('Gerät'), 'Gerät-Tab geschlossen');
 
@@ -399,7 +399,7 @@ try {
   await cmd('Ordner schließen').click();
   await dialog(undefined, 'Verwerfen');
   await page.waitForSelector('start-page:not([hidden]) .sp-main');
-  check((await tabs()).length === 0 && await ribbon() === 'Start,Ansicht', 'Ordner geschlossen: keine Tabs, nur das Menü Start');
+  check((await tabs()).length === 0 && await ribbon() === 'Start,Lernen,Ansicht', 'Ordner geschlossen: keine Tabs, nur Start und Lernen');
   await page.click('start-page .sp-recent');
   await page.waitForSelector('.pe-tree');
   await page.dblclick('.pe-file[data-file="A.mpm.json"] .pe-name');

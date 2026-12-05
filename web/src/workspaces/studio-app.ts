@@ -22,6 +22,9 @@ import type { ScriptApp } from './script-app';
 import './script-app';
 import type { MonitorApp } from './monitor-app';
 import './monitor-app';
+import { learn } from '../learn/learn';
+import { progress } from '../learn/progress';
+import '../learn/learn-panel';
 
 const KINDS = Object.keys(KIND_LABEL) as FileKind[];
 
@@ -45,6 +48,8 @@ export class StudioApp extends LitElement implements WorkspaceApp {
     project.subscribe(() => this.sync());
     onAppRibbonChange(() => this.publish());
     onAppStatusChange(() => this.publish());
+    learn.subscribe(() => this.publish());
+    progress.subscribe(() => this.publish());
     this.sync();
   }
   onShow() {}
@@ -74,11 +79,13 @@ export class StudioApp extends LitElement implements WorkspaceApp {
 
   private publish() {
     const tabs = this.view && appRibbonOf(this.view), d = documents.front;
-    const state = [project.ready, project.kind, project.canOpenFolder, !!d && !(d instanceof DeviceDoc), JSON.stringify(favorites.list)].join();
+    const state = [project.ready, project.kind, project.canOpenFolder, !!d && !(d instanceof DeviceDoc), JSON.stringify(favorites.list),
+      learn.open, learn.courses.map(c => `${c.id}:${progress.share(c)}`)].join();
     if (tabs !== this.ribbon || state !== this.startState) {
       this.ribbon = tabs;
       this.startState = state;
-      setAppRibbon(this, [this.start(), ...(tabs ?? [])]);
+      // "Lernen" steht hinten: der Reiter des Dokuments bleibt der zweite (siehe sync)
+      setAppRibbon(this, [this.start(), ...(tabs ?? []), this.learnTab()]);
     }
     const status = this.view ? appStatusOf(this.view) : { text: project.ready ? 'Keine Datei geöffnet' : 'Kein Ordner geöffnet', kind: 'idle' as const };
     if (status && (status !== this.status) && !(status.text === this.status?.text && status.kind === this.status.kind && !status.extra && !this.status.extra)) {
@@ -113,6 +120,37 @@ export class StudioApp extends LitElement implements WorkspaceApp {
     ] };
   }
 
+  private learnTab(): RibbonTab {
+    return { id: 'learn', label: 'Lernen', groups: [
+      { label: 'Kurse', commands: [
+        { id: 'learn-overview', label: 'Kursübersicht', icon: 'book', title: 'Alle Kurse mit Fortschritt', run: () => learn.overview() },
+        ...learn.courses.map((c): RibbonCommand => ({ id: `learn-${c.id}`, label: `${c.title} (${Math.round(100 * progress.share(c))} %)`, icon: 'page', size: 'small', title: c.description, run: () => learn.pick(c) })),
+      ] },
+      { label: 'Ansicht', commands: [
+        { id: 'learn-panel', label: 'Lernpanel', icon: 'info', active: learn.open, title: 'Lernpanel rechts ein- oder ausblenden', run: () => learn.show(!learn.open) },
+        { id: 'learn-reload', label: 'Kurse neu laden', icon: 'refresh', size: 'small', title: 'Liest eigene Kurse aus kurse/ im Projekt neu ein', run: () => void guarded('Kurse laden', () => learn.load()) },
+      ] },
+      { label: 'Fortschritt', commands: [
+        { id: 'learn-export', label: 'Exportieren', icon: 'export', size: 'small', title: 'Lernfortschritt als JSON-Datei speichern', run: () => this.exportProgress() },
+        { id: 'learn-import', label: 'Importieren', icon: 'import', size: 'small', title: 'Exportierten Lernfortschritt übernehmen', run: () => this.importProgress() },
+      ] },
+    ] };
+  }
+
+  private exportProgress() {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([progress.export(learn.courses)], { type: 'application/json' }));
+    a.download = 'lernfortschritt.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+  private importProgress() {
+    const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.json,application/json' });
+    input.onchange = () => { const f = input.files?.[0]; if (f) void guarded('Lernfortschritt importieren', async () => progress.import(await f.text())); };
+    input.click();
+  }
+
   openDevice() {
     documents.activate(documents.active('device') ?? new DeviceDoc());
     this.monitor.connect();
@@ -131,6 +169,6 @@ export class StudioApp extends LitElement implements WorkspaceApp {
     return html`<project-explorer></project-explorer><doc-tabs></doc-tabs><start-page ?hidden=${!!k}></start-page>
       <model-app ?hidden=${k !== 'model'}></model-app><script-app ?hidden=${k !== 'script'}></script-app>
       <code-app ?hidden=${k !== 'blocks'}></code-app><monitor-app ?hidden=${k !== 'device'}></monitor-app>
-      <output-panel></output-panel>`;
+      <output-panel></output-panel><learn-panel></learn-panel>`;
   }
 }

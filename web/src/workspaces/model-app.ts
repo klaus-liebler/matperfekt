@@ -285,7 +285,8 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   private turn(b: BlockInstance, v: number, done = true, key = this.key(b)) { this.knobs.set(key, v); this.run(done); this.requestUpdate(); }
 
   /** Modell zum Simulieren, mit den Werten der Bedienelemente */
-  private runnable(): Model {
+  /** Modell mit berechneten Parametern (Workspace) und ohne Submodelle; wirft, solange etwas fehlt */
+  runnable(): Model {
     const m = withValues(flatten(model), this.values);
     return { ...m, blocks: m.blocks.map(b => (this.knobs.has(b.id) ? { ...b, params: { ...b.params, Startwert: this.knobs.get(b.id)! } } : b)) };
   }

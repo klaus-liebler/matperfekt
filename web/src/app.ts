@@ -19,6 +19,11 @@ import { scripts } from './script/engine';
 import './script/intellisense';
 import { sampleControl } from './script/sample-control';
 import logoSvg from './assets/logo.svg?raw';
+import { learn } from './learn/learn';
+import { output } from './workspaces/output-panel';
+import { autoLayout } from './script/host';
+import { serialize } from './model-io';
+import { openProjectFile } from './project/editors';
 
 const shell = document.querySelector('app-shell') as AppShell;
 const studio = document.createElement('studio-app') as StudioApp;
@@ -45,6 +50,42 @@ void shell.updateComplete.then(async () => {
   documents.bind('blocks', d => codeApp.showDoc(d));
   documents.bind('device', d => { if (!d) monitor.disconnect(); });
   modelApp.showDoc(undefined);
+
+  // Lernsystem: sieht Workspace, Command Window, Diagramme und das Modell im Editor
+  const panel = document.querySelector('learn-panel') as HTMLElement;
+  learn.host = {
+    evaluate: e => new Promise(resolve => scripts.evaluate(e, resolve)),
+    vars: () => output.vars,
+    output: () => output.lines.map(l => l.text),
+    figures: () => scripts.figures,
+    source: () => (documents.front?.kind === 'script' ? scriptApp.source : undefined),
+    model: () => model,
+    runnable: () => modelApp.runnable(),
+    ready: () => project.ready,
+    courseFiles: () => project.listFolder('kurse'),
+    read: p => project.read(p),
+    async openFile(path, kind, content) {
+      if (!(await project.exists(path)))
+        await project.write(path, kind === 'model' ? serialize({ name: path, model: { stopTime: 10, step: 0.01, blocks: [], lines: [], ...(content as object) }, csharp: '' }) : String(content));
+      await openProjectFile(path);
+    },
+    runCommand: text => scripts.command(text),
+    async runScript(text) {
+      if (documents.front?.kind !== 'script') throw new Error('Für die Lösung muss ein Skript offen sein');
+      scriptApp.source = text;
+      await scriptApp.run();
+    },
+    setModel(m) {
+      if (documents.front?.kind !== 'model') throw new Error('Für die Lösung muss ein Modell offen sein');
+      const copy = structuredClone(m);
+      for (const b of copy.blocks) b.params ??= {};
+      modelApp.replaceModel(autoLayout(copy), true);
+    },
+    show: open => { panel.hidden = !open; },
+  };
+  let loadedFor = '-';
+  project.subscribe(() => { if (project.id !== loadedFor) { loadedFor = project.id; void learn.load(); } });
+  void learn.load();
 
   let timer = 0, warned = false;
   const store = () => {
@@ -89,6 +130,7 @@ void shell.updateComplete.then(async () => {
     log: () => [...logEntries()],
     undo: () => modelApp.undo(),
     redo: () => modelApp.redo(),
+    learn,
     status: () => document.querySelector('.shell-status')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
   };
 
