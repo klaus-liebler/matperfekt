@@ -46,8 +46,10 @@ export interface SignalCheck extends Base {
 }
 /** Das Modell lässt sich für das Gerät übersetzen (ohne Board prüfbar) */
 export interface DeviceCheck extends Base { device: true }
+/** Ein Board ist über WebUSB verbunden (für freiwillige Aufgaben am echten Gerät) */
+export interface BoardCheck extends Base { board: true }
 
-export type Check = VarCheck | ExprCheck | OutputCheck | SourceCheck | FigureCheck | BlockCheck | LineCheck | ConnectedCheck | SettingCheck | SignalCheck | DeviceCheck;
+export type Check = VarCheck | ExprCheck | OutputCheck | SourceCheck | FigureCheck | BlockCheck | LineCheck | ConnectedCheck | SettingCheck | SignalCheck | DeviceCheck | BoardCheck;
 
 /** Was die Prüfung sehen darf. In der App verdrahtet learn-panel.ts das mit Workspace, Ausgabe und Modelleditor. */
 export interface LearnContext {
@@ -63,6 +65,8 @@ export interface LearnContext {
   model(): Model;
   /** Modell mit berechneten Parametern, flach; wirft, wenn es nicht simulierbar ist */
   runnable(): Model;
+  /** Name des verbundenen Boards, sonst undefined */
+  board?(): string | undefined;
 }
 
 export interface CheckResult { ok: boolean; text: string }
@@ -212,6 +216,7 @@ export async function runCheck(c: Check, ctx: LearnContext): Promise<CheckResult
     } else if ('setting' in c) r = checkSetting(c, ctx);
     else if ('signal' in c) r = checkSignal(c, ctx);
     else if ('device' in c) { deviceModel(ctx.model()); r = { ok: true, text: 'Das Modell passt auf das Gerät' }; }
+    else if ('board' in c) { const name = ctx.board?.(); r = { ok: !!name, text: name ? `Verbunden mit ${name}` : 'Kein Board verbunden (Start → Gerät verbinden)' }; }
     else r = { ok: false, text: `Unbekannte Prüfung ${JSON.stringify(c)}` };
   } catch (e) { r = { ok: false, text: (e as Error).message }; }
   return r.ok || !c.message ? r : { ok: false, text: c.message };

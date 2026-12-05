@@ -24,6 +24,7 @@ Eingebaute Kurse: `web/src/learn/courses/`. Tests: `web/test/learn.test.ts` (Pr�
 | Regelungstechnik im Skript | Übertragungsfunktionen, Sprungantwort und StepInfo, Pole und Hurwitz, Bode und Margin, Regelkreis mit P- und PI-Regler, Diskretisierung mit C2d |
 | Einstieg Modelleditor | Blöcke einfügen und verbinden, Parameter und Stoppzeit, PT1 und Zeitkonstante, To Workspace, erster Regelkreis, Übertragungsfunktion, Begrenzung |
 | Regelkreis & PID mit Lehrstrecken | Schwebekörper (Küpfmüller: Totzeit + PT1, PTn aus T_E/T_B), P-Regler und Stabilitätsgrenze, PI-Regler nach Chien/Hrones/Reswick mit Workspace-Variablen, Stellgrößenbegrenzung und Anti-Windup, Füllstand mit Kennlinie und Füllstandsregelung |
+| ESP32: Modelle auf dem Gerät | Hardware-Blöcke mit Testwerten, Blinken, Regler mit Sensor und PWM-Ausgang, Schrittweite fürs Gerät; Schritte am Board und Monitor & Tune freiwillig |
 
 ## Eigene Kurse
 
@@ -73,7 +74,7 @@ mit Ort in der Kursübersicht.
 - `solution`: `command` (Befehle im Command Window, eine Zeile je Befehl), `script` (ersetzt den Text der Arbeitsdatei und
   führt das Skript aus) oder `model` (ersetzt den Inhalt des offenen Modells; Blöcke ohne `x`/`y` werden angeordnet).
   Die Ports in `lines` zählen hier ab 0 wie in der Modelldatei.
-- `optional: true`: Aufgabe zählt nicht für den Abschluss (z. B. Schritte am echten Board).
+- `optional: true`: Aufgabe zählt nicht für den Abschluss (z. B. Schritte am echten Board). Sie braucht keine Musterlösung.
 - `message` an jeder Prüfung ersetzt die eingebaute Fehlermeldung.
 
 ### Prüfungen
@@ -95,3 +96,4 @@ Ein- und Ausgänge zählen in Prüfungen ab 1, wie im Editor angezeigt.
 | `{ "setting": "stopTime", "value": 5 }` | Simulationseinstellung `stopTime`, `step` oder `solver` |
 | `{ "signal": "PT1", "port": 1, "at": 2, "value": 0.86, "final": 1, "overshoot": { "max": 10 }, "min": 0, "max": 1.2, "tol": 0.01 }` | Signal am Ausgang des Blocks nach der Simulation (bei Senken wie Scope: das Signal am Eingang 1). Überschwingen in % bezogen auf den Endwert oder `overshoot.reference` |
 | `{ "device": true }` | Das Modell lässt sich für das ESP32-Gerät übersetzen (ohne Board prüfbar) |
+| `{ "board": true }` | Ein Board ist über WebUSB verbunden. Nur für freiwillige Aufgaben (`"optional": true`) gedacht |

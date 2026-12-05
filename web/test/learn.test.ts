@@ -106,6 +106,10 @@ describe('Prüfungen am Modell', () => {
     expect((await one({ device: true })).ok).toBe(true);
     expect((await one({ device: true }, ctx({ ...loop, step: 0.0003 }))).ok).toBe(false);
   });
+  it('Board verbunden (freiwillige Aufgaben)', async () => {
+    expect(await one({ board: true })).toEqual({ ok: false, text: 'Kein Board verbunden (Start → Gerät verbinden)' });
+    expect(await one({ board: true }, { ...ctx(), board: () => 'ESP32-S3' })).toEqual({ ok: true, text: 'Verbunden mit ESP32-S3' });
+  });
   it('mehrere Prüfungen der Reihe nach', async () => {
     const r = await runChecks([{ var: 'x' }, { block: 'PT1' }, { connected: true }], ctx());
     expect(r.map(x => x.ok)).toEqual([true, false, true]);
@@ -148,12 +152,12 @@ describe('Markdown', () => {
 
 describe('Eingebaute Kurse', () => {
   const courses = builtinCourses();
-  it('lassen sich laden, IDs sind eindeutig, jede Pflichtaufgabe hat Hinweis und Lösung', () => {
+  it('lassen sich laden, IDs sind eindeutig, jede Aufgabe hat einen Hinweis, jede Pflichtaufgabe eine Lösung', () => {
     expect(courses.length).toBeGreaterThan(0);
     expect(new Set(courses.map(c => c.id)).size).toBe(courses.length);
     for (const c of courses) for (const l of c.lessons) for (const t of l.tasks) {
       expect(t.hint, `${c.id}/${l.id}/${t.id}: Hinweis`).toBeTruthy();
-      expect(t.solution, `${c.id}/${l.id}/${t.id}: Lösung`).toBeTruthy();
+      if (!t.optional) expect(t.solution, `${c.id}/${l.id}/${t.id}: Lösung`).toBeTruthy();
     }
   });
   it('Modellösungen erfüllen die Modellprüfungen (ohne Workspace)', async () => {

@@ -1,0 +1,768 @@
+{
+ "id": "esp32",
+ "title": "ESP32: Modelle auf dem Gerät",
+ "description": "Hardware-Blöcke, Testwerte ohne Board, Blinken, ein Regler mit Sensor und PWM-Ausgang fürs Gerät, Monitor & Tune. Alle Pflichtaufgaben gehen ohne Board; die Schritte am echten ESP32-S3 sind freiwillig.",
+ "order": 5,
+ "lessons": [
+  {
+   "id": "testwerte",
+   "title": "Hardware-Blöcke und Testwerte",
+   "text": "01-testwerte.md",
+   "start": {
+    "kind": "model",
+    "content": {
+     "stopTime": 5,
+     "step": 0.01,
+     "blocks": [],
+     "lines": []
+    }
+   },
+   "tasks": [
+    {
+     "id": "analog",
+     "text": "Lies einen Sensor ein: **Analoger Eingang** (Pin 1) skaliert auf 0 … 3,3 V (`Min = 0`, `Max = 3.3`), mit `Testwert = 2048`, angezeigt in einer **Anzeige** mit der Einheit V.",
+     "hint": "Beide Blöcke liegen unter **Hardware** bzw. **Senken**. Der Testwert gilt, solange kein Board mitläuft: 2048 von 4095 ist etwa die Hälfte.",
+     "solution": {
+      "model": {
+       "stopTime": 5,
+       "step": 0.01,
+       "blocks": [
+        {
+         "id": "Sensor",
+         "type": "AnalogIn",
+         "params": {
+          "Pin": 1,
+          "Min": 0,
+          "Max": 3.3,
+          "Testwert": 2048
+         }
+        },
+        {
+         "id": "Anzeige",
+         "type": "Display",
+         "params": {
+          "Stellen": 3,
+          "Einheit": "V"
+         }
+        }
+       ],
+       "lines": [
+        {
+         "from": {
+          "block": "Sensor",
+          "port": 0
+         },
+         "to": {
+          "block": "Anzeige",
+          "port": 0
+         }
+        }
+       ]
+      }
+     },
+     "checks": [
+      {
+       "block": "AnalogIn",
+       "params": {
+        "Pin": 1,
+        "Min": 0,
+        "Max": 3.3,
+        "Testwert": 2048
+       }
+      },
+      {
+       "line": {
+        "from": "AnalogIn",
+        "to": "Display"
+       }
+      },
+      {
+       "signal": "AnalogIn",
+       "final": 1.6504,
+       "tol": 0.001,
+       "message": "Mit Testwert 2048 sollte der Eingang 2048/4095 · 3,3 V ≈ 1,65 V liefern."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "blinken",
+   "title": "Blinken mit dem digitalen Ausgang",
+   "text": "02-blinken.md",
+   "start": {
+    "kind": "model",
+    "content": {
+     "stopTime": 5,
+     "step": 0.01,
+     "blocks": [],
+     "lines": []
+    }
+   },
+   "tasks": [
+    {
+     "id": "puls",
+     "text": "Lass eine LED an **Pin 2** im Sekundentakt blinken: **Puls** (Periode 1 s, 50 %) → **Digitaler Ausgang** (Pin 2). Die Schrittweite bleibt 10 ms.",
+     "hint": "Der digitale Ausgang ist an, sobald sein Eingang mindestens 0,5 ist. Der Puls liefert 1 und 0.",
+     "solution": {
+      "model": {
+       "stopTime": 5,
+       "step": 0.01,
+       "blocks": [
+        {
+         "id": "Takt",
+         "type": "Pulse",
+         "params": {
+          "Periode": 1,
+          "Breite_Prozent": 50
+         }
+        },
+        {
+         "id": "LED",
+         "type": "DigitalOut",
+         "params": {
+          "Pin": 2
+         }
+        }
+       ],
+       "lines": [
+        {
+         "from": {
+          "block": "Takt",
+          "port": 0
+         },
+         "to": {
+          "block": "LED",
+          "port": 0
+         }
+        }
+       ]
+      }
+     },
+     "checks": [
+      {
+       "block": "Pulse",
+       "params": {
+        "Periode": 1,
+        "Breite_Prozent": 50
+       }
+      },
+      {
+       "block": "DigitalOut",
+       "params": {
+        "Pin": 2
+       }
+      },
+      {
+       "line": {
+        "from": "Pulse",
+        "to": "DigitalOut"
+       }
+      },
+      {
+       "signal": "Pulse",
+       "at": 0.25,
+       "value": 1
+      },
+      {
+       "signal": "Pulse",
+       "at": 0.75,
+       "value": 0
+      },
+      {
+       "device": true
+      }
+     ]
+    },
+    {
+     "id": "board",
+     "optional": true,
+     "text": "Freiwillig, mit Board: Verbinde den ESP32-S3 (**Start → Gerät verbinden**) und starte das Modell auf dem Gerät. Die LED an Pin 2 blinkt.",
+     "hint": "WebUSB geht in Chrome und Edge. Das Board braucht die MatPerfekt-Firmware (siehe firmware/README.md).",
+     "checks": [
+      {
+       "board": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "regler",
+   "title": "Ein Regler für das Gerät",
+   "text": "03-regler.md",
+   "start": {
+    "kind": "model",
+    "content": {
+     "stopTime": 5,
+     "step": 0.01,
+     "blocks": [],
+     "lines": []
+    }
+   },
+   "tasks": [
+    {
+     "id": "kreis",
+     "text": "Baue den Regler für den Schwebekörper: Sensor **Höhe** (Analoger Eingang Pin 1, 0 … 1, Testwert 1024) und **Sollwert** (Konstante 0,5) → Regelabweichung → **PI-Regler** (Kp = 2, Ki = 1, D aus) → **Begrenzung** 0 … 1 → **Verstärkung** 4095 → **PWM-Ausgang** an Pin 5.",
+     "hint": "Der PWM-Ausgang erwartet 0 … 4095 (4095 = dauernd an), deshalb die Verstärkung 4095 hinter der Begrenzung. Höhe auf Eingang 2 der Summe.",
+     "solution": {
+      "model": {
+       "stopTime": 10,
+       "step": 0.01,
+       "blocks": [
+        {
+         "id": "Höhe",
+         "type": "AnalogIn",
+         "params": {
+          "Pin": 1,
+          "Min": 0,
+          "Max": 1,
+          "Testwert": 1024
+         }
+        },
+        {
+         "id": "Sollwert",
+         "type": "Constant",
+         "params": {
+          "Wert": 0.5
+         }
+        },
+        {
+         "id": "Regelabweichung",
+         "type": "Sum",
+         "params": {
+          "Vorzeichen2": -1
+         }
+        },
+        {
+         "id": "Regler",
+         "type": "PID",
+         "params": {
+          "Kp": 2,
+          "Ki": 1,
+          "D_aktiv": 0,
+          "AntiWindup": 2,
+          "u_min": 0,
+          "u_max": 1
+         }
+        },
+        {
+         "id": "Stellglied",
+         "type": "Saturation",
+         "params": {
+          "Min": 0,
+          "Max": 1
+         }
+        },
+        {
+         "id": "Tastgrad",
+         "type": "Gain",
+         "params": {
+          "K": 4095
+         }
+        },
+        {
+         "id": "Gebläse",
+         "type": "PwmOut",
+         "params": {
+          "Pin": 5,
+          "Frequenz": 1000
+         }
+        },
+        {
+         "id": "Scope",
+         "type": "Scope",
+         "params": {
+          "Eingaenge": 2
+         }
+        }
+       ],
+       "lines": [
+        {
+         "from": {
+          "block": "Sollwert",
+          "port": 0
+         },
+         "to": {
+          "block": "Regelabweichung",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Höhe",
+          "port": 0
+         },
+         "to": {
+          "block": "Regelabweichung",
+          "port": 1
+         }
+        },
+        {
+         "from": {
+          "block": "Regelabweichung",
+          "port": 0
+         },
+         "to": {
+          "block": "Regler",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Regler",
+          "port": 0
+         },
+         "to": {
+          "block": "Stellglied",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Stellglied",
+          "port": 0
+         },
+         "to": {
+          "block": "Tastgrad",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Tastgrad",
+          "port": 0
+         },
+         "to": {
+          "block": "Gebläse",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Höhe",
+          "port": 0
+         },
+         "to": {
+          "block": "Scope",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Stellglied",
+          "port": 0
+         },
+         "to": {
+          "block": "Scope",
+          "port": 1
+         }
+        }
+       ]
+      }
+     },
+     "checks": [
+      {
+       "block": "AnalogIn",
+       "params": {
+        "Pin": 1
+       }
+      },
+      {
+       "block": "PID",
+       "params": {
+        "Kp": 2,
+        "Ki": 1
+       }
+      },
+      {
+       "block": "Saturation",
+       "params": {
+        "Min": 0,
+        "Max": 1
+       }
+      },
+      {
+       "block": "PwmOut",
+       "params": {
+        "Pin": 5
+       }
+      },
+      {
+       "line": {
+        "from": "AnalogIn",
+        "to": "Sum",
+        "input": 2
+       }
+      },
+      {
+       "line": {
+        "from": "Gain",
+        "to": "PwmOut"
+       }
+      },
+      {
+       "connected": true
+      },
+      {
+       "signal": "Saturation",
+       "min": 0,
+       "max": 1
+      },
+      {
+       "device": true
+      }
+     ]
+    },
+    {
+     "id": "schritt",
+     "text": "Der Regler soll auf dem Gerät alle **5 ms** rechnen. Stelle die Schrittweite um.",
+     "hint": "Ins leere Diagramm klicken, `Schrittweite in s` = 0.005. Auf dem Gerät geht nur eine ganze Zahl von Millisekunden, die 1000 teilt.",
+     "solution": {
+      "model": {
+       "stopTime": 10,
+       "step": 0.005,
+       "blocks": [
+        {
+         "id": "Höhe",
+         "type": "AnalogIn",
+         "params": {
+          "Pin": 1,
+          "Min": 0,
+          "Max": 1,
+          "Testwert": 1024
+         }
+        },
+        {
+         "id": "Sollwert",
+         "type": "Constant",
+         "params": {
+          "Wert": 0.5
+         }
+        },
+        {
+         "id": "Regelabweichung",
+         "type": "Sum",
+         "params": {
+          "Vorzeichen2": -1
+         }
+        },
+        {
+         "id": "Regler",
+         "type": "PID",
+         "params": {
+          "Kp": 2,
+          "Ki": 1,
+          "D_aktiv": 0,
+          "AntiWindup": 2,
+          "u_min": 0,
+          "u_max": 1
+         }
+        },
+        {
+         "id": "Stellglied",
+         "type": "Saturation",
+         "params": {
+          "Min": 0,
+          "Max": 1
+         }
+        },
+        {
+         "id": "Tastgrad",
+         "type": "Gain",
+         "params": {
+          "K": 4095
+         }
+        },
+        {
+         "id": "Gebläse",
+         "type": "PwmOut",
+         "params": {
+          "Pin": 5,
+          "Frequenz": 1000
+         }
+        },
+        {
+         "id": "Scope",
+         "type": "Scope",
+         "params": {
+          "Eingaenge": 2
+         }
+        }
+       ],
+       "lines": [
+        {
+         "from": {
+          "block": "Sollwert",
+          "port": 0
+         },
+         "to": {
+          "block": "Regelabweichung",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Höhe",
+          "port": 0
+         },
+         "to": {
+          "block": "Regelabweichung",
+          "port": 1
+         }
+        },
+        {
+         "from": {
+          "block": "Regelabweichung",
+          "port": 0
+         },
+         "to": {
+          "block": "Regler",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Regler",
+          "port": 0
+         },
+         "to": {
+          "block": "Stellglied",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Stellglied",
+          "port": 0
+         },
+         "to": {
+          "block": "Tastgrad",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Tastgrad",
+          "port": 0
+         },
+         "to": {
+          "block": "Gebläse",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Höhe",
+          "port": 0
+         },
+         "to": {
+          "block": "Scope",
+          "port": 0
+         }
+        },
+        {
+         "from": {
+          "block": "Stellglied",
+          "port": 0
+         },
+         "to": {
+          "block": "Scope",
+          "port": 1
+         }
+        }
+       ]
+      }
+     },
+     "checks": [
+      {
+       "setting": "step",
+       "value": 0.005
+      },
+      {
+       "device": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "tune",
+   "title": "Monitor & Tune am Board",
+   "text": "04-tune.md",
+   "start": {
+    "kind": "model",
+    "content": {
+     "stopTime": 10,
+     "step": 0.005,
+     "blocks": [
+      {
+       "id": "Höhe",
+       "type": "AnalogIn",
+       "params": {
+        "Pin": 1,
+        "Min": 0,
+        "Max": 1,
+        "Testwert": 1024
+       }
+      },
+      {
+       "id": "Sollwert",
+       "type": "Constant",
+       "params": {
+        "Wert": 0.5
+       }
+      },
+      {
+       "id": "Regelabweichung",
+       "type": "Sum",
+       "params": {
+        "Vorzeichen2": -1
+       }
+      },
+      {
+       "id": "Regler",
+       "type": "PID",
+       "params": {
+        "Kp": 2,
+        "Ki": 1,
+        "D_aktiv": 0,
+        "AntiWindup": 2,
+        "u_min": 0,
+        "u_max": 1
+       }
+      },
+      {
+       "id": "Stellglied",
+       "type": "Saturation",
+       "params": {
+        "Min": 0,
+        "Max": 1
+       }
+      },
+      {
+       "id": "Tastgrad",
+       "type": "Gain",
+       "params": {
+        "K": 4095
+       }
+      },
+      {
+       "id": "Gebläse",
+       "type": "PwmOut",
+       "params": {
+        "Pin": 5,
+        "Frequenz": 1000
+       }
+      },
+      {
+       "id": "Scope",
+       "type": "Scope",
+       "params": {
+        "Eingaenge": 2
+       }
+      }
+     ],
+     "lines": [
+      {
+       "from": {
+        "block": "Sollwert",
+        "port": 0
+       },
+       "to": {
+        "block": "Regelabweichung",
+        "port": 0
+       }
+      },
+      {
+       "from": {
+        "block": "Höhe",
+        "port": 0
+       },
+       "to": {
+        "block": "Regelabweichung",
+        "port": 1
+       }
+      },
+      {
+       "from": {
+        "block": "Regelabweichung",
+        "port": 0
+       },
+       "to": {
+        "block": "Regler",
+        "port": 0
+       }
+      },
+      {
+       "from": {
+        "block": "Regler",
+        "port": 0
+       },
+       "to": {
+        "block": "Stellglied",
+        "port": 0
+       }
+      },
+      {
+       "from": {
+        "block": "Stellglied",
+        "port": 0
+       },
+       "to": {
+        "block": "Tastgrad",
+        "port": 0
+       }
+      },
+      {
+       "from": {
+        "block": "Tastgrad",
+        "port": 0
+       },
+       "to": {
+        "block": "Gebläse",
+        "port": 0
+       }
+      },
+      {
+       "from": {
+        "block": "Höhe",
+        "port": 0
+       },
+       "to": {
+        "block": "Scope",
+        "port": 0
+       }
+      },
+      {
+       "from": {
+        "block": "Stellglied",
+        "port": 0
+       },
+       "to": {
+        "block": "Scope",
+        "port": 1
+       }
+      }
+     ]
+    }
+   },
+   "tasks": [
+    {
+     "id": "verbinden",
+     "optional": true,
+     "text": "Freiwillig, mit Board: Verbinde das Board, starte das Modell auf dem Gerät und verstelle im laufenden Betrieb `Kp` des Reglers. Beobachte Höhe und Stellgröße im Scope.",
+     "hint": "Einstellbare Parameter sind grün markiert (Schalter **Tune** im Eigenschaften-Panel). Andere Änderungen brauchen einen Neustart auf dem Gerät.",
+     "checks": [
+      {
+       "board": true
+      },
+      {
+       "device": true
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

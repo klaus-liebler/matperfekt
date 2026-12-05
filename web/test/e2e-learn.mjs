@@ -60,6 +60,11 @@ try {
         await learn.begin(course, lesson);
         const out = [];
         for (const t of lesson.tasks) {
+          // Freiwillige Aufgaben am Board: ohne Board muss Prüfen sagen, dass keins verbunden ist
+          if (t.optional && t.checks.some(c => 'board' in c)) {
+            if (await learn.check(t) || !learn.task(t).results.some(r => r.text.startsWith('Kein Board'))) out.push(`${t.id}: ohne Board nicht als fehlend gemeldet`);
+            continue;
+          }
           try { await learn.apply(t); } catch (e) { out.push(`${t.id}: Lösung übernehmen: ${e.message}`); continue; }
           // Modell: Parameter werden im Workspace berechnet, das dauert einen Moment
           let ok = false;
@@ -70,8 +75,8 @@ try {
       }, { cid: c.id, lid: l.id });
       check(!problems.length, `${l.title}${problems.length ? ': ' + problems.join(' | ') : ''}`);
     }
-    const share = await page.evaluate(id => window.mp.learn.courses.find(c => c.id === id) && document.querySelector('.lp-bar') !== null, c.id);
-    check(share, `${c.title}: Fortschritt angezeigt`);
+    const share = await page.evaluate(async id => { const l = window.mp.learn; l.pick(l.courses.find(c => c.id === id)); await document.querySelector('learn-panel').updateComplete; return document.querySelector('.lp-lessons') && [...document.querySelectorAll('.lp-lessons li')].every(li => li.classList.contains('done')); }, c.id);
+    check(share, `${c.title}: alle Lektionen als erledigt markiert`);
   }
   // Fortschritt bleibt nach dem Neuladen erhalten
   const before = await page.evaluate(() => localStorage.getItem('matperfekt.lernen'));

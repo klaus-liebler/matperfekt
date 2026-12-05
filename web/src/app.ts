@@ -61,12 +61,16 @@ void shell.updateComplete.then(async () => {
     source: () => (documents.front?.kind === 'script' ? scriptApp.source : undefined),
     model: () => model,
     runnable: () => modelApp.runnable(),
+    board: () => deviceConnection.name,
     ready: () => project.ready,
     courseFiles: () => project.listFolder('kurse'),
     read: p => project.read(p),
     async openFile(path, kind, content) {
       if (!(await project.exists(path)))
-        await project.write(path, kind === 'model' ? serialize({ name: path, model: { stopTime: 10, step: 0.01, blocks: [], lines: [], ...(content as object) }, csharp: '' }) : String(content));
+        await project.write(path, kind === 'model'
+          // Blöcke ohne Lage ordnet autoLayout an, wie bei Modellen aus Skripten
+          ? serialize({ name: path, model: autoLayout({ stopTime: 10, step: 0.01, blocks: [], lines: [], ...structuredClone(content as object) }), csharp: '' })
+          : String(content));
       await openProjectFile(path);
     },
     runCommand: text => scripts.command(text),
