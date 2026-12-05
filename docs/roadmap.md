@@ -21,6 +21,14 @@ und der aktuelle Stand dieses Repos.
 Prioritäten: **P1** = für den Lehrbetrieb nötig, **P2** = deutlich besser mit, **P3** = später/optional.
 Aufwand: **S** ≤ 1 Tag, **M** einige Tage, **L** mehr als eine Woche.
 
+## Entscheidungen
+
+- **Diagramm-Simulation läuft in C#** (Klaus, 5.12.2026). Der TypeScript-Simulator wird abgelöst, neue Blöcke werden nur noch in C# implementiert. Der Diagramm-Editor bleibt in TypeScript.
+- **Lehrstrecken im Labor** (Klaus, 5.12.2026): eine **Schwebekörper-Strecke** und eine **Füllstandsstrecke**.
+  Die Schwebekörper-Strecke zeigt PTn-Verhalten und wird vereinfacht als **Totzeit + PT1 nach Küpfmüller** modelliert
+  (Verzugszeit Tu als Totzeit, Ausgleichszeit Tg als Zeitkonstante). Ein fertiges Vorbild dafür hat MATLAB nicht.
+  Für die Füllstandsstrecke wird ein **Kennlinienglied** gebraucht.
+
 ## Was schon da ist
 
 | Bereich | Bestand |
@@ -45,7 +53,7 @@ Ziel: Jede Standard-Übung „Regelkreis aufbauen und simulieren“ lässt sich 
 | Variable Schrittweite mit Fehlerschätzung (ode45 Dormand-Prince, ode23) | Solver `ode45`, `ode23` | P1 | M | Fester Schritt bleibt Standard für Hardware |
 | Nulldurchgangserkennung | Zero-Crossing Detection | P2 | M | Für Relay, Saturation, Switch genaue Schaltzeitpunkte |
 | Mehrere Abtastzeiten, Abtastzeit-Farben, Rate Transition | Sample Time Colors, Rate Transition | P1 | M | Wichtig für digitale Regelung (Regler diskret, Strecke kontinuierlich) |
-| Simulation im Web Worker | – | P1 | M | Oberfläche bleibt bedienbar, Stopp-Knopf wie bei Skripten |
+| **Simulationskern in C#** (WASM, im Web Worker) | – | P1 | L | Entschieden 5.12.2026: ersetzt `web/src/engine/simulator.ts`. Ein Kern für Standardblöcke, eigene C#-Blöcke, ode45, Linearisierung und `Sim()` aus Skripten. Oberfläche bleibt bedienbar, Stopp-Knopf wie bei Skripten. Der Editor bleibt in TypeScript und schickt nur das Modell (`.mpm.json`) |
 | Display-Block, Scope mit mehreren Achsen, Cursor, Messwerte | Display, Scope (Cursor Measurements) | P1 | M | Überschwingen/Anstiegszeit direkt im Scope ablesen |
 | XY Graph | Sinks | P2 | S | Phasenporträts |
 | Masken für Subsysteme (Parameterdialog, Bild) | Mask Editor | P2 | M | Nach den Subsystemen des anderen Threads |
@@ -93,6 +101,24 @@ Ziel: Simulink-Modelle aus dem Skript analysieren, wie `linearize` und `sim` in 
 | 3D-Grafik | `plot3`, `surf`, `mesh`, `contour` | P3 | L | Für Regelung selten nötig |
 | Symbolisches Rechnen | Symbolic Math Toolbox | P3 | L | Nicht geplant, höchstens einfache Ableitungen |
 
+### Import von MATLAB-Skripten (`.m` → C#)
+
+Einmalige Konvertierung beim Import, kein MATLAB-Interpreter zur Laufzeit. Das Ergebnis ist normales C# auf Basis der Skript-API,
+das man danach weiterbearbeitet. Prio **P2**, Aufwand **L**, sinnvoll erst nach Phase 2 und 4, weil der Konverter nur das abbilden kann, was die API kann.
+
+- **Ansatz:** Parser für MATLAB-Syntax in C# (Lexer + rekursiver Abstieg), leichte Typableitung (Skalar, Matrix, System, Text),
+  Ausgabe als C#-Top-Level-Skript. Eine Zuordnungstabelle MATLAB-Funktion → API (`tf` → `Tf`, `step` → `Step`, `plot` → `Plot` …)
+  ist die gleiche wie in `docs/script-api.md` und wird daraus gepflegt. Ansicht nebeneinander: links `.m`, rechts C#, Hinweise pro Zeile.
+- **Gut machbar (typische Übungsskripte):** Zuweisungen, Matrix-Literale `[1 2; 3 4]`, Bereiche `a:h:b`, `'`, `.*`, `./`, `.^`, `\`,
+  `for`/`while`/`if`/`switch`, Indizes 1-basiert → 0-basiert inkl. `end`, `A(:,2)`, Kommentare `%`, `disp`/`fprintf`,
+  lokale Funktionen und Funktionsdateien → C#-Methoden, alle Funktionen, die die Skript-API kennt.
+- **Mit Einschränkungen:** Mehrfachrückgabe `[y,t] = step(G)` → Tupel/Ergebnisobjekt, Strukturen mit festen Feldern,
+  Implizite Erweiterung (Matrix + Zeilenvektor), `hold on`/`figure`-Zustand.
+- **Nicht automatisch:** `eval`, dynamische Feldnamen, Cell-Arrays mit gemischten Typen, `global`, `nargin`/`varargout`-Tricks,
+  Funktionen ohne Gegenstück in der API. Diese Stellen werden als `// TODO (MATLAB): …` mit der Originalzeile ausgegeben, sodass der Code
+  trotzdem kompiliert oder die Fehlermeldung direkt auf die Stelle zeigt.
+- **Tests:** Beispielskripte aus der Control-Toolbox-Doku konvertieren, ausführen und mit den bekannten Ergebnissen vergleichen.
+
 ## Phase 5: Blockbibliothek ausbauen (P1/P2)
 
 Gegliedert wie die Simulink-Bibliotheken. Fett = P1.
@@ -105,13 +131,13 @@ Gegliedert wie die Simulink-Bibliotheken. Fett = P1.
 | Discontinuities | **Backlash**, **Quantizer**, Coulomb & Viscous Friction, Hit Crossing |
 | Math Operations | **Trigonometric/Math Function**, **MinMax**, **Sign**, **Divide**, Bias, Rounding, Polynomial, Dot Product |
 | Logic | **Relational/Logical Operator**, **Compare To Constant**, Detect Rise/Fall, Interval Test |
-| Lookup Tables | **1-D Lookup Table**, 2-D Lookup Table |
+| Lookup Tables | **1-D Lookup Table als Kennlinienglied** mit tabellarischer Eingabe der Stützpunkte und CSV-Import (in Arbeit im Editor-Thread), 2-D Lookup Table |
 | Signal Routing | **Goto/From**, **Multiport Switch**, **Manual Switch** |
 | Sinks | **Stop Simulation**, **Terminator** |
 | Ports & Subsystems | Enabled/Triggered Subsystem, If/Switch Case |
 | User-Defined | **C#-Funktionsblock im Modell** (wie MATLAB Function: Code direkt im Block, ohne eigene Datei) |
 | Dashboard | **Slider, Knob, Toggle, Lamp, Gauge, Display** im Diagramm. Wichtig für Monitor & Tune |
-| Streckenbibliothek | **Fertige Lehrstrecken**: DC-Motor, Wassertank, invertiertes Pendel, Feder-Masse-Dämpfer, Kugel-auf-Balken, Wärmestrecke |
+| Streckenbibliothek | **Schwebekörper (Totzeit + PT1 nach Küpfmüller) und Füllstand (mit Kennlinienglied)** zuerst, jeweils als Modell und als Hardware-Aufbau. Später DC-Motor, Feder-Masse-Dämpfer, Wärmestrecke |
 
 ## Phase 6: Echte Hardware (P1)
 
@@ -131,7 +157,7 @@ Ziel: Monitor & Tune wie im Simulink-External-Mode, mit ESP32-S3, später STM32.
 
 | Feature | Vorbild | Prio | Aufwand | Anmerkung |
 |---|---|---|---|---|
-| Systemidentifikation aus Messdaten | `tfest`, `procest`, System Identification App | P1 | M | PT1/PT2/PT1Tt aus Sprungantwort anpassen; zusammen mit Phase 6 der Laborklassiker |
+| Systemidentifikation aus Messdaten | `tfest`, `procest`, System Identification App | P1 | M | PT1/PT2/PT1Tt aus Sprungantwort anpassen, Tu/Tg per Wendetangente (Küpfmüller) für die Schwebekörper-Strecke; zusammen mit Phase 6 der Laborklassiker |
 | Live-Skripte: Text, Formeln, Code und Diagramme in einem Dokument | Live Editor (`.mlx`) | P2 | L | Für Übungsblätter und Laborberichte |
 | Aufgaben mit automatischer Prüfung | MATLAB Grader | P2 | M | Erwartete Kennwerte (z. B. Phasenreserve ≥ 45°) prüfen |
 | Teilen per Link, Export als HTML/PDF-Bericht | `publish` | P2 | M | |
@@ -145,16 +171,13 @@ Requirements/Verifikations-Toolboxen, Fach-Toolboxen (Aerospace, HDL, Vehicle) u
 
 ## Vorgeschlagene Reihenfolge
 
-1. Phase 1 (Workspace-Parameter, To Workspace, Vektorsignale, Simulation im Worker, Abtastzeiten, ode45)
+1. Phase 1, beginnend mit dem Simulationskern in C#; danach Workspace-Parameter, To Workspace, Vektorsignale, Abtastzeiten und ode45 direkt im neuen Kern
 2. Phase 2 P1 (PID-Entwurf, Totzeit, `lqr`/`place`) und Phase 3 (`Sim`, Linearisieren)
 3. Phase 5 P1-Blöcke inkl. Dashboard und Lehrstrecken
 4. Phase 6 (Hardware-Blöcke, generische Firmware), danach Systemidentifikation aus Phase 7
-5. Control System Designer (interaktiv), Phase 4 Rest
+5. Control System Designer (interaktiv), Phase 4 Rest, danach `.m`-Import
 6. Übrige P2/P3
 
 ## Offene Fragen
 
-- Soll die Diagramm-Simulation in C# (WASM) laufen statt in TypeScript? Dann gäbe es einen gemeinsamen Kern für Skript-ODE-Löser,
-  Linearisierung und eigene Blöcke. Vorschlag: ja, als Teil von „Simulation im Web Worker“ entscheiden.
-- Welche Lehrstrecken werden im Labor tatsächlich eingesetzt? Die sollten zuerst als Modelle und als Hardware-Aufbau kommen.
 - Wird `.mat`-Import gebraucht, oder reicht CSV?
