@@ -8,8 +8,12 @@ import { formatVector } from '../engine/block';
 import { expressionsOf, withValues, workspaceSignals, type Values } from '../engine/expressions';
 import { parse, serialize } from '../model-io';
 import type { ScriptHost } from '../csharp/dotnet';
+import type { Band, Fill, GuideLine, Handle, Point } from '../ui/scope';
 
-export interface Series { x: number[]; y: number[]; label: string; style?: string }
+/** Meldung eines interaktiven Skripts an die Oberfläche (Api/Ui.cs, Ui.Send): op und je nach op weitere Felder */
+export interface UiUpdate { op: string; [key: string]: unknown }
+
+export interface Series { x: number[]; y: number[]; label: string; style?: string; color?: string; width?: number; nolegend?: boolean }
 /** Ein (Teil-)Diagramm. Felder 0-basiert, zeilenweise; span umfasst ein Rechteck aus Feldern. */
 export interface Axes {
   row: number; col: number; rowSpan: number; colSpan: number;
@@ -17,6 +21,8 @@ export interface Axes {
   xlim: [number | null, number | null]; ylim: [number | null, number | null];
   xscale: 'linear' | 'log';
   series: Series[];
+  /** Zusätze (Ui.cs): Hilfslinien, Bänder, Flächen, Punkte, ziehbare Griffe, gleicher Maßstab */
+  lines?: GuideLine[]; bands?: Band[]; fills?: Fill[]; points?: Point[]; handles?: Handle[]; equal?: boolean;
 }
 export interface Figure { title: string; rows: number; cols: number; axes: Axes[] }
 
@@ -40,6 +46,8 @@ export interface HostIO {
   vars?(v: Variable[]): void;
   /** Zeitprofil: Zeile (ab 0), Durchläufe, Millisekunden */
   profile?(lines: [number, number, number][]): void;
+  /** Bedienelemente, Messwerte, Linienschreiber, Flächen (Ui.cs) */
+  ui?(updates: UiUpdate[]): void;
 }
 
 /** Ordnet Blöcke ohne Position von links nach rechts nach ihrer Tiefe im Signalfluss an. */
@@ -141,16 +149,31 @@ export function createScriptHost(io: HostIO, figures: Figure[] = []): { host: Sc
         if (title !== undefined) axes.title = title;
         return 'null';
       }
+      case 'redraw': figures.length = 0; axes = undefined; old = false; return 'null';
+      case 'ui': io.ui?.(JSON.parse(json)); return 'null';
+      case 'guide': { const a = currentAxes(); (a.lines ??= []).push(JSON.parse(json)); return 'null'; }
+      case 'band': {
+        const b = JSON.parse(json) as { x?: (number | null)[]; y?: (number | null)[]; color?: string }, a = currentAxes();
+        (a.bands ??= []).push({ x: b.x?.map(v => v ?? NaN) as [number, number] | undefined, y: b.y?.map(v => v ?? NaN) as [number, number] | undefined, color: b.color });
+        return 'null';
+      }
+      case 'fill': {
+        const f = JSON.parse(json) as { x: (number | null)[]; y0: (number | null)[]; y1: (number | null)[]; color?: string }, a = currentAxes(), n = (v: (number | null)[]) => v.map(e => e ?? NaN);
+        (a.fills ??= []).push({ x: n(f.x), y0: n(f.y0), y1: n(f.y1), color: f.color });
+        return 'null';
+      }
+      case 'point': { const a = currentAxes(); (a.points ??= []).push(JSON.parse(json)); return 'null'; }
+      case 'handle': { const a = currentAxes(); (a.handles ??= []).push(JSON.parse(json)); return 'null'; }
       case 'labels': {
-        const l = JSON.parse(json) as Partial<Pick<Axes, 'title' | 'xlabel' | 'ylabel' | 'xlim' | 'ylim' | 'xscale'>>;
+        const l = JSON.parse(json) as Partial<Pick<Axes, 'title' | 'xlabel' | 'ylabel' | 'xlim' | 'ylim' | 'xscale' | 'equal'>>;
         Object.assign(currentAxes(), l);
         return 'null';
       }
       case 'plot': {
-        const { x, y, label, style } = JSON.parse(json) as { x: (number | null)[]; y: (number | null)[]; label: string; style?: string };
+        const { x, y, label, style, color, width, nolegend } = JSON.parse(json) as { x: (number | null)[]; y: (number | null)[]; label: string; style?: string; color?: string; width?: number; nolegend?: boolean };
         if (old) { figures.length = 0; axes = undefined; old = false; }
         const a = currentAxes();
-        a.series.push({ x: x.map(v => v ?? NaN), y: y.map(v => v ?? NaN), label: label || `y${a.series.length + 1}`, style });
+        a.series.push({ x: x.map(v => v ?? NaN), y: y.map(v => v ?? NaN), label: nolegend ? '' : label || `y${a.series.length + 1}`, style, color, width, nolegend });
         return 'null';
       }
       case 'simulate': {

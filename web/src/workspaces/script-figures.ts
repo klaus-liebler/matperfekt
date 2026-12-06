@@ -31,7 +31,8 @@ export class ScriptFigures extends LitElement {
     this.figEls?.forEach((el, i) => el.querySelectorAll('canvas').forEach((c, k) => {
       const a = scripts.figures[i]?.axes[k];
       if (!a) return;
-      const p = drawPlot(c, a.series, { title: a.title, xlabel: a.xlabel, ylabel: a.ylabel, xlim: a.xlim, ylim: a.ylim, xscale: a.xscale, cursors: this.cursors.get(a) });
+      const p = drawPlot(c, a.series, { title: a.title, xlabel: a.xlabel, ylabel: a.ylabel, xlim: a.xlim, ylim: a.ylim, xscale: a.xscale, cursors: this.cursors.get(a),
+        lines: a.lines, bands: a.bands, fills: a.fills, points: a.points, handles: a.handles, equal: a.equal });
       if (p) this.plotted.set(a, p);
     }));
   }

@@ -149,7 +149,7 @@ class ScriptEngine {
           const m = e.data;
           switch (m.type) {
             case 'progress': this.setStatus(m.text, 'busy'); break;
-            case 'print': case 'vars': case 'checked': case 'evaluated': case 'assisted': case 'compiled': case 'loading': break; // siehe getWorker, check, evaluate, assist, compile
+            case 'print': case 'vars': case 'checked': case 'evaluated': case 'assisted': case 'compiled': case 'loading': case 'ui': case 'dispatched': break; // siehe getWorker, check, evaluate, assist, compile
             case 'profile': {
               const code = source.split('\n');
               this.profile = m.lines.map(([line, count, ms]) => ({ line, count, ms, code: code[line]?.trim() ?? '' })).sort((a, b) => b.ms - a.ms);

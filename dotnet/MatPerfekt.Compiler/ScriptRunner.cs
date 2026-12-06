@@ -17,7 +17,7 @@ public sealed partial class ScriptRunner
 {
     public const string ScriptFile = "Skript.cs";
     private static readonly (string File, string Source)[] ApiSources =
-        new[] { "ScriptApi.cs", "Matrix.cs", "Control.cs", "Numerics.cs", "LinAlg.cs", "Workspace.cs" }.Select(f => (f, BlockCompiler.ReadResource("MatPerfekt." + f))).ToArray();
+        new[] { "ScriptApi.cs", "Matrix.cs", "Control.cs", "Numerics.cs", "LinAlg.cs", "Workspace.cs", "Ui.cs" }.Select(f => (f, BlockCompiler.ReadResource("MatPerfekt." + f))).ToArray();
     private const string ApiAssemblyName = "MatPerfekt.ScriptApi";
     private const string GlobalUsings = """
         global using System;
@@ -108,6 +108,32 @@ public sealed partial class ScriptRunner
     private static bool Empty(Diagnostic d) => d.Id is "CS5001" or "CS8937";
 
     /// <summary>Code-Analyse beim Tippen: nur prüfen, nicht ausführen.</summary>
+    /// <summary>Neuer Versuch: Bedienelemente und Rückrufe (Interact, Live) des vorigen Skripts vergessen.</summary>
+    public void ResetUi() => Api().Asm.GetType("MatPerfekt.Scripting.Ui")!.GetMethod("Reset")!.Invoke(null, null);
+
+    /// <summary>
+    /// Bedienung aus der Oberfläche (Regler, Taster, Takt) an Interact/Live des zuletzt gelaufenen Skripts.
+    /// Antwort: null oder Fehlermeldung. Ausgaben (Print) gehen wie bei Skripten an host.
+    /// </summary>
+    public string? Dispatch(string json, Func<string, string, string> host)
+    {
+        var hostType = Api().Asm.GetType("MatPerfekt.Scripting.Host")!;
+        hostType.GetField("Call")!.SetValue(null, host);
+        var oldOut = Console.Out;
+        var oldCulture = System.Globalization.CultureInfo.CurrentCulture;
+        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
+        using var writer = new HostWriter(host);
+        Console.SetOut(writer);
+        try { return (string?)Api().Asm.GetType("MatPerfekt.Scripting.Ui")!.GetMethod("Dispatch")!.Invoke(null, [json]); }
+        catch (TargetInvocationException tie) when (tie.InnerException is { } ex) { return $"{ex.GetType().Name}: {ex.Message}"; }
+        finally
+        {
+            writer.Flush();
+            Console.SetOut(oldOut);
+            System.Globalization.CultureInfo.CurrentCulture = oldCulture;
+        }
+    }
+
     public ScriptResult Check(string source)
     {
         var sw = Stopwatch.StartNew();

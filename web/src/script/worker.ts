@@ -5,12 +5,12 @@
 (globalThis as { dotnetSidecar?: boolean }).dotnetSidecar = true;
 
 import { simulateIn } from '../engine/sim-core';
-import { loadDotnet, assistCSharp, checkCSharpScript, compileCSharp, CS_PREFIX, evaluateCSharp, runCSharpScript, setDotnetBase, setLoadReporter, storeSeries, type LoadState, type CompileResult, syncEvaluator, type Assist, type AssistKind, type ScriptResult } from '../csharp/dotnet';
+import { dispatchUi, loadDotnet, assistCSharp, checkCSharpScript, compileCSharp, CS_PREFIX, evaluateCSharp, runCSharpScript, setDotnetBase, setLoadReporter, storeSeries, type LoadState, type CompileResult, syncEvaluator, type Assist, type AssistKind, type ScriptResult } from '../csharp/dotnet';
 import { replaceBlocks } from '../engine/library';
 import type { Values } from '../engine/expressions';
 import type { Model } from '../engine/model';
 import type { BlockType } from '../engine/block';
-import { createScriptHost, type Figure, type Variable } from './host';
+import { createScriptHost, type Figure, type HostIO, type UiUpdate, type Variable } from './host';
 
 /** figures: offene Diagramme, in die ein Abschnitt oder Befehl weiterzeichnet */
 export type ToWorker = { type: 'check'; id: number; source: string; base: string } | Run
@@ -21,7 +21,9 @@ export type ToWorker = { type: 'check'; id: number; source: string; base: string
   /** Signale einer Simulation als Variablen speichern */
   | { type: 'store'; t: number[]; series: Record<string, number[]>; base: string }
   /** C#-Blöcke übersetzen (Code-Editor); die Blöcke gelten danach auch für Skripte */
-  | { type: 'compile'; id: number; source: string; base: string };
+  | { type: 'compile'; id: number; source: string; base: string }
+  /** Bedienung eines interaktiven Skripts (Ui.Dispatch): {"values": …, "press": …, "tick": dt} */
+  | { type: 'dispatch'; id: number; json: string };
 export type Run = { type: 'run'; mode: 'script' | 'profile' | 'section' | 'command'; source: string; base: string; current: Model; csharp: string; figures: Figure[] };
 export type FromWorker =
   | { type: 'progress'; text: string }
@@ -37,11 +39,17 @@ export type FromWorker =
   | { type: 'assisted'; id: number; result: Assist | null }
   | { type: 'evaluated'; id: number; values: Values }
   | { type: 'done'; result: ScriptResult; figures: Figure[] }
+  /** Bedienelemente, Messwerte, Linienschreiber, Flächen eines interaktiven Skripts */
+  | { type: 'ui'; updates: UiUpdate[] }
+  /** Antwort auf dispatch; figures nur, wenn neu gezeichnet wurde */
+  | { type: 'dispatched'; id: number; error?: string; figures?: Figure[] }
   | { type: 'failed'; message: string; stack?: string };
 
 const post = (m: FromWorker) => (self as unknown as Worker).postMessage(m);
 setLoadReporter(state => post({ type: 'loading', state }));
 let compiledBlocks: string | undefined;
+/** Verbindung des letzten Laufs: Rückrufe aus Interact/Live brauchen dieselbe (Simulieren, Ausgabe …) */
+let lastIo: HostIO | undefined;
 
 /** Die C#-Blöcke des Projekts auch hier übersetzen, damit Skripte sie nutzen können. */
 async function ensureBlocks(source: string) {
@@ -86,13 +94,22 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       .catch(err => post({ type: 'print', kind: 'error', text: `To Workspace: ${(err as Error).message}` }));
     return;
   }
+  if (msg.type === 'dispatch') {
+    if (!lastIo) { post({ type: 'dispatched', id: msg.id, error: 'Es ist noch kein Skript gelaufen' }); return; }
+    let redrawn = false;
+    const { host, figures } = createScriptHost({ ...lastIo, ui: updates => post({ type: 'ui', updates }) }, []);
+    const plain = host;
+    const error = await dispatchUi(msg.json, (op, json) => { if (op === 'redraw') redrawn = true; return plain(op, json); }).catch(e => (e as Error).message);
+    post({ type: 'dispatched', id: msg.id, error: error || undefined, figures: redrawn || figures.length ? figures : undefined });
+    return;
+  }
   if (msg.type !== 'run') return;
   try {
     setDotnetBase(msg.base);
     await ensureBlocks(msg.csharp);
     const evaluate = await syncEvaluator(), dn = await loadDotnet();
     let update = false;
-    const { host, figures } = createScriptHost({
+    const io: HostIO = {
       evaluate,
       simulate: m => simulateIn(dn, m),
       print: text => post({ type: 'print', text }),
@@ -100,7 +117,10 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       current: () => { update = true; return msg.current; },
       vars: vars => post({ type: 'vars', vars }),
       profile: lines => post({ type: 'profile', lines }),
-    }, msg.figures);
+      ui: updates => post({ type: 'ui', updates }),
+    };
+    lastIo = io;
+    const { host, figures } = createScriptHost(io, msg.figures);
     const result = await runCSharpScript(msg.source, host, text => post({ type: 'progress', text }), msg.mode === 'command' ? 'RunCommand' : msg.mode === 'profile' ? 'RunProfile' : 'RunScript');
     post({ type: 'done', result, figures });
   } catch (err) {

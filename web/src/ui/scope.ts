@@ -4,10 +4,29 @@ export const DARK_SERIES = ['#facc15', '#38bdf8', '#fb7185', '#4ade80', '#c084fc
 const LIGHT = { grid: '#e3e6ec', fine: '#f0f2f5', label: '#667', text: '#334', empty: '#99a', legend: 'rgba(255,255,255,0.85)', series: SERIES as readonly string[] };
 const DARK: typeof LIGHT = { grid: '#3b4252', fine: '#2a303c', label: '#aeb6c4', text: '#e5e7eb', empty: '#7b8494', legend: 'rgba(22,26,34,0.8)', series: DARK_SERIES };
 /** Gezeichneter Bereich: x rechnet Pixel in x-Werte um. */
-export interface Plotted { x(px: number): number; xlim: [number, number]; log?: boolean }
+export interface Plotted {
+  x(px: number): number; xlim: [number, number]; log?: boolean;
+  /** y-Wert an einer Pixelzeile, und Pixel eines Datenpunkts (für Griffe) */
+  y(px: number): number; ylim: [number, number];
+  px(x: number): number; py(y: number): number;
+}
 
 /** style: Linie (Standard), "x"/"o" Marker, "stairs" Treppe (Halteglied), "dash" gestrichelt */
-export interface PlotSeries { x: ArrayLike<number>; y: ArrayLike<number>; label: string; style?: string }
+export interface PlotSeries {
+  x: ArrayLike<number>; y: ArrayLike<number>; label: string; style?: string;
+  /** feste Farbe statt der Reihenfolge; Linienbreite; ohne Eintrag in der Legende */
+  color?: string; width?: number; nolegend?: boolean;
+}
+/** Hilfslinie über die ganze Breite (y) oder Höhe (x) mit Beschriftung */
+export interface GuideLine { x?: number; y?: number; text?: string; color?: string }
+/** Farbiges Band zwischen zwei x- oder y-Werten (Toleranzband) */
+export interface Band { x?: [number, number]; y?: [number, number]; color?: string }
+/** Gefüllte Fläche zwischen y0 (Zahl oder Verlauf) und y1 über x */
+export interface Fill { x: ArrayLike<number>; y0: ArrayLike<number> | number; y1: ArrayLike<number>; color?: string; label?: string }
+/** Beschrifteter Punkt; marker: o (Kreis, Standard), x (Kreuz), s (Quadrat) */
+export interface Point { x: number; y: number; color?: string; label?: string; text?: string; marker?: 'o' | 'x' | 's' }
+/** Ziehbarer Griff */
+export interface Handle { id: string; x: number; y: number; color?: string; label?: string }
 
 /** Zeitverläufe über einem gemeinsamen Zeitvektor (Scope, Monitor). */
 export function drawScope(canvas: HTMLCanvasElement, t: number[], series: number[][], names: string[], cursor?: number) {
@@ -28,6 +47,13 @@ export interface PlotOptions {
   /** senkrechte Linien (x-Werte wie in den Daten, auch bei log. Achse) */
   cursors?: number[];
   dark?: boolean;
+  lines?: GuideLine[];
+  bands?: Band[];
+  fills?: Fill[];
+  points?: Point[];
+  handles?: Handle[];
+  /** gleicher Maßstab auf beiden Achsen (s-Ebene, Ortskurve) */
+  equal?: boolean;
 }
 
 /** Runde Teilstriche (1, 2, 5 · 10^n) im Bereich [a, b]. */
@@ -57,6 +83,13 @@ export function drawPlot(canvas: HTMLCanvasElement, input: PlotSeries[], opts: P
       if (v < lo) lo = v; if (v > hi) hi = v; if (xv < x0) x0 = xv; if (xv > x1) x1 = xv;
     }
   }
+  const extend = (xv: number, v: number) => {
+    if (logX) xv = xv > 0 ? Math.log10(xv) : NaN;
+    if (!Number.isFinite(v) || !Number.isFinite(xv)) return;
+    if (v < lo) lo = v; if (v > hi) hi = v; if (xv < x0) x0 = xv; if (xv > x1) x1 = xv;
+  };
+  for (const f of opts.fills ?? []) for (let i = 0; i < f.x.length; i++) { extend(f.x[i], f.y1[i]); extend(f.x[i], typeof f.y0 === 'number' ? f.y0 : f.y0[i]); }
+  for (const q of [...(opts.points ?? []), ...(opts.handles ?? [])]) extend(q.x, q.y);
   const fix = (v: number | null | undefined, auto: number) => (v ?? null) !== null && Number.isFinite(v) ? v! : auto;
   const T = opts.title ? 26 : 10;
   if (opts.title) { g.fillStyle = c.text; g.font = '600 12px system-ui'; g.fillText(opts.title, 54, 16); }
@@ -66,12 +99,25 @@ export function drawPlot(canvas: HTMLCanvasElement, input: PlotSeries[], opts: P
   if (lo === hi) { lo -= 1; hi += 1; } const pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
   if (x0 === x1) { x0 -= 1; x1 += 1; }
   // Marker (Pole, Nullstellen) nicht am Rand abschneiden
-  if (series.some(s => s.style === 'x' || s.style === 'o')) { const px = (x1 - x0) * 0.08; x0 -= px; x1 += px; }
+  if (series.some(s => s.style === 'x' || s.style === 'o') || opts.points?.length || opts.handles?.length) { const px = (x1 - x0) * 0.08; x0 -= px; x1 += px; }
   lo = fix(opts.ylim?.[0], lo); hi = fix(opts.ylim?.[1], hi); x0 = fix(opts.xlim?.[0], x0); x1 = fix(opts.xlim?.[1], x1);
   if (hi <= lo) hi = lo + 1;
   if (x1 <= x0) x1 = x0 + 1;
   const L = opts.ylabel ? 68 : 54, R = 10, B = opts.xlabel ? 38 : 24, unit = opts.xUnit ?? '';
+  if (opts.equal && !logX) {
+    // Gleich viele Einheiten je Pixel: die knappere Achse wird um ihre Mitte erweitert
+    const k = Math.max((x1 - x0) / (w - L - R), (hi - lo) / (h - T - B)), cx = (x0 + x1) / 2, cy = (lo + hi) / 2;
+    x0 = cx - (k * (w - L - R)) / 2; x1 = cx + (k * (w - L - R)) / 2; lo = cy - (k * (h - T - B)) / 2; hi = cy + (k * (h - T - B)) / 2;
+  }
   const X = (v: number) => L + ((v - x0) / (x1 - x0)) * (w - L - R), Y = (v: number) => T + (1 - (v - lo) / (hi - lo)) * (h - T - B);
+  const lx = (v: number) => (logX ? (v > 0 ? Math.log10(v) : NaN) : v);
+  // Bänder unter dem Gitter
+  for (const b of opts.bands ?? []) {
+    g.fillStyle = b.color ?? (opts.dark ? 'rgba(74,222,128,0.18)' : '#cdebd9');
+    const bx = b.x ? [X(lx(b.x[0])), X(lx(b.x[1]))] : [L, w - R], by = b.y ? [Y(b.y[1]), Y(b.y[0])] : [T, h - B];
+    const xa = Math.max(L, Math.min(bx[0], bx[1])), xb = Math.min(w - R, Math.max(bx[0], bx[1])), ya = Math.max(T, Math.min(by[0], by[1])), yb = Math.min(h - B, Math.max(by[0], by[1]));
+    if (xb > xa && yb > ya) g.fillRect(xa, ya, xb - xa, yb - ya);
+  }
   g.strokeStyle = c.grid; g.fillStyle = c.label; g.font = '11px system-ui'; g.lineWidth = 1;
   if (opts.xlabel) g.fillText(opts.xlabel, L + (w - L - R) / 2 - g.measureText(opts.xlabel).width / 2, h - 4);
   if (opts.ylabel) {
@@ -101,8 +147,27 @@ export function drawPlot(canvas: HTMLCanvasElement, input: PlotSeries[], opts: P
     g.fillText(txt, Math.min(Math.max(L, x - g.measureText(txt).width / 2), w - R - g.measureText(txt).width), h - B + 16);
   }
   g.save(); g.beginPath(); g.rect(L, T, w - L - R, h - T - B); g.clip();
+  for (const f of opts.fills ?? []) {
+    g.fillStyle = f.color ?? 'rgba(37,99,235,0.18)'; g.beginPath();
+    const y0 = (i: number) => (typeof f.y0 === 'number' ? f.y0 : f.y0[i]);
+    let first = true;
+    for (let i = 0; i < f.x.length; i++) { const px = X(lx(f.x[i])), py = Y(f.y1[i]); if (!Number.isFinite(px) || !Number.isFinite(py)) continue; if (first) { g.moveTo(px, py); first = false; } else g.lineTo(px, py); }
+    for (let i = f.x.length - 1; i >= 0; i--) { const px = X(lx(f.x[i])), py = Y(y0(i)); if (Number.isFinite(px) && Number.isFinite(py)) g.lineTo(px, py); }
+    g.closePath(); g.fill();
+  }
+  g.font = '11px system-ui';
+  for (const l of opts.lines ?? []) {
+    g.strokeStyle = g.fillStyle = l.color ?? c.label; g.lineWidth = 1; g.setLineDash([5, 4]); g.beginPath();
+    if (l.y !== undefined) { g.moveTo(L, Y(l.y)); g.lineTo(w - R, Y(l.y)); }
+    if (l.x !== undefined) { g.moveTo(X(lx(l.x)), T); g.lineTo(X(lx(l.x)), h - B); }
+    g.stroke(); g.setLineDash([]);
+    if (l.text) {
+      if (l.y !== undefined) g.fillText(l.text, L + 6, Y(l.y) - 4);
+      else if (l.x !== undefined) g.fillText(l.text, X(lx(l.x)) + 4, T + 12);
+    }
+  }
   series.forEach((s, k) => {
-    g.strokeStyle = g.fillStyle = c.series[k % c.series.length]; g.lineWidth = 2; g.beginPath();
+    g.strokeStyle = g.fillStyle = s.color ?? c.series[k % c.series.length]; g.lineWidth = s.width ?? 2; g.beginPath();
     if (s.style === 'x' || s.style === 'o') {
       for (let i = 0; i < s.y.length; i++) {
         const xv = s.x[i], yv = s.y[i];
@@ -126,17 +191,38 @@ export function drawPlot(canvas: HTMLCanvasElement, input: PlotSeries[], opts: P
     g.stroke();
     g.setLineDash([]);
   });
+  const marker = (px: number, py: number, m: string | undefined, r: number) => {
+    g.beginPath();
+    if (m === 'x') { g.moveTo(px - r, py - r); g.lineTo(px + r, py + r); g.moveTo(px - r, py + r); g.lineTo(px + r, py - r); g.lineWidth = 2.5; g.stroke(); }
+    else if (m === 's') { g.rect(px - r, py - r, 2 * r, 2 * r); g.fill(); }
+    else { g.arc(px, py, r, 0, 2 * Math.PI); g.fill(); }
+  };
+  for (const q of opts.points ?? []) {
+    const px = X(lx(q.x)), py = Y(q.y);
+    if (!Number.isFinite(px) || !Number.isFinite(py)) continue;
+    g.strokeStyle = g.fillStyle = q.color ?? c.text;
+    marker(px, py, q.marker, 4.5);
+    if (q.text) { g.font = '11px system-ui'; g.fillText(q.text, px + 7, py - 6); }
+  }
+  for (const q of opts.handles ?? []) {
+    const px = X(lx(q.x)), py = Y(q.y);
+    if (!Number.isFinite(px) || !Number.isFinite(py)) continue;
+    g.fillStyle = q.color ?? '#2563eb'; g.strokeStyle = opts.dark ? '#111' : 'white'; g.lineWidth = 2;
+    g.beginPath(); g.arc(px, py, 7, 0, 2 * Math.PI); g.fill(); g.stroke();
+    if (q.label) { g.fillStyle = c.text; g.font = '11px system-ui'; g.fillText(q.label, px + 10, py - 8); }
+  }
   g.strokeStyle = '#ef4444'; g.lineWidth = 1;
   for (const c of opts.cursors ?? []) { const v = logX ? Math.log10(c) : c; g.beginPath(); g.moveTo(X(v), T); g.lineTo(X(v), h - B); g.stroke(); }
   g.restore();
   // Legende rechts oben mit hellem Hintergrund
   g.font = '11px system-ui';
-  const lw = Math.max(0, ...series.map(s => g.measureText(s.label).width)) + 26;
-  if (series.length) {
-    g.fillStyle = c.legend; g.fillRect(w - R - lw - 4, T + 4, lw, 14 * series.length + 6);
-    series.forEach((s, k) => {
+  const shown = series.map((s, k) => ({ s, k })).filter(e => !e.s.nolegend && e.s.label);
+  const lw = Math.max(0, ...shown.map(e => g.measureText(e.s.label).width)) + 26;
+  if (shown.length) {
+    g.fillStyle = c.legend; g.fillRect(w - R - lw - 4, T + 4, lw, 14 * shown.length + 6);
+    shown.forEach(({ s, k: n }, k) => {
       const y = T + 15 + 14 * k;
-      g.strokeStyle = c.series[k % c.series.length]; g.lineWidth = 2; g.beginPath();
+      g.strokeStyle = s.color ?? c.series[n % c.series.length]; g.lineWidth = 2; g.beginPath();
       if (s.style === 'x') { g.moveTo(w - R - lw + 4, y - 8); g.lineTo(w - R - lw + 12, y); g.moveTo(w - R - lw + 4, y); g.lineTo(w - R - lw + 12, y - 8); }
       else if (s.style === 'o') g.arc(w - R - lw + 8, y - 4, 4, 0, 2 * Math.PI);
       else { g.setLineDash(s.style === 'dash' ? [4, 3] : []); g.moveTo(w - R - lw, y - 4); g.lineTo(w - R - lw + 16, y - 4); }
@@ -146,5 +232,9 @@ export function drawPlot(canvas: HTMLCanvasElement, input: PlotSeries[], opts: P
   }
   // Werte auf der x-Achse wie in den Daten, auch bei log. Achse
   const real = (v: number) => (logX ? Math.pow(10, v) : v);
-  return { x: px => real(x0 + Math.min(1, Math.max(0, (px - L) / (w - L - R))) * (x1 - x0)), xlim: [real(x0), real(x1)], log: logX };
+  return {
+    x: px => real(x0 + Math.min(1, Math.max(0, (px - L) / (w - L - R))) * (x1 - x0)), xlim: [real(x0), real(x1)], log: logX,
+    y: py => lo + (1 - Math.min(1, Math.max(0, (py - T) / (h - T - B)))) * (hi - lo), ylim: [lo, hi],
+    px: v => X(lx(v)), py: Y,
+  };
 }

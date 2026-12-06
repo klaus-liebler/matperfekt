@@ -34,13 +34,23 @@ namespace MatPerfekt.Wasm
 
         /// <summary>Übersetzt ein C#-Skript und führt es aus.</summary>
         [JSExport]
-        public static string RunScript(string source) =>
-            JsonSerializer.Serialize(Runner.Run(source, HostCall), Json.Default.ScriptResult);
+        public static string RunScript(string source)
+        {
+            Runner.ResetUi();
+            return JsonSerializer.Serialize(Runner.Run(source, HostCall), Json.Default.ScriptResult);
+        }
+
+        /// <summary>Regler, Taster oder Takt eines interaktiven Skripts (Ui.cs). Antwort: leer oder Fehlermeldung.</summary>
+        [JSExport]
+        public static string UiDispatch(string json) => Runner.Dispatch(json, HostCall) ?? "";
 
         /// <summary>Wie RunScript, mit Zeitprofil je Zeile.</summary>
         [JSExport]
-        public static string RunProfile(string source) =>
-            JsonSerializer.Serialize(Runner.Profile(source, HostCall), Json.Default.ScriptResult);
+        public static string RunProfile(string source)
+        {
+            Runner.ResetUi();
+            return JsonSerializer.Serialize(Runner.Profile(source, HostCall), Json.Default.ScriptResult);
+        }
 
         /// <summary>Prüft ein Skript, ohne es auszuführen.</summary>
         [JSExport]

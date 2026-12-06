@@ -20,6 +20,8 @@ export interface Interop {
   Assist(kind: string, source: string, position: number, blocks: boolean): string;
   Evaluate(expressions: string): string;
   SetSeries(name: string, t: number[], y: number[]): void;
+  /** Regler, Taster, Takt eines interaktiven Skripts (Api/Ui.cs). Antwort: leer oder Fehlermeldung */
+  UiDispatch(json: string): string;
   ReportVariables(): void;
   // Simulationskern (dotnet/MatPerfekt.Compiler/Simulation), benutzt von engine/sim-worker.ts
   Simulate(model: string, probe: number, recording: string): string;
@@ -118,6 +120,14 @@ export async function runCSharpScript(source: string, host: ScriptHost, onProgre
   await new Promise(r => setTimeout(r, 0));
   scriptHost = host;
   try { return JSON.parse(dn[run](source)) as ScriptResult; }
+  finally { scriptHost = () => { throw new Error('Kein Skript aktiv'); }; }
+}
+
+/** Bedienung eines interaktiven Skripts (Interact, Live, Button): läuft im Workspace des letzten Skripts. Antwort: Fehlermeldung oder leer. */
+export async function dispatchUi(json: string, host: ScriptHost): Promise<string> {
+  const dn = await loadDotnet();
+  scriptHost = host;
+  try { return dn.UiDispatch(json); }
   finally { scriptHost = () => { throw new Error('Kein Skript aktiv'); }; }
 }
 
