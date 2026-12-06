@@ -33,6 +33,26 @@ public class Ode45Tests
     }
 
     [Fact]
+    public void SprungZwischenDenRasterpunktenIstHaltepunkt()
+    {
+        // Sprung bei 0,25 s und Puls (Flanken bei 1,1 und 1,35 s) mitten im Raster 0,5 s: ode45 endet einen Schritt genau dort
+        SimModel M(string src, params (string, double)[] p) => new()
+        {
+            StopTime = 3, Step = 0.5, Solver = "ode45", RelTol = 1e-8,
+            Blocks = [B("u", src, p), B("p", "PT1", ("K", 2), ("T", 0.1)), B("s", "Scope", ("Eingaenge", 1))],
+            Lines = [L("u", "p"), L("p", "s")],
+        };
+        var r = new Simulator(M("Step", ("Zeit", 0.25), ("Anfangswert", 0), ("Endwert", 1)), Library.Resolver()).Run();
+        for (var k = 0; k < r.T.Count; k++)
+            Assert.Equal(r.T[k] < 0.25 ? 0 : 2 * (1 - Math.Exp(-(r.T[k] - 0.25) / 0.1)), r.Scopes[0].Channels[0][k], 6);
+        var start = new Simulator(M("Step", ("Zeit", 0), ("Anfangswert", 0), ("Endwert", 1)), Library.Resolver()).Run();
+        Assert.True(r.Rejected <= start.Rejected + 2, $"{r.Rejected} verworfen, Sprung bei 0: {start.Rejected}"); // der Sprung kostet kaum Fehlversuche
+        var pulse = new Simulator(M("Pulse", ("Amplitude", 1), ("Periode", 10), ("Breite_Prozent", 2.5), ("Verzoegerung", 1.1)), Library.Resolver()).Run();
+        double Exact(double t) => t < 1.1 ? 0 : t < 1.35 ? 2 * (1 - Math.Exp(-(t - 1.1) / 0.1)) : 2 * (1 - Math.Exp(-0.25 / 0.1)) * Math.Exp(-(t - 1.35) / 0.1);
+        for (var k = 0; k < pulse.T.Count; k++) Assert.Equal(Exact(pulse.T[k]), pulse.Scopes[0].Channels[0][k], 6);
+    }
+
+    [Fact]
     public void ToleranzBestimmtAufwandUndFehler()
     {
         double Err(double rel, out int steps)

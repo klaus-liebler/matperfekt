@@ -76,10 +76,12 @@ internal sealed class StepBlock : Source
     private double zeit, end, start;
     public override void Bind(Resolved r) { zeit = r["Zeit"]; end = r["Endwert"]; start = r["Anfangswert"]; }
     public override void Output(Ctx c) => c.Y[0] = c.T >= zeit - 1e-12 ? end : start;
+    public override double NextBreak(Resolved r, double t) => r["Zeit"] > t + 1e-12 ? r["Zeit"] : double.PositiveInfinity;
 }
 internal sealed class Ramp : Source
 {
     public override void Output(Ctx c) => c.Y[0] = c.P("Anfangswert") + (c.T > c.P("Startzeit") ? c.P("Steigung") * (c.T - c.P("Startzeit")) : 0);
+    public override double NextBreak(Resolved r, double t) => r["Startzeit"] > t + 1e-12 ? r["Startzeit"] : double.PositiveInfinity;
 }
 internal sealed class Pulse : Source
 {
@@ -88,6 +90,16 @@ internal sealed class Pulse : Source
         double t = c.T - c.P("Verzoegerung"), p = c.P("Periode");
         var ph = t - p * Math.Floor(t / p + 1e-12);
         c.Y[0] = t >= -1e-12 && ph < p * c.P("Breite_Prozent") / 100 - 1e-12 ? c.P("Amplitude") : 0;
+    }
+    public override double NextBreak(Resolved r, double t)
+    {
+        double d = r["Verzoegerung"], p = r["Periode"], on = p * r["Breite_Prozent"] / 100, eps = 1e-12 * Math.Max(1, Math.Abs(t));
+        if (!(p > 0)) return double.PositiveInfinity;
+        if (t < d - eps) return d;
+        var k = Math.Floor((t - d) / p + 1e-12);
+        foreach (var b in new[] { d + k * p + on, d + (k + 1) * p, d + (k + 1) * p + on })
+            if (b > t + eps) return b;
+        return double.PositiveInfinity;
     }
 }
 internal sealed class Constant : Source

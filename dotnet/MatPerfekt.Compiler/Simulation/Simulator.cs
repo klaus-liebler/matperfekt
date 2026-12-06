@@ -102,6 +102,8 @@ public abstract class SimBlock
     public virtual int States(Resolved r) => 0;
     /// <summary>y hängt direkt von u ab (Reihenfolge, algebraische Schleifen)</summary>
     public virtual bool Feedthrough(Resolved r) => true;
+    /// <summary>Nächste bekannte Unstetigkeit nach t (Sprung, Flanke): ode45 rechnet bis genau dorthin und nicht darüber hinweg</summary>
+    public virtual double NextBreak(Resolved r, double t) => double.PositiveInfinity;
     /// <summary>Eingang 0 aufzeichnen (oder, was Recorded daraus macht)</summary>
     public virtual bool Record => false;
     /// <summary>Aufgezeichneter Wert aus den Eingängen im Hauptschritt bei t</summary>
@@ -189,6 +191,8 @@ public sealed class Simulator
 
     private readonly List<SimNode> nodes = new();
     private readonly SimNode[] order, withUpdate, withDerivative, scopes, recorders, stale;
+    /// <summary>Blöcke mit bekannten Unstetigkeiten (Quellen ohne Eingang): Haltepunkte für ode45</summary>
+    private SimNode[] breaks = [];
     private readonly SimModel model;
     private readonly int nx;
     private readonly double h;
@@ -234,6 +238,7 @@ public sealed class Simulator
                 && l.To.Port >= 0 && l.To.Port < to.SrcNode.Length && l.From.Port >= 0 && l.From.Port < from.No)
             { to.SrcNode[l.To.Port] = from; to.SrcPort[l.To.Port] = l.From.Port; }
         }
+        breaks = nodes.Where(n => n.Block is StepBlock or Ramp or Pulse).ToArray();
         Widths();
         foreach (var node in nodes)
         {
@@ -605,10 +610,12 @@ public sealed class Simulator
         var t = t0;
         var fresh = true; // ks[0] = f(t, y) muss neu berechnet werden
         var ynew = new double[nx];
+        var brk = NextBreak(t);
         while (t < end - 1e-12 * Math.Max(1, Math.Abs(end)))
         {
-            var step = Math.Min(Math.Min(hs, model.MaxStep is > 0 and var max ? max : double.PositiveInfinity), end - t);
-            if (end - (t + step) < 1e-9 * step) step = end - t; // nicht mit einem winzigen Rest enden
+            var stop = Math.Min(end, brk); // Unstetigkeit im Intervall: dort einen Schritt enden lassen
+            var step = Math.Min(Math.Min(hs, model.MaxStep is > 0 and var max ? max : double.PositiveInfinity), stop - t);
+            if (stop - (t + step) < 1e-9 * step) step = stop - t; // nicht mit einem winzigen Rest enden
             if (fresh) { Deriv(t, y, ks[0]); fresh = false; }
             for (var s = 1; s < 7; s++)
             {
@@ -618,7 +625,10 @@ public sealed class Simulator
                     for (var j = 0; j < s; j++) sum += A[s][j] * ks[j][i];
                     (s < 6 ? stage : ynew)[i] = y[i] + step * sum;
                 }
-                Deriv(t + C[s] * step, s < 6 ? stage : ynew, ks[s]);
+                // Stufen am Ende eines Schritts, der am Sprung endet, sehen noch den Wert davor (linker Grenzwert)
+                var ts = t + C[s] * step;
+                if (ts >= brk - 1e-12 * Math.Max(1, Math.Abs(brk))) ts = brk - Math.Max(1e-9 * step, 1e-10 * Math.Max(1, Math.Abs(brk)));
+                Deriv(ts, s < 6 ? stage : ynew, ks[s]);
             }
             var err = 0.0;
             for (var i = 0; i < nx; i++)
@@ -637,6 +647,7 @@ public sealed class Simulator
                 Result.Accepted++;
                 Result.MinStep = Math.Min(Result.MinStep, step);
                 hs = step * Math.Min(5, Math.Max(0.2, 0.9 * Math.Pow(err, -0.2)));
+                if (t >= brk - 1e-12 * Math.Max(1, Math.Abs(brk))) { t = brk; brk = NextBreak(t); fresh = true; } // hinter dem Sprung neu ableiten
             }
             else
             {
@@ -651,6 +662,13 @@ public sealed class Simulator
         for (var i = 0; i < nx; i++)
             if (!double.IsFinite(x[i]))
                 throw new SimulationException($"Zustand divergiert bei t = {end.ToString("F4", CultureInfo.InvariantCulture)} s (Schrittweite zu groß oder instabiles System?)");
+    }
+
+    private double NextBreak(double t)
+    {
+        var b = double.PositiveInfinity;
+        foreach (var n in breaks) b = Math.Min(b, n.Block.NextBreak(n.R, t));
+        return b;
     }
 
     /// <summary>Math.round aus JavaScript (halbe Werte nach oben)</summary>
