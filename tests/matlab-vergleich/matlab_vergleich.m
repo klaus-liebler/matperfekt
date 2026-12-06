@@ -139,6 +139,21 @@ R = t(R, 'ric.dlqr.s', @() nth(2, 3, @dlqr, Ad, [1; 0.5], eye(2), 1));
 R = t(R, 'ric.ctrb', @() ctrb(Ar, Br));
 R = t(R, 'ric.obsv', @() obsv(Ar, Cr));
 R = t(R, 'ric.acker', @() acker(Ar, Br, [-2 -3]));
+Ap = [0 1 0; 0 0 1; -6 -11 -6]; Bp = [0 0; 1 0; 0 1];
+R = t(R, 'ric.place.siso', @() place(Ar, Br, [-2 -3]));
+R = t(R, 'ric.place.komplex', @() place([0 1 0; 0 0 1; -1 -2 -3], [0; 0; 1], [-1+1i -1-1i -4]));
+R = t(R, 'ric.place.mimo.pole', @() eig(Ap - Bp * place(Ap, Bp, [-2 -3 -4])));
+R = t(R, 'ric.place.mimo.k', @() place(Ap, Bp, [-2 -3 -4]));
+R = t(R, 'ric.lqe.l', @() nth(1, 3, @lqe, [-1 1; 0 -2], eye(2), [1 0], diag([1 2]), 0.5));
+R = t(R, 'ric.lqe.p', @() nth(2, 3, @lqe, [-1 1; 0 -2], eye(2), [1 0], diag([1 2]), 0.5));
+R = t(R, 'ric.lqe.e', @() nth(3, 3, @lqe, [-1 1; 0 -2], eye(2), [1 0], diag([1 2]), 0.5));
+R = t(R, 'ric.dlqe.m', @() nth(1, 4, @dlqe, Ad, eye(2), [1 0], eye(2), 1));
+R = t(R, 'ric.dlqe.p', @() nth(2, 4, @dlqe, Ad, eye(2), [1 0], eye(2), 1));
+R = t(R, 'ric.dlqe.z', @() nth(3, 4, @dlqe, Ad, eye(2), [1 0], eye(2), 1));
+R = t(R, 'ric.dlqe.e', @() nth(4, 4, @dlqe, Ad, eye(2), [1 0], eye(2), 1));
+R = t(R, 'ric.gram.c', @() gram(ss(Ac, [0; 1], [1 0], 0), 'c'));
+R = t(R, 'ric.gram.o', @() gram(ss(Ac, [0; 1], [1 0], 0), 'o'));
+R = t(R, 'ric.gram.diskret', @() gram(ss(Ad, [1; 0.5], [1 0], 0, 0.1), 'c'));
 R = t(R, 'ric.acker.komplex', @() acker([0 1 0; 0 0 1; -1 -2 -3], [0; 0; 1], [-1+1i -1-1i -4]));
 
 %% ---------------- Polynome, Interpolation, Statistik ----------------
@@ -194,6 +209,21 @@ R = t(R, 'ode.vdp.ende', @() letzte(nth(2, 2, @ode45, vdp, [0 20], [2; 0], genau
 R = t(R, 'ode.vdp.standard.ende', @() letzte(nth(2, 2, @ode45, vdp, [0 20], [2; 0])));
 R = t(R, 'ode.vdp.standard.t10', @() spalten(nth(1, 2, @ode45, vdp, [0 20], [2; 0])', 1:10));
 R = t(R, 'ode.vdp.standard.anzahl', @() numel(nth(1, 2, @ode45, vdp, [0 20], [2; 0])));
+
+%% ---------------- ode23, ode23s, ode15s ----------------
+rob = @(t, y) [-0.04 * y(1) + 1e4 * y(2) * y(3); 0.04 * y(1) - 1e4 * y(2) * y(3) - 3e7 * y(2)^2; 3e7 * y(2)^2];
+vdp10 = @(t, y) [y(2); 10 * (1 - y(1)^2) * y(2) - y(1)];
+steif = odeset('RelTol', 1e-6, 'AbsTol', 1e-10);
+R = t(R, 'ode23.skalar.ende', @() letzte(nth(2, 2, @ode23, f1, [0 3], -5, genau)));
+R = t(R, 'ode23.vdp.ende', @() letzte(nth(2, 2, @ode23, vdp, [0 20], [2; 0], genau)));
+R = t(R, 'ode23.vdp.standard.t10', @() spalten(nth(1, 2, @ode23, vdp, [0 20], [2; 0])', 1:10));
+R = t(R, 'ode23.vdp.standard.anzahl', @() numel(nth(1, 2, @ode23, vdp, [0 20], [2; 0])));
+R = t(R, 'ode23s.robertson.ende', @() letzte(nth(2, 2, @ode23s, rob, [0 40], [1; 0; 0], steif)));
+R = t(R, 'ode23s.vdp10.ende', @() letzte(nth(2, 2, @ode23s, vdp10, [0 20], [2; 0], steif)));
+R = t(R, 'ode23s.robertson.standard.anzahl', @() numel(nth(1, 2, @ode23s, rob, [0 40], [1; 0; 0])));
+R = t(R, 'ode15s.robertson.ende', @() letzte(nth(2, 2, @ode15s, rob, [0 40], [1; 0; 0], steif)));
+R = t(R, 'ode15s.vdp10.ende', @() letzte(nth(2, 2, @ode15s, vdp10, [0 20], [2; 0], steif)));
+R = t(R, 'ode15s.robertson.standard.anzahl', @() numel(nth(1, 2, @ode15s, rob, [0 40], [1; 0; 0])));
 
 %% ---------------- Übertragungsfunktionen ----------------
 s = tf('s');
@@ -298,6 +328,25 @@ R = t(R, 'margin.g4', @() margen(G4));
 R = t(R, 'margin.g5', @() margen(G5));
 R = t(R, 'margin.totzeit', @() margen(Gt));
 R = t(R, 'margin.g1', @() margen(G1));
+
+Lm = tf([10 4], conv([1 0.2 1], [1 1 0]));   % mehrere Durchtritte
+for name = {'g4', 'g5', 'totzeit', 'mehrfach'}
+    switch name{1}
+        case 'g4', Gx = G4;
+        case 'g5', Gx = G5;
+        case 'totzeit', Gx = Gt;
+        otherwise, Gx = Lm;
+    end
+    for f = {'GainMargin', 'GMFrequency', 'PhaseMargin', 'PMFrequency', 'DelayMargin', 'Stable'}
+        R = t(R, ['allmargin.' name{1} '.' lower(f{1})], @() getfield(allmargin(Gx), f{1}));
+    end
+end
+R = t(R, 'bandwidth.pt1', @() bandwidth(tf(1, [1 1])));
+R = t(R, 'bandwidth.g1', @() bandwidth(G1));
+R = t(R, 'bandwidth.g3', @() bandwidth(G3));
+R = t(R, 'bandwidth.6db', @() bandwidth(tf(1, [1 0.8 1]), -6));
+R = t(R, 'bandwidth.integrator', @() bandwidth(G4));
+R = t(R, 'bandwidth.diskret', @() bandwidth(c2d(G1, 0.1)));
 
 %% ---------------- Reglerentwurf ----------------
 R = t(R, 'pidtune.g2.pi', @() pidwerte(pidtune(G2, 'PI')));

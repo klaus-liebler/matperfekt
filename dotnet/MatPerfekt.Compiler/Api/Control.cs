@@ -689,50 +689,14 @@ namespace MatPerfekt.Scripting
             return new FreqResponse(w, h.Select(z => z.Magnitude).ToArray(), ph, h);
         }
 
+        /// <summary>Kleinste Stabilitätsreserven (wie margin): aus allen Durchtritten (Allmargin) die betragsmäßig kleinsten.</summary>
         public static MarginResult Margin(Lti sys)
         {
-            var w = DefaultFrequencies(sys);
-            // feiner abtasten, dann Nullstellen der Kriterien per Bisektion
-            w = Logspace(Math.Log10(w[0]) - 1, Math.Log10(w[^1]) + 1, 4000);
-            var r = BodeResponse(sys, w);
+            var (gains, phases) = Crossings(sys);
             double gm = double.PositiveInfinity, wcg = double.NaN, pm = double.PositiveInfinity, wcp = double.NaN;
-            Func<double, double> magDb = x => 20 * Math.Log10(Complex.Abs(Freqresp(sys, new[] { x })[0]));
-            double PhaseAt(double x, double near)
-            {
-                var p = Freqresp(sys, new[] { x })[0].Phase * 180 / Math.PI;
-                return p + 360 * Math.Round((near - p) / 360);
-            }
-            double Bisect(Func<double, double> f, double a, double b)
-            {
-                double fa = f(a);
-                for (int i = 0; i < 80; i++)
-                {
-                    double m = Math.Sqrt(a * b), fm = f(m);
-                    if (Math.Sign(fm) == Math.Sign(fa)) { a = m; fa = fm; } else b = m;
-                }
-                return Math.Sqrt(a * b);
-            }
-            for (int i = 1; i < w.Length; i++)
-            {
-                double m0 = 20 * Math.Log10(r.Mag[i - 1]), m1 = 20 * Math.Log10(r.Mag[i]);
-                if (Math.Sign(m0) != Math.Sign(m1) && double.IsFinite(m0) && double.IsFinite(m1))
-                {
-                    double x = Bisect(magDb, w[i - 1], w[i]);
-                    double p = PhaseAt(x, r.PhaseDeg[i]);
-                    double margin = p + 180; margin -= 360 * Math.Round(margin / 360);
-                    if (Math.Abs(margin) < Math.Abs(pm)) { pm = margin; wcp = x; }
-                }
-                // Phasendurchgang durch −180° + k·360°
-                double k0 = Math.Floor((r.PhaseDeg[i - 1] + 180) / 360), k1 = Math.Floor((r.PhaseDeg[i] + 180) / 360);
-                if (k0 != k1)
-                {
-                    double target = 360 * Math.Max(k0, k1) - 180;
-                    double near = r.PhaseDeg[i];
-                    double x = Bisect(v => PhaseAt(v, near) - target, w[i - 1], w[i]);
-                    double g = 1 / Complex.Abs(Freqresp(sys, new[] { x })[0]);
-                    if (Math.Abs(Math.Log(g)) < Math.Abs(Math.Log(gm))) { gm = g; wcg = x; }
-                }
-            }
+            foreach (var (m, x) in gains) if (Math.Abs(Math.Log(m)) < Math.Abs(Math.Log(gm))) { gm = m; wcg = x; }
+            if (gains.Count == 0) wcg = double.PositiveInfinity; // wie MATLAB: kein Phasendurchgang, Gm = Inf bei Wcg = Inf
+            foreach (var (m, x) in phases) if (Math.Abs(m) < Math.Abs(pm)) { pm = m; wcp = x; }
             return new MarginResult(gm, pm, wcg, wcp);
         }
 
@@ -844,30 +808,10 @@ namespace MatPerfekt.Scripting
         /// <summary>Wurzelortskurve für k ≥ 0 (Pole von 1 + k·G).</summary>
         public static void Rlocus(Lti sys, double[] gains = null)
         {
-            var g = sys.ToTf();
-            gains ??= new[] { 0.0 }.Concat(Logspace(-3, 3, 600)).ToArray();
-            int n = g.Den.Length - 1;
-            var branches = new List<Complex[]>();
-            Complex[] prev = null;
-            foreach (var k in gains)
-            {
-                var r = Poly.Roots(Poly.Add(g.Den, Poly.Scale(g.Num, k)));
-                if (r.Length != n) continue;
-                if (prev != null)
-                {
-                    // Äste nach Nähe zuordnen
-                    var rest = r.ToList(); var ordered = new Complex[n];
-                    for (int j = 0; j < n; j++)
-                    {
-                        int best = 0; for (int q = 1; q < rest.Count; q++) if (Complex.Abs(rest[q] - prev[j]) < Complex.Abs(rest[best] - prev[j])) best = q;
-                        ordered[j] = rest[best]; rest.RemoveAt(best);
-                    }
-                    r = ordered;
-                }
-                branches.Add(r); prev = r;
-            }
-            for (int j = 0; j < n; j++)
-                Plot(branches.Select(b => b[j].Real).ToArray(), branches.Select(b => b[j].Imaginary).ToArray(), $"Ast {j + 1}");
+            var g = sys.InputDelay > 0 ? Pade(sys, 3) : sys.ToTf();
+            var rl = RlocusData(g, gains);
+            for (int j = 0; j < rl.Branches; j++)
+                Plot(rl.Poles.Select(b => b[j].Real).ToArray(), rl.Poles.Select(b => b[j].Imaginary).ToArray(), $"Ast {j + 1}");
             var p = Pole(g); var z = Zero(g);
             Plot(p.Select(c => c.Real).ToArray(), p.Select(c => c.Imaginary).ToArray(), "Pole", "x");
             if (z.Length > 0) Plot(z.Select(c => c.Real).ToArray(), z.Select(c => c.Imaginary).ToArray(), "Nullstellen", "o");

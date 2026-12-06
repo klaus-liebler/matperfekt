@@ -99,17 +99,20 @@ namespace MatPerfekt.Scripting
         /// Interaktiver PID-Entwurf für einen Block PID im offenen Modell: Die Strecke kommt aus Linearize vom Ausgang des
         /// Blocks bis zu dem Signal an seinem Eingang (Kreis dort aufgeschnitten, Gegenkopplung über einen Summierer).
         /// </summary>
-        public static void PidTuner(string block, string type = "PIDF")
+        public static void PidTuner(string block, string type = "PIDF") => PidTuner(PlantOf(block, "PidTuner"), type, block);
+
+        /// <summary>Strecke für den Regler block im offenen Modell: vom Ausgang des Blocks bis zum Signal an seinem Eingang</summary>
+        private static Tf PlantOf(string block, string tool)
         {
             var m = CurrentModel();
-            var b = m.Blocks.FirstOrDefault(x => x.Id == block) ?? throw new ArgumentException($"PidTuner: Block \"{block}\" ist im offenen Modell nicht (nur Blöcke der obersten Ebene)");
-            var src = m.SourceOf(block) ?? throw new ArgumentException($"PidTuner: Eingang von {block} ist nicht verbunden");
+            var b = m.Blocks.FirstOrDefault(x => x.Id == block) ?? throw new ArgumentException($"{tool}: Block \"{block}\" ist im offenen Modell nicht (nur Blöcke der obersten Ebene)");
+            var src = m.SourceOf(block) ?? throw new ArgumentException($"{tool}: Eingang von {block} ist nicht verbunden");
             var signal = src.Index == 0 ? src.Block.Id : $"{src.Block.Id}:{src.Index}";
             // Vom Reglerausgang zur Regelabweichung e = w − y: −G
             var lin = Linearize(m, block, signal, openInput: true);
             var g = -1.0 * Tf(lin);
             g.InputDelay = lin.InputDelay;
-            if (g.Num.All(v => v == 0)) throw new InvalidOperationException($"PidTuner: Der Ausgang von {block} wirkt nicht auf {signal} zurück");
+            if (g.Num.All(v => v == 0)) throw new InvalidOperationException($"{tool}: Der Ausgang von {block} wirkt nicht auf {signal} zurück");
             double k = DcGain(g);
             if (double.IsFinite(k) && k < 0)
             {
@@ -118,7 +121,8 @@ namespace MatPerfekt.Scripting
             }
             Print($"Strecke von {block} bis {signal}:");
             Print(g);
-            PidTuner(g, type, block);
+            return g;
         }
+
     }
 }

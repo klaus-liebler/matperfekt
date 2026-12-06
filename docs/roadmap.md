@@ -15,6 +15,8 @@ Zweites Vorbild ist WinFACT BORIS (siehe Abschnitt „Zweites Vorbild: WinFACT B
 - **C# statt MATLAB-Sprache.** Funktionsnamen folgen MATLAB in PascalCase (`Step`, `Bode`, `Lqr`), Indizes sind 0-basiert,
   Matrizen kommen aus Math.NET Numerics. Ein MATLAB-Interpreter ist ausdrücklich nicht geplant.
 - **Jede Funktion wird getestet**, möglichst mit dem Beispiel aus der MATLAB-Dokumentation (`MatlabDocTests.cs`).
+  **Seit 6.12.2026** sind die Beispiele der Doku selbst Tests: Blöcke ` ```csharp test ` mit Ausgabeblock in `docs/*.md`
+  führt `web/test/doc-examples.test.ts` aus (`npm run test:docs`), der Editor zeigt sie im Hover und bei den Vorschlägen.
 - **Läuft im Browser**, ohne Server. Was nur mit Server ginge (Codegenerierung mit Compiler), wird durch die generische
   Firmware ersetzt.
 - **Kleine, einzeln nutzbare Schritte**: jede Zeile unten ist ein eigener PR.
@@ -72,12 +74,12 @@ Ziel: Alles, was in „Regelungstechnik 1 und 2“ gerechnet wird, geht im Skrip
 |---|---|---|---|---|
 | PID-Objekte und -Entwurf | `pid`, `pidstd`, `pidtune`, `pidTuner` | P1 | M | `pidtune` mit Zielbandbreite/Phasenreserve; Ergebnis direkt in PID-Block. **`Pidtune` erledigt 6.12.2026:** Typen P, I, PI, PD, PID, PIDF, wc vorgegeben oder automatisch (größtes Ki bei voller Phasenreserve, stabil, ein Durchtritt, höchstens 1,1- bzw. mit D-Anteil 2-mal die Bandbreite der Strecke), Totzeit-Strecken, `r.For("Regler")` für `Sim`. Geprüft gegen die MATLAB-Doku (1/(s+1)³: PI automatisch Kp 1,15/1,14, Ki 0,4542/0,454; PI bei wc = 1 Kp 2,83, Ki 0,0494, PM 44°; PIDF bei wc = 1 innerhalb 5 %). Beispiel `skripte/12-pidtune`. Abweichend von MATLAB: PID automatisch wird schneller (wc 1,03 statt etwa 0,83), PIDF-Filter fest T<sub>f</sub> = T<sub>D</sub>/10. **`PidTuner` erledigt 6.12.2026:** interaktiv neben dem Skript (Reglertyp, ω<sub>D</sub>, Phasenreserve, Führungs- und Störsprung, Kennwerte), Strecke auch aus dem offenen Modell, Taster „In Block übernehmen“ mit Rückgängig. Beispiel `skripte/13-pidtuner`. Offen: 2-DOF, diskret |
 | Totzeit | `InputDelay`/`OutputDelay`, `pade`, Totzeit in `bode`/`margin` | P1 | M | Exakt im Frequenzbereich, Padé nur für Zeitbereich und Pole. **InputDelay erledigt 6.12.2026:** `Exp(-T*s)`, `G.InputDelay`, `Pade`, exakt in Bode/Margin/Freqresp/Step/Lsim, `C2d` bei ganzen Abtastschritten, `Model.Add(G)` legt einen TransportDelay davor. Dazu `Pidstd` und `InflectionTangent` (T_E/T_B). `Pidtune` auch mit Totzeit (6.12.2026). Offen: `OutputDelay` |
-| Weitere Kennwerte und Diagramme | `allmargin`, `nichols`, `stepplot`-Optionen, `bandwidth`, `sigma` | P1 | S | |
-| Zustandsregelung | `place`, `lqr`, `dlqr`, `lqe`/`kalman`, `care`, `dare`, `lyap`, `dlyap`, `gram` | P1 | M | Riccati über Schur-Methode, Tests gegen Doku-Beispiele. **Teilweise erledigt 6.12.2026:** `Lqr`, `Care`, `Dare`, `Lyap`, `Dlyap`, `Acker` (mit SciPy-Testfällen). Offen: `place` für Mehrgrößen, `dlqr`, `lqe`/`kalman`, `gram` |
+| Weitere Kennwerte und Diagramme | `allmargin`, `nichols`, `stepplot`-Optionen, `bandwidth`, `sigma` | P1 | S | **Erledigt 6.12.2026:** `Allmargin` (alle Durchtritte, Totzeitreserve, auch zeitdiskret mit Durchgang bei der Nyquist-Frequenz), `Bandwidth`, `Nichols`, `Sigma` (SISO; Mehrgrößen mit MIMO). `Margin` nutzt jetzt `Allmargin`. Optionen für die Sprungantwort: `Step(tFinal, …)`, Linienarten über `Plot` |
+| Zustandsregelung | `place`, `lqr`, `dlqr`, `lqe`/`kalman`, `care`, `dare`, `lyap`, `dlyap`, `gram` | P1 | M | Riccati über Schur-Methode, Tests gegen Doku-Beispiele. **Teilweise erledigt 6.12.2026:** `Lqr`, `Care`, `Dare`, `Lyap`, `Dlyap`, `Acker` (mit SciPy-Testfällen). `Dlqr` gab es schon. **Rest erledigt 6.12.2026:** `Place` (mehrere Eingänge robust nach Kautsky/Nichols/Van Dooren, komplexe Paare, mehrfache Pole), `Lqe`, `Dlqe`, `Gram`. Offen: `kalman` als Schätzer-Objekt (braucht Ss mit mehreren Ein-/Ausgängen, kommt mit MIMO) |
 | Zustandsraum-Werkzeuge | `ss2ss`, `canon`, `balreal`, `minreal` für Ss, `initial` | P2 | S | |
 | Zeitdiskrete Systeme vollständig | `d2c`, `d2d`, `c2d` mit `foh`/`matched`/`prewarp` | P2 | S | |
 | MIMO | Tf/Ss als Matrizen, `G(i,j)`, `connect`, `sumblk`, `append` | P2 | L | Für Mehrgrößenregelung; vorher SISO-Fälle stabil halten |
-| Interaktiver Reglerentwurf | `controlSystemDesigner` (sisotool) | P1 | L | Wurzelortskurve und Bode mit ziehbaren Polen/Nullstellen, Sprungantwort live. Didaktisch das wertvollste Einzelwerkzeug. **Grundlage seit 6.12.2026:** `Interact` mit Schiebern, Tastern, Messwerten und ziehbaren Griffen läuft jetzt auch im Skript-Editor (vorher nur in Tutorials), darauf `PidTuner`. Offen: Wurzelortskurve mit ziehbaren Polen/Nullstellen |
+| Interaktiver Reglerentwurf | `controlSystemDesigner` (sisotool) | P1 | L | Wurzelortskurve und Bode mit ziehbaren Polen/Nullstellen, Sprungantwort live. Didaktisch das wertvollste Einzelwerkzeug. **Grundlage seit 6.12.2026:** `Interact` mit Schiebern, Tastern, Messwerten und ziehbaren Griffen läuft jetzt auch im Skript-Editor (vorher nur in Tutorials), darauf `PidTuner`. **`SisoTool` erledigt 6.12.2026:** Wurzelortskurve mit ziehbarem Pol des Regelkreises, Reglerpolen und -nullstellen (reell/Paar), Integrator, Vorgaben als schraffierte Bereiche, Bode, Sprungantwort, Übernehmen als PID oder Transfer Fcn; `RlocusData`, `Rlocfind`, `Breakaway`, `PidOf`. Beispiel `skripte/14-sisotool` |
 | System-Analysator | `linearSystemAnalyzer` (ltiview) | P2 | M | Mehrere Systeme und Diagrammtypen nebeneinander |
 | Robustheit | `norm` (H2/H∞), `loopsens`, `ureal`-light | P3 | M | |
 
@@ -91,17 +93,17 @@ Ziel: Simulink-Modelle aus dem Skript analysieren, wie `linearize` und `sim` in 
 | Linearisieren eines Modells zwischen Ein- und Ausgängen | `linmod`, `linearize`, Linear Analysis Points | P1 | M | Ergebnis ist ein `Ss`, danach `Bode`, `Margin`, … **Erledigt 6.12.2026:** `Linearize(modell, eingang, ausgang, t, openInput, pade)` und `Linmod` (mehrere Ein- und Ausgänge). Numerische Jacobi-Matrizen im C#-Kern um den Zustand der Simulation zur Zeit t, Blockreduktion auf die Zustände zwischen Ein- und Ausgang, minimale Realisierung. Totzeiten außerhalb von Schleifen exakt (InputDelay), in Schleifen Padé. Geprüft gegen analytische Übertragungsfunktionen (Tank um verschiedene Arbeitspunkte, PID-Regelkreis offen und geschlossen, Küpfmüller, PTn, Schwebekörper-Regelkreis mit Padé). Beispiel `skripte/11-linearisieren`. Offen: diskrete Blöcke (bleiben eingefroren), Arbeitspunkt per `trim`/`findop` |
 | Arbeitspunkt bestimmen | `trim`, `findop` | P2 | M | Für nichtlineare Strecken (Tank, Pendel) |
 | Simulation Data Inspector light | Simulation Data Inspector | P2 | M | Läufe vergleichen, überlagern, exportieren |
-| Regler aus dem Entwurf ins Modell übernehmen | Control System Designer → Simulink | P2 | S | Knopf „In Block übernehmen“ |
+| Regler aus dem Entwurf ins Modell übernehmen | Control System Designer → Simulink | P2 | S | Knopf „In Block übernehmen“. **Erledigt 6.12.2026** in `PidTuner` und `SisoTool` (PID-Parameter oder Transfer Fcn, Rückgängig geht) |
 
 ## Phase 4: MATLAB-Grundfunktionen und Grafik (P1/P2)
 
 | Feature | MATLAB-Funktionen | Prio | Aufwand | Anmerkung |
 |---|---|---|---|---|
-| ODE-Löser im Skript | `ode45`, `ode23`, `ode15s` | P1 | M | Gleicher Kern wie der Solver aus Phase 1. **`Ode45` erledigt** (`Script.Ode45`). Offen: `ode23`, `ode15s` |
-| Signalverarbeitung | `fft`, `ifft`, `filter`, `conv`, `xcorr`, `pwelch` | P1 | M | Messdaten von der Hardware auswerten. **`Fft`, `Ifft`, `Conv` erledigt.** Offen: `filter`, `xcorr`, `pwelch` |
+| ODE-Löser im Skript | `ode45`, `ode23`, `ode15s` | P1 | M | Gleicher Kern wie der Solver aus Phase 1. **`Ode45` erledigt** (`Script.Ode45`). **`Ode23`, `Ode23s`, `Ode15s` erledigt 6.12.2026** (`Api/Ode.cs`; Ode15s als NDF Ordnung 1–5 nach Shampine/Reichelt, geprüft an exakten Lösungen und am Robertson-Problem; Ode45 mit Refine = 4 wie MATLAB) |
+| Signalverarbeitung | `fft`, `ifft`, `filter`, `conv`, `xcorr`, `pwelch` | P1 | M | Messdaten von der Hardware auswerten. **`Fft`, `Ifft`, `Conv` erledigt.** **`Filter` (mit Zustand), `Xcorr`, `Pwelch`, `Hamming`, `Hann` erledigt 6.12.2026** (`Api/Signal.cs`) |
 | Numerik | `fzero`, `fminsearch`, `integral`, `trapz`, `cumtrapz`, `diff`, `spline` | P2 | M | |
 | Statistik und Zufall | `mean`, `std`, `var`, `max`/`min` mit Index, `rand`, `randn`, `histogram` | P2 | S | **`Mean`, `Std`, `Var`, `Median`, `Max`/`Min` erledigt.** Offen: Zufall, `histogram` |
-| Dateien | `readmatrix`/`writematrix` (CSV), `load`/`save` für `.mat` (v5, lesen) | P1 | M | Laborprotokolle und alte MATLAB-Daten einlesen |
+| Dateien | `readmatrix`/`writematrix` (CSV) | P1 | M | Laborprotokolle einlesen. `.mat` wird nicht gebraucht, CSV reicht (Klaus, 5.12.2026). **Erledigt 6.12.2026:** `Readmatrix`, `Readtable`, `Writematrix`, `Writetable`, `Readlines`, `Writelines` im Projektordner (`Api/Files.cs`, `script/data-files.ts`); Trenner, Dezimalkomma und Kopfzeilen werden erkannt |
 | Grafik | `hold`, `legend`, `grid`, `yyaxis`, `errorbar`, `bar`, `text`, Export als PNG/SVG | P1 | M | |
 | 3D-Grafik | `plot3`, `surf`, `mesh`, `contour` | P3 | L | Für Regelung selten nötig |
 | Symbolisches Rechnen | Symbolic Math Toolbox | P3 | L | Nicht geplant, höchstens einfache Ableitungen |
@@ -232,4 +234,4 @@ Stand 6.12.2026: Punkt 1 ist weitgehend erledigt, aus Punkt 3 und 4 die BORIS-Bl
 
 ## Offene Fragen
 
-- Wird `.mat`-Import gebraucht, oder reicht CSV?
+- ~~Wird `.mat`-Import gebraucht, oder reicht CSV?~~ CSV reicht, kein `.mat` (Klaus, 5.12.2026).

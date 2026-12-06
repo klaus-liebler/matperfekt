@@ -1,6 +1,6 @@
 # MatPerfekt gegen MATLAB
 
-`matlab_vergleich.m` rechnet 226 Aufgaben quer durch die Skript-API in MATLAB und schreibt die Ergebnisse nach
+`matlab_vergleich.m` rechnet 280 Aufgaben quer durch die Skript-API in MATLAB und schreibt die Ergebnisse nach
 `matlab_ergebnisse.json`. `dotnet/MatPerfekt.Tests/MatlabVergleichTests.cs` rechnet dieselben Aufgaben (gleiche Kennungen)
 in MatPerfekt und vergleicht mit Toleranzen.
 
@@ -56,3 +56,13 @@ und rechnet einige anders als MATLAB; die verbleibenden Abweichungen sind Octave
 - **margin ohne Phasendurchgang** (offen): MATLAB gibt Wcg = Inf, wenn die Phase −180° erst für ω → ∞ erreicht, MatPerfekt NaN.
 - **ode45-Ausgabe** (offen): MATLAB gibt mit Refine = 4 je Schritt vier Punkte aus (van der Pol: 237 statt 60), die Schritte selbst stimmen überein.
 - **pidtune** (Info): Kp weicht 5 bis 8 % ab, Ki unter 1 %; MATLAB legt sein Verfahren nicht offen.
+
+## Zweiter Lauf (6.12.2026, 280 Aufgaben)
+
+Neu: ode23, ode23s, ode15s (Robertson, van der Pol μ = 10), place (auch mehrere Eingänge), lqe, dlqe, gram, allmargin, bandwidth.
+Ergebnis: 274 gleich, 6 nur Info, keine Abweichung. ode23 trifft sogar MATLABs Schrittfolge genau, place mit zwei Eingängen dasselbe K.
+
+- **allmargin mit Totzeit**: Es gibt unendlich viele Phasendurchgänge; MATLAB meldet die 9 bis etwa 104 rad/s, MatPerfekt 80. Verglichen werden die ersten 9.
+- **ode15s** (Info): Robertson mit Standardtoleranz braucht in MatPerfekt 269 Ausgabepunkte, in MATLAB 51; die Lösung stimmt. MATLABs ode15s wählt größere Schritte.
+- **ode23s** (Info): 23 statt 22 Punkte.
+- nichols und sigma sind nur Darstellungen des Frequenzgangs (bode/freqresp sind geprüft) und haben keine eigene Aufgabe.

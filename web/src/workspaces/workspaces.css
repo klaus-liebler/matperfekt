@@ -88,8 +88,8 @@ output-panel.open { height: min(34vh, 300px); }
 .sa-fig:hover .sa-fig-tool, .sa-fig-tool.on { opacity: 1; }
 .sa-fig-tool.on { background: var(--ui-color-accent-soft); border-color: var(--ui-color-accent); }
 /* Interact: Bedienelemente und Messwerte über den Diagrammen */
-.sa-ui { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 6px 24px; padding: 8px 10px; border: 1px solid var(--ui-color-border); border-radius: 4px; background: var(--ui-color-bg-surface); }
-.sa-ui-control { display: grid; grid-template-columns: minmax(0, 9em) minmax(60px, 1fr) 6.5em; align-items: center; gap: 8px; min-height: 28px; }
+.sa-ui { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 2px 20px; padding: 6px 10px; font-size: 12px; border: 1px solid var(--ui-color-border); border-radius: 4px; background: var(--ui-color-bg-surface); }
+.sa-ui-control { display: grid; grid-template-columns: minmax(0, 10em) minmax(60px, 1fr) 6.5em; align-items: center; gap: 8px; min-height: 24px; line-height: 1.2; }
 .sa-ui-control.sa-ui-choice { grid-template-columns: minmax(0, 9em) minmax(0, 1fr); }
 .sa-ui-control.sa-ui-toggle { grid-template-columns: auto 1fr; cursor: pointer; }
 .sa-ui-control input[type="range"] { width: 100%; min-width: 0; accent-color: var(--ui-color-accent); }
@@ -98,12 +98,12 @@ output-panel.open { height: min(34vh, 300px); }
 .sa-ui-field input { width: 100%; min-width: 0; border: 0; outline: 0; padding: 0; font: inherit; color: inherit; background: none; text-align: right; font-variant-numeric: tabular-nums; }
 .sa-ui-field span { color: var(--ui-color-text-muted); white-space: nowrap; }
 .sa-ui select { font: inherit; }
-.sa-ui-buttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.sa-ui-buttons button { font: inherit; padding: 3px 12px; border: 1px solid var(--ui-color-border); border-radius: 3px; background: var(--ui-color-bg-app); cursor: pointer; }
+.sa-ui-buttons { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 2px 0; }
+.sa-ui-buttons button { font: inherit; padding: 2px 10px; border: 1px solid var(--ui-color-border); border-radius: 3px; background: var(--ui-color-bg-app); cursor: pointer; }
 .sa-ui-buttons button:hover:not(:disabled) { border-color: var(--ui-color-accent); }
-.sa-ui-values { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 4px 0 0; padding-top: 6px; border-top: 1px solid var(--ui-color-border); }
+.sa-ui-values { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 4px 0 0; padding-top: 6px; border-top: 1px solid var(--ui-color-border); }
 .sa-ui-values dt { font-size: 11px; color: var(--ui-color-text-muted); }
-.sa-ui-values dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sa-ui-values dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .sa-ui-values .ok { color: var(--ui-color-ok-text); } .sa-ui-values .ok::before { content: "✓ "; }
 .sa-ui-values .bad { color: var(--ui-color-error-text); } .sa-ui-values .bad::before { content: "✗ "; }
 .sa-fig-measure { flex: none; overflow-x: auto; font-size: 12px; margin-top: -4px; padding: 2px 4px; }

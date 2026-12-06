@@ -2,6 +2,8 @@
 
 Skripte (`.cs`) sind C#-Top-Level-Anweisungen. Alle Funktionen unten sowie `System.Math` (`Sin`, `Exp`, `PI` …) sind ohne Präfix nutzbar. Quelltext: `dotnet/MatPerfekt.Compiler/Api/`.
 
+Beispiele: Jeder Block ` ```csharp test ` in dieser Datei läuft als Test (`web/test/doc-examples.test.ts`), seine Ausgabe muss dem Block darunter gleichen. Der Editor zeigt dieselben Beispiele im Hover und bei den Vorschlägen. Offenes Modell ist dabei `examples/modelle/pid-regelkreis.mpm.json`.
+
 ## Command Window, Workspace und Abschnitte
 
 Skripte und Befehle teilen sich die Variablen, sie bleiben nach dem Lauf erhalten. Stopp leert den Workspace.
@@ -29,6 +31,79 @@ Klassen und lokale Funktionen gelten nur im Skript oder Abschnitt, in dem sie st
 | Solver wählen | `m.Solver = "rk4"`, `"heun"` oder `"euler"` (feste Schrittweite), `"ode45"` mit variabler Schrittweite; `m.RelTol = 1e-6` setzt dessen Toleranz, `m.Step` ist dann das Ausgaberaster |
 | `linearize(mdl, io, op)` (Simulink Control Design) | `var G = Linearize("pid-regelkreis", "Sollwert", "Strecke");` Ergebnis ist ein `Ss` minimaler Ordnung. Eingang: Signal, auf das eine Störung addiert wird (`"Block"` oder `"Block:1"` für Ausgang 1, in Submodellen `"Submodell/Block"`), Ausgang: gemessenes Signal. `t: 20` linearisiert um den Zustand der Simulation bei 20 s (Vorgabe: Anfangswerte), `openInput: true` schneidet den Kreis am Eingang auf (wie `openinput`), `parameters:` wie bei `Sim`. Totzeiten außerhalb von Schleifen bleiben exakt (`G.InputDelay`), in Schleifen nähert Padé sie (`pade: 3`, mit Hinweis). Diskrete Blöcke bleiben eingefroren (Hinweis) |
 | `[A,B,C,D] = linmod(mdl)` | `var lm = Linmod("pid-regelkreis", new[] { "Sollwert" }, new[] { "Strecke", "Regler" });` mit `lm.A`, `lm.B`, `lm.C`, `lm.D`, `lm.States`, `lm.Y0` (Werte im Arbeitspunkt); `lm[1, 0]` ist die Übertragung von Eingang 0 zu Ausgang 1 als `Ss` |
+
+### Beispiele
+
+```csharp test
+// Simulieren mit geänderten Parametern (offenes Modell: PID-Regelkreis, Sollwertsprung bei 1 s)
+var r = Sim(CurrentModel(), ("Regler.Kp", 3), ("StopTime", 20));
+Print($"Kanäle im Scope: {r["Scope"].Length}, Ende bei {Num(r.T[^1])} s");
+```
+
+```text
+Kanäle im Scope: 3, Ende bei 20 s
+```
+
+```csharp test
+// Strecke vom Reglerausgang bis zur Regelgröße, Kreis am Reglerausgang aufgeschnitten
+var G = Linearize(CurrentModel(), "Regler", "Strecke", openInput: true);
+Print(Tf(G));
+```
+
+```text
+         1
+  ---------------
+  s^2 + 0.8 s + 1
+```
+
+```csharp test
+// Modell im Skript bauen und simulieren
+var m = new Model(10, 0.01);
+var u = m.Add("Step", new { Zeit = 0, Endwert = 1 }, "Sprung");
+var g = m.Add("PT1", new { K = 2, T = 0.5 }, "Strecke");
+var sc = m.Add("Scope", null, "Scope");
+m.Chain(u, g, sc);
+var r = Simulate(m);
+Print($"Endwert {Num(r["Scope"][0][^1])}");
+```
+
+```text
+Endwert 2
+```
+
+## Dateien (CSV und Text)
+
+Skripte lesen und schreiben Dateien im Projektordner (`.csv`, `.txt`, `.dat`, `.tsv`, `.log`). Namen gehen mit oder ohne Ordner (`"messung.csv"`, `"daten/messung.csv"`). Geschriebene Dateien stehen sofort im Projekt und sind im selben Lauf wieder lesbar.
+
+| MATLAB | MatPerfekt |
+|---|---|
+| `M = readmatrix("m.csv")` | `var M = Readmatrix("m.csv");` Trenner (Komma, Semikolon mit Dezimalkomma wie deutsches Excel, Tabulator, Leerzeichen) und Kopfzeilen werden erkannt, leere Felder werden NaN; `delimiter:`, `headerLines:` erzwingen |
+| `T = readtable("m.csv")`, `T.Zeit` | `var T = Readtable("m.csv");` mit `T["Zeit"]` (Spalte nach Name aus der Kopfzeile, sonst `Var1` …), `T[0]`, `T.Data`, `T.Names`, `T.Height` |
+| `writematrix(M, "m.csv")` | `Writematrix(M, "m.csv")`, `Writematrix(M, "m.csv", ";")` (Semikolon schreibt Dezimalkomma) |
+| `writetable(table(t, y), "m.csv")` | `Writetable(Table(("t", t), ("y", y)), "m.csv")` mit Kopfzeile |
+| `readlines`, `writelines` | `Readlines("log.txt")`, `Writelines(zeilen, "log.txt")` |
+
+### Beispiele
+
+```csharp test
+// messung.csv liegt im Projekt (Semikolon, Dezimalkomma): Sprungantwort einer PT1-Strecke
+var m = Readtable("messung.csv");
+Print(m);
+Print(m["y in V"]);
+// Ergebnis schreiben und wieder lesen
+Writetable(Table(("t", m[0]), ("y2", m[1].Select(v => 2 * v).ToArray())), "auswertung/doppelt.csv");
+Print(Readmatrix("doppelt.csv"));
+```
+
+```text
+5×2 Tabelle: t in s, y in V
+[0 0.39 0.63 0.78 0.86]
+     0     0
+   0.5  0.78
+     1  1.26
+   1.5  1.56
+     2  1.72
+```
 
 ## Matrizen und lineare Algebra
 
@@ -60,6 +135,34 @@ Funktionen gehen auch klein geschrieben: `inv(A)`, `sin(x)`, `pi`. Hat eine Vari
 
 Gerechnet wird mit [Math.NET Numerics](https://numerics.mathdotnet.com). Alles daraus ist in Skripten verfügbar, zum Beispiel `A.ToMathNet().ConditionNumber()` oder `MathNet.Numerics.SpecialFunctions.Gamma(3)`.
 
+### Beispiele
+
+```csharp test
+Matrix A = [[4, 1], [2, 3]];
+Matrix b = [[1], [2]];
+Print(Eig(A));
+Print(Det(A));
+Print(Solve(A, b));
+```
+
+```text
+[2  5]
+10
+  0.1
+  0.6
+```
+
+```csharp test
+Matrix A = [[0, 1], [0, 0]];
+Matrix B = [[0], [1]];
+var (K, S, P) = Lqr(A, B, Eye(2), Eye(1));
+Print(K);
+```
+
+```text
+[1 1.7321]
+```
+
 ## Polynome und Vektoren
 
 | MATLAB | MatPerfekt |
@@ -71,8 +174,80 @@ Gerechnet wird mit [Math.NET Numerics](https://numerics.mathdotnet.com). Alles d
 | `trapz(y)`, `trapz(x,y)`, `trapz(x,Y,2)` | `Trapz(y)`, `Trapz(x, y)`, `Trapz(x, Y, 2)` |
 | `mean`, `median`, `std`, `var` | `Mean(x)`, `Median(x)`, `Std(x)`, `Var(x)`; Matrix spaltenweise: `Std(A)`, `Std(A, 0, 2)` je Zeile, `Var(A, 1)` geteilt durch n, `Std(A, [1, 1, 0.5])` gewichtet, `Std(A, "omitnan")` ohne NaN |
 | `fft(x)`, `fft(x,n)`, `ifft(X)`, `abs(fft(x))`, `angle(X)` | `Fft(x)`, `Fft(x, n)`, `Ifft(X)`, `Abs(Fft(x))`, `Angle(X)` |
-| `[t,y] = ode45(@(t,y) [y(2); -y(1)], [0 10], [1; 0])` | `var (t, y) = Ode45((t, y) => [y[1], -y[0]], [0, 10], [1, 0]);` |
+| `y = filter(b,a,x)`, `[y,zf] = filter(b,a,x,zi)` | `Filter(b, a, x)`, `Filter(b, a, x, zi, out var zf)` (Direktform II transponiert wie MATLAB, b und a in Potenzen von z⁻¹) |
+| `[r,lags] = xcorr(x,y,maxlag,scale)` | `var r = Xcorr(x, y, maxlag, "coeff");` mit `r.R`, `r.Lags`; ohne y Autokorrelation; scale `"none"`, `"biased"`, `"unbiased"`, `"normalized"`/`"coeff"` |
+| `[pxx,f] = pwelch(x,window,noverlap,nfft,fs)`, `hamming(n)`, `hann(n)` | `var p = Pwelch(x, fs: 1000);` mit `p.Pxx`, `p.F`; Vorgaben wie MATLAB (Hamming, 8 Segmente mit 50 % Überlappung, nfft ≥ 256), `windowLength:` oder `window:`, einseitig; `Hamming(n)`, `Hann(n)` |
+| `[t,y] = ode45(@(t,y) [y(2); -y(1)], [0 10], [1; 0])` | `var (t, y) = Ode45((t, y) => [y[1], -y[0]], [0, 10], [1, 0]);` Wie MATLAB vier Ausgabepunkte je Schritt (`refine: 4`, stetige Erweiterung), `refine: 1` nur die Schritte; mit mehr als zwei Zeiten in tspan (`Linspace(0, 10, 101)`) Ergebnisse genau zu diesen Zeiten. Toleranzen: `relTol`, `absTol` (Vorgabe 1e-3, 1e-6) |
+| `ode23`, `ode23s`, `ode15s` | `Ode23(f, tspan, y0)` (Bogacki-Shampine 3(2)), für steife Systeme `Ode23s` (Rosenbrock 2(3), Jacobi-Matrix je Schritt) und `Ode15s` (NDF Ordnung 1–5, Ordnung und Schritt veränderlich, `maxOrder:`); gleiche Parameter wie `Ode45`, `refine` Vorgabe 1 wie MATLAB. Jacobi-Matrizen per Vorwärtsdifferenzen |
 | `plot(t, y(:,1))` | `Plot(t, y.GetColumn(0))` |
+
+### Beispiele
+
+```csharp test
+// Polvorgabe mit zwei Eingängen: Pole von A − B·K liegen auf den Vorgaben
+Matrix A = [[0, 1, 0], [0, 0, 1], [-6, -11, -6]];
+Matrix B = [[0, 0], [1, 0], [0, 1]];
+var K = Place(A, B, new[] { new Complex(-2, 1), new Complex(-2, -1), -5 });
+Print(Eig(A - B * K));
+```
+
+```text
+[-5  -2 - 1i  -2 + 1i]
+```
+
+```csharp test
+// Kalman-Beobachter für ẋ = −x + w, y = x + v mit Q = R = 1: L = √2 − 1
+Matrix one = [[1]];
+var (L, P, E) = Lqe([[-1]], one, one, one, one);
+Print($"L = {Num(L[0, 0])}, Pol {Num(E[0])}");
+Print(Gram(Tf(new[] { 1.0 }, new[] { 1.0, 1 })));
+```
+
+```text
+L = 0.41421, Pol -1.4142
+[0.5]
+```
+
+```csharp test
+Print(Roots([1.0, -3, 2]));
+Print(Polyval([1.0, -3, 2], 4));
+Print(Conv([1.0, 1], [1.0, 2]));
+```
+
+```text
+[1  2]
+6
+[1 3 2]
+```
+
+```csharp test
+// Messdaten glätten und auswerten: Tiefpass 1. Ordnung, Verzögerung per Kreuzkorrelation, Spektrum
+Print(Filter([1], [1, -0.2], [2, 1, 6, 2, 4, 3]));
+var r = Xcorr([1, 2, 3]);
+Print(r.R);
+Print(r.Lags);
+double fs = 1000;
+var x = Linspace(0, 3.999, 4000).Select(t => 2 * Sin(2 * PI * 100 * t)).ToArray();
+var p = Pwelch(x, fs: fs);
+Print($"Spitze bei {Num(Math.Round(p.F[Array.IndexOf(p.Pxx, p.Pxx.Max())]))} Hz, Leistung {Num(Math.Round(p.Pxx.Sum() * (p.F[1] - p.F[0]), 2))}");
+```
+
+```text
+[2 1.4 6.28 3.256 4.6512 3.9302]
+[3 8 14 8 3]
+[-2 -1 0 1 2]
+Spitze bei 100 Hz, Leistung 2
+```
+
+```csharp test
+// Harmonischer Oszillator: y'' = −y, nach π wieder bei −1
+var (t, y) = Ode45((t, y) => [y[1], -y[0]], [0, Math.PI], [1, 0]);
+Print(Num(Math.Round(y[y.Rows - 1, 0], 3)));
+```
+
+```text
+-1
+```
 
 ## Systeme (Control System Toolbox, SISO)
 
@@ -89,9 +264,88 @@ Gerechnet wird mit [Math.NET Numerics](https://numerics.mathdotnet.com). Alles d
 | `pidTuner(G,type)` | `PidTuner(G, "PIDF")` neben dem Skript: Reglertyp, Durchtrittsfrequenz ω<sub>D</sub> und Phasenreserve einstellen, Führungs- und Störsprung rechnen sofort nach (gestrichelt der Startentwurf), Kennwerte darunter. `PidTuner(G, "PI", "Regler")` oder `PidTuner("Regler")` (Strecke aus dem offenen Modell per `Linearize`) mit Taster „In Block Regler übernehmen“, der die Werte in den PID-Block schreibt (Rückgängig geht) |
 | `c2d(G,Ts,'zoh')`, `c2d(G,Ts,'tustin')` | `C2d(G, Ts)`, `C2d(G, Ts, "tustin")` |
 | `ctrb`, `obsv`, `acker` | `Ctrb(A, B)`, `Obsv(A, C)`, `Acker(A, B, pole)` |
+| `K = place(A,B,p)` | `Place(A, B, pole)` (reell als `double[]` oder komplex als `Complex[]`): auch mit mehreren Eingängen, dann robust nach Kautsky/Nichols/Van Dooren (Eigenvektoren möglichst senkrecht); ein Pol höchstens so oft, wie B Spalten hat |
+| `[L,P,E] = lqe(A,G,C,Q,R,N)`, `[M,P,Z,E] = dlqe(A,G,C,Q,R)` | `var (L, P, E) = Lqe(A, G, C, Q, R);` (Kalman-Beobachter, stetig), `var (M, P, Z, E) = Dlqe(A, G, C, Q, R);` (zeitdiskret, Korrektur mit M) |
+| `gram(sys,'c')`, `gram(sys,'o')` | `Gram(sys)`, `Gram(sys, "o")` (stabile Systeme, stetig und zeitdiskret) |
 | `lyap(A,Q)`, `lyap(A,B,C)`, `dlyap(A,Q)`, `dlyap(A,B,C)` | `Lyap(A, Q)` (A·X + X·A' + Q = 0), `Lyap(A, B, C)`, `Dlyap(A, Q)` (A·X·A' − X + Q = 0), `Dlyap(A, B, C)` |
 | `[X,K,L] = icare(A,B,Q,R,S)`, `idare(…)` | `var (X, K, L) = Care(A, B, Q, R, S);`, `Dare(…)`; R und S dürfen fehlen. Dare braucht ein reguläres R |
 | `[K,S,P] = lqr(A,B,Q,R,N)`, `lqr(sys,Q,R)`, `dlqr(A,B,Q,R,N)` | `var (K, S, P) = Lqr(A, B, Q, R);`, `Lqr(sys, Q, R)` (zeitdiskretes `sys` rechnet wie `dlqr`), `Dlqr(A, B, Q, R)` |
+
+### Beispiele
+
+```csharp test
+// Van der Pol: 60 Schritte, wie MATLAB vier Ausgabepunkte je Schritt; refine: 1 gibt nur die Schritte
+Func<double, double[], double[]> vdp = (t, y) => [y[1], (1 - y[0] * y[0]) * y[1] - y[0]];
+Print(Ode45(vdp, [0, 20], [2, 0]).T.Length);
+Print(Ode45(vdp, [0, 20], [2, 0], refine: 1).T.Length);
+Print(Ode45(vdp, Linspace(0, 20, 5), [2, 0]).T);
+```
+
+```text
+237
+60
+[0 5 10 15 20]
+```
+
+```csharp test
+// Steif: Robertson-Reaktion (MATLAB-Doku zu ode15s). Ode15s braucht wenige Schritte, Ode45 sehr viele
+Func<double, double[], double[]> rob = (t, y) =>
+    [-0.04 * y[0] + 1e4 * y[1] * y[2], 0.04 * y[0] - 1e4 * y[1] * y[2] - 3e7 * y[1] * y[1], 3e7 * y[1] * y[1]];
+var (t, y) = Ode15s(rob, [0, 40], [1, 0, 0], 1e-6, 1e-12);
+Print($"y(40) = {Num(Math.Round(y[y.Rows - 1, 0], 5))}, {Num(Math.Round(y[y.Rows - 1, 2], 5))}");
+var (t45, _) = Ode45(rob, [0, 40], [1, 0, 0], 1e-6, 1e-12, refine: 1);
+Print(t.Length < 500 && t45.Length > 10 * t.Length);
+```
+
+```text
+y(40) = 0.71583, 0.28416
+True
+```
+
+```csharp test
+var s = Tf("s");
+var G = 4 / (s * s + 2 * s + 10);
+Print(Pole(G));
+Print(DcGain(G));
+```
+
+```text
+[-1 - 3i  -1 + 3i]
+0.4
+```
+
+```csharp test
+var G = Tf(new[] { 1.0 }, new[] { 1.0, 1 });
+Print(Feedback(10 * G, 1));
+```
+
+```text
+    10
+  ------
+  s + 11
+```
+
+```csharp test
+// PI-Regler für drei gleiche PT1 (T = 1 s)
+var G = Tf(new[] { 1.0 }, new[] { 1.0, 3, 3, 1 });
+var r = Pidtune(G, "PI");
+Print($"{r.Type}: Kp = {Num(r.Kp)}, Ki = {Num(r.Ki)}, Phasenreserve {Num(r.PhaseMargin)}°, ωD = {Num(r.CrossoverFrequency)} rad/s");
+```
+
+```text
+PI: Kp = 1.1538, Ki = 0.45417, Phasenreserve 60°, ωD = 0.52549 rad/s
+```
+
+```csharp test
+// Regler in Parallelform erkennen: (2s² + 3s + 1)/s = 3 + 1/s + 2s
+var s = Tf("s");
+var c = PidOf((2 * s * s + 3 * s + 1) / s);
+Print($"{c.Type}: Kp = {Num(c.Kp)}, Ki = {Num(c.Ki)}, Kd = {Num(c.Kd)}");
+```
+
+```text
+PID: Kp = 3, Ki = 1, Kd = 2
+```
 
 ## Antworten und Diagramme
 
@@ -105,10 +359,95 @@ Funktionen ohne `Response` im Namen zeichnen in das aktuelle Diagramm und geben 
 | Wendetangente (kein MATLAB-Befehl) | `var w = InflectionTangent(G);` oder `InflectionTangent(y, t, yEnd)`: `w.TE` (Ersatztotzeit T<sub>E</sub>), `w.TB` (Ausgleichszeit T<sub>B</sub>), `w.Ratio`, Wendepunkt `w.Tw`, `w.Yw` |
 | `bode(G)`, `[mag,phase,w] = bode(G)` | `Bode(G)`, `BodeResponse(G)` |
 | `margin(G)`, `[Gm,Pm,Wcg,Wcp] = margin(G)` | `MarginPlot(G)`, `var m = Margin(G); m.Gm, m.Pm, m.Wcg, m.Wcp` |
+| `allmargin(G)` | `var a = Allmargin(G);` alle Durchtritte: `a.GainMargin`, `a.GMFrequency`, `a.PhaseMargin`, `a.PMFrequency`, `a.DelayMargin` (in s, zeitdiskret in Abtastschritten; bei negativer Phasenreserve mit φ + 360°), `a.Stable` (geschlossener Kreis). `Margin` nimmt daraus die kleinsten Reserven |
+| `bandwidth(G)`, `bandwidth(G,dbdrop)` | `Bandwidth(G)`, `Bandwidth(G, -6)`: erste Frequenz, bei der der Betrag 3 dB (bzw. dbdrop) unter den stationären Wert fällt; unendlich, wenn nie, NaN mit Integrator |
+| `nichols(G)`, `sigma(G)` | `Nichols(G)` (Betrag in dB über der Phase, kritischer Punkt bei −180°/0 dB), `Sigma(G)` (Singulärwerte; bei einem Ein- und Ausgang der Betrag in dB) |
 | `nyquist`, `pzmap`, `rlocus` | `Nyquist(G)`, `Pzmap(G)`, `Rlocus(G)` |
+| `[r,k] = rlocus(G)`, `rlocfind` | `var rl = RlocusData(G)` mit `rl.K[i]` und `rl.Poles[i][ast]` (Äste stetig sortiert), `Rlocfind(G, re, im)` gibt K für einen Pol an der Stelle und die Pole dazu, `Breakaway(G)` die Verzweigungspunkte mit K |
+| `controlSystemDesigner(G)`, `sisotool` | `SisoTool(G)`, `SisoTool(G, C, "Regler")` oder `SisoTool("Regler")` neben dem Skript: Wurzelortskurve mit ziehbarem Pol des Regelkreises (setzt K), Reglerpole und -nullstellen zum Hinzufügen und Ziehen (reell oder als Paar), Integrator, schraffierte Vorgaben für Überschwingen und Ausregelzeit, Bode mit Reserven, Sprungantwort. „In Block übernehmen“ als PID (`PidOf(C)` erkennt die Form) oder als Transfer Fcn (`m.Replace(id, "TransferFcn", …)`) |
 | `figure`, `subplot(m,n,p)`, `plot`, `semilogx` | `Figure()`, `Subplot(m, n, p)`, `Plot(x, y, "Name")`, `Semilogx(x, y)` |
 | `title`, `xlabel`, `ylabel`, `axis` | `Title`, `XLabel`, `YLabel`, `Axis(xmin, xmax, ymin, ymax)` |
 | `stairs`, `plot(x,y,'x')` | `Plot(x, y, "Name", "stairs")`, `Plot(x, y, "Name", "x")` |
+
+### Beispiele
+
+```csharp test
+// margin(tf(1,[1 2 1 0])) aus der MATLAB-Doku
+var m = Margin(Tf(new[] { 1.0 }, new[] { 1.0, 2, 1, 0 }));
+Print($"Gm = {Num(m.Gm)}, Pm = {Num(m.Pm)}°, Wcg = {Num(m.Wcg)}, Wcp = {Num(m.Wcp)}");
+```
+
+```text
+Gm = 2, Pm = 21.386°, Wcg = 1, Wcp = 0.68233
+```
+
+```csharp test
+// Wendetangente am PT3: Ersatztotzeit T_E und Ausgleichszeit T_B
+var w = InflectionTangent(Tf(new[] { 1.0 }, new[] { 1.0, 3, 3, 1 }));
+Print($"T_E = {Num(w.TE)} s, T_B = {Num(w.TB)} s");
+```
+
+```text
+T_E = 0.80547 s, T_B = 3.6945 s
+```
+
+```csharp test
+// Wurzelortskurve von 1/(s(s+1)(s+2)): Verzweigungspunkt und Stabilitätsgrenze
+var G = Tf(new[] { 1.0 }, new[] { 1.0, 3, 2, 0 });
+Print(Breakaway(G)[0]);
+Print(Num(Rlocfind(G, 0, Math.Sqrt(2)).K));
+```
+
+```text
+s = -0.42265 bei K = 0.3849
+6
+```
+
+```csharp test
+// Ohne Phasendurchgang (Phase erreicht −180° erst bei ω → ∞) wie MATLAB: Gm = Inf bei Wcg = Inf
+var m = Margin(Tf(new[] { 4.0 }, new[] { 1.0, 2, 10 }));
+Print($"Gm = {Num(m.Gm)}, Wcg = {Num(m.Wcg)}, Pm = {Num(m.Pm)}°");
+```
+
+```text
+Gm = Inf, Wcg = Inf, Pm = Inf°
+```
+
+```csharp test
+// Bedingt stabiler Kreis: zwei Phasendurchgänge, die Verstärkung darf weder zu klein noch zu groß werden
+var s = Tf("s");
+var L = 100 * (s + 1) * (s + 1) / (s * s * s * (s + 10) * (s + 10));
+Print(Allmargin(L));
+```
+
+```text
+  GainMargin  = [0.82876  12.066] bei [1.2984  7.7016] rad/s
+  PhaseMargin = [4.2419]° bei [1.4472] rad/s
+  DelayMargin = [0.051158] bei [1.4472] rad/s
+  Stable = ja
+```
+
+```csharp test
+Print(Num(Bandwidth(Tf(new[] { 1.0 }, new[] { 1.0, 1 }))));
+Print(Num(Bandwidth(Tf(new[] { 1.0 }, new[] { 1.0, 0.8, 1 }), -6)));
+```
+
+```text
+0.99763
+1.5924
+```
+
+```csharp test
+// Nichols-Diagramm des offenen Kreises (ohne Ausgabe)
+Nichols(Tf(new[] { 1.0 }, new[] { 1.0, 2, 1, 0 }));
+```
+
+```csharp test
+// Diagramme: Sprungantwort und Bode (ohne Ausgabe, muss nur fehlerfrei laufen)
+var G = Tf(new[] { 1.0 }, new[] { 1.0, 0.8, 1 });
+Subplot(2, 1, 1); Step(G);
+Subplot(2, 1, 2); Bode(G);
+```
 
 ## Tests
 

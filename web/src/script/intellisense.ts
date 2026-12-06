@@ -5,6 +5,7 @@ import 'monaco-editor/editor/contrib/parameterHints/browser/parameterHints';
 import 'monaco-editor/editor/contrib/hover/browser/hoverContribution';
 import { documents, type TextDoc } from '../project/documents';
 import { scripts } from './engine';
+import { examplesMarkdown } from './doc-examples';
 
 const K = monaco.languages.CompletionItemKind;
 const KIND: Record<string, monaco.languages.CompletionItemKind> = { method: K.Method, property: K.Property, variable: K.Variable, field: K.Field, enumMember: K.EnumMember, module: K.Module,
@@ -23,7 +24,9 @@ monaco.languages.registerCompletionItemProvider('csharp', {
   },
   async resolveCompletionItem(item) {
     const r = item.kind === K.Keyword ? undefined : await scripts.assist('describe', item.label as string, 0, false);
-    return { ...item, detail: r?.text ?? undefined, documentation: r?.doc ?? undefined };
+    const ex = item.kind === K.Method ? examplesMarkdown(item.label as string, 1) : undefined;
+    const doc = [r?.doc, ex].filter(Boolean).join('\n\n');
+    return { ...item, detail: r?.text ?? undefined, documentation: doc ? { value: doc } : undefined };
   },
 });
 
@@ -42,6 +45,7 @@ monaco.languages.registerHoverProvider('csharp', {
     const r = await ask('hover', m, p, token);
     if (!r?.text) return null;
     const a = m.getPositionAt(r.start), b = m.getPositionAt(r.start + r.length);
-    return { range: monaco.Range.fromPositions(a, b), contents: [{ value: code(r.text) }, ...(r.doc ? [{ value: r.doc }] : [])] };
+    const range = monaco.Range.fromPositions(a, b), ex = examplesMarkdown(m.getValueInRange(range));
+    return { range, contents: [{ value: code(r.text) }, ...(r.doc ? [{ value: r.doc }] : []), ...(ex ? [{ value: ex }] : [])] };
   },
 });
