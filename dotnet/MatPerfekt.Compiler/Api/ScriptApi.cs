@@ -82,6 +82,8 @@ namespace MatPerfekt.Scripting
         public string Solver { get; set; } = "rk4";
         /// <summary>ode45: relative Toleranz, null heißt 1e-3.</summary>
         public double? RelTol { get; set; }
+        /// <summary>ode45: größte Schrittweite, null heißt die Schrittweite des Rasters.</summary>
+        public double? MaxStep { get; set; }
         public IReadOnlyList<BlockRef> Blocks => blocks;
 
         /// <summary>Fügt einen Block hinzu. parameters: anonymes Objekt, z. B. new { K = 2, T = 0.5 }.</summary>
@@ -136,6 +138,7 @@ namespace MatPerfekt.Scripting
                 w.WriteNumber("step", Step);
                 w.WriteString("solver", Solver);
                 if (RelTol is double tol) w.WriteNumber("relTol", tol);
+                if (MaxStep is double max) w.WriteNumber("maxStep", max);
                 w.WriteStartArray("blocks");
                 foreach (var b in blocks)
                 {
@@ -176,6 +179,7 @@ namespace MatPerfekt.Scripting
             var m = new Model(r.GetProperty("stopTime").GetDouble(), r.GetProperty("step").GetDouble());
             if (r.TryGetProperty("solver", out var solver)) m.Solver = solver.GetString();
             if (r.TryGetProperty("relTol", out var tol)) m.RelTol = tol.GetDouble();
+            if (r.TryGetProperty("maxStep", out var max)) m.MaxStep = max.GetDouble();
             foreach (var e in r.GetProperty("blocks").EnumerateArray())
             {
                 var b = m.Add(e.GetProperty("type").GetString(), null, e.GetProperty("id").GetString());

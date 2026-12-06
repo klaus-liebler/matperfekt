@@ -54,6 +54,8 @@ public sealed class SimModel
     /// <summary>ode45: relative und absolute Toleranz des Fehlers je Zustand (wie RelTol und AbsTol in MATLAB, Vorgabe 1e-3 und RelTol/1000)</summary>
     public double? RelTol { get; set; }
     public double? AbsTol { get; set; }
+    /// <summary>ode45: größte Schrittweite (wie MaxStep in MATLAB), Vorgabe: die Schrittweite des Rasters</summary>
+    public double? MaxStep { get; set; }
     public SimBlockInstance[] Blocks { get; set; } = [];
     public SimLine[] Lines { get; set; } = [];
 }
@@ -605,7 +607,7 @@ public sealed class Simulator
         var ynew = new double[nx];
         while (t < end - 1e-12 * Math.Max(1, Math.Abs(end)))
         {
-            var step = Math.Min(hs, end - t);
+            var step = Math.Min(Math.Min(hs, model.MaxStep is > 0 and var max ? max : double.PositiveInfinity), end - t);
             if (end - (t + step) < 1e-9 * step) step = end - t; // nicht mit einem winzigen Rest enden
             if (fresh) { Deriv(t, y, ks[0]); fresh = false; }
             for (var s = 1; s < 7; s++)
