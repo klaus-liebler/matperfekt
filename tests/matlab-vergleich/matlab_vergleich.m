@@ -1,0 +1,434 @@
+function matlab_vergleich(datei)
+% MATLAB_VERGLEICH  Rechnet Vergleichsaufgaben für MatPerfekt und schreibt die Ergebnisse als JSON.
+%
+%   matlab_vergleich            schreibt matlab_ergebnisse.json neben diese Datei
+%   matlab_vergleich(datei)     schreibt in die angegebene Datei
+%
+% Jede Aufgabe hat eine Kennung (z. B. 'la.inv.a3'). Dieselben Kennungen rechnet MatPerfekt in
+% dotnet/MatPerfekt.Tests/MatlabVergleichTests.cs und vergleicht mit Toleranzen. Schlägt eine Aufgabe
+% hier fehl (fehlende Toolbox, Fehlermeldung), steht der Fehlertext in der Datei und die Aufgabe wird
+% nicht verglichen.
+%
+% Benötigt: MATLAB mit Control System Toolbox. Läuft auch in GNU Octave mit dem Paket control
+% (pkg load control); dort fehlen einige Funktionen (pidtune, stepinfo, ...).
+%
+% Polynome von Übertragungsfunktionen werden normiert verglichen: führende Nullen weg, Nenner mit
+% führendem Koeffizienten 1. Zustandsraummodelle über ihre Übertragungsfunktion, weil die
+% Realisierung nicht eindeutig ist.
+
+if nargin < 1
+    datei = fullfile(fileparts(mfilename('fullpath')), 'matlab_ergebnisse.json');
+end
+if exist('OCTAVE_VERSION', 'builtin')
+    pkg load control
+end
+
+R = cell(0, 3);   % {Kennung, Wert, Fehlertext}
+
+%% ---------------- Lineare Algebra ----------------
+A3 = [4 -2 1; 3 6 -4; 2 1 8];
+b3 = [12; -25; 32];
+R42 = [1 2; 3 4; 5 6; 7 8];
+W = [1 8 15 67; 7 14 16 3];
+S3 = [4 1 2; 1 5 3; 2 3 6];
+N3 = [1 0 1; 0 1 0; 1 0 1];
+J3 = [2 1 0; 0 2 1; 0 0 2];
+Ac = [0 1; -2 -3];
+H6 = hilb(6);
+M4 = magic(4);
+
+R = t(R, 'la.inv.a3', @() inv(A3));
+R = t(R, 'la.inv.hilb6', @() inv(H6));
+R = t(R, 'la.inv.cond', @() inv([4.1 2.8; 9.671 6.608]));
+R = t(R, 'la.det.a3', @() det(A3));
+R = t(R, 'la.det.magic4', @() det(M4));
+R = t(R, 'la.det.hilb6', @() det(H6));
+R = t(R, 'la.mldivide.a3', @() A3 \ b3);
+R = t(R, 'la.mldivide.lsq', @() R42 \ [1; 2; 3; 5]);
+R = t(R, 'la.mldivide.wide', @() W \ [1; 1]);
+R = t(R, 'la.mldivide.matrix', @() A3 \ eye(3));
+R = t(R, 'la.mrdivide', @() [1 2 3] / A3);
+R = t(R, 'la.pinv.r42', @() pinv(R42));
+R = t(R, 'la.pinv.magic4', @() pinv(M4));
+R = t(R, 'la.pinv.magic8', @() pinv(magic(8)) * (260 * ones(8, 1)));
+R = t(R, 'la.rank.magic4', @() rank(M4));
+R = t(R, 'la.rank.magic6', @() rank(magic(6)));
+R = t(R, 'la.rank.hilb10', @() rank(hilb(10)));
+R = t(R, 'la.rank.tol', @() rank(hilb(7), 1e-4));
+R = t(R, 'la.trace.a3', @() trace(A3));
+R = t(R, 'la.norm.2', @() norm(A3));
+R = t(R, 'la.norm.1', @() norm(A3, 1));
+R = t(R, 'la.norm.inf', @() norm(A3, Inf));
+R = t(R, 'la.norm.fro', @() norm(A3, 'fro'));
+R = t(R, 'la.norm.vec2', @() norm([1 -2 3]));
+R = t(R, 'la.norm.vec1', @() norm([1 -2 3], 1));
+R = t(R, 'la.norm.vecinf', @() norm([1 -2 3], Inf));
+R = t(R, 'la.cond.a3', @() cond(A3));
+R = t(R, 'la.cond.1', @() cond([1 0 -2; 3 4 6; -1 5 7], 1));
+R = t(R, 'la.cond.hilb6', @() cond(H6));
+R = t(R, 'la.rcond.a3', @() rcond(A3));
+R = t(R, 'la.eig.a3', @() eig(A3));
+R = t(R, 'la.eig.magic4', @() eig(M4));
+R = t(R, 'la.eig.rot', @() eig([0 -1; 1 0]));
+R = t(R, 'la.eig.defekt', @() eig(J3));
+R = t(R, 'la.eig.unsym', @() eig([1 2 3; 4 5 6; 7 8 10]));
+R = t(R, 'la.eigsym.werte', @() diag(nth(2, 2, @eig, S3)));
+R = t(R, 'la.eigsym.vektoren', @() nth(1, 2, @eig, S3));
+R = t(R, 'la.expm.ac', @() expm(Ac));
+R = t(R, 'la.expm.defekt', @() expm(J3));
+R = t(R, 'la.expm.moler', @() expm([-49 24; -64 31]));
+R = t(R, 'la.expm.gross', @() expm(10 * A3 / norm(A3)));
+R = t(R, 'la.svd.werte', @() svd(R42));
+R = t(R, 'la.svd.s', @() nth(2, 3, @svd, R42));
+R = t(R, 'la.svd.v', @() nth(3, 3, @svd, R42));
+R = t(R, 'la.svd.u12', @() spalten(nth(1, 3, @svd, R42), 1:2));
+R = t(R, 'la.svd.magic6', @() svd(magic(6)));
+R = t(R, 'la.qr.r', @() nth(2, 2, @qr, magic(5)));
+R = t(R, 'la.qr.q', @() nth(1, 2, @qr, magic(5)));
+R = t(R, 'la.chol.s3', @() chol(S3));
+R = t(R, 'la.chol.pascal5', @() chol(pascal(5)));
+R = t(R, 'la.lu.l', @() nth(1, 3, @lu, [10 -7 0; -3 2 6; 5 -1 5]));
+R = t(R, 'la.lu.u', @() nth(2, 3, @lu, [10 -7 0; -3 2 6; 5 -1 5]));
+R = t(R, 'la.lu.p', @() nth(3, 3, @lu, [10 -7 0; -3 2 6; 5 -1 5]));
+R = t(R, 'la.null.ones3', @() null(ones(3)));
+R = t(R, 'la.null.w', @() null(W));
+R = t(R, 'la.null.hilb7', @() null(hilb(7), 1e-4));
+R = t(R, 'la.orth.n3', @() orth(N3));
+R = t(R, 'la.orth.a', @() orth([1 0 1; -1 -2 0; 0 1 -1]));
+R = t(R, 'la.schur.diag', @() diag(nth(2, 2, @schur, [1 2 0; 0 3 1; 0 0 5] + 0.1 * ones(3))));
+R = t(R, 'la.kron', @() kron([1 2; 3 4], [0 1; 1 0]));
+R = t(R, 'la.dot', @() dot([1 2 3], [4 -5 6]));
+R = t(R, 'la.cross', @() cross([1 2 3], [4 -5 6]));
+R = t(R, 'la.sum.1', @() sum(M4, 1));
+R = t(R, 'la.sum.2', @() sum(M4, 2));
+R = t(R, 'la.prod.1', @() prod(A3, 1));
+R = t(R, 'la.cumsum.1', @() cumsum(A3));
+R = t(R, 'la.cumsum.2', @() cumsum(A3, 2));
+R = t(R, 'la.cumprod.1', @() cumprod(A3));
+R = t(R, 'la.max.1', @() max(A3, [], 1));
+R = t(R, 'la.max.2', @() max(A3, [], 2));
+R = t(R, 'la.min.1', @() min(A3, [], 1));
+R = t(R, 'la.max.elem', @() max(A3, 2));
+R = t(R, 'la.magic5', @() magic(5));
+R = t(R, 'la.magic6', @() magic(6));
+R = t(R, 'la.hilb4', @() hilb(4));
+R = t(R, 'la.pascal5', @() pascal(5));
+R = t(R, 'la.eps.1', @() eps(1));
+R = t(R, 'la.eps.1000', @() eps(1000));
+
+%% ---------------- Lyapunov, Riccati, LQR ----------------
+Ad = [0.5 0.1; -0.2 0.3];
+Ar = [-3 2; 1 1]; Br = [0; 1]; Cr = [1 -1];
+A2 = [0 1; 0 0]; B2 = [0; 1];
+R = t(R, 'ric.lyap', @() lyap(Ac, eye(2)));
+R = t(R, 'ric.lyap.sylvester', @() lyap(Ac, [-4 0; 1 -5], [1 2; 3 4]));
+R = t(R, 'ric.dlyap', @() dlyap(Ad, eye(2)));
+R = t(R, 'ric.care.x', @() nth(1, 3, @care, Ar, Br, Cr' * Cr, 3));
+R = t(R, 'ric.care.k', @() nth(3, 3, @care, Ar, Br, Cr' * Cr, 3));
+R = t(R, 'ric.care.l', @() nth(2, 3, @care, Ar, Br, Cr' * Cr, 3));
+R = t(R, 'ric.care.s', @() nth(1, 3, @care, Ar, Br, eye(2), 1, [0.1; 0.2]));
+R = t(R, 'ric.dare.x', @() nth(1, 3, @dare, Ad, [1; 0.5], eye(2), 1));
+R = t(R, 'ric.dare.k', @() nth(3, 3, @dare, Ad, [1; 0.5], eye(2), 1));
+R = t(R, 'ric.lqr.k', @() nth(1, 3, @lqr, A2, B2, eye(2), 1));
+R = t(R, 'ric.lqr.s', @() nth(2, 3, @lqr, A2, B2, eye(2), 1));
+R = t(R, 'ric.lqr.p', @() nth(3, 3, @lqr, A2, B2, eye(2), 1));
+R = t(R, 'ric.lqr.n', @() nth(1, 3, @lqr, Ar, Br, eye(2), 1, [0.1; 0.2]));
+R = t(R, 'ric.lqr.sys', @() nth(1, 3, @lqr, ss(Ar, Br, Cr, 0), diag([2 1]), 0.5));
+R = t(R, 'ric.dlqr.k', @() nth(1, 3, @dlqr, Ad, [1; 0.5], eye(2), 1));
+R = t(R, 'ric.dlqr.s', @() nth(2, 3, @dlqr, Ad, [1; 0.5], eye(2), 1));
+R = t(R, 'ric.ctrb', @() ctrb(Ar, Br));
+R = t(R, 'ric.obsv', @() obsv(Ar, Cr));
+R = t(R, 'ric.acker', @() acker(Ar, Br, [-2 -3]));
+R = t(R, 'ric.acker.komplex', @() acker([0 1 0; 0 0 1; -1 -2 -3], [0; 0; 1], [-1+1i -1-1i -4]));
+
+%% ---------------- Polynome, Interpolation, Statistik ----------------
+xi = [1 2 3 4 5]; yi = [12 16 31 10 6]; xq = [0 0.5 1.5 3.2 5.5 6];
+xs = 0:0.5:4; ys = exp(-xs) .* cos(2 * xs);
+Ast = [4 -5 1; 2 3 5; -9 1 7];
+Anan = [1.77 -0.005 NaN -2.95; NaN 0.34 NaN 0.19];
+R = t(R, 'poly.roots.3', @() roots([1 -6 11 -6]));
+R = t(R, 'poly.roots.komplex', @() roots([1 0 0 0 -1]));
+R = t(R, 'poly.roots.mehrfach', @() roots([1 -3 3 -1]));
+R = t(R, 'poly.roots.nullen', @() roots([0 0 2 -4 0 0]));
+R = t(R, 'poly.poly.a3', @() poly(A3));
+R = t(R, 'poly.poly.wurzeln', @() poly([1 2 3]));
+R = t(R, 'poly.conv', @() conv([1 2 3], [1 -1 4 2]));
+R = t(R, 'poly.polyfit', @() polyfit(xs, ys, 3));
+R = t(R, 'poly.polyval', @() polyval([3 -2 0 5], [-1 0 0.5 2]));
+R = t(R, 'interp.linear', @() interp1(xi, yi, xq));
+R = t(R, 'interp.extrap', @() interp1(xi, yi, xq, 'linear', 'extrap'));
+R = t(R, 'interp.nearest', @() interp1(xi, yi, [1.2 2.5 3.7 4.5], 'nearest'));
+R = t(R, 'interp.previous', @() interp1(xi, yi, [0.5 1.2 2.5 5 5.5], 'previous'));
+R = t(R, 'interp.next', @() interp1(xi, yi, [0.5 1.2 2.5 5 5.5], 'next'));
+R = t(R, 'interp.pchip', @() interp1(xi, yi, xq, 'pchip'));
+R = t(R, 'interp.pchip.aussen', @() interp1(-3:3, 3 * (-3:3).^2, [-4 -2.5 -0.5 0.5 2.5 4], 'pchip', 27));
+R = t(R, 'stat.trapz', @() trapz(xs, ys));
+R = t(R, 'stat.trapz.dim2', @() trapz([1 2.5 7 10], [5.2 7.7 9.6 13.2; 4.8 7.0 10.5 14.5; 4.9 6.5 10.2 13.8], 2));
+R = t(R, 'stat.mean', @() mean(Ast));
+R = t(R, 'stat.mean.2', @() mean(Ast, 2));
+R = t(R, 'stat.median', @() median([0 1 1; 2 3 2; 1 3 2; 4 2 2]));
+R = t(R, 'stat.median.2', @() median([0 1 1; 2 3 2], 2));
+R = t(R, 'stat.std', @() std(Ast));
+R = t(R, 'stat.std.1', @() std(Ast, 1));
+R = t(R, 'stat.std.dim2', @() std([6 4 23 -3; 9 -10 4 11; 2 8 -5 1], 0, 2));
+R = t(R, 'stat.std.gewichte', @() std([1 5; 3 7; -9 2], [1 1 0.5]));
+R = t(R, 'stat.var', @() var([4 -7 3; 1 4 -2; 10 7 9]));
+R = t(R, 'stat.var.gewichte', @() var([5 -4 6; 2 3 9; -1 1 2], [0.5 0.25 0.25]));
+R = t(R, 'stat.std.omitnan', @() std(Anan, 'omitnan'));
+R = t(R, 'stat.median.omitnan', @() median(Anan, 'omitnan'));
+R = t(R, 'stat.sum.omitnan', @() sum(Anan, 1, 'omitnan'));
+
+%% ---------------- FFT, ode45 ----------------
+xf = [1 2 3 4 5 -1 0.5];
+f1 = @(t, y) -2 * y + 2 * cos(t) .* sin(2 * t);
+vdp = @(t, y) [y(2); (1 - y(1)^2) * y(2) - y(1)];
+genau = odeset('RelTol', 1e-10, 'AbsTol', 1e-12);
+R = t(R, 'fft.ungerade', @() fft(xf));
+R = t(R, 'fft.gerade', @() fft(xf(1:6)));
+R = t(R, 'fft.auffuellen', @() fft(xf, 8));
+R = t(R, 'fft.ifft', @() ifft(fft(xf) .* (1:7)));
+R = t(R, 'fft.betrag', @() abs(fft(xf)));
+R = t(R, 'fft.winkel', @() angle(fft(xf(1:6))));
+R = t(R, 'ode.skalar.ende', @() letzte(nth(2, 2, @ode45, f1, [0 3], -5, genau)));
+R = t(R, 'ode.vdp.ende', @() letzte(nth(2, 2, @ode45, vdp, [0 20], [2; 0], genau)));
+R = t(R, 'ode.vdp.standard.ende', @() letzte(nth(2, 2, @ode45, vdp, [0 20], [2; 0])));
+R = t(R, 'ode.vdp.standard.t10', @() spalten(nth(1, 2, @ode45, vdp, [0 20], [2; 0])', 1:10));
+R = t(R, 'ode.vdp.standard.anzahl', @() numel(nth(1, 2, @ode45, vdp, [0 20], [2; 0])));
+
+%% ---------------- Übertragungsfunktionen ----------------
+s = tf('s');
+G1 = tf(4, [1 2 10]);
+G2 = tf([1 3], [1 4 6 4]);
+G3 = zpk(-1, [-2 -3 -5], 10);
+G4 = tf(1, [1 2 1 0]);
+G5 = tf(50, [1 9 30 40]);
+Gt = mitTotzeit(tf(2, [1 1]), 0.5);   % Octave kennt InputDelay nicht: dann scheitern nur diese Aufgaben
+P = ss([0 1; -5 -2], [0; 1], [1 0], 0);
+H1 = tf(1, [1 1]);
+
+R = t(R, 'tf.produkt.num', @() tfnum(G1 * G2));
+R = t(R, 'tf.produkt.den', @() tfden(G1 * G2));
+R = t(R, 'tf.summe.num', @() tfnum(G1 + G2));
+R = t(R, 'tf.summe.den', @() tfden(G1 + G2));
+R = t(R, 'tf.differenz.num', @() tfnum(G1 - H1));
+R = t(R, 'tf.differenz.den', @() tfden(G1 - H1));
+R = t(R, 'tf.quotient.num', @() tfnum(G1 / H1));
+R = t(R, 'tf.quotient.den', @() tfden(G1 / H1));
+R = t(R, 'tf.s.num', @() tfnum((s + 2) / (s^2 + 3 * s + 1)));
+R = t(R, 'tf.s.den', @() tfden((s + 2) / (s^2 + 3 * s + 1)));
+R = t(R, 'tf.feedback.num', @() tfnum(feedback(G1, 1)));
+R = t(R, 'tf.feedback.den', @() tfden(feedback(G1, 1)));
+R = t(R, 'tf.feedback.h.num', @() tfnum(feedback(G2, H1)));
+R = t(R, 'tf.feedback.h.den', @() tfden(feedback(G2, H1)));
+R = t(R, 'tf.feedback.mit.num', @() tfnum(feedback(G1, 0.1, +1)));
+R = t(R, 'tf.feedback.mit.den', @() tfden(feedback(G1, 0.1, +1)));
+R = t(R, 'tf.zpk.num', @() tfnum(G3));
+R = t(R, 'tf.zpk.den', @() tfden(G3));
+R = t(R, 'tf.ss.num', @() tfnum(P));
+R = t(R, 'tf.ss.den', @() tfden(P));
+R = t(R, 'tf.ss2.pole', @() eig(ssA(G2)));
+R = t(R, 'tf.minreal.num', @() tfnum(minreal(tf([1 3 2], [1 4 5 2]))));
+R = t(R, 'tf.minreal.den', @() tfden(minreal(tf([1 3 2], [1 4 5 2]))));
+R = t(R, 'tf.pole.g2', @() pole(G2));
+R = t(R, 'tf.pole.ss', @() pole(P));
+R = t(R, 'tf.zero.g2', @() zero(G2));
+R = t(R, 'tf.zero.g3', @() zero(G3));
+R = t(R, 'tf.zero.ss', @() zero(ss([-1 0; 0 -2], [1; 1], [1 1], 1)));
+R = t(R, 'tf.dcgain.g1', @() dcgain(G1));
+R = t(R, 'tf.dcgain.g3', @() dcgain(G3));
+R = t(R, 'tf.dcgain.ss', @() dcgain(P));
+R = t(R, 'tf.dcgain.diskret', @() dcgain(c2d(G1, 0.1)));
+R = t(R, 'tf.damp.wn', @() nth(1, 2, @damp, G2));
+R = t(R, 'tf.damp.zeta', @() nth(2, 2, @damp, G2));
+R = t(R, 'tf.isstable.g1', @() isstable(G1));
+R = t(R, 'tf.isstable.instabil', @() isstable(tf(1, [1 -1 2])));
+R = t(R, 'tf.pidstd.num', @() tfnum(tf(pidstd(2, 3, 0.5, 10))));
+R = t(R, 'tf.pidstd.den', @() tfden(tf(pidstd(2, 3, 0.5, 10))));
+R = t(R, 'tf.pade.num', @() tfnum(pade(Gt, 3)));
+R = t(R, 'tf.pade.den', @() tfden(pade(Gt, 3)));
+
+%% ---------------- Zeitdiskret ----------------
+R = t(R, 'c2d.zoh.num', @() tfnum(c2d(G1, 0.1)));
+R = t(R, 'c2d.zoh.den', @() tfden(c2d(G1, 0.1)));
+R = t(R, 'c2d.tustin.num', @() tfnum(c2d(G1, 0.1, 'tustin')));
+R = t(R, 'c2d.tustin.den', @() tfden(c2d(G1, 0.1, 'tustin')));
+R = t(R, 'c2d.zoh.g2.num', @() tfnum(c2d(G2, 0.5)));
+R = t(R, 'c2d.zoh.g2.den', @() tfden(c2d(G2, 0.5)));
+R = t(R, 'c2d.ss.num', @() tfnum(c2d(P, 0.2)));
+R = t(R, 'c2d.ss.den', @() tfden(c2d(P, 0.2)));
+R = t(R, 'c2d.pole', @() pole(c2d(G2, 0.5)));
+
+%% ---------------- Zeitantworten ----------------
+tz = (0:60) * 0.1;   % wie k*0.1 in C#, bitgleich
+ul = sin(2 * tz);
+ur = double(mod(0:60, 20) < 10);
+R = t(R, 'step.g1', @() step(G1, tz));
+R = t(R, 'step.g2', @() step(G2, tz));
+R = t(R, 'step.g3', @() step(G3, tz));
+R = t(R, 'step.ss', @() step(P, tz));
+R = t(R, 'step.totzeit', @() step(Gt, tz));
+R = t(R, 'step.diskret', @() step(c2d(G1, 0.1), 0:0.1:3));
+R = t(R, 'impulse.g1', @() impulse(G1, tz));
+R = t(R, 'impulse.g2', @() impulse(G2, tz));
+R = t(R, 'lsim.sinus', @() lsim(G1, ul, tz));
+R = t(R, 'lsim.rechteck', @() lsim(G2, ur, tz));
+R = t(R, 'lsim.rampe', @() lsim(tf(1, [1 0]), tz, tz));
+R = t(R, 'lsim.rampe.zoh', @() lsim(tf(1, [1 0]), tz, tz, 'zoh'));
+R = t(R, 'stepinfo.g1.risetime', @() getfield(stepinfo(G1), 'RiseTime'));
+R = t(R, 'stepinfo.g1.settlingtime', @() getfield(stepinfo(G1), 'SettlingTime'));
+R = t(R, 'stepinfo.g1.overshoot', @() getfield(stepinfo(G1), 'Overshoot'));
+R = t(R, 'stepinfo.g1.peak', @() getfield(stepinfo(G1), 'Peak'));
+R = t(R, 'stepinfo.g1.peaktime', @() getfield(stepinfo(G1), 'PeakTime'));
+R = t(R, 'stepinfo.g3.risetime', @() getfield(stepinfo(G3), 'RiseTime'));
+R = t(R, 'stepinfo.g3.settlingtime', @() getfield(stepinfo(G3), 'SettlingTime'));
+R = t(R, 'stepinfo.g3.overshoot', @() getfield(stepinfo(G3), 'Overshoot'));
+
+%% ---------------- Frequenzgang und Reserven ----------------
+w = logspace(-1, 2, 25);
+R = t(R, 'bode.g1.betrag', @() nth(1, 2, @bode, G1, w));
+R = t(R, 'bode.g1.phase', @() nth(2, 2, @bode, G1, w));
+R = t(R, 'bode.g4.betrag', @() nth(1, 2, @bode, G4, w));
+R = t(R, 'bode.g4.phase', @() nth(2, 2, @bode, G4, w));
+R = t(R, 'bode.g3.phase', @() nth(2, 2, @bode, G3, w));
+R = t(R, 'bode.totzeit.betrag', @() nth(1, 2, @bode, Gt, w));
+R = t(R, 'bode.totzeit.phase', @() nth(2, 2, @bode, Gt, w));
+R = t(R, 'freqresp.g2', @() freqresp(G2, w));
+R = t(R, 'freqresp.diskret', @() freqresp(c2d(G1, 0.1), [0.1 1 5 20]));
+R = t(R, 'margin.g4', @() margen(G4));
+R = t(R, 'margin.g5', @() margen(G5));
+R = t(R, 'margin.totzeit', @() margen(Gt));
+R = t(R, 'margin.g1', @() margen(G1));
+
+%% ---------------- Reglerentwurf ----------------
+R = t(R, 'pidtune.g2.pi', @() pidwerte(pidtune(G2, 'PI')));
+R = t(R, 'pidtune.g2.pi.wc', @() pidwerte(pidtune(G2, 'PI', 1)));
+R = t(R, 'pidtune.g5.pid', @() pidwerte(pidtune(G5, 'PID')));
+R = t(R, 'pidtune.g5.pidf', @() pidwerte(pidtune(G5, 'PIDF', 3)));
+
+schreiben(datei, R);
+fprintf('%d Aufgaben, %d mit Fehler, geschrieben nach %s\n', size(R, 1), sum(~cellfun(@isempty, R(:, 3))), datei);
+end
+
+%% ================= Hilfsfunktionen =================
+
+function R = t(R, id, f)
+% Rechnet eine Aufgabe; ein Fehler wird mit seinem Text vermerkt
+try
+    v = f();
+    if islogical(v), v = double(v); end
+    if ~isnumeric(v), error('Ergebnis ist keine Zahl (%s)', class(v)); end
+    if ndims(v) > 2, v = squeeze(v); end
+    R(end + 1, :) = {id, v, ''};
+catch e
+    R(end + 1, :) = {id, [], e.message};
+end
+end
+
+function v = nth(k, n, f, varargin)
+% k-te von n Ausgaben einer Funktion (n zählt, weil z. B. [Q,R] = qr(A) anders rechnet als R = qr(A))
+out = cell(1, n);
+[out{:}] = f(varargin{:});
+v = out{k};
+end
+
+function G = mitTotzeit(G, T)
+try
+    G.InputDelay = T;
+catch
+    G = 'InputDelay fehlt';
+end
+end
+
+function v = spalten(M, idx)
+v = M(:, idx);
+end
+
+function v = letzte(Y)
+v = Y(end, :);
+end
+
+function A = ssA(G)
+A = ssdata(ss(G));
+end
+
+function p = kuerzen(p)
+% führende (fast) Nullen weglassen
+p = p(:)';
+k = find(abs(p) > 1e-12 * max(abs(p)), 1);
+if isempty(k), p = 0; else, p = p(k:end); end
+end
+
+function v = tfnum(G)
+[n, d] = tfdata(tf(G), 'v');
+d = kuerzen(d);
+v = kuerzen(n) / d(1);
+end
+
+function v = tfden(G)
+[~, d] = tfdata(tf(G), 'v');
+d = kuerzen(d);
+v = d / d(1);
+end
+
+function v = margen(G)
+[Gm, Pm, Wcg, Wcp] = margin(G);
+v = [Gm Pm Wcg Wcp];
+end
+
+function v = pidwerte(C)
+v = [C.Kp C.Ki C.Kd C.Tf];
+end
+
+function schreiben(datei, R)
+if exist('OCTAVE_VERSION', 'builtin')
+    quelle = 'Octave';
+else
+    quelle = 'MATLAB';
+end
+ctl = '';
+try
+    v = ver('control');
+    ctl = [v(1).Name ' ' v(1).Version];
+catch
+end
+fid = fopen(datei, 'w', 'n', 'UTF-8');
+if fid < 0, error('Kann %s nicht schreiben', datei); end
+fprintf(fid, '{\n  "quelle": "%s",\n  "version": "%s",\n  "toolbox": "%s",\n  "zeit": "%s",\n  "ergebnisse": [\n', ...
+    quelle, esc(version), esc(ctl), datestr(now, 31));
+for i = 1:size(R, 1)
+    fprintf(fid, '    {"id": "%s"', R{i, 1});
+    if ~isempty(R{i, 3})
+        fprintf(fid, ', "fehler": "%s"', esc(R{i, 3}));
+    else
+        v = R{i, 2};
+        fprintf(fid, ', "groesse": [%d, %d], "re": %s', size(v, 1), size(v, 2), zahlen(real(v(:))));
+        if ~isreal(v)
+            fprintf(fid, ', "im": %s', zahlen(imag(v(:))));
+        end
+    end
+    if i < size(R, 1), fprintf(fid, '},\n'); else, fprintf(fid, '}\n'); end
+end
+fprintf(fid, '  ]\n}\n');
+fclose(fid);
+end
+
+function s = zahlen(x)
+% Spaltenweise (wie x(:)); NaN und Inf als Text, weil JSON sie nicht kennt
+c = cell(1, numel(x));
+for k = 1:numel(x)
+    if isnan(x(k)), c{k} = '"NaN"';
+    elseif x(k) == Inf, c{k} = '"Infinity"';
+    elseif x(k) == -Inf, c{k} = '"-Infinity"';
+    else, c{k} = sprintf('%.17g', x(k));
+    end
+end
+s = ['[' strjoin(c, ', ') ']'];
+end
+
+function s = esc(s)
+s = strrep(s, '\', '\\');
+s = strrep(s, '"', '\"');
+s = strrep(s, sprintf('\n'), '\n');
+s = strrep(s, sprintf('\r'), '');
+s = strrep(s, sprintf('\t'), ' ');
+end
