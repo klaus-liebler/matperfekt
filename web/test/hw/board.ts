@@ -342,6 +342,30 @@ const tests: Record<string, () => Promise<Check>> = {
     return { ok: jump <= 4, msg: `${v.length} Werte: Start ${v[0]}, Ende ${v.at(-1)}, Spanne ${min} … ${max}, aufwärts ${up}, abwärts ${down}, ${turns} Richtungswechsel, größter Sprung ${jump}/ms`, detail: { min, max, up, down, turns, jump } };
   },
 
+  /** Parameter als Eingang (Firmware ab 8fc2cd16): Verstärkung K und obere Grenze der Sättigung kommen von Konstanten */
+  async ports() {
+    flush();
+    const c = (id: string, v: number) => block(id, 'Constant', { Wert: v });
+    const m: Model = { stopTime: Infinity, step: 0.001, solver: 'rk4', blocks: [c('u', 2), c('k', 3), c('s', 4), c('g', 0.5),
+      { ...block('V', 'Gain', { K: 100 }), ports: ['K'] }, { ...block('B', 'Saturation', { Min: -1, Max: 100 }), ports: ['Max'] },
+      block('wv', 'ToWorkspace', { Variable: 'v' }), block('wb', 'ToWorkspace', { Variable: 'b' })],
+    lines: [line('u', 'V'), line('k', 'V', 1), line('s', 'B'), line('g', 'B', 1), line('V', 'wv'), line('B', 'wb')] };
+    const dm = deviceModel(m);
+    await send(...encode.modelLoad(dm.image));
+    const st0 = await next('modelState');
+    if (st0.message) return { ok: false, msg: st0.message };
+    await send(encode.hello(), encode.list());
+    await next('info');
+    const { signals } = await next('signals');
+    await send(encode.modelRun(1000), encode.start(1, 3));
+    const d = await next('data', 1000), last = (d.data.nSamples - 1) * d.data.nSignals;
+    const v = d.data.values[last + signals.findIndex(x => x.name === 'v')], b = d.data.values[last + signals.findIndex(x => x.name === 'b')];
+    await send(encode.stop(), encode.modelLoad(new Uint8Array())[0]);
+    await next('modelState');
+    const names = dm.params.map(q => q.name);
+    return { ok: v === 6 && b === 0.5 && !names.includes('V.K') && !names.includes('B.Max'), msg: `Verstärkung 2 · K(=3) = ${v}, Sättigung von 4 bei Max(=0.5): ${b}; Tune ohne V.K und B.Max (${names.join(', ')})` };
+  },
+
   /** Schalter (Toggle) auf dem Gerät: Umschalten wie ein Klick in der App, ohne neuen Start */
   async toggle() {
     flush();
