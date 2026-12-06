@@ -1,16 +1,48 @@
 # Vergleich MatPerfekt gegen MATLAB
 
-Quelle: `matlab_ergebnisse.json`, MATLAB 25.2.0.3150157 (R2025b) Update 4, Control System Toolbox 25.2, gerechnet 2026-12-06 18:34:23. Erzeugt von `MatlabVergleichTests.Bericht`.
+Quelle: `matlab_ergebnisse.json`, MATLAB 25.2.0.3150157 (R2025b) Update 4, Control System Toolbox 25.2, gerechnet 2026-12-06 18:55:44. Erzeugt von `MatlabVergleichTests.Bericht`.
 
-- nur Info: 4
-- gleich: 222
+- nur Info: 8
+- gleich: 272
 
 | Kennung | Ergebnis | Abweichung | Toleranz | Hinweis |
 |---|---|---|---|---|
+| `allmargin.totzeit.gainmargin` | nur Info | Infinity | 0.001 | Anzahl 8 statt 9; erwartet 1×9 [1.9034, 7.9328, 14.181, 20.451, 26.727, 33.006, 39.286, 45.567, …], erhalten 1×8 [1.9034, 7.9328, 14.181, 20.451, 26.727, 33.006, 39.286, 45.567] |
+| `allmargin.totzeit.gmfrequency` | nur Info | Infinity | 0.001 | Anzahl 8 statt 9; erwartet 1×9 [3.6732, 15.834, 28.345, 40.89, 53.444, 66.004, 78.565, 91.128, …], erhalten 1×8 [3.6732, 15.834, 28.345, 40.89, 53.444, 66.004, 78.565, 91.128] |
+| `ode15s.robertson.standard.anzahl` | nur Info | 4.27e+0 | 1E-09 | zu weit weg; erwartet 1×1 [51], erhalten 1×1 [269] |
+| `ode23s.robertson.standard.anzahl` | nur Info | 4.55e-2 | 1E-09 | zu weit weg; erwartet 1×1 [22], erhalten 1×1 [23] |
 | `pidtune.g2.pi` | nur Info | 7.66e-2 | 0.05 | zu weit weg; erwartet 1×4 [1.1994, 1.2038, 0, 0], erhalten 1×4 [1.2913, 1.2074, 0, 0] |
 | `pidtune.g5.pid` | nur Info | 5.41e-2 | 0.05 | zu weit weg; erwartet 1×4 [1.8073, 2.2455, 0.36363, 0], erhalten 1×4 [1.905, 2.2541, 0.4025, 0] |
 | `tf.minreal.den` | nur Info | Infinity | 1E-06 | Anzahl 2 statt 3; erwartet 1×3 [1, 2, 1], erhalten 1×2 [1, 1] |
 | `tf.minreal.num` | nur Info | Infinity | 1E-06 | Anzahl 1 statt 2; erwartet 1×2 [1, 1], erhalten 1×1 [1] |
+| `allmargin.g4.delaymargin` | gleich | 4.71e-5 | 0.001 |  |
+| `allmargin.g4.gainmargin` | gleich | 8.88e-16 | 0.001 |  |
+| `allmargin.g4.gmfrequency` | gleich | 4.44e-16 | 0.001 |  |
+| `allmargin.g4.phasemargin` | gleich | 6.15e-5 | 0.001 |  |
+| `allmargin.g4.pmfrequency` | gleich | 1.68e-5 | 0.001 |  |
+| `allmargin.g4.stable` | gleich | 0e+0 | 1E-09 |  |
+| `allmargin.g5.delaymargin` | gleich | 1.17e-4 | 0.001 |  |
+| `allmargin.g5.gainmargin` | gleich | 4.06e-4 | 0.001 |  |
+| `allmargin.g5.gmfrequency` | gleich | 1.73e-4 | 0.001 |  |
+| `allmargin.g5.phasemargin` | gleich | 5.35e-5 | 0.001 |  |
+| `allmargin.g5.pmfrequency` | gleich | 7e-5 | 0.001 |  |
+| `allmargin.g5.stable` | gleich | 0e+0 | 1E-09 |  |
+| `allmargin.mehrfach.delaymargin` | gleich | 2.37e-8 | 0.001 |  |
+| `allmargin.mehrfach.gainmargin` | gleich | 4.33e-7 | 0.001 |  |
+| `allmargin.mehrfach.gmfrequency` | gleich | 2.71e-6 | 0.001 |  |
+| `allmargin.mehrfach.phasemargin` | gleich | 6.55e-9 | 0.001 |  |
+| `allmargin.mehrfach.pmfrequency` | gleich | 2.21e-8 | 0.001 |  |
+| `allmargin.mehrfach.stable` | gleich | 0e+0 | 1E-09 |  |
+| `allmargin.totzeit.delaymargin` | gleich | 4.25e-5 | 0.001 |  |
+| `allmargin.totzeit.phasemargin` | gleich | 3.08e-5 | 0.001 |  |
+| `allmargin.totzeit.pmfrequency` | gleich | 2.92e-5 | 0.001 |  |
+| `allmargin.totzeit.stable` | gleich | 0e+0 | 1E-09 |  |
+| `bandwidth.6db` | gleich | 1.39e-16 | 1E-06 |  |
+| `bandwidth.diskret` | gleich | 1.56e-15 | 1E-06 |  |
+| `bandwidth.g1` | gleich | 1.95e-16 | 1E-06 |  |
+| `bandwidth.g3` | gleich | 3.64e-16 | 1E-06 |  |
+| `bandwidth.integrator` | gleich | 0e+0 | 1E-06 |  |
+| `bandwidth.pt1` | gleich | 1.33e-15 | 1E-06 |  |
 | `bode.g1.betrag` | gleich | 1.11e-16 | 1E-09 |  |
 | `bode.g1.phase` | gleich | 4.26e-15 | 1E-08 |  |
 | `bode.g3.phase` | gleich | 1.64e-14 | 1E-08 |  |
@@ -135,6 +167,14 @@ Quelle: `matlab_ergebnisse.json`, MATLAB 25.2.0.3150157 (R2025b) Update 4, Contr
 | `ode.vdp.standard.anzahl` | gleich | 0e+0 | 1E-09 |  |
 | `ode.vdp.standard.ende` | gleich | 1.17e-12 | 1E-06 |  |
 | `ode.vdp.standard.t10` | gleich | 1.36e-20 | 1E-06 |  |
+| `ode15s.robertson.ende` | gleich | 7.79e-6 | 0.0001 |  |
+| `ode15s.vdp10.ende` | gleich | 1.58e-6 | 0.0001 |  |
+| `ode23.skalar.ende` | gleich | 2.66e-15 | 1E-07 |  |
+| `ode23.vdp.ende` | gleich | 1.63e-13 | 1E-06 |  |
+| `ode23.vdp.standard.anzahl` | gleich | 0e+0 | 1E-09 |  |
+| `ode23.vdp.standard.t10` | gleich | 0e+0 | 1E-06 |  |
+| `ode23s.robertson.ende` | gleich | 2.86e-7 | 0.0001 |  |
+| `ode23s.vdp10.ende` | gleich | 2.24e-9 | 0.0001 |  |
 | `pidtune.g2.pi.wc` | gleich | 2.44e-15 | 0.05 |  |
 | `pidtune.g5.pidf` | gleich | 2.27e-2 | 0.05 |  |
 | `poly.conv` | gleich | 0e+0 | 1E-09 |  |
@@ -155,9 +195,19 @@ Quelle: `matlab_ergebnisse.json`, MATLAB 25.2.0.3150157 (R2025b) Update 4, Contr
 | `ric.ctrb` | gleich | 0e+0 | 1E-09 |  |
 | `ric.dare.k` | gleich | 8.33e-17 | 1E-08 |  |
 | `ric.dare.x` | gleich | 4.12e-16 | 1E-08 |  |
+| `ric.dlqe.e` | gleich | 1.8e-16 | 1E-08 |  |
+| `ric.dlqe.m` | gleich | 2.22e-16 | 1E-08 |  |
+| `ric.dlqe.p` | gleich | 7.77e-16 | 1E-08 |  |
+| `ric.dlqe.z` | gleich | 2.22e-16 | 1E-08 |  |
 | `ric.dlqr.k` | gleich | 2.08e-16 | 1E-08 |  |
 | `ric.dlqr.s` | gleich | 8.25e-16 | 1E-08 |  |
 | `ric.dlyap` | gleich | 1.66e-16 | 1E-09 |  |
+| `ric.gram.c` | gleich | 1.39e-17 | 1E-10 |  |
+| `ric.gram.diskret` | gleich | 1.11e-16 | 1E-10 |  |
+| `ric.gram.o` | gleich | 2.22e-16 | 1E-10 |  |
+| `ric.lqe.e` | gleich | 6.68e-16 | 1E-08 |  |
+| `ric.lqe.l` | gleich | 4.44e-16 | 1E-08 |  |
+| `ric.lqe.p` | gleich | 3.33e-16 | 1E-08 |  |
 | `ric.lqr.k` | gleich | 5.13e-16 | 1E-08 |  |
 | `ric.lqr.n` | gleich | 4.42e-16 | 1E-08 |  |
 | `ric.lqr.p` | gleich | 7.22e-16 | 1E-08 |  |
@@ -166,6 +216,10 @@ Quelle: `matlab_ergebnisse.json`, MATLAB 25.2.0.3150157 (R2025b) Update 4, Contr
 | `ric.lyap` | gleich | 3.33e-16 | 1E-09 |  |
 | `ric.lyap.sylvester` | gleich | 1.67e-16 | 1E-09 |  |
 | `ric.obsv` | gleich | 0e+0 | 1E-09 |  |
+| `ric.place.komplex` | gleich | 1.52e-15 | 1E-09 |  |
+| `ric.place.mimo.k` | gleich | 1.48e-16 | 1E-06 |  |
+| `ric.place.mimo.pole` | gleich | 5.92e-16 | 1E-08 |  |
+| `ric.place.siso` | gleich | 0e+0 | 1E-09 |  |
 | `stat.mean` | gleich | 0e+0 | 1E-09 |  |
 | `stat.mean.2` | gleich | 0e+0 | 1E-09 |  |
 | `stat.median` | gleich | 0e+0 | 1E-09 |  |

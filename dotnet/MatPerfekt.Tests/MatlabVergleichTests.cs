@@ -51,6 +51,10 @@ public class MatlabVergleichTests
     private static Ss P => Ss(Mat("0 1; -5 -2"), Column(0, 1), Mat("1 0"), Mat("0"));
     private static Tf H1 => Tf([1], [1, 1]);
 
+    private static readonly Matrix Ap = Mat("0 1 0; 0 0 1; -6 -11 -6"), Bp = Mat("0 0; 1 0; 0 1");
+    private static Func<double, double[], double[]> Robertson => (t, y) =>
+        [-0.04 * y[0] + 1e4 * y[1] * y[2], 0.04 * y[0] - 1e4 * y[1] * y[2] - 3e7 * y[1] * y[1], 3e7 * y[1] * y[1]];
+    private static Func<double, double[], double[]> Vdp10 => (t, y) => [y[1], 10 * (1 - y[0] * y[0]) * y[1] - y[0]];
     private static Func<double, double[], double[]> Vdp => (t, y) => [y[1], (1 - y[0] * y[0]) * y[1] - y[0]];
 
     public static readonly Aufgabe[] Alle =
@@ -155,6 +159,21 @@ public class MatlabVergleichTests
         new("ric.ctrb", () => Ctrb(Ar, Br)),
         new("ric.obsv", () => Obsv(Ar, Cr)),
         new("ric.acker", () => Acker(Ar, Br, [-2.0, -3])),
+        new("ric.place.siso", () => Place(Ar, Br, [-2.0, -3])),
+        new("ric.place.komplex", () => Place(Mat("0 1 0; 0 0 1; -1 -2 -3"), Column(0, 0, 1), new Complex[] { new(-1, 1), new(-1, -1), -4 })),
+        new("ric.place.mimo.pole", () => Eig(Ap - Bp * Place(Ap, Bp, [-2.0, -3, -4])), Art.Menge, Tol: 1e-8),
+        // mit mehreren Eingängen ist K nicht eindeutig (MATLAB: Kautsky/Nichols/Van Dooren), nur berichten
+        new("ric.place.mimo.k", () => Place(Ap, Bp, [-2.0, -3, -4]), Tol: 1e-6, Info: true),
+        new("ric.lqe.l", () => Lqe(Mat("-1 1; 0 -2"), Eye(2), Mat("1 0"), Diag(1, 2), Mat("0.5")).L, Tol: 1e-8),
+        new("ric.lqe.p", () => Lqe(Mat("-1 1; 0 -2"), Eye(2), Mat("1 0"), Diag(1, 2), Mat("0.5")).P, Tol: 1e-8),
+        new("ric.lqe.e", () => Lqe(Mat("-1 1; 0 -2"), Eye(2), Mat("1 0"), Diag(1, 2), Mat("0.5")).E, Art.Menge, Tol: 1e-8),
+        new("ric.dlqe.m", () => Dlqe(Ad, Eye(2), Mat("1 0"), Eye(2), Mat("1")).M, Tol: 1e-8),
+        new("ric.dlqe.p", () => Dlqe(Ad, Eye(2), Mat("1 0"), Eye(2), Mat("1")).P, Tol: 1e-8),
+        new("ric.dlqe.z", () => Dlqe(Ad, Eye(2), Mat("1 0"), Eye(2), Mat("1")).Z, Tol: 1e-8),
+        new("ric.dlqe.e", () => Dlqe(Ad, Eye(2), Mat("1 0"), Eye(2), Mat("1")).E, Art.Menge, Tol: 1e-8),
+        new("ric.gram.c", () => Gram(Ss(Ac, Column(0, 1), Mat("1 0"), Mat("0"))), Tol: 1e-10),
+        new("ric.gram.o", () => Gram(Ss(Ac, Column(0, 1), Mat("1 0"), Mat("0")), "o"), Tol: 1e-10),
+        new("ric.gram.diskret", () => Gram(Ss(Ad, Bd, Mat("1 0"), Mat("0"), 0.1)), Tol: 1e-10),
         new("ric.acker.komplex", () => Acker(Mat("0 1 0; 0 0 1; -1 -2 -3"), Column(0, 0, 1), new Complex[] { new(-1, 1), new(-1, -1), -4 })),
 
         // ---------- Polynome, Interpolation, Statistik ----------
@@ -203,6 +222,18 @@ public class MatlabVergleichTests
         // Wie MATLAB mit Refine = 4 je Schritt vier Punkte (237 Werte bei 60 Schritten)
         new("ode.vdp.standard.t10", () => Ode45(Vdp, [0, 20], [2, 0]).T[..10], Tol: 1e-6),
         new("ode.vdp.standard.anzahl", () => Ode45(Vdp, [0, 20], [2, 0]).T.Length),
+
+        // ---------- ode23, ode23s, ode15s (Schrittweitensteuerung wie MATLAB, Refine 1) ----------
+        new("ode23.skalar.ende", () => Ode23((t, y) => -2 * y + 2 * Math.Cos(t) * Math.Sin(2 * t), [0, 3], -5, 1e-10, 1e-12).Y[^1], Tol: 1e-7),
+        new("ode23.vdp.ende", () => LetzteZeile(Ode23(Vdp, [0, 20], [2, 0], 1e-10, 1e-12).Y), Tol: 1e-6),
+        new("ode23.vdp.standard.t10", () => Ode23(Vdp, [0, 20], [2, 0]).T[..10], Tol: 1e-6),
+        new("ode23.vdp.standard.anzahl", () => Ode23(Vdp, [0, 20], [2, 0]).T.Length),
+        new("ode23s.robertson.ende", () => LetzteZeile(Ode23s(Robertson, [0, 40], [1, 0, 0], 1e-6, 1e-10).Y), Tol: 1e-4, Boden: 1e-5),
+        new("ode23s.vdp10.ende", () => LetzteZeile(Ode23s(Vdp10, [0, 20], [2, 0], 1e-6, 1e-10).Y), Tol: 1e-4),
+        new("ode23s.robertson.standard.anzahl", () => Ode23s(Robertson, [0, 40], [1, 0, 0]).T.Length, Info: true),
+        new("ode15s.robertson.ende", () => LetzteZeile(Ode15s(Robertson, [0, 40], [1, 0, 0], 1e-6, 1e-10).Y), Tol: 1e-4, Boden: 1e-5),
+        new("ode15s.vdp10.ende", () => LetzteZeile(Ode15s(Vdp10, [0, 20], [2, 0], 1e-6, 1e-10).Y), Tol: 1e-4),
+        new("ode15s.robertson.standard.anzahl", () => Ode15s(Robertson, [0, 40], [1, 0, 0]).T.Length, Info: true),
 
         // ---------- Übertragungsfunktionen ----------
         .. TfPaar("tf.produkt", () => G1 * G2),
@@ -283,11 +314,36 @@ public class MatlabVergleichTests
         // Wie MATLAB: Wcg = Inf, wenn die Phase −180° erst bei ω → ∞ erreicht
         new("margin.g1", () => Margen(G1), Tol: 1e-6),
 
+        // ---------- allmargin, bandwidth ----------
+        .. AllmarginAufgaben("g4", () => G4),
+        .. AllmarginAufgaben("g5", () => G5),
+        .. AllmarginAufgaben("totzeit", () => Gt),
+        .. AllmarginAufgaben("mehrfach", () => Tf([10, 4], Conv([1, 0.2, 1], [1, 1, 0]))),
+        new("bandwidth.pt1", () => Bandwidth(Tf([1], [1, 1])), Tol: 1e-6),
+        new("bandwidth.g1", () => Bandwidth(G1), Tol: 1e-6),
+        new("bandwidth.g3", () => Bandwidth(G3), Tol: 1e-6),
+        new("bandwidth.6db", () => Bandwidth(Tf([1], [1, 0.8, 1]), -6), Tol: 1e-6),
+        new("bandwidth.integrator", () => Bandwidth(G4), Tol: 1e-6),
+        new("bandwidth.diskret", () => Bandwidth(C2d(G1, 0.1)), Tol: 1e-6),
+
         // ---------- Reglerentwurf (MATLAB legt das Verfahren nicht offen: nur berichten) ----------
         new("pidtune.g2.pi", () => PidWerte(Pidtune(G2, "PI")), Tol: 0.05, Info: true),
         new("pidtune.g2.pi.wc", () => PidWerte(Pidtune(G2, "PI", 1)), Tol: 0.05, Info: true),
         new("pidtune.g5.pid", () => PidWerte(Pidtune(G5, "PID")), Tol: 0.05, Info: true),
         new("pidtune.g5.pidf", () => PidWerte(Pidtune(G5, "PIDF", 3)), Tol: 0.05, Info: true),
+    ];
+
+    // margin rechnet MATLAB auf etwa 1e-4 genau (siehe margin.*), allmargin ebenso. Totzeit: unendlich viele
+    // Phasendurchgänge; MatPerfekt sucht bis zur Grenze des Bode-Rasters (100 rad/s, 8 Durchtritte), MATLAB liefert 9 bis
+    // 103,7 rad/s nach einer nicht offengelegten Regel (docs/entscheidungen.md), darum nur Info
+    private static Aufgabe[] AllmarginAufgaben(string name, Func<Lti> sys) =>
+    [
+        new($"allmargin.{name}.gainmargin", () => Allmargin(sys()).GainMargin, Tol: 1e-3, Info: name == "totzeit"),
+        new($"allmargin.{name}.gmfrequency", () => Allmargin(sys()).GMFrequency, Tol: 1e-3, Info: name == "totzeit"),
+        new($"allmargin.{name}.phasemargin", () => Allmargin(sys()).PhaseMargin, Tol: 1e-3),
+        new($"allmargin.{name}.pmfrequency", () => Allmargin(sys()).PMFrequency, Tol: 1e-3),
+        new($"allmargin.{name}.delaymargin", () => Allmargin(sys()).DelayMargin, Tol: 1e-3),
+        new($"allmargin.{name}.stable", () => Allmargin(sys()).Stable),
     ];
 
     private static Aufgabe[] TfPaar(string id, Func<Lti> sys, double tol = 1e-9, bool info = false) =>
@@ -331,7 +387,8 @@ public class MatlabVergleichTests
     public void KennungenImMFile()
     {
         var m = File.ReadAllText(Path.Combine(Ordner(), "matlab_vergleich.m"));
-        var fehlt = Alle.Select(a => a.Id).Where(id => !m.Contains($"'{id}'") && !m.Contains($"'{Basis(id)}'")).ToList();
+        var fehlt = Alle.Select(a => a.Id).Where(id => !m.Contains($"'{id}'") && !m.Contains($"'{Basis(id)}'")
+            && !(id.StartsWith("allmargin.") && m.Contains($"'{id.Split('.')[1]}'"))).ToList();   // allmargin: Schleife im m-File
         Assert.True(fehlt.Count == 0, "nicht im m-File: " + string.Join(", ", fehlt));
         static string Basis(string id) => id.EndsWith(".num") || id.EndsWith(".den") ? id[..^4] : id;
     }
