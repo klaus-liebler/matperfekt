@@ -123,7 +123,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     this.editor.onZoom = () => (this.zoom = this.editor.scale);
     this.editor.grid = this.grid;
     this.editor.problem = b => problemOf(b, this.values) ?? this.ioProblems().get(this.key(b)) ?? (b.type === 'VariableValue' ? knobProblem(this.knob(b)) : undefined)
-      ?? (!this.path.length && (b.type === 'SubIn' || b.type === 'SubOut') ? 'Gehört in ein Submodell' : undefined);
+      ?? (!this.path.length && b.type === 'SubIn' ? 'Gehört in ein Submodell' : undefined);
     this.editor.widget = (b, g) => {
       if (DISPLAYS.has(b.type)) { displayWidget(g, b.type, this.displayParams(b), this.displayValue(b)); return; }
       if (b.type === 'Toggle') { toggleWidget(g, this.switchOn(b), () => this.turn(b, this.switchOn(b) ? 0 : 1)); return; }

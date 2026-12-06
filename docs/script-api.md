@@ -25,6 +25,7 @@ Klassen und lokale Funktionen gelten nur im Skript oder Abschnitt, in dem sie st
 | `sim("mdl", "StopTime", "20")`, `Simulink.SimulationInput` mit `setBlockParameter`/`setVariable` | `var r = Sim("pid-regelkreis", ("Regler.Kp", 3), ("Kp", 2), ("StopTime", 20));` oder `Sim("tank", new { c2 = 0.3 })`. Modell aus dem Projekt (Name mit oder ohne Ordner und Endung; ein offenes Modell in seinem aktuellen Stand) oder aus dem Skript (`Sim(m, …)`). Parameter gelten nur für diesen Lauf: `"Block.Parameter"`, Workspace-Variable, oder `StopTime`, `Step`, `Solver`, `RelTol`, `MaxStep`. Legt keine Variablen an, gut für Schleifen |
 | `out.h` (To Workspace) | `r.Out["h"].T`, `r.Out["h"].Y`, ab dem nächsten Lauf auch `h.T`, `h.Y` |
 | Modell im Skript bauen | `var m = new Model(10, 0.01); var g = m.Add("PT1", new { K = 2, T = 0.5 }, "Strecke"); m.Connect(a, g);`, `m.Chain(a, b, c)`; Position mit `g.X`, `g.Y` (sonst automatisch) |
+| Outport-Logging (`yout`) | Ein Ausgang (Outport, Typ `SubOut`) im obersten Modell zeichnet sein Signal auf: nach dem Lauf als Variable mit dem Namen des Blocks im Workspace, bei `Sim`/`Simulate` in `r.Out["y"]`. Andere Zeichen als Buchstaben und Ziffern werden zu `_`. Auch bei Läufen auf dem Gerät |
 | `add_block` mit einer Übertragungsfunktion | `var (ein, aus) = m.Add(G, "Strecke");` (TransferFcn; mit Totzeit davor ein TransportDelay) |
 | Modell anzeigen | `Show(m)` (im Tutorial-Versuch: Blockbild im Versuchsbereich) |
 | Schrittweise simulieren (Simulation Pacing, Tune) | `var sim = Start(m); sim.Advance(dt); sim["x"], sim.T, sim.Out["x"], sim.Time; sim.Restart()`. Geänderte Parameter (`g["K"] = 3`) gelten ab dem nächsten `Advance` |
@@ -33,6 +34,20 @@ Klassen und lokale Funktionen gelten nur im Skript oder Abschnitt, in dem sie st
 | `[A,B,C,D] = linmod(mdl)` | `var lm = Linmod("pid-regelkreis", new[] { "Sollwert" }, new[] { "Strecke", "Regler" });` mit `lm.A`, `lm.B`, `lm.C`, `lm.D`, `lm.States`, `lm.Y0` (Werte im Arbeitspunkt); `lm[1, 0]` ist die Übertragung von Eingang 0 zu Ausgang 1 als `Ss` |
 
 ### Beispiele
+
+```csharp test
+// Outport-Logging: Ein Ausgang im obersten Modell erscheint nach dem Lauf unter seinem Namen
+var m = new Model(2, 0.01);
+var u = m.Add("Step", new { Zeit = 0, Endwert = 1 }, "Sprung");
+var g = m.Add("PT1", new { K = 2, T = 0.5 }, "Strecke");
+var y = m.Add("SubOut", null, "y");
+m.Chain(u, g, y);
+Print($"y(2 s) = {Num(Simulate(m).Out["y"].Y[^1])}");
+```
+
+```text
+y(2 s) = 1.9634
+```
 
 ```csharp test
 // Simulieren mit geänderten Parametern (offenes Modell: PID-Regelkreis, Sollwertsprung bei 1 s)

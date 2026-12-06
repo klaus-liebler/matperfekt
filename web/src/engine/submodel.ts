@@ -3,6 +3,10 @@ import type { BlockInstance, Diagram, Line, Model } from './model';
 
 export const SEP = '/';
 export const keyOf = (path: readonly string[], id: string) => [...path, id].join(SEP);
+/** Ausgang (Outport) im obersten Modell (aufgelöst: ohne Pfad): sein Signal geht in den Workspace */
+export const isOutport = (b: { id: string; type: string }) => b.type === 'SubOut' && !b.id.includes(SEP);
+/** Variablenname eines Outports: der Blockname, andere Zeichen als Buchstaben und Ziffern werden zu _ */
+export const outportName = (id: string) => { const n = id.replace(/[^\p{L}\p{N}_]/gu, '_'); return /^\p{N}/u.test(n) ? `_${n}` : n; };
 const number = (b: BlockInstance) => { const n = Number(b.params.Nummer); return Number.isFinite(n) ? n : 0; };
 
 /** Blöcke "Submodelleingang" und "Submodellausgang" in der Reihenfolge der Ports */

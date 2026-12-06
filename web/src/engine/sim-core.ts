@@ -4,6 +4,7 @@
 import { resolve } from './block';
 import type { Recording } from './io';
 import { byType } from './library';
+import { isOutport } from './submodel';
 import { SimulationError, type SimResult } from './simulator';
 import type { Model } from './model';
 import type { Interop, LoadState } from '../csharp/dotnet';
@@ -13,7 +14,8 @@ import { loadingRelay } from '../ui/loading';
 export function coreModel(m: Model): string {
   return JSON.stringify({
     stopTime: m.stopTime, step: m.step, solver: m.solver ?? 'rk4', ...(m.solver === 'ode45' && m.relTol && { relTol: m.relTol }), ...(m.solver === 'ode45' && m.maxStep && { maxStep: m.maxStep }),
-    blocks: m.blocks.map(b => { const bt = byType.get(b.type); return { id: b.id, type: b.type, ...(bt ? resolve(bt, b.params) : { p: {}, v: {} }) }; }),
+    // Ausgänge im obersten Modell zeichnet der Kern wie „To Workspace“ auf (Outport-Logging)
+    blocks: m.blocks.map(b => { const bt = byType.get(b.type); return { id: b.id, type: isOutport(b) ? 'ToWorkspace' : b.type, ...(bt ? resolve(bt, b.params) : { p: {}, v: {} }) }; }),
     lines: m.lines.map(l => ({ from: l.from, to: l.to })),
   }, (_k, v) => (typeof v === 'number' && !Number.isFinite(v) ? String(v) : v)); // "Infinity" und "NaN" liest .NET als Zahl
 }

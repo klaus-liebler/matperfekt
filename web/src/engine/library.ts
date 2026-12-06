@@ -204,8 +204,8 @@ export const library: BlockType[] = [
   { type: 'Submodel', category: 'Submodelle', label: 'Submodell', inputs: 0, outputs: 0, directFeedthrough: true, params: [] },
   { type: 'SubIn', category: 'Submodelle', label: 'Submodelleingang', inputs: 1, outputs: 1, directFeedthrough: true,
     params: [{ name: 'Nummer', default: 1, help: 'Reihenfolge der Eingänge am Submodell' }] },
-  { type: 'SubOut', category: 'Submodelle', label: 'Submodellausgang', inputs: 1, outputs: 1, directFeedthrough: true,
-    params: [{ name: 'Nummer', default: 1, help: 'Reihenfolge der Ausgänge am Submodell' }] },
+  { type: 'SubOut', category: 'Submodelle', label: 'Ausgang (Outport)', inputs: 1, outputs: 1, directFeedthrough: true,
+    params: [{ name: 'Nummer', default: 1, help: 'Reihenfolge der Ausgänge am Submodell. Im obersten Modell kommt das Signal nach dem Lauf als Variable mit dem Namen des Blocks in den Workspace (Outport-Logging)' }] },
 
   // ---- Hardware -----------------------------------------------------------------------------------
   // Mit dem Gerät verbunden sind sie nur in Echtzeit (engine/realtime.ts). Sonst liefern Eingänge den Testwert, Ausgänge werden aufgezeichnet.

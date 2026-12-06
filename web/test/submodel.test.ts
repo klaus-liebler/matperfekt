@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { BlockInstance, Diagram, Line, Model } from '../src/engine/model';
 import { Simulator } from './core';
-import { allBlocks, flatten, portsOf, reconnect } from '../src/engine/submodel';
+import { allBlocks, flatten, isOutport, outportName, portsOf, reconnect } from '../src/engine/submodel';
+import { workspaceSignals } from '../src/engine/expressions';
+import { deviceModel } from '../src/engine/device-model';
 
 const blk = (id: string, type: string, params: BlockInstance['params'] = {}, sub?: Diagram): BlockInstance => ({ id, type, x: 0, y: 0, params, ...(sub ? { sub } : {}) });
 const ln = (a: string, b: string, from = 0, to = 0): Line => ({ from: { block: a, port: from }, to: { block: b, port: to } });
@@ -65,5 +67,19 @@ describe('Submodelle', () => {
   it('meldet doppelte Namen nach dem Auflösen', () => {
     const m: Model = { stopTime: 1, step: 0.1, blocks: [blk('Sub', 'Submodel', {}, { blocks: [blk('K', 'Gain')], lines: [] }), blk('Sub/K', 'Gain')], lines: [] };
     expect(() => flatten(m)).toThrow(/Sub\/K/);
+  });
+});
+
+describe('Outport-Logging', () => {
+  it('Ausgänge im obersten Modell kommen unter ihrem Namen in den Workspace, innere nicht', () => {
+    const m: Model = { stopTime: 1, step: 0.01, blocks: [blk('Soll', 'Step', { Zeit: 0 }), blk('Strecke', 'Submodel', {}, plant()), blk('Regelgröße', 'SubOut'), blk('2 y', 'SubOut', { Nummer: 2 })],
+      lines: [ln('Soll', 'Strecke'), ln('Strecke', 'Regelgröße'), ln('Strecke', '2 y', 1)] };
+    const f = flatten(m), r = new Simulator(f).run(), ws = workspaceSignals(f, r);
+    expect(Object.keys(ws)).toEqual(['Regelgröße', '_2_y']);
+    expect(ws.Regelgröße.at(-1)).toBeCloseTo(1 - Math.exp(-2), 3);
+    expect(ws._2_y.at(-1)).toBeCloseTo(2 * ws.Regelgröße.at(-1)!, 12);
+    expect([isOutport({ id: 'Strecke/y', type: 'SubOut' }), outportName('Ausgang 1'), outportName('Wert')]).toEqual([false, 'Ausgang_1', 'Wert']);
+    // Auch auf dem Gerät: der Ausgang ist ein aufgezeichnetes Signal
+    expect(deviceModel(f).recorders).toEqual(['Regelgröße', '2 y']);
   });
 });
