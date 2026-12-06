@@ -1,6 +1,6 @@
 # Roadmap: MatPerfekt nach dem Vorbild MATLAB/Simulink
 
-Stand: 5. Dezember 2026. Grundlage sind die öffentlichen Referenzen von MathWorks
+Stand: 6. Dezember 2026 (nachgeführt auf den tatsächlichen Stand des Repos). Grundlage sind die öffentlichen Referenzen von MathWorks
 ([Simulink-Blockbibliotheken](https://www.mathworks.com/help/simulink/block-libraries.html),
 [Control System Toolbox](https://www.mathworks.com/help/control/),
 [Monitor & Tune / External Mode](https://www.mathworks.com/help/simulink/supportpkg/arduino_ug/external-mode.html))
@@ -35,13 +35,14 @@ Aufwand: **S** ≤ 1 Tag, **M** einige Tage, **L** mehr als eine Woche.
 | Bereich | Bestand |
 |---|---|
 | Oberfläche | Ribbon-Shell, Projekt-Explorer (Browser-Speicher, lokaler Ordner), Monaco, Speichern/Laden `.mpm.json`, Undo |
-| Simulation | Fester Schritt RK4, Sortierung mit Erkennung algebraischer Schleifen, 26 Blöcke (Quellen, PT1/DT1/PID, Transfer Fcn, diskrete Blöcke, Unstetigkeiten, Scope) |
-| C# | Roslyn im Browser, eigene Blöcke (`[Block]`), Skripte im Web Worker, `Simulate(model)` aus Skripten |
-| Mathematik | Matrix/Poly-Grundfunktionen, Control Toolbox SISO (Tf/Zpk/Ss, Feedback, Step/Impulse/Lsim, Bode/Margin/Nyquist/Pzmap/Rlocus, C2d, Acker) |
-| Grafik | Figure/Subplot/Plot/Semilogx/Stairs, Titel, Achsen |
-| Hardware | ESP32-S3 über WebUSB, Binärprotokoll, Remote-IO und Buffered |
+| Simulation | Kern in C# im Web Worker, fester Schritt RK4 und ode45, Sortierung mit Erkennung algebraischer Schleifen, rund 55 Blöcke (Quellen, PT1/PT2/PT1T2/PTn/DT1/PID, Transfer Fcn, diskrete Blöcke mit Abtastzeit, Unstetigkeiten, Kennlinie, BORIS-Blöcke, Anzeigen, FFT-Senke, Mux/Demux, Trigger, Submodelle), Workspace-Parameter, To/From Workspace, Stoppzeit inf mit Ringpuffer |
+| C# | Roslyn im Browser, eigene Blöcke (`[Block]`), Skripte im Web Worker, `Simulate(model)` und schrittweise Simulation (`Start`/`Advance`) aus Skripten, IntelliSense, interaktive Skripte (`Slider`, `Interact`, `Live`, `Scene`) |
+| Mathematik | Matrix/Poly-Grundfunktionen, lineare Algebra (Eig, Schur, Expm, Lyap/Dlyap, Care/Dare, Lqr), Ode45, Fft/Ifft, Conv, Trapz, Interp1, Polyfit, Statistik (Mean, Std, Var, Median), Control Toolbox SISO (Tf/Zpk/Ss, Feedback, Step/Impulse/Lsim, Bode/Margin/Nyquist/Pzmap/Rlocus, StepInfo, Damp, C2d, Acker, Ctrb/Obsv, Minreal, Totzeit mit Pade, Pidstd, InflectionTangent) |
+| Grafik | Figure/Subplot/Plot/Semilogx/Stairs, Titel, Achsen, Messlinien mit Statistik, Animationsfläche |
+| Hardware | ESP32-S3 (auch DevKit) über WebUSB, Binärprotokoll, Remote-IO und Buffered, generische Firmware mit den Standardblöcken, Bytecode-VM für eigene C#-Blöcke, Hardware-Blöcke Analog In, PWM Out, Digital In/Out, RGB-LED |
 | Laden und Cache | Versionsordner mit langem Cache, brotli, Monaco und .NET erst bei Bedarf (modale Ladeanzeige), Roslyn nachladbar, Service Worker: offline nach dem ersten Besuch, Hinweis „Neue Version verfügbar“ (Messung: `docs/messungen-groesse-aot.md`) |
-| In Arbeit (anderer Thread) | IntelliSense, Zoom/Raster, Grafikelemente, Subsysteme, erweiterte PID-Blöcke |
+| Lernen | Lernsystem mit fünf Kursen, Tutorial „Regelungstechnik-Labor“ mit 35 Versuchen (`?openAndShow`) |
+| Früher „in Arbeit (anderer Thread)“ | IntelliSense, Zoom/Raster, Grafikelemente, Submodelle: erledigt. Erweiterte PID-Blöcke (2-DOF, diskret mit Anti-Windup): offen |
 
 ## Phase 1: Simulink-Kern vervollständigen (P1)
 
@@ -49,16 +50,16 @@ Ziel: Jede Standard-Übung „Regelkreis aufbauen und simulieren“ lässt sich 
 
 | Feature | Vorbild | Prio | Aufwand | Anmerkung |
 |---|---|---|---|---|
-| Parameter als Ausdrücke mit Workspace-Variablen | Block-Parameter wie `Kp`, `[1 2]`, Model/Base Workspace | P1 | M | Skript setzt `Kp = 2`, Modell nutzt `Kp`; Grundlage für Parameterstudien |
-| `To Workspace`, `From Workspace`, `Outport`-Logging | Sinks/Sources | P1 | S | Ergebnisse direkt als Variablen im Skript |
+| Parameter als Ausdrücke mit Workspace-Variablen | Block-Parameter wie `Kp`, `[1 2]`, Model/Base Workspace | P1 | M | Skript setzt `Kp = 2`, Modell nutzt `Kp`; Grundlage für Parameterstudien. **Erledigt:** Parameter als Ausdrücke über den Workspace, auch für eigene C#-Blöcke |
+| `To Workspace`, `From Workspace`, `Outport`-Logging | Sinks/Sources | P1 | S | Ergebnisse direkt als Variablen im Skript. **To Workspace und From Workspace erledigt.** Offen: Outport-Logging |
 | Vektorsignale: Mux, Demux, Selector, Bus-light | Signal Routing | P1 | M | Signalbreite an Leitungen anzeigen. **Mux, Demux und Signalbreiten erledigt 5.12.2026:** Breiten im C#-Kern (auch durch Rückführungen), alle anderen Blöcke rechnen elementweise mit eigenem Speicher je Element, ein Skalar gilt für alle Elemente, Scope zeigt je Element einen Kanal, breite Leitungen dick mit Zahl. Offen: Selector, Bus, Vektoren in Anzeigen, To Workspace und auf dem Gerät, Vektor-Parameter (z. B. K = [1 2 3] elementweise) |
 | Variable Schrittweite mit Fehlerschätzung (ode45 Dormand-Prince, ode23) | Solver `ode45`, `ode23` | P1 | M | Fester Schritt bleibt Standard für Hardware. **ode45 erledigt 5.12.2026:** Dormand-Prince 5(4) im C#-Kern mit Schrittweitensteuerung (relative Toleranz im Ribbon, Vorgabe 1e-3). Die Schrittweite bleibt das Raster für Ausgaben, Scopes, diskrete Blöcke und Echtzeit, dazwischen wählt ode45 die Rechenschritte selbst. Statuszeile zeigt Rechenschritte, verworfene und kleinste Schrittweite. Auf dem Gerät nur feste Schrittweite. 6.12.2026: größte Schrittweite (MaxStep, Ribbon „Max. Schritt“, Skript `m.MaxStep`), Vergleich am van-der-Pol-Oszillator (μ = 1) mit feinem RK4 und `Script.Ode45`. Sprünge und Flanken von Step, Ramp und Puls sind Haltepunkte (ode45 endet einen Schritt genau dort, linker Grenzwert davor). Diskrete Blöcke und Abtastzeiten laufen auf dem Raster der Schrittweite. Offen: ode23, steife Löser, Unstetigkeiten aus Signalen (siehe Nulldurchgangserkennung) |
 | **Ringpuffer, Stoppzeit inf, Trigger Start/Stop** (Klaus, 5.12.2026) — **erledigt** | Oszilloskop-Trigger, External Mode „Trigger“ | P1 | M | Stoppzeit `inf` in Echtzeit, auf dem Gerät und beim Aufzeichnen (bis Stopp, Ringpuffer „Speicher“); Aufzeichnen im Gerät als Ringpuffer (CAPTURE_END); Blöcke Trigger Start (Vorlauf) und Trigger Stop (Nachlauf) mit Flanke, Schwelle, Hysterese, auch in der Firmware (Typ 40, 41). Offen: Trigger direkt in der Firmware beim Aufzeichnen (heute wird danach zugeschnitten) |
 | Nulldurchgangserkennung | Zero-Crossing Detection | P2 | M | Für Relay, Saturation, Switch genaue Schaltzeitpunkte |
-| Mehrere Abtastzeiten, Abtastzeit-Farben, Rate Transition | Sample Time Colors, Rate Transition | P1 | M | Wichtig für digitale Regelung (Regler diskret, Strecke kontinuierlich) |
+| Mehrere Abtastzeiten, Abtastzeit-Farben, Rate Transition | Sample Time Colors, Rate Transition | P1 | M | Wichtig für digitale Regelung (Regler diskret, Strecke kontinuierlich). **Teilweise erledigt:** diskrete Blöcke mit eigener Abtastzeit auf dem Raster der Schrittweite. Offen: Abtastzeit-Farben, Rate Transition |
 | **Simulationskern in C#** (WASM, im Web Worker) | – | P1 | L | **Erledigt 5.12.2026** (`dotnet/MatPerfekt.Compiler/Simulation`, Anbindung `web/src/engine/sim-core.ts`): hat `web/src/engine/simulator.ts` ersetzt, gleiche Ergebnisse wie vorher (448 eingefrorene Läufe, `SimulationParityTests.cs`). Entschieden 5.12.2026: Ein Kern für Standardblöcke, eigene C#-Blöcke, ode45, Linearisierung und `Sim()` aus Skripten. Oberfläche bleibt bedienbar, Stopp-Knopf wie bei Skripten. Der Editor bleibt in TypeScript und schickt nur das Modell (`.mpm.json`) |
 | Spätere Optimierungen: AOT für .NET-WASM via `wasm-tools-net10` | – | P3 | S | Kern läuft bisher im Interpreter, das reicht (Klaus, 5.12.2026). Ausgangswerte im Interpreter (Browser, bester von drei Läufen, 200.000 Schritte): PID-Regelkreis 836 ms (vorher TypeScript 1010 ms), Schwebekörper mit Totzeiten 2858 ms (TypeScript 2355 ms), eigener C#-Block mit 20.000 Schritten 922 ms (TypeScript 1290 ms). Messung mit `web/test/e2e-simcore.mjs`. **AOT gemessen 6.12.2026** (`docs/messungen-groesse-aot.md`): Simulationskern 5- bis 6-mal schneller (PID 909 → 141 ms, Schwebekörper 2696 → 502 ms), aber Skripte, Workspace-Ausdrücke und C#-Blöcke stürzen unter AOT ab (Mono, gemischter Betrieb mit `Assembly.Load`/Roslyn). Sinnvoll nur als eigene AOT-Laufzeit für den Simulations-Worker ohne Roslyn; zurückgestellt |
-| Display-Block, Scope mit mehreren Achsen, Cursor, Messwerte | Display, Scope (Cursor Measurements) | P1 | M | Überschwingen/Anstiegszeit direkt im Scope ablesen |
+| Display-Block, Scope mit mehreren Achsen, Cursor, Messwerte | Display, Scope (Cursor Measurements) | P1 | M | Überschwingen/Anstiegszeit direkt im Scope ablesen. **Teilweise erledigt:** Display (Zahl, Bargraph, Lampe), Scope-Messlinien mit Min, Max, Mittel und Effektivwert. Offen: mehrere Achsen im Scope |
 | XY Graph | Sinks | P2 | S | Phasenporträts |
 | Masken für Subsysteme (Parameterdialog, Bild) | Mask Editor | P2 | M | Nach den Subsystemen des anderen Threads |
 | Algebraische Schleifen lösen (Newton) statt nur melden | Algebraic Loop Solver | P3 | M | Bisher Fehlermeldung mit Hinweis, das reicht vorerst |
@@ -72,7 +73,7 @@ Ziel: Alles, was in „Regelungstechnik 1 und 2“ gerechnet wird, geht im Skrip
 | PID-Objekte und -Entwurf | `pid`, `pidstd`, `pidtune`, `pidTuner` | P1 | M | `pidtune` mit Zielbandbreite/Phasenreserve; Ergebnis direkt in PID-Block |
 | Totzeit | `InputDelay`/`OutputDelay`, `pade`, Totzeit in `bode`/`margin` | P1 | M | Exakt im Frequenzbereich, Padé nur für Zeitbereich und Pole. **InputDelay erledigt 6.12.2026:** `Exp(-T*s)`, `G.InputDelay`, `Pade`, exakt in Bode/Margin/Freqresp/Step/Lsim, `C2d` bei ganzen Abtastschritten, `Model.Add(G)` legt einen TransportDelay davor. Dazu `Pidstd` und `InflectionTangent` (T_E/T_B). Offen: `OutputDelay`, `pidtune` |
 | Weitere Kennwerte und Diagramme | `allmargin`, `nichols`, `stepplot`-Optionen, `bandwidth`, `sigma` | P1 | S | |
-| Zustandsregelung | `place`, `lqr`, `dlqr`, `lqe`/`kalman`, `care`, `dare`, `lyap`, `dlyap`, `gram` | P1 | M | Riccati über Schur-Methode, Tests gegen Doku-Beispiele |
+| Zustandsregelung | `place`, `lqr`, `dlqr`, `lqe`/`kalman`, `care`, `dare`, `lyap`, `dlyap`, `gram` | P1 | M | Riccati über Schur-Methode, Tests gegen Doku-Beispiele. **Teilweise erledigt 6.12.2026:** `Lqr`, `Care`, `Dare`, `Lyap`, `Dlyap`, `Acker` (mit SciPy-Testfällen). Offen: `place` für Mehrgrößen, `dlqr`, `lqe`/`kalman`, `gram` |
 | Zustandsraum-Werkzeuge | `ss2ss`, `canon`, `balreal`, `minreal` für Ss, `initial` | P2 | S | |
 | Zeitdiskrete Systeme vollständig | `d2c`, `d2d`, `c2d` mit `foh`/`matched`/`prewarp` | P2 | S | |
 | MIMO | Tf/Ss als Matrizen, `G(i,j)`, `connect`, `sumblk`, `append` | P2 | L | Für Mehrgrößenregelung; vorher SISO-Fälle stabil halten |
@@ -96,10 +97,10 @@ Ziel: Simulink-Modelle aus dem Skript analysieren, wie `linearize` und `sim` in 
 
 | Feature | MATLAB-Funktionen | Prio | Aufwand | Anmerkung |
 |---|---|---|---|---|
-| ODE-Löser im Skript | `ode45`, `ode23`, `ode15s` | P1 | M | Gleicher Kern wie der Solver aus Phase 1 |
-| Signalverarbeitung | `fft`, `ifft`, `filter`, `conv`, `xcorr`, `pwelch` | P1 | M | Messdaten von der Hardware auswerten |
+| ODE-Löser im Skript | `ode45`, `ode23`, `ode15s` | P1 | M | Gleicher Kern wie der Solver aus Phase 1. **`Ode45` erledigt** (`Script.Ode45`). Offen: `ode23`, `ode15s` |
+| Signalverarbeitung | `fft`, `ifft`, `filter`, `conv`, `xcorr`, `pwelch` | P1 | M | Messdaten von der Hardware auswerten. **`Fft`, `Ifft`, `Conv` erledigt.** Offen: `filter`, `xcorr`, `pwelch` |
 | Numerik | `fzero`, `fminsearch`, `integral`, `trapz`, `cumtrapz`, `diff`, `spline` | P2 | M | |
-| Statistik und Zufall | `mean`, `std`, `var`, `max`/`min` mit Index, `rand`, `randn`, `histogram` | P2 | S | |
+| Statistik und Zufall | `mean`, `std`, `var`, `max`/`min` mit Index, `rand`, `randn`, `histogram` | P2 | S | **`Mean`, `Std`, `Var`, `Median`, `Max`/`Min` erledigt.** Offen: Zufall, `histogram` |
 | Dateien | `readmatrix`/`writematrix` (CSV), `load`/`save` für `.mat` (v5, lesen) | P1 | M | Laborprotokolle und alte MATLAB-Daten einlesen |
 | Grafik | `hold`, `legend`, `grid`, `yyaxis`, `errorbar`, `bar`, `text`, Export als PNG/SVG | P1 | M | |
 | 3D-Grafik | `plot3`, `surf`, `mesh`, `contour` | P3 | L | Für Regelung selten nötig |
@@ -149,12 +150,12 @@ Ziel: Monitor & Tune wie im Simulink-External-Mode, mit ESP32-S3, später STM32.
 
 | Feature | Vorbild | Prio | Aufwand | Anmerkung |
 |---|---|---|---|---|
-| Hardware-Blöcke: Analog In, PWM Out, Digital In/Out, Encoder | Support-Package-Blöcke | P1 | M | Auflösung 12 Bit, PWM-Frequenz je Timer |
-| Generische Firmware mit allen Standardblöcken (Modus 2) | External Mode / Deploy to Hardware | P1 | L | Browser schickt Instanzen und Verbindungen, Parameter live änderbar |
+| Hardware-Blöcke: Analog In, PWM Out, Digital In/Out, Encoder | Support-Package-Blöcke | P1 | M | Auflösung 12 Bit, PWM-Frequenz je Timer. **Erledigt bis auf Encoder** (dazu RGB-LED, BOOT-Taster) |
+| Generische Firmware mit allen Standardblöcken (Modus 2) | External Mode / Deploy to Hardware | P1 | L | Browser schickt Instanzen und Verbindungen, Parameter live änderbar. **Erledigt** (ESP32-S3) |
 | Dashboard-Blöcke steuern Parameter auf dem Gerät | External Mode + Dashboard | P1 | S | Nach Phase 5 |
 | Messwerte als Workspace-Variablen | To Workspace in External Mode | P1 | S | Direkt in Systemidentifikation (Phase 7) |
 | STM32-Firmware (Nucleo) | STM32 Support Package | P2 | L | Protokoll ist transportunabhängig |
-| Bytecode-VM für eigene C#-Blöcke auf dem Gerät | – | P2 | L | Nach dem Muster der rto5s-SPS |
+| Bytecode-VM für eigene C#-Blöcke auf dem Gerät | – | P2 | L | Nach dem Muster der rto5s-SPS. **Erledigt**, mit eigenen Methoden |
 | Ausführungszeit-Messung (Task-Überlauf) | Profiling in External Mode | P2 | S | |
 
 ## Phase 7: Lehrwerkzeuge (P2)
@@ -180,13 +181,13 @@ Quellen: [BORIS](https://www.kahlert.com/engl/simulationssystem-boris/), [WinFAC
 
 | Block | Prio | Anmerkung |
 |---|---|---|
-| **PTn-Glied**, parametrierbar über Kennwerte | P1 | In Arbeit (Editor-Thread). Bildet die Schwebekörper-Strecke besser ab als die Küpfmüller-Näherung |
-| **PT1T2-Glied**, **PT2 mit D und ω0** | P1 | Standardstrecken ohne Umweg über Transfer Fcn |
-| **Zwei-/Dreipunktglied mit Hysterese**, Vorlastkennlinie | P1 | Schaltende Regler |
-| **Stellglied Typ I/II** (Anstiegsbegrenzung bzw. konstante Stellgeschwindigkeit) | P1 | Motorstellglied, Dreipunkt-Schrittregler |
-| **Vergleichsglied** (Soll − Ist mit festen Vorzeichen) | P1 | Verhindert das vergessene Minus in der Rückführung |
-| **Benutzerdefinierte Kennlinie** | P1 | Das Kennlinienglied (Editor-Thread) |
-| **Anzeigen**: Analog-/Digitalanzeige, Bargraph, Statusanzeige (LED), Oszillograph, FFT-Senke | P1 | Teil der Dashboard-Blöcke in Phase 5 |
+| **PTn-Glied**, parametrierbar über Kennwerte | P1 | **Erledigt.** Bildet die Schwebekörper-Strecke besser ab als die Küpfmüller-Näherung |
+| **PT1T2-Glied**, **PT2 mit D und ω0** | P1 | Standardstrecken ohne Umweg über Transfer Fcn. **Erledigt** |
+| **Zwei-/Dreipunktglied mit Hysterese**, Vorlastkennlinie | P1 | Schaltende Regler. **Erledigt** |
+| **Stellglied Typ I/II** (Anstiegsbegrenzung bzw. konstante Stellgeschwindigkeit) | P1 | Motorstellglied, Dreipunkt-Schrittregler. **Erledigt** |
+| **Vergleichsglied** (Soll − Ist mit festen Vorzeichen) | P1 | Verhindert das vergessene Minus in der Rückführung. **Erledigt** |
+| **Benutzerdefinierte Kennlinie** | P1 | Das Kennlinienglied. **Erledigt** |
+| **Anzeigen**: Analog-/Digitalanzeige, Bargraph, Statusanzeige (LED), Oszillograph, FFT-Senke | P1 | Teil der Dashboard-Blöcke in Phase 5. **Erledigt:** Zahl, Bargraph, Lampe, FFT-Senke, Scope |
 | Allpass Typ I/II, Lead-/Lag-Glied | P2 | |
 | Asymmetrisches PT1 (verschiedene Zeitkonstanten für Auf- und Abwärts) | P2 | Temperaturstrecken |
 | Industrie-PID-Regler als Bedienblock (Hand/Automatik, Sollwert, Anzeige) | P2 | |
@@ -198,9 +199,9 @@ Quellen: [BORIS](https://www.kahlert.com/engl/simulationssystem-boris/), [WinFAC
 
 | Feature | Prio | Anmerkung |
 |---|---|---|
-| Parameter während der Simulation ändern, Endlos- und Echtzeit-Simulation | P1 | Gleiches Bedienkonzept für Simulation und Hardware |
-| Warnung bei offenen Blockeingängen | P1 | Klein, hilft Studierenden sofort |
-| Block per Drag &amp; Drop in eine bestehende Verbindung einfügen | P1 | Editor |
+| Parameter während der Simulation ändern, Endlos- und Echtzeit-Simulation | P1 | Gleiches Bedienkonzept für Simulation und Hardware. **Erledigt** (Tune, Variable Value, Stoppzeit inf) |
+| Warnung bei offenen Blockeingängen | P1 | Klein, hilft Studierenden sofort. **Erledigt** |
+| Block per Drag &amp; Drop in eine bestehende Verbindung einfügen | P1 | Editor. **Erledigt** |
 | Einzelschritt, Haltepunkte, aktuelle Ausgangswerte an den Blöcken anzeigen | P2 | Signalfluss Schritt für Schritt nachvollziehen |
 | Bode-Plotter am Modell (Frequenzgang durch Sinus-Anregung messen) | P2 | Ergänzt die Linearisierung aus Phase 3, geht auch an der echten Strecke |
 | Batch-Betrieb und Parameteroptimierung nach Gütekriterium (ISE, ITAE) | P2 | Entspricht `Sim` mit Parametern plus `fminsearch` |
@@ -226,6 +227,8 @@ Requirements/Verifikations-Toolboxen, Fach-Toolboxen (Aerospace, HDL, Vehicle) u
 4. Phase 6 (Hardware-Blöcke, generische Firmware), danach Systemidentifikation aus Phase 7
 5. Control System Designer (interaktiv), Phase 4 Rest, danach `.m`-Import
 6. Übrige P2/P3
+
+Stand 6.12.2026: Punkt 1 ist weitgehend erledigt, aus Punkt 3 und 4 die BORIS-Blöcke, Anzeigen, generische Firmware und die VM. Als Nächstes (Klaus, 6.12.2026): Phase 3 `Sim("modell", params)` und Linearisieren, danach `pidtune` und der interaktive Reglerentwurf.
 
 ## Offene Fragen
 
