@@ -95,3 +95,72 @@ Gleiche Messung (`vite preview`, Edge/Chromium), Größen mit brotli wie von ngi
 
 Während etwas nachgeladen wird, zeigt eine modale Anzeige, was gerade kommt („C#-Laufzeit wird geladen …“, mit Zahl der
 Dateien), bei Fehlern mit „Erneut versuchen“. Laden im Hintergrund (Code-Analyse, To Workspace) sperrt die Oberfläche nicht.
+
+## AOT gemessen (6.12.2026, Laptop am Netzteil, BatteryStatus=2)
+
+Nachdem `wasm-tools-net10` installiert war, habe ich in einem eigenen Arbeitsordner (git worktree, eigene Ausgabeordner)
+vier Varianten gebaut. Der normale Build und das Deployment sind unverändert. Alle Geschwindigkeiten im Browser (Edge,
+`vite preview`), jeweils der beste von drei Läufen. Die Werte in Abschnitt 2 entstanden im Akkubetrieb und sind
+deshalb nicht direkt vergleichbar.
+
+Wie gebaut wurde:
+- Mono-AOT (`RunAOTCompilation=true`) verlangt `PublishTrimmed=true`. Mit Trimmen fehlen aber Teile der BCL, die Math.NET
+  braucht. Math.NET wird zur Laufzeit per `Assembly.Load(byte[])` geladen, das sieht der Trimmer nicht. Mit Trimmen laufen
+  deshalb keine Skripte. Abhilfe: `TrimMode=copy` für alle Assemblies, also AOT ohne wirkliches Trimmen.
+- Selektives AOT geht über die Item-Gruppe `_AOT_InternalForceInterpretAssemblies` (intern, nicht dokumentiert).
+  - „Kern“: nur MatPerfekt.Compiler, MatPerfekt.Wasm, CoreLib, Linq, Collections, Runtime, Memory und Text.Json.
+  - „ohne Roslyn“: alles außer Roslyn und den Referenz-Assemblies.
+  - „voll“: alles.
+
+### Größe (brotli, wie nginx ausliefert) und Bauzeit
+
+| Variante | Bauzeit | .NET gesamt | davon `dotnet.native.wasm` | Skripte/C#-Blöcke |
+|---|---:|---:|---:|---|
+| Interpreter (heute) | 44 s | 12,4 MB | 0,9 MB | laufen |
+| AOT Kern, getrimmt | 114 s | 9,2 MB | 2,2 MB | defekt (Trimmen) |
+| AOT ohne Roslyn, getrimmt | 183 s | 10,1 MB | 3,3 MB | defekt (Trimmen) |
+| AOT voll, getrimmt | 393 s | 14,9 MB | 8,9 MB | defekt (Trimmen) |
+| AOT Kern, ungetrimmt | 242 s | 16,2 MB | 5,1 MB (27,7 MB roh) | Absturz, siehe unten |
+
+Aufteilung im Interpreter: BCL 5,7 MB, Roslyn 2,6 MB, Referenz-Assemblies 1,1 MB, MatPerfekt mit Math.NET 0,55 MB,
+Sprachressourcen 1,3 MB (lädt der Browser nur für Deutsch). Volles AOT einschließlich Roslyn bläht vor allem
+`dotnet.native.wasm` auf. Roslyn gehört in jedem Fall in den Interpreter.
+
+### Geschwindigkeit
+
+| Messung | Interpreter | AOT Kern | Faktor |
+|---|---:|---:|---:|
+| PID-Regelkreis, 200 001 Schritte | 909 ms | 141 ms | 6,4 |
+| Schwebekörper mit Totzeiten, 200 001 Schritte | 2696 ms | 502 ms | 5,4 |
+| eigener C#-Block, 20 001 Schritte | 826 ms | – (Absturz) | |
+| erste Simulation inkl. Laufzeitstart | 653 ms | 1226 ms | 0,5 |
+| erstes Skript inkl. Laufzeit und Roslyn | 7,8 s | – (Absturz) | |
+| Skript übersetzen / ausführen (01-matrizen, 2. Lauf) | 146 / 31 ms | – | |
+| Control-Toolbox-Skript 03-regelungstechnik (2. Lauf) | 207 / 76 ms | – | |
+
+Der Start dauert mit AOT länger: Der Browser muss 27,7 MB nativen Code übersetzen statt 2 MB. Das sind bei jedem Start
+etwa 0,6 s mehr, auch wenn die Dateien aus dem Cache kommen.
+
+### Warum Skripte unter AOT abstürzen
+
+Sobald im selben Laufzeit-Exemplar dynamisch geladene, interpretierte Assemblies (Math.NET per `Assembly.Load`,
+die Ausgabe von Roslyn) in AOT-Code aufrufen, bricht Mono ab:
+
+    [MONO] * Assertion at .../interp.c:3420 … Program terminated with exit(1)
+
+Betroffen sind Skripte, Ausdrücke im Workspace und eigene C#-Blöcke. Reine Modelle ohne eigenen C#-Code laufen.
+Das ist eine Grenze des gemischten Betriebs (AOT plus Interpreter für nachgeladenen Code) in Mono-WASM .NET 10,
+kein Fehler in MatPerfekt.
+
+### Empfehlung
+
+- **Haupt-Laufzeit und Skript-Worker bleiben im Interpreter.** Roslyn, Math.NET und der Code der Nutzer brauchen ihn.
+- **AOT lohnt nur für eine eigene Laufzeit des Simulations-Workers**, gebaut als zweites Projekt ohne Roslyn und ohne
+  `Assembly.Load`. Math.NET müsste dort normal referenziert sein, damit der Trimmer es sieht. Dann sinken auch die Größen
+  wieder auf etwa die getrimmte Variante (≈ 9 MB). Gewinn: Faktor 5 bis 6 beim Rechnen.
+- Modelle mit eigenen C#-Blöcken oder Ausdrücken müssten weiter auf die Interpreter-Laufzeit ausweichen. Der Simulator
+  wählt dann je Modell.
+- Preis: zweiter Build (≈ 4 min statt 44 s), eine zweite .NET-Laufzeit im Cache (zusätzlich ≈ 9 MB) und etwa 0,6 s
+  längerer Start der ersten Simulation.
+- Bei 200 000 Schritten in unter einer Sekunde im Interpreter lohnt sich das erst bei großen Modellen oder Parameterstudien
+  (`Sim(...)` in Schleifen). Deshalb erst einmal zurückstellen und wieder ansehen, wenn Parameterstudien zu langsam werden.
