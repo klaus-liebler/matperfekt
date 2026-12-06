@@ -146,6 +146,31 @@ Print(K);
 ### Beispiele
 
 ```csharp test
+// Polvorgabe mit zwei Eingängen: Pole von A − B·K liegen auf den Vorgaben
+Matrix A = [[0, 1, 0], [0, 0, 1], [-6, -11, -6]];
+Matrix B = [[0, 0], [1, 0], [0, 1]];
+var K = Place(A, B, new[] { new Complex(-2, 1), new Complex(-2, -1), -5 });
+Print(Eig(A - B * K));
+```
+
+```text
+[-5  -2 - 1i  -2 + 1i]
+```
+
+```csharp test
+// Kalman-Beobachter für ẋ = −x + w, y = x + v mit Q = R = 1: L = √2 − 1
+Matrix one = [[1]];
+var (L, P, E) = Lqe([[-1]], one, one, one, one);
+Print($"L = {Num(L[0, 0])}, Pol {Num(E[0])}");
+Print(Gram(Tf(new[] { 1.0 }, new[] { 1.0, 1 })));
+```
+
+```text
+L = 0.41421, Pol -1.4142
+[0.5]
+```
+
+```csharp test
 Print(Roots([1.0, -3, 2]));
 Print(Polyval([1.0, -3, 2], 4));
 Print(Conv([1.0, 1], [1.0, 2]));
@@ -182,6 +207,9 @@ Print(Num(Math.Round(y[y.Rows - 1, 0], 3)));
 | `pidTuner(G,type)` | `PidTuner(G, "PIDF")` neben dem Skript: Reglertyp, Durchtrittsfrequenz ω<sub>D</sub> und Phasenreserve einstellen, Führungs- und Störsprung rechnen sofort nach (gestrichelt der Startentwurf), Kennwerte darunter. `PidTuner(G, "PI", "Regler")` oder `PidTuner("Regler")` (Strecke aus dem offenen Modell per `Linearize`) mit Taster „In Block Regler übernehmen“, der die Werte in den PID-Block schreibt (Rückgängig geht) |
 | `c2d(G,Ts,'zoh')`, `c2d(G,Ts,'tustin')` | `C2d(G, Ts)`, `C2d(G, Ts, "tustin")` |
 | `ctrb`, `obsv`, `acker` | `Ctrb(A, B)`, `Obsv(A, C)`, `Acker(A, B, pole)` |
+| `K = place(A,B,p)` | `Place(A, B, pole)` (reell als `double[]` oder komplex als `Complex[]`): auch mit mehreren Eingängen, dann robust nach Kautsky/Nichols/Van Dooren (Eigenvektoren möglichst senkrecht); ein Pol höchstens so oft, wie B Spalten hat |
+| `[L,P,E] = lqe(A,G,C,Q,R,N)`, `[M,P,Z,E] = dlqe(A,G,C,Q,R)` | `var (L, P, E) = Lqe(A, G, C, Q, R);` (Kalman-Beobachter, stetig), `var (M, P, Z, E) = Dlqe(A, G, C, Q, R);` (zeitdiskret, Korrektur mit M) |
+| `gram(sys,'c')`, `gram(sys,'o')` | `Gram(sys)`, `Gram(sys, "o")` (stabile Systeme, stetig und zeitdiskret) |
 | `lyap(A,Q)`, `lyap(A,B,C)`, `dlyap(A,Q)`, `dlyap(A,B,C)` | `Lyap(A, Q)` (A·X + X·A' + Q = 0), `Lyap(A, B, C)`, `Dlyap(A, Q)` (A·X·A' − X + Q = 0), `Dlyap(A, B, C)` |
 | `[X,K,L] = icare(A,B,Q,R,S)`, `idare(…)` | `var (X, K, L) = Care(A, B, Q, R, S);`, `Dare(…)`; R und S dürfen fehlen. Dare braucht ein reguläres R |
 | `[K,S,P] = lqr(A,B,Q,R,N)`, `lqr(sys,Q,R)`, `dlqr(A,B,Q,R,N)` | `var (K, S, P) = Lqr(A, B, Q, R);`, `Lqr(sys, Q, R)` (zeitdiskretes `sys` rechnet wie `dlqr`), `Dlqr(A, B, Q, R)` |
