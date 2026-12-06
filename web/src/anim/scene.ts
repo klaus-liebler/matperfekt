@@ -2,6 +2,7 @@
 // Die Fläche wird als JSON gespeichert (*.mpa.json, Skripte bauen sie mit Scene() in Ui.cs) und hier auf ein Canvas
 // gezeichnet. Je Bild: step(env) nimmt neue Signalwerte (Spuren wachsen), draw() zeichnet.
 import { asNumber, compile, template, type Compiled, type Env, type Value } from './expr';
+import { wrapText } from '../ui/wrap-text';
 
 /** Zahl, Text oder Formel (Text, der sich als Formel übersetzen lässt; Farben stehen in Anführungszeichen oder als #rrggbb) */
 export type Prop = number | string;
@@ -270,14 +271,10 @@ function paint(g: CanvasRenderingContext2D, nodes: Node[], env: Env & { left: nu
           for (const q of pieces(t)) { g.font = font(q.sub ? 0.75 : 1); g.fillText(q.t, x, y + (q.sub ? size * 0.25 : 0)); x += g.measureText(q.t).width; }
         };
         const text = String(node.text!(env)), x = n(p.x, env), y = n(p.y, env), w = n(p.w, env);
-        if (!(w > 0)) { line(text, x, y); break; }
-        const lines: string[] = [];
-        for (const word of text.split(/\s+/).filter(Boolean)) {
-          const joined = lines.length ? `${lines[lines.length - 1]} ${word}` : word;
-          if (lines.length && measure(joined) <= w) lines[lines.length - 1] = joined;
-          else lines.push(word);
-        }
-        lines.forEach((l, i) => line(l, x, y + (i - (lines.length - 1) / 2) * size * 1.25));
+        // \n bricht immer um; mit w zusätzlich an Leerzeichen und, wenn ein Wort nicht passt, getrennt (ui/wrap-text.ts)
+        const lines = w > 0 ? wrapText(text, w, measure) : text.split(/\r?\n/).map(l => l.replaceAll('\u00AD', ''));
+        const top = w > 0 || s.middle ? -(lines.length - 1) / 2 : 0;
+        lines.forEach((l, i) => line(l, x, y + (top + i) * size * 1.25));
         break;
       }
       case 'group': {

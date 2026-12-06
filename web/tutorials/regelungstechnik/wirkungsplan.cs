@@ -27,10 +27,10 @@ var kette = new Dictionary<string, (string Name, string Was)> {
 var nurKreis = new HashSet<string> { "v", "e", "x", "r", "M" };
 var beispiele = new Dictionary<string, string[]> {
     // Reihenfolge: w v e R m A y G z S x M r
-    ["Raumheizung"] = new[] { "gewünschte 21 °C", "Vergleich im Thermostat", "2 K zu kalt", "Raumregler", "Spannung 0 bis 10 V", "Ventilantrieb", "Hub des Ventilstößels", "Heizkörperventil", "offenes Fenster, Sonne", "Heizkörper und Raum", "Raumtemperatur", "Temperatursensor", "Sensorsignal" },
-    ["Schiff auf Kurs"] = new[] { "Sollkurs 270°", "Blick auf Kompass und Karte", "5° vom Kurs ab", "Steuermann", "Drehung am Steuerrad", "Rudermaschine", "Ruderwinkel", "Ruder", "Wind und Strömung", "Schiff", "tatsächlicher Kurs", "Kompass", "Kompassanzeige" },
-    ["Lüftung"] = new[] { "800 ppm CO₂", "Vergleich im Luftgüteregler", "400 ppm zu viel", "Luftgüteregler", "Spannung 0 bis 10 V", "Frequenzumrichter", "Motordrehzahl", "Ventilator", "Anzahl der Personen", "Raumluft", "CO₂-Konzentration", "Luftgütesensor", "Sensorsignal" },
-    ["Tempomat"] = new[] { "eingestellte 120 km/h", "Vergleich im Steuergerät", "4 km/h zu langsam", "PID-Regler im Steuergerät", "Momentenanforderung", "Klappenantrieb", "Klappenstellung", "Drosselklappe", "Steigung, Gegenwind", "Motor und Fahrzeug", "Geschwindigkeit", "Raddrehzahlsensor", "Sensorsignal" },
+    ["Raumheizung"] = new[] { "gewünschte 21 °C", "Vergleich im Thermostat", "2 K zu kalt", "Raumregler", "Spannung 0 bis 10 V", "Ventil\u00ADantrieb", "Hub des Ventilstößels", "Heizkörper\u00ADventil", "offenes Fenster, Sonne", "Heizkörper und Raum", "Raumtemperatur", "Temperatur\u00ADsensor", "Sensorsignal" },
+    ["Schiff auf Kurs"] = new[] { "Sollkurs 270°", "Blick auf Kompass und Karte", "5° vom Kurs ab", "Steuermann", "Drehung am Steuerrad", "Ruder\u00ADmaschine", "Ruderwinkel", "Ruder", "Wind und Strömung", "Schiff", "tatsächlicher Kurs", "Kompass", "Kompassanzeige" },
+    ["Lüftung"] = new[] { "800 ppm CO₂", "Vergleich im Luftgüteregler", "400 ppm zu viel", "Luftgüte\u00ADregler", "Spannung 0 bis 10 V", "Frequenz\u00ADumrichter", "Motordrehzahl", "Ventilator", "Anzahl der Personen", "Raumluft", "CO₂-Konzentration", "Luftgüte\u00ADsensor", "Sensorsignal" },
+    ["Tempomat"] = new[] { "eingestellte 120 km/h", "Vergleich im Steuergerät", "4 km/h zu langsam", "PID-Regler im Steuergerät", "Momentenanforderung", "Klappen\u00ADantrieb", "Klappenstellung", "Drossel\u00ADklappe", "Steigung, Gegenwind", "Motor und Fahrzeug", "Geschwindigkeit", "Raddrehzahl\u00ADsensor", "Sensorsignal" },
 };
 var ids = new[] { "w", "v", "e", "R", "m", "A", "y", "G", "z", "S", "x", "M", "r" };
 var bloecke = new (string Id, int X, int Y, int W, int H)[] { ("R", 250, 105, 130, 90), ("A", 450, 105, 112, 90), ("G", 622, 105, 136, 90), ("S", 794, 105, 122, 90), ("M", 438, 265, 136, 80) };

@@ -7,6 +7,7 @@ import { bounds, drawOrder, drawShape, SHAPES } from './shapes';
 import { copySelection, deleteSelection, emptySelection, moveSelection, paste, rectOf, selectAll, selectInRect, selectionSize, snapshot, toggle, union, type Clip, type Rect, type Selection } from './selection';
 import { portsOf } from '../engine/submodel';
 import { look, portY, type Look } from './symbols';
+import { wrapText } from './wrap-text';
 
 const NS = 'http://www.w3.org/2000/svg';
 const el = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number>, parent?: Element) => {
@@ -390,7 +391,8 @@ export class DiagramEditor {
       this.widget(b, g);
       if (problem) el('title', {}, g).textContent = problem;
       const name = el('text', { x: w / 2, y: h + 13, 'text-anchor': 'middle', class: 'lbl' }, g);
-      name.textContent = b.id;
+      // Lange Namen unter dem Block umbrechen (an _, Binnenmajuskeln oder nach Silben), damit sie nicht in Nachbarn laufen
+      wrapText(b.id, Math.max(w + 30, 70), labelWidth).forEach((l, i) => { el('tspan', { x: w / 2, dy: i ? '1.15em' : 0 }, name).textContent = l; });
       name.addEventListener('mousedown', e => { if (e.detail === 2) { e.stopPropagation(); e.preventDefault(); this.editName(b, name); } });
       g.addEventListener('mousedown', e => this.dragBlock(e, b));
       const port = (out: boolean, i: number) => {
@@ -562,4 +564,13 @@ export class DiagramEditor {
       this.render();
     });
   }
+}
+
+/** Breite eines Blocknamens (12px wie .blk text) zum Umbrechen */
+let labelCtx: CanvasRenderingContext2D | null | undefined;
+function labelWidth(s: string): number {
+  labelCtx ??= typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d');
+  if (!labelCtx) return s.length * 6.5;
+  labelCtx.font = '12px system-ui, sans-serif';
+  return labelCtx.measureText(s).width;
 }
