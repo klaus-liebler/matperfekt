@@ -9,6 +9,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "build:dotnet": "dotnet publish ../dotnet/MatPerfekt.Wasm -c Release -o ../dotnet/out && node scripts/copy-dotnet.mjs",
+    "test:quick": "node scripts/test-quick.mjs",
+    "test:full": "vitest run && npm run test:docs && dotnet test ../dotnet && npm run build && npm run test:e2e",
     "test:e2e": "node test/e2e-csharp.mjs && node test/e2e-loading.mjs && node test/e2e-offline.mjs && node test/e2e-model.mjs && node test/e2e-hardware.mjs && node test/e2e-firmware.mjs && node test/e2e-examples.mjs && node test/e2e-learn.mjs && node test/e2e-simcore.mjs",
     "copy:firmware": "node scripts/copy-firmware.mjs",
     "test:hw": "node test/hw-board.mjs",

@@ -36,6 +36,15 @@ npm run dev
 npm test     # braucht vorher npm run build:dotnet (Simulationskern in C#) und cc (Firmware-Tests)
 ```
 
+### Welche Tests wann
+
+| Befehl | Dauer | Wann |
+|---|---|---|
+| `npm run test:quick` | wenige Sekunden | bei jeder kleinen Korrektur: Unit-Tests ohne .NET, C-Compiler und Browser. Dazu die direkt betroffenen Tests als Argument, z. B. `npm run test:quick -- test/measure.test.ts` oder ein einzelner e2e-Lauf `node test/e2e-hardware.mjs` |
+| `npm test` | etwa 1 Minute | Änderungen am Simulationskern, an der Firmware oder an Skripten |
+| `npm run test:full` | etwa 15 Minuten | nur auf Wunsch und vor größeren Releases: Vitest, Doku-Beispiele, .NET-Tests, Produktionsbuild, alle e2e-Läufe |
+| `npm run test:hw` | 1 Minute | mit angeschlossenem Board, nach Firmware-Änderungen |
+
 ### C#-Blöcke (Roslyn im Browser)
 
 Voraussetzung: .NET 10 SDK und `dotnet workload install wasm-tools`.
