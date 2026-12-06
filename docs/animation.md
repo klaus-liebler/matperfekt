@@ -1,4 +1,4 @@
-# Konzept: Animation und Bedienelemente (Entwurf zur Abstimmung)
+# Konzept: Animation und Bedienelemente
 
 Stand: 6. Dezember 2026. Vorbilder: ipywidgets (`interact`) in Jupyter, WinFACT Flexible Animation Builder (FAB) bzw.
 GUI-Block in BORIS, Simulink Dashboard. Anlass: Die Versuche aus `regelungstechnik/rt_labor` sollen in MatPerfekt laufen.
@@ -88,10 +88,17 @@ Wirkungsplan. Danach der Rest kapitelweise.
 5. Kurs „Regelungstechnik-Labor“ mit den acht Pilotversuchen, Prüfungen im Lernsystem
 6. Rest der Versuche, Anlagenbibliothek, grafischer Editor
 
-## Offene Fragen an Klaus
+## Entscheidungen (Klaus, 6.12.2026) und Stand
 
-1. **Bearbeiten:** Erst deklarativ (Eigenschaftsliste, Ausdrücke, SVG-Import, C#-API) und den grafischen FAB-Editor später?
-2. **Speicherort:** Fläche als eigene Projektdatei (mehrere Modelle/Skripte können sie nutzen, eigener Reiter im Projekt-Explorer)
-   oder eingebettet im Block „Animation“ (alles in einer Modelldatei)? Vorschlag: eigene Datei, der Block verweist darauf.
-3. **Portieren:** Als Kurs im Lernsystem, und sind die acht Pilotversuche die richtigen?
-4. **rt_labor:** Bleibt es als eigenständige Seite bestehen (ILIAS, ohne .NET-Ladezeit), oder soll es später durch MatPerfekt ersetzt werden?
+1. **Bearbeiten:** deklarativ (Eigenschaften, Ausdrücke, C#-API); den vollgrafischen FAB-Editor erst später.
+2. **Speicherort:** Die Fläche ist eine eigene Projektdatei (`*.mpa.json`), der Block „Animation“ verweist darauf.
+3. **Portieren:** als Tutorial (nicht im Lernsystem): Navigation links, Erklärspalte, Versuchsbereich. Format und Aufruf
+   mit `?openAndShow=` in [tutorial.md](tutorial.md).
+4. **rt_labor:** wird durch MatPerfekt ersetzt.
+
+Erledigt: Formelparser und Animationsfläche, `Interact`/`Live` mit Bedienelementen, Griffen, Klicks und Messwerten,
+`Api/Lehre.cs`, alle 35 Versuche als Tutorial „Regelungstechnik-Labor“ (`web/tutorials/regelungstechnik`), getestet in C#
+(`TutorialScriptTests`) und im Browser. Das Segelboot kehrt mit Regelung auf die Sollroute zurück.
+
+Offen: Block „Animation“ im Modell mit `*.mpa.json` (Muster A aus einem Simulink-Modell statt aus einem Skript),
+Eigenschaftseditor und SVG-Import, kürzere Startzeit (erster Versuch braucht etwa 11 s, bis .NET geladen ist).

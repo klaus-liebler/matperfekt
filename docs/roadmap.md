@@ -204,7 +204,7 @@ Quellen: [BORIS](https://www.kahlert.com/engl/simulationssystem-boris/), [WinFAC
 | Einzelschritt, Haltepunkte, aktuelle Ausgangswerte an den Blöcken anzeigen | P2 | Signalfluss Schritt für Schritt nachvollziehen |
 | Bode-Plotter am Modell (Frequenzgang durch Sinus-Anregung messen) | P2 | Ergänzt die Linearisierung aus Phase 3, geht auch an der echten Strecke |
 | Batch-Betrieb und Parameteroptimierung nach Gütekriterium (ISE, ITAE) | P2 | Entspricht `Sim` mit Parametern plus `fminsearch` |
-| GUI-Block: Bedienoberflächen und 2D-Animationen der Anlage (Tank mit Füllstand, Schwebekörper im Rohr) | P2 | Sehr anschaulich für die Lehrstrecken |
+| GUI-Block: Bedienoberflächen und 2D-Animationen der Anlage (Tank mit Füllstand, Schwebekörper im Rohr) | P2 | Teilweise erledigt 6.12.2026: Animationsfläche, `Interact`/`Live` in Skripten und das Tutorial „Regelungstechnik-Labor“ mit allen 35 rt_labor-Versuchen ([tutorial.md](tutorial.md), [animation.md](animation.md)). Offen: Block „Animation“ im Modell |
 | Systemzustand speichern und laden | P3 | |
 | Fuzzy-Regler | P3 | Falls in der Lehre gebraucht |
 | Feldbus/OPC UA/Modbus | P3 | Unser Weg ist WebUSB; im Browser nur über ein Gateway möglich |
