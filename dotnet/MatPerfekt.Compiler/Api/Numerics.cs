@@ -14,11 +14,40 @@ namespace MatPerfekt.Scripting
     {
         // ---- Zerlegungen ----
         /// <summary>A = U·S·V' mit var (U, S, V) = Svd(A)</summary>
-        public static (Matrix U, Matrix S, Matrix V) Svd(Matrix a) { var s = a.ToMathNet().Svd(); return (s.U, s.W, s.VT.Transpose()); }
-        /// <summary>A = Q·R mit var (Q, R) = Qr(A)</summary>
-        public static (Matrix Q, Matrix R) Qr(Matrix a) { var q = a.ToMathNet().QR(MathNet.Numerics.LinearAlgebra.Factorization.QRMethod.Full); return (q.Q, q.R); }
+        public static (Matrix U, Matrix S, Matrix V) Svd(Matrix a) { var (s, f) = ScaledSvd(a, true); return (s.U, f * s.W, s.VT.Transpose()); }
+
+        /// <summary>
+        /// SVD von A/f mit f = max|a_ij| (Zweierpotenz, also exakt): Math.NET läuft sonst bei Einträgen um 1e200 über
+        /// und konvergiert nicht. Die Singulärwerte von A sind f·S.
+        /// </summary>
+        private static (MathNet.Numerics.LinearAlgebra.Factorization.Svd<double> Svd, double Scale) ScaledSvd(Matrix a, bool vectors)
+        {
+            var x = a.ToArray();
+            if (x.Any(double.IsNaN) || x.Any(double.IsInfinity)) throw new ArgumentException("Svd: Die Matrix enthält NaN oder unendliche Werte");
+            double max = x.Length == 0 ? 0 : x.Max(Math.Abs);
+            double f = max == 0 ? 1 : Math.Pow(2, Math.ILogB(max));
+            var m = a.ToMathNet();
+            if (f != 1) m = m / f;
+            return (m.Svd(vectors), f);
+        }
+
+        /// <summary>A = Q·R mit var (Q, R) = Qr(A), auch für breite Matrizen (m &lt; n).</summary>
+        public static (Matrix Q, Matrix R) Qr(Matrix a)
+        {
+            if (a.Rows >= a.Cols) { var q = a.ToMathNet().QR(MathNet.Numerics.LinearAlgebra.Factorization.QRMethod.Full); return (q.Q, q.R); }
+            // Breit: Q aus den ersten m Spalten, R = Q'·A (obere Trapezmatrix)
+            var (Q, _) = Qr(a.Sub(0, 0, a.Rows, a.Rows));
+            var R = Q.T * a;
+            for (int i = 1; i < R.Rows; i++) for (int j = 0; j < i; j++) R[i, j] = 0;
+            return (Q, R);
+        }
         /// <summary>Singulärwerte, absteigend (MATLAB: s = svd(A))</summary>
-        public static double[] SingularValues(Matrix a) => a.Length == 0 ? new double[0] : a.ToMathNet().Svd(false).S.ToArray();
+        public static double[] SingularValues(Matrix a)
+        {
+            if (a.Length == 0) return new double[0];
+            var (s, f) = ScaledSvd(a, false);
+            return s.S.Select(v => v * f).ToArray();
+        }
         /// <summary>Obere Dreiecksmatrix R mit R'·R = A (A symmetrisch und positiv definit).</summary>
         public static Matrix Chol(Matrix a)
         {
@@ -34,16 +63,16 @@ namespace MatPerfekt.Scripting
             catch (ArgumentException) { throw new ArgumentException("Chol: Matrix ist nicht positiv definit"); }
         }
         /// <summary>LU-Zerlegung mit Zeilentausch wie MATLAB: P·A = L·U, var (L, U, P) = Lu(A)</summary>
+        /// <remarks>A m×n: L m×k, U k×n mit k = min(m, n), P m×m (wie MATLAB).</remarks>
         public static (Matrix L, Matrix U, Matrix P) Lu(Matrix a)
         {
-            if (!a.IsSquare) throw new ArgumentException($"Lu: Matrix muss quadratisch sein ({a.Rows}×{a.Cols})");
-            int n = a.Rows;
-            Matrix u = a.Clone(), l = Matrix.Eye(n);
-            var perm = Enumerable.Range(0, n).ToArray();
-            for (int k = 0; k < n; k++)
+            int m = a.Rows, n = a.Cols, kmax = Math.Min(m, n);
+            Matrix u = a.Clone(), l = Matrix.Eye(m);
+            var perm = Enumerable.Range(0, m).ToArray();
+            for (int k = 0; k < kmax; k++)
             {
                 int p = k;
-                for (int i = k + 1; i < n; i++) if (Math.Abs(u[i, k]) > Math.Abs(u[p, k])) p = i;
+                for (int i = k + 1; i < m; i++) if (Math.Abs(u[i, k]) > Math.Abs(u[p, k])) p = i;
                 if (p != k)
                 {
                     for (int j = 0; j < n; j++) (u[k, j], u[p, j]) = (u[p, j], u[k, j]);
@@ -51,7 +80,7 @@ namespace MatPerfekt.Scripting
                     (perm[k], perm[p]) = (perm[p], perm[k]);
                 }
                 if (u[k, k] == 0) continue;
-                for (int i = k + 1; i < n; i++)
+                for (int i = k + 1; i < m; i++)
                 {
                     double f = u[i, k] / u[k, k];
                     l[i, k] = f;
@@ -59,24 +88,48 @@ namespace MatPerfekt.Scripting
                     u[i, k] = 0;
                 }
             }
-            var pm = new Matrix(n, n);
-            for (int i = 0; i < n; i++) pm[i, perm[i]] = 1;
-            return (l, u, pm);
+            var pm = new Matrix(m, m);
+            for (int i = 0; i < m; i++) pm[i, perm[i]] = 1;
+            return (l.Sub(0, 0, m, kmax), u.Sub(0, 0, kmax, n), pm);
         }
         /// <summary>Pseudoinverse</summary>
-        public static Matrix Pinv(Matrix a) => a.ToMathNet().PseudoInverse();
+        /// <remarks>Über die SVD, Singulärwerte bis max(m, n)·eps(σ_max) gelten als 0 (wie MATLAB/numpy).</remarks>
+        public static Matrix Pinv(Matrix a, double tol = double.NaN)
+        {
+            if (a.Length == 0) return new Matrix(a.Cols, a.Rows);
+            var (s, f) = ScaledSvd(a, true);
+            var sv = s.S.Select(v => v * f).ToArray();
+            int r = SvdRank(sv, a, tol);
+            var x = new Matrix(a.Cols, a.Rows);
+            if (r == 0) return x;
+            var U = s.U; var V = s.VT.Transpose();
+            for (int i = 0; i < a.Cols; i++)
+                for (int j = 0; j < a.Rows; j++)
+                {
+                    double sum = 0;
+                    for (int k = 0; k < r; k++) sum += V[i, k] * U[j, k] / sv[k];
+                    x[i, j] = sum;
+                }
+            return x;
+        }
+
+        /// <summary>Rang mit eigener Toleranz (MATLAB: rank(A, tol)); ohne tol max(m, n)·eps(σ_max).</summary>
+        public static int Rank(Matrix a, double tol) => a.Length == 0 ? 0 : SvdRank(SingularValues(a), a, tol);
+
+        /// <summary>Kehrwert der geschätzten Konditionszahl in der 1-Norm (MATLAB: rcond).</summary>
+        public static double Rcond(Matrix a) => a.Rcond();
         /// <summary>Basis des Nullraums (Spalten). Singulärwerte bis tol gelten als 0, ohne tol wie in MATLAB max(m, n)·eps(σ_max).</summary>
         public static Matrix Null(Matrix a, double tol = double.NaN)
         {
-            var s = a.ToMathNet().Svd();
-            int r = SvdRank(s.S.ToArray(), a, tol);
+            var (s, f) = ScaledSvd(a, true);
+            int r = SvdRank(s.S.Select(v => v * f).ToArray(), a, tol);
             return s.VT.Transpose().SubMatrix(0, a.Cols, r, a.Cols - r);
         }
         /// <summary>Orthonormale Basis des Bildraums (Spalten), tol wie bei Null</summary>
         public static Matrix Orth(Matrix a, double tol = double.NaN)
         {
-            var s = a.ToMathNet().Svd();
-            return s.U.SubMatrix(0, a.Rows, 0, SvdRank(s.S.ToArray(), a, tol));
+            var (s, f) = ScaledSvd(a, true);
+            return s.U.SubMatrix(0, a.Rows, 0, SvdRank(s.S.Select(v => v * f).ToArray(), a, tol));
         }
         private static int SvdRank(double[] s, Matrix a, double tol)
         {
@@ -88,7 +141,14 @@ namespace MatPerfekt.Scripting
 
         // ---- Normen ----
         /// <summary>Wie MATLAB: Vektor euklidisch, Matrix größter Singulärwert (2-Norm)</summary>
-        public static double Norm(Matrix a) => a.IsVector || a.Length == 0 ? a.Norm() : SingularValues(a)[0];
+        public static double Norm(Matrix a)
+        {
+            if (a.IsVector || a.Length == 0) return a.Norm();
+            var x = a.ToArray();
+            if (x.Any(double.IsNaN)) return double.NaN;
+            if (x.Any(double.IsInfinity)) return double.PositiveInfinity;
+            return SingularValues(a)[0];
+        }
         /// <summary>p-Norm. Vektor: beliebiges p, auch double.PositiveInfinity; Matrix: 1 (Spaltensumme), 2 oder unendlich (Zeilensumme)</summary>
         public static double Norm(Matrix a, double p)
         {
@@ -96,8 +156,9 @@ namespace MatPerfekt.Scripting
             if (a.IsVector || a.Length == 0)
                 return double.IsPositiveInfinity(p) ? x.Select(Math.Abs).DefaultIfEmpty(0).Max()
                     : double.IsNegativeInfinity(p) ? x.Select(Math.Abs).DefaultIfEmpty(0).Min()
-                    : Math.Pow(x.Sum(v => Math.Pow(Math.Abs(v), p)), 1 / p);
-            if (p == 1) return Enumerable.Range(0, a.Cols).Max(j => a.GetColumn(j).Sum(Math.Abs));
+                    : p == 2 ? Matrix.ScaledNorm2(x)
+                    : PNorm(x, p);
+            if (p == 1) return a.Norm1();
             if (p == 2) return Norm(a);
             if (double.IsPositiveInfinity(p)) return a.NormInf();
             throw new ArgumentException("Norm: Für Matrizen gibt es p = 1, 2, unendlich und \"fro\"");
@@ -110,14 +171,30 @@ namespace MatPerfekt.Scripting
             _ => throw new ArgumentException($"Norm: \"{p}\" gibt es nicht, nur \"fro\" und \"inf\""),
         };
         public static double Norm(double[] x, double p = 2) => Norm(Matrix.Row(x), p);
+
+        private static double PNorm(double[] x, double p)
+        {
+            if (p == 1) return x.Sum(Math.Abs);
+            double max = x.Length == 0 ? 0 : x.Max(Math.Abs);
+            if (max == 0 || !double.IsFinite(max) || p <= 0) return p <= 0 ? Math.Pow(x.Sum(v => Math.Pow(Math.Abs(v), p)), 1 / p) : max;
+            return max * Math.Pow(x.Sum(v => Math.Pow(Math.Abs(v) / max, p)), 1 / p);
+        }
         /// <summary>Konditionszahl in der 2-Norm: σ_max / σ_min</summary>
         public static double Cond(Matrix a)
         {
+            if (a.ToArray().Any(v => !double.IsFinite(v))) return double.NaN;
             var s = SingularValues(a);
             return s.Length == 0 ? 0 : s[^1] == 0 ? double.PositiveInfinity : s[0] / s[^1];
         }
         /// <summary>Konditionszahl in der p-Norm (1, 2, unendlich): Norm(A, p)·Norm(Inv(A), p)</summary>
-        public static double Cond(Matrix a, double p) => p == 2 ? Cond(a) : Norm(a, p) * Norm(a.Inv(), p);
+        public static double Cond(Matrix a, double p)
+        {
+            if (p == 2) return Cond(a);
+            if (!a.IsSquare) throw new ArgumentException("Cond: Für p ≠ 2 muss die Matrix quadratisch sein");
+            if (a.Length == 0) return 0;
+            if (a.Rcond() == 0) return double.PositiveInfinity;
+            return Norm(a, p) * Norm(a.Inv(), p);
+        }
 
         // ---- Besondere Matrizen ----
         /// <summary>Magisches Quadrat wie MATLAB magic(n)</summary>

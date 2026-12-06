@@ -130,7 +130,8 @@ public class MatlabDocTests
         Near(Mat("7 10; 15 22"), A.Pow(2), 1e-15);
         Near(Mat("1 2 5; 3 4 6"), Matrix.Block(new Matrix[,] { { A, Mat("5; 6") } }), 0);
         Assert.Throws<ArgumentException>(() => A * Mat("1 2 3"));
-        Assert.Throws<InvalidOperationException>(() => Script.Inv(Mat("1 2; 2 4")));
+        // singulär: wie MATLAB Inf mit Warnung statt Ausnahme
+        Assert.All(Script.Inv(Mat("1 2; 2 4")).ToArray(), v => Assert.True(double.IsPositiveInfinity(v)));
     }
 
     // ---------- Systeme ----------

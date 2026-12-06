@@ -201,7 +201,6 @@ namespace MatPerfekt.Scripting
                 for (int k = 0; k < x.Cols; k++)
                 {
                     var v = x.a[i * x.Cols + k];
-                    if (v == 0) continue;
                     for (int j = 0; j < y.Cols; j++) m.a[i * y.Cols + j] += v * y.a[k * y.Cols + j];
                 }
             return m;
@@ -234,7 +233,26 @@ namespace MatPerfekt.Scripting
         public double Trace() { RequireSquare("Trace"); double s = 0; for (int i = 0; i < Rows; i++) s += this[i, i]; return s; }
 
         /// <summary>Frobenius-Norm (Vektor: euklidische Länge).</summary>
-        public double Norm() => Math.Sqrt(a.Sum(v => v * v));
+        public double Norm() => ScaledNorm2(a);
+
+        /// <summary>Euklidische Norm mit Skalierung (wie BLAS dnrm2): kein Überlauf bei 1e200, kein Unterlauf bei 1e-200.</summary>
+        internal static double ScaledNorm2(double[] v)
+        {
+            double scale = 0;
+            foreach (var x in v) { double ax = Math.Abs(x); if (double.IsNaN(x)) return double.NaN; if (ax > scale) scale = ax; }
+            if (scale == 0 || double.IsInfinity(scale)) return scale;
+            double s = 0;
+            foreach (var x in v) { double y = x / scale; s += y * y; }
+            return scale * Math.Sqrt(s);
+        }
+
+        /// <summary>Spaltensummennorm ‖A‖₁.</summary>
+        public double Norm1()
+        {
+            double best = 0;
+            for (int j = 0; j < Cols; j++) { double s = 0; for (int i = 0; i < Rows; i++) s += Math.Abs(this[i, j]); best = Math.Max(best, s); }
+            return best;
+        }
 
         public double NormInf()
         {
@@ -255,8 +273,64 @@ namespace MatPerfekt.Scripting
             if (!IsSquare) return LeastSquares(b);
             if (Length == 0) return b.Clone();
             var lu = ToMathNet().LU();
-            if (lu.U.Diagonal().AbsoluteMinimum() <= 1e-14 * Math.Max(NormInf(), 1e-300)) throw new InvalidOperationException("Matrix ist singulär");
+            WarnIfSingular(lu);
             return lu.Solve(b.ToMathNet());
+        }
+
+        /// <summary>Warnung wie MATLAB, wenn die Matrix (fast) singulär ist. Gerechnet wird trotzdem.</summary>
+        private void WarnIfSingular(MathNet.Numerics.LinearAlgebra.Factorization.LU<double> lu)
+        {
+            if (!a.All(double.IsFinite)) return;
+            if (lu.U.Diagonal().Any(v => v == 0)) { Console.WriteLine("Warnung: Die Matrix ist singulär (numerisch). Ergebnisse können Inf oder NaN enthalten."); return; }
+            double rc = Rcond(lu);
+            if (rc < Script.Eps()) Console.WriteLine($"Warnung: Die Matrix ist fast singulär oder schlecht skaliert. Ergebnisse können ungenau sein. RCOND = {rc.ToString("G6", CultureInfo.InvariantCulture)}");
+        }
+
+        /// <summary>Kehrwert der Konditionszahl in der 1-Norm, geschätzt (MATLAB: rcond). 0 bei singulärer Matrix.</summary>
+        public double Rcond()
+        {
+            RequireSquare("Rcond");
+            if (Length == 0) return double.PositiveInfinity;
+            if (!a.All(double.IsFinite)) return double.NaN;
+            return Rcond(ToMathNet().LU());
+        }
+
+        private double Rcond(MathNet.Numerics.LinearAlgebra.Factorization.LU<double> lu)
+        {
+            if (lu.U.Diagonal().Any(v => v == 0)) return 0;
+            double an = Norm1();
+            if (an == 0) return 0;
+            double inv = EstimateInvNorm1(lu, ToMathNet().Transpose().LU(), Rows);
+            return inv == 0 || double.IsInfinity(inv) ? 0 : 1 / (an * inv);
+        }
+
+        /// <summary>
+        /// Schätzt ‖A⁻¹‖₁ mit dem Verfahren von Hager (1984) / Higham (1988), wie LAPACK dlacon:
+        /// wenige Lösungen mit A und A' statt der vollen Inversen.
+        /// </summary>
+        private static double EstimateInvNorm1(MathNet.Numerics.LinearAlgebra.Factorization.LU<double> lu, MathNet.Numerics.LinearAlgebra.Factorization.LU<double> luT, int n)
+        {
+            var V = MathNet.Numerics.LinearAlgebra.Vector<double>.Build;
+            var x = V.Dense(n, 1.0 / n);
+            double est = 0;
+            int lastJ = -1;
+            for (int iter = 0; iter < 5; iter++)
+            {
+                var y = lu.Solve(x);                     // y = A⁻¹ x
+                double ny = y.L1Norm();
+                if (iter > 0 && ny <= est) break;
+                est = ny;
+                var xi = y.Map(v => v >= 0 ? 1.0 : -1.0);
+                var z = luT.Solve(xi);       // z = A⁻ᵀ ξ
+                int j = z.AbsoluteMaximumIndex();
+                if (iter > 0 && (j == lastJ || Math.Abs(z[j]) <= z.DotProduct(x))) break;
+                lastJ = j;
+                x = V.Dense(n); x[j] = 1;
+            }
+            // Zusatzvektor mit wechselnden Vorzeichen (Higham 1988) fängt Fälle ab, in denen die Iteration zu früh stoppt
+            var alt = V.Dense(n, i => (i % 2 == 0 ? 1 : -1) * (1 + (double)i / Math.Max(1, n - 1)));
+            double altEst = 2 * lu.Solve(alt).L1Norm() / (3 * n);
+            return Math.Max(est, altEst);
         }
 
         /// <summary>
@@ -297,33 +371,92 @@ namespace MatPerfekt.Scripting
             return x;
         }
 
-        public Matrix Inv() { RequireSquare("Inv"); return Solve(Eye(Rows)); }
-        public int Rank() => Length == 0 ? 0 : ToMathNet().Rank();
+        /// <summary>Inverse. Singulär: Inf-Matrix mit Warnung wie MATLAB.</summary>
+        public Matrix Inv()
+        {
+            RequireSquare("Inv");
+            if (Length == 0) return new Matrix(0, 0);
+            var lu = ToMathNet().LU();
+            WarnIfSingular(lu);
+            if (a.All(double.IsFinite) && lu.U.Diagonal().Any(v => v == 0)) { var m = new Matrix(Rows, Cols); Array.Fill(m.a, double.PositiveInfinity); return m; }
+            return lu.Solve(Eye(Rows).ToMathNet());
+        }
 
-        /// <summary>Matrixexponential e^A (Skalierung und Quadrierung mit Padé-Näherung).</summary>
+        /// <summary>Rang über die Singulärwerte, Toleranz wie MATLAB: max(m, n)·eps(σ_max).</summary>
+        public int Rank() => Length == 0 ? 0 : Script.Rank(this, double.NaN);
+
+        /// <summary>
+        /// Matrixexponential e^A: Skalierung und Quadrierung mit Padé-Näherung vom Grad 3–13 nach
+        /// N. J. Higham, "The Scaling and Squaring Method for the Matrix Exponential Revisited",
+        /// SIAM J. Matrix Anal. Appl. 26(4), 2005 (wie MATLAB expm). Vorher wird mit Zweierpotenzen
+        /// balanciert (exakt), das hilft bei schlecht skalierten Matrizen (Moler, "A Balancing Act…", 2012).
+        /// </summary>
         public Matrix Expm()
         {
             RequireSquare("Expm");
             int n = Rows;
-            double norm = NormInf();
-            int s = norm > 0.5 ? Math.Max(0, (int)Math.Ceiling(Math.Log2(norm / 0.5))) : 0;
-            var x = this / Math.Pow(2, s);
-            // Padé (q = 6)
-            const int q = 6;
-            double c = 0.5;
-            Matrix e = Eye(n) + c * x, d = Eye(n) - c * x, xk = x;
-            bool positive = true;
-            for (int k = 2; k <= q; k++)
+            if (n == 0) return new Matrix(0, 0);
+            if (!a.All(double.IsFinite)) return Map(_ => double.NaN);
+            // Balancieren nur, wenn es die Norm wirklich verkleinert
+            var bal = Balance(this, out var d);
+            bool useBal = bal.Norm1() < 0.95 * Norm1();
+            var A = useBal ? bal : this;
+            double nrm = A.Norm1();
+            Matrix r = null;
+            int[] ms = { 3, 5, 7, 9 };
+            for (int k = 0; k < ms.Length; k++)
+                if (nrm <= ExpmTheta[k]) { r = PadeSmall(A, ms[k]); break; }
+            if (r == null)
             {
-                c = c * (q - k + 1) / (k * (2 * q - k + 1));
-                xk = x * xk;
-                e += c * xk;
-                d = positive ? d + c * xk : d - c * xk;
-                positive = !positive;
+                int s = Math.Max(0, (int)Math.Ceiling(Math.Log2(nrm / ExpmTheta[4])));
+                var As = s == 0 ? A : A * Math.Pow(2, -s);
+                r = Pade13(As);
+                for (int k = 0; k < s; k++) r *= r;
             }
-            var r = d.Solve(e);
-            for (int k = 0; k < s; k++) r *= r;
+            if (useBal)
+                for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) r[i, j] *= d[i] / d[j];
             return r;
+        }
+
+        // θ_m aus Higham (2005), Tabelle 2.3: bis zu dieser 1-Norm ist Padé (m, m) auf Maschinengenauigkeit genau
+        private static readonly double[] ExpmTheta = { 1.495585217958292e-2, 2.539398330063230e-1, 9.504178996162932e-1, 2.097847961257068e0, 5.371920351148152e0 };
+
+        private static double[] PadeCoefficients(int m) => m switch
+        {
+            3 => new double[] { 120, 60, 12, 1 },
+            5 => new double[] { 30240, 15120, 3360, 420, 30, 1 },
+            7 => new double[] { 17297280, 8648640, 1995840, 277200, 25200, 1512, 56, 1 },
+            9 => new double[] { 17643225600, 8821612800, 2075673600, 302702400, 30270240, 2162160, 110880, 3960, 90, 1 },
+            _ => new double[] { 64764752532480000, 32382376266240000, 7771770303897600, 1187353796428800, 129060195264000, 10559470521600,
+                                670442572800, 33522128640, 1323241920, 40840800, 960960, 16380, 182, 1 },
+        };
+
+        private static Matrix PadeSmall(Matrix A, int m)
+        {
+            var b = PadeCoefficients(m);
+            int n = A.Rows;
+            var I = Eye(n);
+            var A2 = A * A;
+            Matrix pw = I, U = b[1] * I, V = b[0] * I;
+            for (int k = 1; 2 * k <= m; k++)
+            {
+                pw = pw * A2;                 // A^(2k)
+                U += b[2 * k + 1] * pw;
+                V += b[2 * k] * pw;
+            }
+            U = A * U;
+            return (V - U).Solve(V + U);
+        }
+
+        private static Matrix Pade13(Matrix A)
+        {
+            var b = PadeCoefficients(13);
+            int n = A.Rows;
+            var I = Eye(n);
+            Matrix A2 = A * A, A4 = A2 * A2, A6 = A2 * A4;
+            var U = A * (A6 * (b[13] * A6 + b[11] * A4 + b[9] * A2) + b[7] * A6 + b[5] * A4 + b[3] * A2 + b[1] * I);
+            var V = A6 * (b[12] * A6 + b[10] * A4 + b[8] * A2) + b[6] * A6 + b[4] * A4 + b[2] * A2 + b[0] * I;
+            return (V - U).Solve(V + U);
         }
 
         // ---- Eigenwerte ----
@@ -335,15 +468,17 @@ namespace MatPerfekt.Scripting
             if (!a.All(double.IsFinite)) throw new InvalidOperationException("Eig: Die Matrix enthält NaN oder unendliche Werte");
             // Balancieren verbessert die Genauigkeit bei stark unterschiedlich skalierten Einträgen (z. B. Begleitmatrizen)
             var h = Balance(this);
-            // Reelle Eigenwerte bereinigen und sortieren
-            double scale = Math.Max(1, h.NormInf());
-            return h.ToMathNet().Evd().EigenValues.Select(z => Math.Abs(z.Imaginary) < 1e-10 * scale ? new Complex(z.Real, 0) : z)
-                .OrderBy(z => z.Real).ThenBy(z => z.Imaginary).ToArray();
+            // Sortieren; Imaginärteile bleiben wie berechnet (reelle Eigenwerte haben exakt 0, wie in MATLAB)
+            return h.ToMathNet().Evd().EigenValues.OrderBy(z => z.Real).ThenBy(z => z.Imaginary).ToArray();
         }
 
-        private static Matrix Balance(Matrix m)
+        private static Matrix Balance(Matrix m) => Balance(m, out _);
+
+        /// <summary>Balancieren mit Zweierpotenzen (exakt): B = D⁻¹·A·D, d = Diagonale von D.</summary>
+        internal static Matrix Balance(Matrix m, out double[] d)
         {
             var b = m.Clone(); int n = b.Rows;
+            d = Enumerable.Repeat(1.0, n).ToArray();
             for (int pass = 0; pass < 20; pass++)
             {
                 bool done = true;
@@ -359,6 +494,7 @@ namespace MatPerfekt.Scripting
                     {
                         done = false;
                         for (int j = 0; j < n; j++) { b[i, j] /= f; b[j, i] *= f; }
+                        d[i] *= f;
                     }
                 }
                 if (done) break;
@@ -454,7 +590,8 @@ namespace MatPerfekt.Scripting
             if (x.Length != y.Length) throw new ArgumentException("Polyfit: x und y verschieden lang");
             var v = new Matrix(x.Length, n + 1);
             for (int i = 0; i < x.Length; i++) for (int j = 0; j <= n; j++) v[i, j] = Math.Pow(x[i], n - j);
-            var c = (v.T * v).Solve(v.T * Matrix.Column(y));
+            // Kleinste Quadrate über Householder-QR (wie MATLAB/numpy), nicht über die Normalgleichungen
+            var c = v.Solve(Matrix.Column(y));
             return c.ToArray();
         }
     }
