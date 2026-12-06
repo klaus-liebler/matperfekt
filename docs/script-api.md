@@ -85,6 +85,7 @@ Gerechnet wird mit [Math.NET Numerics](https://numerics.mathdotnet.com). Alles d
 | `pole`, `zero`, `dcgain`, `damp`, `isstable` | `Pole(G)`, `Zero(G)`, `DcGain(G)`, `Damp(G)`, `IsStable(G)` |
 | `G.InputDelay = 2`, `exp(-2*s)*G`, `pade(G,n)` | `G * Exp(-2 * s)` (Totzeit, in Reihe addiert), `G.InputDelay`, `Pade(G, n)`; Bode, Margin, Step, Lsim rechnen die Totzeit exakt, `Feedback` braucht `Pade` |
 | `pidstd(Kp,Ti,Td,N)` | `Pidstd(kp, ti, td, n)`: K<sub>P</sub>·(1 + 1/(T<sub>I</sub>s) + T<sub>D</sub>s/(T<sub>D</sub>/N·s + 1)), ohne ti kein I-Anteil |
+| `C = pidtune(G,type,wc)`, `[C,info] = pidtune(…)` | `var r = Pidtune(G, "PI");` mit Typ `"P"`, `"I"`, `"PI"`, `"PD"`, `"PID"`, `"PIDF"` (D-Anteil mit Filter), `wc:` Durchtrittsfrequenz in rad/s (0: automatisch, dann das wc mit dem größten Ki), `phaseMargin:` (Vorgabe 60°). Ergebnis: `r.Kp`, `r.Ki`, `r.Kd`, `r.Tf`, Normalform `r.Ti`, `r.Td`, `r.C` als `Tf`, `r.CrossoverFrequency`, `r.PhaseMargin`, `r.Stable`. Bei PID/PIDF gilt T<sub>I</sub> = 4·T<sub>D</sub>, bei PIDF T<sub>f</sub> = T<sub>D</sub>/10. `Sim("modell", r.For("Regler"))` setzt die Werte in einen PID-Block
 | `c2d(G,Ts,'zoh')`, `c2d(G,Ts,'tustin')` | `C2d(G, Ts)`, `C2d(G, Ts, "tustin")` |
 | `ctrb`, `obsv`, `acker` | `Ctrb(A, B)`, `Obsv(A, C)`, `Acker(A, B, pole)` |
 | `lyap(A,Q)`, `lyap(A,B,C)`, `dlyap(A,Q)`, `dlyap(A,B,C)` | `Lyap(A, Q)` (A·X + X·A' + Q = 0), `Lyap(A, B, C)`, `Dlyap(A, Q)` (A·X·A' − X + Q = 0), `Dlyap(A, B, C)` |
