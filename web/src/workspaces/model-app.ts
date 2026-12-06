@@ -645,11 +645,13 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   /** Signale eines Scopes mit den Namen der Leitungen; beim schrittweisen Simulieren bis zum aktuellen Schritt. Vektoren: je Element ein Kanal "name[k]". */
   private scopeData(id: string): ScopeData {
     const until = this.at === undefined ? undefined : this.at + 1, out: ScopeData = { t: this.sim?.t.slice(0, until) ?? [], s: [], n: [] };
+    const block = allBlocks(model).find(p => p.key === id)?.block, stacked = block && Number(numericParams(block, this.values).Achsen) === 1;
+    if (stacked) out.group = [];
     const channels = this.sim?.scopes.get(id), widths = this.sim?.vectors?.get(id)?.in;
     for (let port = 0, ch = 0; channels && ch < channels.length; port++) {
       const w = widths?.[port] ?? 1, l = this.flat().lines.find(l => l.to.block === id && l.to.port === port);
       for (let k = 0; k < w && ch < channels.length; k++, ch++)
-        if (l) { out.s.push(channels[ch].slice(0, until)); out.n.push(`${l.name ?? l.from.block}${w > 1 ? `[${k + 1}]` : ''}`); }
+        if (l) { out.s.push(channels[ch].slice(0, until)); out.n.push(`${l.name ?? l.from.block}${w > 1 ? `[${k + 1}]` : ''}`); out.group?.push(port); }
     }
     return out;
   }

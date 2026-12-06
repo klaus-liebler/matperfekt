@@ -92,6 +92,27 @@ export function drawPlot(canvas: HTMLCanvasElement, input: PlotSeries[], opts: P
   return drawPlotOn(g, w, h, input, opts);
 }
 
+/**
+ * Mehrere Diagramme untereinander mit gemeinsamer Zeitachse (Scope mit einer Achse je Eingang). group[k]: Achse der Linie k.
+ * Die Farben bleiben die der Linien im gemeinsamen Diagramm. Gibt je Achse das Ergebnis von drawPlotOn zurück.
+ */
+export function drawStackedOn(g: Ctx2D, w: number, h: number, input: PlotSeries[], group: number[], opts: PlotOptions = {}): (Plotted | undefined)[] {
+  const axes = [...new Set(group)].sort((a, b) => a - b), each = h / axes.length, palette = opts.dark ? DARK_SERIES : LIGHT.series;
+  return axes.map((a, i) => {
+    g.save(); g.translate(0, i * each);
+    const series = input.flatMap((s, k) => (group[k] === a ? [{ ...s, color: s.color ?? palette[k % palette.length] }] : []));
+    const p = drawPlotOn(g, w, each, series, { ...opts, title: i === 0 ? opts.title : undefined, ylim: opts.ylim });
+    g.restore();
+    return p;
+  });
+}
+export function drawStacked(canvas: HTMLCanvasElement, input: PlotSeries[], group: number[], opts: PlotOptions = {}) {
+  const dpr = devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  const g = canvas.getContext('2d')!; g.scale(dpr, dpr); g.clearRect(0, 0, w, h);
+  return drawStackedOn(g, w, h, input, group, opts);
+}
+
 /** Bereich der Werte (ohne NaN); leer: lo = Infinity */
 interface Range { lo: number; hi: number }
 const grow = (r: Range, v: number) => { if (Number.isFinite(v)) { if (v < r.lo) r.lo = v; if (v > r.hi) r.hi = v; } };

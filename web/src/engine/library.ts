@@ -167,7 +167,8 @@ export const library: BlockType[] = [
 
   // ---- Senken -------------------------------------------------------------------------------------
   { type: 'Scope', category: 'Senken', inputs: r => Math.max(1, Math.min(8, Math.round(r.p.Eingaenge))), outputs: 0, directFeedthrough: true,
-    params: [{ name: 'Eingaenge', default: 4, help: '1 bis 8 Signale' }] },
+    params: [{ name: 'Eingaenge', default: 4, help: '1 bis 8 Signale' },
+      { name: 'Achsen', default: 0, options: ['gemeinsam', 'je Eingang'], help: 'Alle Signale in einem Diagramm oder jeder Eingang in einem eigenen, untereinander mit gleicher Zeitachse' }] },
   // Anzeigen wie in BORIS: zeigen den Wert am Ende, beim schrittweisen Simulieren den des Schritts, in Echtzeit laufend
   // Trigger wie beim Oszilloskop: Flanke am Eingang startet oder beendet den Lauf (engine/trigger.ts)
   { type: 'TriggerStart', category: 'Senken', label: 'Trigger Start', inputs: 1, outputs: 0, directFeedthrough: true, record: true, params: [...TRIGGER,

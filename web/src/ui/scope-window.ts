@@ -4,9 +4,10 @@ import { customElement, property, query, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import type { ScopeWindowState } from '../engine/model';
 import { measureTable } from './measure-table';
-import { DARK_SERIES, drawPlot, type Plotted } from './scope';
+import { DARK_SERIES, drawPlot, drawStacked, type Plotted } from './scope';
 
-export interface ScopeData { t: number[]; s: number[][]; n: string[] }
+/** group: Achse je Linie (Scope mit einer Achse je Eingang), sonst alle in einem Diagramm */
+export interface ScopeData { t: number[]; s: number[][]; n: string[]; group?: number[] }
 
 @customElement('scope-window')
 export class ScopeWindow extends LitElement {
@@ -27,6 +28,8 @@ export class ScopeWindow extends LitElement {
   @state() private cursors?: [number, number];
   @query('canvas') private canvas?: HTMLCanvasElement;
   private plot?: Plotted;
+  /** Zahl der gezeichneten Achsen (für Tests) */
+  axesCount = 0;
   private ro = new ResizeObserver(() => this.draw());
   private popup?: Window;
 
@@ -43,8 +46,12 @@ export class ScopeWindow extends LitElement {
 
   private draw() {
     if (!this.canvas?.clientWidth) return;
-    const { t, s, n } = this.data, { xlim, ylim } = this.pos;
-    this.plot = drawPlot(this.canvas, s.map((y, k) => ({ x: t, y, label: n[k] })), { xUnit: this.xUnit, title: n.length === 1 ? n[0] : undefined, xlim, ylim, dark: true, cursors: this.cursors });
+    const { t, s, n, group } = this.data, { xlim, ylim } = this.pos, series = s.map((y, k) => ({ x: t, y, label: n[k] }));
+    const opts = { xUnit: this.xUnit, title: n.length === 1 ? n[0] : undefined, xlim, ylim, dark: true, cursors: this.cursors };
+    // Eine Achse je Eingang: untereinander, die Zeitachse ist überall gleich (Messlinien und Zoom wie sonst)
+    const plots = group && new Set(group).size > 1 ? drawStacked(this.canvas, series, group, opts) : [drawPlot(this.canvas, series, opts)];
+    this.plot = plots.find(p => p);
+    this.axesCount = plots.length;
   }
 
   private change(s: Partial<ScopeWindowState>) { this.pos = { ...this.pos, ...s }; this.onState(this.pos); }

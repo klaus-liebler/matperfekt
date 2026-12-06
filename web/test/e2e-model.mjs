@@ -453,6 +453,22 @@ w = Abs(Fft([1, 2, 3, 4]))[0] + Eig(A)[0].Real`));
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/abtastzeiten.png` });
   await cmd('Abtastzeiten').click();
   check(await soon(() => !document.querySelector('#diagram.rates, .ma-rates')), 'Abtastzeiten ausschalten');
+
+  // Scope mit einer Achse je Eingang: zwei Diagramme untereinander im Fenster
+  const axes = await page.evaluate(async () => {
+    const e = window.mp.editor; e.addBlock('Scope', 700, 700); const id = e.selected.id, b = e.model.blocks.find(x => x.id === id);
+    Object.assign(b.params, { Eingaenge: 2, Achsen: 1 });
+    const src = e.model.blocks.find(x => x.type === 'Constant').id, rt = e.model.blocks.find(x => x.type === 'RateTransition').id;
+    e.model.lines.push({ from: { block: src, port: 0 }, to: { block: id, port: 0 } }, { from: { block: rt, port: 0 }, to: { block: id, port: 1 } });
+    e.onChange(); e.render(); window.mp.run();
+    await new Promise(r => setTimeout(r, 1500));
+    e.onOpen(b);
+    await new Promise(r => setTimeout(r, 300));
+    const w = [...document.querySelectorAll('scope-window')].find(x => x.name === id);
+    return w?.axesCount;
+  });
+  check(axes === 2, `Scope „je Eingang“: ${axes} Achsen untereinander`);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/scope-achsen.png` });
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/modell.png` });
 } catch (e) {
   check(false, 'Ausnahme: ' + e.stack);

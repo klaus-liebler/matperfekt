@@ -2,7 +2,7 @@
 // Errorbar, Bar, Text und Exportgraphics bauen die Teilbilder richtig auf. Die Beispiele stehen auch in docs/script-api.md.
 import { describe, expect, it } from 'vitest';
 import { SvgContext } from '../src/ui/svg-context';
-import { drawPlotOn, type PlotSeries, type PlotOptions } from '../src/ui/scope';
+import { DARK_SERIES, drawPlotOn, drawStackedOn, type PlotSeries, type PlotOptions } from '../src/ui/scope';
 import { figureSvg } from '../src/ui/figure-render';
 import { runCSharpScript } from '../src/csharp/dotnet';
 import { createScriptHost, type HostIO } from '../src/script/host';
@@ -115,4 +115,20 @@ describe('Diagrammbefehle im Skript', () => {
       expect(r.error, code).toMatch(msg);
     }
   }, 60_000);
+});
+
+describe('Scope mit einer Achse je Eingang', () => {
+  it('eigene y-Achsen untereinander, gleiche Zeitachse, Farben wie im gemeinsamen Diagramm', () => {
+    const t = [0, 1, 2], g = new SvgContext();
+    const plots = drawStackedOn(g, 400, 300, [{ x: t, y: [0, 0.5, 1], label: 'a' }, { x: t, y: [0, 50, 100], label: 'b' }, { x: t, y: [1, 1, 1], label: 'c' }], [0, 1, 0], { dark: true, cursors: [1] });
+    expect(plots).toHaveLength(2);
+    expect(plots[0]!.ylim[1]).toBeLessThan(2);
+    expect(plots[1]!.ylim[1]).toBeGreaterThan(100);
+    expect(plots[0]!.px(1.5)).toBeCloseTo(plots[1]!.px(1.5), 9);
+    // zweite Achse liegt unter der ersten
+    expect(plots[1]!.py(0)).toBeGreaterThan(plots[0]!.py(0) - 1e-9);
+    const out = g.toString(400, 300);
+    expect(out).toContain(DARK_SERIES[1]);
+    expect(out).toContain(DARK_SERIES[2]);
+  });
 });
