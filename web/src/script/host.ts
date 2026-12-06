@@ -10,6 +10,7 @@ import { parse, serialize } from '../model-io';
 import type { ScriptHost } from '../csharp/dotnet';
 import type { Band, Fill, GuideLine, Handle, Point } from '../ui/scope';
 import { applyQuery, findModel, type SimQuery } from './sim-request';
+import type { LinSpec } from '../engine/sim-core';
 
 /** Meldung eines interaktiven Skripts an die Oberfläche (Api/Ui.cs, Ui.Send): op und je nach op weitere Felder */
 export interface UiUpdate { op: string; [key: string]: unknown }
@@ -55,6 +56,8 @@ export interface HostIO {
   tune?(m: Model): void;
   /** Das Modell des laufenden SimRun (für die Namen der To-Workspace-Blöcke) */
   session?: Model;
+  /** Linearisieren (linearizeIn in sim-core.ts): Antwort als JSON */
+  linearize?(m: Model, spec: LinSpec): string;
   /** Modelle des Projekts nach Pfad, für Sim("…") und Linearize("…") (offene in ihrem aktuellen Stand) */
   models?: Record<string, Model>;
 }
@@ -200,6 +203,11 @@ export function createScriptHost(io: HostIO, figures: Figure[] = []): { host: Sc
         const m = prepared(JSON.parse(json) as SimQuery);
         const res = io.simulate(m);
         return JSON.stringify({ t: res.t, scopes: Object.fromEntries(res.scopes), out: workspaceSignals(m, res) });
+      }
+      case 'linearize': {
+        if (!io.linearize) throw new Error('Linearisieren gibt es hier nicht');
+        const q = JSON.parse(json) as SimQuery & LinSpec;
+        return io.linearize(prepared(q), { inputs: q.inputs, outputs: q.outputs, t: q.t });
       }
       case 'sim-start': case 'sim-tune': {
         if (!io.start || !io.tune) throw new Error('Schrittweise Simulation gibt es hier nicht');

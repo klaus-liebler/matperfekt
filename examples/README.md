@@ -38,6 +38,7 @@ Mit F5 ausführen.
 | `08-schwebekoerper-auswertung` | Erst `schwebekoerper` öffnen. Misst T_E und T_B über die Wendetangente, vergleicht PTn und Küpfmüller, Kennwerte des Regelkreises |
 | `09-fuellstand-auswertung` | Erst `fuellstand` öffnen. Anstiegs- und Ausregelzeit, Überschwingen, Arbeitspunkt der Pumpe, linearisierte Strecke |
 | `10-sim-parameterstudie` | `Sim("modell", Parameter)`: Modelle aus dem Projekt mehrmals rechnen, mit Blockparametern (`"Regler.Kp"`), Workspace-Variablen und Einstellungen nur für den jeweiligen Lauf |
+| `11-linearisieren` | `Linearize`: Tank um verschiedene Arbeitspunkte (gegen die analytische Linearisierung), PID-Regelkreis offen und geschlossen mit Reserven und Vergleich zur Simulation, Schwebekörper mit exakter Totzeit (Küpfmüller) und Padé im Regelkreis |
 
 ## C#-Blöcke (`bloecke/`)
 

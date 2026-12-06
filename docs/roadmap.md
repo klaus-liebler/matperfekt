@@ -87,8 +87,8 @@ Ziel: Simulink-Modelle aus dem Skript analysieren, wie `linearize` und `sim` in 
 
 | Feature | Vorbild | Prio | Aufwand | Anmerkung |
 |---|---|---|---|---|
-| `Sim("modell.mpm.json", params)` mit Parameter-Overrides | `sim`, `Simulink.SimulationInput` | P1 | S | Parameterstudien in einer Schleife |
-| Linearisieren eines Modells zwischen Ein- und Ausgängen | `linmod`, `linearize`, Linear Analysis Points | P1 | M | Ergebnis ist ein `Ss`, danach `Bode`, `Margin`, … |
+| `Sim("modell.mpm.json", params)` mit Parameter-Overrides | `sim`, `Simulink.SimulationInput` | P1 | S | Parameterstudien in einer Schleife. **Erledigt 6.12.2026:** `Sim("modell", ("Regler.Kp", 3), ("c1", 0.5), ("StopTime", 20))` mit Blockparametern, Workspace-Variablen und Einstellungen nur für den Lauf, Modell aus dem Projekt (offenes im aktuellen Stand) oder aus dem Skript, Beispiel `skripte/10-sim-parameterstudie` |
+| Linearisieren eines Modells zwischen Ein- und Ausgängen | `linmod`, `linearize`, Linear Analysis Points | P1 | M | Ergebnis ist ein `Ss`, danach `Bode`, `Margin`, … **Erledigt 6.12.2026:** `Linearize(modell, eingang, ausgang, t, openInput, pade)` und `Linmod` (mehrere Ein- und Ausgänge). Numerische Jacobi-Matrizen im C#-Kern um den Zustand der Simulation zur Zeit t, Blockreduktion auf die Zustände zwischen Ein- und Ausgang, minimale Realisierung. Totzeiten außerhalb von Schleifen exakt (InputDelay), in Schleifen Padé. Geprüft gegen analytische Übertragungsfunktionen (Tank um verschiedene Arbeitspunkte, PID-Regelkreis offen und geschlossen, Küpfmüller, PTn, Schwebekörper-Regelkreis mit Padé). Beispiel `skripte/11-linearisieren`. Offen: diskrete Blöcke (bleiben eingefroren), Arbeitspunkt per `trim`/`findop` |
 | Arbeitspunkt bestimmen | `trim`, `findop` | P2 | M | Für nichtlineare Strecken (Tank, Pendel) |
 | Simulation Data Inspector light | Simulation Data Inspector | P2 | M | Läufe vergleichen, überlagern, exportieren |
 | Regler aus dem Entwurf ins Modell übernehmen | Control System Designer → Simulink | P2 | S | Knopf „In Block übernehmen“ |

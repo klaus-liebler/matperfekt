@@ -30,6 +30,8 @@ export interface Interop {
   SimAdvance(steps: number, pins: number[]): string;
   SimTune(model: string): void;
   SimStop(): void;
+  /** Linearisieren (Simulation/Linearize.cs): spec und Antwort als JSON (LinSpec, LinResult oder {error}) */
+  Linearize(model: string, spec: string): string;
 }
 
 export interface ScriptResult { success: boolean; diagnostics: Diagnostic[]; error: string | null; errorLine: number; compileMs: number; runMs: number; detail?: string | null }

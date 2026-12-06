@@ -521,8 +521,10 @@ internal sealed class DelayLine
         }
     }
 }
-internal sealed class TransportDelay : SimBlock
+internal sealed class TransportDelay : SimBlock, IDelayBlock
 {
+    public double Delay => tt > 0 ? tt : 0;
+    public double Undelayed(Ctx c) => c.U[0];
     private readonly DelayLine line = new();
     public override bool Feedthrough(Resolved r) => !(r["Totzeit"] > 0);
     private double tt, y0;
@@ -567,9 +569,11 @@ public static class PtnMath
         return ((int)n, p["T"], p["Totzeit"]);
     }
 }
-internal sealed class Ptn : SimBlock
+internal sealed class Ptn : SimBlock, IDelayBlock
 {
     private (int N, double T, double Tt) q;
+    public double Delay => q.Tt > 0 ? q.Tt : 0;
+    public double Undelayed(Ctx c) => c.xs[c.xOff + q.N - 1];
     private double m;
     private readonly DelayLine line = new();
     public override int States(Resolved r) { try { return PtnMath.Of(r).N; } catch { return 1; } }

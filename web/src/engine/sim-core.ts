@@ -122,6 +122,16 @@ export const startIn = (dn: Interop, m: Model, o: CoreOptions = {}) => checked(h
 export const advanceIn = (dn: Interop, steps: number) => result(handle(dn, { type: 'advance', id: 0, base: base(), steps, pins: [] }));
 export const tuneIn = (dn: Interop, m: Model) => checked(handle(dn, { type: 'tune', id: 0, base: base(), model: coreModel(m) }));
 
+/** Was Linearize im Kern bekommt (LinSpec in Simulation/Linearize.cs): Signale als Block und Ausgang */
+export interface LinSpec { inputs: { block: string; port: number; open: boolean }[]; outputs: { block: string; port: number }[]; t: number }
+/** Linearisiert sofort in einer schon geladenen Laufzeit (Skript-Worker, Tests). Antwort: LinResult als JSON */
+export function linearizeIn(dn: Interop, m: Model, spec: LinSpec): string {
+  const reply = dn.Linearize(coreModel(m), JSON.stringify(spec));
+  const e = (JSON.parse(reply) as { error?: string; blockId?: string | null }).error;
+  if (e !== undefined) throw new SimulationError(e);
+  return reply;
+}
+
 // ---- Wohin die Anfragen gehen: Worker (Standard) oder direkt ----
 let ids = 0;
 const base = () => (globalThis.document?.baseURI ?? '');

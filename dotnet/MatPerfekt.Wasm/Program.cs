@@ -120,6 +120,18 @@ namespace MatPerfekt.Wasm
             catch (SimulationException e) { session = null; simData = []; return SimPacking.Error(e); }
         }
 
+        /// <summary>Linearisiert ein Modell um einen Arbeitspunkt (Simulation/Linearize.cs). spec: LinSpec als JSON.</summary>
+        [JSExport]
+        public static string Linearize(string model, string spec)
+        {
+            try
+            {
+                var s = JsonSerializer.Deserialize(spec, Json.Default.LinSpec) ?? throw new SimulationException("Keine Angaben zum Linearisieren");
+                return JsonSerializer.Serialize(new Simulator(ParseModel(model), Blocks).Linearize(s), Json.Default.LinResult);
+            }
+            catch (SimulationException e) { return SimPacking.Error(e); }
+        }
+
         [JSExport] public static void SimTune(string model) => session?.Tune(ParseModel(model));
         [JSExport] public static void SimStop() => session = null;
 
@@ -134,5 +146,7 @@ namespace MatPerfekt.Wasm
     [JsonSerializable(typeof(string[]))]
     [JsonSerializable(typeof(ParameterValue[]))]
     [JsonSerializable(typeof(SimModel))]
+    [JsonSerializable(typeof(LinSpec))]
+    [JsonSerializable(typeof(LinResult))]
     internal partial class Json : JsonSerializerContext { }
 }

@@ -163,6 +163,25 @@ public sealed class SimNode
     internal Ctx[] LaneCtx = [];
     internal int Ni, No;
     internal readonly Ctx C = new();
+    /// <summary>Linearisieren: Störungen auf Ausgängen dieses Blocks (sonst null)</summary>
+    internal Injection[]? Inj;
+}
+
+/// <summary>Linearisieren: Ausgang Y[Index] wird zu (Replace ? Base : Y[Index]) + Value</summary>
+internal sealed class Injection
+{
+    public int Index;
+    public bool Replace;
+    public double Base, Value;
+}
+
+/// <summary>Block mit Totzeit: Linearize schneidet ihn auf und schließt ihn danach exakt oder mit Padé</summary>
+public interface IDelayBlock
+{
+    /// <summary>Totzeit in s (0: keine)</summary>
+    double Delay { get; }
+    /// <summary>Signal vor der Totzeit (nach Outputs)</summary>
+    double Undelayed(Ctx c);
 }
 
 /// <summary>Ergebnis; wächst bei schrittweiser Rechnung mit.</summary>
@@ -181,7 +200,7 @@ public sealed class SimResult
     public double MinStep { get; set; } = double.PositiveInfinity;
 }
 
-public sealed class Simulator
+public sealed partial class Simulator
 {
     public IReadOnlyList<SimNode> Nodes => nodes;
     /// <summary>Reihenfolge der Ausführung</summary>
@@ -442,6 +461,7 @@ public sealed class Simulator
                 Inputs(n);
                 Prepare(n, t, xs, dxs, major);
                 if (n.LaneCount == 1) n.Block.Output(n.C); else Run(n, Phase.Output);
+                if (n.Inj != null) foreach (var j in n.Inj) n.Y[j.Index] = (j.Replace ? j.Base : n.Y[j.Index]) + j.Value;
             }
         }
         catch (Exception e) when (e is not SimulationException) { throw new SimulationException($"{current!.Id}: {e.Message}", current.Id); }
