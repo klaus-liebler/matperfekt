@@ -138,7 +138,13 @@ scope-window nav i { width: 1px; height: 16px; margin: 0 4px; background: #47556
 .sw-span { display: flex; align-items: center; gap: 4px; margin: 0 4px; font-size: 12px; } .sw-span select { padding: 1px 3px; border: 1px solid #475569; border-radius: 3px; background: #11151c; color: inherit; font: inherit; }
 .sw-plot { flex: 1; min-height: 60px; position: relative; background: #11151c; }
 .sw-plot canvas { position: absolute; inset: 0; width: 100%; height: 100%; } .sw-plot canvas.measure { cursor: ew-resize; }
-.sw-measure { border-collapse: collapse; } .sw-measure :is(th, td) { padding: 2px 8px; text-align: right; font-weight: 400; } .sw-measure :is(th, td):first-child { text-align: left; } .sw-measure th { color: #aeb6c4; }
+/* Messtabelle (Scope und Skript-Diagramme): feste Spalten, gleich breite Zahlen, nie breiter als das Diagramm; wird es eng, wird die Schrift kleiner */
+:is(scope-window footer, .sa-fig-measure) { container-type: inline-size; overflow: hidden; }
+.sw-measure { border-collapse: collapse; table-layout: fixed; width: 100%; font-size: clamp(8px, 1.45cqi, 12px); font-variant-numeric: tabular-nums; }
+.sw-measure :is(th, td) { padding: 2px 0.6em; text-align: right; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sw-measure :is(th, td):first-child { text-align: left; width: 18%; }
+.sw-measure thead tr:first-child th { text-align: left; }
+scope-window .sw-measure th { color: #aeb6c4; }
 scope-window footer { padding: 3px 10px; border-top: 1px solid #3b4252; color: #aeb6c4; }
 .sw-grip { position: absolute; right: 0; bottom: 0; width: 16px; height: 16px; cursor: nwse-resize; background: linear-gradient(135deg, transparent 55%, #94a3b8 55%, #94a3b8 62%, transparent 62%, transparent 75%, #94a3b8 75%, #94a3b8 82%, transparent 82%); }
 

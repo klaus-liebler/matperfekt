@@ -84,9 +84,10 @@ output-panel.open { height: min(34vh, 300px); }
 /* Messen in Skript-Diagrammen (Tabelle aus ui/measure-table.ts) */
 .sa-fig { position: relative; }
 .sa-fig canvas.measure { cursor: ew-resize; }
-.sa-fig-tools { position: absolute; top: 4px; left: 4px; display: flex; gap: 4px; }
-.sa-fig-tool { font-size: 11px; padding: 1px 6px; border: 1px solid var(--ui-color-border); border-radius: 3px; background: var(--ui-color-bg-surface); cursor: pointer; opacity: 0.6; }
-.sa-fig:hover .sa-fig-tool, .sa-fig-tool.on { opacity: 1; }
+/* Knöpfe in einer eigenen schmalen Leiste rechts über dem Diagramm: überdecken nie Titel, Achsen oder Legende */
+.sa-fig-tools { flex: none; display: flex; justify-content: flex-end; gap: 3px; height: 18px; margin-bottom: -2px; }
+.sa-fig-tool { font-size: 10px; line-height: 14px; padding: 1px 5px; border: 1px solid var(--ui-color-border); border-radius: 3px; background: var(--ui-color-bg-surface); color: var(--ui-color-text-muted); cursor: pointer; }
+.sa-fig-tool:hover, .sa-fig-tool.on { color: inherit; }
 .sa-fig-tool.on { background: var(--ui-color-accent-soft); border-color: var(--ui-color-accent); }
 /* Interact: Bedienelemente und Messwerte über den Diagrammen */
 .sa-ui { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 2px 20px; padding: 6px 10px; font-size: 12px; border: 1px solid var(--ui-color-border); border-radius: 4px; background: var(--ui-color-bg-surface); }
@@ -107,10 +108,9 @@ output-panel.open { height: min(34vh, 300px); }
 .sa-ui-values dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .sa-ui-values .ok { color: var(--ui-color-ok-text); } .sa-ui-values .ok::before { content: "✓ "; }
 .sa-ui-values .bad { color: var(--ui-color-error-text); } .sa-ui-values .bad::before { content: "✗ "; }
-.sa-fig-measure { flex: none; overflow-x: auto; font-size: 12px; margin-top: -4px; padding: 2px 4px; }
+.sa-fig-measure { flex: none; font-size: 12px; margin-top: -4px; padding: 2px 4px; }
 .sa-fig-measure h5 { margin: 4px 0 0; font-size: 12px; }
-.sa-fig-measure .sw-measure { border-collapse: collapse; } .sa-fig-measure .sw-measure :is(th, td) { padding: 2px 8px; text-align: right; font-weight: 400; }
-.sa-fig-measure .sw-measure :is(th, td):first-child { text-align: left; } .sa-fig-measure .sw-measure th { color: var(--ui-color-text-muted); }
+.sa-fig-measure .sw-measure th { color: var(--ui-color-text-muted); }
 .sa-fig-measure .sw-xlabel { color: var(--ui-color-text-muted); }
 /* Dialog „Firmware installieren“ (ui/firmware-dialog.ts) */
 .fw-dialog { max-width: 560px; border: 1px solid var(--ui-color-border); border-radius: 6px; padding: 16px 20px; }

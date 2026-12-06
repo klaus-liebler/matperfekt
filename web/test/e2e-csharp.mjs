@@ -198,9 +198,20 @@ try {
   const box = await firstCanvas.boundingBox();
   const lineAt = () => page.$eval('script-app .sa-fig-measure table thead tr:nth-child(2) th:nth-child(2)', th => th.textContent);
   const lineBefore = await lineAt();
+  // Layout: Knöpfe überdecken nichts im Diagramm; Tabelle nie breiter als ihr Platz, Spalten springen beim Ziehen nicht
+  const layout = () => page.evaluate(() => {
+    const r = e => e.getBoundingClientRect(), hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    const tools = [...document.querySelectorAll('script-app .sa-fig-tools')], inside = [...document.querySelectorAll('script-app .sa-fig canvas, script-app .sa-fig h4')];
+    const t = document.querySelector('script-app .sa-fig-measure table');
+    return { overlap: tools.some(x => inside.some(y => hit(r(x), r(y)))), overflow: [...document.querySelectorAll('script-app .sa-fig-measure')].some(m => m.scrollWidth > m.clientWidth + 1),
+      cols: [...t.querySelectorAll('tbody tr:first-child td')].map(td => Math.round(r(td).left)).join() };
+  });
+  const l0 = await layout();
   await page.mouse.move(box.x + box.width * 0.3, box.y + box.height / 2);
   await page.mouse.down(); await page.mouse.move(box.x + box.width * 0.15, box.y + box.height / 2, { steps: 3 }); await page.mouse.up();
   check(await lineAt() !== lineBefore, `Messlinie im Skript-Diagramm lässt sich ziehen (${lineBefore} → ${await lineAt()})`);
+  const l1 = await layout();
+  check(!l0.overlap && !l0.overflow && !l1.overflow && l0.cols === l1.cols && /^t = -?\d\.\d{4}|^t = \d{2}\.\d{3}|^t = \d+\.\d+e/.test(lineBefore), `Messen: Knöpfe über dem Diagramm, Tabelle ohne Überlauf, Spalten fest beim Ziehen, feste Stellen (${JSON.stringify(l0)} ${l1.cols} ${lineBefore})`);
   for (let i = 0; i < await tools.count(); i++) await tools.nth(i).click();
   check(!(await page.$('script-app .sa-fig-measure')), 'Messen aus: Tabellen verschwinden');
   t0 = Date.now();

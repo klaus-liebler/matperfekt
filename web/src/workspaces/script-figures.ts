@@ -165,15 +165,15 @@ export class ScriptFigures extends LitElement {
 
   render() {
     return html`${this.renderUi()}${scripts.figures.length || scripts.ui.visible ? nothing : html`<p class="hint">Diagramme aus Skripten und Befehlen erscheinen hier.</p>`}${scripts.figures.map(f => html`
+      <div class="sa-fig-tools">
+          <button class=${`sa-fig-tool${this.measuring.has(f) ? ' on' : ''}`} title="Zwei Messlinien zum Ziehen, mit Werten und Statistik dazwischen" @click=${() => this.measure(f)}>Messen</button>
+          <button class="sa-fig-tool" title="Als PNG-Bild speichern" @click=${(e: Event) => this.save(f, 'png', (e.target as HTMLElement).parentElement!.nextElementSibling as HTMLElement)}>PNG</button>
+          <button class="sa-fig-tool" title="Als SVG-Grafik speichern (Vektorgrafik, z. B. für Berichte)" @click=${(e: Event) => this.save(f, 'svg', (e.target as HTMLElement).parentElement!.nextElementSibling as HTMLElement)}>SVG</button>
+        </div>
       <div class="sa-fig" style=${`grid-template-rows: ${f.title ? 'auto ' : ''}repeat(${f.rows}, minmax(0, 1fr)); grid-template-columns: repeat(${f.cols}, minmax(0, 1fr)); height: ${(f.title ? 24 : 0) + Math.max(260, Math.min(4, f.rows) * 210)}px`}>
         ${f.title ? html`<h4 style="grid-column: 1 / -1">${f.title}</h4>` : nothing}
         ${f.axes.map(a => html`<canvas class=${this.measuring.has(f) ? 'measure' : ''} style=${`grid-row: ${a.row + 1 + (f.title ? 1 : 0)} / span ${a.rowSpan}; grid-column: ${a.col + 1} / span ${a.colSpan}`}
           @mousedown=${(e: MouseEvent) => this.grab(e, a)}></canvas>`)}
-        <div class="sa-fig-tools">
-          <button class=${`sa-fig-tool${this.measuring.has(f) ? ' on' : ''}`} title="Zwei Messlinien zum Ziehen, mit Werten und Statistik dazwischen" @click=${() => this.measure(f)}>Messen</button>
-          <button class="sa-fig-tool" title="Als PNG-Bild speichern" @click=${(e: Event) => this.save(f, 'png', (e.target as HTMLElement).closest('.sa-fig')!)}>PNG</button>
-          <button class="sa-fig-tool" title="Als SVG-Grafik speichern (Vektorgrafik, z. B. für Berichte)" @click=${(e: Event) => this.save(f, 'svg', (e.target as HTMLElement).closest('.sa-fig')!)}>SVG</button>
-        </div>
       </div>${this.renderMeasure(f)}`)}`;
   }
 }

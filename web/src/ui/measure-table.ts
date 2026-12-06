@@ -16,6 +16,16 @@ export interface MeasureOptions {
 }
 
 export const num = (v: number) => (Number.isFinite(v) ? String(+v.toPrecision(5)) : '–');
+/**
+ * Zahl in der Tabelle mit fester Stellenzahl: 5 gültige Ziffern, Nullen am Ende bleiben stehen, sehr große und sehr
+ * kleine Beträge mit Exponent. So bleibt jede Spalte gleich breit, während die Messlinien wandern.
+ */
+export const fixed = (v: number) => {
+  if (!Number.isFinite(v)) return '–';
+  const a = Math.abs(v);
+  if (a === 0) return '0.0000';
+  return a >= 1e5 || a < 1e-3 ? v.toExponential(3) : v.toPrecision(5);
+};
 
 /** Interpolation und Bereich über log10(x) bei log. Achse */
 const axis = (x: ArrayLike<number>, log?: boolean) => (log ? Array.from(x, v => (v > 0 ? Math.log10(v) : NaN)) : x);
@@ -40,6 +50,6 @@ export function measureTable(series: MeasuredSeries[], cursors: [number, number]
   const { head, range, stats, rows, x } = measureRows(series, cursors, o), [a, b] = cursors;
   return html`<table class="sw-measure"><thead><tr><th colspan="4">${head}</th>
       <th colspan=${stats.length} class="sw-range" title="Statistik nur zwischen den beiden Messlinien">Bereich ${range}${o.xlabel ? html` <span class="sw-xlabel">(${o.xlabel})</span>` : ''}</th></tr>
-    <tr><th></th><th>${x} = ${num(a)}</th><th>${x} = ${num(b)}</th><th>Δ</th>${stats.map(h => html`<th>${h}</th>`)}</tr></thead>
-    <tbody>${rows.map(({ s, values }) => html`<tr><td style="color:${s.color}">${s.label}</td>${values.map(v => html`<td>${num(v)}</td>`)}</tr>`)}</tbody></table>`;
+    <tr><th></th><th>${x} = ${fixed(a)}</th><th>${x} = ${fixed(b)}</th><th>Δ</th>${stats.map(h => html`<th>${h}</th>`)}</tr></thead>
+    <tbody>${rows.map(({ s, values }) => html`<tr><td style="color:${s.color}" title=${s.label}>${s.label}</td>${values.map(v => html`<td>${fixed(v)}</td>`)}</tr>`)}</tbody></table>`;
 }
