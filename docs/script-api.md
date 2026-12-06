@@ -503,6 +503,69 @@ Bar(new[] { 1.0, 2, 3 }, new[] { 4.3, 0.5, 1.2 }, "PID");
 Title("Überschwingen in %, Anregelzeit, Ausregelzeit in s");
 ```
 
+## Systemidentifikation (System Identification Toolbox, Auswahl)
+
+Modelle aus Messdaten, etwa aus „To Workspace“ nach einem Lauf auf dem Gerät. Die Daten beginnen in Ruhe im Arbeitspunkt; gerechnet wird mit den
+Abweichungen davon. Angepasst wird der Ausgangsfehler (Simulation mit dem gemessenen Eingang) mit Levenberg-Marquardt, die Startwerte kommen aus der Wendetangente (T<sub>E</sub>, T<sub>B</sub>).
+
+| MATLAB | MatPerfekt |
+|---|---|
+| `data = iddata(y,u,Ts)` | `var d = new IdData(y, u, ts)`, `new IdData(t, y, u)`, `new IdData(yWs, uWs)` aus zwei Signalen von „To Workspace“, Sprungantwort: `IdData.Step(t, y, amplitude, stepTime)` oder `IdData.Step(simout, 1, 2)`. Arbeitspunkt: `{ Y0 = …, U0 = … }` (Vorgabe: erste Werte, bei `Step` ist U0 = 0) |
+| `sys = procest(data,'P1D')` | `var p = Procest(d, "P1D")`: `p.Kp`, `p.Tp1`, `p.Tp2`, `p.Tp3`, `p.Td`, `p.Tw`, `p.Zeta`, `p.Tz`, `p.Fit` (%), `p.Sys` (Tf mit Totzeit). Typen P1, P2, P3 mit D (Totzeit), U (schwingfähig, nur P2), I (Integrator), Z (Nullstelle), z. B. `"P2U"`, `"P3DI"` |
+| `sys = tfest(data,np,nz)`, `tfest(data,np,nz,NaN)` | `var G = Tfest(d, np, nz)` (Vorgabe nz = np − 1), `Tfest(d, 2, 0, double.NaN)` schätzt die Totzeit mit, `Tfest(d, 2, 0, 0.5)` nimmt sie fest. Ergebnis stabil, `G.Sys`, `G.Fit` |
+| `compare(data,sys1,sys2)` | `Compare(d, p, G)` zeichnet Messung und Modellantworten, gibt den Fit je Modell in % zurück |
+
+Ein `ProcModel` oder `IdModel` geht überall, wo ein System gebraucht wird (`Bode(p)`, `Pidtune(p, "PI")`).
+
+### Beispiele
+
+```csharp test
+// Sprungantwort einer PT3-Strecke „messen“ und ein Ersatzmodell mit Totzeit anpassen (Küpfmüller)
+var t = Linspace(0, 20, 2001);
+var y = StepResponse(Tf(new[] { 3.0 }, new[] { 1.0, 3, 3, 1 }), t).Y;
+var p = Procest(IdData.Step(t, y), "P1D");
+Print($"Kp = {Num(p.Kp)}, Tp1 = {Num(p.Tp1)} s, Td = {Num(p.Td)} s, Fit {Num(Math.Round(p.Fit, 1))} %");
+var w = InflectionTangent(y, t);
+Print($"Wendetangente zum Vergleich: T_E = {Num(w.TE)} s, T_B = {Num(w.TB)} s");
+```
+
+```text
+Kp = 3.0241, Tp1 = 2.0633 s, Td = 1.1049 s, Fit 93.4 %
+Wendetangente zum Vergleich: T_E = 0.80546 s, T_B = 3.6946 s
+```
+
+```csharp test
+// Übertragungsfunktion mit zwei Polen aus einem Sprung bei t = 1 s
+var t = Linspace(0, 10, 1001);
+var u = t.Select(x => x >= 1 ? 1.0 : 0).ToArray();
+var y = LsimResponse(Tf(new[] { 2.0 }, new[] { 1.0, 3, 2 }), u, t).Y;
+var G = Tfest(new IdData(t, y, u), 2, 0);
+Print(G.Sys);
+Print($"Fit {Num(Math.Round(G.Fit, 2))} %");
+```
+
+```text
+        2
+  -------------
+  s^2 + 3 s + 2
+Fit 100 %
+```
+
+```csharp test
+// Schwingfähige Strecke als P2U, Vergleich zweier Modelle mit der Messung
+var t = Linspace(0, 15, 1501);
+var d = IdData.Step(t, StepResponse(Tf(new[] { 4.0 }, new[] { 1.0, 1.2, 4 }), t).Y);
+var p2u = Procest(d, "P2U");
+Print($"Tw = {Num(p2u.Tw)} s, Zeta = {Num(p2u.Zeta)}");
+var fits = Compare(d, p2u, Procest(d, "P1D"));
+Print($"Fit P2U {Num(Math.Round(fits[0], 1))} %, P1D {Num(Math.Round(fits[1], 1))} %");
+```
+
+```text
+Tw = 0.5 s, Zeta = 0.3
+Fit P2U 100 %, P1D 50.6 %
+```
+
 ## Tests
 
 `dotnet/MatPerfekt.Tests/LinAlgReferenceTests.cs` und `LinAlgExtensionTests.cs` prüfen die lineare Algebra an Fällen aus den Testsuiten von numpy und SciPy (Matrixexponential nach Burkardt, CAREX/DAREX-Sammlung für Riccati-Gleichungen), siehe `docs/lineare-algebra-bewertung.md`.
