@@ -1,7 +1,20 @@
 // Service Worker (dist/sw.js, erzeugt von scripts/sw.mjs): MatPerfekt läuft nach dem ersten Besuch auch offline.
 // Eine neue Fassung lädt der Browser im Hintergrund; dann erscheint „Neue Version verfügbar – neu laden“.
 // WebUSB und die File System Access API laufen nicht über fetch und sind davon nicht berührt.
+import { onAppStatusChange } from '@klaus-liebler/ui-shell/shell/status-bar.ts';
 import { beginLoading } from './ui/loading';
+import { subscribeLog } from './log';
+
+/** Meldung, wenn Dateien einer älteren Fassung fehlen (csharp/dotnet.ts, StaleVersionError) oder ein Modul nicht mehr nachzuladen ist */
+export const STALE = /neu gebaut oder aktualisiert|Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed/i;
+
+/** Statt eines rätselhaften Ladefehlers „Neue Version verfügbar – Neu laden“ anbieten (auch im Entwicklungsserver) */
+export function watchStaleVersion() {
+  const offer = (text: unknown) => { if (STALE.test(String(text ?? ''))) showUpdate(() => location.reload()); };
+  subscribeLog(added => added.forEach(e => offer(e.text)));
+  window.addEventListener('unhandledrejection', e => offer((e.reason as Error)?.message ?? e.reason));
+  onAppStatusChange(() => offer(document.querySelector('.shell-status')?.textContent));
+}
 
 /** Nur im gebauten Programm. Automatisierte Browser (Tests) nur mit localStorage „matperfekt.sw“, sonst lädt jeder Test alles vorab. */
 export function registerServiceWorker() {

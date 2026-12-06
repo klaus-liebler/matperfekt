@@ -55,6 +55,12 @@ export type LoadReporter = (state: LoadState) => void;
 let report: LoadReporter = () => {};
 export const setLoadReporter = (r: LoadReporter) => { report = r; };
 
+/** Das Modul gibt es auf dem Server nicht mehr: Die Seite ist älter als der letzte Neubau oder die letzte Veröffentlichung */
+export const staleImport = (e: unknown) => /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed/i.test(String((e as Error)?.message ?? e));
+export class StaleVersionError extends Error {
+  constructor() { super('MatPerfekt wurde inzwischen neu gebaut oder aktualisiert. Bitte die Seite neu laden (F5).'); this.name = 'StaleVersionError'; }
+}
+
 /** Lädt die Laufzeit beim ersten Aufruf (mehrere MB, danach aus dem Browser-Cache). */
 export function loadDotnet(onProgress?: (msg: string) => void): Promise<Interop> {
   runtime ??= (async () => {
@@ -63,7 +69,7 @@ export function loadDotnet(onProgress?: (msg: string) => void): Promise<Interop>
     report({ label });
     try {
       const url = new URL(DOTNET_DIR + 'dotnet.js', baseUrl ?? document.baseURI).href;
-      const { dotnet } = await import(/* @vite-ignore */ url);
+      const { dotnet } = await import(/* @vite-ignore */ url).catch(e => { throw staleImport(e) ? new StaleVersionError() : e; });
       const rt = await dotnet.withModuleConfig({ onDownloadResourceProgress: (loaded: number, total: number) => report({ label, progress: `${loaded} von ${total} Dateien` }) }).create();
       api = rt;
       rt.setModuleImports('matperfekt-host', { call: (op: string, json: string) => scriptHost(op, json) });

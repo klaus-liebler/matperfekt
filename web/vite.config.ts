@@ -1,6 +1,8 @@
 /// <reference types="vitest/config" />
 import { defineConfig, searchForWorkspaceRoot } from 'vite';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { staleVersionRedirect } from './scripts/versioned-dirs.mjs';
 
 // .NET-Laufzeit liegt in public/dotnet/<Kennung>/_framework (scripts/copy-dotnet.mjs): neue Fassung, neuer Ordner
 const dotnetRoot = new URL('./public/dotnet/', import.meta.url);
@@ -12,6 +14,8 @@ const firmware: string = firmwareId ? JSON.parse(readFileSync(new URL(`${firmwar
 
 export default defineConfig({
   base: './',
+  // Neubau der .NET-Laufzeit oder Firmware bei laufendem Entwicklungsserver: alte Kennung auf die neue umleiten
+  plugins: [staleVersionRedirect(fileURLToPath(new URL('./public/', import.meta.url)))],
   define: {
     __DOTNET_DIR__: JSON.stringify(dotnetId ? `dotnet/${dotnetId}/_framework/` : 'dotnet/_framework/'),
     __FIRMWARE_MANIFEST__: JSON.stringify(firmwareId ? `firmware/esp32s3/${firmwareId}/manifest.json` : ''),
