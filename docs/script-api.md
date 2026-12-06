@@ -141,6 +141,7 @@ Print(K);
 | `mean`, `median`, `std`, `var` | `Mean(x)`, `Median(x)`, `Std(x)`, `Var(x)`; Matrix spaltenweise: `Std(A)`, `Std(A, 0, 2)` je Zeile, `Var(A, 1)` geteilt durch n, `Std(A, [1, 1, 0.5])` gewichtet, `Std(A, "omitnan")` ohne NaN |
 | `fft(x)`, `fft(x,n)`, `ifft(X)`, `abs(fft(x))`, `angle(X)` | `Fft(x)`, `Fft(x, n)`, `Ifft(X)`, `Abs(Fft(x))`, `Angle(X)` |
 | `[t,y] = ode45(@(t,y) [y(2); -y(1)], [0 10], [1; 0])` | `var (t, y) = Ode45((t, y) => [y[1], -y[0]], [0, 10], [1, 0]);` Wie MATLAB vier Ausgabepunkte je Schritt (`refine: 4`, stetige Erweiterung), `refine: 1` nur die Schritte; mit mehr als zwei Zeiten in tspan (`Linspace(0, 10, 101)`) Ergebnisse genau zu diesen Zeiten. Toleranzen: `relTol`, `absTol` (Vorgabe 1e-3, 1e-6) |
+| `ode23`, `ode23s`, `ode15s` | `Ode23(f, tspan, y0)` (Bogacki-Shampine 3(2)), für steife Systeme `Ode23s` (Rosenbrock 2(3), Jacobi-Matrix je Schritt) und `Ode15s` (NDF Ordnung 1–5, Ordnung und Schritt veränderlich, `maxOrder:`); gleiche Parameter wie `Ode45`, `refine` Vorgabe 1 wie MATLAB. Jacobi-Matrizen per Vorwärtsdifferenzen |
 | `plot(t, y(:,1))` | `Plot(t, y.GetColumn(0))` |
 
 ### Beispiele
@@ -228,6 +229,21 @@ Print(Ode45(vdp, Linspace(0, 20, 5), [2, 0]).T);
 237
 60
 [0 5 10 15 20]
+```
+
+```csharp test
+// Steif: Robertson-Reaktion (MATLAB-Doku zu ode15s). Ode15s braucht wenige Schritte, Ode45 sehr viele
+Func<double, double[], double[]> rob = (t, y) =>
+    [-0.04 * y[0] + 1e4 * y[1] * y[2], 0.04 * y[0] - 1e4 * y[1] * y[2] - 3e7 * y[1] * y[1], 3e7 * y[1] * y[1]];
+var (t, y) = Ode15s(rob, [0, 40], [1, 0, 0], 1e-6, 1e-12);
+Print($"y(40) = {Num(Math.Round(y[y.Rows - 1, 0], 5))}, {Num(Math.Round(y[y.Rows - 1, 2], 5))}");
+var (t45, _) = Ode45(rob, [0, 40], [1, 0, 0], 1e-6, 1e-12, refine: 1);
+Print(t.Length < 500 && t45.Length > 10 * t.Length);
+```
+
+```text
+y(40) = 0.71583, 0.28416
+True
 ```
 
 ```csharp test

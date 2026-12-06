@@ -99,7 +99,7 @@ Ziel: Simulink-Modelle aus dem Skript analysieren, wie `linearize` und `sim` in 
 
 | Feature | MATLAB-Funktionen | Prio | Aufwand | Anmerkung |
 |---|---|---|---|---|
-| ODE-Löser im Skript | `ode45`, `ode23`, `ode15s` | P1 | M | Gleicher Kern wie der Solver aus Phase 1. **`Ode45` erledigt** (`Script.Ode45`). Offen: `ode23`, `ode15s` |
+| ODE-Löser im Skript | `ode45`, `ode23`, `ode15s` | P1 | M | Gleicher Kern wie der Solver aus Phase 1. **`Ode45` erledigt** (`Script.Ode45`). **`Ode23`, `Ode23s`, `Ode15s` erledigt 6.12.2026** (`Api/Ode.cs`; Ode15s als NDF Ordnung 1–5 nach Shampine/Reichelt, geprüft an exakten Lösungen und am Robertson-Problem; Ode45 mit Refine = 4 wie MATLAB) |
 | Signalverarbeitung | `fft`, `ifft`, `filter`, `conv`, `xcorr`, `pwelch` | P1 | M | Messdaten von der Hardware auswerten. **`Fft`, `Ifft`, `Conv` erledigt.** Offen: `filter`, `xcorr`, `pwelch` |
 | Numerik | `fzero`, `fminsearch`, `integral`, `trapz`, `cumtrapz`, `diff`, `spline` | P2 | M | |
 | Statistik und Zufall | `mean`, `std`, `var`, `max`/`min` mit Index, `rand`, `randn`, `histogram` | P2 | S | **`Mean`, `Std`, `Var`, `Median`, `Max`/`Min` erledigt.** Offen: Zufall, `histogram` |
