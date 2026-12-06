@@ -22,9 +22,23 @@ public class PidtuneTests
         {
             var r = Pidtune(G3, t);
             o.WriteLine(r.ToString());
-            Assert.True(r.Stable, t); Near(60, r.PhaseMargin, 0.005);
+            Assert.True(r.Stable, t);
+            // Mit I-Anteil genau 60°; P, PD und I erreichen an der Bandbreitengrenze auch mehr
+            if (t is "PI" or "PID" or "PIDF") Near(60, r.PhaseMargin, 0.005); else Assert.True(r.PhaseMargin >= 59.7, $"{t}: {r.PhaseMargin}");
             Assert.True(r.Kp >= 0 && r.Ki >= 0 && r.Kd >= 0, t);
         }
+    }
+
+    [Fact]
+    public void AutomatischBegrenztAufBandbreite()
+    {
+        // PT1 und PT2: Ki wüchse mit wc ohne Grenze; automatisch höchstens 1,1·Bandbreite (ohne D) bzw. 2·Bandbreite (mit D)
+        var pt1 = Script.Tf(new[] { 1.0 }, new[] { 2.0, 1 });   // Bandbreite 0,5 rad/s
+        Assert.InRange(Pidtune(pt1, "PI").CrossoverFrequency, 0.5, 0.56);
+        Assert.InRange(Pidtune(pt1, "PIDF").CrossoverFrequency, 0.9, 1.01);
+        var integrierend = Script.Tf(new[] { 1.0 }, new[] { 1.0, 1, 0 });   // ohne Integrator: Bandbreite 1 rad/s
+        var r = Pidtune(integrierend, "PI");
+        Assert.True(r.Stable); Assert.InRange(r.CrossoverFrequency, 0.05, 1.1); Near(60, r.PhaseMargin, 0.005);
     }
 
     [Fact]

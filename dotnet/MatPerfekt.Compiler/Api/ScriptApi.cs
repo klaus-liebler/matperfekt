@@ -131,6 +131,14 @@ namespace MatPerfekt.Scripting
         public Model Connect(BlockRef from, Port to) => Connect(from.Out(0), to);
         public Model Connect(Port from, BlockRef to) => Connect(from, to.In(0));
 
+        /// <summary>Der Ausgang, der am Eingang input des Blocks hängt; null, wenn der Eingang offen ist.</summary>
+        public Port? SourceOf(string id, int input = 0)
+        {
+            var b = this[id];
+            foreach (var l in lines) if (l.To.Block == b && l.To.Index == input) return l.From;
+            return null;
+        }
+
         /// <summary>Verbindet die Blöcke der Reihe nach (Ausgang 0 → Eingang 0).</summary>
         public Model Chain(params BlockRef[] chain)
         {

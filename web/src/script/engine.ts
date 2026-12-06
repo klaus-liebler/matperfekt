@@ -14,6 +14,7 @@ import { parse } from '../model-io';
 import { output } from '../workspaces/output-panel';
 import type { Figure } from './host';
 import type { FromWorker, Run, ToWorker } from './worker';
+import { Interaction } from './interaction';
 
 /** Modelle des Projekts für Sim("…") und Linearize("…"): offene in ihrem aktuellen Stand, die anderen aus der Datei */
 export async function projectModels(source: string): Promise<Record<string, Model> | undefined> {
@@ -41,6 +42,8 @@ class ScriptEngine {
   showModel: (m: Model, update: boolean) => void = () => {};
   /** Nach jedem Lauf: Variablen können sich geändert haben. */
   onWorkspace: () => void = () => {};
+  /** Bedienelemente und Messwerte eines Skripts mit Interact */
+  readonly ui = new Interaction(json => this.dispatchUi(json), () => this.changed());
   private listeners = new Set<() => void>();
   private worker?: Worker;
   private checks = 0;
@@ -58,6 +61,7 @@ class ScriptEngine {
     this.worker?.terminate();
     this.worker = undefined;
     this.awaited = 0; // Antworten der alten Laufzeit kommen nicht mehr
+    this.ui.reset();
     this.relay(null);
     this.stopRun();
   }
@@ -80,9 +84,23 @@ class ScriptEngine {
         if (e.data.type === 'loading') this.relay(e.data.state);
         else if (e.data.type === 'vars') output.setVars(e.data.vars);
         else if (e.data.type === 'print') output.print(e.data.text, e.data.kind ?? 'out');
+        else if (e.data.type === 'ui') this.ui.apply(e.data.updates);
+        else if (e.data.type === 'dispatched') {
+          if (e.data.error) output.print(e.data.error, 'error');
+          if (e.data.figures) this.figures = e.data.figures;
+          this.ui.answered();
+          this.changed();
+        } else if (e.data.type === 'show' && !this.busy) { this.showModel(e.data.model, e.data.update); output.print('Modell im Diagramm geändert (Rückgängig geht)', 'info'); }
       });
     }
     return this.worker;
+  }
+
+  /** Bedienelement verstellt (Interact): Neuberechnung im Worker, nicht während eines Laufs */
+  private dispatchUi(json: string): boolean {
+    if (this.busy || !this.worker) return false;
+    this.worker.postMessage({ type: 'dispatch', id: ++this.requests, json } satisfies ToWorker);
+    return true;
   }
 
   /** Übersetzt C#-Blöcke im Skript-Worker (dort sind sie dann auch für Skripte bekannt). */
@@ -150,6 +168,7 @@ class ScriptEngine {
   async run(mode: Run['mode'], source: string): Promise<Outcome | undefined> {
     if (this.busy) return undefined;
     this.busy = true;
+    if (mode !== 'command') this.ui.reset();
     this.relay.refresh();
     this.changed();
     if (mode !== 'command') output.start(`── ${mode === 'section' ? 'Abschnitt' : 'Lauf'} ${new Date().toLocaleTimeString()} ──`);
@@ -206,6 +225,9 @@ class ScriptEngine {
     } finally {
       this.stopRun = undefined;
       this.busy = false;
+      if (this.ui.unsupported) say(`${this.ui.unsupported} läuft nur in Tutorials (Ansicht ?openAndShow=…), im Skript-Editor nur Interact`, 'info');
+      this.ui.unsupported = '';
+      this.ui.flush();
       this.relay.refresh();
       this.changed();
       this.onWorkspace();

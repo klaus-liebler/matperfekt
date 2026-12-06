@@ -5,8 +5,9 @@
 //    PIDF ein Filter mit Tf = Td/10. Ist die Phasenreserve mit dem Reglertyp nicht erreichbar, nimmt der Regler die
 //    nächste erreichbare Phase (der I-Anteil senkt die Phase um mindestens 1°) und die Reserve wird kleiner.
 //  - wc nicht vorgegeben: unter allen wc mit der vollen Phasenreserve, stabilem Kreis und nur einem Durchtritt das mit dem
-//    größten Ki (beste Ausregelung von Störungen), ohne I-Anteil das größte wc. Für PID und PIDF zusätzlich höchstens
-//    eine Überhöhung der Empfindlichkeit Ms = max |1/(1 + L)| von MaxMs.
+//    größten Ki (beste Ausregelung von Störungen), ohne I-Anteil das größte wc. Höchstens bis zur Bandbreite der Strecke
+//    (−3 dB ohne Integratoren, mit 1,1 bzw. bei D-Anteil 2 multipliziert), für PID und PIDF zusätzlich höchstens eine
+//    Überhöhung der Empfindlichkeit Ms = max |1/(1 + L)| von MaxMs.
 #nullable disable
 using System;
 using System.Collections.Generic;
@@ -28,11 +29,13 @@ namespace MatPerfekt.Scripting
         /// Parameter für einen Block PID (Struktur parallel), etwa für Sim("modell", r.For("Regler")) oder
         /// Sim("modell", r.For("Regler").Append(("StopTime", 20)).ToArray()).
         /// </summary>
-        public (string Name, object Value)[] For(string block)
+        public (string Name, object Value)[] For(string block) => BlockParameters().Select(p => ($"{block}.{p.Name}", p.Value)).ToArray();
+
+        /// <summary>Parameter eines Blocks PID ohne Blocknamen (Struktur, Kp, Ki, Kd, I_aktiv, D_aktiv, N)</summary>
+        public (string Name, object Value)[] BlockParameters()
         {
-            var p = new List<(string, object)> { ($"{block}.Struktur", 0.0), ($"{block}.Kp", Kp), ($"{block}.Ki", Ki), ($"{block}.Kd", Kd),
-                ($"{block}.I_aktiv", Ki != 0 ? 1.0 : 0), ($"{block}.D_aktiv", Kd != 0 ? 1.0 : 0) };
-            if (Tf > 0) p.Add(($"{block}.N", N));
+            var p = new List<(string, object)> { ("Struktur", 0.0), ("Kp", Kp), ("Ki", Ki), ("Kd", Kd), ("I_aktiv", Ki != 0 ? 1.0 : 0), ("D_aktiv", Kd != 0 ? 1.0 : 0) };
+            if (Tf > 0) p.Add(("N", N));
             return p.ToArray();
         }
         /// <summary>Der Regler als Übertragungsfunktion. Ein PID ohne Filter ist nicht proper: nur für den Frequenzgang.</summary>
@@ -98,8 +101,12 @@ namespace MatPerfekt.Scripting
                 ph += 360 * Math.Round((near - ph) / 360);
                 return (h.Magnitude, ph);
             }
+            // Automatisch nicht schneller als die Strecke selbst (ohne D-Anteil) bzw. doppelt so schnell (mit D-Anteil):
+            // sonst wächst Ki bei Strecken erster und zweiter Ordnung ohne Grenze
+            double cap = wc > 0 ? double.PositiveInfinity : Bandwidth(g) * (type.Contains('D') ? 2 : 1.1);
             PidTuneResult Design(double x, bool check)
             {
+                if (check && x > cap) return null;
                 var (mag, phiG) = At(x);
                 double phiC = -180 + phaseMargin - phiG;
                 var p = Gains(type, x, 1 / mag, phiC, out var achieved);
@@ -149,6 +156,20 @@ namespace MatPerfekt.Scripting
             var l = best.C * g; l.InputDelay = plant.InputDelay;
             var m = Margin(l);
             return best with { CrossoverFrequency = double.IsNaN(m.Wcp) ? best.CrossoverFrequency : m.Wcp, PhaseMargin = m.Pm, Stable = ClosedLoopStable(l) };
+        }
+
+        /// <summary>Bandbreite der Strecke ohne Integratoren: |G| fällt auf 1/√2 des stationären Werts; unendlich, wenn nie</summary>
+        private static double Bandwidth(Tf g)
+        {
+            var den = g.Den.ToList();
+            while (den.Count > 1 && den[^1] == 0) den.RemoveAt(den.Count - 1);
+            if (g.Num[^1] == 0) return double.PositiveInfinity;
+            var h = new Tf(g.Num, den.ToArray());
+            double k0 = Math.Abs(g.Num[^1] / den[^1]);
+            var w = Logspace(-6, 6, 2400);
+            var r = Freqresp(h, w);
+            for (int i = 0; i < w.Length; i++) if (r[i].Magnitude < k0 / Math.Sqrt(2)) return w[i];
+            return double.PositiveInfinity;
         }
 
         /// <summary>Stabil, nur ein Durchtritt (bei wc), bei PID/PIDF höchstens MaxMs</summary>

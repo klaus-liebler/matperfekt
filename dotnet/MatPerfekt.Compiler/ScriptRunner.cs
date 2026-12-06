@@ -17,7 +17,7 @@ public sealed partial class ScriptRunner
 {
     public const string ScriptFile = "Skript.cs";
     private static readonly (string File, string Source)[] ApiSources =
-        new[] { "ScriptApi.cs", "Matrix.cs", "Control.cs", "Numerics.cs", "LinAlg.cs", "Workspace.cs", "Ui.cs", "Analysis.cs", "Tuning.cs" }.Select(f => (f, BlockCompiler.ReadResource("MatPerfekt." + f))).ToArray();
+        new[] { "ScriptApi.cs", "Matrix.cs", "Control.cs", "Numerics.cs", "LinAlg.cs", "Workspace.cs", "Ui.cs", "Analysis.cs", "Tuning.cs", "Designer.cs" }.Select(f => (f, BlockCompiler.ReadResource("MatPerfekt." + f))).ToArray();
     private const string ApiAssemblyName = "MatPerfekt.ScriptApi";
     private const string GlobalUsings = """
         global using System;
