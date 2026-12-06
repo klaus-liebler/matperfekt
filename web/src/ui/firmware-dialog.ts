@@ -43,7 +43,7 @@ export class FirmwareDialog extends LitElement {
     const serial = webSerial();
     if (!serial) { this.fail('Dieser Browser kann kein Web Serial. Bitte Chrome oder Edge verwenden.'); return; }
     try {
-      if (this.device?.connected) { this.log('Gerät wechselt in den Bootloader …'); await this.device.bootloader(); await new Promise(r => setTimeout(r, 1500)); }
+      if (this.device?.connected && this.device.firmware) { this.log('Gerät wechselt in den Bootloader …'); await this.device.bootloader(); await new Promise(r => setTimeout(r, 1500)); }
       const port = await serial.requestPort({ filters: FILTERS });
       this.step = 'flashing'; this.progress = 0; this.what = 'Verbinden';
       const { manifest, parts } = await loadFirmware(this.manifestUrl);

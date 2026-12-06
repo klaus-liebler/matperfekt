@@ -40,6 +40,10 @@ static char firmware[48];
  *  dabei wieder an USB-Serial/JTAG (wie ab Werk), dort meldet sich der Bootloader als serielle Schnittstelle. */
 static void reboot_bootloader(void) {
     vTaskDelay(pdMS_TO_TICKS(20));                       // Rahmen davor noch rausschicken
+    // Erst sauber vom Bus gehen: Sonst bleibt D+ beim Umschalten des PHY hochgezogen, der Rechner sieht keine
+    // Trennung und hält das Gerät weiter für das alte (es antwortet dann nicht mehr)
+    tud_disconnect();
+    vTaskDelay(pdMS_TO_TICKS(300));
     REG_WRITE(RTC_CNTL_USB_CONF_REG, 0);                 // PHY-Auswahl auf Werkseinstellung (USB-Serial/JTAG)
     REG_WRITE(RTC_CNTL_OPTION1_REG, RTC_CNTL_FORCE_DOWNLOAD_BOOT);
     esp_restart();
