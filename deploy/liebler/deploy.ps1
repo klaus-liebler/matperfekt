@@ -6,7 +6,7 @@
   MatPerfekt ist rein statisch (Vite-Build mit .NET-WebAssembly-Laufzeit, alle Pfade relativ). Das Skript
     1. baut den lokalen Stand: .NET-WASM-Laufzeit (dotnet publish, braucht .NET 10 SDK mit Workload wasm-tools) und
        Web-App (Vite, braucht Node 22 und klaus-liebler/npm-packages als Nachbarordner) nach web/dist,
-    2. packt web/dist ohne die .br-Dateien (nginx liefert die .gz-Dateien per gzip_static) nach matperfekt.tar.gz,
+    2. packt web/dist samt .br- und .gz-Dateien (nginx liefert brotli, wenn das Modul da ist, sonst gzip) nach matperfekt.tar.gz,
     3. lädt Paket und server.sh per scp hoch und ruft server.sh mit sudo auf (fragt nach dem sudo-Passwort):
        Dateien nach /var/www/matperfekt (vorige Fassung: /var/www/matperfekt.vorher),
        nginx-Einbindung /etc/nginx/liebler.d/matperfekt.conf ohne Zugangspasswort.
@@ -59,8 +59,7 @@ $bau = Join-Path ([IO.Path]::GetTempPath()) "matperfekt-bau"
 if (Test-Path $bau) { Remove-Item -Recurse -Force $bau }
 Copy-Item -Recurse $dist $bau
 
-if (-not (Test-Path (Join-Path $bau "dotnet\_framework\dotnet.js"))) { throw "Build ohne .NET-Laufzeit (dotnet\_framework\dotnet.js fehlt) – ohne -OhneDotnet bauen" }
-Get-ChildItem $bau -Recurse -Filter *.br | Remove-Item
+if (-not (Get-ChildItem (Join-Path $bau "dotnet") -Filter dotnet.js -Recurse -ErrorAction SilentlyContinue)) { throw "Build ohne .NET-Laufzeit (dotnet\<Kennung>\_framework\dotnet.js fehlt) – ohne -OhneDotnet bauen" }
 tar -czf $paket -C $bau .
 if ($LASTEXITCODE) { throw "tar fehlgeschlagen" }
 Remove-Item -Recurse -Force $bau

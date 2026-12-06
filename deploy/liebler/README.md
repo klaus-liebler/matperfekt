@@ -9,8 +9,8 @@ MatPerfekt ist rein statisch (Vite + .NET-WebAssembly, keine Serverlogik, Pfade 
 |---|---|
 | Dateien | `/var/www/matperfekt` (vorige Fassung: `/var/www/matperfekt.vorher`) |
 | nginx | `/etc/nginx/liebler.d/matperfekt.conf` (wird von `server.sh` geschrieben, eingebunden von `liebler.conf`) |
-| Kompression | `.gz`-Dateien der .NET-Laufzeit per `gzip_static`; `.br` wird nicht mit ausgeliefert |
-| Cache | `Cache-Control: no-cache` (Abgleich per ETag), nach dem Ausrollen sofort aktuell |
+| Kompression | vorkomprimierte `.br` per `brotli_static`, wenn nginx das Modul hat (prüft `server.sh`), sonst `.gz` per `gzip_static`; .NET bringt beide mit, die Vite-Dateien packt `web/scripts/compress.mjs` |
+| Cache | `assets/` (Hash im Dateinamen) und `dotnet/<Kennung>/` (neuer Ordner je .NET-Fassung, `web/scripts/copy-dotnet.mjs`): `public, max-age=31536000, immutable`. `index.html` und alles andere: `no-cache` (Abgleich per ETag). Nach dem Ausrollen holt der Browser nur die neue `index.html` und die geänderten Dateien |
 
 ```powershell
 .\deploy\liebler\deploy.ps1                 # lokalen Stand bauen (.NET + Vite) und ausrollen

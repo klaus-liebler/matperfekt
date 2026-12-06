@@ -1,6 +1,7 @@
 // Lädt die .NET-WebAssembly-Laufzeit mit Roslyn (dotnet/MatPerfekt.Wasm) und beschreibt kompilierte C#-Blöcke
 // als BlockTypes für Diagramm und Gerätecode. Gerechnet werden sie im Simulationskern (engine/sim-core.ts).
 import type { BlockType } from '../engine/block';
+import { DOTNET_DIR } from '../dotnet-dir';
 import type { Evaluated, Values } from '../engine/expressions';
 
 export interface Diagnostic { severity: 'error' | 'warning'; id: string; message: string; line: number; column: number; endLine: number; endColumn: number }
@@ -44,7 +45,7 @@ export const setDotnetBase = (url: string) => { baseUrl = url; };
 export function loadDotnet(onProgress?: (msg: string) => void): Promise<Interop> {
   runtime ??= (async () => {
     onProgress?.('.NET-Laufzeit wird geladen …');
-    const url = new URL('dotnet/_framework/dotnet.js', baseUrl ?? document.baseURI).href;
+    const url = new URL(DOTNET_DIR + 'dotnet.js', baseUrl ?? document.baseURI).href;
     const { dotnet } = await import(/* @vite-ignore */ url);
     const rt = await dotnet.create();
     rt.setModuleImports('matperfekt-host', { call: (op: string, json: string) => scriptHost(op, json) });

@@ -24,7 +24,7 @@ fi
 
 neu=$(mktemp -d)
 tar -xzf "$PAKET" -C "$neu"
-[[ -f "$neu/index.html" && -f "$neu/dotnet/_framework/dotnet.js" ]] || { echo "Paket unvollständig (index.html oder dotnet/_framework/dotnet.js fehlt)" >&2; rm -rf "$neu"; exit 1; }
+compgen -G "$neu/dotnet/*/_framework/dotnet.js" > /dev/null && [[ -f "$neu/index.html" ]] || { echo "Paket unvollständig (index.html oder dotnet/<Kennung>/_framework/dotnet.js fehlt)" >&2; rm -rf "$neu"; exit 1; }
 rm -rf "$ZIEL.vorher"
 [[ -d "$ZIEL" ]] && mv "$ZIEL" "$ZIEL.vorher"
 mv "$neu" "$ZIEL"
@@ -34,20 +34,43 @@ rm -f "$PAKET"
 # WebAssembly braucht den MIME-Typ application/wasm (sonst kein Streaming-Compile, Warnung im Browser)
 grep -qE '^\s*application/wasm\s+wasm;' /etc/nginx/mime.types || echo "Hinweis: application/wasm fehlt in /etc/nginx/mime.types" >&2
 
-cat > "$APPS_D/matperfekt.conf" <<'NGINX'
+# brotli nur, wenn nginx das Modul hat (ngx_brotli); sonst bleiben die .gz-Dateien (gzip_static)
+BROTLI=""
+if nginx -V 2>&1 | grep -qi brotli || ls /etc/nginx/modules-enabled 2>/dev/null | grep -qi brotli; then
+    BROTLI="brotli_static on;"
+else
+    echo "Hinweis: nginx ohne brotli-Modul, ausgeliefert wird gzip" >&2
+fi
+
+# Cache: index.html und sw.js immer abgleichen (ETag → 304), damit eine neue Fassung sofort ankommt.
+# assets/ (Vite, Hash im Namen) und dotnet/<Kennung>/ (neuer Ordner je Fassung) ändern sich nie: ein Jahr, immutable.
+# add_header gilt in einer inneren location nur, wenn dort keine eigenen stehen: deshalb wiederholt.
+cat > "$APPS_D/matperfekt.conf" <<NGINX
 # MatPerfekt – statische Web-App (Vite + .NET-WebAssembly), öffentlich, ohne Zugangspasswort (matperfekt/deploy/liebler)
 location = /matperfekt { return 301 /matperfekt/; }
 location ^~ /matperfekt/ {
     alias /var/www/matperfekt/;
     index index.html;
-    # Vorkomprimierte .gz-Dateien der .NET-Laufzeit (~30 MB → ~11 MB) direkt ausliefern
+    # Vorkomprimierte Dateien direkt ausliefern (.br, sonst .gz), anderes per gzip
+    $BROTLI
     gzip_static on;
     gzip on;
     gzip_types text/css application/javascript application/json application/wasm;
-    # Immer mit dem Server abgleichen (ETag → 304), damit nach dem Ausrollen keine alten Dateien hängen bleiben
     add_header Cache-Control "no-cache" always;
     add_header X-Content-Type-Options nosniff always;
     add_header X-Robots-Tag "noindex, nofollow" always;
+    location ^~ /matperfekt/assets/ {
+        alias /var/www/matperfekt/assets/;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Robots-Tag "noindex, nofollow" always;
+    }
+    location ^~ /matperfekt/dotnet/ {
+        alias /var/www/matperfekt/dotnet/;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Robots-Tag "noindex, nofollow" always;
+    }
 }
 NGINX
 
