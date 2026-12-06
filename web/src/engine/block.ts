@@ -15,6 +15,8 @@ export interface BlockType {
   category: string;
   /** Anzeigename, falls abweichend von type */
   label?: string;
+  /** Wertebereich der Signale am Gerät (Hardware-Blöcke), wie die Firmware ihn behandelt; steht im Eigenschaftenfenster */
+  range?: string;
   inputs: PerParams<number>;
   outputs: PerParams<number>;
   states?: PerParams<number>;

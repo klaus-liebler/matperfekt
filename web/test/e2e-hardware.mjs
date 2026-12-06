@@ -109,6 +109,11 @@ try {
     for (const [a, b, port] of [['Constant', 'Sum', 0], ['AnalogIn', 'Sum', 1], ['Sum', 'PID', 0], ['PID', 'PwmOut', 0], ['AnalogIn', 'Scope', 0]]) m.lines.push({ from: { block: id(a), port: 0 }, to: { block: id(b), port } });
     e.fit();
   });
+  // Wertebereich im Eigenschaftenfenster
+  await page.evaluate(() => window.mp.editor.select({ kind: 'block', id: window.mp.model.blocks.find(b => b.type === 'PwmOut').id }));
+  await page.waitForSelector('.ma-range');
+  check((await page.textContent('.ma-range')).includes('0 … 4095'), `PWM-Ausgang nennt den Wertebereich (${await page.textContent('.ma-range')})`);
+  await page.evaluate(() => window.mp.editor.select(null));
   // Echtzeit mit Hardware-Blöcken ohne Verbindung: Geräteauswahl; abgebrochen läuft das Modell mit dem Testwert
   await page.evaluate(() => { window.fake.cancel = true; });
   await cmd('Echtzeit').click();
