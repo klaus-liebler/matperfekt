@@ -1,12 +1,11 @@
 // Ansicht für Skripte: C#-Skripte wie MATLAB-Skripte. Modelle bauen, simulieren, plotten.
 import { LitElement, html } from 'lit';
 import { customElement, query, state } from 'lit/decorators.js';
-import * as monaco from 'monaco-editor/editor/editor.api';
-import 'monaco-editor/languages/definitions/csharp/register';
 import type { WorkspaceApp } from '@klaus-liebler/ui-shell/shell/workspace-app.ts';
 import { setAppStatus } from '@klaus-liebler/ui-shell/shell/status-bar.ts';
 import { setAppRibbon } from '@klaus-liebler/ui-shell/shell/ribbon.ts';
 import type { Diagnostic } from '../csharp/dotnet';
+import { loadMonaco, monacoNow, type Monaco } from '../editor/monaco';
 import { confirmDialog } from '@klaus-liebler/ui-shell/shell/dialogs.ts';
 import { log } from '../log';
 import type { TextDoc } from '../project/documents';
@@ -22,8 +21,8 @@ import './script-figures';
 export class ScriptApp extends LitElement implements WorkspaceApp {
   @query('.sa-editor') private host!: HTMLElement;
   @state() private doc?: TextDoc;
-  private editor?: monaco.editor.IStandaloneCodeEditor;
-  private marks?: monaco.editor.IEditorDecorationsCollection;
+  private editor?: Monaco.editor.IStandaloneCodeEditor;
+  private marks?: Monaco.editor.IEditorDecorationsCollection;
   @state() private pos = { lineNumber: 1, column: 1 };
   /** Ergebnis der Code-Analyse; undefined: noch keins */
   @state() private found?: Diagnostic[];
@@ -32,10 +31,15 @@ export class ScriptApp extends LitElement implements WorkspaceApp {
   protected createRenderRoot() { return this; }
   connectedCallback() { super.connectedCallback(); scripts.subscribe(() => this.requestUpdate()); }
 
-  protected firstUpdated() {
+  /** Monaco kommt erst beim ersten Zeigen (nachgeladen, mit Ladeanzeige). */
+  private async createEditor() {
+    const monaco = await loadMonaco().catch(() => undefined);
+    if (!monaco || this.editor) return;
+    await this.updateComplete;
     const e = this.editor = monaco.editor.create(this.host, {
       model: this.doc?.model ?? null, automaticLayout: true, minimap: { enabled: false }, fontSize: 13,
     });
+    if (this.doc) e.restoreViewState(this.doc.view);
     this.marks = e.createDecorationsCollection();
     e.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => void this.runSection());
     e.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.Enter, () => void this.runSection(true));
@@ -46,11 +50,11 @@ export class ScriptApp extends LitElement implements WorkspaceApp {
     this.analyse();
   }
 
-  onShow() { this.editor?.layout(); }
+  onShow() { if (this.editor) this.editor.layout(); else void this.createEditor(); }
   onHide() {}
 
   get source() { return this.doc?.text ?? ''; }
-  set source(s: string) { this.doc?.model.setValue(s); }
+  set source(s: string) { if (this.doc) this.doc.text = s; }
 
   showDoc(d: TextDoc | undefined) {
     if (this.doc && this.editor) this.doc.view = this.editor.saveViewState();
@@ -62,7 +66,7 @@ export class ScriptApp extends LitElement implements WorkspaceApp {
   /** Prüft das Skript kurz nach der letzten Änderung. */
   private analyse() {
     clearTimeout(this.timer);
-    const text = this.doc?.model;
+    const text = this.editor && this.doc?.model;
     this.found = undefined;
     if (text) this.timer = window.setTimeout(() => scripts.check(text.getValue(), d => {
       if (text.isDisposed() || text !== this.doc?.model) return;
@@ -124,7 +128,7 @@ export class ScriptApp extends LitElement implements WorkspaceApp {
 
   /** Führt den Abschnitt mit der Schreibmarke aus. next: danach zum nächsten springen. */
   async runSection(next = false): Promise<boolean> {
-    const lines = this.doc?.model.getLinesContent(), line = this.editor?.getPosition()?.lineNumber ?? 1;
+    const lines = this.doc?.text.split(/\r?\n/), line = this.editor?.getPosition()?.lineNumber ?? 1;
     if (!lines || scripts.busy) return false;
     const all = sectionsOf(lines), s = sectionAt(all, line), after = all[all.indexOf(s) + 1];
     const run = this.execute('section', sectionText(lines, s));
@@ -136,15 +140,16 @@ export class ScriptApp extends LitElement implements WorkspaceApp {
   }
 
   private async execute(mode: 'script' | 'profile' | 'section', source: string): Promise<boolean> {
-    const text = this.doc?.model;
-    if (!text) return false;
-    const r = await scripts.run(mode, source);
+    const doc = this.doc;
+    if (!doc) return false;
+    const r = await scripts.run(mode, source), text = doc.loadedModel;
     if (!r) return false;
-    if (!text.isDisposed()) this.mark(text, r.diagnostics, r.error, r.errorLine);
+    if (text && !text.isDisposed()) this.mark(text, r.diagnostics, r.error, r.errorLine);
     return r.success;
   }
 
-  private mark(text: monaco.editor.ITextModel, found: Diagnostic[], error?: string, errorLine = -1) {
+  private mark(text: Monaco.editor.ITextModel, found: Diagnostic[], error?: string, errorLine = -1) {
+    const monaco = monacoNow()!;
     monaco.editor.setModelMarkers(text, 'script', [
       ...found.map(d => ({
         severity: d.severity === 'error' ? monaco.MarkerSeverity.Error : monaco.MarkerSeverity.Warning,
@@ -160,8 +165,8 @@ export class ScriptApp extends LitElement implements WorkspaceApp {
 
   /** Trennlinien der Abschnitte, der aktuelle ist hinterlegt. */
   private markSections() {
-    const lines = this.doc?.model.getLinesContent() ?? [], all = sectionsOf(lines);
-    if (!this.marks) return;
+    if (!this.marks || !this.doc) return;
+    const monaco = monacoNow()!, lines = this.doc.model.getLinesContent(), all = sectionsOf(lines);
     if (all.length < 2) return this.marks.clear();
     const now = sectionAt(all, this.editor?.getPosition()?.lineNumber ?? 1);
     const line = (from: number, to: number, className: string) => ({ range: new monaco.Range(from, 1, to, 1), options: { isWholeLine: true, className } });

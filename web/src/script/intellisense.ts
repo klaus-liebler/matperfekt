@@ -3,7 +3,7 @@ import * as monaco from 'monaco-editor/editor/editor.api';
 import 'monaco-editor/editor/contrib/suggest/browser/suggestController';
 import 'monaco-editor/editor/contrib/parameterHints/browser/parameterHints';
 import 'monaco-editor/editor/contrib/hover/browser/hoverContribution';
-import { documents } from '../project/documents';
+import { documents, type TextDoc } from '../project/documents';
 import { scripts } from './engine';
 
 const K = monaco.languages.CompletionItemKind;
@@ -12,7 +12,7 @@ const KIND: Record<string, monaco.languages.CompletionItemKind> = { method: K.Me
 const code = (s: string) => '```csharp\n' + s + '\n```';
 
 const ask = (kind: 'complete' | 'signature' | 'hover', m: monaco.editor.ITextModel, p: monaco.Position, token: monaco.CancellationToken) =>
-  scripts.assist(kind, m.getValue(), m.getOffsetAt(p), documents.list.some(d => d.kind === 'blocks' && d.model === m), cancel => token.onCancellationRequested(cancel));
+  scripts.assist(kind, m.getValue(), m.getOffsetAt(p), documents.list.some(d => d.kind === 'blocks' && (d as TextDoc).loadedModel === m), cancel => token.onCancellationRequested(cancel));
 
 monaco.languages.registerCompletionItemProvider('csharp', {
   triggerCharacters: ['.'],

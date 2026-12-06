@@ -1,19 +1,16 @@
 // Ansicht für C#-Blöcke: Monaco-Editor, Kompilieren mit Roslyn im Browser (.NET WebAssembly).
 import { LitElement, html } from 'lit';
 import { customElement, query, state } from 'lit/decorators.js';
-import * as monaco from 'monaco-editor/editor/editor.api';
-import 'monaco-editor/languages/definitions/csharp/register';
-import EditorWorker from 'monaco-editor/editor/editor.worker.start?worker';
 import type { WorkspaceApp } from '@klaus-liebler/ui-shell/shell/workspace-app.ts';
 import { setAppStatus, type StatusKind } from '@klaus-liebler/ui-shell/shell/status-bar.ts';
 import { setAppRibbon } from '@klaus-liebler/ui-shell/shell/ribbon.ts';
-import { compileCSharp, CS_PREFIX } from '../csharp/dotnet';
+import { CS_PREFIX } from '../csharp/dotnet';
+import { loadMonaco, monacoNow, type Monaco } from '../editor/monaco';
+import { scripts } from '../script/engine';
 import { replaceBlocks } from '../engine/library';
 import { log } from '../log';
 import { documents, type TextDoc } from '../project/documents';
 import { project } from '../project/project';
-
-(self as any).MonacoEnvironment = { getWorker: () => new EditorWorker() };
 
 @customElement('code-app')
 export class CodeApp extends LitElement implements WorkspaceApp {
@@ -21,7 +18,7 @@ export class CodeApp extends LitElement implements WorkspaceApp {
   @state() private status: { text: string; kind: StatusKind } = { text: 'Nicht kompiliert. Der erste Lauf lädt die .NET-Laufzeit.', kind: 'idle' };
   @state() private blocks: string[] = [];
   @query('.ca-editor') private host!: HTMLElement;
-  private editor?: monaco.editor.IStandaloneCodeEditor;
+  private editor?: Monaco.editor.IStandaloneCodeEditor;
   private doc?: TextDoc;
   /** Dokument, aus dem die C#-Blöcke der Bibliothek stammen */
   compiled?: TextDoc;
@@ -34,16 +31,21 @@ export class CodeApp extends LitElement implements WorkspaceApp {
   connectedCallback() { super.connectedCallback(); project.subscribe(() => (this.available = `${project.ready} ${documents.active('blocks')?.title}`)); }
   protected createRenderRoot() { return this; }
 
-  protected firstUpdated() {
+  /** Monaco kommt erst beim ersten Zeigen (nachgeladen, mit Ladeanzeige). */
+  private async createEditor() {
+    const monaco = await loadMonaco().catch(() => undefined);
+    if (!monaco || this.editor) return;
+    await this.updateComplete;
     this.editor = monaco.editor.create(this.host, { model: this.doc?.model ?? null, automaticLayout: true, minimap: { enabled: false }, fontSize: 13 });
+    if (this.doc) this.editor.restoreViewState(this.doc.view);
     this.editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyB, () => void this.compile());
   }
 
-  onShow() { this.editor?.layout(); }
+  onShow() { if (this.editor) this.editor.layout(); else void this.createEditor(); }
   onHide() {}
 
   get source() { return this.doc?.text ?? ''; }
-  set source(s: string) { this.doc?.model.setValue(s); }
+  set source(s: string) { if (this.doc) this.doc.text = s; }
 
   showDoc(d: TextDoc | undefined) {
     if (this.doc && this.editor) this.doc.view = this.editor.saveViewState();
@@ -79,8 +81,9 @@ export class CodeApp extends LitElement implements WorkspaceApp {
   private async compileNow(doc: TextDoc): Promise<boolean> {
     this.busy = true;
     try {
-      const { result, types } = await compileCSharp(doc.text, m => (this.status = { text: m, kind: 'busy' }));
-      monaco.editor.setModelMarkers(doc.model, 'csharp', result.diagnostics.map(d => ({
+      const { result, types } = await scripts.compile(doc.text, m => (this.status = { text: m, kind: 'busy' }));
+      const monaco = monacoNow(); // ohne Editor gehen die Meldungen nur ins Protokoll
+      if (monaco) monaco.editor.setModelMarkers(doc.model, 'csharp', result.diagnostics.map(d => ({
         severity: d.severity === 'error' ? monaco.MarkerSeverity.Error : monaco.MarkerSeverity.Warning,
         message: `${d.id}: ${d.message}`,
         startLineNumber: d.line + 1, startColumn: d.column + 1, endLineNumber: d.endLine + 1, endColumn: d.endColumn + 1,

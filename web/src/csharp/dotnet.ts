@@ -45,18 +45,28 @@ let roslyn: Promise<void> | undefined;
 let baseUrl: string | undefined;
 export const setDotnetBase = (url: string) => { baseUrl = url; };
 
+/** Meldet Nachladen vom Server: label beim Beginn, progress unterwegs, null am Ende (Haupt-Thread: ui/loading.ts, Worker: Nachricht an ihn) */
+export type LoadState = { label: string; progress?: string } | null;
+export type LoadReporter = (state: LoadState) => void;
+let report: LoadReporter = () => {};
+export const setLoadReporter = (r: LoadReporter) => { report = r; };
+
 /** Lädt die Laufzeit beim ersten Aufruf (mehrere MB, danach aus dem Browser-Cache). */
 export function loadDotnet(onProgress?: (msg: string) => void): Promise<Interop> {
   runtime ??= (async () => {
-    onProgress?.('.NET-Laufzeit wird geladen …');
-    const url = new URL(DOTNET_DIR + 'dotnet.js', baseUrl ?? document.baseURI).href;
-    const { dotnet } = await import(/* @vite-ignore */ url);
-    const rt = await dotnet.create();
-    api = rt;
-    rt.setModuleImports('matperfekt-host', { call: (op: string, json: string) => scriptHost(op, json) });
-    const exports = await rt.getAssemblyExports(rt.getConfig().mainAssemblyName);
-    rt.runMain().catch(() => {});
-    return exports.MatPerfekt.Wasm.Interop as Interop;
+    const label = 'C#-Laufzeit wird geladen …';
+    onProgress?.(label);
+    report({ label });
+    try {
+      const url = new URL(DOTNET_DIR + 'dotnet.js', baseUrl ?? document.baseURI).href;
+      const { dotnet } = await import(/* @vite-ignore */ url);
+      const rt = await dotnet.withModuleConfig({ onDownloadResourceProgress: (loaded: number, total: number) => report({ label, progress: `${loaded} von ${total} Dateien` }) }).create();
+      api = rt;
+      rt.setModuleImports('matperfekt-host', { call: (op: string, json: string) => scriptHost(op, json) });
+      const exports = await rt.getAssemblyExports(rt.getConfig().mainAssemblyName);
+      rt.runMain().catch(() => {});
+      return exports.MatPerfekt.Wasm.Interop as Interop;
+    } finally { report(null); }
   })();
   runtime.catch(() => { runtime = undefined; });
   return runtime;
@@ -66,8 +76,12 @@ export function loadDotnet(onProgress?: (msg: string) => void): Promise<Interop>
 export function loadRoslyn(onProgress?: (msg: string) => void): Promise<void> {
   roslyn ??= (async () => {
     await loadDotnet(onProgress);
-    onProgress?.('C#-Compiler wird geladen …');
-    for (const a of api!.getConfig().resources?.lazyAssembly ?? []) await api!.INTERNAL.loadLazyAssembly(a.name);
+    const label = 'C#-Compiler wird geladen …', list = api!.getConfig().resources?.lazyAssembly ?? [];
+    onProgress?.(label);
+    report({ label });
+    try {
+      for (const [i, a] of list.entries()) { report({ label, progress: `${i + 1} von ${list.length} Dateien` }); await api!.INTERNAL.loadLazyAssembly(a.name); }
+    } finally { report(null); }
   })();
   roslyn.catch(() => { roslyn = undefined; });
   return roslyn;

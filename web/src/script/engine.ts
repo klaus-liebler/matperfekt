@@ -2,7 +2,9 @@
 import type { Values } from '../engine/expressions';
 import type { Model } from '../engine/model';
 import type { StatusKind } from '@klaus-liebler/ui-shell/shell/status-bar.ts';
-import type { Assist, AssistKind, Diagnostic } from '../csharp/dotnet';
+import type { Assist, AssistKind, CompileResult, Diagnostic } from '../csharp/dotnet';
+import type { BlockType } from '../engine/block';
+import { loadingRelay } from '../ui/loading';
 import { log } from '../log';
 import { csharp, model } from '../model-store';
 import { documents } from '../project/documents';
@@ -41,7 +43,19 @@ class ScriptEngine {
     if (!this.busy || !this.stopRun) return;
     this.worker?.terminate();
     this.worker = undefined;
+    this.awaited = 0; // Antworten der alten Laufzeit kommen nicht mehr
+    this.relay(null);
     this.stopRun();
+  }
+
+  /** Ladeanzeige für .NET/Roslyn im Worker */
+  private relay = loadingRelay(() => this.busy || this.awaited > 0);
+  /** Anfragen, auf die die Oberfläche wartet (Übersetzen, Blockparameter) */
+  private awaited = 0;
+  private await<T>(p: Promise<T>): Promise<T> {
+    this.awaited++;
+    this.relay.refresh();
+    return p.finally(() => { this.awaited--; this.relay.refresh(); });
   }
 
   private getWorker() {
@@ -49,11 +63,27 @@ class ScriptEngine {
       this.worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module', name: 'MatPerfekt-Skript' });
       // Kommt auch außerhalb eines Laufs (Signale aus der Simulation)
       this.worker.addEventListener('message', (e: MessageEvent<FromWorker>) => {
-        if (e.data.type === 'vars') output.setVars(e.data.vars);
+        if (e.data.type === 'loading') this.relay(e.data.state);
+        else if (e.data.type === 'vars') output.setVars(e.data.vars);
         else if (e.data.type === 'print') output.print(e.data.text, e.data.kind ?? 'out');
       });
     }
     return this.worker;
+  }
+
+  /** Übersetzt C#-Blöcke im Skript-Worker (dort sind sie dann auch für Skripte bekannt). */
+  compile(source: string, onProgress?: (text: string) => void): Promise<{ result: CompileResult; types: BlockType[] }> {
+    const id = ++this.requests, worker = this.getWorker();
+    return this.await(new Promise((resolve, reject) => {
+      const answer = (e: MessageEvent<FromWorker>) => {
+        const m = e.data;
+        if (m.type === 'progress' && !this.busy) onProgress?.(m.text);
+        else if (m.type === 'compiled' && m.id === id) { worker.removeEventListener('message', answer); resolve(m); }
+        else if (m.type === 'failed' && !this.busy) { worker.removeEventListener('message', answer); reject(new Error(m.message)); }
+      };
+      worker.addEventListener('message', answer);
+      worker.postMessage({ type: 'compile', id, source, base: document.baseURI } satisfies ToWorker);
+    }));
   }
 
   /** Code-Analyse; nur die neueste Anfrage wird beantwortet. Während eines Laufs kommt die Antwort danach. */
@@ -84,9 +114,12 @@ class ScriptEngine {
   /** Berechnet Blockparameter. Während eines Laufs kommt die Antwort danach, nach einem Abbruch keine. */
   evaluate(expressions: string[], done: (v: Values) => void) {
     const id = ++this.requests, worker = this.getWorker();
+    let answered = () => {};
+    void this.await(new Promise<void>(r => (answered = r)));
     const answer = (e: MessageEvent<FromWorker>) => {
       if (e.data.type !== 'evaluated' || e.data.id !== id) return;
       worker.removeEventListener('message', answer);
+      answered();
       done(e.data.values);
     };
     worker.addEventListener('message', answer);
@@ -95,6 +128,7 @@ class ScriptEngine {
 
   /** Speichert Signale einer Simulation als Variablen. */
   store(t: number[], series: Record<string, number[]>) {
+    // Nur Modelle mit To-Workspace-Blöcken liefern Signale; erst dann startet der Skript-Worker
     if (Object.keys(series).length) this.getWorker().postMessage({ type: 'store', t, series, base: document.baseURI } satisfies ToWorker);
   }
 
@@ -102,6 +136,7 @@ class ScriptEngine {
   async run(mode: Run['mode'], source: string): Promise<Outcome | undefined> {
     if (this.busy) return undefined;
     this.busy = true;
+    this.relay.refresh();
     this.changed();
     if (mode !== 'command') output.start(`── ${mode === 'section' ? 'Abschnitt' : 'Lauf'} ${new Date().toLocaleTimeString()} ──`);
     const say = output.print, t0 = performance.now();
@@ -114,7 +149,7 @@ class ScriptEngine {
           const m = e.data;
           switch (m.type) {
             case 'progress': this.setStatus(m.text, 'busy'); break;
-            case 'print': case 'vars': case 'checked': case 'evaluated': case 'assisted': break; // siehe getWorker, check, evaluate, assist
+            case 'print': case 'vars': case 'checked': case 'evaluated': case 'assisted': case 'compiled': case 'loading': break; // siehe getWorker, check, evaluate, assist, compile
             case 'profile': {
               const code = source.split('\n');
               this.profile = m.lines.map(([line, count, ms]) => ({ line, count, ms, code: code[line]?.trim() ?? '' })).sort((a, b) => b.ms - a.ms);
@@ -156,6 +191,7 @@ class ScriptEngine {
     } finally {
       this.stopRun = undefined;
       this.busy = false;
+      this.relay.refresh();
       this.changed();
       this.onWorkspace();
     }

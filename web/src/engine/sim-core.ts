@@ -6,7 +6,8 @@ import type { Recording } from './io';
 import { byType } from './library';
 import { SimulationError, type SimResult } from './simulator';
 import type { Model } from './model';
-import type { Interop } from '../csharp/dotnet';
+import type { Interop, LoadState } from '../csharp/dotnet';
+import { loadingRelay } from '../ui/loading';
 
 /** Modell, wie es der Kern liest: jeder Parameter als Zahl oder Vektor, auch die Vorgabewerte */
 export function coreModel(m: Model): string {
@@ -63,6 +64,8 @@ export type SimMessage =
   | { type: 'stop' };
 export type SimRequest = { id: number; base: string } & SimMessage;
 export type SimReply = { id: number } & ({ type: 'result'; header: Header; data: Float64Array; ms: number } | { type: 'failed'; message: string });
+/** Vom Worker außer der Reihe: .NET wird nachgeladen (Ladeanzeige im Haupt-Thread) */
+export type SimLoading = { type: 'loading'; state: LoadState };
 
 /** Quelltext der C#-Blöcke, die in dieser Laufzeit zuletzt übersetzt wurden */
 const compiled = new WeakMap<Interop, string>();
@@ -118,7 +121,11 @@ const waiting = new Map<number, (r: SimReply) => void>();
 let backend = (msg: SimRequest): Promise<SimReply> => {
   if (!worker) {
     worker = new Worker(new URL('./sim-worker.ts', import.meta.url), { type: 'module', name: 'MatPerfekt-Simulation' });
-    worker.onmessage = (e: MessageEvent<SimReply>) => { waiting.get(e.data.id)?.(e.data); waiting.delete(e.data.id); };
+    const relay = loadingRelay();
+    worker.onmessage = (e: MessageEvent<SimReply | SimLoading>) => {
+      if (e.data.type === 'loading') return relay(e.data.state);
+      waiting.get(e.data.id)?.(e.data); waiting.delete(e.data.id);
+    };
   }
   return new Promise(res => { waiting.set(msg.id, res); worker!.postMessage(msg); });
 };

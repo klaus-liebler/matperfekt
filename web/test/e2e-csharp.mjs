@@ -168,7 +168,8 @@ try {
   const stopped = await within(30000, 'Stopp', pending);
   check(stopped === false && (await page.textContent('.sa-out')).includes('Abgebrochen'), 'Stopp bricht das Skript ab');
   const again = await within(90000, 'Lauf nach Stopp', page.evaluate(() => window.mp.runScript('Print(1 + 1);')));
-  check(again && (await page.textContent('.sa-out')).includes('2'), 'Nach dem Abbruch läuft das nächste Skript (neue Laufzeit)');
+  const againOut = (await page.textContent('.sa-out')).replace(/\s+/g, ' ').trim();
+  check(again && againOut.includes('2'), `Nach dem Abbruch läuft das nächste Skript (neue Laufzeit): ${again} ${againOut.slice(-200)}`);
 
 
   // Regelungstechnik (Control System Toolbox) im Browser: Beispielskript „Regelung“

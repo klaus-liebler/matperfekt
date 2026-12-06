@@ -16,7 +16,9 @@ const until = (f, arg) => page.waitForFunction(f, arg, { timeout: 60000 });
 const soon = (f, arg) => page.waitForFunction(f, arg, { timeout: 10000 }).then(() => true, () => false);
 /** Mitte eines Elements */
 const center = async sel => { const r = await page.locator(sel).first().evaluate(e => { const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }); return r; };
-const drag = async ([x, y], [x2, y2]) => { await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move((x + x2) / 2, (y + y2) / 2); await page.mouse.move(x2, y2); await page.mouse.up(); };
+// Die modale Ladeanzeige (.NET wird beim ersten Simulieren nachgeladen) fängt Mausereignisse ab
+const idle = () => page.waitForFunction(() => !document.querySelector('dialog.mp-loading[open]'), null, { timeout: 60000 });
+const drag = async ([x, y], [x2, y2]) => { await idle(); await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move((x + x2) / 2, (y + y2) / 2); await page.mouse.move(x2, y2); await page.mouse.up(); };
 
 try {
   await page.addInitScript(() => { window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('Modelle', { create: true }); });
@@ -32,6 +34,9 @@ try {
     for (const [t, x, y] of [['Step', 40, 40], ['Gain', 200, 100], ['ToWorkspace', 400, 200]]) e.addBlock(t, x, y);
     e.fit();
   });
+  // Der erste Lauf lädt die C#-Laufzeit nach (modale Ladeanzeige); danach ist die Oberfläche frei
+  await page.evaluate(() => window.mp.run());
+  await idle();
 
   // Bibliothek: suchen, per Doppelklick einfügen, Namen zählen hoch
   await page.fill('.ma-palette input', 'scope');
@@ -52,11 +57,20 @@ try {
   await page.evaluate(() => { const b = id => window.mp.model.blocks.find(b => b.id === id); Object.assign(b('Scope'), { x: 400, y: 40 }); Object.assign(b('Scope1'), { x: 560, y: 40 }); window.mp.editor.fit(); });
 
   // Verbinden: vom Ausgang zum Eingang und umgekehrt
-  await drag(await center('[data-out="Sprung:0"]'), await center('[data-in="Verstärkung:0"]'));
-  await drag(await center('[data-in="Scope:0"]'), await center('[data-out="Verstärkung:0"]'));
-  await drag(await center('[data-out="Verstärkung:0"]'), await center('[data-in="Scope1:1"]'));
-  await drag(await center('[data-out="Verstärkung:0"]'), await center('[data-in="ToWorkspace:0"]'));
-  check((await lines()).length === 4 && (await page.$$('.dot')).length >= 1, 'Vier Leitungen mit Abzweigpunkt');
+  // Jede Verbindung neu versuchen, falls ein Simulationsergebnis das Diagramm mitten im Ziehen neu zeichnet
+  const connect = async (from, to) => {
+    for (let i = 0, n = (await lines()).length; i < 3; i++) {
+      await drag(await center(from), await center(to));
+      if (await soon(n => window.mp.model.lines.length > n, n)) return;
+      console.log(`  (Verbindung ${from} → ${to} im ${i + 1}. Versuch nicht entstanden)`);
+    }
+  };
+  await connect('[data-out="Sprung:0"]', '[data-in="Verstärkung:0"]');
+  await connect('[data-in="Scope:0"]', '[data-out="Verstärkung:0"]');
+  await connect('[data-out="Verstärkung:0"]', '[data-in="Scope1:1"]');
+  await connect('[data-out="Verstärkung:0"]', '[data-in="ToWorkspace:0"]');
+  const nLines = (await lines()).length, nDots = (await page.$$('.dot')).length;
+  check(nLines === 4 && nDots >= 1, `Vier Leitungen mit Abzweigpunkt (${nLines} Leitungen, ${nDots} Punkte)`);
   check(await page.$$eval('.line > path', p => p.every(e => { const q = e.getAttribute('d').slice(1).split(' L').map(s => s.split(',')); return q.slice(1).every((b, i) => b[0] === q[i][0] || b[1] === q[i][1]); })), 'Alle Leitungen sind rechtwinklig');
 
   // Leitung verschieben: bleibt gespeichert, "Automatisch verlegen" nimmt es zurück
@@ -71,7 +85,12 @@ try {
   check((await lines())[0].route?.length === 1, 'Rückgängig stellt den Verlauf wieder her');
 
   // Signalname über das Menü der Leitung, gilt für alle Abzweige
-  await page.locator('.line[data-line="1"] .hit').first().click({ button: 'right', force: true });
+  // (ein waagrechtes Trefferstück ist 0 px hoch und gilt für Playwright als unsichtbar: per Koordinaten klicken)
+  for (let i = 0; i < 3 && !(await page.$('.ma-menu')); i++) {
+    const [lx, ly] = await center('.line[data-line="1"] .hit');
+    await page.mouse.click(lx, ly, { button: 'right' });
+    await soon(() => document.querySelector('.ma-menu'));
+  }
   await page.click('.ma-menu button:text-is("Signalname …")');
   await page.fill('dialog[open] input', 'y');
   await page.click('dialog[open] button:text-is("Übernehmen")');
@@ -391,7 +410,7 @@ w = Abs(Fft([1, 2, 3, 4]))[0] + Eig(A)[0].Real`));
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/submodell.png` });
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/modell.png` });
 } catch (e) {
-  check(false, 'Ausnahme: ' + e.message);
+  check(false, 'Ausnahme: ' + e.stack);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/fehler.png` });
 } finally {
   await browser.close();

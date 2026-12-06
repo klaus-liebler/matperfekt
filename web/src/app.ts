@@ -17,7 +17,6 @@ import { guarded } from './project/editors';
 import { loadSession, saveSession } from './project/session';
 import { project } from './project/project';
 import { scripts } from './script/engine';
-import './script/intellisense';
 import { sampleControl } from './script/sample-control';
 import logoSvg from './assets/logo.svg?raw';
 import { learn } from './learn/learn';

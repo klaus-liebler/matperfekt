@@ -3,8 +3,10 @@
 // Wie im Skript-Worker: als "Sidecar" startet dotnet.js eine eigene, vollständige Laufzeit.
 (globalThis as { dotnetSidecar?: boolean }).dotnetSidecar = true;
 
-import { loadDotnet, setDotnetBase, withRoslyn } from '../csharp/dotnet';
-import { handle, type SimReply, type SimRequest } from './sim-core';
+import { loadDotnet, setDotnetBase, setLoadReporter, withRoslyn } from '../csharp/dotnet';
+import { handle, type SimLoading, type SimReply, type SimRequest } from './sim-core';
+
+setLoadReporter(state => (self as unknown as Worker).postMessage({ type: 'loading', state } satisfies SimLoading));
 
 self.onmessage = async (e: MessageEvent<SimRequest>) => {
   const post = (r: SimReply) => (self as unknown as Worker).postMessage(r, r.type === 'result' ? [r.data.buffer] : []);

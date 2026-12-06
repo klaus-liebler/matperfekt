@@ -1,6 +1,6 @@
 // Geöffnete Dokumente (Tabs). Jedes hat seinen eigenen Inhalt, Rückgängig-Verlauf und seine Datei;
 // vorn ist immer höchstens eines (front), jede Ansicht merkt sich das zuletzt gezeigte ihrer Art.
-import * as monaco from 'monaco-editor/editor/editor.api';
+import { monacoNow, type Monaco } from '../editor/monaco';
 import type { Model } from '../engine/model';
 import { History, modelOf, modelText, serialize, usesCSharp } from '../model-io';
 import { fileName, type FileKind } from './files';
@@ -26,19 +26,34 @@ abstract class BaseDoc {
 
 /** C#-Skript oder C#-Blöcke. */
 export class TextDoc extends BaseDoc {
-  readonly model: monaco.editor.ITextModel;
-  view: monaco.editor.ICodeEditorViewState | null = null;
+  view: Monaco.editor.ICodeEditorViewState | null = null;
+  /** Monaco-Modell, erst angelegt, wenn ein Editor es braucht; bis dahin gilt text/saved. */
+  private m?: Monaco.editor.ITextModel;
   private savedVersion = -1;
-  constructor(readonly kind: 'script' | 'blocks', name: string, text: string, saved = true) {
+  constructor(readonly kind: 'script' | 'blocks', name: string, private initial: string, private saved = true) {
     super(name);
-    this.model = monaco.editor.createModel(text, 'csharp');
-    this.mark(saved);
-    this.model.onDidChangeContent(() => project.changed());
   }
-  get text() { return this.model.getValue(); }
-  get dirty() { return this.model.getAlternativeVersionId() !== this.savedVersion; }
+  /** Nur nach loadMonaco() (editor/monaco.ts) */
+  get model(): Monaco.editor.ITextModel {
+    if (!this.m) {
+      const monaco = monacoNow();
+      if (!monaco) throw new Error('Der Editor ist noch nicht geladen.');
+      this.m = monaco.editor.createModel(this.initial, 'csharp');
+      this.savedVersion = this.saved ? this.m.getAlternativeVersionId() : -1;
+      this.m.onDidChangeContent(() => project.changed());
+    }
+    return this.m;
+  }
+  /** Das Modell, falls schon angelegt */
+  get loadedModel() { return this.m; }
+  get text() { return this.m ? this.m.getValue() : this.initial; }
+  set text(s: string) {
+    if (this.m) this.m.setValue(s);
+    else { this.initial = s; this.saved = false; project.changed(); }
+  }
+  get dirty() { return this.m ? this.m.getAlternativeVersionId() !== this.savedVersion : !this.saved; }
   fileText() { return this.text; }
-  mark(saved: boolean) { this.savedVersion = saved ? this.model.getAlternativeVersionId() : -1; }
+  mark(saved: boolean) { if (this.m) this.savedVersion = saved ? this.m.getAlternativeVersionId() : -1; else this.saved = saved; }
 }
 
 export class ModelDoc extends BaseDoc {

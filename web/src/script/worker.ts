@@ -5,10 +5,11 @@
 (globalThis as { dotnetSidecar?: boolean }).dotnetSidecar = true;
 
 import { simulateIn } from '../engine/sim-core';
-import { loadDotnet, assistCSharp, checkCSharpScript, compileCSharp, CS_PREFIX, evaluateCSharp, runCSharpScript, setDotnetBase, storeSeries, syncEvaluator, type Assist, type AssistKind, type ScriptResult } from '../csharp/dotnet';
+import { loadDotnet, assistCSharp, checkCSharpScript, compileCSharp, CS_PREFIX, evaluateCSharp, runCSharpScript, setDotnetBase, setLoadReporter, storeSeries, type LoadState, type CompileResult, syncEvaluator, type Assist, type AssistKind, type ScriptResult } from '../csharp/dotnet';
 import { replaceBlocks } from '../engine/library';
 import type { Values } from '../engine/expressions';
 import type { Model } from '../engine/model';
+import type { BlockType } from '../engine/block';
 import { createScriptHost, type Figure, type Variable } from './host';
 
 /** figures: offene Diagramme, in die ein Abschnitt oder Befehl weiterzeichnet */
@@ -18,10 +19,15 @@ export type ToWorker = { type: 'check'; id: number; source: string; base: string
   /** Blockparameter berechnen */
   | { type: 'evaluate'; id: number; expressions: string[]; base: string }
   /** Signale einer Simulation als Variablen speichern */
-  | { type: 'store'; t: number[]; series: Record<string, number[]>; base: string };
+  | { type: 'store'; t: number[]; series: Record<string, number[]>; base: string }
+  /** C#-Blöcke übersetzen (Code-Editor); die Blöcke gelten danach auch für Skripte */
+  | { type: 'compile'; id: number; source: string; base: string };
 export type Run = { type: 'run'; mode: 'script' | 'profile' | 'section' | 'command'; source: string; base: string; current: Model; csharp: string; figures: Figure[] };
 export type FromWorker =
   | { type: 'progress'; text: string }
+  /** .NET/Roslyn wird nachgeladen (Ladeanzeige im Haupt-Thread) */
+  | { type: 'loading'; state: LoadState }
+  | { type: 'compiled'; id: number; result: CompileResult; types: BlockType[] }
   | { type: 'print'; text: string; kind?: 'info' | 'error' }
   /** update: das Skript hat mit CurrentModel() das offene Modell gelesen und gibt es geändert zurück */
   | { type: 'show'; model: Model; update: boolean }
@@ -34,6 +40,7 @@ export type FromWorker =
   | { type: 'failed'; message: string; stack?: string };
 
 const post = (m: FromWorker) => (self as unknown as Worker).postMessage(m);
+setLoadReporter(state => post({ type: 'loading', state }));
 let compiledBlocks: string | undefined;
 
 /** Die C#-Blöcke des Projekts auch hier übersetzen, damit Skripte sie nutzen können. */
@@ -62,6 +69,15 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
     setDotnetBase(msg.base);
     const values = await evaluateCSharp(msg.expressions).catch(err => new Map(msg.expressions.map(x => [x, { scalar: false, error: (err as Error).message }])));
     post({ type: 'evaluated', id: msg.id, values });
+    return;
+  }
+  if (msg.type === 'compile') {
+    setDotnetBase(msg.base);
+    try {
+      const { result, types } = await compileCSharp(msg.source, text => post({ type: 'progress', text }));
+      if (result.success) { compiledBlocks = msg.source; replaceBlocks(CS_PREFIX, types); }
+      post({ type: 'compiled', id: msg.id, result, types });
+    } catch (err) { post({ type: 'failed', message: (err as Error).message }); }
     return;
   }
   if (msg.type === 'store') {
