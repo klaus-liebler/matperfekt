@@ -140,9 +140,12 @@ scope-window nav i { width: 1px; height: 16px; margin: 0 4px; background: #47556
 .sw-plot canvas { position: absolute; inset: 0; width: 100%; height: 100%; } .sw-plot canvas.measure { cursor: ew-resize; }
 /* Messtabelle (Scope und Skript-Diagramme): feste Spalten, gleich breite Zahlen, nie breiter als das Diagramm; wird es eng, wird die Schrift kleiner */
 :is(scope-window footer, .sa-fig-measure) { container-type: inline-size; overflow: hidden; }
-.sw-measure { border-collapse: collapse; table-layout: fixed; width: 100%; font-size: clamp(8px, 1.45cqi, 12px); font-variant-numeric: tabular-nums; }
-.sw-measure :is(th, td) { padding: 2px 0.6em; text-align: right; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sw-measure :is(th, td):first-child { text-align: left; width: 18%; }
+.sw-measure { border-collapse: collapse; table-layout: fixed; width: 100%; font-size: clamp(8px, 1.6cqi, 12px); font-variant-numeric: tabular-nums; }
+/* Zahlen nie abschneiden (rechtsbündig würde das Vorzeichen verschwinden): sie dürfen höchstens in den Abstand der Nachbarspalte ragen */
+.sw-measure :is(th, td) { padding: 2px 0.6em; text-align: right; font-weight: 400; white-space: nowrap; }
+.sw-measure :is(th, td):first-child, .sw-measure thead tr:first-child th { overflow: hidden; text-overflow: ellipsis; }
+.sw-measure :is(th, td):first-child { text-align: left; } .sw-measure col.sw-name { width: 16%; }
+@container (width < 440px) { .sw-measure { font-size: 7px; } .sw-measure :is(th, td) { padding: 1px 0.15em; } .sw-measure col.sw-name { width: 10%; } }
 .sw-measure thead tr:first-child th { text-align: left; }
 scope-window .sw-measure th { color: #aeb6c4; }
 scope-window footer { padding: 3px 10px; border-top: 1px solid #3b4252; color: #aeb6c4; }

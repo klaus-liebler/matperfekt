@@ -48,7 +48,9 @@ export function measureRows(series: MeasuredSeries[], [a, b]: [number, number], 
 
 export function measureTable(series: MeasuredSeries[], cursors: [number, number], o: MeasureOptions = {}): TemplateResult {
   const { head, range, stats, rows, x } = measureRows(series, cursors, o), [a, b] = cursors;
-  return html`<table class="sw-measure"><thead><tr><th colspan="4">${head}</th>
+  // Spaltenbreiten fest vorgeben: bei table-layout: fixed nähme der Browser sie sonst aus der ersten Zeile (dort mit colspan)
+  const n = 3 + stats.length;
+  return html`<table class="sw-measure"><colgroup><col class="sw-name">${Array.from({ length: n }, () => html`<col>`)}</colgroup><thead><tr><th colspan="4">${head}</th>
       <th colspan=${stats.length} class="sw-range" title="Statistik nur zwischen den beiden Messlinien">Bereich ${range}${o.xlabel ? html` <span class="sw-xlabel">(${o.xlabel})</span>` : ''}</th></tr>
     <tr><th></th><th>${x} = ${fixed(a)}</th><th>${x} = ${fixed(b)}</th><th>Δ</th>${stats.map(h => html`<th>${h}</th>`)}</tr></thead>
     <tbody>${rows.map(({ s, values }) => html`<tr><td style="color:${s.color}" title=${s.label}>${s.label}</td>${values.map(v => html`<td>${fixed(v)}</td>`)}</tr>`)}</tbody></table>`;
