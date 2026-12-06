@@ -359,7 +359,7 @@ Funktionen ohne `Response` im Namen zeichnen in das aktuelle Diagramm und geben 
 | Wendetangente (kein MATLAB-Befehl) | `var w = InflectionTangent(G);` oder `InflectionTangent(y, t, yEnd)`: `w.TE` (Ersatztotzeit T<sub>E</sub>), `w.TB` (Ausgleichszeit T<sub>B</sub>), `w.Ratio`, Wendepunkt `w.Tw`, `w.Yw` |
 | `bode(G)`, `[mag,phase,w] = bode(G)` | `Bode(G)`, `BodeResponse(G)` |
 | `margin(G)`, `[Gm,Pm,Wcg,Wcp] = margin(G)` | `MarginPlot(G)`, `var m = Margin(G); m.Gm, m.Pm, m.Wcg, m.Wcp` |
-| `allmargin(G)` | `var a = Allmargin(G);` alle Durchtritte: `a.GainMargin`, `a.GMFrequency`, `a.PhaseMargin`, `a.PMFrequency`, `a.DelayMargin` (in s, zeitdiskret in Abtastschritten; bei negativer Phasenreserve mit φ + 360°), `a.Stable` (geschlossener Kreis). `Margin` nimmt daraus die kleinsten Reserven |
+| `allmargin(G)` | `var a = Allmargin(G);` alle Durchtritte: `a.GainMargin`, `a.GMFrequency`, `a.PhaseMargin`, `a.PMFrequency`, `a.DelayMargin` (in s, zeitdiskret in Abtastschritten; bei negativer Phasenreserve mit φ + 360°), `a.Stable` (geschlossener Kreis). Mit Totzeit nur bis zur oberen Grenze des Bode-Rasters, `Allmargin(G, maxFrequency: 300)` sucht weiter. `Margin` nimmt daraus die kleinsten Reserven |
 | `bandwidth(G)`, `bandwidth(G,dbdrop)` | `Bandwidth(G)`, `Bandwidth(G, -6)`: erste Frequenz, bei der der Betrag 3 dB (bzw. dbdrop) unter den stationären Wert fällt; unendlich, wenn nie, NaN mit Integrator |
 | `nichols(G)`, `sigma(G)` | `Nichols(G)` (Betrag in dB über der Phase, kritischer Punkt bei −180°/0 dB), `Sigma(G)` (Singulärwerte; bei einem Ein- und Ausgang der Betrag in dB) |
 | `nyquist`, `pzmap`, `rlocus` | `Nyquist(G)`, `Pzmap(G)`, `Rlocus(G)` |
@@ -425,6 +425,20 @@ Print(Allmargin(L));
   PhaseMargin = [4.2419]° bei [1.4472] rad/s
   DelayMargin = [0.051158] bei [1.4472] rad/s
   Stable = ja
+```
+
+```csharp test
+// Mit Totzeit gibt es unendlich viele Phasendurchgänge: gesucht wird bis zur oberen Grenze des Bode-Rasters (hier 100 rad/s),
+// maxFrequency legt die Grenze selbst fest
+var G = Tf(new[] { 2.0 }, new[] { 1.0, 1 });
+G.InputDelay = 0.5;
+Print(Allmargin(G).GMFrequency.Length);
+Print(Allmargin(G, maxFrequency: 30).GMFrequency);
+```
+
+```text
+8
+[3.6732 15.834 28.345]
 ```
 
 ```csharp test

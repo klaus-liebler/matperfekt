@@ -28,12 +28,16 @@ namespace MatPerfekt.Scripting
         /// <summary>
         /// Alle Stabilitätsreserven des offenen Kreises sys (wie allmargin). DelayMargin: zusätzliche Totzeit bis zur
         /// Stabilitätsgrenze, in s (zeitdiskret: in Abtastschritten); bei negativer Phasenreserve mit φ + 360°.
-        /// Stable: der geschlossene Kreis feedback(sys, 1) ist stabil.
+        /// Stable: der geschlossene Kreis feedback(sys, 1) ist stabil. Mit Totzeit gibt es unendlich viele Phasendurchgänge:
+        /// gesucht wird dann nur bis zur oberen Grenze des Bode-Rasters (eine Dekade über der höchsten Eckfrequenz bzw.
+        /// 1/Tt); maxFrequency (rad/s) legt die obere Grenze selbst fest.
         /// </summary>
-        public static AllMarginResult Allmargin(Lti sys)
+        public static AllMarginResult Allmargin(Lti sys, double maxFrequency = double.NaN)
         {
             if (sys == null) throw new ArgumentNullException(nameof(sys));
-            var (gains, phases) = Crossings(sys);
+            if (!double.IsNaN(maxFrequency) && !(maxFrequency > 0 && double.IsFinite(maxFrequency)))
+                throw new ArgumentException("Allmargin: maxFrequency muss eine positive Frequenz in rad/s sein");
+            var (gains, phases) = Crossings(sys, maxFrequency);
             var dm = phases.Select(p =>
             {
                 double rad = p.Margin * Math.PI / 180;
@@ -47,11 +51,24 @@ namespace MatPerfekt.Scripting
         }
 
         /// <summary>Phasendurchgänge (Amplitudenreserve, Frequenz) und Betragsdurchgänge (Phasenreserve in °, Frequenz)</summary>
-        private static (List<(double Margin, double W)> Gain, List<(double Margin, double W)> Phase) Crossings(Lti sys)
+        /// <remarks>
+        /// Suchbereich: Bode-Raster eine Dekade nach unten und oben erweitert. Mit Totzeit (zeitkontinuierlich) nur bis zur
+        /// oberen Grenze des Bode-Rasters, sonst kämen Phasendurchgänge alle 2π/Tt ohne Ende dazu; maxFrequency legt die
+        /// Grenze fest.
+        /// </remarks>
+        private static (List<(double Margin, double W)> Gain, List<(double Margin, double W)> Phase) Crossings(Lti sys, double maxFrequency = double.NaN)
         {
             var w = DefaultFrequencies(sys);
-            // fein abtasten, dann Nullstellen der Kriterien per Bisektion
-            w = Logspace(Math.Log10(w[0]) - 1, Math.Log10(w[^1]) + 1, 4000);
+            double lo = Math.Log10(w[0]) - 1, hi = Math.Log10(w[^1]) + 1;
+            bool delay = sys.InputDelay > 0 && !sys.IsDiscrete;
+            if (!double.IsNaN(maxFrequency)) hi = Math.Log10(maxFrequency);
+            else if (delay) hi = Math.Log10(w[^1]);
+            if (hi <= lo) lo = hi - 2;
+            // fein abtasten (mind. 800 Punkte je Dekade, mit Totzeit mind. 40 je Periode 2π/Tt), dann Bisektion
+            int n = (int)Math.Max(4000, (hi - lo) * 800);
+            if (delay) n = (int)Math.Max(n, Math.Pow(10, hi) * sys.InputDelay / (2 * Math.PI) * 40 * Math.Log(10) * (hi - lo));
+            if (n > 400_000) throw new ArgumentException("Allmargin: maxFrequency zu groß für diese Totzeit (zu viele Durchtritte)");
+            w = Logspace(lo, hi, n);
             if (sys.IsDiscrete) w = w.Where(x => x < Math.PI / sys.Ts).ToArray();
             var r = BodeResponse(sys, w);
             var gains = new List<(double, double)>(); var phases = new List<(double, double)>();

@@ -94,6 +94,34 @@ public class FrequencyAnalysisTests
     }
 
     [Fact]
+    public void TotzeitSuchtBisZurBodeGrenzeOderMaxFrequency()
+    {
+        // 2/(s+1)·e^(−0,5s): Phasendurchgänge bei −atan(ω) − 0,5ω = −180° − k·360°, ohne Ende. Bode-Raster bis 100 rad/s.
+        var g = Script.Tf(new[] { 2.0 }, new[] { 1.0, 1 });
+        g.InputDelay = 0.5;
+        var a = Allmargin(g);
+        Assert.Equal(8, a.GMFrequency.Length);
+        Assert.Equal(3.6731936287076268, a.GMFrequency[0], 6);   // Werte aus MATLAB R2025b
+        Assert.Equal(1.9034410572682772, a.GainMargin[0], 6);
+        Assert.Equal(91.128127231883468, a.GMFrequency[^1], 5);
+        Assert.Equal(120 - 0.5 * Math.Sqrt(3) * 180 / Math.PI, a.PhaseMargin[0], 6);  // |G| = 1 bei ω = √3 (MATLAB: 70.3826)
+        foreach (var (w, gm) in a.GMFrequency.Zip(a.GainMargin))
+        {
+            Assert.Equal(Math.PI, Math.Abs(Freqresp(g, new[] { w })[0].Phase), 8);
+            Assert.Equal(Math.Sqrt(1 + w * w) / 2, gm, 8);
+        }
+        var b = Allmargin(g, maxFrequency: 110);  // wie MATLAB: 9 Durchtritte bis 103,67 rad/s
+        Assert.Equal(9, b.GMFrequency.Length);
+        Assert.Equal(103.67255756846318, b.GMFrequency[^1], 103.68 * 1e-3);  // MATLAB auf 2e-4 genau, exakt: atan(ω) + ω/2 = 17π
+        Assert.Equal(17 * Math.PI, Math.Atan(b.GMFrequency[^1]) + b.GMFrequency[^1] / 2, 9);
+        Assert.Equal(80, Allmargin(g, 1000).GMFrequency.Length);
+        Assert.Equal(a.PhaseMargin, b.PhaseMargin);
+        Assert.Throws<ArgumentException>(() => Allmargin(g, -1));
+        Assert.Throws<ArgumentException>(() => Allmargin(g, 1e9));
+        Assert.Equal(1.9034410572682772, Margin(g).Gm, 6);
+    }
+
+    [Fact]
     public void BandbreiteMitTotzeitUndZeitdiskret()
     {
         var g = Script.Tf(new[] { 1.0 }, new[] { 1.0, 1 });
