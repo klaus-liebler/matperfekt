@@ -43,6 +43,13 @@ import { connectedDevice } from './monitor-app';
 import './model-app.css';
 
 /** Kleines Symbol für Parameter, die im Betrieb einstellbar sind (Schieberegler) */
+/** Einheit eines Zahlenparameters, aus dem Namen (_Hz, _Prozent, _rad) oder der Hilfe („… in s“) */
+function unitOf(d: ParamDef) {
+  if (d.check || d.options || d.key || typeof d.default === 'string') return '';
+  const suffix = /_(Hz|Prozent|rad)$/.exec(d.name)?.[1];
+  if (suffix) return suffix === 'Prozent' ? '%' : suffix;
+  return /\bin (s|ms|Hz|%|V|rad|°C)(?=[\s.,;)]|$)/.exec(d.help ?? '')?.[1] ?? '';
+}
 const TUNE = svg`<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.2"/><circle cx="5" cy="4" r="1.8"/><circle cx="11" cy="8" r="1.8"/><circle cx="7" cy="12" r="1.8"/></svg>`;
 
 @customElement('model-app')
@@ -133,7 +140,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
       const bar = shell.querySelector('.rb-groups[aria-label="Simulation"]');
       if (!bar) this.settings.remove(); else if (this.settings.parentElement !== bar) bar.append(this.settings);
     } });
-    window.addEventListener('keydown', e => { this.onKey(e); this.onKnobKey(e); });
+    window.addEventListener('keydown', e => { this.onKey(e); this.onKnobKey(e); this.onEscape(e); });
     onLibraryChange(() => { this.libVersion++; this.editor.render(); });
     project.subscribe(() => this.requestUpdate());
     // Im Hintergrund drosselt der Browser die Zeitgeber: dann darf kein Modell ein Gerät regeln
@@ -303,6 +310,13 @@ export class ModelApp extends LitElement implements WorkspaceApp {
       const dir = b.type !== 'VariableValue' || knobProblem(this.knob(b)) ? 0 : is(b, 'TasteAuf') ? 1 : is(b, 'TasteAb') ? -1 : 0;
       if (dir) { e.preventDefault(); this.turn(b, stepped(this.knob(b), this.knobValue(b, k), dir), true, k); }
     }
+  }
+
+  /** Esc schließt das Eigenschaftenfenster (hebt die Auswahl auf) */
+  private onEscape(e: KeyboardEvent) {
+    if (e.key !== 'Escape' || this.hidden || e.defaultPrevented || !(this.selected || this.shape || this.selectedLine)) return;
+    if ((e.target as Element).closest?.('dialog, .monaco-editor, .ma-rename, .ma-menu')) return;
+    this.editor.select(null);
   }
 
   private setGrid(on: boolean) { this.grid = this.editor.grid = on; localStorage.setItem('matperfekt.grid', on ? '1' : '0'); }
@@ -704,9 +718,20 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   }
 
   /** Eine Zeile im Panel: Beschriftung, Eingabe, Markierung für Tune. Hinweise stehen im Tooltip. */
-  private row(label: string, control: unknown, help?: string, tunable = false) {
-    return html`<label class="ma-row" title=${help ?? label}><span class="ma-key">${label}</span>${control}${tunable
+  private row(label: string, control: unknown, help?: string, tunable = false, unit = '') {
+    return html`<label class="ma-row" title=${help ?? label}><span class="ma-key">${label}</span>${control}${unit ? html`<span class="ma-unit">${unit}</span>` : nothing}${tunable
       ? html`<span class="ma-tune" title="Im Betrieb einstellbar (Monitor & Tune)">${TUNE}</span>` : nothing}</label>`;
+  }
+
+  /** Abschnitt im Eigenschaftenfenster */
+  private section(title: string, body: unknown, note?: unknown) {
+    return html`<section class="ma-sec"><h4>${title}${note ?? nothing}</h4>${body}</section>`;
+  }
+
+  /** Kopf: Symbol des Blocks, Name zum Bearbeiten, Blocktyp, Schließen */
+  private renderHead(icon: unknown, title: unknown, type: string) {
+    return html`<header class="ma-head">${icon}<div class="ma-title">${title}<span class="ma-type">${type}</span></div>
+      <button class="ma-close" title="Schließen (Esc)" aria-label="Eigenschaften schließen" @click=${() => this.editor.select(null)}>×</button></header>`;
   }
 
   /** Trenner links am Panel: Breite ziehen, Doppelklick stellt sie zurück. */
@@ -721,28 +746,43 @@ export class ModelApp extends LitElement implements WorkspaceApp {
 
   private renderProps() {
     const b = this.selected, s = this.shape;
-    if (s) return html`${shapeProps(s, done => { this.editor.render(); if (done) this.commit(); this.requestUpdate(); })}
-      <p class="hint">Grafik ändert die Simulation nicht. Rechtecke liegen unter den Blöcken, Texte darüber.</p>
-      <div class="ma-buttons"><button @click=${() => this.editor.arrange(true)}>Nach vorn</button><button @click=${() => this.editor.arrange(false)}>Nach hinten</button></div>`;
-    if (!b) return html`<p class="hint">Block, Leitung oder Grafik anklicken. Blöcke aus der Bibliothek hineinziehen, von Port zu Port ziehen verbindet, Entf löscht. Leitungen lassen sich mit der Maus verschieben, „…“ an der Leitung ändert den Signalnamen.</p>`;
+    if (s) return html`${this.renderHead(html`<svg class="ma-icon" viewBox="0 0 60 40" aria-hidden="true">${unsafeSVG(SHAPES[s.type].icon)}</svg>`,
+        html`<b class="ma-name-static">${SHAPES[s.type].label}</b>`, 'Grafik')}
+      <div class="ma-props-scroll">
+        ${this.section('Darstellung', shapeProps(s, done => { this.editor.render(); if (done) this.commit(); this.requestUpdate(); }))}
+        ${this.section('Anordnung', html`<div class="ma-buttons"><button @click=${() => this.editor.arrange(true)}>Nach vorn</button><button @click=${() => this.editor.arrange(false)}>Nach hinten</button></div>
+          <small class="hint">Grafik ändert die Simulation nicht. Rechtecke liegen unter den Blöcken, Texte darüber.</small>`)}
+      </div>`;
+    if (!b) return nothing;
     const bt = byType.get(b.type);
-    if (!bt) return html`<p><b>${b.id}</b></p><p class="hint">Blocktyp fehlt. C#-Code neu kompilieren.</p>`;
+    const name = html`<input type="text" spellcheck="false" class="ma-name" aria-label="Name" title="Name: Beschriftung unter dem Block" .value=${this.field(b.id)}
+      @input=${(e: Event) => (e.target as HTMLInputElement).setCustomValidity('')}
+      @change=${(e: Event) => {
+        const inp = e.target as HTMLInputElement, error = this.editor.renameBlock(b, inp.value.trim());
+        if (error) { inp.setCustomValidity(error); inp.reportValidity(); }
+      }}>`;
+    if (!bt) return html`${this.renderHead(nothing, name, b.type)}<div class="ma-props-scroll"><p class="hint">Blocktyp fehlt. C#-Code neu kompilieren.</p></div>`;
+    const g = look(bt, b.params, numericParams(b, this.values));
+    const icon = html`<svg class="ma-icon blk ${b.type.startsWith(CS_PREFIX) ? 'cs' : ''}" viewBox="-1 -1 ${g.w + 2} ${g.h + 2}" aria-hidden="true">${unsafeSVG(g.svg)}</svg>`;
     const pin = isIo(b.type) ? this.ioProblems().get(this.key(b)) : undefined, note = isIo(b.type) && !pin ? pinNote(Number(numericParams(b, this.values).Pin ?? (b.type === 'RgbLed' ? 48 : 1))) : undefined;
-    return html`<p><span class="chip">${bt.label ?? bt.type}</span></p>${pin ? html`<small class="ma-error">${pin}</small>` : ''}${note && b.type !== 'RgbLed' ? html`<small class="hint">${note}</small>` : ''}
-      ${this.row('Name', html`<input type="text" spellcheck="false" class="ma-name" .value=${this.field(b.id)}
-        @input=${(e: Event) => (e.target as HTMLInputElement).setCustomValidity('')}
-        @change=${(e: Event) => {
-          const inp = e.target as HTMLInputElement, error = this.editor.renameBlock(b, inp.value.trim());
-          if (error) { inp.setCustomValidity(error); inp.reportValidity(); }
-        }}>`, 'Beschriftung unter dem Block')}
-      ${bt.params.length ? bt.params.filter(p => !p.when || p.when(resolve(bt, numericParams(b, this.values)).p)).map(p => this.row(p.name, this.paramInput(b, p), p.help, p.tunable))
-        : html`<p class="hint">Keine Parameter</p>`}
-      ${b.type === 'Lookup' ? this.renderCurve(b) : ''}
-      ${b.type === 'PTn' ? this.renderPtn(b) : ''}
-      ${b.type === 'Submodel' ? html`<button class="ma-keep" @click=${() => this.enter([...this.path, b.id])}>Submodell öffnen</button><small class="hint">Oder Doppelklick auf den Block. Ein- und Ausgänge sind die Blöcke Submodelleingang und Submodellausgang darin.</small>` : ''}
-      ${b.type === 'VariableValue' && this.knobs.has(this.key(b)) ? html`<button class="ma-keep" @click=${() => this.setParam(b, 'Startwert', this.knobValue(b))}>${this.knobValue(b)} als Startwert übernehmen</button>` : ''}
-      ${b.type === 'RgbLed' ? html`<button class="ma-keep" ?disabled=${!connectedDevice() || !!this.live} title=${connectedDevice() ? 'Lässt die LED an diesem Pin 1 s weiß leuchten' : 'Erst ein Gerät verbinden'}
-        @click=${() => void this.testLed(b)}>LED testen</button><small class="hint">Bleibt sie dunkel: anderen Pin wählen. Beim Einschalten blitzt die LED rot, wenn sie an GPIO 48 hängt, grün bei GPIO 38.</small>` : ''}`;
+    const shown = bt.params.filter(p => !p.when || p.when(resolve(bt, numericParams(b, this.values)).p));
+    const rows = (list: ParamDef[]) => list.map(p => this.row(p.name, this.paramInput(b, p), p.help, p.tunable, unitOf(p)));
+    const fixed = shown.filter(p => !p.tunable), tunable = shown.filter(p => p.tunable);
+    const extra = b.type === 'Lookup' ? this.section('Kennlinie', this.renderCurve(b))
+      : b.type === 'PTn' ? this.section('Ersatzmodell', this.renderPtn(b))
+      : b.type === 'Submodel' ? this.section('Submodell', html`<button class="ma-keep" @click=${() => this.enter([...this.path, b.id])}>Submodell öffnen</button><small class="hint">Oder Doppelklick auf den Block. Ein- und Ausgänge sind die Blöcke Submodelleingang und Submodellausgang darin.</small>`)
+      : b.type === 'VariableValue' && this.knobs.has(this.key(b)) ? this.section('Im Lauf', html`<button class="ma-keep" @click=${() => this.setParam(b, 'Startwert', this.knobValue(b))}>${this.knobValue(b)} als Startwert übernehmen</button>`)
+      : b.type === 'RgbLed' ? this.section('Gerät', html`<button class="ma-keep" ?disabled=${!connectedDevice() || !!this.live} title=${connectedDevice() ? 'Lässt die LED an diesem Pin 1 s weiß leuchten' : 'Erst ein Gerät verbinden'}
+        @click=${() => void this.testLed(b)}>LED testen</button><small class="hint">Bleibt sie dunkel: anderen Pin wählen. Beim Einschalten blitzt die LED rot, wenn sie an GPIO 48 hängt, grün bei GPIO 38.</small>`)
+      : nothing;
+    return html`${this.renderHead(icon, name, bt.label ?? bt.type)}
+      <div class="ma-props-scroll">
+        ${pin ? html`<small class="ma-error ma-note">${pin}</small>` : nothing}${note && b.type !== 'RgbLed' ? html`<small class="hint ma-note">${note}</small>` : nothing}
+        ${!shown.length ? html`<p class="hint">Keine Parameter</p>` : nothing}
+        ${fixed.length ? this.section('Parameter', rows(fixed)) : nothing}
+        ${tunable.length ? this.section('Im Betrieb einstellbar', rows(tunable), html`<span class="ma-tune" title="Lassen sich bei laufender Simulation und auf dem Gerät ändern (Monitor & Tune)">${TUNE}</span>`) : nothing}
+        ${extra}
+      </div>`;
   }
   private async testLed(b: BlockInstance) {
     const hw = connectedDevice();
@@ -879,13 +919,10 @@ export class ModelApp extends LitElement implements WorkspaceApp {
           ${['Modell', ...this.path].map((name, i) => i === this.path.length ? html`<b>${name}</b>` : html`<a href="#" @click=${(e: Event) => { e.preventDefault(); this.enter(this.path.slice(0, i)); }}>${name}</a> ›`)}</nav>` : nothing}
         <svg id="diagram"></svg>
       </section>
-      <aside class="ma-props" style="width:${this.propsWidth}px">
+      <aside class="ma-props ${this.selected || this.shape ? 'open' : ''}" style="width:${this.propsWidth}px" aria-label="Eigenschaften" ?inert=${!(this.selected || this.shape)}>
         <div class="ma-split" title="Breite ziehen, Doppelklick: Standard" @mousedown=${(e: MouseEvent) => this.resize(e)}
           @dblclick=${() => { this.propsWidth = 260; localStorage.removeItem('matperfekt.propsWidth'); }}></div>
-        <div class="ma-props-body">
-          <h3>Eigenschaften</h3>
-          ${this.renderProps()}
-        </div>
+        <div class="ma-props-body">${this.renderProps()}</div>
       </aside>${this.renderMenu()}`;
   }
 }

@@ -51,10 +51,9 @@ export function shapeProps(s: Shape, changed: (done: boolean) => void): Template
   const check = (label: string, on: boolean, f: (on: boolean) => Partial<Shape>) => html`<label class="ma-row"><span class="ma-key">${label}</span><input type="checkbox" class="ma-check" .checked=${live(on)} @change=${(e: Event) => set(f((e.target as HTMLInputElement).checked))}></label>`;
   const dash = (label: string) => html`<label class="ma-row"><span class="ma-key">${label}</span><select .value=${live(s.dash!)} @change=${(e: Event) => set({ dash: (e.target as HTMLSelectElement).value as Shape['dash'] })}>
     ${Object.entries(DASHES).map(([k, v]) => html`<option value=${k} ?selected=${k === s.dash}>${v}</option>`)}</select></label>`;
-  const head = html`<p><span class="chip">${SHAPES[s.type].label}</span></p>`;
-  if (s.type === 'text') return html`${head}<label class="ma-row"><span class="ma-key">Text</span><textarea rows="4" class="ma-text" .value=${live(s.text!)} @input=${(e: Event) => set({ text: (e.target as HTMLTextAreaElement).value }, false)} @change=${() => changed(true)}></textarea></label>
+  if (s.type === 'text') return html`<label class="ma-row"><span class="ma-key">Text</span><textarea rows="4" class="ma-text" .value=${live(s.text!)} @input=${(e: Event) => set({ text: (e.target as HTMLTextAreaElement).value }, false)} @change=${() => changed(true)}></textarea></label>
     ${number('Schriftgröße', 'size', 4)}${check('Fett', !!s.bold, bold => ({ bold }))}${check('Kursiv', !!s.italic, italic => ({ italic }))}${color('Farbe', 'color')}`;
-  if (s.type === 'line') return html`${head}${color('Farbe', 'color')}${number('Dicke', 'width', 0.5)}${dash('Strichart')}${check('Pfeil', !!s.arrow, arrow => ({ arrow }))}`;
-  return html`${head}${color('Konturfarbe', 'color')}${number('Konturdicke', 'width', 0)}${dash('Konturstrichart')}
+  if (s.type === 'line') return html`${color('Farbe', 'color')}${number('Dicke', 'width', 0.5)}${dash('Strichart')}${check('Pfeil', !!s.arrow, arrow => ({ arrow }))}`;
+  return html`${color('Konturfarbe', 'color')}${number('Konturdicke', 'width', 0)}${dash('Konturstrichart')}
     ${check('Gefüllt', !!s.fill, on => ({ fill: on ? '#f1f5f9' : undefined }))}${s.fill ? color('Füllfarbe', 'fill') : ''}`;
 }

@@ -269,8 +269,30 @@ w = Abs(Fft([1, 2, 3, 4]))[0] + Eig(A)[0].Real`));
   await page.keyboard.press('Delete');
   await page.evaluate(() => window.mp.undo());
   check(JSON.parse(await shapes()).length === 3 && await page.evaluate(() => { window.mp.undo(); window.mp.undo(); return true; }), 'Entf löscht, Rückgängig holt die Grafik zurück');
-  // Eigenschaften: Breite ziehen; die Tune-Markierung steht immer da (kein Schalter mehr)
+  // Eigenschaftenfenster: nur mit markiertem Block; schwebt über dem Diagramm (kein Sprung im Layout); Esc und ein Klick ins Leere schließen es
+  const settle = () => page.waitForTimeout(300); // Einblenden dauert 180 ms
+  await page.evaluate(() => window.mp.editor.select(null));
+  await settle();
+  const dw = () => page.$eval('#diagram', d => Math.round(d.getBoundingClientRect().width));
+  const closed0 = !(await page.isVisible('.ma-props')), dw0 = await dw();
+  await page.click('[data-block="Verstärkung"] .body');
+  await settle();
+  const head = await page.evaluate(() => ({ name: document.querySelector('.ma-head .ma-name')?.value, type: document.querySelector('.ma-head .ma-type')?.textContent,
+    icon: !!document.querySelector('.ma-head svg.ma-icon'), secs: [...document.querySelectorAll('.ma-sec h4')].map(h => h.textContent.trim()).join('/') }));
+  check(closed0 && await page.isVisible('.ma-props') && dw0 === await dw() && head.name === 'Verstärkung' && head.icon && head.type === 'Verstärkung'
+    && head.secs === 'Im Betrieb einstellbar', `Eigenschaften erst nach Klick auf den Block, ohne Layoutsprung (${dw0} px), Kopf mit Symbol, Name und Typ, Abschnitte: ${head.secs}`);
+  await page.keyboard.press('Escape');
+  await settle();
+  const escClosed = !(await page.isVisible('.ma-props'));
+  await page.click('[data-block="Verstärkung"] .body');
+  await settle();
+  const dbox = await page.locator('#diagram').boundingBox();
+  await page.mouse.click(dbox.x + 8, dbox.y + dbox.height - 8);
+  await settle();
+  check(escClosed && !(await page.isVisible('.ma-props')), 'Esc und Klick ins Leere schließen die Eigenschaften');
+  // Breite ziehen; die Tune-Markierung steht immer da (kein Schalter mehr)
   await page.evaluate(() => window.mp.editor.select({ kind: 'block', id: 'Verstärkung' }));
+  await settle();
   const sp = await page.locator('.ma-split').boundingBox(), w0 = (await page.locator('.ma-props').boundingBox()).width;
   await page.mouse.move(sp.x + 2, sp.y + 100); await page.mouse.down(); await page.mouse.move(sp.x - 98, sp.y + 100, { steps: 5 }); await page.mouse.up();
   const w1 = (await page.locator('.ma-props').boundingBox()).width, tunes = await page.$$eval('.ma-tune', t => t.length);
