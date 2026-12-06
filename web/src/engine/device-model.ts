@@ -36,6 +36,8 @@ const CODE: Record<string, Code> = {
   Pulse: { id: 3, params: ['Amplitude', 'Periode', 'Breite_Prozent', 'Verzoegerung'] },
   Constant: { id: 4, params: ['Wert'] },
   VariableValue: { id: 4, params: ['Startwert'], values: n => [limit(knobOf(n.p), n.p.Startwert)] },
+  // Schalter: eine Konstante, die zwischen Aus und Ein wechselt (Parameter „Startwert“ trägt den Ausgang)
+  Toggle: { id: 4, params: ['Startwert'], values: n => [n.p.Startwert ? n.p.Ein : n.p.Aus] },
   Clock: { id: 5 },
   Noise: { id: 6, params: ['Standardabweichung', 'Mittelwert', 'Abtastzeit', 'Startwert_Zufall'] },
   FromWorkspace: { id: 7, vector: n => n.v.Daten },
@@ -157,9 +159,9 @@ export function deviceModel(model: Model, caps: IoCaps = ESP32S3): DeviceModel {
       for (const d of n.bt.params) {
         const param = names.indexOf(d.name);
         if (!d.tunable || param < 0 || d.when?.(n.p) === false) continue;
-        const v = values[param], reach = Math.abs(v) * 10 || 10, knob = n.bt.type === 'VariableValue';
+        const v = values[param], reach = Math.abs(v) * 10 || 10, knob = n.bt.type === 'VariableValue' || n.bt.type === 'Toggle';
         // Zeitkonstanten dürfen nicht 0 werden
-        const [min, max] = knob ? [n.p.Min, n.p.Max] : d.check ? [0, 1] : [['T', 'Tn', 'T1', 'T2', 'w0'].includes(d.name) ? v / 100 : v > 0 ? 0 : -reach, v < 0 ? 0 : reach];
+        const [min, max] = n.bt.type === 'Toggle' ? [Math.min(n.p.Ein, n.p.Aus), Math.max(n.p.Ein, n.p.Aus)] : knob ? [n.p.Min, n.p.Max] : d.check ? [0, 1] : [['T', 'Tn', 'T1', 'T2', 'w0'].includes(d.name) ? v / 100 : v > 0 ? 0 : -reach, v < 0 ? 0 : reach];
         tunable.push({ name: knob ? n.id : `${n.id}.${d.name}`, value: v, min, max, block: i, param, knob });
       }
     } catch (e) { throw new SimulationError(`${n.id}: ${(e as Error).message}`, n.id); }

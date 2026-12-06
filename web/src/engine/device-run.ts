@@ -34,6 +34,8 @@ export class DeviceRun implements LiveRun, ModelEvents {
   private lost = 0;
   private time = 0;
   private us = 0;
+  /** Größte Rechenzeit je Schritt im ganzen Lauf, µs */
+  usMax = 0;
   private error?: string;
 
   constructor(private model: Model, private link: DeviceLink) {
@@ -83,6 +85,7 @@ export class DeviceRun implements LiveRun, ModelEvents {
   onState(running: boolean, tick: number, us: number, message: string) {
     if (this.done) return;
     this.us = us;
+    this.usMax = Math.max(this.usMax, us);
     if (!running && message) this.error = message;
     if (!this.device.recorders.length) this.reached(tick);
   }
@@ -92,8 +95,10 @@ export class DeviceRun implements LiveRun, ModelEvents {
   }
 
   get status() {
-    return `Auf dem Gerät: t = ${this.time.toFixed(1)} s${triggerText(this.trigger)}${kept(this.model, this.result)}, ${this.us} µs Rechenzeit je Schritt${this.lost ? `, ${this.lost} Werte verloren` : ''}`;
+    return `Auf dem Gerät: t = ${this.time.toFixed(1)} s${triggerText(this.trigger)}${kept(this.model, this.result)}, ${this.us} µs Rechenzeit je Schritt (${this.load})${this.lost ? `, ${this.lost} Werte verloren` : ''}`;
   }
+  /** Auslastung: größte Rechenzeit je Schritt im Verhältnis zur Schrittweite */
+  get load() { return `höchstens ${this.usMax} µs, ${loadPercent(this.usMax, this.model.step)} % der Schrittweite`; }
 
   tick() {
     if (this.done) return;
@@ -118,3 +123,6 @@ export class DeviceRun implements LiveRun, ModelEvents {
     this.link.stopModel();
   }
 }
+
+/** Anteil der Schrittweite in Prozent, den das Gerät zum Rechnen braucht (ab 90 % über 20 Schritte hält es an) */
+export const loadPercent = (us: number, step: number) => { const p = us / (step * 1e6) * 100; return p < 10 ? +p.toFixed(1) : Math.round(p); };

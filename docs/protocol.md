@@ -94,6 +94,20 @@ Grenzen des ESP32-S3: 100000 Werte insgesamt, Abtastrate mal Zahl der Pins zwisc
 Während des Laufs kommt etwa alle 200 ms MODEL_STATE. Das Modell hält an und schaltet seine Ausgänge ab, wenn das Lebenszeichen länger als das Zeitlimit ausbleibt, die Zustände ins Unendliche laufen oder die Rechenzeit nicht reicht. Dann muss es neu geladen werden.
 MODEL_LOAD mit Größe 0 entfernt das Modell, Trennen von USB auch. Solange eines geladen ist, lehnt das Gerät IO_… und CAPTURE ab.
 
+### Monitor & Tune in der App („Auf Gerät“)
+
+- **Bedienelemente:** Die Blöcke „Variable Value“ (Slider) und „Schalter (Toggle)“ sind auf dem Gerät Konstanten (Typ 4), deren Wert in PARAMS steht.
+  Ziehen am Slider, ein Klick auf den Schalter oder seine Taste schicken nur SET_PARAM, das Modell läuft ohne neuen Start weiter.
+  Der Schalter meldet als Grenzen seine Werte für Aus und Ein. Andere Änderungen am Modell brauchen einen neuen Start.
+- **Taskzeit:** MODEL_STATE meldet die längste Rechenzeit eines Schritts seit der letzten Meldung. Die Statuszeile zeigt sie, dazu das Maximum des
+  ganzen Laufs als Anteil der Schrittweite (z. B. „höchstens 42 µs, 0.4 % der Schrittweite“ bei 10 ms). Beim Stopp steht das Maximum im Log.
+  Braucht ein Schritt 20-mal hintereinander über 90 % der Schrittweite, hält das Gerät an („Modell rechnet zu lange für diese Schrittweite“).
+- **Messwerte im Workspace:** Die Signale der Blöcke „To Workspace“ stehen nach dem Stopp als Variablen im Workspace, wie nach einer Simulation
+  (`simout.T`, `simout.Y`), und lassen sich direkt weiterverarbeiten, etwa mit `Writematrix` oder `Plot`.
+
+Geprüft in `web/test/device-model.test.ts` (Schalter im C-Interpreter, Umschalten über `tune`, Auslastung), `web/test/e2e-hardware.mjs`
+(nachgebildetes Gerät: Klick und Taste, Workspace nach dem Stopp, Taskzeit im Log) und am Board mit `npm run test:hw` (Prüfung `toggle`).
+
 ### Bild
 
 | Typ | Inhalt |

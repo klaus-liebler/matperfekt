@@ -192,6 +192,10 @@ export const library: BlockType[] = [
       { name: 'Skalierung', default: 0, tunable: true, options: ['linear', 'logarithmisch'] },
       { name: 'Schrittweite', default: 0.1, tunable: true, help: 'Je Tastendruck. Logarithmisch in Dekaden: 0.1 ändert den Wert um 26 %' },
       { name: 'TasteAuf', default: '', tunable: true, key: true }, { name: 'TasteAb', default: '', tunable: true, key: true }] },
+  { type: 'Toggle', category: 'Quellen', label: 'Schalter (Toggle)', inputs: 0, outputs: 1, directFeedthrough: false,
+    params: [{ name: 'Startwert', default: 0, tunable: true, options: ['Aus', 'Ein'], help: 'Stellung beim Start. Im Lauf schaltet ein Klick auf den Block um, auch auf dem Gerät' },
+      { name: 'Ein', default: 1, help: 'Ausgang in Stellung „Ein“' }, { name: 'Aus', default: 0, help: 'Ausgang in Stellung „Aus“' },
+      { name: 'Taste', default: '', tunable: true, key: true, help: 'Taste zum Umschalten' }] },
 
   // ---- Submodelle (engine/submodel.ts) --------------------------------------------------------------
   // Ein- und Ausgang reichen beim Rechnen nur durch. Den Block "Submodell" gibt es dann nicht mehr.

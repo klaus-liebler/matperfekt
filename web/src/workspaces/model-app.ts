@@ -18,7 +18,7 @@ import type { SimResult } from '../engine/simulator';
 import { simulate, validate } from '../engine/sim-core';
 import { DiagramEditor } from '../ui/diagram';
 import { ScopeWindow, type ScopeData } from '../ui/scope-window';
-import { knobWidget } from '../ui/knob';
+import { knobWidget, toggleWidget } from '../ui/knob';
 import { displayWidget } from '../ui/displays';
 import { DISPLAYS, WINDOWED } from '../engine/displays';
 import { applyTriggers, type TriggerState } from '../engine/trigger';
@@ -122,6 +122,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
       ?? (!this.path.length && (b.type === 'SubIn' || b.type === 'SubOut') ? 'Gehört in ein Submodell' : undefined);
     this.editor.widget = (b, g) => {
       if (DISPLAYS.has(b.type)) { displayWidget(g, b.type, this.displayParams(b), this.displayValue(b)); return; }
+      if (b.type === 'Toggle') { toggleWidget(g, this.switchOn(b), () => this.turn(b, this.switchOn(b) ? 0 : 1)); return; }
       if (b.type !== 'VariableValue' || knobProblem(this.knob(b))) return;
       knobWidget(g, this.knob(b), this.knobValue(b), (v, done) => this.turn(b, v, done));
     };
@@ -291,6 +292,8 @@ export class ModelApp extends LitElement implements WorkspaceApp {
 
   private knob(b: BlockInstance) { return knobOf(numericParams(b, this.values)); }
   private knobValue(b: BlockInstance, key = this.key(b)) { const k = this.knob(b); return limit(k, this.knobs.get(key) ?? k.start); }
+  /** Stellung eines Schalters (Toggle): im Lauf umgelegt oder der Startwert */
+  private switchOn(b: BlockInstance, key = this.key(b)) { return (this.knobs.get(key) ?? Number(numericParams(b, this.values).Startwert)) !== 0; }
   /** done = false: der Slider bewegt sich noch, dann darf das Diagramm nicht neu entstehen. */
   private turn(b: BlockInstance, v: number, done = true, key = this.key(b)) { this.knobs.set(key, v); this.run(done); this.requestUpdate(); }
 
@@ -309,6 +312,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     for (const { block: b, key: k } of allBlocks(model)) {
       const dir = b.type !== 'VariableValue' || knobProblem(this.knob(b)) ? 0 : is(b, 'TasteAuf') ? 1 : is(b, 'TasteAb') ? -1 : 0;
       if (dir) { e.preventDefault(); this.turn(b, stepped(this.knob(b), this.knobValue(b, k), dir), true, k); }
+      if (b.type === 'Toggle' && is(b, 'Taste')) { e.preventDefault(); this.turn(b, this.switchOn(b, k) ? 0 : 1, true, k); }
     }
   }
 
@@ -452,10 +456,12 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   private stopLive(reason = this.live instanceof DeviceRun ? 'Modell auf dem Gerät beendet' : 'Echtzeit beendet', kind: 'ok' | 'error' = 'ok') {
     if (!this.live) return;
     clearInterval(this.timer);
-    this.live.stop();
+    const run = this.live;
+    run.stop();
     this.live = undefined;
     this.result = { text: reason, kind };
     log('Simulation', reason, kind === 'error' ? 'error' : 'info');
+    if (run instanceof DeviceRun && run.usMax) log('Simulation', `Rechenzeit je Schritt auf dem Gerät: ${run.load}`);
     if (this.sim) try { scripts.store(this.sim.t, workspaceSignals(this.flat(), this.sim)); } catch (e) { this.fail(e as Error); }
     this.draw();
   }
@@ -771,6 +777,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     const extra = b.type === 'Lookup' ? this.section('Kennlinie', this.renderCurve(b))
       : b.type === 'PTn' ? this.section('Ersatzmodell', this.renderPtn(b))
       : b.type === 'Submodel' ? this.section('Submodell', html`<button class="ma-keep" @click=${() => this.enter([...this.path, b.id])}>Submodell öffnen</button><small class="hint">Oder Doppelklick auf den Block. Ein- und Ausgänge sind die Blöcke Submodelleingang und Submodellausgang darin.</small>`)
+      : b.type === 'Toggle' && this.knobs.has(this.key(b)) ? this.section('Im Lauf', html`<button class="ma-keep" @click=${() => this.setParam(b, 'Startwert', this.switchOn(b) ? 1 : 0)}>„${this.switchOn(b) ? 'Ein' : 'Aus'}“ als Startwert übernehmen</button>`)
       : b.type === 'VariableValue' && this.knobs.has(this.key(b)) ? this.section('Im Lauf', html`<button class="ma-keep" @click=${() => this.setParam(b, 'Startwert', this.knobValue(b))}>${this.knobValue(b)} als Startwert übernehmen</button>`)
       : b.type === 'RgbLed' ? this.section('Gerät', html`<button class="ma-keep" ?disabled=${!connectedDevice() || !!this.live} title=${connectedDevice() ? 'Lässt die LED an diesem Pin 1 s weiß leuchten' : 'Erst ein Gerät verbinden'}
         @click=${() => void this.testLed(b)}>LED testen</button><small class="hint">Bleibt sie dunkel: anderen Pin wählen. Beim Einschalten blitzt die LED rot, wenn sie an GPIO 48 hängt, grün bei GPIO 38.</small>`)

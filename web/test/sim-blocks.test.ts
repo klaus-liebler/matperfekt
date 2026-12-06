@@ -26,7 +26,7 @@ const VARIANTS: Record<string, Params[]> = {
   PT2: [{ D: 1.5, w0: 5 }, { w0: 0 }], PT1T2: [{ T2: 0 }], ActuatorRate: [{ Max: 0 }, { Stellzeit: 0.5, Min: -1, Max: 1 }], ActuatorMotor: [{ Min: -1, Max: 1, Stellzeit: 1 }],
   IntegratorLimited: [{ Min: -0.2, Max: 0.3, Startwert: 1 }], FromWorkspace: [{ Daten: [0, 0, 1, 1, 2, 0.5] }, { Daten: [0, 1, 2] }, { Daten: [0, 1, 0, 2] }],
   Scope: [{ Eingaenge: 3 }], Pulse: [{ Periode: 0.3, Breite_Prozent: 30, Verzoegerung: 0.1 }], RateLimiter: [{ Steigend: 0.5, Fallend: -2 }],
-  VariableValue: [{ Startwert: 20 }], AnalogIn: [{ Testwert: 2000 }], DigitalIn: [{ Testwert: 1 }],
+  VariableValue: [{ Startwert: 20 }], Toggle: [{ Startwert: 1, Ein: 5, Aus: -2 }], AnalogIn: [{ Testwert: 2000 }], DigitalIn: [{ Testwert: 1 }],
 };
 const SOURCES: [string, Params][] = [['Sine', { Amplitude: 1.5, Frequenz_Hz: 0.7 }], ['Step', { Zeit: 0.5, Endwert: 0.8 }], ['Ramp', { Steigung: -0.4, Startzeit: 0.2 }]];
 

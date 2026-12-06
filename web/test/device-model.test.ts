@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { deviceModel } from '../src/engine/device-model';
+import { DeviceRun, loadPercent } from '../src/engine/device-run';
 import { library, replaceBlocks } from '../src/engine/library';
 import type { Model } from '../src/engine/model';
 import { Graph } from '../src/engine/simulator';
@@ -120,6 +121,24 @@ describe('Modell auf dem Gerät', () => {
     compare(m);
   }, 60000);
 
+  it('Schalter (Toggle): Ein oder Aus, auf dem Gerät im Lauf umschaltbar', () => {
+    const m = (on: number): Model => ({ stopTime: 1, step: 0.01, blocks: [block('S', 'Toggle', { Startwert: on, Ein: 5, Aus: -2 }), block('w', 'ToWorkspace')], lines: [line('S', 'w')] });
+    compare(m(1));
+    compare(m(0));
+    expect(deviceModel(m(1)).params).toEqual([expect.objectContaining({ name: 'S', value: 5, min: -2, max: 5 })]);
+    // Umlegen schickt nur den neuen Ausgangswert, ohne neuen Start
+    const sent: [number, number][] = [];
+    const run = new DeviceRun(m(1), { connected: true, runModel: async () => {}, stopModel() {}, setParam: (id, v) => sent.push([id, v]) });
+    expect(run.tune(m(0))).toBe(true);
+    expect(sent).toEqual([[0, -2]]);
+  }, 60000);
+  it('Taskzeit: Rechenzeit je Schritt als Anteil der Schrittweite', () => {
+    expect(loadPercent(42, 0.01)).toBe(0.4);
+    expect(loadPercent(450, 0.001)).toBe(45);
+    const run = new DeviceRun({ stopTime: 10, step: 0.001, blocks: [block('k', 'Constant')], lines: [] }, { connected: true, runModel: async () => {}, stopModel() {}, setParam() {} });
+    for (const us of [120, 610, 90]) run.onState(true, 100, us, '');
+    expect(run.status).toContain('90 µs Rechenzeit je Schritt (höchstens 610 µs, 61 % der Schrittweite)');
+  });
   it('rechnet Submodelle wie der Simulator (aufgelöst)', () => {
     const strecke = { blocks: [block('u', 'SubIn', { Nummer: 1 }), block('g', 'TransferFcn'), block('y', 'SubOut', { Nummer: 1 })], lines: [line('u', 'g'), line('g', 'y')] };
     compare(flatten({ stopTime: 5, step: 0.01, blocks: [block('w', 'Step'), block('e', 'Sum'), block('r', 'PID'), { ...block('Strecke', 'Submodel'), sub: strecke }],

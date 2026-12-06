@@ -21,7 +21,7 @@ public static class Library
         ["Lookup"] = () => new LookupBlock(), ["AdcSampling"] = () => new AdcSampling(),
         ["Scope"] = () => new Scope(), ["Display"] = () => new Recorder(), ["Bargraph"] = () => new Recorder(), ["Lamp"] = () => new Recorder(),
         ["Spectrum"] = () => new Recorder(), ["ToWorkspace"] = () => new Recorder(), ["FromWorkspace"] = () => new FromWorkspace(),
-        ["VariableValue"] = () => new VariableValue(),
+        ["VariableValue"] = () => new VariableValue(), ["Toggle"] = () => new Toggle(),
         ["Mux"] = () => new Mux(), ["Demux"] = () => new Demux(),
         ["Submodel"] = () => new Submodel(), ["SubIn"] = () => new PassThrough(), ["SubOut"] = () => new PassThrough(),
         ["DigitalIn"] = () => new DigitalIn(), ["DigitalOut"] = () => new Recorder(), ["AnalogIn"] = () => new AnalogIn(), ["PwmOut"] = () => new Recorder(), ["RgbLed"] = () => new RgbLed(),
@@ -133,6 +133,11 @@ internal sealed class Noise : Source
 internal sealed class VariableValue : Source
 {
     public override void Output(Ctx c) => c.Y[0] = Js.Clamp(c.P("Startwert"), c.P("Min"), c.P("Max"));
+}
+/// <summary>Schalter: Ein oder Aus je nach Stellung (Startwert 0/1, im Lauf vom Browser verstellt)</summary>
+internal sealed class Toggle : Source
+{
+    public override void Output(Ctx c) => c.Y[0] = c.P("Startwert") != 0 ? c.P("Ein") : c.P("Aus");
 }
 internal sealed class FromWorkspace : Source
 {

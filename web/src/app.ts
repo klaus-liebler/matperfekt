@@ -141,6 +141,8 @@ void shell.updateComplete.then(async () => {
     project,
     documents,
     log: () => [...logEntries()],
+    /** Ausgabezeilen und Variablen des Workspace (Command Window) */
+    output: () => ({ lines: output.lines.map(l => l.text), vars: output.vars.map(v => v.name) }),
     undo: () => modelApp.undo(),
     redo: () => modelApp.redo(),
     learn,

@@ -226,6 +226,33 @@ try {
   await cmd('Stopp').click();
   await until(() => !window.fake.model);
   check(true, 'Stopp entfernt das Modell vom Gerät');
+  check(await page.evaluate(() => window.mp.log().some(e => e.text === 'Rechenzeit je Schritt auf dem Gerät: höchstens 42 µs, 0.4 % der Schrittweite')),
+    'Taskzeit: größte Rechenzeit je Schritt und Auslastung der Schrittweite (42 µs von 10 ms)');
+  // Messwerte vom Gerät stehen nach dem Stopp im Workspace
+  await until(() => window.mp.output().vars.includes('simout'));
+  await page.evaluate(() => window.mp.command('Print($"{simout.Y[^1]} {simout.T.Length > 50}")'));
+  check(await soon(() => window.mp.output().lines.includes('4 True')), 'Messwerte vom Gerät als Workspace-Variable simout (letzter Wert 4)');
+
+  // Schalter (Toggle) statt Slider: Klick schaltet auf dem Gerät um
+  await page.evaluate(() => {
+    const e = window.mp.editor, m = window.mp.model;
+    m.lines.length = 0; m.blocks.splice(0, 1);
+    e.addBlock('Toggle', 40, 40);
+    Object.assign(m.blocks.at(-1).params, { Ein: 5, Aus: -2, Taste: 't' });
+    const a = m.blocks.at(-1).id, [b, s] = m.blocks.map(b => b.id);
+    m.lines.push({ from: { block: a, port: 0 }, to: { block: b, port: 0 } }, { from: { block: a, port: 0 }, to: { block: s, port: 0 } });
+    e.fit(); window.mp.run();
+  });
+  check(await soon(() => window.mp.scope().s[0].at(-1) === -2) && (await page.textContent('button.toggle')) === 'Aus', 'Schalter: in der Simulation „Aus“ (−2)');
+  await cmd('Auf Gerät').click();
+  // Das nachgebildete Gerät startet mit dem Wert 1 und übernimmt danach jeden Parameter
+  await until(() => /Auf dem Gerät: t = [1-9]/.test(document.querySelector('.shell-status').textContent));
+  await page.click('button.toggle');
+  check(await soon(() => window.mp.scope().s[0].at(-1) === 5) && (await page.textContent('button.toggle')) === 'Ein' && (await status()).includes('Auf dem Gerät'), 'Schalter: Klick schaltet auf dem Gerät auf „Ein“ (5), ohne neuen Start');
+  await page.keyboard.press('t');
+  check(await soon(() => window.mp.scope().s[0].at(-1) === -2), 'Schalter: Taste „t“ schaltet zurück');
+  await cmd('Stopp').click();
+  await until(() => !window.fake.model);
   await cmd('Auf Gerät').click();
   await until(() => document.querySelector('.shell-status').textContent.includes('Auf dem Gerät: t'));
   await page.evaluate(() => { window.fake.trouble = 'zu langsam'; });

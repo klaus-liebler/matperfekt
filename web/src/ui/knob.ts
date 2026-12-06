@@ -25,3 +25,16 @@ export function knobWidget(g: Element, k: Knob, value: number, set: (v: number, 
   f.append(box);
   g.append(f);
 }
+
+/** Schalter im Block „Schalter (Toggle)“: ein Klick wechselt zwischen Aus und Ein */
+export function toggleWidget(g: Element, on: boolean, flip: () => void) {
+  const f = document.createElementNS('http://www.w3.org/2000/svg', 'foreignObject');
+  for (const [a, v] of Object.entries({ x: 6, y: 6, width: 68, height: 28 })) f.setAttribute(a, String(v));
+  const b = Object.assign(document.createElement('button'), { type: 'button', className: `toggle${on ? ' on' : ''}`, textContent: on ? 'Ein' : 'Aus' });
+  b.setAttribute('aria-pressed', String(on));
+  b.title = 'Umschalten';
+  b.addEventListener('mousedown', e => e.stopPropagation());
+  b.addEventListener('click', e => { e.stopPropagation(); flip(); });
+  f.append(b);
+  g.append(f);
+}

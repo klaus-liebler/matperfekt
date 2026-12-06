@@ -154,12 +154,12 @@ Ziel: Monitor & Tune wie im Simulink-External-Mode, mit ESP32-S3, später STM32.
 |---|---|---|---|---|
 | Hardware-Blöcke: Analog In, PWM Out, Digital In/Out, Encoder | Support-Package-Blöcke | P1 | M | Auflösung 12 Bit, PWM-Frequenz je Timer. **Erledigt bis auf Encoder** (dazu RGB-LED, BOOT-Taster) |
 | Generische Firmware mit allen Standardblöcken (Modus 2) | External Mode / Deploy to Hardware | P1 | L | Browser schickt Instanzen und Verbindungen, Parameter live änderbar. **Erledigt** (ESP32-S3) |
-| Dashboard-Blöcke steuern Parameter auf dem Gerät | External Mode + Dashboard | P1 | S | Nach Phase 5 |
-| Messwerte als Workspace-Variablen | To Workspace in External Mode | P1 | S | Direkt in Systemidentifikation (Phase 7) |
+| Dashboard-Blöcke steuern Parameter auf dem Gerät | External Mode + Dashboard | P1 | S | **Erledigt 6.12.2026:** „Variable Value“ (Slider) und neu „Schalter (Toggle)“ (Klick oder Taste, Werte für Ein/Aus) verstellen das laufende Modell über SET_PARAM, ohne neuen Start. Am Board geprüft (`test:hw`, Prüfung `toggle`). Anzeigen (Zahl, Bargraph, Lampe) bekommen ihre Werte vom Gerät |
+| Messwerte als Workspace-Variablen | To Workspace in External Mode | P1 | S | Direkt in Systemidentifikation (Phase 7). **Erledigt 6.12.2026:** Signale der Blöcke „To Workspace“ stehen nach dem Stopp eines Laufs auf dem Gerät im Workspace (`simout.T`, `simout.Y`), geprüft in `e2e-hardware.mjs` |
 | STM32-Firmware (Nucleo) | STM32 Support Package | P2 | L | Protokoll ist transportunabhängig |
 | Bytecode-VM für eigene C#-Blöcke auf dem Gerät | – | P2 | L | Nach dem Muster der rto5s-SPS. **Erledigt**, mit eigenen Methoden |
-| Ausführungszeit-Messung (Task-Überlauf) | Profiling in External Mode | P2 | S | |
-| Firmware aus der App installieren (Klaus, 6.12.2026) | Thonny, Arduino-IDE | P1 | M | **Erledigt 6.12.2026:** Dialog „Firmware installieren“ flasht über Web Serial und den ROM-Bootloader (eigener kleiner Flasher, `src/hw/esp-flasher.ts`), Fassung im INFO-Rahmen, Hinweis auf neuere Firmware beim Verbinden, Neustart in den Bootloader per Befehl (Update ohne Tasten). Getestet mit nachgebildetem Bootloader und am Board (`npm run test:hw:flash`) |
+| Ausführungszeit-Messung (Task-Überlauf) | Profiling in External Mode | P2 | S | **Erledigt 6.12.2026:** Statuszeile zeigt die Rechenzeit je Schritt, das Maximum des Laufs und die Auslastung der Schrittweite in Prozent, beim Stopp im Log. Das Gerät hält bei 20 Überläufen (über 90 %) in Folge an |
+| Firmware aus der App installieren (Klaus, 6.12.2026) | Thonny, Arduino-IDE | P1 | M | **Erledigt 6.12.2026:** Dialog „Firmware installieren“ flasht über Web Serial und den ROM-Bootloader (eigener kleiner Flasher, `src/hw/esp-flasher.ts`), Fassung im INFO-Rahmen, Hinweis auf neuere Firmware beim Verbinden, Neustart in den Bootloader per Befehl (Update ohne Tasten). Getestet mit nachgebildetem Bootloader (`test/e2e-firmware.mjs`) und am Board (`npm run test:hw:flash`: Erstinstallation 5,6 s, danach Update ohne Tasten; vorher trennt die Firmware USB, damit der Rechner neu aufzählt) |
 | Hardware-Test am Board | – | P1 | S | **Erledigt 6.12.2026:** `npm run test:hw` (Info, Pins, IO, Zeitlimit, Aufzeichnung, Ringpuffer, Modell mit Tune und Rechenzeit, Watchdog, C#-Bytecode), ohne Klick |
 
 ## Phase 7: Lehrwerkzeuge (P2)

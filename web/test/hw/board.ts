@@ -3,6 +3,7 @@
 import { MtDevice } from '../../src/hw/webusb';
 import { encode, type DeviceMessage } from '../../src/hw/protocol';
 import { deviceModel } from '../../src/engine/device-model';
+import { DeviceRun } from '../../src/engine/device-run';
 import { replaceBlocks } from '../../src/engine/library';
 import { compileCSharp } from '../../src/csharp/dotnet';
 import type { Model } from '../../src/engine/model';
@@ -210,6 +211,27 @@ const tests: Record<string, () => Promise<Check>> = {
       await next('modelState');
       return { ok: worst < 1e-2 && n > 50, msg: `${n} Werte vom Dreieck-Block (Bytecode), größte Abweichung ${worst.toExponential(1)}, Rechenzeit ${st.us} µs` };
     } finally { replaceBlocks('cs:', []); }
+  },
+
+  /** Schalter (Toggle) auf dem Gerät: Umschalten wie ein Klick in der App, ohne neuen Start */
+  async toggle() {
+    flush();
+    const m = (on: number): Model => ({ stopTime: Infinity, step: 0.001, solver: 'rk4', blocks: [block('S', 'Toggle', { Startwert: on, Ein: 5, Aus: -2 }), block('w', 'ToWorkspace', { Variable: 'y' })], lines: [line('S', 'w')] });
+    const sent: [number, number][] = [];
+    const run = new DeviceRun(m(0), { connected: true, runModel: async () => {}, stopModel() {}, setParam: (id, v) => sent.push([id, v]) });
+    await send(...encode.modelLoad(deviceModel(m(0)).image));
+    await next('modelState');
+    await send(encode.modelRun(1000), encode.start(1, 1));
+    const last = async () => { await send(encode.modelRun(1000)); flush(); const d = await next('data', 1000); return d.data.values[d.data.nSamples - 1]; };
+    const off = await last();
+    run.tune(m(1));
+    for (const [id, v] of sent) await send(encode.setParam(id, v));
+    await next('paramValue');
+    await sleep(50);
+    const on = await last();
+    await send(encode.stop(), encode.modelLoad(new Uint8Array())[0]);
+    await next('modelState');
+    return { ok: off === -2 && on === 5 && sent.length === 1, msg: `Aus: ${off}, nach dem Umschalten: ${on}` };
   },
 };
 
