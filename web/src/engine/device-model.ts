@@ -2,7 +2,7 @@
 import { ESP32S3, ioPins, ioProblems, type IoCaps } from './io';
 import { knobOf, limit } from './knob';
 import { byType, tfCoeffs } from './library';
-import { isOutport, outportName } from './submodel';
+import { loggedOutports, outportName } from './submodel';
 import { ptnOf } from './ptn';
 import { DISPLAYS } from './displays';
 import { TRIGGERS } from './trigger';
@@ -170,7 +170,8 @@ export function deviceModel(model: Model, caps: IoCaps = ESP32S3): DeviceModel {
   }
 
   // Anzeigen bekommen ihren Wert wie die Blöcke „To Workspace“ als Signal vom Gerät
-  const recorders = nodes.filter(n => n.bt.type === 'ToWorkspace' || isOutport({ id: n.id, type: n.bt.type }) || SHOWN.has(n.bt.type) || TRIGGERS.has(n.bt.type));
+  const outports = loggedOutports(model);
+  const recorders = nodes.filter(n => n.bt.type === 'ToWorkspace' || outports.has(n.id) || SHOWN.has(n.bt.type) || TRIGGERS.has(n.bt.type));
   if (recorders.length > MAX_SIGNALS) throw new SimulationError(`Höchstens ${MAX_SIGNALS} Blöcke „To Workspace“ und Anzeigen auf dem Gerät`);
   w.u8(recorders.length);
   for (const n of recorders) {

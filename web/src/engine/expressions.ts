@@ -1,7 +1,7 @@
 // Blockparameter als Ausdruck mit Workspace-Variablen ("2*K"). Gespeichert wird der Text,
 // der C#-Workspace berechnet ihn (dotnet/MatPerfekt.Compiler/ScriptExpressions.cs).
 import { byType } from './library';
-import { isOutport, outportName } from './submodel';
+import { loggedOutports, outportName } from './submodel';
 import { SimulationError, type SimResult } from './simulator';
 import type { BlockInstance, Model } from './model';
 
@@ -40,7 +40,7 @@ export function withValues(m: Model, values: Values): Model {
 
 /** Signale der Blöcke "To Workspace" nach Variablenname. */
 export function workspaceSignals(m: Model, r: SimResult): Record<string, number[]> {
-  const logged = Object.fromEntries(m.blocks.filter(isOutport).map(b => [outportName(b.id), r.recorded.get(b.id) ?? []]));
+  const logged = Object.fromEntries([...loggedOutports(m)].map(id => [outportName(id), r.recorded.get(id) ?? []]));
   return { ...logged, ...Object.fromEntries(m.blocks.filter(b => b.type === 'ToWorkspace').map(b => {
     const name = String(b.params.Variable ?? 'simout');
     if (!/^[\p{L}_][\p{L}\p{N}_]*$/u.test(name)) throw new SimulationError(`${b.id}: "${name}" ist kein Variablenname`, b.id);

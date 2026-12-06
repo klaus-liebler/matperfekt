@@ -5,6 +5,8 @@ export const SEP = '/';
 export const keyOf = (path: readonly string[], id: string) => [...path, id].join(SEP);
 /** Ausgang (Outport) im obersten Modell (aufgelöst: ohne Pfad): sein Signal geht in den Workspace */
 export const isOutport = (b: { id: string; type: string }) => b.type === 'SubOut' && !b.id.includes(SEP);
+/** Aufgezeichnete Outports: im obersten Modell und ohne abgehende Leitung (dort zeichnet der Editor keinen Ausgang) */
+export const loggedOutports = (m: Pick<Model, 'blocks' | 'lines'>) => new Set(m.blocks.filter(b => isOutport(b) && !m.lines.some(l => l.from.block === b.id)).map(b => b.id));
 /** Variablenname eines Outports: der Blockname, andere Zeichen als Buchstaben und Ziffern werden zu _ */
 export const outportName = (id: string) => { const n = id.replace(/[^\p{L}\p{N}_]/gu, '_'); return /^\p{N}/u.test(n) ? `_${n}` : n; };
 const number = (b: BlockInstance) => { const n = Number(b.params.Nummer); return Number.isFinite(n) ? n : 0; };
