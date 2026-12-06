@@ -4,6 +4,7 @@ import type { BlockInstance, Diagram, Line, Shape, ShapeType } from '../engine/m
 import type { BlockType, ParamValue } from '../engine/block';
 import { GRID, junctions, manualPath, moveSegment, routeAll, routeOf, type Pt, type Wire } from './routing';
 import { bounds, drawOrder, drawShape, SHAPES } from './shapes';
+import { copySelection, deleteSelection, emptySelection, moveSelection, paste, rectOf, selectAll, selectInRect, selectionSize, snapshot, toggle, union, type Clip, type Rect, type Selection } from './selection';
 import { portsOf } from '../engine/submodel';
 import { look, portY, type Look } from './symbols';
 
@@ -23,6 +24,11 @@ const sameEnd = (a: Line['to'], b: Line['to']) => a.block === b.block && a.port 
 const longest = (p: readonly Pt[]) => p.slice(1).map((b, i) => ({ a: p[i], b, length: p[i][1] === b[1] ? Math.abs(b[0] - p[i][0]) : -1 })).sort((s, t) => t.length - s.length)[0];
 const mid = (s: { a: Pt; b: Pt }) => [(s.a[0] + s.b[0]) / 2, s.a[1]];
 
+type Item = { kind: 'block' | 'line' | 'shape'; id: string | number };
+/** Zwischenablage für Strg+C/V, über Modelle und Submodelle hinweg */
+let clipboard: Clip | undefined;
+const adding = (e: MouseEvent | KeyboardEvent) => e.ctrlKey || e.metaKey || e.shiftKey;
+
 /** Verfolgt die Maus bis zum Loslassen. */
 function drag(move: (e: MouseEvent) => void, up: (e: MouseEvent) => void) {
   const end = (e: MouseEvent) => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', end); up(e); };
@@ -31,7 +37,18 @@ function drag(move: (e: MouseEvent) => void, up: (e: MouseEvent) => void) {
 }
 
 export class DiagramEditor {
-  selected: { kind: 'block' | 'line' | 'shape'; id: string | number } | null = null;
+  /** Markierte Blöcke, Leitungen und Grafik (Mehrfachauswahl: Rahmen, Strg/Umschalt + Klick, Strg+A) */
+  sel: Selection = emptySelection();
+  /** Das eine markierte Element, sonst (nichts oder mehrere) null */
+  get selected(): Item | null {
+    if (selectionSize(this.sel) !== 1) return null;
+    const [b] = this.sel.blocks, [l] = this.sel.lines, [s] = this.sel.shapes;
+    return b !== undefined ? { kind: 'block', id: b } : l !== undefined ? { kind: 'line', id: l } : { kind: 'shape', id: s };
+  }
+  /** Zahl der markierten Elemente */
+  get count() { return selectionSize(this.sel); }
+  private space = false;
+  private pasted = 0;
   private lastDown?: { id: string; at: number };
   onSelect: (b: BlockInstance | null) => void = () => {};
   /** Nach jeder Änderung des Modells durch den Benutzer (für Rückgängig und automatisches Speichern). */
@@ -64,11 +81,11 @@ export class DiagramEditor {
   private layout = '';
 
   constructor(private svg: SVGSVGElement, public model: Diagram) {
-    window.addEventListener('keydown', e => {
-      const t = e.target as HTMLElement;
-      if ((e.key === 'Delete' || e.key === 'Backspace') && this.selected && !this.svg.closest('[hidden]') && !t.closest?.('input, textarea, select, dialog, .monaco-editor')) this.deleteSelected();
-    });
-    svg.addEventListener('mousedown', e => { if (e.target === svg) this.pan(e); });
+    window.addEventListener('keydown', e => this.onKey(e));
+    window.addEventListener('keyup', e => { if (e.key === ' ') this.space = false; });
+    // Leere Fläche: Rahmen aufziehen; mit mittlerer oder rechter Taste oder gedrückter Leertaste die Ansicht verschieben
+    svg.addEventListener('mousedown', e => { if (e.target !== svg) return; if (e.button === 1 || e.button === 2 || this.space) this.pan(e); else if (!e.button) this.band(e); });
+    svg.addEventListener('contextmenu', e => { if (e.target === svg) e.preventDefault(); });
     svg.addEventListener('wheel', e => { e.preventDefault(); this.zoom(Math.exp(-e.deltaY / 500), e); }, { passive: false });
     svg.addEventListener('dragover', e => e.preventDefault());
     svg.addEventListener('drop', e => {
@@ -122,7 +139,7 @@ export class DiagramEditor {
   }
 
   private pan(e: MouseEvent) {
-    if (this.selected) this.select(null);
+    e.preventDefault();
     const { x, y } = this.view;
     drag(m => { this.view = { ...this.view, x: x + m.clientX - e.clientX, y: y + m.clientY - e.clientY }; this.place(); }, () => {});
   }
@@ -205,15 +222,45 @@ export class DiagramEditor {
     this.onChange();
   }
 
+  /** Löscht alles Markierte in einem Schritt (ein Rückgängig) */
   deleteSelected() {
-    const s = this.selected;
-    if (!s) return;
-    if (s.kind === 'block') {
-      this.model.blocks = this.model.blocks.filter(b => b.id !== s.id);
-      this.model.lines = this.model.lines.filter(l => l.from.block !== s.id && l.to.block !== s.id);
-    } else (s.kind === 'shape' ? this.model.shapes! : this.model.lines).splice(s.id as number, 1);
+    if (!this.count) return;
+    deleteSelection(this.model, this.sel);
     this.select(null);
     this.onChange();
+  }
+
+  /** Markiert alles (Strg+A) */
+  selectAll() { this.setSelection(selectAll(this.model)); }
+  /** Strg+C: Blöcke mit den Leitungen zwischen ihnen und Grafik */
+  copy() { if (this.sel.blocks.size || this.sel.shapes.size) { clipboard = copySelection(this.model, this.sel); this.pasted = 0; } }
+  /** Strg+V: versetzt einfügen, mit neuen Namen; das Eingefügte ist danach markiert */
+  paste() {
+    if (!clipboard) return;
+    const d = 2 * GRID * ++this.pasted;
+    this.setSelection(paste(this.model, clipboard, d, d));
+    this.onChange();
+  }
+  /** Strg+D: markierte Blöcke verdoppeln */
+  duplicate() { this.copy(); this.paste(); }
+  /** Pfeiltasten: Auswahl um ein Raster (mit Umschalt um fünf) verschieben */
+  nudge(dx: number, dy: number) {
+    if (!this.sel.blocks.size && !this.sel.shapes.size) return;
+    moveSelection(this.model, this.sel, dx, dy);
+    this.render();
+    this.onChange();
+  }
+
+  private onKey(e: KeyboardEvent) {
+    const t = e.target as HTMLElement;
+    if (this.svg.closest('[hidden]') || !this.svg.isConnected || t.closest?.('input, textarea, select, dialog, .monaco-editor, [contenteditable]')) return;
+    if (e.key === ' ') { this.space = true; return; }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && this.count) { e.preventDefault(); this.deleteSelected(); return; }
+    const arrow = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (arrow && !(e.ctrlKey || e.metaKey || e.altKey) && (this.sel.blocks.size || this.sel.shapes.size)) { e.preventDefault(); const k = GRID * (e.shiftKey ? 5 : 1); this.nudge(arrow[0] * k, arrow[1] * k); return; }
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+    const run = { a: () => this.selectAll(), c: () => this.copy(), x: () => { this.copy(); this.deleteSelected(); }, v: () => this.paste(), d: () => this.duplicate() }[e.key.toLowerCase()];
+    if (run) { e.preventDefault(); run(); }
   }
 
   /** Der Name gehört zum Signal, also zu allen Leitungen desselben Ausgangs. */
@@ -263,8 +310,12 @@ export class DiagramEditor {
   /** Von Hand verlegte Leitung wieder selbst den Weg suchen lassen. */
   autoRoute(l: Line) { delete l.route; this.render(); this.onChange(); }
 
-  select(s: DiagramEditor['selected']) {
-    this.selected = s;
+  select(s: Item | null) {
+    this.setSelection(s ? toggle(emptySelection(), s.kind, s.id) : emptySelection());
+  }
+  setSelection(sel: Selection) {
+    this.sel = sel;
+    const s = this.selected;
     this.onSelect(s?.kind === 'block' ? this.model.blocks.find(b => b.id === s.id) ?? null : null);
     this.render();
   }
@@ -299,12 +350,13 @@ export class DiagramEditor {
     const m = el('marker', { id: 'arr', viewBox: '0 0 8 8', refX: 8, refY: 4, markerWidth: 8, markerHeight: 8, markerUnits: 'userSpaceOnUse', orient: 'auto' }, el('defs', {}, root));
     el('path', { d: 'M0,0.5 L8,4 L0,7.5 z' }, m);
 
-    const isSel = (kind: string, id: string | number) => (this.selected?.kind === kind && this.selected.id === id ? ' sel' : '');
+    const isSel = (kind: string, id: string | number) => ((kind === 'block' ? this.sel.blocks.has(id as string) : kind === 'line' ? this.sel.lines.has(id as number) : this.sel.shapes.has(id as number)) ? ' sel' : '');
+    const single = this.count === 1;
     for (const i of drawOrder(this.model.shapes ?? [])) {
       const s = this.model.shapes![i], g = el('g', { class: `shape ${s.type}` + isSel('shape', i), 'data-shape': i }, root);
       drawShape(s, g, el);
       g.addEventListener('mousedown', e => this.dragShape(e, i));
-      if (!isSel('shape', i)) continue;
+      if (!isSel('shape', i) || !single) continue;
       if (s.type === 'text') { const b = bounds(s); el('rect', { x: b.x - 4, y: b.y - 2, width: b.w + 8, height: b.h + 4, class: 'frame' }, g); continue; }
       for (const [hx, hy] of s.type === 'line' ? [[0, 0], [1, 1]] : [[0, 0], [1, 0], [0, 1], [1, 1]]) {
         const c = el('rect', { x: s.x + hx * s.w - 4, y: s.y + hy * s.h - 4, width: 8, height: 8, class: 'handle' }, g);
@@ -395,6 +447,8 @@ export class DiagramEditor {
   private dragShape(e: MouseEvent, i: number, hx?: number, hy?: number) {
     if (e.button) return;
     e.stopPropagation();
+    if (hx === undefined && adding(e)) { this.setSelection(toggle(this.sel, 'shape', i)); return; }
+    if (hx === undefined && this.sel.shapes.has(i) && this.count > 1) { this.dragGroup(e); return; }
     const s = this.model.shapes![i], old = { ...s }, p0 = this.pt(e);
     this.select({ kind: 'shape', id: i });
     drag(ev => {
@@ -412,6 +466,8 @@ export class DiagramEditor {
     if (e.button || (e.target as Element).classList.contains('port')) return;
     e.stopPropagation();
     // Doppelklick selbst erkennen: der erste Klick zeichnet den Block neu, dann zählt der Browser nicht weiter
+    if (adding(e)) { this.lastDown = undefined; this.setSelection(toggle(this.sel, 'block', b.id)); return; }
+    if (this.sel.blocks.has(b.id) && this.count > 1) { this.lastDown = undefined; this.dragGroup(e); return; }
     const again = this.lastDown?.id === b.id && e.timeStamp - this.lastDown.at < 400;
     this.lastDown = again ? undefined : { id: b.id, at: e.timeStamp };
     this.select({ kind: 'block', id: b.id });
@@ -425,9 +481,40 @@ export class DiagramEditor {
     }, () => { if (b.x !== ox || b.y !== oy) { this.insertIntoLine(b); this.render(); this.onChange(); } });
   }
 
+  /** Alles Markierte gemeinsam ziehen. Leitungen zu Blöcken außerhalb sucht der Router neu, innere behalten ihren Verlauf. */
+  private dragGroup(e: MouseEvent) {
+    const s0 = this.pt(e), start = snapshot(this.model, this.sel);
+    const moving = (l: Line) => this.sel.blocks.has(l.from.block) || this.sel.blocks.has(l.to.block);
+    let last = '0,0';
+    drag(ev => {
+      const p = this.pt(ev), dx = snap(p.x - s0.x), dy = snap(p.y - s0.y);
+      if (`${dx},${dy}` === last) return;
+      last = `${dx},${dy}`;
+      moveSelection(this.model, this.sel, dx, dy, start);
+      this.render(l => !moving(l));
+    }, () => { if (last !== '0,0') { this.render(); this.onChange(); } });
+  }
+
+  /** Rahmen auf der leeren Fläche aufziehen; mit Strg/Umschalt zur Auswahl hinzu. Ein Klick ohne Ziehen hebt die Auswahl auf. */
+  private band(e: MouseEvent) {
+    const add = adding(e), base = add ? this.sel : emptySelection(), a = this.pt(e);
+    const box = el('rect', { class: 'band', x: a.x, y: a.y, width: 0, height: 0 }, this.svg.querySelector(':scope > g')!);
+    let r: Rect | undefined;
+    drag(ev => {
+      r = rectOf(a, this.pt(ev));
+      for (const [k, v] of Object.entries({ x: r.x, y: r.y, width: r.w, height: r.h })) box.setAttribute(k, String(v));
+    }, () => {
+      box.remove();
+      if (!r || (r.w * this.view.k < 4 && r.h * this.view.k < 4)) { if (!add && this.count) this.select(null); return; }
+      const hit = selectInRect(this.model, r, b => { const g = this.looks.get(b.id)!; return { x: snap(b.x), y: snap(b.y), w: g.w, h: g.h }; }, this.paths, s => bounds(s));
+      this.setSelection(union(base, hit));
+    });
+  }
+
   /** Leitung markieren; mit gedrückter Taste verschiebt sich das Stück k. */
   private grabLine(e: MouseEvent, i: number, k: number) {
     e.stopPropagation();
+    if (!e.button && adding(e)) { this.setSelection(toggle(this.sel, 'line', i)); return; }
     const l = this.model.lines[i], base = this.paths[i], before = JSON.stringify(this.model.lines);
     this.select({ kind: 'line', id: i });
     if (e.button) return;
@@ -469,7 +556,7 @@ export class DiagramEditor {
         const name = this.model.lines.find(l => sameEnd(l.from, from))?.name;
         this.model.lines = this.model.lines.filter(l => !sameEnd(l.to, to)); // ein Eingang = eine Leitung
         this.model.lines.push({ from, to, ...(name && { name }) });
-        this.selected = null;
+        this.sel = emptySelection();
         this.onChange();
       }
       this.render();

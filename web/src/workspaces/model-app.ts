@@ -58,6 +58,8 @@ const TUNE = svg`<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="tr
 export class ModelApp extends LitElement implements WorkspaceApp {
   @state() private selected: BlockInstance | null = null;
   @state() private selectedLine = false;
+  /** Mehrere Elemente markiert: so viele, sonst 0 */
+  @state() private multi = 0;
   /** Geöffnetes Submodell: Namen der Submodell-Blöcke von außen nach innen */
   @state() private path: string[] = [];
   /** Ports des geöffneten Submodells vor der letzten Änderung */
@@ -108,7 +110,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     this.editor = new DiagramEditor(this.svg, model);
     this.editor.onSelect = b => {
       const s = this.editor.selected;
-      this.selected = b; this.selectedLine = s?.kind === 'line'; this.shape = s?.kind === 'shape' ? model.shapes?.[s.id as number] : undefined;
+      this.selected = b; this.multi = this.editor.count > 1 ? this.editor.count : 0; this.selectedLine = s?.kind === 'line'; this.shape = s?.kind === 'shape' ? model.shapes?.[s.id as number] : undefined;
       this.draw();
     };
     this.editor.onChange = () => this.commit();
@@ -329,7 +331,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
 
   /** Esc schließt das Eigenschaftenfenster (hebt die Auswahl auf) */
   private onEscape(e: KeyboardEvent) {
-    if (e.key !== 'Escape' || this.hidden || e.defaultPrevented || !(this.selected || this.shape || this.selectedLine)) return;
+    if (e.key !== 'Escape' || this.hidden || e.defaultPrevented || !(this.selected || this.shape || this.selectedLine || this.multi)) return;
     if ((e.target as Element).closest?.('dialog, .monaco-editor, .ma-rename, .ma-menu')) return;
     this.editor.select(null);
   }
@@ -368,7 +370,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   protected willUpdate() {
     setAppStatus(this, { text: this.result.text, kind: this.result.kind,
       extra: this.doc ? html`<span class="sb-chip">${Math.round(this.zoom * 100)} %</span><span class="sb-chip">${SOLVERS[model.solver ?? 'rk4']}, ${model.step} s${model.solver === 'ode45' ? `, Toleranz ${model.relTol ?? 1e-3}` : ''}</span>` : null });
-    const sel = this.selected || this.selectedLine || this.shape, noDoc = !this.doc, d = this.doc;
+    const sel = this.selected || this.selectedLine || this.shape || this.multi, noDoc = !this.doc, d = this.doc;
     setAppRibbon(this, [
       { id: 'doc', label: 'Simulation', groups: [
         { label: 'Simulieren', commands: [
@@ -392,7 +394,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
         { label: 'Bearbeiten', commands: [
           { id: 'undo', label: 'Rückgängig', icon: 'left', size: 'small', disabled: !d?.history.canUndo, title: 'Rückgängig (Strg+Z)', run: () => this.undo() },
           { id: 'redo', label: 'Wiederholen', icon: 'right', size: 'small', disabled: !d?.history.canRedo, title: 'Wiederholen (Strg+Y)', run: () => this.redo() },
-          { id: 'delete', label: 'Löschen', icon: 'clear', disabled: !sel, title: 'Markierten Block, Leitung oder Grafik löschen (Entf)', run: () => this.editor.deleteSelected() },
+          { id: 'delete', label: 'Löschen', icon: 'clear', disabled: !sel, title: 'Markierte Blöcke, Leitungen und Grafik löschen (Entf)', run: () => this.editor.deleteSelected() },
         ] },
         { label: 'Modell', commands: [
           { id: 'code', label: 'C#-Code', icon: 'build', disabled: !d?.code, title: 'C#-Blöcke öffnen, die dieses Modell benutzt', run: () => documents.activate(d!.code!) },
@@ -785,7 +787,19 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     addEventListener('mousemove', move); addEventListener('mouseup', up);
   }
 
+  /** Mehrfachauswahl: was markiert ist und was sich damit tun lässt */
+  private renderMulti() {
+    const { blocks, lines, shapes } = this.editor.sel, n = (k: number, one: string, many: string) => (k ? [`${k} ${k === 1 ? one : many}`] : []);
+    return html`${this.renderHead(nothing, html`<b class="ma-name-static">${this.multi} markiert</b>`, 'Auswahl')}
+      <div class="ma-props-scroll">
+        ${this.section('Auswahl', html`<p class="ma-multi">${[...n(blocks.size, 'Block', 'Blöcke'), ...n(lines.size, 'Leitung', 'Leitungen'), ...n(shapes.size, 'Grafik', 'Grafiken')].join(', ')}</p>
+          <div class="ma-buttons"><button @click=${() => this.editor.deleteSelected()}>Löschen</button><button ?disabled=${!blocks.size && !shapes.size} @click=${() => this.editor.duplicate()}>Duplizieren</button></div>
+          <small class="hint">Ziehen an einem markierten Block verschiebt alles, ebenso die Pfeiltasten (mit Umschalt weiter). Strg/Umschalt + Klick nimmt hinzu oder heraus, Strg+C/V kopiert, Strg+A markiert alles, Esc hebt auf.</small>`)}
+      </div>`;
+  }
+
   private renderProps() {
+    if (this.multi) return this.renderMulti();
     const b = this.selected, s = this.shape;
     if (s) return html`${this.renderHead(html`<svg class="ma-icon" viewBox="0 0 60 40" aria-hidden="true">${unsafeSVG(SHAPES[s.type].icon)}</svg>`,
         html`<b class="ma-name-static">${SHAPES[s.type].label}</b>`, 'Grafik')}
@@ -962,7 +976,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
         <svg id="diagram" class=${this.rates ? 'rates' : ''}></svg>
         ${this.rates && this.doc ? html`<ul class="ma-rates" aria-label="Abtastzeiten">${this.rateInfo().legend.map(x => html`<li class=${x.cls}><i></i>${x.text}</li>`)}</ul>` : nothing}
       </section>
-      <aside class="ma-props ${this.selected || this.shape ? 'open' : ''}" style="width:${this.propsWidth}px" aria-label="Eigenschaften" ?inert=${!(this.selected || this.shape)}>
+      <aside class="ma-props ${this.selected || this.shape || this.multi ? 'open' : ''}" style="width:${this.propsWidth}px" aria-label="Eigenschaften" ?inert=${!(this.selected || this.shape || this.multi)}>
         <div class="ma-split" title="Breite ziehen, Doppelklick: Standard" @mousedown=${(e: MouseEvent) => this.resize(e)}
           @dblclick=${() => { this.propsWidth = 260; localStorage.removeItem('matperfekt.propsWidth'); }}></div>
         <div class="ma-props-body">${this.renderProps()}</div>

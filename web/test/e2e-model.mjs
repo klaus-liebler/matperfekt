@@ -85,6 +85,45 @@ try {
   await page.evaluate(() => window.mp.undo());
   check((await lines())[0].route?.length === 1, 'Rückgängig stellt den Verlauf wieder her');
 
+  // Mehrfachauswahl: Rahmen aufziehen, gemeinsam ziehen, Strg+Klick, Entf, Strg+A/C/V, Esc; jeweils ein Rückgängig-Schritt
+  const ids = () => page.evaluate(() => [...window.mp.editor.sel.blocks].sort().join());
+  const pos = () => page.evaluate(() => window.mp.model.blocks.map(b => `${b.id}:${b.x},${b.y}`).join(' '));
+  const r1 = await page.$eval('[data-block="Sprung"]', e => e.getBoundingClientRect().toJSON()), r2 = await page.$eval('[data-block="Verstärkung"]', e => e.getBoundingClientRect().toJSON());
+  await drag([r1.left - 12, r1.top - 12], [r2.right + 12, r2.bottom + 25]);
+  const sel1 = await page.evaluate(() => ({ n: window.mp.editor.count, lines: [...window.mp.editor.sel.lines].join(), text: document.querySelector('.ma-multi')?.textContent }));
+  check(await ids() === 'Sprung,Verstärkung' && sel1.lines === '0' && sel1.text === '2 Blöcke, 1 Leitung', `Rahmen markiert zwei Blöcke und die Leitung dazwischen (${await ids()}, ${JSON.stringify(sel1)})`);
+  const p0 = await pos(), m0 = await page.evaluate(() => window.mp.model.blocks.filter(b => b.id === 'Sprung' || b.id === 'Verstärkung').map(b => [b.x, b.y]));
+  const k = await page.evaluate(() => window.mp.editor.scale), c0 = await center('[data-block="Verstärkung"] .body');
+  await drag(c0, [c0[0] + 40 * k, c0[1] + 20 * k]);
+  const m1 = await page.evaluate(() => window.mp.model.blocks.filter(b => b.id === 'Sprung' || b.id === 'Verstärkung').map(b => [b.x, b.y]));
+  check(m1.every((p, i) => p[0] - m0[i][0] === 40 && p[1] - m0[i][1] === 20), `Ziehen an einem markierten Block verschiebt beide (${JSON.stringify(m0)} → ${JSON.stringify(m1)})`);
+  await page.evaluate(() => window.mp.undo());
+  check(await pos() === p0, 'Ein Rückgängig nimmt das gemeinsame Verschieben zurück');
+  // Rückgängig lädt das Modell neu und hebt die Auswahl auf
+  const reselect = () => page.evaluate(() => window.mp.editor.setSelection({ blocks: new Set(['Sprung', 'Verstärkung']), lines: new Set(), shapes: new Set() }));
+  await reselect();
+  await page.keyboard.press('ArrowRight');
+  check(await page.evaluate(() => window.mp.model.blocks.find(b => b.id === 'Sprung').x) === m0[0][0] + 10, 'Pfeiltaste verschiebt die Auswahl um ein Raster');
+  await page.evaluate(() => window.mp.undo());
+  await reselect();
+  await page.click('[data-block="ToWorkspace"] .body', { modifiers: ['Control'] });
+  check(await ids() === 'Sprung,ToWorkspace,Verstärkung', `Strg+Klick nimmt einen Block hinzu (${await ids()})`);
+  const nb = await page.evaluate(() => window.mp.model.blocks.length);
+  await page.keyboard.press('Delete');
+  const after = await page.evaluate(() => [window.mp.model.blocks.map(b => b.id).join(), window.mp.model.lines.length]);
+  check(after[0] === 'Scope,Scope1' && after[1] === 0, `Entf löscht alle markierten Blöcke mit ihren Leitungen (${after})`);
+  await page.evaluate(() => window.mp.undo());
+  check(await page.evaluate(() => window.mp.model.blocks.length) === nb && (await lines()).length === 4, 'Ein Rückgängig holt alles wieder');
+  await page.evaluate(() => window.mp.editor.select(null));
+  await page.keyboard.press('Control+a');
+  await page.keyboard.press('Control+c');
+  await page.keyboard.press('Control+v');
+  const dup = await page.evaluate(() => [window.mp.model.blocks.length, window.mp.model.lines.length, window.mp.editor.count]);
+  check(dup[0] === 2 * nb && dup[1] === 8 && dup[2] === nb + 4, `Strg+A, Strg+C, Strg+V: alles verdoppelt, mit Leitungen (${dup})`);
+  await page.evaluate(() => window.mp.undo());
+  await page.keyboard.press('Escape');
+  check(await page.evaluate(() => window.mp.model.blocks.length) === nb && await page.evaluate(() => window.mp.editor.count) === 0, 'Rückgängig nimmt das Einfügen zurück, Esc hebt die Auswahl auf');
+
   // Signalname über das Menü der Leitung, gilt für alle Abzweige
   // (ein waagrechtes Trefferstück ist 0 px hoch und gilt für Playwright als unsichtbar: per Koordinaten klicken)
   const [lx, ly] = await center('.line[data-line="1"] .hit');

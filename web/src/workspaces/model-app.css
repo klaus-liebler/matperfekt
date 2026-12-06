@@ -114,6 +114,7 @@ model-app.no-palette { grid-template-columns: minmax(0, 1fr); }
 #diagram .val { font: 11px system-ui, sans-serif; fill: #b45309; pointer-events: none; }
 #diagram .more { cursor: pointer; } #diagram .more rect { fill: var(--ui-color-accent); } #diagram .more circle { fill: #fff; }
 #diagram .tmp { fill: none; stroke: var(--ui-color-accent); stroke-dasharray: 4; pointer-events: none; }
+#diagram .band { fill: color-mix(in srgb, var(--ui-color-accent) 10%, transparent); stroke: var(--ui-color-accent); stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; pointer-events: none; }
 .ma-menu { position: fixed; z-index: 50; display: flex; flex-direction: column; padding: 4px; border: 1px solid var(--ui-color-border); border-radius: 6px; background: var(--ui-color-bg-surface); box-shadow: 0 6px 20px #0003; }
 .ma-menu button { padding: 6px 14px; border: 0; border-radius: 4px; background: none; font-size: 13px; text-align: left; cursor: pointer; }
 .ma-menu button:hover:not(:disabled) { background: var(--ui-color-accent-soft); } .ma-menu button:disabled { opacity: .4; cursor: default; }
