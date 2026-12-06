@@ -844,30 +844,10 @@ namespace MatPerfekt.Scripting
         /// <summary>Wurzelortskurve für k ≥ 0 (Pole von 1 + k·G).</summary>
         public static void Rlocus(Lti sys, double[] gains = null)
         {
-            var g = sys.ToTf();
-            gains ??= new[] { 0.0 }.Concat(Logspace(-3, 3, 600)).ToArray();
-            int n = g.Den.Length - 1;
-            var branches = new List<Complex[]>();
-            Complex[] prev = null;
-            foreach (var k in gains)
-            {
-                var r = Poly.Roots(Poly.Add(g.Den, Poly.Scale(g.Num, k)));
-                if (r.Length != n) continue;
-                if (prev != null)
-                {
-                    // Äste nach Nähe zuordnen
-                    var rest = r.ToList(); var ordered = new Complex[n];
-                    for (int j = 0; j < n; j++)
-                    {
-                        int best = 0; for (int q = 1; q < rest.Count; q++) if (Complex.Abs(rest[q] - prev[j]) < Complex.Abs(rest[best] - prev[j])) best = q;
-                        ordered[j] = rest[best]; rest.RemoveAt(best);
-                    }
-                    r = ordered;
-                }
-                branches.Add(r); prev = r;
-            }
-            for (int j = 0; j < n; j++)
-                Plot(branches.Select(b => b[j].Real).ToArray(), branches.Select(b => b[j].Imaginary).ToArray(), $"Ast {j + 1}");
+            var g = sys.InputDelay > 0 ? Pade(sys, 3) : sys.ToTf();
+            var rl = RlocusData(g, gains);
+            for (int j = 0; j < rl.Branches; j++)
+                Plot(rl.Poles.Select(b => b[j].Real).ToArray(), rl.Poles.Select(b => b[j].Imaginary).ToArray(), $"Ast {j + 1}");
             var p = Pole(g); var z = Zero(g);
             Plot(p.Select(c => c.Real).ToArray(), p.Select(c => c.Imaginary).ToArray(), "Pole", "x");
             if (z.Length > 0) Plot(z.Select(c => c.Real).ToArray(), z.Select(c => c.Imaginary).ToArray(), "Nullstellen", "o");

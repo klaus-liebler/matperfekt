@@ -1,0 +1,28 @@
+# Entscheidungen
+
+Laufendes Protokoll der Entscheidungen beim Ausbau nach der Roadmap: Datum, Entscheidung, Grund, verworfene Alternativen.
+Von Klaus bestätigte Vorgaben sind als solche markiert.
+
+## Vorgaben von Klaus (6.12.2026, „Annahmen sind alle korrekt“)
+
+| Nr. | Entscheidung | Folge |
+|---|---|---|
+| 1 | Beim Arbeiten hängt kein ESP32-S3 am Rechner | Hardware-Funktionen werden mit Host- und Emulatortests geprüft und als „HW-Test ausstehend“ markiert; Klaus prüft am Board |
+| 2 | Encoder: Quadratur über den Hardware-Zähler PCNT, A/B/Z-Pins einstellbar, Ausgang Zählwert und Winkel | – |
+| 3 | STM32: Firmware für Nucleo-H743, WebUSB über USB-OTG, gleiches Protokoll wie ESP32 | Klaus prüft am Board |
+| 4 | Dateien: nur CSV lesen/schreiben, kein `.mat` (schon 5.12.2026) | Roadmap angepasst |
+| 5 | Große Pakete: Zustandsautomaten-Block (auch Firmware), fertige kausale Streckenblöcke (DC-Motor, Feder-Masse-Dämpfer, Wärmestrecke), Fuzzy-Block (Mamdani), 3D-Plots als Canvas; kein symbolisches Rechnen, keine Feldbusse | – |
+| 6 | MIMO: `Ss` und `Tf` als echte Mehrgrößensysteme mit `Connect`, `Append`, `Sumblk`; Bisheriges bleibt kompatibel | Rückwärtskompatibilitätstests |
+| 7 | Teilen per Link: Projekt komprimiert im #-Teil der URL, große Projekte per Datei-Export, kein Server | – |
+| 8 | Live-Skripte: eigenes Format `*.mplive.md` (Markdown mit ausführbaren C#-Abschnitten, Ausgaben im Dokument) | – |
+| 9 | Reihenfolge: P1, dann P2, dann P3 | – |
+
+## Eigene Entscheidungen
+
+| Datum | Entscheidung | Grund | Alternativen |
+|---|---|---|---|
+| 6.12.2026 | Beispiele in Doku und Hilfe kommen aus ausgeführten Codeblöcken (` ```csharp test`), ein Test führt sie aus | Beispiele können nicht veralten; Test und Doku sind dasselbe | Beispiele von Hand pflegen (veralten), Doku aus Testdateien generieren (schwer lesbar) |
+| 6.12.2026 | `Interact` läuft auch im Skript-Editor (`script/interaction.ts`), `Live`/`Strip`/`Scene` nur in Tutorials | Entwurfswerkzeuge (PidTuner, SisoTool) brauchen Bedienelemente neben dem Skript; Tutorial-Code der anderen Session bleibt unberührt | Eigenes Fenster je Werkzeug (doppelter Code), Werkzeuge nur als Tutorial (nicht aus eigenen Skripten nutzbar) |
+| 6.12.2026 | Pidtune automatisch: größtes Ki bei voller Phasenreserve, höchstens 1,1- bzw. mit D-Anteil 2-mal die Bandbreite der Strecke | MATLABs Regel ist nicht dokumentiert; ohne Grenze wächst Ki bei PT1/PT2 unbegrenzt | Feste Faktoren auf die Durchtrittsfrequenz der Strecke, Ms-Grenze allein (greift bei PT1 nicht) |
+| 6.12.2026 | PIDF in Pidtune mit Ti = 4·Td und Tf = Td/10 | Zwei Gleichungen (Betrag, Phase) reichen nur für zwei Parameter; Ziegler-Nichols-Verhältnis ist lehrüblich | Freie Optimierung aller vier Parameter (instabil im Ergebnis, schwer erklärbar) |
+| 6.12.2026 | SisoTool übernimmt einen Regler als PID, wenn er die Form hat (`PidOf`), sonst ersetzt er den Block durch eine Transfer Fcn (`Model.Replace`) | Blocktyp bleibt, wo möglich; jeder realisierbare Regler kommt ins Modell | Immer Transfer Fcn (verliert Anti-Windup und Tune-Bedienung des PID) |

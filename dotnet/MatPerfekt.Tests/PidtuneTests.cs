@@ -93,6 +93,22 @@ public class PidtuneTests
     }
 
     [Fact]
+    public void PidOfErkenntDieParallelform()
+    {
+        foreach (var t in new[] { "PI", "PID", "PIDF", "PD", "P" })
+        {
+            var r = Pidtune(G3, t, 0.8);
+            var back = PidOf(r.C * 3.0 / 3.0);   // Zähler und Nenner einmal durchgemischt
+            Assert.NotNull(back);
+            Near(r.Kp, back.Kp, 1e-9); if (r.Ki != 0) Near(r.Ki, back.Ki, 1e-9); if (r.Kd != 0) Near(r.Kd, back.Kd, 1e-9); if (r.Tf != 0) Near(r.Tf, back.Tf, 1e-9);
+        }
+        // Lead-Glied mit Pol und Nullstelle ist ein PDF; zwei Pole sind kein PID
+        var lead = PidOf(Script.Tf(new[] { 2.0, 2 }, new[] { 1.0, 10 }));
+        Assert.NotNull(lead); Near(0.2, lead.Kp, 1e-12); Near(0.1, lead.Tf, 1e-12); Near(0.18, lead.Kd, 1e-12);
+        Assert.Null(PidOf(Script.Tf(new[] { 1.0 }, new[] { 1.0, 3, 2 })));
+    }
+
+    [Fact]
     public void Fehler()
     {
         Assert.Throws<ArgumentException>(() => Pidtune(G3, "PX"));

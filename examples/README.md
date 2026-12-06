@@ -41,6 +41,7 @@ Mit F5 ausführen.
 | `11-linearisieren` | `Linearize`: Tank um verschiedene Arbeitspunkte (gegen die analytische Linearisierung), PID-Regelkreis offen und geschlossen mit Reserven und Vergleich zur Simulation, Schwebekörper mit exakter Totzeit (Küpfmüller) und Padé im Regelkreis |
 | `12-pidtune` | `Pidtune`: PI/PIDF für 1/(s+1)³ wie in der MATLAB-Doku, PI für ein PT1 mit Totzeit bei verschiedenen Phasenreserven, Regler für `pid-regelkreis` aus Linearisieren, Entwurf und `Sim(…, r.For("Regler"))` |
 | `13-pidtuner` | `PidTuner("Regler")`: interaktiver Reglerentwurf für den PID-Block in `pid-regelkreis` (Modell vorher öffnen), Schieber für Durchtritt und Phasenreserve, „In Block übernehmen“ |
+| `14-sisotool` | `SisoTool`: Wurzelortskurve mit ziehbaren Polen und Nullstellen, Vorgaben als Bereiche; dazu `Breakaway` und `Rlocfind` am Lehrbuchbeispiel 1/(s(s+1)(s+2)) |
 
 ## C#-Blöcke (`bloecke/`)
 

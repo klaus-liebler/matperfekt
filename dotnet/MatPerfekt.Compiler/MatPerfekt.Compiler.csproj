@@ -16,6 +16,8 @@
     <EmbeddedResource Include="Api/Analysis.cs" LogicalName="MatPerfekt.Analysis.cs" />
     <EmbeddedResource Include="Api/Tuning.cs" LogicalName="MatPerfekt.Tuning.cs" />
     <EmbeddedResource Include="Api/Designer.cs" LogicalName="MatPerfekt.Designer.cs" />
+    <EmbeddedResource Include="Api/RootLocus.cs" LogicalName="MatPerfekt.RootLocus.cs" />
+    <EmbeddedResource Include="Api/Sisotool.cs" LogicalName="MatPerfekt.Sisotool.cs" />
     <EmbeddedResource Include="$(PkgMathNet_Numerics)/lib/net6.0/MathNet.Numerics.dll" LogicalName="MathNet.Numerics.dll" />
   </ItemGroup>
   <ItemGroup>

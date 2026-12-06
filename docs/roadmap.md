@@ -77,7 +77,7 @@ Ziel: Alles, was in „Regelungstechnik 1 und 2“ gerechnet wird, geht im Skrip
 | Zustandsraum-Werkzeuge | `ss2ss`, `canon`, `balreal`, `minreal` für Ss, `initial` | P2 | S | |
 | Zeitdiskrete Systeme vollständig | `d2c`, `d2d`, `c2d` mit `foh`/`matched`/`prewarp` | P2 | S | |
 | MIMO | Tf/Ss als Matrizen, `G(i,j)`, `connect`, `sumblk`, `append` | P2 | L | Für Mehrgrößenregelung; vorher SISO-Fälle stabil halten |
-| Interaktiver Reglerentwurf | `controlSystemDesigner` (sisotool) | P1 | L | Wurzelortskurve und Bode mit ziehbaren Polen/Nullstellen, Sprungantwort live. Didaktisch das wertvollste Einzelwerkzeug. **Grundlage seit 6.12.2026:** `Interact` mit Schiebern, Tastern, Messwerten und ziehbaren Griffen läuft jetzt auch im Skript-Editor (vorher nur in Tutorials), darauf `PidTuner`. Offen: Wurzelortskurve mit ziehbaren Polen/Nullstellen |
+| Interaktiver Reglerentwurf | `controlSystemDesigner` (sisotool) | P1 | L | Wurzelortskurve und Bode mit ziehbaren Polen/Nullstellen, Sprungantwort live. Didaktisch das wertvollste Einzelwerkzeug. **Grundlage seit 6.12.2026:** `Interact` mit Schiebern, Tastern, Messwerten und ziehbaren Griffen läuft jetzt auch im Skript-Editor (vorher nur in Tutorials), darauf `PidTuner`. **`SisoTool` erledigt 6.12.2026:** Wurzelortskurve mit ziehbarem Pol des Regelkreises, Reglerpolen und -nullstellen (reell/Paar), Integrator, Vorgaben als schraffierte Bereiche, Bode, Sprungantwort, Übernehmen als PID oder Transfer Fcn; `RlocusData`, `Rlocfind`, `Breakaway`, `PidOf`. Beispiel `skripte/14-sisotool` |
 | System-Analysator | `linearSystemAnalyzer` (ltiview) | P2 | M | Mehrere Systeme und Diagrammtypen nebeneinander |
 | Robustheit | `norm` (H2/H∞), `loopsens`, `ureal`-light | P3 | M | |
 
@@ -91,7 +91,7 @@ Ziel: Simulink-Modelle aus dem Skript analysieren, wie `linearize` und `sim` in 
 | Linearisieren eines Modells zwischen Ein- und Ausgängen | `linmod`, `linearize`, Linear Analysis Points | P1 | M | Ergebnis ist ein `Ss`, danach `Bode`, `Margin`, … **Erledigt 6.12.2026:** `Linearize(modell, eingang, ausgang, t, openInput, pade)` und `Linmod` (mehrere Ein- und Ausgänge). Numerische Jacobi-Matrizen im C#-Kern um den Zustand der Simulation zur Zeit t, Blockreduktion auf die Zustände zwischen Ein- und Ausgang, minimale Realisierung. Totzeiten außerhalb von Schleifen exakt (InputDelay), in Schleifen Padé. Geprüft gegen analytische Übertragungsfunktionen (Tank um verschiedene Arbeitspunkte, PID-Regelkreis offen und geschlossen, Küpfmüller, PTn, Schwebekörper-Regelkreis mit Padé). Beispiel `skripte/11-linearisieren`. Offen: diskrete Blöcke (bleiben eingefroren), Arbeitspunkt per `trim`/`findop` |
 | Arbeitspunkt bestimmen | `trim`, `findop` | P2 | M | Für nichtlineare Strecken (Tank, Pendel) |
 | Simulation Data Inspector light | Simulation Data Inspector | P2 | M | Läufe vergleichen, überlagern, exportieren |
-| Regler aus dem Entwurf ins Modell übernehmen | Control System Designer → Simulink | P2 | S | Knopf „In Block übernehmen“ |
+| Regler aus dem Entwurf ins Modell übernehmen | Control System Designer → Simulink | P2 | S | Knopf „In Block übernehmen“. **Erledigt 6.12.2026** in `PidTuner` und `SisoTool` (PID-Parameter oder Transfer Fcn, Rückgängig geht) |
 
 ## Phase 4: MATLAB-Grundfunktionen und Grafik (P1/P2)
 
@@ -101,7 +101,7 @@ Ziel: Simulink-Modelle aus dem Skript analysieren, wie `linearize` und `sim` in 
 | Signalverarbeitung | `fft`, `ifft`, `filter`, `conv`, `xcorr`, `pwelch` | P1 | M | Messdaten von der Hardware auswerten. **`Fft`, `Ifft`, `Conv` erledigt.** Offen: `filter`, `xcorr`, `pwelch` |
 | Numerik | `fzero`, `fminsearch`, `integral`, `trapz`, `cumtrapz`, `diff`, `spline` | P2 | M | |
 | Statistik und Zufall | `mean`, `std`, `var`, `max`/`min` mit Index, `rand`, `randn`, `histogram` | P2 | S | **`Mean`, `Std`, `Var`, `Median`, `Max`/`Min` erledigt.** Offen: Zufall, `histogram` |
-| Dateien | `readmatrix`/`writematrix` (CSV), `load`/`save` für `.mat` (v5, lesen) | P1 | M | Laborprotokolle und alte MATLAB-Daten einlesen |
+| Dateien | `readmatrix`/`writematrix` (CSV) | P1 | M | Laborprotokolle einlesen. `.mat` wird nicht gebraucht, CSV reicht (Klaus, 5.12.2026) |
 | Grafik | `hold`, `legend`, `grid`, `yyaxis`, `errorbar`, `bar`, `text`, Export als PNG/SVG | P1 | M | |
 | 3D-Grafik | `plot3`, `surf`, `mesh`, `contour` | P3 | L | Für Regelung selten nötig |
 | Symbolisches Rechnen | Symbolic Math Toolbox | P3 | L | Nicht geplant, höchstens einfache Ableitungen |
@@ -232,4 +232,4 @@ Stand 6.12.2026: Punkt 1 ist weitgehend erledigt, aus Punkt 3 und 4 die BORIS-Bl
 
 ## Offene Fragen
 
-- Wird `.mat`-Import gebraucht, oder reicht CSV?
+- ~~Wird `.mat`-Import gebraucht, oder reicht CSV?~~ CSV reicht, kein `.mat` (Klaus, 5.12.2026).

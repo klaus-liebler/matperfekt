@@ -67,6 +67,44 @@ namespace MatPerfekt.Scripting
 
     public static partial class Script
     {
+        /// <summary>
+        /// Der Regler c als PID in Parallelform, wenn er diese Form hat (Kp + Ki/s + Kd·s/(Tf·s + 1) mit Tf ≥ 0): Nenner 1, s,
+        /// s + q oder s·(s + q) mit q &gt; 0 und passend kleiner Zähler. Sonst null.
+        /// </summary>
+        public static PidTuneResult PidOf(Lti c)
+        {
+            var t = c.ToTf();
+            if (t.IsDiscrete || t.InputDelay > 0) return null;
+            var den = Poly.Trim(t.Den); var num = Poly.Trim(t.Num);
+            double lead = den[0];
+            den = Poly.Scale(den, 1 / lead); num = Poly.Scale(num, 1 / lead);
+            double[] Pad(double[] p, int n) => p.Length > n ? null : Enumerable.Repeat(0.0, n - p.Length).Concat(p).ToArray();
+            double kp, ki = 0, kd = 0, tf = 0;
+            bool integ = den.Length >= 2 && Math.Abs(den[^1]) < 1e-12 * den.Select(Math.Abs).Max();
+            var rest = integ ? den.Take(den.Length - 1).ToArray() : den;   // Nenner ohne den Faktor s
+            if (rest.Length == 1)
+            {
+                var n = Pad(num, integ ? 3 : 2);
+                if (n == null) return null;
+                if (integ) (kd, kp, ki) = (n[0], n[1], n[2]); else (kd, kp) = (n[0], n[1]);
+            }
+            else if (rest.Length == 2 && rest[1] > 0)
+            {
+                tf = 1 / rest[1];
+                var n = Pad(Poly.Scale(num, tf), integ ? 3 : 2);
+                if (n == null) return null;
+                if (integ) { ki = n[2]; kp = n[1] - ki * tf; kd = n[0] - kp * tf; }
+                else { kp = n[1]; kd = n[0] - kp * tf; }
+            }
+            else return null;
+            double scale = Math.Max(Math.Abs(kp), Math.Max(Math.Abs(ki), Math.Abs(kd)));
+            double Clean(double v) => Math.Abs(v) < 1e-12 * scale ? 0 : v;
+            (kp, ki, kd) = (Clean(kp), Clean(ki), Clean(kd));
+            if (kd == 0) tf = 0;
+            string type = (kp != 0 ? "P" : "") + (ki != 0 ? "I" : "") + (kd != 0 ? "D" : "") + (tf > 0 ? "F" : "");
+            return new PidTuneResult(type == "" ? "P" : type, kp, ki, kd, tf, double.NaN, double.NaN, true);
+        }
+
         /// <summary>Größte Überhöhung der Empfindlichkeit beim automatischen Entwurf von PID und PIDF</summary>
         internal static double MaxMs = 1.6;
 

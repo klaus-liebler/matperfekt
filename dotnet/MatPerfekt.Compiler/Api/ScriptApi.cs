@@ -131,6 +131,25 @@ namespace MatPerfekt.Scripting
         public Model Connect(BlockRef from, Port to) => Connect(from.Out(0), to);
         public Model Connect(Port from, BlockRef to) => Connect(from, to.In(0));
 
+        /// <summary>
+        /// Ersetzt einen Block durch einen anderen Typ mit derselben ID und Lage; die Leitungen bleiben (gleiche Anschlüsse
+        /// vorausgesetzt), etwa einen PID durch eine TransferFcn.
+        /// </summary>
+        public BlockRef Replace(string id, string type, object parameters = null)
+        {
+            var old = this[id];
+            var b = new BlockRef(id, type) { X = old.X, Y = old.Y };
+            if (parameters is IDictionary<string, object> dict) foreach (var kv in dict) b[kv.Key] = kv.Value;
+            else if (parameters != null) foreach (var p in parameters.GetType().GetProperties()) b[p.Name] = p.GetValue(parameters);
+            blocks[blocks.IndexOf(old)] = b;
+            for (int i = 0; i < lines.Count; i++)
+            {
+                var (f, t) = lines[i];
+                lines[i] = (f.Block == old ? new Port(b, f.Index) : f, t.Block == old ? new Port(b, t.Index) : t);
+            }
+            return b;
+        }
+
         /// <summary>Der Ausgang, der am Eingang input des Blocks hängt; null, wenn der Eingang offen ist.</summary>
         public Port? SourceOf(string id, int input = 0)
         {
