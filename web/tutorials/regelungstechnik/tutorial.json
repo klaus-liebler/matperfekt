@@ -178,11 +178,13 @@
    "experiments": [
     {
      "id": "laplace",
-     "title": "Was rechnet die Laplace-Transformation?",
+     "title": "Eine DGL in den Bildbereich transformieren",
      "tasks": [
-      "Ziehen Sie den Griff auf der Bildfunktion. Wie ändert sich die Fläche links?",
-      "Sprung bei s = 0,5: Schätzen Sie die Fläche und vergleichen Sie mit 1/s.",
-      "Stellen Sie auf Rampe. Um wie viel wächst F, wenn Sie s halbieren?"
+      "Gehen Sie die allgemeine DGL mit „Nächster Schritt“ durch. Woher kommen die Terme mit <i>y</i>(0) und <i>ẏ</i>(0)?",
+      "Setzen Sie beide Anfangswerte auf null. Welcher Teil von <i>Y</i>(<i>s</i>) verschwindet, und welche Kurve wird zur Nulllinie?",
+      "Wechseln Sie zu „LTI-DGL → Übertragungsfunktion“. Schreiben Sie <i>G</i>(<i>s</i>) selbst aus der DGL ab, bevor Sie die Schritte aufdecken.",
+      "Verstellen Sie <i>b</i><sub>1</sub>. Was ändert sich am Zähler, was an den Polen?",
+      "Stellen Sie <i>a</i><sub>1</sub> klein. Wann werden die Pole komplex, und wie sieht man das an der Antwort?"
      ]
     },
     {
