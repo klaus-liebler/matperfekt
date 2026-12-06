@@ -23,6 +23,19 @@ namespace MatPerfekt.Scripting
         public bool IsDiscrete => Ts > 0;
         /// <summary>Name für Legenden.</summary>
         public string Name { get; set; } = "";
+        private double inputDelay;
+        /// <summary>Totzeit am Eingang in s (wie InputDelay in MATLAB): G(s)·e^(−InputDelay·s). Nur zeitkontinuierlich.</summary>
+        public double InputDelay
+        {
+            get => inputDelay;
+            set
+            {
+                if (!(value >= 0) || double.IsInfinity(value)) throw new ArgumentException($"InputDelay: Totzeit muss endlich und ≥ 0 sein, nicht {value}");
+                if (value > 0 && IsDiscrete) throw new ArgumentException("InputDelay: bei zeitdiskreten Systemen mit z^-k schreiben");
+                inputDelay = value;
+            }
+        }
+        internal string DelayText => InputDelay > 0 ? $"\n\n  Totzeit (InputDelay): {Script.Num(InputDelay)} s" : "";
         public abstract Tf ToTf();
         public abstract Ss ToSs();
         internal string Var => IsDiscrete ? "z" : "s";
@@ -58,7 +71,7 @@ namespace MatPerfekt.Scripting
             for (int i = 1; i < n; i++) A[i, i - 1] = 1;
             if (n > 0) B[0, 0] = 1;
             for (int j = 0; j < n; j++) C[0, j] = num[j + 1] - d * den[j + 1];
-            return new Ss(A, B, C, Matrix.Zeros(1, 1) + d, Ts) { Name = Name };
+            return new Ss(A, B, C, Matrix.Zeros(1, 1) + d, Ts) { Name = Name, InputDelay = InputDelay };
         }
 
         private static double CommonTs(Tf a, Tf b)
@@ -74,14 +87,26 @@ namespace MatPerfekt.Scripting
         public static implicit operator Tf(double k) => new(new[] { k }, new[] { 1.0 });
         public static implicit operator Tf(Ss s) => s.ToTf();
 
-        public static Tf operator +(Tf a, Tf b) => new(Poly.Add(Poly.Mul(a.Num, b.Den), Poly.Mul(b.Num, a.Den)), Poly.Mul(a.Den, b.Den), CommonTs(a, b));
+        private static Tf Delayed(Tf t, double delay) { t.InputDelay = delay; return t; }
+        private static bool IsZero(Tf t) => t.Num.All(v => v == 0);
+        /// <summary>Totzeit der Summe: gleich, oder einer der Summanden ist null.</summary>
+        private static double SumDelay(Tf a, Tf b)
+        {
+            if (a.InputDelay == b.InputDelay || IsZero(b)) return a.InputDelay;
+            if (IsZero(a)) return b.InputDelay;
+            throw new InvalidOperationException($"Summe von Systemen mit verschiedenen Totzeiten ({Script.Num(a.InputDelay)} s und {Script.Num(b.InputDelay)} s) " +
+                "ist keine Übertragungsfunktion mit einer Totzeit. Die Totzeit mit Pade(sys, n) nähern oder im Modell mit dem Block Totzeit rechnen");
+        }
+
+        public static Tf operator +(Tf a, Tf b) => Delayed(new(Poly.Add(Poly.Mul(a.Num, b.Den), Poly.Mul(b.Num, a.Den)), Poly.Mul(a.Den, b.Den), CommonTs(a, b)), SumDelay(a, b));
         public static Tf operator -(Tf a, Tf b) => a + (-b);
-        public static Tf operator -(Tf a) => new(Poly.Scale(a.Num, -1), a.Den, a.Ts);
-        public static Tf operator *(Tf a, Tf b) => new(Poly.Mul(a.Num, b.Num), Poly.Mul(a.Den, b.Den), CommonTs(a, b));
+        public static Tf operator -(Tf a) => Delayed(new(Poly.Scale(a.Num, -1), a.Den, a.Ts), a.InputDelay);
+        public static Tf operator *(Tf a, Tf b) => Delayed(new(Poly.Mul(a.Num, b.Num), Poly.Mul(a.Den, b.Den), CommonTs(a, b)), a.InputDelay + b.InputDelay);
         public static Tf operator /(Tf a, Tf b)
         {
             if (b.Num.All(v => v == 0)) throw new DivideByZeroException("Division durch die Null-Übertragungsfunktion");
-            return new(Poly.Mul(a.Num, b.Den), Poly.Mul(a.Den, b.Num), CommonTs(a, b));
+            if (b.InputDelay > a.InputDelay) throw new InvalidOperationException("Division durch ein System mit Totzeit: Das Ergebnis würde vorauseilen (negative Totzeit)");
+            return Delayed(new(Poly.Mul(a.Num, b.Den), Poly.Mul(a.Den, b.Num), CommonTs(a, b)), a.InputDelay - b.InputDelay);
         }
         public Tf Pow(int n)
         {
@@ -95,23 +120,23 @@ namespace MatPerfekt.Scripting
         public Tf Minreal(double tol = 1e-6)
         {
             var z = Poly.Roots(Num).ToList(); var p = Poly.Roots(Den).ToList();
-            if (Num.All(v => v == 0)) return new Tf(new[] { 0.0 }, new[] { 1.0 }, Ts);
+            if (Num.All(v => v == 0)) return new Tf(new[] { 0.0 }, new[] { 1.0 }, Ts) { Name = Name };
             for (int i = z.Count - 1; i >= 0; i--)
             {
                 int j = p.FindIndex(q => Complex.Abs(q - z[i]) <= tol * Math.Max(1, Complex.Abs(q)));
                 if (j >= 0) { p.RemoveAt(j); z.RemoveAt(i); }
             }
             double k = Num[0] / Den[0];
-            return new Tf(Poly.Scale(Poly.FromRoots(z), k), Poly.FromRoots(p), Ts) { Name = Name };
+            return new Tf(Poly.Scale(Poly.FromRoots(z), k), Poly.FromRoots(p), Ts) { Name = Name, InputDelay = InputDelay };
         }
 
         public override string ToString()
         {
             string n = Script.PolyString(Num, Var), d = Script.PolyString(Den, Var);
-            if (Den.Length == 1 && Den[0] == 1) return n + (IsDiscrete ? $"\n(Ts = {Script.Num(Ts)})" : "");
+            if (Den.Length == 1 && Den[0] == 1) return n + (IsDiscrete ? $"\n(Ts = {Script.Num(Ts)})" : "") + DelayText;
             int w = Math.Max(n.Length, d.Length);
             string Center(string t) => new string(' ', (w - t.Length) / 2) + t;
-            return $"  {Center(n)}\n  {new string('-', w)}\n  {Center(d)}" + (IsDiscrete ? $"\n\n  Ts = {Script.Num(Ts)}" : "");
+            return $"  {Center(n)}\n  {new string('-', w)}\n  {Center(d)}" + (IsDiscrete ? $"\n\n  Ts = {Script.Num(Ts)}" : "") + DelayText;
         }
     }
 
@@ -136,18 +161,18 @@ namespace MatPerfekt.Scripting
         /// <summary>G = D + C (sI − A)⁻¹ B über det(sI − A + BC) = det(sI − A)(1 + C (sI − A)⁻¹ B).</summary>
         public override Tf ToTf()
         {
-            if (Order == 0) return new Tf(new[] { D[0, 0] }, new[] { 1.0 }, Ts) { Name = Name };
+            if (Order == 0) return new Tf(new[] { D[0, 0] }, new[] { 1.0 }, Ts) { Name = Name, InputDelay = InputDelay };
             var pa = Poly.Char(A);
             var pbc = Poly.Char(A - B * C);
             var num = Poly.Add(Poly.Add(pbc, Poly.Scale(pa, -1)), Poly.Scale(pa, D[0, 0]));
             // numerisches Rauschen in führenden Koeffizienten entfernen
             double scale = num.Select(Math.Abs).DefaultIfEmpty(0).Max();
             num = Poly.Trim(num.Select(v => Math.Abs(v) < 1e-12 * Math.Max(scale, 1) ? 0 : v).ToArray());
-            return new Tf(num, pa, Ts) { Name = Name };
+            return new Tf(num, pa, Ts) { Name = Name, InputDelay = InputDelay };
         }
 
         public override string ToString() =>
-            $"A =\n{A}\n\nB =\n{B}\n\nC =\n{C}\n\nD =\n{D}" + (IsDiscrete ? $"\n\nTs = {Script.Num(Ts)}" : "");
+            $"A =\n{A}\n\nB =\n{B}\n\nC =\n{C}\n\nD =\n{D}" + (IsDiscrete ? $"\n\nTs = {Script.Num(Ts)}" : "") + DelayText;
     }
 
     /// <summary>Kennwerte der Sprungantwort (wie stepinfo).</summary>
@@ -175,8 +200,24 @@ namespace MatPerfekt.Scripting
             $"  Gm = {Script.Num(Gm)} ({Script.Num(GmDb)} dB) bei Wcg = {Script.Num(Wcg)} rad/s\n  Pm = {Script.Num(Pm)}° bei Wcp = {Script.Num(Wcp)} rad/s";
     }
 
+    /// <summary>
+    /// Wendetangente an eine Sprungantwort: Ersatztotzeit TE (vom Sprung bis zum Schnitt mit dem Anfangswert), Ausgleichszeit TB
+    /// (Anstieg vom Anfangs- bis zum Endwert), Wendepunkt (Tw, Yw) und Steigung dort.
+    /// </summary>
+    public sealed record TangentResult(double TE, double TB, double Tw, double Yw, double Slope)
+    {
+        /// <summary>Schwierigkeitsgrad TE/TB der Strecke.</summary>
+        public double Ratio => TE / TB;
+        public override string ToString() =>
+            $"  T_E: {Script.Num(TE)}\n  T_B: {Script.Num(TB)}\n  T_E/T_B: {Script.Num(Ratio)}\n  Wendepunkt: t = {Script.Num(Tw)}, y = {Script.Num(Yw)}";
+    }
+
     public sealed record Response(double[] T, double[] Y);
-    public sealed record FreqResponse(double[] W, double[] Mag, double[] PhaseDeg, Complex[] H);
+    public sealed record FreqResponse(double[] W, double[] Mag, double[] PhaseDeg, Complex[] H)
+    {
+        /// <summary>Betrag in dB.</summary>
+        public double[] MagDb => Mag.Select(m => 20 * Math.Log10(m)).ToArray();
+    }
     public sealed record DampInfo(Complex Pole, double Wn, double Zeta, double TimeConstant);
 
     public static partial class Script
@@ -209,10 +250,87 @@ namespace MatPerfekt.Scripting
         public static Tf Feedback(Lti g, Lti h, int sign = -1)
         {
             Tf G = g.ToTf(), H = h.ToTf();
+            if (G.InputDelay > 0 || H.InputDelay > 0)
+                throw new InvalidOperationException("Feedback: Ein Regelkreis mit Totzeit ist keine Übertragungsfunktion mehr. Die Totzeit mit Pade(sys, n) " +
+                    "nähern, für den Frequenzgang den offenen Kreis nehmen (Margin, Nyquist) oder den Kreis im Modell mit dem Block Totzeit simulieren");
             var ts = G.Ts > 0 ? G.Ts : H.Ts;
             return new Tf(Poly.Mul(G.Num, H.Den), Poly.Add(Poly.Mul(G.Den, H.Den), Poly.Scale(Poly.Mul(G.Num, H.Num), -sign)), ts);
         }
         public static Tf Feedback(Lti g, double h = 1, int sign = -1) => Feedback(g, (Tf)h, sign);
+
+        // ---- Totzeit ----
+        /// <summary>Totzeitglied wie in MATLAB: Exp(-2 * s) mit s = Tf("s") ist e^(−2s), also eine Totzeit von 2 s.</summary>
+        public static Tf Exp(Tf x)
+        {
+            if (x.Num.All(v => v == 0) && !x.IsDiscrete) return 1; // e^0
+            var g = x.Minreal();
+            bool ok = !g.IsDiscrete && g.InputDelay == 0 && g.Den.Length == 1 && g.Num.Length == 2 && g.Num[1] == 0 && g.Num[0] / g.Den[0] <= 0;
+            if (!ok) throw new ArgumentException("Exp(Tf): nur e^(−T·s) für eine Totzeit T ≥ 0, z. B. Exp(-2 * s)");
+            return new Tf(new[] { 1.0 }, new[] { 1.0 }) { InputDelay = -g.Num[0] / g.Den[0] };
+        }
+
+        /// <summary>Padé-Näherung der Totzeit n-ter Ordnung (wie pade): das System ohne Totzeit mal einer Übertragungsfunktion.</summary>
+        public static Tf Pade(Lti sys, int n = 3)
+        {
+            if (n < 1 || n > 20) throw new ArgumentException("Pade: Ordnung 1 bis 20");
+            var g = sys.ToTf();
+            var plain = new Tf(g.Num, g.Den, g.Ts) { Name = sys.Name };
+            if (!(g.InputDelay > 0)) return plain;
+            double T = g.InputDelay;
+            // c_k = (2n − k)! n! / ((2n)! k! (n − k)!), Polynome in s absteigend
+            double C(int k)
+            {
+                double c = 1;
+                for (int i = 0; i < k; i++) c *= (double)(n - i) / ((2 * n - i) * (i + 1));
+                return c;
+            }
+            var num = new double[n + 1]; var den = new double[n + 1];
+            for (int k = 0; k <= n; k++) { double c = C(k) * Math.Pow(T, k); den[n - k] = c; num[n - k] = (k % 2 == 0 ? 1 : -1) * c; }
+            var r = plain * new Tf(num, den);
+            r.Name = sys.Name;
+            return r;
+        }
+
+        // ---- Regler ----
+        /// <summary>
+        /// PID-Regler in Normalform (wie pidstd): Kp·(1 + 1/(Ti·s) + Td·s/(Td/N·s + 1)). Ti unendlich: kein I-Anteil, Td = 0: kein
+        /// D-Anteil, N unendlich: idealer D-Anteil (nicht proper, nur für den Frequenzgang).
+        /// </summary>
+        public static Tf Pidstd(double kp, double ti = double.PositiveInfinity, double td = 0, double n = double.PositiveInfinity)
+        {
+            if (!(ti > 0)) throw new ArgumentException("Pidstd: Ti muss > 0 sein (unendlich: kein I-Anteil)");
+            if (!(td >= 0)) throw new ArgumentException("Pidstd: Td muss ≥ 0 sein");
+            if (!(n > 0)) throw new ArgumentException("Pidstd: N muss > 0 sein");
+            Tf c = 1;
+            if (double.IsFinite(ti)) c += new Tf(new[] { 1.0 }, new[] { ti, 0 });
+            if (td > 0) c += new Tf(new[] { td, 0 }, double.IsFinite(n) ? new[] { td / n, 1 } : new[] { 1.0 });
+            return kp * c;
+        }
+
+        // ---- Kennwerte der Sprungantwort ----
+        /// <summary>Wendetangente der Sprungantwort (Sprung bei t[0]): T_E, T_B und Wendepunkt. yFinal: Endwert (NaN: letzter Wert).</summary>
+        public static TangentResult InflectionTangent(double[] y, double[] t, double yFinal = double.NaN)
+        {
+            if (y.Length != t.Length || y.Length < 3) throw new ArgumentException("InflectionTangent: y und t gleich lang, mindestens drei Werte");
+            if (double.IsNaN(yFinal)) yFinal = y[^1];
+            double y0 = y[0], dir = Math.Sign(yFinal - y0);
+            if (dir == 0) throw new ArgumentException("InflectionTangent: Anfangs- und Endwert sind gleich");
+            int best = -1; double slope = 0;
+            for (int i = 1; i + 1 < t.Length; i++)
+            {
+                double m = (y[i + 1] - y[i - 1]) / (t[i + 1] - t[i - 1]);
+                if (m * dir > slope * dir) { slope = m; best = i; }
+            }
+            if (best < 0) throw new ArgumentException("InflectionTangent: Die Antwort steigt nirgends zum Endwert hin");
+            return new TangentResult(t[best] - (y[best] - y0) / slope - t[0], (yFinal - y0) / slope, t[best], y[best], slope);
+        }
+
+        /// <summary>Wendetangente an die Sprungantwort des Systems (feines Zeitraster).</summary>
+        public static TangentResult InflectionTangent(Lti sys)
+        {
+            var t = sys.IsDiscrete ? DefaultTime(sys, 0) : Linspace(0, DefaultTime(sys, 0)[^1], 20001);
+            return InflectionTangent(StepResponse(sys, t).Y, t, DcGain(sys));
+        }
         public static Tf Minreal(Lti sys, double tol = 1e-6) => sys.ToTf().Minreal(tol);
 
         // ---- Eigenschaften ----
@@ -263,6 +381,20 @@ namespace MatPerfekt.Scripting
         {
             if (sys.IsDiscrete) throw new ArgumentException("C2d: System ist schon zeitdiskret");
             if (ts <= 0) throw new ArgumentException("C2d: Abtastzeit muss > 0 sein");
+            int delaySteps = 0;
+            if (sys.InputDelay > 0)
+            {
+                delaySteps = (int)Math.Round(sys.InputDelay / ts);
+                if (Math.Abs(delaySteps * ts - sys.InputDelay) > 1e-9 * Math.Max(1, sys.InputDelay))
+                    throw new ArgumentException($"C2d: Die Totzeit {Script.Num(sys.InputDelay)} s ist kein Vielfaches der Abtastzeit {Script.Num(ts)} s");
+                var plain = sys is Ss ss ? new Ss(ss.A, ss.B, ss.C, ss.D) { Name = sys.Name } : (Lti)new Tf(sys.ToTf().Num, sys.ToTf().Den) { Name = sys.Name };
+                var d = C2d(plain, ts, method).ToTf();
+                var z = new Tf(new[] { 1.0 }, new[] { 1.0, 0 }, ts).Pow(delaySteps);
+                Lti delayed = d * z;
+                delayed = sys is Ss ? delayed.ToSs() : delayed;
+                delayed.Name = sys.Name;
+                return delayed;
+            }
             Lti result;
             switch (method.ToLowerInvariant())
             {
@@ -329,7 +461,7 @@ namespace MatPerfekt.Scripting
                 int k = Math.Max(1, (int)Math.Ceiling(tFinal / sys.Ts - 1e-9));
                 return Enumerable.Range(0, k + 1).Select(i => i * sys.Ts).ToArray();
             }
-            if (!(tFinal > 0)) tFinal = EstimateHorizon(p);
+            if (!(tFinal > 0)) tFinal = EstimateHorizon(p) + sys.InputDelay;
             double wmax = p.Select(z => Complex.Abs(z)).DefaultIfEmpty(1).Max();
             int nPts = (int)Math.Clamp(Math.Ceiling(tFinal * Math.Max(wmax, 1e-3) * 4), 500, 5000);
             return Enumerable.Range(0, nPts + 1).Select(i => tFinal * i / nPts).ToArray();
@@ -394,14 +526,31 @@ namespace MatPerfekt.Scripting
             return y;
         }
 
+        /// <summary>Antwort y(t) eines Systems mit Totzeit: die Antwort ohne Totzeit, um InputDelay verschoben (vorher 0).</summary>
+        private static double[] Shift(double[] t, double[] y, double delay)
+        {
+            if (!(delay > 0)) return y;
+            var r = new double[t.Length];
+            int j = 0;
+            for (int k = 0; k < t.Length; k++)
+            {
+                double at = t[k] - delay;
+                if (at < t[0]) continue;
+                while (j + 1 < t.Length - 1 && t[j + 1] < at) j++;
+                int i = Math.Min(j + 1, t.Length - 1);
+                r[k] = t[i] == t[j] ? y[j] : y[j] + (y[i] - y[j]) * (at - t[j]) / (t[i] - t[j]);
+            }
+            return r;
+        }
+
         public static Response StepResponse(Lti sys, double tFinal = 0)
         {
             var t = DefaultTime(sys, tFinal);
-            return new Response(t, Run(sys.ToSs(), t, Enumerable.Repeat(1.0, t.Length).ToArray()));
+            return StepResponse(sys, t);
         }
 
         public static Response StepResponse(Lti sys, double[] t) =>
-            new(t, Run(sys.ToSs(), t, Enumerable.Repeat(1.0, t.Length).ToArray()));
+            new(t, Shift(t, Run(sys.ToSs(), t, Enumerable.Repeat(1.0, t.Length).ToArray()), sys.InputDelay));
 
         /// <summary>Impulsantwort (diskret: Rechteckpuls der Fläche 1, wie MATLAB).</summary>
         public static Response ImpulseResponse(Lti sys, double tFinal = 0)
@@ -414,7 +563,7 @@ namespace MatPerfekt.Scripting
                 return new Response(t, Run(s, t, u));
             }
             if (s.D[0, 0] != 0) throw new InvalidOperationException("Impulse: System hat Durchgriff (D ≠ 0), die Antwort enthält einen Dirac-Stoß");
-            return new Response(t, Run(s, t, new double[t.Length], s.B));
+            return new Response(t, Shift(t, Run(s, t, new double[t.Length], s.B), sys.InputDelay));
         }
 
         /// <summary>
@@ -432,7 +581,7 @@ namespace MatPerfekt.Scripting
                 "auto" => u.Length < 2 || Enumerable.Range(1, u.Length - 1).All(k => Math.Abs(u[k] - u[k - 1]) <= 0.25 * range),
                 _ => throw new ArgumentException($"Lsim: Verfahren \"{method}\" gibt es nicht (\"zoh\", \"foh\", \"auto\")"),
             };
-            return new Response(t, Run(sys.ToSs(), t, u, foh: foh));
+            return new Response(t, Shift(t, Run(sys.ToSs(), t, u, foh: foh), sys.InputDelay));
         }
 
         /// <summary>Anstiegszeit (10–90 %), Einschwingzeit (2 %), Überschwingen in % usw.</summary>
@@ -481,7 +630,8 @@ namespace MatPerfekt.Scripting
             return w.Select(x =>
             {
                 var s = g.IsDiscrete ? Complex.Exp(new Complex(0, x * g.Ts)) : new Complex(0, x);
-                return Poly.Eval(g.Num, s) / Poly.Eval(g.Den, s);
+                var h = Poly.Eval(g.Num, s) / Poly.Eval(g.Den, s);
+                return sys.InputDelay > 0 ? h * Complex.Exp(new Complex(0, -x * sys.InputDelay)) : h;
             }).ToArray();
         }
 
@@ -495,7 +645,8 @@ namespace MatPerfekt.Scripting
                 var r = Pole(s).Concat(Zero(s));
                 if (s.IsDiscrete) r = r.Where(z => Complex.Abs(z) > 1e-12).Select(z => Complex.Log(z) / s.Ts);
                 return r;
-            }).Select(z => Complex.Abs(z)).Where(v => v > 1e-9 && double.IsFinite(v)).ToArray();
+            }).Select(z => Complex.Abs(z)).Concat(systems.Where(s => s.InputDelay > 0).Select(s => 1 / s.InputDelay))
+              .Where(v => v > 1e-9 && double.IsFinite(v)).ToArray();
             double lo = corners.Length > 0 ? Math.Floor(Math.Log10(corners.Min())) - 1 : -1;
             double hi = corners.Length > 0 ? Math.Ceiling(Math.Log10(corners.Max())) + 1 : 1;
             var discrete = systems.Where(s => s.IsDiscrete).Select(s => Math.PI / s.Ts).DefaultIfEmpty(double.PositiveInfinity).Min();
@@ -520,7 +671,10 @@ namespace MatPerfekt.Scripting
         {
             w ??= DefaultFrequencies(sys);
             var h = Freqresp(sys, w);
-            var ph = Unwrap(h.Select(z => z.Phase).ToArray()).Select(v => v * 180 / Math.PI).ToArray();
+            // Phase des gebrochen rationalen Teils entfalten, die der Totzeit (−ω·Tt) genau dazurechnen: Bei großem ω·Tt
+            // springt die Phase zwischen zwei Rasterpunkten sonst um mehr als 180°.
+            double tt = sys.InputDelay;
+            var ph = Unwrap(h.Select((z, i) => z.Phase + w[i] * tt).ToArray()).Select((v, i) => (v - w[i] * tt) * 180 / Math.PI).ToArray();
             // Phase bei kleinen Frequenzen so wählen, wie sie sich aus Polen/Nullstellen ergibt (MATLAB-Konvention)
             var g = sys.ToTf();
             if (!g.IsDiscrete && ph.Length > 0)

@@ -5,28 +5,42 @@ var temperatur = Strip("Wassertemperatur in °C", 40, new[] { "Sollwert", "Istwe
 temperatur.Band(37, 39, "#cdebd9");
 var hebel = Strip("Mischerhebel in %", 40, new[] { "Mischer" }, new[] { "#d96a00" }, 0, 100);
 
-double t = 0, x = 15, z = 0, gut = 0;
-var rohr = new List<(double T, double V)> { (0, 15) };
+// Wasserweg als Blöcke: Mischer (10 °C + 0,5 K je %) plus Störung, Laufzeit im Rohr (Totzeit), Duschkopf als
+// Verzögerung 1. Ordnung (T = 0,8 s), hier aus Integrator und Rückführung, damit er wie das Rohr bei 15 °C startet
+var m = new Model(double.PositiveInfinity, 0.01);
+var hahn = m.Add("Constant", new { Wert = 15 }, "Mischer");
+var stoer = m.Add("Constant", new { Wert = 0 }, "Spuelung");
+var summe = m.Add("Sum", new { Vorzeichen2 = 1 }, "Mischen");
+var rohr = m.Add("TransportDelay", new { Totzeit = 2.5, Anfangswert = 15 }, "Rohr");
+var diff = m.Add("Sum", new { Vorzeichen2 = -1 }, "Angleichen");
+var kopf = m.Add("Integrator", new { Startwert = 15 }, "Duschkopf");
+var istwert = m.Add("ToWorkspace", new { Variable = "x" }, "Temperatur");
+m.Connect(hahn, summe.In(0)); m.Connect(stoer, summe.In(1)); m.Chain(summe, rohr);
+m.Connect(rohr, diff.In(0)); m.Connect(kopf, diff.In(1)); m.Chain(diff, m.Add("Gain", new { K = 1 / 0.8 }, "durch_T"), kopf, istwert);
+Show(m);
+var sim = Start(m);
+double z = 0, gut = 0;
 var zufall = new Random();
 
 Button("Jemand spült", () => z = new[] { -9.0, -7, 8 }[zufall.Next(3)]);
 Button("Neu beginnen", () => {
-    t = 0; x = 15; z = 0; gut = 0;
-    rohr = new() { (0, 15) };
+    z = 0; gut = 0;
+    sim.Restart();
     temperatur.Clear(); hebel.Clear();
 });
 
 Live(dt => {
-    t += dt;
     z *= Math.Exp(-dt / 12);
-    rohr.Add((t, 10 + 0.5 * mischer + z));
-    while (rohr.Count > 1 && rohr[1].T <= t - laufzeit) rohr.RemoveAt(0);
-    x += (rohr[0].V - x) / 0.8 * dt;
+    hahn["Wert"] = 10 + 0.5 * mischer;
+    stoer["Wert"] = z;
+    rohr["Totzeit"] = laufzeit.Value;
+    sim.Advance(dt);
+    double x = sim["x"], t = sim.Time;
     bool drin = x >= 37 && x <= 39;
     if (drin) gut += dt;
     temperatur.Add(t, 38, x);
     hebel.Add(t, mischer);
     Readout("Temperatur", x, "°C", 1, drin);
     Readout("Regeldifferenz", 38 - x, "K", 1);
-    Readout("Zeit im grünen Band", 100 * gut / t, "%", 0);
+    Readout("Zeit im grünen Band", 100 * gut / Math.Max(t, dt), "%", 0);
 });

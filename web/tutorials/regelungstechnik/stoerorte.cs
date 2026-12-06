@@ -1,42 +1,41 @@
 // Wo greift die Störung an? Reglereingang, Versorgung, Last oder Sensor: dieselbe Störung wirkt ganz verschieden.
-using static MatPerfekt.Scripting.Sketch;
-var orte = new Dictionary<string, (string Name, int X, string Text)> {
-    ["Reglereingang"] = ("z_R", 105, "Verhält sich wie ein falscher Sollwert. x folgt ihr."),
-    ["Versorgung"] = ("z_V", 270, "Wirkt vor der Strecke, etwa eine schwankende Vorlauftemperatur."),
-    ["Last"] = ("z_L", 455, "Wirkt direkt auf die Regelgröße, etwa ein Zug am Fenster."),
-    ["Sensor"] = ("z_F", 0, "Der Regler glaubt dem Messfehler. x läuft in die Gegenrichtung."),
+var orte = new Dictionary<string, (string Id, string Text)> {
+    ["Reglereingang"] = ("z_R", "Verhält sich wie ein falscher Sollwert. x folgt ihr."),
+    ["Versorgung"] = ("z_V", "Wirkt vor der Strecke, etwa eine schwankende Vorlauftemperatur."),
+    ["Last"] = ("z_L", "Wirkt direkt auf die Regelgröße, etwa ein Zug am Fenster."),
+    ["Sensor"] = ("z_F", "Der Regler glaubt dem Messfehler. x läuft in die Gegenrichtung."),
 };
-const string Z = "#8a4fc7";
-var objekte = new List<object> {
-    Arrow(10, 70, 49, 70), Arrow(71, 70, 94, 70), Arrow(116, 70, 150, 70), Arrow(225, 70, 259, 70), Arrow(281, 70, 325, 70), Arrow(415, 70, 444, 70), Arrow(466, 70, 600, 70),
-    Arrow(530, 70, 530, 155, 311, 155), Arrow(289, 155, 60, 155, 60, 81),
-    Block(150, 47, "Regler", 75), Block(325, 47, "Strecke"), Junction(60, 70, true), Junction(105, 70), Junction(270, 70), Junction(455, 70), Junction(300, 155),
-    Label(20, 60, "w"), Label(585, 60, "x"),
-};
-foreach (var (ort, (name, x, _)) in orte)
-    objekte.Add(When($"ort == '{ort}'", x > 0
-        ? new object[] { Arrow(Z, x, 12, x, 59), Label(x + 18, 24, name, Z, 17) }
-        : new object[] { Arrow(Z, 300, 187, 300, 166), Label(322, 186, name, Z, 17) }));
-Scene(new { width = 620, height = 195, background = "white", objects = objekte }).Show(0.7);
+// Der Regelkreis als Modell: an jedem der vier Orte steht ein Sprungblock, nur der gewählte springt auf 1.
+var s = Tf("s");
+var m = new Model(30, 0.02);
+BlockRef Bei(BlockRef b, double x, double y) { b.X = x; b.Y = y; return b; }
+var w = Bei(m.Add("Constant", new { Wert = 0 }, "w"), 20, 100);
+var e = Bei(m.Add("Sum", new { Vorzeichen2 = -1 }, "e"), 110, 100);
+var eR = Bei(m.Add("Sum", new { Vorzeichen2 = 1 }, "Summe_R"), 190, 100);
+var regler = Bei(m.Add("PID", new { Struktur = 1, Kp = 2, Tn = 4, D_aktiv = 0 }, "Regler"), 270, 100);
+var sV = Bei(m.Add("Sum", new { Vorzeichen2 = 1 }, "Summe_V"), 400, 100);
+var strecke = m.Add(1 / ((3 * s + 1) * (s + 1)), "Strecke"); Bei(strecke.In, 480, 100);
+var sL = Bei(m.Add("Sum", new { Vorzeichen2 = 1 }, "Summe_L"), 630, 100);
+var x = Bei(m.Add("ToWorkspace", new { Variable = "x" }, "x"), 740, 100);
+var sF = Bei(m.Add("Sum", new { Vorzeichen2 = 1 }, "Summe_F"), 400, 230);
+var stoerung = new Dictionary<string, BlockRef>();
+foreach (var (ort, (id, _)) in orte) stoerung[ort] = m.Add("Step", new { Zeit = 0, Endwert = 0 }, id);
+Bei(stoerung["Reglereingang"], 110, 10); Bei(stoerung["Versorgung"], 320, 10); Bei(stoerung["Last"], 550, 10); Bei(stoerung["Sensor"], 300, 300);
+m.Connect(w, e.In(0)); m.Connect(e, eR.In(0)); m.Connect(stoerung["Reglereingang"], eR.In(1)); m.Connect(eR, regler);
+m.Connect(regler, sV.In(0)); m.Connect(stoerung["Versorgung"], sV.In(1)); m.Connect(sV, strecke.In);
+m.Connect(strecke.Out, sL.In(0)); m.Connect(stoerung["Last"], sL.In(1)); m.Connect(sL, x);
+m.Connect(sL, sF.In(0)); m.Connect(stoerung["Sensor"], sF.In(1)); m.Connect(sF, e.In(1));
+Show(m);
 
 var ortWahl = Choice("Angriffsort", orte.Keys.ToArray(), "Versorgung");
 var KR = Slider("K_PR", 0.2, 8, 2, "", 1);
 var mitI = Toggle("I-Anteil", true);
-var t = Linspace(0, 30, 1200);
 
 Interact(() => {
-    var R = PidTf(KR, mitI ? 4 : double.PositiveInfinity);
-    var S = Lag(1, 3, 1);
-    var fuehr = Feedback(R * S, 1);
-    Tf g = ortWahl.Value switch {
-        "Reglereingang" => fuehr,
-        "Versorgung" => Feedback(S, R),
-        "Last" => Feedback((Tf)1, R * S),
-        _ => -fuehr,
-    };
-    var x = StepResponse(g, t).Y;
-    Plot(t, x, null, null, "#0082c8");
+    regler["Kp"] = KR.Value; regler["I_aktiv"] = mitI.Value;
+    foreach (var (ort, b) in stoerung) b["Endwert"] = ort == ortWahl ? 1 : 0;
+    var r = Simulate(m).Out["x"];
+    Plot(r.T, r.Y, null, null, "#0082c8");
     Title("Regelgröße x nach einem Störsprung um 1"); XLabel("t in s"); Axis(0, 30, -1.6, 1.6);
-    Readout(orte[ortWahl].Text, $"x am Ende: {x[^1]:F2}".Replace('.', ',').Replace('-', '−'));
-    Signal("ort", ortWahl);
+    Readout(orte[ortWahl].Text, $"x am Ende: {r.Y[^1]:F2}".Replace('.', ',').Replace('-', '−'));
 });

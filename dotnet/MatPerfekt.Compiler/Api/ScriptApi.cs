@@ -100,6 +100,23 @@ namespace MatPerfekt.Scripting
             return b;
         }
 
+        /// <summary>
+        /// Übertragungsfunktion als Block TransferFcn (Zähler und Nenner aus sys). Eine Totzeit (InputDelay) kommt als eigener Block
+        /// TransportDelay davor: Dann ist der zurückgegebene Block die Totzeit, der Ausgang hängt am TransferFcn-Block id + "_G".
+        /// Ohne Totzeit ist es ein Block. Zum Verbinden in beiden Fällen: m.Connect(u, g.In); m.Connect(g.Out, y).
+        /// </summary>
+        public (BlockRef In, BlockRef Out) Add(Lti sys, string id = null)
+        {
+            if (sys.IsDiscrete) throw new ArgumentException("Model.Add(sys): nur zeitkontinuierliche Systeme (TransferFcn)");
+            var g = sys.ToTf();
+            if (g.Num.Length > g.Den.Length) throw new ArgumentException("Model.Add(sys): Zählergrad größer als Nennergrad, als Block nicht berechenbar");
+            if (!(sys.InputDelay > 0)) { var b = Add("TransferFcn", new { Zaehler = g.Num, Nenner = g.Den }, id); return (b, b); }
+            var d = Add("TransportDelay", new { Totzeit = sys.InputDelay }, id);
+            var f = Add("TransferFcn", new { Zaehler = g.Num, Nenner = g.Den }, id == null ? null : id + "_G");
+            Connect(d, f);
+            return (d, f);
+        }
+
         public BlockRef this[string id] => blocks.FirstOrDefault(b => b.Id == id) ?? throw new KeyNotFoundException($"Kein Block {id}");
 
         public Model Connect(Port from, Port to)
@@ -134,7 +151,7 @@ namespace MatPerfekt.Scripting
             using (var w = new Utf8JsonWriter(ms))
             {
                 w.WriteStartObject();
-                w.WriteNumber("stopTime", StopTime);
+                if (double.IsPositiveInfinity(StopTime)) w.WriteString("stopTime", "inf"); else w.WriteNumber("stopTime", StopTime);
                 w.WriteNumber("step", Step);
                 w.WriteString("solver", Solver);
                 if (RelTol is double tol) w.WriteNumber("relTol", tol);
@@ -152,6 +169,7 @@ namespace MatPerfekt.Scripting
                     {
                         if (kv.Value is double[] v) { w.WriteStartArray(kv.Key); foreach (var e in v) w.WriteNumberValue(e); w.WriteEndArray(); }
                         else if (kv.Value is string s) w.WriteString(kv.Key, s);
+                        else if (kv.Value is double d && !double.IsFinite(d)) w.WriteString(kv.Key, double.IsNaN(d) ? "double.NaN" : d > 0 ? "double.PositiveInfinity" : "double.NegativeInfinity");
                         else w.WriteNumber(kv.Key, (double)kv.Value);
                     }
                     w.WriteEndObject();
@@ -176,7 +194,8 @@ namespace MatPerfekt.Scripting
         {
             using var doc = JsonDocument.Parse(json);
             var r = doc.RootElement;
-            var m = new Model(r.GetProperty("stopTime").GetDouble(), r.GetProperty("step").GetDouble());
+            var stop = r.GetProperty("stopTime");
+            var m = new Model(stop.ValueKind == JsonValueKind.String ? double.PositiveInfinity : stop.GetDouble(), r.GetProperty("step").GetDouble());
             if (r.TryGetProperty("solver", out var solver)) m.Solver = solver.GetString();
             if (r.TryGetProperty("relTol", out var tol)) m.RelTol = tol.GetDouble();
             if (r.TryGetProperty("maxStep", out var max)) m.MaxStep = max.GetDouble();
@@ -199,6 +218,72 @@ namespace MatPerfekt.Scripting
                 m.Connect(P("from"), P("to"));
             }
             return m;
+        }
+    }
+
+    /// <summary>
+    /// Laufende Simulation, Schritt für Schritt (wie Echtzeit mit Monitor &amp; Tune): Start(m) beginnt, Advance(dt) rechnet weiter.
+    /// Geänderte Blockparameter (block["K"] = 2) gelten ab dem nächsten Advance. Für Live-Versuche mit Stoppzeit inf:
+    ///   var m = new Model(double.PositiveInfinity, 0.01); …
+    ///   var sim = Start(m);
+    ///   Live(dt => { strecke["K"] = k; sim.Advance(dt); Readout("x", sim["x"]); });
+    /// </summary>
+    public sealed class SimRun
+    {
+        private readonly Model model;
+        private string sent;
+        private double owed;
+        internal SimRun(Model m)
+        {
+            model = m;
+            sent = m.ToJson();
+            Script.CheckSim(Host.Call("sim-start", sent));
+        }
+
+        public Model Model => model;
+        /// <summary>Simulierte Zeit am Ende des letzten Advance.</summary>
+        public double Time { get; private set; }
+        /// <summary>Zeitpunkte, die der letzte Advance gerechnet hat.</summary>
+        public double[] T { get; private set; } = Array.Empty<double>();
+        /// <summary>Werte der To-Workspace-Blöcke im letzten Advance (je Variable so viele wie T).</summary>
+        public IReadOnlyDictionary<string, double[]> Out { get; private set; } = new Dictionary<string, double[]>();
+        /// <summary>Kanäle der Scopes im letzten Advance.</summary>
+        public IReadOnlyDictionary<string, double[][]> Scopes { get; private set; } = new Dictionary<string, double[][]>();
+        /// <summary>Letzter Wert einer To-Workspace-Variablen.</summary>
+        public double this[string variable] => Out.TryGetValue(variable, out var v) ? (v.Length > 0 ? v[^1] : last.GetValueOrDefault(variable, double.NaN))
+            : throw new KeyNotFoundException($"Keine To-Workspace-Variable {variable}");
+        private readonly Dictionary<string, double> last = new();
+
+        /// <summary>Rechnet dt Sekunden weiter (ganze Schritte; der Rest kommt beim nächsten Mal dazu).</summary>
+        public SimRun Advance(double dt)
+        {
+            if (!(dt >= 0)) throw new ArgumentException("Advance: dt muss ≥ 0 sein");
+            var json = model.ToJson();
+            if (json != sent) { Host.Call("sim-tune", json); sent = json; }
+            owed += dt / model.Step;
+            int steps = (int)Math.Floor(owed + 1e-9);
+            owed -= steps;
+            using var doc = JsonDocument.Parse(Host.Call("sim-advance", $"{{\"steps\":{steps}}}"));
+            var r = doc.RootElement;
+            if (r.TryGetProperty("error", out var err)) throw new InvalidOperationException(err.GetString());
+            static double[] Values(JsonElement a) => a.EnumerateArray().Select(e => e.ValueKind == JsonValueKind.Number ? e.GetDouble() : double.NaN).ToArray();
+            T = Values(r.GetProperty("t"));
+            if (T.Length > 0) Time = T[^1];
+            var outs = r.GetProperty("out").EnumerateObject().ToDictionary(p => p.Name, p => Values(p.Value));
+            foreach (var (k, v) in outs) if (v.Length > 0) last[k] = v[^1];
+            Out = outs;
+            Scopes = r.GetProperty("scopes").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.EnumerateArray().Select(Values).ToArray());
+            return this;
+        }
+
+        /// <summary>Beginnt von vorn (Zustände auf die Startwerte).</summary>
+        public SimRun Restart()
+        {
+            sent = model.ToJson();
+            Script.CheckSim(Host.Call("sim-start", sent));
+            Time = 0; owed = 0; T = Array.Empty<double>(); last.Clear();
+            Out = new Dictionary<string, double[]>(); Scopes = new Dictionary<string, double[][]>();
+            return this;
         }
     }
 
@@ -385,6 +470,15 @@ namespace MatPerfekt.Scripting
             var series = r.TryGetProperty("out", out var o) ? o.EnumerateObject().ToDictionary(s => s.Name, s => new TimeSeries(t, Values(s.Value))) : new();
             foreach (var s in series) Workspace.Assign(s.Key, s.Value);
             return new SimResult(t, scopes) { Out = series };
+        }
+
+        /// <summary>Beginnt eine schrittweise Simulation des Modells (SimRun.Advance), etwa in Live().</summary>
+        public static SimRun Start(Model m) => new(m);
+
+        internal static void CheckSim(string reply)
+        {
+            using var doc = JsonDocument.Parse(reply);
+            if (doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("error", out var e)) throw new InvalidOperationException(e.GetString());
         }
 
         /// <summary>Das Modell, das gerade im Diagramm offen ist.</summary>

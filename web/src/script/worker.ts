@@ -4,7 +4,7 @@
 // wartet dann ewig auf deren Startnachricht. Als "Sidecar" startet es eine eigene, vollständige Laufzeit.
 (globalThis as { dotnetSidecar?: boolean }).dotnetSidecar = true;
 
-import { simulateIn } from '../engine/sim-core';
+import { advanceIn, simulateIn, startIn, tuneIn } from '../engine/sim-core';
 import { dispatchUi, loadDotnet, assistCSharp, checkCSharpScript, compileCSharp, CS_PREFIX, evaluateCSharp, runCSharpScript, setDotnetBase, setLoadReporter, storeSeries, type LoadState, type CompileResult, syncEvaluator, type Assist, type AssistKind, type ScriptResult } from '../csharp/dotnet';
 import { replaceBlocks } from '../engine/library';
 import type { Values } from '../engine/expressions';
@@ -112,6 +112,9 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
     const io: HostIO = {
       evaluate,
       simulate: m => simulateIn(dn, m),
+      start: m => startIn(dn, m),
+      advance: steps => advanceIn(dn, steps),
+      tune: m => tuneIn(dn, m),
       print: text => post({ type: 'print', text }),
       show: model => post({ type: 'show', model, update }),
       current: () => { update = true; return msg.current; },

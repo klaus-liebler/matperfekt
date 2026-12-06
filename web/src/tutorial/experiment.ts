@@ -5,6 +5,7 @@ import type { Figure, UiUpdate } from '../script/host';
 import type { FromWorker, ToWorker } from '../script/worker';
 import type { Scene } from '../anim/scene';
 import type { LoadState } from '../csharp/dotnet';
+import type { Model } from '../engine/model';
 
 export type ControlState =
   | { kind: 'slider'; name: string; min: number; max: number; value: number; unit: string; digits: number; log: boolean; enabled: boolean }
@@ -16,7 +17,9 @@ export type ControlState =
 export interface StripState { id: number; title: string; window: number; xlabel: string; names: string[]; colors: string[]; styles: string[]; ylim: [number | null, number | null]; t: number[]; v: number[][]; bands: { y: [number, number]; color?: string }[] }
 export interface Readout { name: string; text: string; ok?: boolean }
 /** Was im Experimentierbereich steht, in der Reihenfolge des Skripts */
-export type Item = { kind: 'scene'; id: number; weight: number; scene: Scene } | { kind: 'strip'; id: number } | { kind: 'figures' };
+export type Item = { kind: 'scene'; id: number; weight: number; scene: Scene } | { kind: 'strip'; id: number } | { kind: 'figures' }
+  /** Show(m) im Skript: das Modell als Blockschaltbild (nur ansehen) */
+  | { kind: 'model'; model: Model; version: number };
 
 /** Schaltet zwischen Werten der Oberfläche und dem Worker: höchstens eine Anfrage unterwegs, Werte werden zusammengefasst. */
 export class Experiment {
@@ -39,6 +42,7 @@ export class Experiment {
   private inFlight = false;
   private pending: { values: Record<string, unknown>; press: string[]; clicks: string[]; tick: number; redraw: boolean } = { values: {}, press: [], clicks: [], tick: 0, redraw: false };
   private generation = 0;
+  private shown = 0;
   private listeners = new Set<() => void>();
   /** Änderungen, die nur das nächste Bild betreffen (Signale, Linienschreiber), ohne die Seite neu aufzubauen */
   onFrame?: () => void;
@@ -75,6 +79,12 @@ export class Experiment {
       case 'progress': this.status = m.text; this.changed(); break;
       case 'print': if (m.kind === 'error') { this.error = m.text; this.changed(); } else console.info(m.text); break;
       case 'ui': this.apply(m.updates); break;
+      case 'show': {
+        const i = this.items.findIndex(x => x.kind === 'model'), item: Item = { kind: 'model', model: m.model, version: ++this.shown };
+        if (i >= 0) this.items[i] = item; else this.items.push(item);
+        this.changed();
+        break;
+      }
       case 'done': {
         this.running = false;
         this.status = '';

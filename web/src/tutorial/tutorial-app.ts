@@ -3,8 +3,10 @@
 // Ohne Ribbon und Projekt: läuft allein, z. B. mit ?openAndShow=tutorials/regelungstechnik.json (main.ts).
 import './tutorial.css';
 import { SceneView } from '../anim/scene';
+import { DiagramEditor } from '../ui/diagram';
 import { drawPlot, type Plotted } from '../ui/scope';
 import type { Axes, Figure } from '../script/host';
+import type { Model } from '../engine/model';
 import { Experiment, type ControlState, type StripState } from './experiment';
 import { allExperiments, type Tutorial, type TutorialExperiment } from './tutorial';
 
@@ -28,6 +30,8 @@ export class TutorialApp {
   private exp = new Experiment();
   private current?: TutorialExperiment;
   private scenes = new Map<number, SceneView>();
+  /** Show(m): ein Blockschaltbild je Versuch, nur zum Ansehen (Maus und Tasten erreichen es nicht) */
+  private diagram?: { svg: SVGSVGElement; editor: DiagramEditor; version: number };
   private plotted = new Map<HTMLCanvasElement, { axes: Axes; plot?: Plotted }>();
   private stripCanvases = new Map<number, HTMLCanvasElement>();
   private frame = 0;
@@ -101,7 +105,8 @@ export class TutorialApp {
 
   /** Flächen, Linienschreiber und Diagramme in der Reihenfolge des Skripts */
   private layout() {
-    const e = this.exp, key = JSON.stringify(e.items.map(i => (i.kind === 'scene' ? `s${i.id}:${i.weight}` : i.kind === 'strip' ? `p${i.id}` : `f${e.figures.map(f => `${f.rows}x${f.cols}:${f.axes.length}`).join()}`)));
+    const e = this.exp, key = JSON.stringify(e.items.map(i => (i.kind === 'scene' ? `s${i.id}:${i.weight}` : i.kind === 'strip' ? `p${i.id}` : i.kind === 'model' ? 'm' : `f${e.figures.map(f => `${f.rows}x${f.cols}:${f.axes.length}`).join()}`)));
+    this.showModel();
     if (key === this.layoutKey) return;
     this.layoutKey = key;
     this.area.replaceChildren();
@@ -126,6 +131,11 @@ export class TutorialApp {
           this.scenes.set(item.id, v);
         }
         v.onClick = (a, id) => this.click(a, id);
+      } else if (item.kind === 'model') {
+        const box = neu('div', 'tut-model');
+        box.append(this.modelView(item.model).svg);
+        this.area.append(box);
+        this.showModel();
       } else if (item.kind === 'strip') {
         const box = neu('div', 'tut-plot'), c = neu('canvas');
         box.append(c);
@@ -135,6 +145,27 @@ export class TutorialApp {
         for (const f of e.figures) this.area.append(this.figureBox(f));
       }
     }
+  }
+
+  private modelView(model: Model) {
+    if (!this.diagram) {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      const editor = new DiagramEditor(svg, structuredClone(model));
+      new ResizeObserver(() => editor.fit()).observe(svg);
+      this.diagram = { svg, editor, version: -1 };
+    }
+    return this.diagram;
+  }
+
+  /** Neues Modell aus Show(): zeigen und einpassen (auch wenn sich nur Parameter geändert haben) */
+  private showModel() {
+    const item = this.exp.items.find(i => i.kind === 'model');
+    if (!item || item.kind !== 'model') return;
+    const d = this.modelView(item.model);
+    if (d.version === item.version) return;
+    d.version = item.version;
+    d.editor.open(structuredClone(item.model));
+    requestAnimationFrame(() => d.editor.fit());
   }
 
   private figureBox(f: Figure) {

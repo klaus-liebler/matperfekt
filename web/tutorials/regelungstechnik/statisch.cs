@@ -3,9 +3,10 @@ var T1 = Slider("Zeitkonstante Ventil", 0.1, 40, 1, "min", 1, log: true);
 var T2 = Slider("Zeitkonstante Raum", 5, 60, 30, "min", 0);
 
 Interact(() => {
+    var s = Tf("s");
     var t = Linspace(0, 5 * (T1 + T2), 600);
-    var genau = StepResponse(Lag(6, T1, T2), t).Y;
-    var einfach = StepResponse(Lag(6, T2), t).Y;
+    var genau = StepResponse(6 / ((T1.Value * s + 1) * (T2.Value * s + 1)), t).Y;
+    var einfach = StepResponse(6 / (T2.Value * s + 1), t).Y;
     double fehler = 100 * genau.Select((v, i) => Math.Abs(v - einfach[i])).Max() / 6;
     Fill(t, genau, einfach, "#fbe3cd");
     Plot(t, genau, "Ventil dynamisch", null, "#0082c8");

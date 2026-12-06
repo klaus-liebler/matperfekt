@@ -149,6 +149,16 @@ OUT(sum) { Y = U + P(0) * V; }
 OUT(product) { Y = U * V; }
 OUT(abs) { Y = fabsf(U); }
 OUT(sqrt) { Y = copysignf(sqrtf(fabsf(U)), U); }
+// Reihenfolge wie die Option "Funktion" in web/src/engine/library.ts (MathFcn)
+OUT(mathfcn) {
+    float u = U;
+    switch ((int)P(0)) {
+    case 0: Y = sinf(u); break;   case 1: Y = cosf(u); break;   case 2: Y = tanf(u); break;
+    case 3: Y = asinf(u); break;  case 4: Y = acosf(u); break;  case 5: Y = atanf(u); break;
+    case 6: Y = expf(u); break;   case 7: Y = logf(u); break;   case 8: Y = log10f(u); break;
+    case 9: Y = u * u; break;     case 10: Y = 1.0f / u; break; default: Y = (float)((u > 0) - (u < 0)); break;
+    }
+}
 OUT(switch) { Y = V >= P(0) ? U : W; }
 OUT(saturation) { Y = fminf(P(1), fmaxf(P(0), U)); }
 OUT(deadzone) { float u = U, lo = P(0), hi = P(1); Y = u > hi ? u - hi : u < lo ? u - lo : 0.0f; }
@@ -379,6 +389,7 @@ static const type_t types[] = {
     [39] = {3, DYNAMIC, 0, 4, cs_init, cs_out, cs_deriv, NULL},
     [40] = {1, 4, 0, 0, NULL, trigger_start_out, NULL, NULL},
     [41] = {1, 4, 0, 0, NULL, trigger_stop_out, NULL, NULL},
+    [42] = {1, 1, 0, 0, NULL, mathfcn_out, NULL, NULL},
 };
 
 // ---- Rechnen ---------------------------------------------------------------------------

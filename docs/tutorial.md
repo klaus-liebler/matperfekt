@@ -50,19 +50,20 @@ oder `Live(dt => ...)` (läuft mit etwa 20 Takten je Sekunde) aufruft. Die Baust
 | `OnClick(id => ...)` | Klick auf ein Szenenobjekt mit `onClick` |
 | `OpenExperiment(id)` | zu einem anderen Versuch springen (Wegweiser) |
 
-`Api/Lehre.cs` enthält die Rechenteile aus rt_labor (dieselben Zahlen wie `@klaus-liebler/control-sim`, `LehreTests.cs`):
-`PidController` (Anti-Wind-up `clamp`/`hold`/`reset`), `TwoPointController`, `SimulateLoop` (Störung am Ein- oder
-Ausgang, Rauschen, Totzeit), `LtiStepper`, `InflectionTangent` (T<sub>E</sub>, T<sub>B</sub>), `SumTimeConstant`,
-`ControlQuality`, `BodeData`, `StabilityMargins`, `UltimateGain`, `Hurwitz`, Einstellregeln (`ZieglerNichols…`,
-`ChienHronesReswick`, `Samal`, `TSum`), `Tank` und `Sketch` (Blockschaltbilder aus `Block`, `Arrow`, `Junction`,
-`Label`, `When`; mit `using static MatPerfekt.Scripting.Sketch;`).
+Gerechnet wird nur mit der allgemeinen API und den Blöcken der Bibliothek, es gibt keine Sonder-API für das Labor.
+Wie in Simulink baut ein Versuch sein Modell im Skript (`new Model`, `m.Add`, `m.Connect`) und rechnet es mit
+`Simulate(m)` (`Interact`) oder schrittweise mit `var sim = Start(m)` und `sim.Advance(dt)` (`Live`, Parameter ändern
+wirkt sofort). `Show(m)` zeigt das Blockbild im Versuchsbereich. Übertragungsfunktionen kommen mit `m.Add(G, "Name")`
+ins Modell, Totzeiten mit `Exp(-T * s)`, PID-Regler mit `Pidstd`, die Wendetangente mit `InflectionTangent`. Was nur der
+Lehre dient (Einstellregeln, Ormanns-Verfahren, Hurwitz-Bedingungen, Gütemaße nach DIN), steht als lokale Funktion im
+jeweiligen Versuchsskript, damit man es dort nachlesen kann.
 
 Formelzeichen: immer T<sub>E</sub> (Ersatztotzeit) und T<sub>B</sub> (Ausgleichszeit), nie T<sub>u</sub>/T<sub>g</sub>.
 In Beschriftungen setzt `T_E` den Index automatisch.
 
 ## Tests
 
-- `dotnet/MatPerfekt.Tests/TutorialScriptTests.cs`: jedes Skript unter `web/tutorials` übersetzt, startet, übersteht das
-  Verstellen jedes Bedienelements und (bei `Live`) Takte.
-- `LehreTests.cs`: Referenzzahlen aus control-sim.
+- `web/test/tutorial-scripts.test.ts` (vitest, mit dem echten Simulationskern): jedes Skript unter `web/tutorials`
+  übersetzt, startet, übersteht das Verstellen jedes Bedienelements und (bei `Live`) Takte; kein Messwert ist NaN.
+- `dotnet/MatPerfekt.Tests/ControlDelayTests.cs`: Totzeit, Pidstd und Wendetangente gegen Referenzzahlen aus control-sim.
 - Im Browser: jeden Versuch über `#id` öffnen, keine Konsolenfehler, Messwerte plausibel, Bildschirmfoto prüfen.

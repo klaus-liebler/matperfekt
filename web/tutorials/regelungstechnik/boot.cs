@@ -3,7 +3,45 @@ var modus = Choice("Am Ruder", "Steuerung: Ruder steht fest", "Regelung: Autopil
 var wind = Slider("Seitenwind", -10, 10, 0, "m/s", 1);
 var hand = Slider("Ihr Ruder", -30, 30, 0, "°", 0);
 
-double t = 0, psi = 0, soll = 0, rate = 0, x = 0, y = 0, ruder = 0, summe = 0, kamera = 0;
+double kamera = 0;
+
+// Boot und Autopilot als Blöcke. Winkel in Grad, Weg in Bildpunkten (10 Bildpunkte = 1 m), Fahrt 60 Bildpunkte je Sekunde.
+var m = new Model(double.PositiveInfinity, 0.01);
+BlockRef B(string typ, object p, string id = null) => m.Add(typ, p, id);
+BlockRef Kette(params BlockRef[] b) { m.Chain(b); return b[^1]; }
+// Böiger Wind: Windstärke · (1 + 0,25·sin 1,7t), dreht das Boot mit 1,6 °/s je m/s
+var windstaerke = B("Constant", new { Wert = 0 }, "Wind");
+var boe = B("Product", null, "Boeen");
+m.Connect(windstaerke, boe.In(0)); m.Connect(B("Sine", new { Amplitude = 0.25, Frequenz_Hz = 1.7 / (2 * Math.PI), Offset = 1 }), boe.In(1));
+// Ruder: Stellwinkel ±30°, folgt mit 0,2 s; Drehrate des Boots: P-T1 (1,2 s) aus Ruder und Wind; Kurs: Integral der Drehrate
+var ziel = B("Sum", new { Vorzeichen2 = 1 }, "Ruder_Sollwert");
+var ruder = Kette(ziel, B("Saturation", new { Min = -30, Max = 30 }), B("PT1", new { K = 1, T = 0.2 }, "Ruder"));
+var dreh = B("Sum", new { Vorzeichen2 = 1 });
+Kette(ruder, B("Gain", new { K = 0.9 }), dreh); m.Connect(Kette(boe, B("Gain", new { K = 1.6 })), dreh.In(1));
+var rate = Kette(dreh, B("PT1", new { K = 1, T = 1.2 }, "Drehrate"));
+var psi = Kette(rate, B("IntegratorLimited", new { Startwert = 0, Min = -85, Max = 85 }, "Kurs"));
+var bogen = Kette(psi, B("Gain", new { K = Math.PI / 180 }));
+var sin = Kette(bogen, B("MathFcn", new { Funktion = 0 }, "sin_Kurs"));
+var x = Kette(bogen, B("MathFcn", new { Funktion = 1 }, "cos_Kurs"), B("Gain", new { K = 60 }), B("Integrator", new { Startwert = 0 }, "x"));
+var y = Kette(sin, B("Gain", new { K = 60 }), B("Integrator", new { Startwert = 0 }, "y"));
+// Autopilot als Kaskade: Aus Abstand y und Quergeschwindigkeit (6 m/s · sin Kurs) ein Sollkurs zurück zur Route (±30°),
+// dann PID-Kursregler: 1,2·e + 0,35·∫e (±25°) − 1,5·Drehrate
+var sollSumme = B("Sum", new { Vorzeichen2 = 1 });
+Kette(y, B("Gain", new { K = -0.3 }), sollSumme); m.Connect(Kette(sin, B("Gain", new { K = -24 })), sollSumme.In(1));
+var soll = Kette(sollSumme, B("Saturation", new { Min = -30, Max = 30 }, "Sollkurs"));
+var e = B("Sum", new { Vorzeichen2 = -1 }, "e");
+m.Connect(soll, e.In(0)); m.Connect(psi, e.In(1));
+var integralAn = B("Gain", new { K = 0 }, "I_an");
+var summe = Kette(e, integralAn, B("Gain", new { K = 0.35 }), B("IntegratorLimited", new { Startwert = 0, Min = -25, Max = 25 }, "I_Anteil"));
+var pi = B("Sum", new { Vorzeichen2 = 1 }); var pid = B("Sum", new { Vorzeichen2 = -1 });
+Kette(e, B("Gain", new { K = 1.2 }), pi); m.Connect(summe, pi.In(1));
+m.Connect(pi, pid.In(0)); m.Connect(Kette(rate, B("Gain", new { K = 1.5 })), pid.In(1));
+var autopilot = Kette(pid, B("Gain", new { K = 0 }, "Autopilot_an"));
+m.Connect(autopilot, ziel.In(0));
+var handruder = B("Constant", new { Wert = 0 }, "Hand");
+m.Connect(handruder, ziel.In(1));
+foreach (var (name, b) in new[] { ("x", x), ("y", y), ("psi", psi), ("ruder", ruder), ("soll", soll) }) m.Connect(b, B("ToWorkspace", new { Variable = name }));
+var sim = Start(m);
 const double Bx = 336, Mitte = 200, Rand = 132;   // Boot steht bei 42 % der Breite, die Kamera folgt erst am Rand
 
 var see = Scene(new {
@@ -31,37 +69,24 @@ var verlauf = Strip("Winkel in Grad", 30, new[] { "Sollkurs", "Kurs", "Ruder" },
 int neu = 0;
 
 Button("Boot zurücksetzen", () => {
-    t = psi = soll = rate = x = y = ruder = summe = kamera = 0;
+    kamera = 0;
+    sim.Restart();
     neu++;
     verlauf.Clear();
 });
 
 Live(dt => {
     hand.Enabled = modus == "Sie selbst";
-    double ziel = modus == "Sie selbst" ? hand : 0;
-    soll = 0;
-    if (modus.Value.StartsWith("Regelung")) {
-        // Kaskade: Aus Abstand und Quergeschwindigkeit folgt ein Sollkurs zurück zur Route, der PID-Kursregler fährt ihn an
-        double quer = 60 * Sind(psi) / 10;
-        soll = Math.Clamp(-3 * (y / 10) - 4 * quer, -30, 30);
-        double e = soll - psi;
-        summe = Math.Clamp(summe + 0.35 * e * dt, -25, 25);
-        ziel = 1.2 * e + summe - 1.5 * rate;
-    } else summe = 0;
-    ruder += (Math.Clamp(ziel, -30, 30) - ruder) * Math.Min(1, 5 * dt);
-    double boee = wind * (1 + 0.25 * Math.Sin(1.7 * t));
-    rate += (0.9 * ruder + 1.6 * boee - rate) / 1.2 * dt;
-    psi = Math.Clamp(psi + rate * dt, -85, 85);
-    x += 60 * Cosd(psi) * dt;
-    y += 60 * Sind(psi) * dt;
-    t += dt;
-    kamera = y - Math.Clamp(y, -Rand, Rand);
-    verlauf.Add(t, soll, psi, ruder);
-    foreach (var (n, v) in new[] { ("x", x), ("y", y), ("psi", psi), ("ruder", ruder), ("wind", wind.Value), ("kamera", kamera), ("neu", (double)neu) }) Signal(n, v);
-    Readout("Kurs", psi, "°", 0);
-    Readout("Ruder", ruder, "°", 0);
-    Readout("Abstand zur Sollroute", Math.Abs(y) / 10, "m", 1);
+    bool regeln = modus.Value.StartsWith("Regelung");
+    autopilot["K"] = regeln ? 1 : 0; integralAn["K"] = regeln ? 1 : 0;
+    handruder["Wert"] = modus == "Sie selbst" ? hand : 0;
+    windstaerke["Wert"] = wind.Value;
+    sim.Advance(dt);
+    double px = sim["x"], py = sim["y"], kurs = sim["psi"], r = sim["ruder"], sk = regeln ? sim["soll"] : 0;
+    kamera = py - Math.Clamp(py, -Rand, Rand);
+    verlauf.Add(sim.Time, sk, kurs, r);
+    foreach (var (n, v) in new[] { ("x", px), ("y", py), ("psi", kurs), ("ruder", r), ("wind", wind.Value), ("kamera", kamera), ("neu", (double)neu) }) Signal(n, v);
+    Readout("Kurs", kurs, "°", 0);
+    Readout("Ruder", r, "°", 0);
+    Readout("Abstand zur Sollroute", Math.Abs(py) / 10, "m", 1);
 });
-
-static double Sind(double grad) => Math.Sin(grad * Math.PI / 180);
-static double Cosd(double grad) => Math.Cos(grad * Math.PI / 180);

@@ -97,8 +97,9 @@ Wirkungsplan. Danach der Rest kapitelweise.
 4. **rt_labor:** wird durch MatPerfekt ersetzt.
 
 Erledigt: Formelparser und Animationsfläche, `Interact`/`Live` mit Bedienelementen, Griffen, Klicks und Messwerten,
-`Api/Lehre.cs`, alle 35 Versuche als Tutorial „Regelungstechnik-Labor“ (`web/tutorials/regelungstechnik`), getestet in C#
-(`TutorialScriptTests`) und im Browser. Das Segelboot kehrt mit Regelung auf die Sollroute zurück.
+alle 35 Versuche als Tutorial „Regelungstechnik-Labor“ (`web/tutorials/regelungstechnik`), nur mit Blöcken und der
+allgemeinen API (Totzeit in `Tf`, `Pidstd`, `InflectionTangent`, `Start`/`Advance`, `Show(m)`, Block „Mathematische
+Funktion“), getestet mit vitest (`tutorial-scripts.test.ts`) und im Browser. Das Segelboot kehrt mit Regelung auf die Sollroute zurück.
 
 Offen: Block „Animation“ im Modell mit `*.mpa.json` (Muster A aus einem Simulink-Modell statt aus einem Skript),
 Eigenschaftseditor und SVG-Import, kürzere Startzeit (erster Versuch braucht etwa 11 s, bis .NET geladen ist).

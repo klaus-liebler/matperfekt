@@ -48,6 +48,12 @@ export interface HostIO {
   profile?(lines: [number, number, number][]): void;
   /** Bedienelemente, Messwerte, Linienschreiber, Flächen (Ui.cs) */
   ui?(updates: UiUpdate[]): void;
+  /** Schrittweise Simulation (SimRun in ScriptApi.cs): beginnen, weiterrechnen, Parameter ändern */
+  start?(m: Model): void;
+  advance?(steps: number): SimResult;
+  tune?(m: Model): void;
+  /** Das Modell des laufenden SimRun (für die Namen der To-Workspace-Blöcke) */
+  session?: Model;
 }
 
 /** Ordnet Blöcke ohne Position von links nach rechts nach ihrer Tiefe im Signalfluss an. */
@@ -180,6 +186,18 @@ export function createScriptHost(io: HostIO, figures: Figure[] = []): { host: Sc
         const m = flatten(withContent(modelFromScript(json), open)), formulas = expressionsOf(m);
         const res = io.simulate(withValues(m, formulas.length && io.evaluate ? io.evaluate(formulas) : new Map()));
         return JSON.stringify({ t: res.t, scopes: Object.fromEntries(res.scopes), out: workspaceSignals(m, res) });
+      }
+      case 'sim-start': case 'sim-tune': {
+        if (!io.start || !io.tune) throw new Error('Schrittweise Simulation gibt es hier nicht');
+        const m = flatten(withContent(modelFromScript(json), open)), formulas = expressionsOf(m);
+        const resolved = withValues(m, formulas.length && io.evaluate ? io.evaluate(formulas) : new Map());
+        if (op === 'sim-start') { io.session = resolved; io.start(resolved); } else io.tune(resolved);
+        return '{}';
+      }
+      case 'sim-advance': {
+        if (!io.advance || !io.session) throw new Error('Advance: Erst Start(modell) aufrufen');
+        const res = io.advance((JSON.parse(json) as { steps: number }).steps);
+        return JSON.stringify({ t: res.t, scopes: Object.fromEntries(res.scopes), out: workspaceSignals(io.session, res) });
       }
       case 'current': return JSON.stringify(open = io.current());
       case 'show': io.show(withContent(modelFromScript(json), open)); return 'null';

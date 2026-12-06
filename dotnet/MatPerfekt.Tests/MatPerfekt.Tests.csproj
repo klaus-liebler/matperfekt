@@ -10,7 +10,7 @@
   </ItemGroup>
   <ItemGroup>
     <!-- Die Skript-API direkt mitkompilieren: Numerik und Regelungstechnik ohne Roslyn-Umweg testen -->
-    <Compile Include="../MatPerfekt.Compiler/Api/ScriptApi.cs;../MatPerfekt.Compiler/Api/Matrix.cs;../MatPerfekt.Compiler/Api/Control.cs;../MatPerfekt.Compiler/Api/Numerics.cs;../MatPerfekt.Compiler/Api/LinAlg.cs;../MatPerfekt.Compiler/Api/Workspace.cs;../MatPerfekt.Compiler/Api/Lehre.cs" Link="Api/%(Filename)%(Extension)" />
+    <Compile Include="../MatPerfekt.Compiler/Api/ScriptApi.cs;../MatPerfekt.Compiler/Api/Matrix.cs;../MatPerfekt.Compiler/Api/Control.cs;../MatPerfekt.Compiler/Api/Numerics.cs;../MatPerfekt.Compiler/Api/LinAlg.cs;../MatPerfekt.Compiler/Api/Workspace.cs" Link="Api/%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../MatPerfekt.Compiler/MatPerfekt.Compiler.csproj" />

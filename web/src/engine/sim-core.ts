@@ -113,6 +113,15 @@ function result(r: SimReply): SimResult & { ms: number } {
 /** Rechnet sofort in einer schon geladenen Laufzeit (Skript-Worker, Tests). */
 export const simulateIn = (dn: Interop, m: Model, o: CoreOptions = {}) => result(handle(dn, simulateRequest(m, o, 0)));
 
+/** Schrittweise in einer schon geladenen Laufzeit (SimRun in Skripten): beginnen, weiterrechnen, Parameter ändern */
+function checked(r: SimReply) {
+  if (r.type === 'failed') throw new SimulationError(r.message);
+  if (r.header.error !== undefined) throw new SimulationError(r.header.error, r.header.blockId ?? undefined);
+}
+export const startIn = (dn: Interop, m: Model, o: CoreOptions = {}) => checked(handle(dn, { type: 'start', id: 0, base: base(), model: coreModel(m), csharp: o.csharp ?? '' }));
+export const advanceIn = (dn: Interop, steps: number) => result(handle(dn, { type: 'advance', id: 0, base: base(), steps, pins: [] }));
+export const tuneIn = (dn: Interop, m: Model) => checked(handle(dn, { type: 'tune', id: 0, base: base(), model: coreModel(m) }));
+
 // ---- Wohin die Anfragen gehen: Worker (Standard) oder direkt ----
 let ids = 0;
 const base = () => (globalThis.document?.baseURI ?? '');

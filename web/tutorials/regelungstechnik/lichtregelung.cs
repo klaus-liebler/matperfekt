@@ -5,7 +5,8 @@ var z = Slider("Sonne z", 0, 1500, 0, "W", 0);
 var y0 = Slider("Arbeitspunkt y₀", 0, 1500, 1000, "W", 0);
 
 Interact(() => {
-    var (x, y) = ProportionalLoop(KS, KR, W, z, y0);
+    // Strecke x = K_S·(y + z), Regler y = K_PR·(w − x) + y₀: beide gleichzeitig erfüllt im Schnittpunkt
+    double x = KS * (KR * W + y0 + z) / (1 + KS * KR), y = KR * (W - x) + y0;
     YLine(W, "Sollwert");
     Plot(new[] { 0.0, 2000 }, new[] { KS * z, KS * (2000 + z) }, "Strecke", null, "#0082c8");
     Plot(new[] { 0.0, 1000 }.Map(q => KR * (W - q) + y0), new[] { 0.0, 1000 }, "Regler", null, "#d96a00");

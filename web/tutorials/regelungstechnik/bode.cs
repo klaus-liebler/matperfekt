@@ -15,10 +15,10 @@ Interact(() => {
     var teile = new List<(string Name, string Farbe, Tf G, (double[] A, double[] P) Gerade)>();
     if (anP) teile.Add(("P", "#5f6b76", Tf(new[] { K.Value }, new[] { 1.0 }), (ws.Map(_ => 20 * Math.Log10(K)), ws.Map(_ => 0))));
     if (anI) teile.Add(("I", "#12946a", Tf(new[] { 1.0 }, new[] { 1.0, 0 }), (ws.Map(q => -20 * Math.Log10(q)), ws.Map(_ => -90))));
-    if (anT1) teile.Add(("P-T1", "#0082c8", Lag(1, 1 / w1), Knick(w1, -1)));
+    if (anT1) teile.Add(("P-T1", "#0082c8", Tf(new[] { 1.0 }, new[] { 1 / w1, 1 }), Knick(w1, -1)));
     if (anPD) teile.Add(("PD", "#d96a00", Tf(new[] { 1 / w2, 1 }, new[] { 1.0 }), Knick(w2, 1)));
     if (anT2) teile.Add(("P-T2", "#8a4fc7", Tf(new[] { 1.0 }, new[] { 1 / (w3 * w3), 2 * d / w3, 1 }), Knick(w3, -2)));
-    var echt = teile.Select(q => BodeData(q.G, ws)).ToList();
+    var echt = teile.Select(q => BodeResponse(q.G, ws)).ToList();
     double[] Summe(IEnumerable<double[]> v) => ws.Select((_, i) => v.Sum(q => q[i])).ToArray();
     for (int k = 0; k < 2; k++) {
         Subplot(2, 1, k + 1);

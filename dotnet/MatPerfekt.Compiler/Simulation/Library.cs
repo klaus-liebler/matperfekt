@@ -9,7 +9,7 @@ public static class Library
     {
         ["Sine"] = () => new Sine(), ["Step"] = () => new StepBlock(), ["Ramp"] = () => new Ramp(), ["Pulse"] = () => new Pulse(),
         ["Constant"] = () => new Constant(), ["Clock"] = () => new Clock(), ["Noise"] = () => new Noise(),
-        ["Gain"] = () => new Gain(), ["Sum"] = () => new Sum(), ["Product"] = () => new Product(), ["Abs"] = () => new AbsBlock(),
+        ["Gain"] = () => new Gain(), ["Sum"] = () => new Sum(), ["Product"] = () => new Product(), ["Abs"] = () => new AbsBlock(), ["MathFcn"] = () => new MathFcn(),
         ["Sqrt"] = () => new SqrtBlock(), ["Switch"] = () => new Switch(), ["Comparator"] = () => new Comparator(),
         ["Saturation"] = () => new Saturation(), ["DeadZone"] = () => new DeadZone(), ["Relay"] = () => new Relay(),
         ["ThreePoint"] = () => new ThreePoint(), ["Preload"] = () => new Preload(), ["RateLimiter"] = () => new RateLimiter(),
@@ -181,6 +181,22 @@ internal sealed class Comparator : SimBlock
     public override void Output(Ctx c) => c.Y[0] = c.U[0] - c.U[1];
 }
 internal sealed class AbsBlock : SimBlock { public override void Output(Ctx c) => c.Y[0] = Math.Abs(c.U[0]); }
+/// <summary>Mathematische Funktion des Eingangs; die Nummer ist die Option "Funktion" in library.ts (wie mathfcn_out in mp_model.c).</summary>
+internal sealed class MathFcn : SimBlock
+{
+    private int f;
+    public override void Bind(Resolved r) => f = (int)r["Funktion"];
+    public override void Output(Ctx c)
+    {
+        double u = c.U[0];
+        c.Y[0] = f switch
+        {
+            0 => Math.Sin(u), 1 => Math.Cos(u), 2 => Math.Tan(u), 3 => Math.Asin(u), 4 => Math.Acos(u), 5 => Math.Atan(u),
+            6 => Math.Exp(u), 7 => Math.Log(u), 8 => Math.Log10(u), 9 => u * u, 10 => 1 / u, 11 => Js.Sign(u),
+            _ => throw new Exception($"Funktion {f} gibt es nicht"),
+        };
+    }
+}
 internal sealed class SqrtBlock : SimBlock { public override void Output(Ctx c) => c.Y[0] = Js.Sign(c.U[0]) * Math.Sqrt(Math.Abs(c.U[0])); }
 internal sealed class Switch : SimBlock
 {

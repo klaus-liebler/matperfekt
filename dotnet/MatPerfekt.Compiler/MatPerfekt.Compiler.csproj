@@ -13,7 +13,6 @@
     <EmbeddedResource Include="Api/Numerics.cs" LogicalName="MatPerfekt.Numerics.cs" />
     <EmbeddedResource Include="Api/LinAlg.cs" LogicalName="MatPerfekt.LinAlg.cs" />
     <EmbeddedResource Include="Api/Ui.cs" LogicalName="MatPerfekt.Ui.cs" />
-    <EmbeddedResource Include="Api/Lehre.cs" LogicalName="MatPerfekt.Lehre.cs" />
     <EmbeddedResource Include="$(PkgMathNet_Numerics)/lib/net6.0/MathNet.Numerics.dll" LogicalName="MathNet.Numerics.dll" />
   </ItemGroup>
   <ItemGroup>

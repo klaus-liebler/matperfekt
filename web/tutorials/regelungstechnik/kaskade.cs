@@ -6,8 +6,9 @@ var einfach = Slider("Einfacher Regler K_P", 0.5, 8, 3, "", 1);
 var t = Linspace(0, 120, 1500);
 
 Interact(() => {
-    var luft = Lag(1, 2, 0.5);
-    var raum = Lag(1, 20, 2);
+    var s = Tf("s");
+    var luft = 1 / ((2 * s + 1) * (0.5 * s + 1));
+    var raum = 1 / ((20 * s + 1) * (2 * s + 1));
     // regler: vom Regelfehler bis zum Heizregister; heizung: von dort bis zur Zuluft. Liefert Raum und Zuluft.
     (double[] X, double[] L) Kreis(Tf regler, Tf heizung) {
         var zuluft = regler * heizung;
@@ -18,9 +19,9 @@ Interact(() => {
         };
         return (StepResponse(x, t).Y.Map(q => fx * q), StepResponse(l, t).Y.Map(q => fl * q));
     }
-    var (x1, l1) = Kreis(PidTf(einfach, 20), luft);
+    var (x1, l1) = Kreis(Pidstd(einfach, 20), luft);
     Tf folge = KF.Value;
-    var (x2, l2) = Kreis(PidTf(KR, 20) * folge, Feedback(luft, folge));
+    var (x2, l2) = Kreis(Pidstd(KR, 20) * folge, Feedback(luft, folge));
     Subplot(2, 1, 1);
     Plot(t, x1, "einfacher Regelkreis", null, "#d96a00");
     Plot(t, x2, "Kaskade", null, "#0082c8");

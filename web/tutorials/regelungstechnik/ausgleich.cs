@@ -7,7 +7,7 @@ var rand = Toggle("Wanne läuft bei 45 cm über", true);
 Interact(() => {
     var t = Linspace(0, dauer, 600);
     var ein = t.Map(s => zu && s > 20 ? 0 : u);
-    var raum = LsimResponse(Lag(0.16, 15), ein, t, "foh").Y.Map(v => 15 + v);
+    var raum = LsimResponse(Tf(new[] { 0.16 }, new[] { 15.0, 1 }), ein, t, "foh").Y.Map(v => 15 + v);
     var wanne = LsimResponse(Tf(new[] { 0.02 }, new[] { 1.0, 0 }), ein, t, "foh").Y.Map(v => rand ? Math.Min(v, 45) : v);
     double ende = 15 + 0.16 * ein[^1];
     Subplot(1, 2, 1);

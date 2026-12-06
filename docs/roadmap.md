@@ -70,7 +70,7 @@ Ziel: Alles, was in „Regelungstechnik 1 und 2“ gerechnet wird, geht im Skrip
 | Feature | MATLAB-Funktionen | Prio | Aufwand | Anmerkung |
 |---|---|---|---|---|
 | PID-Objekte und -Entwurf | `pid`, `pidstd`, `pidtune`, `pidTuner` | P1 | M | `pidtune` mit Zielbandbreite/Phasenreserve; Ergebnis direkt in PID-Block |
-| Totzeit | `InputDelay`/`OutputDelay`, `pade`, Totzeit in `bode`/`margin` | P1 | M | Exakt im Frequenzbereich, Padé nur für Zeitbereich und Pole |
+| Totzeit | `InputDelay`/`OutputDelay`, `pade`, Totzeit in `bode`/`margin` | P1 | M | Exakt im Frequenzbereich, Padé nur für Zeitbereich und Pole. **InputDelay erledigt 6.12.2026:** `Exp(-T*s)`, `G.InputDelay`, `Pade`, exakt in Bode/Margin/Freqresp/Step/Lsim, `C2d` bei ganzen Abtastschritten, `Model.Add(G)` legt einen TransportDelay davor. Dazu `Pidstd` und `InflectionTangent` (T_E/T_B). Offen: `OutputDelay`, `pidtune` |
 | Weitere Kennwerte und Diagramme | `allmargin`, `nichols`, `stepplot`-Optionen, `bandwidth`, `sigma` | P1 | S | |
 | Zustandsregelung | `place`, `lqr`, `dlqr`, `lqe`/`kalman`, `care`, `dare`, `lyap`, `dlyap`, `gram` | P1 | M | Riccati über Schur-Methode, Tests gegen Doku-Beispiele |
 | Zustandsraum-Werkzeuge | `ss2ss`, `canon`, `balreal`, `minreal` für Ss, `initial` | P2 | S | |
@@ -204,7 +204,7 @@ Quellen: [BORIS](https://www.kahlert.com/engl/simulationssystem-boris/), [WinFAC
 | Einzelschritt, Haltepunkte, aktuelle Ausgangswerte an den Blöcken anzeigen | P2 | Signalfluss Schritt für Schritt nachvollziehen |
 | Bode-Plotter am Modell (Frequenzgang durch Sinus-Anregung messen) | P2 | Ergänzt die Linearisierung aus Phase 3, geht auch an der echten Strecke |
 | Batch-Betrieb und Parameteroptimierung nach Gütekriterium (ISE, ITAE) | P2 | Entspricht `Sim` mit Parametern plus `fminsearch` |
-| GUI-Block: Bedienoberflächen und 2D-Animationen der Anlage (Tank mit Füllstand, Schwebekörper im Rohr) | P2 | Teilweise erledigt 6.12.2026: Animationsfläche, `Interact`/`Live` in Skripten und das Tutorial „Regelungstechnik-Labor“ mit allen 35 rt_labor-Versuchen ([tutorial.md](tutorial.md), [animation.md](animation.md)). Offen: Block „Animation“ im Modell |
+| GUI-Block: Bedienoberflächen und 2D-Animationen der Anlage (Tank mit Füllstand, Schwebekörper im Rohr) | P2 | Teilweise erledigt 6.12.2026: Animationsfläche, `Interact`/`Live` in Skripten und das Tutorial „Regelungstechnik-Labor“ mit allen 35 rt_labor-Versuchen ([tutorial.md](tutorial.md), [animation.md](animation.md)). Alle Versuche rechnen nur mit Blöcken und der allgemeinen API (schrittweise Simulation `Start`/`Advance`, `Show(m)`, neuer Block „Mathematische Funktion“ auch in der Firmware). Offen: Block „Animation“ im Modell |
 | Systemzustand speichern und laden | P3 | |
 | Fuzzy-Regler | P3 | Falls in der Lehre gebraucht |
 | Feldbus/OPC UA/Modbus | P3 | Unser Weg ist WebUSB; im Browser nur über ein Gateway möglich |

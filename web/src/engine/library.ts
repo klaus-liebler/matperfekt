@@ -77,6 +77,8 @@ export const library: BlockType[] = [
   { type: 'Product', category: 'Mathematik', label: 'Produkt', inputs: 2, outputs: 1, directFeedthrough: true, params: [] },
   { type: 'Abs', category: 'Mathematik', label: 'Betrag', inputs: 1, outputs: 1, directFeedthrough: true, params: [] },
   { type: 'Sqrt', category: 'Mathematik', label: 'Wurzel', inputs: 1, outputs: 1, directFeedthrough: true, params: [] },
+  { type: 'MathFcn', category: 'Mathematik', label: 'Mathematische Funktion', inputs: 1, outputs: 1, directFeedthrough: true,
+    params: [{ name: 'Funktion', default: 0, options: ['sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'exp', 'ln', 'log10', 'u²', '1/u', 'sign'], help: 'Winkel im Bogenmaß. ln, log10, 1/u: außerhalb des Definitionsbereichs NaN bzw. ±∞' }] },
   { type: 'Switch', category: 'Mathematik', label: 'Umschalter', inputs: 3, outputs: 1, directFeedthrough: true,
     params: [{ name: 'Schwelle', default: 0, tunable: true }] },
 

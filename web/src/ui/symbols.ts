@@ -84,6 +84,7 @@ function draw(bt: BlockType, p: (name: string) => ParamValue, h: number): { w: n
     case 'Product': return { w: 40, art: text(21, 26, '×', 'big') };
     case 'Abs': return { w: 40, art: text(20, 24, '|u|') };
     case 'Sqrt': return { w: 40, art: '<path d="M8 21L11 19L15 28L19 12H31"/>' + text(25, 25, 'u') };
+    case 'MathFcn': { const f = ['sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'exp', 'ln', 'log10', 'u²', '1/u', 'sign'][Number(p('Funktion'))] ?? '?'; return { w: 50, art: text(25, 24, f.length > 3 ? f : f + '(u)', f.length > 4 ? 'small' : '') }; }
     case 'Switch': return { w: 60, art: '<path d="M8 10H20M8 50H20M44 30H54M20 10L44 30"/><circle cx="20" cy="10" r="2"/><circle cx="20" cy="50" r="2"/>' + text(19, 34, `≥${cut(shown(p('Schwelle')), 5)}`, 'small') };
     case 'Integrator': return { ...fraction('1', 's'), w: 60 };
     case 'IntegratorLimited': { const f = fraction('1', 's'); return { w: 60, art: f.art + '<path class="axes" d="M44 9H54M44 35H54"/>' }; }

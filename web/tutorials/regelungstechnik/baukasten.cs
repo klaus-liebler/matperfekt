@@ -36,9 +36,9 @@ Interact(() => {
         "D" => u.Select((q, i) => i > 0 ? k * (q - u[i - 1]) / dt : 0).ToArray(),
         "Totzeit" => t.Map(s => s - Tt < -1 ? 0 : k * Interp1(t, u, s - Tt)),
         "D-T1" => MitG(Tf(new[] { k, 0 }, new[] { Z, 1 })),
-        "P-T1" => MitG(Lag(k, Z)),
+        "P-T1" => MitG(Tf(new[] { k }, new[] { Z, 1 })),
         "P-T2" => MitG(Tf(new[] { k }, new[] { Z * Z, 2 * d * Z, 1 })),
-        _ => MitG(Lag(k, Enumerable.Repeat(Z, (int)n.Value).ToArray())),
+        _ => MitG(k * Enumerable.Repeat(Tf(new[] { 1.0 }, new[] { Z, 1 }), (int)n.Value).Aggregate((a, b) => a * b)),
     };
     bool nadel = art == "D" && (sig == "Sprung" || sig == "Impuls");
     bool marken = art == "P-T1" && sig == "Sprung";

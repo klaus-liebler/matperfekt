@@ -3,7 +3,7 @@ var t = Linspace(0, 12, 1201);
 double dt = t[1];
 double[] Verschiebe(double[] u, double tv, double anfang = 0) { int n = (int)Math.Round(tv / dt); return u.Select((_, i) => i < n ? anfang : u[i - n]).ToArray(); }
 var glieder = new Dictionary<string, Func<double[], double[]>> {
-    ["P-T1 (RC-Glied)"] = u => LsimResponse(Lag(1, 0.8), u, t, "foh").Y,
+    ["P-T1 (RC-Glied)"] = u => LsimResponse(Tf(new[] { 1.0 }, new[] { 0.8, 1 }), u, t, "foh").Y,
     ["P-Glied, v = 2·u"] = u => u.Map(v => 2 * v),
     ["I-Glied"] = u => LsimResponse(Tf(new[] { 1.0 }, new[] { 1.0, 0 }), u, t, "foh").Y,
     ["Totzeitglied"] = u => Verschiebe(u, 1),

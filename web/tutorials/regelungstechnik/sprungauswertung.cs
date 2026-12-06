@@ -2,6 +2,17 @@
 var zufall = new Random();
 double Rausch() => Math.Sqrt(-2 * Math.Log(1 - zufall.NextDouble())) * Math.Cos(2 * Math.PI * zufall.NextDouble());
 string[] Verfahren = { "Wendetangente", "Ormanns (P-T2)", "63 % (P-T1)" };
+var s = Tf("s");
+// Strecke K/((T1 s + 1)(T2 s + 1)…)
+Tf Strecke(double k, double[] zeiten) => k / zeiten.Aggregate((Tf)1, (g, T) => g * (T * s + 1));
+// Zeitkonstanten eines P-T2 nach Ormanns aus den Zeiten bei 30 % und 70 %; null, wenn es kein P-T2 ist
+double[] Ormanns(double t30, double t70)
+{
+    double r = 0.45 - t30 / t70;
+    if (!(r >= 0)) return null;
+    double t1 = 0.5 * (t70 / 1.2 + (t30 + t70) / 0.6 * Math.Sqrt(r));
+    return new[] { t1, t70 / 1.2 - t1 };
+}
 var verfahren = Choice("Verfahren", Verfahren);
 const double Start = 110, Watt = 500;
 double[] zk = null, t = null, rein = null, stoer = null;
@@ -12,11 +23,11 @@ var g30 = Handle("t30", 0, Start, "#d96a00"); var g70 = Handle("t70", 0, Start, 
 
 void NeueStrecke(double[] zeiten, double beiwert) {
     (zk, KP) = (zeiten, beiwert);
-    double s = zk.Sum();
-    t = Linspace(0, 6.5 * s, 700);
-    rein = StepResponse(Lag(KP * Watt, zk), t).Y.Map(q => Start + q);
+    double summe = zk.Sum();
+    t = Linspace(0, 6.5 * summe, 700);
+    rein = StepResponse(Strecke(KP * Watt, zk), t).Y.Map(q => Start + q);
     stoer = t.Map(_ => 0.006 * KP * Watt * Rausch());
-    (ga.X, gb.X, g30.X, g70.X, gT.X) = (0.3 * s, 2.4 * s, 0.5 * s, 1.5 * s, 0.7 * s);
+    (ga.X, gb.X, g30.X, g70.X, gT.X) = (0.3 * summe, 2.4 * summe, 0.5 * summe, 1.5 * summe, 0.7 * summe);
     foreach (var h in new[] { ga, gb, g30, g70, gT }) (h.XMin, h.XMax) = (0, t[^1]);
 }
 NeueStrecke(new[] { 4.0, 3, 1.5 }, 0.14);
@@ -47,11 +58,11 @@ Interact(() => {
         Readout("T_B", TB, "s", 1);
         if (zk.Length == 1) Readout("Ihre Tangente", "kein Wendepunkt, Verfahren passt nicht", false);
         else {
-            var ziel = InflectionTangent(t, rein, Start, Start + dv);
+            var ziel = InflectionTangent(rein, t, Start + dv);
             bool ok = Math.Abs(TE - ziel.TE) < 0.05 * (ziel.TE + ziel.TB) && Math.Abs(TB - ziel.TB) < 0.1 * ziel.TB;
             Readout("Ihre Tangente", ok ? "sitzt" : "berührt den Wendepunkt noch nicht", ok);
         }
-        modell = t.Map(s => Start + (s > TE ? dv * (1 - Math.Exp(-(s - TE) / TB)) : 0));
+        modell = t.Map(x => Start + (x > TE ? dv * (1 - Math.Exp(-(x - TE) / TB)) : 0));
     } else if (verfahren == Verfahren[1]) {
         Marke(g30, 0.3, "30 %");
         Marke(g70, 0.7, "70 %");
@@ -62,13 +73,13 @@ Interact(() => {
         else {
             Readout("T_1", T[0], "s", 1);
             Readout("T_2", T[1], "s", 1);
-            modell = StepResponse(Lag(dv, T), t).Y.Map(q => Start + q);
+            modell = StepResponse(Strecke(dv, T), t).Y.Map(q => Start + q);
         }
     } else {
         Marke(gT, 1 - Math.Exp(-1), "63 %");
         double T = Math.Max(gT.X, 0.01);
         Readout("T", T, "s", 1);
-        modell = t.Map(s => Start + dv * (1 - Math.Exp(-s / T)));
+        modell = t.Map(x => Start + dv * (1 - Math.Exp(-x / T)));
     }
     if (modell != null && mitModell) {
         Plot(t, modell, "Modell", null, "#12946a");
