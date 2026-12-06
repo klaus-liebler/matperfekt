@@ -6,7 +6,7 @@ studio-app > output-panel { grid-area: out; }
 studio-app > learn-panel { grid-area: learn; }
 /* Die ui-shell kann mehrere Arbeitsbereiche; hier gibt es nur einen. */
 .rb-switcher, .tb-quick, .rb-groups[aria-label="Ansicht"] > .rb-group:first-child { display: none !important; }
-project-explorer { width: 210px; height: 100%; box-sizing: border-box; border-right: 1px solid var(--ui-color-border); background: var(--ui-color-bg-subtle); font-size: 13px; }
+project-explorer { position: relative; width: 210px; height: 100%; box-sizing: border-box; border-right: 1px solid var(--ui-color-border); background: var(--ui-color-bg-subtle); font-size: 13px; }
 studio-app > project-explorer { grid-area: ex; display: flex; flex-direction: column; min-height: 0; }
 project-explorer.collapsed { width: 26px; }
 project-explorer button { border: 0; background: none; cursor: pointer; padding: 3px 5px; color: inherit; font: inherit; border-radius: var(--ui-radius-sm); }
@@ -21,13 +21,18 @@ project-explorer button:disabled { opacity: .4; cursor: default; }
 .pe-tree { flex: 1; overflow: auto; padding: 2px 4px 8px; }
 .pe-tree details > :not(summary) { margin-left: 12px; }
 .pe-tree summary { cursor: pointer; padding: 3px 4px; }
-.pe-file { display: flex; align-items: center; gap: 5px; padding: 2px 4px; border-radius: var(--ui-radius-sm); cursor: default; user-select: none; }
+.pe-split { position: absolute; top: 0; right: -3px; bottom: 0; width: 6px; cursor: ew-resize; z-index: 2; }
+.pe-split:hover { background: var(--ui-color-accent-soft); }
+.pe-file { position: relative; display: flex; align-items: center; gap: 5px; padding: 2px 4px; border-radius: var(--ui-radius-sm); cursor: default; user-select: none; }
 .pe-file:hover { background: var(--ui-color-bg-muted); }
 .pe-file.sel { background: var(--ui-color-accent-soft); }
 .pe-file.open .pe-name { font-weight: 600; }
 .pe-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pe-file button { visibility: hidden; padding: 0 3px; }
-.pe-file:hover button, .pe-file:focus-within button { visibility: visible; }
+/* Umbenennen und Löschen liegen nur beim Zeigen über dem Namen; sonst hat der Name die ganze Breite */
+.pe-act { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); display: none; gap: 1px; border-radius: var(--ui-radius-sm); background: var(--ui-color-bg-muted); }
+.pe-file.sel .pe-act { background: var(--ui-color-accent-soft); }
+.pe-file:hover .pe-act, .pe-file:focus-within .pe-act { display: flex; }
+.pe-act button { padding: 0 3px; }
 studio-app > doc-tabs { grid-area: tabs; display: flex; overflow-x: auto; scrollbar-width: thin; background: var(--ui-color-bg-subtle); border-bottom: 1px solid var(--ui-color-border); font-size: 13px; }
 .dt { display: flex; align-items: center; gap: 5px; padding: 4px 4px 4px 10px; border-right: 1px solid var(--ui-color-border-soft); white-space: nowrap; cursor: pointer; user-select: none; }
 .dt:hover { background: var(--ui-color-bg-muted); }

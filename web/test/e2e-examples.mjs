@@ -34,6 +34,15 @@ try {
   await page.click('start-page .sp-main');
   await page.waitForSelector('.pe-file');
   check((await page.$$('.pe-file')).length === files.length, `Explorer zeigt alle ${files.length} Dateien`);
+  // Dateinamen: volle Breite (Umbenennen/Löschen nur beim Zeigen darüber), Explorer am rechten Rand breiter ziehen
+  const cut = () => page.$$eval('.pe-name', e => e.filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.textContent));
+  const before = await cut(), s = await page.locator('.pe-split').boundingBox();
+  await page.mouse.move(s.x + 3, s.y + 200); await page.mouse.down(); await page.mouse.move(s.x + 203, s.y + 200, { steps: 4 }); await page.mouse.up();
+  const after = await cut(), width = await page.evaluate(() => localStorage.getItem('matperfekt.explorerWidth'));
+  await page.hover('.pe-file >> nth=0');
+  const act = await page.$eval('.pe-file .pe-act', e => getComputedStyle(e).display);
+  check(!after.length && width === '410' && act === 'flex', `Explorer 200 px breiter gezogen: kein Name mehr gekürzt (vorher ${before.length}), Breite gemerkt (${width}), Knöpfe beim Zeigen`);
+  await page.dblclick('.pe-split');
 
   const open = async path => {
     await page.dblclick(`.pe-file[data-file="${path}"] .pe-name`);

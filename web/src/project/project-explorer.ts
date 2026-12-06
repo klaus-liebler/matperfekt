@@ -12,6 +12,7 @@ import './project-explorer.css';
 interface Folder { folders: Map<string, Folder>; files: string[] }
 export const KIND_ICON: Record<DocKind, IconName> = { model: 'simulator', script: 'terminal', blocks: 'build', device: 'device' };
 const COLLAPSED = 'matperfekt.explorerCollapsed';
+const WIDTH = 'matperfekt.explorerWidth', DEFAULT_WIDTH = 210;
 
 export function buildTree(files: string[]): Folder {
   const root: Folder = { folders: new Map(), files: [] };
@@ -30,6 +31,8 @@ export function buildTree(files: string[]): Folder {
 export class ProjectExplorer extends LitElement {
   @state() private selected = '';
   @state() private collapsed = localStorage.getItem(COLLAPSED) === '1';
+  /** Breite in Pixeln, am rechten Rand ziehbar und gemerkt */
+  @state() private width = Number(localStorage.getItem(WIDTH)) || DEFAULT_WIDTH;
   private unsubscribe?: () => void;
 
   protected createRenderRoot() { return this; }
@@ -54,8 +57,8 @@ export class ProjectExplorer extends LitElement {
     return html`<div class="pe-file ${f === this.selected ? 'sel' : ''} ${open ? 'open' : ''}" role="treeitem" tabindex="0" title=${f} data-file=${f}
       @click=${() => (this.selected = f)} @dblclick=${() => void guarded(f, () => openProjectFile(f))} @keydown=${(e: KeyboardEvent) => this.onKey(e, f)}>
       ${icon(KIND_ICON[kindOf(f)!], 16)}<span class="pe-name">${fileName(f)}${open?.dirty ? ' *' : ''}</span>
-      <button title="Umbenennen (F2)" @click=${() => void guarded(f, () => renameFile(f))} @dblclick=${(e: Event) => e.stopPropagation()} @keydown=${(e: Event) => e.stopPropagation()}>✎</button>
-      <button title="Löschen (Entf)" @click=${() => void guarded(f, () => deleteFile(f))} @dblclick=${(e: Event) => e.stopPropagation()} @keydown=${(e: Event) => e.stopPropagation()}>✕</button>
+      <span class="pe-act"><button title="Umbenennen (F2)" @click=${() => void guarded(f, () => renameFile(f))} @dblclick=${(e: Event) => e.stopPropagation()} @keydown=${(e: Event) => e.stopPropagation()}>✎</button>
+      <button title="Löschen (Entf)" @click=${() => void guarded(f, () => deleteFile(f))} @dblclick=${(e: Event) => e.stopPropagation()} @keydown=${(e: Event) => e.stopPropagation()}>✕</button></span>
     </div>`;
   }
 
@@ -73,8 +76,17 @@ export class ProjectExplorer extends LitElement {
       ${d.files.map(f => this.renderFile(f))}`;
   }
 
+  private resize(e: MouseEvent) {
+    e.preventDefault();
+    const x0 = e.clientX, w0 = this.width;
+    const move = (m: MouseEvent) => { this.width = Math.round(Math.min(Math.max(150, w0 + m.clientX - x0), Math.min(600, innerWidth * 0.5))); };
+    const up = () => { removeEventListener('mousemove', move); removeEventListener('mouseup', up); localStorage.setItem(WIDTH, String(this.width)); };
+    addEventListener('mousemove', move); addEventListener('mouseup', up);
+  }
+
   render() {
     this.classList.toggle('collapsed', this.collapsed);
+    this.style.width = this.collapsed ? '' : `${this.width}px`;
     if (this.collapsed) return html`<button class="pe-strip" title="Projekt-Explorer einblenden" @click=${() => this.toggle()}>▸ Projekt</button>`;
     const head = html`<div class="pe-head"><b>Projekt</b><button title="Projekt-Explorer ausblenden" @click=${() => this.toggle()}>◂</button></div>`;
     if (!project.ready) return html`${head}<div class="pe-none"><p class="hint">Kein Ordner geöffnet</p>${project.canOpenFolder ? folderButtons() : nothing}</div>`;
@@ -82,6 +94,8 @@ export class ProjectExplorer extends LitElement {
     if (!project.files.some(f => f.startsWith(project.folder))) project.folder = '';
     const tree = project.folder.split('/').filter(Boolean).reduce((d, p) => d.folders.get(p)!, buildTree(project.files));
     return html`${head}
+      <div class="pe-split" title="Breite ziehen, Doppelklick: Standard" @mousedown=${(e: MouseEvent) => this.resize(e)}
+        @dblclick=${() => { this.width = DEFAULT_WIDTH; localStorage.removeItem(WIDTH); }}></div>
       <div class="pe-tools">
         <button title="Neue Datei" @click=${() => void guarded('Datei anlegen', newFile)}>${icon('add', 18)}</button>
         <button title="Aktualisieren" @click=${() => void guarded('Aktualisieren', () => project.refresh())}>${icon('refresh', 18)}</button>
