@@ -15,6 +15,7 @@ import { output } from '../workspaces/output-panel';
 import type { Figure } from './host';
 import type { FromWorker, Run, ToWorker } from './worker';
 import { Interaction } from './interaction';
+import { DATA_EXT, DATA_LIMIT, readsFiles } from './data-files';
 
 /** Modelle des Projekts für Sim("…") und Linearize("…"): offene in ihrem aktuellen Stand, die anderen aus der Datei */
 export async function projectModels(source: string): Promise<Record<string, Model> | undefined> {
@@ -25,6 +26,21 @@ export async function projectModels(source: string): Promise<Record<string, Mode
   }
   for (const d of documents.files) if (d instanceof ModelDoc) models[d.file ?? d.name] = d.model;
   return models;
+}
+
+/** Textdateien des Projekts für Readmatrix, Readtable, Readlines (bis DATA_LIMIT Zeichen insgesamt) */
+export async function projectFiles(source: string): Promise<Record<string, string> | undefined> {
+  if (!readsFiles(source) || !project.ready) return undefined;
+  const files: Record<string, string> = {};
+  let total = 0;
+  for (const path of project.files.filter(f => DATA_EXT.test(f))) {
+    try {
+      const text = await project.read(path);
+      if ((total += text.length) > DATA_LIMIT) { output.print(`Hinweis: Dateien über ${DATA_LIMIT / 1024 / 1024} MB insgesamt werden nicht mitgegeben (ab ${path})`, 'info'); break; }
+      files[path] = text;
+    } catch { /* unlesbar: fehlt in der Liste */ }
+  }
+  return files;
 }
 
 export interface Outcome { success: boolean; diagnostics: Diagnostic[]; error?: string; errorLine: number }
@@ -85,6 +101,10 @@ class ScriptEngine {
         else if (e.data.type === 'vars') output.setVars(e.data.vars);
         else if (e.data.type === 'print') output.print(e.data.text, e.data.kind ?? 'out');
         else if (e.data.type === 'ui') this.ui.apply(e.data.updates);
+        else if (e.data.type === 'write') {
+          const { path, text } = e.data;
+          project.write(path, text).then(() => output.print(`${path} geschrieben`, 'info'), err => output.print(`${path}: ${(err as Error).message}`, 'error'));
+        }
         else if (e.data.type === 'dispatched') {
           if (e.data.error) output.print(e.data.error, 'error');
           if (e.data.figures) this.figures = e.data.figures;
@@ -175,7 +195,7 @@ class ScriptEngine {
     const say = output.print, t0 = performance.now();
     const worker = this.getWorker();
     try {
-      const models = await projectModels(source);
+      const models = await projectModels(source), files = await projectFiles(source);
       const outcome = await new Promise<FromWorker | { type: 'stopped' }>(resolve => {
         this.stopRun = () => resolve({ type: 'stopped' });
         worker.onerror = e => resolve({ type: 'failed', message: e.message || 'Skript-Worker ließ sich nicht starten' });
@@ -183,7 +203,7 @@ class ScriptEngine {
           const m = e.data;
           switch (m.type) {
             case 'progress': this.setStatus(m.text, 'busy'); break;
-            case 'print': case 'vars': case 'checked': case 'evaluated': case 'assisted': case 'compiled': case 'loading': case 'ui': case 'dispatched': break; // siehe getWorker, check, evaluate, assist, compile
+            case 'print': case 'vars': case 'checked': case 'evaluated': case 'assisted': case 'compiled': case 'loading': case 'ui': case 'dispatched': case 'write': break; // siehe getWorker, check, evaluate, assist, compile
             case 'profile': {
               const code = source.split('\n');
               this.profile = m.lines.map(([line, count, ms]) => ({ line, count, ms, code: code[line]?.trim() ?? '' })).sort((a, b) => b.ms - a.ms);
@@ -194,7 +214,7 @@ class ScriptEngine {
           }
         };
         const msg: ToWorker = { type: 'run', mode, source, base: document.baseURI, current: JSON.parse(JSON.stringify(model)), figures: mode === 'script' || mode === 'profile' ? [] : this.figures,
-          csharp: (csharp.compiled() ?? documents.active('blocks'))?.text ?? '', models };
+          csharp: (csharp.compiled() ?? documents.active('blocks'))?.text ?? '', models, files, canWrite: project.ready };
         worker.postMessage(msg);
       });
 

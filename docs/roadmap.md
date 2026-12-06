@@ -103,7 +103,7 @@ Ziel: Simulink-Modelle aus dem Skript analysieren, wie `linearize` und `sim` in 
 | Signalverarbeitung | `fft`, `ifft`, `filter`, `conv`, `xcorr`, `pwelch` | P1 | M | Messdaten von der Hardware auswerten. **`Fft`, `Ifft`, `Conv` erledigt.** **`Filter` (mit Zustand), `Xcorr`, `Pwelch`, `Hamming`, `Hann` erledigt 6.12.2026** (`Api/Signal.cs`) |
 | Numerik | `fzero`, `fminsearch`, `integral`, `trapz`, `cumtrapz`, `diff`, `spline` | P2 | M | |
 | Statistik und Zufall | `mean`, `std`, `var`, `max`/`min` mit Index, `rand`, `randn`, `histogram` | P2 | S | **`Mean`, `Std`, `Var`, `Median`, `Max`/`Min` erledigt.** Offen: Zufall, `histogram` |
-| Dateien | `readmatrix`/`writematrix` (CSV) | P1 | M | Laborprotokolle einlesen. `.mat` wird nicht gebraucht, CSV reicht (Klaus, 5.12.2026) |
+| Dateien | `readmatrix`/`writematrix` (CSV) | P1 | M | Laborprotokolle einlesen. `.mat` wird nicht gebraucht, CSV reicht (Klaus, 5.12.2026). **Erledigt 6.12.2026:** `Readmatrix`, `Readtable`, `Writematrix`, `Writetable`, `Readlines`, `Writelines` im Projektordner (`Api/Files.cs`, `script/data-files.ts`); Trenner, Dezimalkomma und Kopfzeilen werden erkannt |
 | Grafik | `hold`, `legend`, `grid`, `yyaxis`, `errorbar`, `bar`, `text`, Export als PNG/SVG | P1 | M | |
 | 3D-Grafik | `plot3`, `surf`, `mesh`, `contour` | P3 | L | Für Regelung selten nötig |
 | Symbolisches Rechnen | Symbolic Math Toolbox | P3 | L | Nicht geplant, höchstens einfache Ableitungen |

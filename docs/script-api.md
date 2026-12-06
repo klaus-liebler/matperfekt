@@ -71,6 +71,40 @@ Print($"Endwert {Num(r["Scope"][0][^1])}");
 Endwert 2
 ```
 
+## Dateien (CSV und Text)
+
+Skripte lesen und schreiben Dateien im Projektordner (`.csv`, `.txt`, `.dat`, `.tsv`, `.log`). Namen gehen mit oder ohne Ordner (`"messung.csv"`, `"daten/messung.csv"`). Geschriebene Dateien stehen sofort im Projekt und sind im selben Lauf wieder lesbar.
+
+| MATLAB | MatPerfekt |
+|---|---|
+| `M = readmatrix("m.csv")` | `var M = Readmatrix("m.csv");` Trenner (Komma, Semikolon mit Dezimalkomma wie deutsches Excel, Tabulator, Leerzeichen) und Kopfzeilen werden erkannt, leere Felder werden NaN; `delimiter:`, `headerLines:` erzwingen |
+| `T = readtable("m.csv")`, `T.Zeit` | `var T = Readtable("m.csv");` mit `T["Zeit"]` (Spalte nach Name aus der Kopfzeile, sonst `Var1` …), `T[0]`, `T.Data`, `T.Names`, `T.Height` |
+| `writematrix(M, "m.csv")` | `Writematrix(M, "m.csv")`, `Writematrix(M, "m.csv", ";")` (Semikolon schreibt Dezimalkomma) |
+| `writetable(table(t, y), "m.csv")` | `Writetable(Table(("t", t), ("y", y)), "m.csv")` mit Kopfzeile |
+| `readlines`, `writelines` | `Readlines("log.txt")`, `Writelines(zeilen, "log.txt")` |
+
+### Beispiele
+
+```csharp test
+// messung.csv liegt im Projekt (Semikolon, Dezimalkomma): Sprungantwort einer PT1-Strecke
+var m = Readtable("messung.csv");
+Print(m);
+Print(m["y in V"]);
+// Ergebnis schreiben und wieder lesen
+Writetable(Table(("t", m[0]), ("y2", m[1].Select(v => 2 * v).ToArray())), "auswertung/doppelt.csv");
+Print(Readmatrix("doppelt.csv"));
+```
+
+```text
+5×2 Tabelle: t in s, y in V
+[0 0.39 0.63 0.78 0.86]
+     0     0
+   0.5  0.78
+     1  1.26
+   1.5  1.56
+     2  1.72
+```
+
 ## Matrizen und lineare Algebra
 
 | MATLAB | MatPerfekt |

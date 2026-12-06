@@ -25,13 +25,17 @@ export type ToWorker = { type: 'check'; id: number; source: string; base: string
   /** Bedienung eines interaktiven Skripts (Ui.Dispatch): {"values": …, "press": …, "tick": dt} */
   | { type: 'dispatch'; id: number; json: string };
 /** models: Modelle des Projekts nach Pfad, nur wenn das Skript Sim(…) oder Linearize(…) aufruft */
-export type Run = { type: 'run'; mode: 'script' | 'profile' | 'section' | 'command'; source: string; base: string; current: Model; csharp: string; figures: Figure[]; models?: Record<string, Model> };
+/** files: Textdateien des Projekts (data-files.ts), nur wenn das Skript Dateien liest; canWrite: ein Projektordner ist offen */
+export type Run = { type: 'run'; mode: 'script' | 'profile' | 'section' | 'command'; source: string; base: string; current: Model; csharp: string; figures: Figure[]; models?: Record<string, Model>;
+  files?: Record<string, string>; canWrite?: boolean };
 export type FromWorker =
   | { type: 'progress'; text: string }
   /** .NET/Roslyn wird nachgeladen (Ladeanzeige im Haupt-Thread) */
   | { type: 'loading'; state: LoadState }
   | { type: 'compiled'; id: number; result: CompileResult; types: BlockType[] }
   | { type: 'print'; text: string; kind?: 'info' | 'error' }
+  /** Writematrix … : Datei in den Projektordner schreiben */
+  | { type: 'write'; path: string; text: string }
   /** update: das Skript hat mit CurrentModel() das offene Modell gelesen und gibt es geändert zurück */
   | { type: 'show'; model: Model; update: boolean }
   | { type: 'vars'; vars: Variable[] }
@@ -124,6 +128,8 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       profile: lines => post({ type: 'profile', lines }),
       ui: updates => post({ type: 'ui', updates }),
       models: msg.models,
+      files: msg.files ?? {},
+      writeFile: msg.canWrite ? (path, text) => post({ type: 'write', path, text }) : undefined,
     };
     lastIo = io;
     const { host, figures } = createScriptHost(io, msg.figures);

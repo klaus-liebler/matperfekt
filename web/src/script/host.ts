@@ -10,6 +10,7 @@ import { parse, serialize } from '../model-io';
 import type { ScriptHost } from '../csharp/dotnet';
 import type { Band, Fill, GuideLine, Handle, Point } from '../ui/scope';
 import { applyQuery, findModel, type SimQuery } from './sim-request';
+import { findFile, targetPath } from './data-files';
 import type { LinSpec } from '../engine/sim-core';
 
 /** Meldung eines interaktiven Skripts an die Oberfläche (Api/Ui.cs, Ui.Send): op und je nach op weitere Felder */
@@ -60,6 +61,10 @@ export interface HostIO {
   linearize?(m: Model, spec: LinSpec): string;
   /** Modelle des Projekts nach Pfad, für Sim("…") und Linearize("…") (offene in ihrem aktuellen Stand) */
   models?: Record<string, Model>;
+  /** Textdateien des Projekts nach Pfad (data-files.ts), Schreiben ändert sie mit */
+  files?: Record<string, string>;
+  /** Datei in den Projektordner schreiben (im Worker: Nachricht an den Haupt-Thread) */
+  writeFile?(path: string, text: string): void;
 }
 
 /** Ordnet Blöcke ohne Position von links nach rechts nach ihrer Tiefe im Signalfluss an. */
@@ -220,6 +225,19 @@ export function createScriptHost(io: HostIO, figures: Figure[] = []): { host: Sc
         if (!io.advance || !io.session) throw new Error('Advance: Erst Start(modell) aufrufen');
         const res = io.advance((JSON.parse(json) as { steps: number }).steps);
         return JSON.stringify({ t: res.t, scopes: Object.fromEntries(res.scopes), out: workspaceSignals(io.session, res) });
+      }
+      case 'read-file': {
+        const files = io.files ?? {}, f = findFile(files, (JSON.parse(json) as { name: string }).name);
+        return JSON.stringify('path' in f ? { path: f.path, text: files[f.path] } : f);
+      }
+      case 'write-file': {
+        const q = JSON.parse(json) as { name: string; text: string };
+        if (!io.writeFile) return JSON.stringify({ error: 'Kein Projektordner offen: Dateien schreiben geht nur in einem Projekt' });
+        const files = (io.files ??= {}), f = targetPath(files, q.name);
+        if (!('path' in f)) return JSON.stringify(f);
+        files[f.path] = q.text;
+        io.writeFile(f.path, q.text);
+        return 'null';
       }
       case 'current': return JSON.stringify(open = io.current());
       case 'show': io.show(withContent(modelFromScript(json), open)); return 'null';
