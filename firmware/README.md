@@ -34,6 +34,18 @@ Danach `sudo udevadm control --reload && sudo udevadm trigger`.
 
 Kein Treiber nötig: Die Firmware meldet per Microsoft-OS-2.0-Deskriptor WinUSB an.
 
+## Firmware aus MatPerfekt installieren
+
+Ohne ESP-IDF: **Gerät ▸ Firmware installieren** (oder Modell ▸ Hardware) flasht die mitgelieferte Firmware über Web Serial
+(Chrome/Edge), wie Thonny. Läuft schon MatPerfekt-Firmware (ab 2026.12.6), schaltet die App das Board selbst in den
+Bootloader (Befehl BOOTLOADER, docs/protocol.md); sonst einmal **BOOT halten, RESET drücken, BOOT loslassen** und in der
+Auswahl die serielle Schnittstelle („USB JTAG/serial debug unit“) wählen. Nach dem Flashen startet ein Watchdog-Reset die
+Firmware, die App verbindet wieder über WebUSB. Ist auf dem Gerät eine ältere Fassung, meldet das die App beim Verbinden.
+
+Neue Firmware in die App übernehmen: `idf.py build`, dann im Ordner `web` `npm run copy:firmware`. Das kopiert Bootloader,
+Partitionstabelle und App nach `web/public/firmware/esp32s3/<Kennung>/` (mit `manifest.json`, eingecheckt). Die Fassung
+steht in `esp32s3/CMakeLists.txt` (`PROJECT_VER`). Test am Board (überschreibt die Firmware): `npm run test:hw:flash`.
+
 ## Hardware-Test am Board
 
 `npm run test:hw` (im Ordner `web`) prüft ein angeschlossenes Board mit MatPerfekt-Firmware über WebUSB, ohne Verdrahtung

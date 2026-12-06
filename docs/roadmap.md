@@ -159,6 +159,8 @@ Ziel: Monitor & Tune wie im Simulink-External-Mode, mit ESP32-S3, später STM32.
 | STM32-Firmware (Nucleo) | STM32 Support Package | P2 | L | Protokoll ist transportunabhängig |
 | Bytecode-VM für eigene C#-Blöcke auf dem Gerät | – | P2 | L | Nach dem Muster der rto5s-SPS. **Erledigt**, mit eigenen Methoden |
 | Ausführungszeit-Messung (Task-Überlauf) | Profiling in External Mode | P2 | S | |
+| Firmware aus der App installieren (Klaus, 6.12.2026) | Thonny, Arduino-IDE | P1 | M | **Erledigt 6.12.2026:** Dialog „Firmware installieren“ flasht über Web Serial und den ROM-Bootloader (eigener kleiner Flasher, `src/hw/esp-flasher.ts`), Fassung im INFO-Rahmen, Hinweis auf neuere Firmware beim Verbinden, Neustart in den Bootloader per Befehl (Update ohne Tasten). Getestet mit nachgebildetem Bootloader und am Board (`npm run test:hw:flash`) |
+| Hardware-Test am Board | – | P1 | S | **Erledigt 6.12.2026:** `npm run test:hw` (Info, Pins, IO, Zeitlimit, Aufzeichnung, Ringpuffer, Modell mit Tune und Rechenzeit, Watchdog, C#-Bytecode), ohne Klick |
 
 ## Phase 7: Lehrwerkzeuge (P2)
 

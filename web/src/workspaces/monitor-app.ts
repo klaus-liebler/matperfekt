@@ -48,6 +48,15 @@ export class MonitorApp extends LitElement implements WorkspaceApp {
 
   connect() { if (this.monitor && !this.monitor.connected) void this.monitor.connect(); }
   disconnect() { if (this.monitor?.connected) void this.monitor.disconnect(); }
+  /** Dialog „Firmware installieren“ (wird erst jetzt geladen) */
+  async installFirmware() {
+    const m = this.monitor;
+    const { openFirmwareDialog } = await import('../ui/firmware-dialog');
+    openFirmwareDialog(m && {
+      get connected() { return m.connected; }, get firmware() { return m.firmware; },
+      bootloader: () => m.bootloader(), reconnect: () => m.connect(true),
+    });
+  }
 
   protected willUpdate() {
     const m = this.monitor;
@@ -62,6 +71,9 @@ export class MonitorApp extends LitElement implements WorkspaceApp {
         { label: 'Verbindung', commands: [
           { id: 'connect', label: 'Verbinden', icon: 'device', disabled: on, title: 'ESP32-S3 über WebUSB verbinden (Chrome/Edge)', run: () => this.connect() },
           { id: 'disconnect', label: 'Trennen', icon: 'stop', disabled: !on, run: () => this.disconnect() },
+        ] },
+        { label: 'Firmware', commands: [
+          { id: 'firmware', label: 'Firmware installieren', icon: 'download-run', title: 'MatPerfekt-Firmware auf einen ESP32-S3 flashen (Web Serial, Chrome/Edge), auch zum Aktualisieren', run: () => void this.installFirmware() },
         ] },
       ] },
     ]);

@@ -1,4 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 set(EXTRA_COMPONENT_DIRS "")
+# Fassung der Firmware: steht in INFO und im App-Bild (web/scripts/copy-firmware.mjs liest sie dort)
+set(PROJECT_VER "2026.12.6")
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 project(matperfekt_esp32s3)

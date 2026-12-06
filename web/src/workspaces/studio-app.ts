@@ -117,6 +117,7 @@ export class StudioApp extends LitElement implements WorkspaceApp {
       { label: 'Hardware', commands: [
         { id: 'device', label: 'Gerät verbinden', icon: 'device', title: 'ESP32-S3 über WebUSB verbinden (Chrome/Edge). Das offene Modell bleibt vorn', run: () => this.connectDevice() },
         { id: 'monitor', label: 'Gerätemonitor', icon: 'device', title: 'Signale des Geräts live, Parameter verstellen (Monitor & Tune)', run: () => this.openDevice() },
+        { id: 'firmware', label: 'Firmware installieren', icon: 'download-run', title: 'MatPerfekt-Firmware auf einen ESP32-S3 flashen (Web Serial, Chrome/Edge), auch zum Aktualisieren', run: () => void this.monitor.installFirmware() },
       ] },
     ] };
   }

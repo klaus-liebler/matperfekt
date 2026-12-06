@@ -1,14 +1,22 @@
 /// <reference types="vitest/config" />
 import { defineConfig, searchForWorkspaceRoot } from 'vite';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 
 // .NET-Laufzeit liegt in public/dotnet/<Kennung>/_framework (scripts/copy-dotnet.mjs): neue Fassung, neuer Ordner
 const dotnetRoot = new URL('./public/dotnet/', import.meta.url);
 const dotnetId = existsSync(dotnetRoot) ? readdirSync(dotnetRoot).find(d => /^[0-9a-f]{12}$/.test(d)) : undefined;
+// ESP32-S3-Firmware zum Flashen aus der App: public/firmware/esp32s3/<Kennung>/manifest.json (scripts/copy-firmware.mjs)
+const firmwareRoot = new URL('./public/firmware/esp32s3/', import.meta.url);
+const firmwareId = existsSync(firmwareRoot) ? readdirSync(firmwareRoot).find(d => /^[0-9a-f]{8}$/.test(d)) : undefined;
+const firmware: string = firmwareId ? JSON.parse(readFileSync(new URL(`${firmwareId}/manifest.json`, firmwareRoot), 'utf8')).firmware : '';
 
 export default defineConfig({
   base: './',
-  define: { __DOTNET_DIR__: JSON.stringify(dotnetId ? `dotnet/${dotnetId}/_framework/` : 'dotnet/_framework/') },
+  define: {
+    __DOTNET_DIR__: JSON.stringify(dotnetId ? `dotnet/${dotnetId}/_framework/` : 'dotnet/_framework/'),
+    __FIRMWARE_MANIFEST__: JSON.stringify(firmwareId ? `firmware/esp32s3/${firmwareId}/manifest.json` : ''),
+    __FIRMWARE__: JSON.stringify(firmware),
+  },
   // @klaus-liebler/ui-shell kommt per file:-Link aus ../../npm-packages: lit nur einmal bündeln
   resolve: { dedupe: ['lit', 'lit-html', '@lit/reactive-element'] },
   // Beispiele aus ../docs werden eingebettet (src/script/doc-examples.ts): im Entwicklungsserver lesbar machen

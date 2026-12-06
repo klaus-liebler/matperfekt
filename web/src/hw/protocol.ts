@@ -4,11 +4,12 @@ import type { IoCaps, IoPin } from '../engine/io';
 export const SYNC = 0xa5;
 export const MAX_PAYLOAD = 1024;
 export const Msg = {
-  Hello: 0x01, List: 0x02, Start: 0x03, Stop: 0x04, SetParam: 0x05, IoList: 0x06, IoConfig: 0x07, IoWrite: 0x08, Capture: 0x09, ModelLoad: 0x0a, ModelRun: 0x0b, CaptureEnd: 0x0c,
+  Hello: 0x01, List: 0x02, Start: 0x03, Stop: 0x04, SetParam: 0x05, IoList: 0x06, IoConfig: 0x07, IoWrite: 0x08, Capture: 0x09, ModelLoad: 0x0a, ModelRun: 0x0b, CaptureEnd: 0x0c, Bootloader: 0x0d,
   Info: 0x81, Signals: 0x82, Params: 0x83, Data: 0x85, ParamValue: 0x86, IoPins: 0x87, IoValues: 0x88, CaptureData: 0x89, ModelState: 0x8a, Error: 0xee,
 } as const;
 
-export interface Info { version: number; baseRateHz: number; nSignals: number; nParams: number; name: string }
+/** firmware: Fassung der Firmware mit Kennung des App-Bilds ("2026.12.6 1a2b3c4d"), fehlt bei älterer Firmware */
+export interface Info { version: number; baseRateHz: number; nSignals: number; nParams: number; name: string; firmware?: string }
 export interface SignalDesc { id: number; name: string }
 export interface ParamDesc { id: number; value: number; min: number; max: number; name: string }
 export interface DataFrame { seq: number; tick: number; nSignals: number; nSamples: number; values: Float32Array }
@@ -68,6 +69,8 @@ export const encode = {
   },
   /** Aufzeichnung jetzt beenden: Das Gerät schickt, was es hat (im Ringpuffer die neuesten Werte) */
   captureEnd: () => frame(Msg.CaptureEnd),
+  /** Neustart in den ROM-Bootloader zum Flashen; das Gerät meldet sich danach als serielle Schnittstelle */
+  bootloader: () => frame(Msg.Bootloader),
   /** Modell in Stücken laden (engine/device-model.ts). Ein leeres Bild entfernt das Modell. */
   modelLoad(image: Uint8Array) {
     const size = MAX_PAYLOAD - 8;
@@ -96,13 +99,18 @@ class Reader {
   u16() { const x = this.v.getUint16(this.o, true); this.o += 2; return x; }
   u32() { const x = this.v.getUint32(this.o, true); this.o += 4; return x; }
   f32() { const x = this.v.getFloat32(this.o, true); this.o += 4; return x; }
+  get left() { return this.b.length - this.o; }
   str() { const n = this.u8(); const s = new TextDecoder().decode(this.b.subarray(this.o, this.o + n)); this.o += n; return s; }
 }
 
 export function decodePayload(type: number, p: Uint8Array): DeviceMessage {
   const r = new Reader(p);
   switch (type) {
-    case Msg.Info: return { type: 'info', info: { version: r.u8(), baseRateHz: r.u32(), nSignals: r.u8(), nParams: r.u8(), name: r.str() } };
+    case Msg.Info: {
+      const info: Info = { version: r.u8(), baseRateHz: r.u32(), nSignals: r.u8(), nParams: r.u8(), name: r.str() };
+      if (r.left > 0) info.firmware = r.str();
+      return { type: 'info', info };
+    }
     case Msg.Signals: { const n = r.u8(); return { type: 'signals', signals: Array.from({ length: n }, () => ({ id: r.u8(), name: r.str() })) }; }
     case Msg.Params: { const n = r.u8(); return { type: 'params', params: Array.from({ length: n }, () => ({ id: r.u8(), value: r.f32(), min: r.f32(), max: r.f32(), name: r.str() })) }; }
     case Msg.Data: {

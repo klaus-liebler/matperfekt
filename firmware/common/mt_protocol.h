@@ -18,7 +18,7 @@ extern "C" {
 enum {
     MT_HELLO = 0x01, MT_LIST = 0x02, MT_START = 0x03, MT_STOP = 0x04, MT_SET_PARAM = 0x05,
     MT_IO_LIST = 0x06, MT_IO_CONFIG = 0x07, MT_IO_WRITE = 0x08, MT_CAPTURE = 0x09,
-    MT_MODEL_LOAD = 0x0A, MT_MODEL_RUN = 0x0B, MT_CAPTURE_END = 0x0C,
+    MT_MODEL_LOAD = 0x0A, MT_MODEL_RUN = 0x0B, MT_CAPTURE_END = 0x0C, MT_BOOTLOADER = 0x0D,
     MT_INFO = 0x81, MT_SIGNALS = 0x82, MT_PARAMS = 0x83, MT_DATA = 0x85, MT_PARAM_VALUE = 0x86,
     MT_IO_PINS = 0x87, MT_IO_VALUES = 0x88, MT_CAPTURE_DATA = 0x89, MT_MODEL_STATE = 0x8A, MT_ERROR = 0xEE,
 };
@@ -70,6 +70,8 @@ typedef struct {
     void *ctx;
     const mt_io_driver_t *io;   // NULL: keine Ein- und Ausgänge
     uint32_t (*micros)(void);   // Uhr für die Rechenzeit geladener Modelle, NULL: keine Messung
+    const char *firmware;       // Fassung der Firmware für INFO (z. B. "2026.12.6 1a2b3c4d"), NULL: leer
+    void (*bootloader)(void);   // Neustart in den Bootloader zum Flashen (kehrt nicht zurück), NULL: geht nicht
 } mt_config_t;
 
 void mt_init(const mt_config_t *cfg);

@@ -112,3 +112,13 @@ output-panel.open { height: min(34vh, 300px); }
 .sa-fig-measure .sw-measure { border-collapse: collapse; } .sa-fig-measure .sw-measure :is(th, td) { padding: 2px 8px; text-align: right; font-weight: 400; }
 .sa-fig-measure .sw-measure :is(th, td):first-child { text-align: left; } .sa-fig-measure .sw-measure th { color: var(--ui-color-text-muted); }
 .sa-fig-measure .sw-xlabel { color: var(--ui-color-text-muted); }
+/* Dialog „Firmware installieren“ (ui/firmware-dialog.ts) */
+.fw-dialog { max-width: 560px; border: 1px solid var(--ui-color-border); border-radius: 6px; padding: 16px 20px; }
+.fw-dialog h3 { margin: 0 0 8px; }
+.fw-dialog progress { width: 100%; }
+.fw-steps { padding-left: 20px; }
+.fw-steps li { margin: 4px 0; }
+.fw-buttons { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+.fw-log { max-height: 160px; overflow: auto; font-size: 11px; background: var(--ui-color-bg-surface); padding: 6px; }
+.fw-dialog .ok { color: var(--ui-color-success, #15803d); }
+.fw-dialog .bad { color: var(--ui-color-danger, #b91c1c); }

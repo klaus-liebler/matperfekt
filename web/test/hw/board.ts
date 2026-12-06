@@ -6,6 +6,8 @@ import { deviceModel } from '../../src/engine/device-model';
 import { replaceBlocks } from '../../src/engine/library';
 import { compileCSharp } from '../../src/csharp/dotnet';
 import type { Model } from '../../src/engine/model';
+import { EspLoader, loadFirmware, serialTransport, webSerial } from '../../src/hw/esp-flasher';
+import { FIRMWARE, FIRMWARE_MANIFEST } from '../../src/hw/firmware-dir';
 
 type Check = { ok: boolean; msg: string; detail?: unknown };
 let dev: MtDevice;
@@ -225,5 +227,24 @@ window.hw = {
     try { return await tests[name](); } catch (e) { return { ok: false, msg: (e as Error).message }; }
   },
   close: () => dev?.close(),
+  /** Fassung auf dem Gerät und die mitgelieferte */
+  async firmware() { flush(); await send(encode.hello()); const { info } = await next('info'); return { device: info.firmware ?? '', shipped: FIRMWARE }; },
+  /** Gerät über WebUSB in den Bootloader schalten */
+  async bootloader() { await send(encode.bootloader()); await dev.close().catch(() => {}); },
+  /** Mitgelieferte Firmware über Web Serial flashen (freigegebener Port des Bootloaders) und neu starten */
+  async flash() {
+    const ports = await (webSerial() as unknown as { getPorts(): Promise<Parameters<typeof serialTransport>[0][]> }).getPorts();
+    const port = ports.find(p => p.getInfo().usbVendorId === 0x303a);
+    if (!port) throw new Error('Kein freigegebener serieller Port des ESP32-S3');
+    const { manifest, parts } = await loadFirmware(FIRMWARE_MANIFEST);
+    const io = await serialTransport(port), log: string[] = [], t0 = performance.now();
+    try {
+      const esp = new EspLoader(io, s => log.push(s));
+      const chip = await esp.connect();
+      await esp.flash(parts);
+      await esp.reboot();
+      return { chip, firmware: manifest.firmware, ms: Math.round(performance.now() - t0), log };
+    } finally { await io.close(); }
+  },
 };
 document.querySelector('#connect')!.removeAttribute('disabled');

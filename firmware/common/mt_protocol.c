@@ -286,6 +286,7 @@ static void handle(uint8_t type, const uint8_t *p, uint16_t n) {
         tx_begin(MT_INFO);
         put_u8(MT_PROTOCOL_VERSION); put_u32(cfg->base_rate_hz);
         put_u8(cfg->n_signals); put_u8(cfg->n_params); put_str(cfg->device_name);
+        put_str(own->firmware ? own->firmware : "");
         tx_end();
         break;
     case MT_LIST:
@@ -333,6 +334,10 @@ static void handle(uint8_t type, const uint8_t *p, uint16_t n) {
         break;
     case MT_MODEL_LOAD: model_load(p, n); break;
     case MT_MODEL_RUN: model_run(p, n); break;
+    case MT_BOOTLOADER:
+        if (!own->bootloader) { send_error(MT_ERR_ARG, "Dieses Gerät kann nicht selbst in den Bootloader wechseln"); break; }
+        own->bootloader();
+        break;
     default:
         send_error(MT_ERR_UNKNOWN_TYPE, "Unbekannter Nachrichtentyp");
     }

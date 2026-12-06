@@ -5,6 +5,8 @@ import { Recording, type IoCaps, type IoPin } from '../engine/io';
 import type { DeviceLink, ModelEvents } from '../engine/device-run';
 import type { Hardware } from '../engine/realtime';
 import { drawScope } from './scope';
+import { firmwareState } from '../hw/esp-flasher';
+import { FIRMWARE } from '../hw/firmware-dir';
 
 const WINDOW_S = 10;
 const TARGET_RATE_HZ = 200;
@@ -46,6 +48,8 @@ export class Monitor implements Hardware, DeviceLink {
 
   get connected() { return !!this.dev; }
   get deviceName() { return this.info?.name; }
+  /** Fassung der Firmware („2026.12.6 1a2b3c4d“), fehlt bei älterer Firmware */
+  get firmware() { return this.info?.firmware; }
   get rateHz() { return this.info ? this.info.baseRateHz / this.decimation : 0; }
 
   // ---- für Modelle in Echtzeit ----
@@ -147,20 +151,36 @@ export class Monitor implements Hardware, DeviceLink {
     this.pins = [];
   }
 
-  async connect() {
-    if (!MtDevice.supported()) { this.log('WebUSB wird nicht unterstützt. Bitte Chrome oder Edge über https:// oder localhost verwenden.', 'error'); return; }
+  /** Neustart des Geräts in den ROM-Bootloader (Firmware installieren); die WebUSB-Verbindung endet dabei */
+  async bootloader() {
+    const dev = this.dev;
+    if (!dev) throw new Error('Kein Gerät verbunden');
+    if (!this.info?.firmware) throw new Error('Die Firmware auf dem Gerät kann noch nicht selbst in den Bootloader wechseln: bitte BOOT gedrückt halten, RESET kurz drücken, BOOT loslassen');
+    this.release();
+    await dev.send(encode.bootloader());
+    this.closed();
+    await dev.close().catch(() => {});
+  }
+
+  /** known: ein schon freigegebenes Gerät öffnen (ohne Auswahl), z. B. nach dem Flashen; false, wenn keins da ist */
+  async connect(known = false): Promise<boolean> {
+    if (!MtDevice.supported()) { this.log('WebUSB wird nicht unterstützt. Bitte Chrome oder Edge über https:// oder localhost verwenden.', 'error'); return false; }
     try {
-      const dev = await MtDevice.request();
+      let dev: MtDevice;
+      if (known) { const [d] = await MtDevice.known(); if (!d) return false; dev = await MtDevice.open(d); }
+      else dev = await MtDevice.request();
       this.dev = dev;
       dev.onMessage = m => this.onMessage(m);
       dev.onClose = () => this.closed();
       await dev.stop();   // falls vom letzten Mal noch gestreamt wird
       await dev.hello();
       this.onChange();
+      return true;
     } catch (e) {
       // Abbruch der Geräteauswahl ist kein Fehler
       if ((e as Error).name !== 'NotFoundError') this.log('Hardware: ' + (e as Error).message, 'error');
-      else this.log(USB_HINT);
+      else if (!known) this.log(USB_HINT);
+      return false;
     }
   }
 
@@ -209,6 +229,8 @@ export class Monitor implements Hardware, DeviceLink {
         this.info = m.info;
         this.onChange();
         if (!first) break;
+        if (FIRMWARE && ['missing', 'older'].includes(firmwareState(m.info.firmware, FIRMWARE)))
+          this.log(`Für das Gerät gibt es neuere Firmware (${FIRMWARE}, auf dem Gerät: ${m.info.firmware || 'ältere Fassung'}). Gerät ▸ Firmware installieren`, 'warn');
         if (m.info.version >= 2) void this.dev?.send(encode.ioList());
         if (m.info.version >= 3) this.stopModel(); else void this.dev?.list(); // ein altes Modell ist vielleicht noch geladen
         this.log(`Verbunden mit „${m.info.name}“ (Protokoll v${m.info.version}, ${m.info.baseRateHz} Hz, ${m.info.nSignals} Signale, ${m.info.nParams} Parameter)`);

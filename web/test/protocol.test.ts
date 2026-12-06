@@ -31,7 +31,7 @@ function run(frames: Uint8Array[], ticks = 1000): DeviceMessage[] {
 describe('Monitor & Tune Protokoll', () => {
   it('beantwortet HELLO und LIST', () => {
     const m = run([encode.hello(), encode.list()], 0);
-    expect(m[0]).toEqual({ type: 'info', info: { version: 3, baseRateHz: 1000, nSignals: 4, nParams: 3, name: 'Host-Test' } });
+    expect(m[0]).toEqual({ type: 'info', info: { version: 3, baseRateHz: 1000, nSignals: 4, nParams: 3, name: 'Host-Test', firmware: '' } });
     expect(m[1]).toEqual({ type: 'signals', signals: ['a', 'b', 'c', 'd'].map((name, id) => ({ id, name })) });
     expect(m[2].type).toBe('params');
     if (m[2].type === 'params') expect(m[2].params[1]).toEqual({ id: 1, value: 2, min: -5, max: 5, name: 'Ki' });
@@ -42,6 +42,13 @@ describe('Monitor & Tune Protokoll', () => {
     expect(m[0]).toEqual({ type: 'paramValue', id: 0, value: 10 });
     expect(m[1]).toEqual({ type: 'paramValue', id: 1, value: -1.5 });
     expect(m[2]).toMatchObject({ type: 'error', code: 3 });
+  });
+
+  it('INFO ohne Fassung (ältere Firmware) und Bootloader-Wunsch ohne Unterstützung', () => {
+    const old = new FrameDecoder(), got: DeviceMessage[] = [];
+    old.push(new Uint8Array([0xa5, 0x81, 12, 0, 3, 0xe8, 3, 0, 0, 1, 0, 4, 0x41, 0x6c, 0x74, 0x21]), m => got.push(m));
+    expect(got[0]).toEqual({ type: 'info', info: { version: 3, baseRateHz: 1000, nSignals: 1, nParams: 0, name: 'Alt!' } });
+    expect(run([encode.bootloader()], 0)[0]).toMatchObject({ type: 'error', code: 4, message: expect.stringMatching(/Bootloader/) });
   });
 
   it('resynchronisiert nach Müllbytes', () => {

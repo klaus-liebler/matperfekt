@@ -45,7 +45,7 @@ static const mt_io_driver_t io = {pins, 3, 4, 8, 20, 19531, configure, rd, set, 
 
 int main(int argc, char **argv) {
     int ticks = argc > 1 ? atoi(argv[1]) : 1000;
-    mt_config_t cfg = {"Host-Test", 1000, signals, 4, params, 3, wr, NULL, &io, NULL};
+    mt_config_t cfg = {"Host-Test", 1000, signals, 4, params, 3, wr, NULL, &io, NULL, NULL, NULL};
     mt_init(&cfg);
     static uint8_t in[65536];
     size_t n = fread(in, 1, sizeof in, stdin), i = 0;

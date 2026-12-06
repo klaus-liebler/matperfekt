@@ -1,0 +1,26 @@
+{
+  "chip": "ESP32-S3",
+  "version": "2026.12.6",
+  "id": "2078803e",
+  "firmware": "2026.12.6 2078803e",
+  "files": [
+    {
+      "offset": 0,
+      "name": "bootloader.bin",
+      "size": 21056,
+      "md5": "10a3f7a94a28a77048b163d0407f8156"
+    },
+    {
+      "offset": 32768,
+      "name": "partition-table.bin",
+      "size": 3072,
+      "md5": "5d61d196adc3dba01928f264eb169be7"
+    },
+    {
+      "offset": 65536,
+      "name": "matperfekt_esp32s3.bin",
+      "size": 304416,
+      "md5": "f827a06575f511cf0391a34c6b521023"
+    }
+  ]
+}
