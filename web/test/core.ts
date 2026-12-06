@@ -2,13 +2,13 @@
 // Die App rechnet im Web Worker (engine/sim-worker.ts), hier ohne Worker in derselben Laufzeit.
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { loadDotnet, setDotnetBase } from '../src/csharp/dotnet';
+import { setDotnetBase, withRoslyn } from '../src/csharp/dotnet';
 import { simulateIn, useDirectCore, type CoreOptions } from '../src/engine/sim-core';
 import type { Model } from '../src/engine/model';
 
 (globalThis as { dotnetSidecar?: boolean }).dotnetSidecar = true;
 setDotnetBase(pathToFileURL(resolve(import.meta.dirname, '../public') + '/').href);
-export const dn = await loadDotnet();
+export const dn = await withRoslyn();
 useDirectCore(dn);
 
 /** Rechnet ein Modell sofort (ohne Submodelle, Parameter ausgerechnet). Wirft SimulationError wie die App. */

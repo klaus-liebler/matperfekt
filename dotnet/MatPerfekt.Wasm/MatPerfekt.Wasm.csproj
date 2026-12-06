@@ -8,6 +8,12 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <CompressionEnabled>true</CompressionEnabled>
   </PropertyGroup>
+  <!-- Roslyn und die Referenz-Assemblies erst bei Bedarf laden (web/src/csharp/dotnet.ts, loadRoslyn) -->
+  <ItemGroup>
+    <BlazorWebAssemblyLazyLoad Include="Microsoft.CodeAnalysis.wasm" />
+    <BlazorWebAssemblyLazyLoad Include="Microsoft.CodeAnalysis.CSharp.wasm" />
+    <BlazorWebAssemblyLazyLoad Include="Basic.Reference.Assemblies.Net100.wasm" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../MatPerfekt.Compiler/MatPerfekt.Compiler.csproj" />
   </ItemGroup>

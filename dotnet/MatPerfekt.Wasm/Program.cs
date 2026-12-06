@@ -13,7 +13,10 @@ namespace MatPerfekt.Wasm
     [SupportedOSPlatform("browser")]
     public static partial class Interop
     {
-        private static readonly BlockCompiler Compiler = new();
+        // Erst bei Bedarf anlegen: Roslyn ist nachladbar (BlazorWebAssemblyLazyLoad im .csproj). Der Simulations-Worker
+        // lädt es nur für C#-Blöcke nach (web/src/csharp/dotnet.ts, loadRoslyn), sonst braucht er es nie.
+        private static BlockCompiler? compiler;
+        private static BlockCompiler Compiler => compiler ??= new();
 
         [JSExport]
         public static string Compile(string source)
@@ -22,7 +25,8 @@ namespace MatPerfekt.Wasm
             return JsonSerializer.Serialize(result, Json.Default.CompileResult);
         }
 
-        private static readonly ScriptRunner Runner = new();
+        private static ScriptRunner? runner;
+        private static ScriptRunner Runner => runner ??= new();
 
         /// <summary>Rückruf in die Web-App (Simulieren, Plotten, Ausgabe). Registriert in web/src/csharp/dotnet.ts.</summary>
         [JSImport("call", "matperfekt-host")]
@@ -65,7 +69,7 @@ namespace MatPerfekt.Wasm
         // ---- Simulationskern (Simulation/*.cs), läuft im Worker web/src/engine/sim-worker.ts ----
         private static Simulator? session;
         private static double[] simData = [];
-        private static Func<string, SimBlock?> Blocks => Library.Resolver(CustomBlock.Resolver(Compiler));
+        private static Func<string, SimBlock?> Blocks => Library.Resolver(compiler is null ? null : CustomBlock.Resolver(compiler));
 
         /// <summary>Rechnet ein Modell ganz. Antwort: Kopf als JSON, die Zahlen holt SimData().</summary>
         [JSExport]

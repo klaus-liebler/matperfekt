@@ -37,6 +37,10 @@ let scriptHost: ScriptHost = () => { throw new Error('Kein Skript-Host'); };
 
 export const CS_PREFIX = 'cs:';
 let runtime: Promise<Interop> | undefined;
+/** Laufzeit-API von dotnet.js (für das Nachladen von Assemblies) */
+interface DotnetRuntime { getConfig(): { resources?: { lazyAssembly?: { name: string }[] } }; INTERNAL: { loadLazyAssembly(name: string): Promise<boolean> } }
+let api: DotnetRuntime | undefined;
+let roslyn: Promise<void> | undefined;
 /** Basis-URL der App; im Web Worker gibt es kein document und der Haupt-Thread reicht sie herein. */
 let baseUrl: string | undefined;
 export const setDotnetBase = (url: string) => { baseUrl = url; };
@@ -48,6 +52,7 @@ export function loadDotnet(onProgress?: (msg: string) => void): Promise<Interop>
     const url = new URL(DOTNET_DIR + 'dotnet.js', baseUrl ?? document.baseURI).href;
     const { dotnet } = await import(/* @vite-ignore */ url);
     const rt = await dotnet.create();
+    api = rt;
     rt.setModuleImports('matperfekt-host', { call: (op: string, json: string) => scriptHost(op, json) });
     const exports = await rt.getAssemblyExports(rt.getConfig().mainAssemblyName);
     rt.runMain().catch(() => {});
@@ -57,8 +62,22 @@ export function loadDotnet(onProgress?: (msg: string) => void): Promise<Interop>
   return runtime;
 }
 
+/** Lädt Roslyn und die Referenz-Assemblies nach (im .csproj als BlazorWebAssemblyLazyLoad markiert). Vor jedem Übersetzen nötig. */
+export function loadRoslyn(onProgress?: (msg: string) => void): Promise<void> {
+  roslyn ??= (async () => {
+    await loadDotnet(onProgress);
+    onProgress?.('C#-Compiler wird geladen …');
+    for (const a of api!.getConfig().resources?.lazyAssembly ?? []) await api!.INTERNAL.loadLazyAssembly(a.name);
+  })();
+  roslyn.catch(() => { roslyn = undefined; });
+  return roslyn;
+}
+
+/** Laufzeit mit Roslyn (Skripte, Ausdrücke, C#-Blöcke) */
+export const withRoslyn = async (onProgress?: (msg: string) => void) => { await loadRoslyn(onProgress); return loadDotnet(); };
+
 export async function compileCSharp(source: string, onProgress?: (msg: string) => void): Promise<{ result: CompileResult; types: BlockType[] }> {
-  const dn = await loadDotnet(onProgress);
+  const dn = await withRoslyn(onProgress);
   onProgress?.('Kompiliere …');
   await new Promise(r => setTimeout(r, 0)); // Statuszeile zeichnen lassen, Roslyn blockiert kurz den Haupt-Thread
   const result = JSON.parse(dn.Compile(source)) as CompileResult;
@@ -80,7 +99,7 @@ function adapter(info: BlockInfo): BlockType {
 
 /** Übersetzt ein C#-Skript (oder einen Befehl) und führt es aus; host bedient die Aufrufe des Skripts in die Web-App. */
 export async function runCSharpScript(source: string, host: ScriptHost, onProgress?: (msg: string) => void, run: 'RunScript' | 'RunCommand' | 'RunProfile' = 'RunScript'): Promise<ScriptResult> {
-  const dn = await loadDotnet(onProgress);
+  const dn = await withRoslyn(onProgress);
   onProgress?.('Skript läuft …');
   await new Promise(r => setTimeout(r, 0));
   scriptHost = host;
@@ -94,13 +113,13 @@ function evaluate(dn: Interop, expressions: string[]): Values {
   // "Infinity" kommt als Text
   return new Map(list.map((v, i) => [expressions[i], { ...v, value: v.value?.map(Number) }]));
 }
-export const evaluateCSharp = async (expressions: string[]) => evaluate(await loadDotnet(), expressions);
+export const evaluateCSharp = async (expressions: string[]) => evaluate(await withRoslyn(), expressions);
 /** Für simulate aus einem Skript heraus: die Laufzeit ist dann schon geladen. */
-export const syncEvaluator = async () => { const dn = await loadDotnet(); return (e: string[]) => evaluate(dn, e); };
+export const syncEvaluator = async () => { const dn = await withRoslyn(); return (e: string[]) => evaluate(dn, e); };
 
 /** Signale aus der Simulation als Variablen speichern; host bekommt danach die Liste der Variablen. */
 export async function storeSeries(t: number[], series: Record<string, number[]>, host: ScriptHost) {
-  const dn = await loadDotnet();
+  const dn = await withRoslyn();
   for (const [name, y] of Object.entries(series)) dn.SetSeries(name, t, y);
   scriptHost = host;
   try { dn.ReportVariables(); } finally { scriptHost = () => { throw new Error('Kein Skript aktiv'); }; }
@@ -113,7 +132,7 @@ export interface Assist {
   active: number; parameter: number; text: string | null; doc: string | null; start: number; length: number;
 }
 export type AssistKind = 'complete' | 'signature' | 'hover' | 'describe';
-export const assistCSharp = async (kind: AssistKind, source: string, position: number, blocks: boolean) => JSON.parse((await loadDotnet()).Assist(kind, source, position, blocks)) as Assist | null;
+export const assistCSharp = async (kind: AssistKind, source: string, position: number, blocks: boolean) => JSON.parse((await withRoslyn()).Assist(kind, source, position, blocks)) as Assist | null;
 
 /** Code-Analyse: prüft ein Skript, ohne es auszuführen. */
-export const checkCSharpScript = async (source: string) => JSON.parse((await loadDotnet()).CheckScript(source)) as ScriptResult;
+export const checkCSharpScript = async (source: string) => JSON.parse((await withRoslyn()).CheckScript(source)) as ScriptResult;

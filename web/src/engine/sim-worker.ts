@@ -3,14 +3,16 @@
 // Wie im Skript-Worker: als "Sidecar" startet dotnet.js eine eigene, vollständige Laufzeit.
 (globalThis as { dotnetSidecar?: boolean }).dotnetSidecar = true;
 
-import { loadDotnet, setDotnetBase } from '../csharp/dotnet';
+import { loadDotnet, setDotnetBase, withRoslyn } from '../csharp/dotnet';
 import { handle, type SimReply, type SimRequest } from './sim-core';
 
 self.onmessage = async (e: MessageEvent<SimRequest>) => {
   const post = (r: SimReply) => (self as unknown as Worker).postMessage(r, r.type === 'result' ? [r.data.buffer] : []);
   try {
     setDotnetBase(e.data.base);
-    post(handle(await loadDotnet(), e.data));
+    // Roslyn (gut 5 MB) nur für Modelle mit eigenen C#-Blöcken nachladen
+    const csharp = 'csharp' in e.data && e.data.csharp;
+    post(handle(await (csharp ? withRoslyn() : loadDotnet()), e.data));
   } catch (err) {
     post({ id: e.data.id, type: 'failed', message: (err as Error).message });
   }
