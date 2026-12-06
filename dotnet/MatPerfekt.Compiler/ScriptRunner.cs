@@ -16,12 +16,6 @@ public sealed record ScriptResult(bool Success, Diagnostic[] Diagnostics, string
 public sealed partial class ScriptRunner
 {
     public const string ScriptFile = "Skript.cs";
-    private static readonly (string File, string Source)[] ApiSources =
-        // Jede Datei unter Api/ außer BlockApi.cs (im csproj per Platzhalter eingebettet): neue Dateien brauchen keine Liste
-        typeof(BlockCompiler).Assembly.GetManifestResourceNames()
-            .Where(n => n.StartsWith("MatPerfekt.") && n.EndsWith(".cs") && n != "MatPerfekt.BlockApi.cs")
-            .Order(StringComparer.Ordinal)
-            .Select(n => (n["MatPerfekt.".Length..], BlockCompiler.ReadResource(n))).ToArray();
     private const string ApiAssemblyName = "MatPerfekt.ScriptApi";
     private const string GlobalUsings = """
         global using System;
@@ -37,42 +31,37 @@ public sealed partial class ScriptRunner
     private int generation;
 
     /// <summary>
-    /// Die Skript-API (Matrizen, Regelungstechnik, Plots …) wird einmal pro Sitzung übersetzt und geladen.
-    /// Skripte referenzieren sie nur noch: so bleibt jede Skript-Kompilierung klein und schnell.
+    /// Die Skript-API (Matrizen, Regelungstechnik, Plots …) ist beim Bauen übersetzt (Projekt MatPerfekt.ScriptApi) und hier
+    /// eingebettet: einmal pro Sitzung laden. Skripte referenzieren sie nur, so bleibt jede Skript-Kompilierung klein.
+    /// Früher übersetzte Roslyn die API beim ersten Skript im Browser, das kostete etwa 11 s.
     /// </summary>
     private static (MetadataReference[] Refs, Assembly Asm)? api;
+
+    private static byte[] Resource(string name)
+    {
+        using var s = typeof(ScriptRunner).Assembly.GetManifestResourceStream(name) ?? throw new InvalidOperationException($"Ressource {name} fehlt");
+        var bytes = new byte[s.Length];
+        s.ReadExactly(bytes);
+        return bytes;
+    }
 
     private static (MetadataReference[] Refs, Assembly Asm) Api()
     {
         if (api is { } a) return a;
-        using var resource = typeof(ScriptRunner).Assembly.GetManifestResourceStream("MathNet.Numerics.dll")!;
-        var mathNet = new byte[resource.Length];
-        resource.ReadExactly(mathNet);
+        var mathNet = Resource("MathNet.Numerics.dll");
         var (mathNetAsm, mathNetRef) = (Assembly.Load(mathNet), MetadataReference.CreateFromImage(mathNet));
         mathNetAsm.GetType("MathNet.Numerics.Control")!.GetMethod("UseSingleThread")!.Invoke(null, null); // keine Threads im Browser
-        var compilation = CSharpCompilation.Create(
-            ApiAssemblyName,
-            ApiSources.Select(x => CSharpSyntaxTree.ParseText(x.Source, ParseOptions, x.File)),
-            [.. BlockCompiler.References, mathNetRef],
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary,
-                optimizationLevel: OptimizationLevel.Release,
-                nullableContextOptions: NullableContextOptions.Disable,
-                concurrentBuild: false));
-        using MemoryStream pe = new(), xml = new();
-        var emit = compilation.Emit(pe, xmlDocumentationStream: xml);
-        if (!emit.Success)
-            throw new InvalidOperationException("Skript-API ließ sich nicht übersetzen: " +
-                string.Join("; ", emit.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Select(d => d.ToString())));
-        var image = pe.ToArray();
-        var asm = Assembly.Load(image);
+        var image = Resource(ApiAssemblyName + ".dll");
         // Skript-Assemblies verweisen per Name auf die API: beim Laden auf die schon geladene umleiten.
-        AppDomain.CurrentDomain.AssemblyResolve += (_, e) => new AssemblyName(e.Name).Name switch { ApiAssemblyName => asm, "MathNet.Numerics" => mathNetAsm, _ => null };
-        api = ([MetadataReference.CreateFromImage(image, documentation: new ApiDocs(xml.ToArray())), mathNetRef], asm);
+        AppDomain.CurrentDomain.AssemblyResolve += (_, e) => new AssemblyName(e.Name).Name switch { ApiAssemblyName => apiAsm, "MathNet.Numerics" => mathNetAsm, _ => null };
+        var asm = apiAsm = Assembly.Load(image);
+        api = ([MetadataReference.CreateFromImage(image, documentation: new ApiDocs(Resource(ApiAssemblyName + ".xml"))), mathNetRef], asm);
         return api.Value;
     }
+    private static Assembly? apiAsm;
 
-    private CSharpCompilation CreateCompilation(SyntaxTree script, SyntaxTree workspace) => CSharpCompilation.Create(
-        $"MatPerfekt.Script{++generation}",
+    private CSharpCompilation CreateCompilation(SyntaxTree script, SyntaxTree workspace, string? name = null) => CSharpCompilation.Create(
+        name ?? $"MatPerfekt.Script{++generation}",
         [script, GlobalUsingsTree, workspace],
         [.. BlockCompiler.References, .. Api().Refs],
         new CSharpCompilationOptions(OutputKind.ConsoleApplication,
@@ -184,7 +173,34 @@ public sealed partial class ScriptRunner
             return new ScriptResult(false, diagnostics, "Interner Fehler beim Übersetzen: " + string.Join("; ", internalErrors), -1, compileMs, 0);
         }
 
-        var asm = Assembly.Load(pe.ToArray());
+        return Execute(pe.ToArray(), fields, types, diagnostics, compileMs, host, echo);
+    }
+
+    /// <summary>Kennung der eingebetteten Skript-API. Vorübersetzte Skripte passen nur zu genau dieser API.</summary>
+    public static string ApiVersion => Api().Asm.ManifestModule.ModuleVersionId.ToString();
+
+    /// <summary>
+    /// Übersetzt ein Skript im Voraus (z. B. Tutorial-Versuche beim Bündeln), mit Zeilenmarken für Fehlermeldungen,
+    /// ohne Workspace. Ergebnis: Assembly oder null und die Meldungen.
+    /// </summary>
+    public static (byte[]? Image, Diagnostic[] Diagnostics) Precompile(string source, string name)
+    {
+        var runner = new ScriptRunner();
+        var (tree, _, fieldsTree, _, diagnostics) = runner.Analyze(source);
+        if (diagnostics.Any(d => d.Severity == "error")) return (null, diagnostics);
+        using var pe = new MemoryStream();
+        var emit = runner.CreateCompilation(tree.WithRootAndOptions(new LineMarker([], false).Visit(tree.GetRoot())!, tree.Options), fieldsTree, name).Emit(pe);
+        return emit.Success ? (pe.ToArray(), diagnostics)
+            : (null, [.. emit.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Select(d => BlockCompiler.ToDiagnostic(d, ScriptFile))]);
+    }
+
+    /// <summary>Führt ein mit Precompile übersetztes Skript aus (ohne Roslyn-Übersetzung, ohne Workspace-Variablen).</summary>
+    public ScriptResult RunCompiled(byte[] image, Func<string, string, string> host) => Execute(image, [], [], [], 0, host, []);
+
+    private ScriptResult Execute(byte[] image, string[] fields, Dictionary<string, Variable> types, Diagnostic[] diagnostics, double compileMs, Func<string, string, string> host, string[] echo)
+    {
+        var sw = Stopwatch.StartNew();
+        var asm = Assembly.Load(image);
         var hostType = Api().Asm.GetType("MatPerfekt.Scripting.Host")!;
         hostType.GetField("Call")!.SetValue(null, host);
         var lineField = hostType.GetField("Line")!;

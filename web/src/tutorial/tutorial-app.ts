@@ -86,7 +86,7 @@ export class TutorialApp {
     this.fold(false);
     this.scenes.clear();
     this.layoutKey = this.panelKey = '';
-    this.exp.start(x.script);
+    this.exp.start(x.script, this.tutorial.api && x.compiled ? { api: this.tutorial.api, image: x.compiled } : undefined);
     this.loop();
   }
 

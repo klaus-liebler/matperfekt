@@ -30,8 +30,12 @@ cd web
 node scripts/tutorial.mjs tutorials/regelungstechnik public/tutorials/regelungstechnik.json
 ```
 
-Ergebnis: `{ format: "matperfekt-tutorial", version: 1, title, description, chapters: [{ title, experiments: [{ id,
-title, text, tasks, script }] }] }`. Fehlt eine `.html`- oder `.cs`-Datei, bricht das Skript ab (`--partial` lässt
+Ergebnis: `{ format: "matperfekt-tutorial", version: 1, title, description, api, chapters: [{ title, experiments: [{ id,
+title, text, tasks, script, compiled }] }] }`. Beim Bündeln werden die Skripte vorübersetzt (`dotnet/MatPerfekt.Tool`,
+braucht das .NET-SDK): `compiled` ist die Assembly als Base64, `api` die Kennung der Skript-API, gegen die übersetzt
+wurde. Die App führt `compiled` direkt aus, ohne Roslyn-Übersetzung. Passt `api` nicht zur geladenen Skript-API (API
+geändert, nicht neu gebündelt), übersetzt sie den Quelltext wie bisher. Darum nach jeder Änderung an `Api/*.cs` neu
+bündeln; der Test `tutorial-scripts.test.ts` meldet ein veraltetes Bündel. `--source-only` bündelt ohne Vorübersetzen. Fehlt eine `.html`- oder `.cs`-Datei, bricht das Skript ab (`--partial` lässt
 Versuche ohne Skript weg).
 
 ## Skripte

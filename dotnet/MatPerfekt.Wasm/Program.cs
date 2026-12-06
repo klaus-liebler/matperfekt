@@ -40,6 +40,18 @@ namespace MatPerfekt.Wasm
             return JsonSerializer.Serialize(Runner.Run(source, HostCall), Json.Default.ScriptResult);
         }
 
+        /// <summary>Kennung der eingebetteten Skript-API; vorübersetzte Skripte (Tutorials) passen nur zu ihr.</summary>
+        [JSExport]
+        public static string ScriptApiVersion() => ScriptRunner.ApiVersion;
+
+        /// <summary>Führt ein vorübersetztes Skript aus (Base64 der Assembly aus ScriptRunner.Precompile).</summary>
+        [JSExport]
+        public static string RunCompiled(string image)
+        {
+            Runner.ResetUi();
+            return JsonSerializer.Serialize(Runner.RunCompiled(Convert.FromBase64String(image), HostCall), Json.Default.ScriptResult);
+        }
+
         /// <summary>Regler, Taster oder Takt eines interaktiven Skripts (Ui.cs). Antwort: leer oder Fehlermeldung.</summary>
         [JSExport]
         public static string UiDispatch(string json) => Runner.Dispatch(json, HostCall) ?? "";

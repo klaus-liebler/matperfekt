@@ -22,6 +22,9 @@ export interface Interop {
   SetSeries(name: string, t: number[], y: number[]): void;
   /** Regler, Taster, Takt eines interaktiven Skripts (Api/Ui.cs). Antwort: leer oder Fehlermeldung */
   UiDispatch(json: string): string;
+  /** Kennung der Skript-API und vorübersetzte Skripte (Tutorials, scripts/tutorial.mjs) */
+  ScriptApiVersion(): string;
+  RunCompiled(image: string): string;
   ReportVariables(): void;
   // Simulationskern (dotnet/MatPerfekt.Compiler/Simulation), benutzt von engine/sim-worker.ts
   Simulate(model: string, probe: number, recording: string): string;
@@ -121,13 +124,22 @@ function adapter(info: BlockInfo): BlockType {
     device: info.device ? { program: [...atob(info.device)].map(c => c.charCodeAt(0)) } : { error: info.deviceError ?? undefined } };
 }
 
-/** Übersetzt ein C#-Skript (oder einen Befehl) und führt es aus; host bedient die Aufrufe des Skripts in die Web-App. */
-export async function runCSharpScript(source: string, host: ScriptHost, onProgress?: (msg: string) => void, run: 'RunScript' | 'RunCommand' | 'RunProfile' = 'RunScript'): Promise<ScriptResult> {
+/** Vorübersetztes Skript: Assembly (Base64) und die Kennung der Skript-API, gegen die es übersetzt wurde */
+export interface CompiledScript { api: string; image: string }
+
+/**
+ * Übersetzt ein C#-Skript (oder einen Befehl) und führt es aus; host bedient die Aufrufe des Skripts in die Web-App.
+ * compiled: vorübersetzt (Tutorials); passt es zur geladenen Skript-API, läuft es ohne Übersetzung.
+ */
+export async function runCSharpScript(source: string, host: ScriptHost, onProgress?: (msg: string) => void, run: 'RunScript' | 'RunCommand' | 'RunProfile' = 'RunScript', compiled?: CompiledScript): Promise<ScriptResult> {
   const dn = await withRoslyn(onProgress);
   onProgress?.('Skript läuft …');
   await new Promise(r => setTimeout(r, 0));
   scriptHost = host;
-  try { return JSON.parse(dn[run](source)) as ScriptResult; }
+  try {
+    if (compiled && run === 'RunScript' && dn.ScriptApiVersion() === compiled.api) return JSON.parse(dn.RunCompiled(compiled.image)) as ScriptResult;
+    return JSON.parse(dn[run](source)) as ScriptResult;
+  }
   finally { scriptHost = () => { throw new Error('Kein Skript aktiv'); }; }
 }
 

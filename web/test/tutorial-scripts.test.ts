@@ -1,10 +1,12 @@
 // Jeder Versuch aus web/tutorials/*/*.cs: übersetzt, läuft an, rechnet nach dem Verstellen jedes Bedienelements neu und
 // übersteht Takte (laufende Versuche). Mit dem echten Simulationskern, also auch Simulate(m) und Start/Advance der Skripte.
-// Die Darstellung prüft der Browsertest (Bildschirmfotos).
-import { readdirSync, readFileSync } from 'node:fs';
+// Die Darstellung prüft der Browsertest (Bildschirmfotos). Jeder Versuch läuft zweimal: aus dem Quelltext und so, wie ihn
+// die gebündelte Datei public/tutorials/<name>.json vorübersetzt mitbringt (scripts/tutorial.mjs).
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { dispatchUi, runCSharpScript } from '../src/csharp/dotnet';
+import { dispatchUi, runCSharpScript, type CompiledScript } from '../src/csharp/dotnet';
+import type { Tutorial } from '../src/tutorial/tutorial';
 import { createScriptHost, type HostIO, type UiUpdate } from '../src/script/host';
 import { advanceIn, simulateIn, startIn, tuneIn } from '../src/engine/sim-core';
 import type { Model } from '../src/engine/model';
@@ -13,11 +15,30 @@ import { dn } from './core';
 const root = resolve(import.meta.dirname, '../tutorials');
 const scripts = readdirSync(root, { withFileTypes: true }).filter(d => d.isDirectory())
   .flatMap(d => readdirSync(join(root, d.name)).filter(f => f.endsWith('.cs')).map(f => `${d.name}/${f}`)).sort();
+const bundles = new Map<string, Tutorial>();
+const bundle = (dir: string) => {
+  if (!bundles.has(dir)) {
+    const p = resolve(import.meta.dirname, `../public/tutorials/${dir}.json`);
+    bundles.set(dir, existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')) : undefined!);
+  }
+  return bundles.get(dir);
+};
+const cases = scripts.flatMap(f => [[f, 'Quelltext'], [f, 'vorübersetzt']] as const);
 
 describe('Tutorial-Versuche', () => {
   it('findet die Versuche', () => expect(scripts.length).toBeGreaterThanOrEqual(35));
 
-  it.each(scripts)('%s', async file => {
+  it.each([...new Set(scripts.map(f => f.split('/')[0]))])('Bündel %s ist vorübersetzt, passend zur Skript-API und zum Quelltext', dir => {
+    const b = bundle(dir);
+    expect(b, `public/tutorials/${dir}.json fehlt`).toBeDefined();
+    expect(b!.api, 'Skript-API geändert: node scripts/tutorial.mjs neu ausführen').toBe(dn.ScriptApiVersion());
+    for (const x of b!.chapters.flatMap(c => c.experiments)) {
+      expect(x.script, `${x.id}: Quelltext geändert, neu bündeln`).toBe(readFileSync(join(root, dir, `${x.id}.cs`), 'utf8'));
+      expect(x.compiled, x.id).toBeTruthy();
+    }
+  });
+
+  it.each(cases)('%s (%s)', async (file, how) => {
     const updates: UiUpdate[] = [], shown: Model[] = [];
     const io: HostIO = {
       simulate: m => simulateIn(dn, m),
@@ -28,7 +49,14 @@ describe('Tutorial-Versuche', () => {
       ui: u => updates.push(...u),
     };
     const { host } = createScriptHost(io);
-    const r = await runCSharpScript(readFileSync(join(root, file), 'utf8'), host);
+    let compiled: CompiledScript | undefined;
+    if (how === 'vorübersetzt') {
+      const [dir, name] = file.split('/'), b = bundle(dir), x = b?.chapters.flatMap(c => c.experiments).find(e => `${e.id}.cs` === name);
+      expect(x?.compiled, 'nicht im Bündel').toBeTruthy();
+      compiled = { api: b!.api!, image: x!.compiled! };
+    }
+    const r = await runCSharpScript(readFileSync(join(root, file), 'utf8'), host, undefined, 'RunScript', compiled);
+    if (compiled) expect(r.compileMs, 'lief nicht vorübersetzt').toBe(0);
     const errors = r.diagnostics.filter(d => d.severity === 'error').map(d => `Zeile ${d.line}: ${d.message}`);
     expect(r.success, `${r.error ?? ''} ${errors.join('; ')}`).toBe(true);
     const live = updates.some(u => u.op === 'live'), interact = updates.some(u => u.op === 'interact');

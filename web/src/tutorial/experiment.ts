@@ -4,7 +4,7 @@
 import type { Figure, UiUpdate } from '../script/host';
 import type { FromWorker, ToWorker } from '../script/worker';
 import type { Scene } from '../anim/scene';
-import type { LoadState } from '../csharp/dotnet';
+import type { CompiledScript, LoadState } from '../csharp/dotnet';
 import type { Model } from '../engine/model';
 
 export type ControlState =
@@ -63,7 +63,7 @@ export class Experiment {
   }
 
   /** Beginnt einen Versuch: alles Bisherige vergessen, Skript übersetzen und ausführen */
-  start(source: string) {
+  start(source: string, compiled?: CompiledScript) {
     const gen = ++this.generation;
     // Der Worker arbeitet der Reihe nach: erst die laufende Anfrage (Takt des alten Versuchs), dann der neue Lauf
     this.stale = this.inFlight ? this.ids : 0;
@@ -73,7 +73,7 @@ export class Experiment {
     this.pending = { values: {}, press: [], clicks: [], tick: 0, redraw: false };
     this.status = 'Versuch wird vorbereitet …';
     this.changed();
-    this.getWorker().postMessage({ type: 'run', mode: 'script', source, base: document.baseURI, current: { stopTime: 10, step: 0.01, blocks: [], lines: [] }, csharp: '', figures: [] } satisfies ToWorker);
+    this.getWorker().postMessage({ type: 'run', mode: 'script', source, base: document.baseURI, current: { stopTime: 10, step: 0.01, blocks: [], lines: [] }, csharp: '', figures: [], compiled } satisfies ToWorker);
     return gen;
   }
 

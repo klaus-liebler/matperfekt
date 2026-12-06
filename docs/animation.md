@@ -102,4 +102,10 @@ allgemeinen API (Totzeit in `Tf`, `Pidstd`, `InflectionTangent`, `Start`/`Advanc
 Funktion“), getestet mit vitest (`tutorial-scripts.test.ts`) und im Browser. Das Segelboot kehrt mit Regelung auf die Sollroute zurück.
 
 Offen: Block „Animation“ im Modell mit `*.mpa.json` (Muster A aus einem Simulink-Modell statt aus einem Skript),
-Eigenschaftseditor und SVG-Import, kürzere Startzeit (erster Versuch braucht etwa 11 s, bis .NET geladen ist).
+Eigenschaftseditor und SVG-Import.
+
+Startzeit (6.12.2026, Dev-Server, lokal gemessen): Früher übersetzte Roslyn beim ersten Skript die ganze Skript-API im Browser
+(etwa 11 s) und danach jedes Versuchsskript (0,5 bis 2 s). Jetzt ist die Skript-API beim Bauen übersetzt
+(`dotnet/MatPerfekt.ScriptApi`, eingebettet in MatPerfekt.Compiler) und die Versuche liegen vorübersetzt im Tutorial-Bündel.
+Erster Versuch fertig: 12,6 s vorher, 1,0 s jetzt. Wechsel zwischen Versuchen: 0,5 bis 1,1 s vorher, 50 bis 160 ms jetzt.
+Noch geladen, aber für Tutorials nicht nötig: Roslyn (etwa 3,9 MB Brotli).

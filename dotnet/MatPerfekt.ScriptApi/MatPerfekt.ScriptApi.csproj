@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Die Skript-API (alle Dateien unter MatPerfekt.Compiler/Api außer BlockApi.cs), beim Bauen übersetzt. MatPerfekt.Compiler
+    bettet die DLL und ihre XML-Doku ein; ScriptRunner lädt sie, statt die API im Browser mit Roslyn zu übersetzen (das
+    dauerte beim ersten Skript etwa 11 s). Optionen wie früher in ScriptRunner.Api: ohne Nullable, ohne implizite usings.
+  -->
+  <PropertyGroup>
+    <AssemblyName>MatPerfekt.ScriptApi</AssemblyName>
+    <RootNamespace>MatPerfekt.Scripting</RootNamespace>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Optimize>true</Optimize>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591;CS1573;CS1572;CS1574;CS1584;CS1658;CS1587;CS1570;CS1734;CS1711;CS1712</NoWarn>
+    <IsTrimmable>false</IsTrimmable>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../MatPerfekt.Compiler/Api/*.cs" Exclude="../MatPerfekt.Compiler/Api/BlockApi.cs" Link="Api/%(Filename)%(Extension)" />
+    <PackageReference Include="MathNet.Numerics" Version="5.0.0" />
+  </ItemGroup>
+</Project>

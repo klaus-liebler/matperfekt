@@ -1,5 +1,7 @@
 <Solution>
+  <Project Path="MatPerfekt.ScriptApi/MatPerfekt.ScriptApi.csproj" />
   <Project Path="MatPerfekt.Compiler/MatPerfekt.Compiler.csproj" />
   <Project Path="MatPerfekt.Wasm/MatPerfekt.Wasm.csproj" />
   <Project Path="MatPerfekt.Tests/MatPerfekt.Tests.csproj" />
+  <Project Path="MatPerfekt.Tool/MatPerfekt.Tool.csproj" />
 </Solution>

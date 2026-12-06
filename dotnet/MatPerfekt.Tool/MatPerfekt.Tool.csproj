@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Werkzeuge für den Build auf dem Entwicklungsrechner, z. B. Tutorial-Versuche vorübersetzen (web/scripts/tutorial.mjs). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../MatPerfekt.Compiler/MatPerfekt.Compiler.csproj" />
+  </ItemGroup>
+</Project>

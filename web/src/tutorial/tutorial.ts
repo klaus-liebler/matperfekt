@@ -11,9 +11,13 @@ export interface TutorialExperiment {
   tasks: string[];
   /** C#-Skript des Versuchs */
   script: string;
+  /** Das Skript vorübersetzt (Assembly als Base64, scripts/tutorial.mjs), passend zur Skript-API api der Datei */
+  compiled?: string;
 }
 export interface TutorialChapter { title: string; experiments: TutorialExperiment[] }
-export interface Tutorial { format: 'matperfekt-tutorial'; version: 1; title: string; description?: string; chapters: TutorialChapter[] }
+export interface Tutorial { format: 'matperfekt-tutorial'; version: 1; title: string; description?: string; chapters: TutorialChapter[];
+  /** Kennung der Skript-API, gegen die compiled übersetzt ist; passt sie nicht, wird der Quelltext übersetzt */
+  api?: string }
 
 /** Prüft eine Tutorial-Datei und nennt den ersten Fehler mit Ort */
 export function parseTutorial(json: string): Tutorial {

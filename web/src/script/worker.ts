@@ -5,7 +5,7 @@
 (globalThis as { dotnetSidecar?: boolean }).dotnetSidecar = true;
 
 import { advanceIn, linearizeIn, simulateIn, startIn, tuneIn } from '../engine/sim-core';
-import { dispatchUi, loadDotnet, assistCSharp, checkCSharpScript, compileCSharp, CS_PREFIX, evaluateCSharp, runCSharpScript, setDotnetBase, setLoadReporter, storeSeries, type LoadState, type CompileResult, syncEvaluator, type Assist, type AssistKind, type ScriptResult } from '../csharp/dotnet';
+import { dispatchUi, loadDotnet, assistCSharp, checkCSharpScript, compileCSharp, CS_PREFIX, evaluateCSharp, runCSharpScript, setDotnetBase, setLoadReporter, storeSeries, type LoadState, type CompileResult, syncEvaluator, type Assist, type AssistKind, type ScriptResult, type CompiledScript } from '../csharp/dotnet';
 import { replaceBlocks } from '../engine/library';
 import type { Values } from '../engine/expressions';
 import type { Model } from '../engine/model';
@@ -27,7 +27,9 @@ export type ToWorker = { type: 'check'; id: number; source: string; base: string
 /** models: Modelle des Projekts nach Pfad, nur wenn das Skript Sim(…) oder Linearize(…) aufruft */
 /** files: Textdateien des Projekts (data-files.ts), nur wenn das Skript Dateien liest; canWrite: ein Projektordner ist offen */
 export type Run = { type: 'run'; mode: 'script' | 'profile' | 'section' | 'command'; source: string; base: string; current: Model; csharp: string; figures: Figure[]; models?: Record<string, Model>;
-  files?: Record<string, string>; canWrite?: boolean };
+  files?: Record<string, string>; canWrite?: boolean;
+  /** vorübersetzt (Tutorial-Versuch): läuft ohne Roslyn-Übersetzung, wenn die Skript-API passt */
+  compiled?: CompiledScript };
 export type FromWorker =
   | { type: 'progress'; text: string }
   /** .NET/Roslyn wird nachgeladen (Ladeanzeige im Haupt-Thread) */
@@ -133,7 +135,7 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
     };
     lastIo = io;
     const { host, figures } = createScriptHost(io, msg.figures);
-    const result = await runCSharpScript(msg.source, host, text => post({ type: 'progress', text }), msg.mode === 'command' ? 'RunCommand' : msg.mode === 'profile' ? 'RunProfile' : 'RunScript');
+    const result = await runCSharpScript(msg.source, host, text => post({ type: 'progress', text }), msg.mode === 'command' ? 'RunCommand' : msg.mode === 'profile' ? 'RunProfile' : 'RunScript', msg.compiled);
     post({ type: 'done', result, figures });
   } catch (err) {
     post({ type: 'failed', message: (err as Error).message, stack: (err as Error).stack });
