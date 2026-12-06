@@ -2,6 +2,8 @@
 
 Skripte (`.cs`) sind C#-Top-Level-Anweisungen. Alle Funktionen unten sowie `System.Math` (`Sin`, `Exp`, `PI` …) sind ohne Präfix nutzbar. Quelltext: `dotnet/MatPerfekt.Compiler/Api/`.
 
+Beispiele: Jeder Block ` ```csharp test ` in dieser Datei läuft als Test (`web/test/doc-examples.test.ts`), seine Ausgabe muss dem Block darunter gleichen. Der Editor zeigt dieselben Beispiele im Hover und bei den Vorschlägen. Offenes Modell ist dabei `examples/modelle/pid-regelkreis.mpm.json`.
+
 ## Command Window, Workspace und Abschnitte
 
 Skripte und Befehle teilen sich die Variablen, sie bleiben nach dem Lauf erhalten. Stopp leert den Workspace.
@@ -29,6 +31,45 @@ Klassen und lokale Funktionen gelten nur im Skript oder Abschnitt, in dem sie st
 | Solver wählen | `m.Solver = "rk4"`, `"heun"` oder `"euler"` (feste Schrittweite), `"ode45"` mit variabler Schrittweite; `m.RelTol = 1e-6` setzt dessen Toleranz, `m.Step` ist dann das Ausgaberaster |
 | `linearize(mdl, io, op)` (Simulink Control Design) | `var G = Linearize("pid-regelkreis", "Sollwert", "Strecke");` Ergebnis ist ein `Ss` minimaler Ordnung. Eingang: Signal, auf das eine Störung addiert wird (`"Block"` oder `"Block:1"` für Ausgang 1, in Submodellen `"Submodell/Block"`), Ausgang: gemessenes Signal. `t: 20` linearisiert um den Zustand der Simulation bei 20 s (Vorgabe: Anfangswerte), `openInput: true` schneidet den Kreis am Eingang auf (wie `openinput`), `parameters:` wie bei `Sim`. Totzeiten außerhalb von Schleifen bleiben exakt (`G.InputDelay`), in Schleifen nähert Padé sie (`pade: 3`, mit Hinweis). Diskrete Blöcke bleiben eingefroren (Hinweis) |
 | `[A,B,C,D] = linmod(mdl)` | `var lm = Linmod("pid-regelkreis", new[] { "Sollwert" }, new[] { "Strecke", "Regler" });` mit `lm.A`, `lm.B`, `lm.C`, `lm.D`, `lm.States`, `lm.Y0` (Werte im Arbeitspunkt); `lm[1, 0]` ist die Übertragung von Eingang 0 zu Ausgang 1 als `Ss` |
+
+### Beispiele
+
+```csharp test
+// Simulieren mit geänderten Parametern (offenes Modell: PID-Regelkreis, Sollwertsprung bei 1 s)
+var r = Sim(CurrentModel(), ("Regler.Kp", 3), ("StopTime", 20));
+Print($"Kanäle im Scope: {r["Scope"].Length}, Ende bei {Num(r.T[^1])} s");
+```
+
+```text
+Kanäle im Scope: 3, Ende bei 20 s
+```
+
+```csharp test
+// Strecke vom Reglerausgang bis zur Regelgröße, Kreis am Reglerausgang aufgeschnitten
+var G = Linearize(CurrentModel(), "Regler", "Strecke", openInput: true);
+Print(Tf(G));
+```
+
+```text
+         1
+  ---------------
+  s^2 + 0.8 s + 1
+```
+
+```csharp test
+// Modell im Skript bauen und simulieren
+var m = new Model(10, 0.01);
+var u = m.Add("Step", new { Zeit = 0, Endwert = 1 }, "Sprung");
+var g = m.Add("PT1", new { K = 2, T = 0.5 }, "Strecke");
+var sc = m.Add("Scope", null, "Scope");
+m.Chain(u, g, sc);
+var r = Simulate(m);
+Print($"Endwert {Num(r["Scope"][0][^1])}");
+```
+
+```text
+Endwert 2
+```
 
 ## Matrizen und lineare Algebra
 
@@ -60,6 +101,34 @@ Funktionen gehen auch klein geschrieben: `inv(A)`, `sin(x)`, `pi`. Hat eine Vari
 
 Gerechnet wird mit [Math.NET Numerics](https://numerics.mathdotnet.com). Alles daraus ist in Skripten verfügbar, zum Beispiel `A.ToMathNet().ConditionNumber()` oder `MathNet.Numerics.SpecialFunctions.Gamma(3)`.
 
+### Beispiele
+
+```csharp test
+Matrix A = [[4, 1], [2, 3]];
+Matrix b = [[1], [2]];
+Print(Eig(A));
+Print(Det(A));
+Print(Solve(A, b));
+```
+
+```text
+[2  5]
+10
+  0.1
+  0.6
+```
+
+```csharp test
+Matrix A = [[0, 1], [0, 0]];
+Matrix B = [[0], [1]];
+var (K, S, P) = Lqr(A, B, Eye(2), Eye(1));
+Print(K);
+```
+
+```text
+[1 1.7321]
+```
+
 ## Polynome und Vektoren
 
 | MATLAB | MatPerfekt |
@@ -73,6 +142,30 @@ Gerechnet wird mit [Math.NET Numerics](https://numerics.mathdotnet.com). Alles d
 | `fft(x)`, `fft(x,n)`, `ifft(X)`, `abs(fft(x))`, `angle(X)` | `Fft(x)`, `Fft(x, n)`, `Ifft(X)`, `Abs(Fft(x))`, `Angle(X)` |
 | `[t,y] = ode45(@(t,y) [y(2); -y(1)], [0 10], [1; 0])` | `var (t, y) = Ode45((t, y) => [y[1], -y[0]], [0, 10], [1, 0]);` |
 | `plot(t, y(:,1))` | `Plot(t, y.GetColumn(0))` |
+
+### Beispiele
+
+```csharp test
+Print(Roots([1.0, -3, 2]));
+Print(Polyval([1.0, -3, 2], 4));
+Print(Conv([1.0, 1], [1.0, 2]));
+```
+
+```text
+[1  2]
+6
+[1 3 2]
+```
+
+```csharp test
+// Harmonischer Oszillator: y'' = −y, nach π wieder bei −1
+var (t, y) = Ode45((t, y) => [y[1], -y[0]], [0, Math.PI], [1, 0]);
+Print(Num(Math.Round(y[y.Rows - 1, 0], 3)));
+```
+
+```text
+-1
+```
 
 ## Systeme (Control System Toolbox, SISO)
 
@@ -93,6 +186,53 @@ Gerechnet wird mit [Math.NET Numerics](https://numerics.mathdotnet.com). Alles d
 | `[X,K,L] = icare(A,B,Q,R,S)`, `idare(…)` | `var (X, K, L) = Care(A, B, Q, R, S);`, `Dare(…)`; R und S dürfen fehlen. Dare braucht ein reguläres R |
 | `[K,S,P] = lqr(A,B,Q,R,N)`, `lqr(sys,Q,R)`, `dlqr(A,B,Q,R,N)` | `var (K, S, P) = Lqr(A, B, Q, R);`, `Lqr(sys, Q, R)` (zeitdiskretes `sys` rechnet wie `dlqr`), `Dlqr(A, B, Q, R)` |
 
+### Beispiele
+
+```csharp test
+var s = Tf("s");
+var G = 4 / (s * s + 2 * s + 10);
+Print(Pole(G));
+Print(DcGain(G));
+```
+
+```text
+[-1 - 3i  -1 + 3i]
+0.4
+```
+
+```csharp test
+var G = Tf(new[] { 1.0 }, new[] { 1.0, 1 });
+Print(Feedback(10 * G, 1));
+```
+
+```text
+    10
+  ------
+  s + 11
+```
+
+```csharp test
+// PI-Regler für drei gleiche PT1 (T = 1 s)
+var G = Tf(new[] { 1.0 }, new[] { 1.0, 3, 3, 1 });
+var r = Pidtune(G, "PI");
+Print($"{r.Type}: Kp = {Num(r.Kp)}, Ki = {Num(r.Ki)}, Phasenreserve {Num(r.PhaseMargin)}°, ωD = {Num(r.CrossoverFrequency)} rad/s");
+```
+
+```text
+PI: Kp = 1.1538, Ki = 0.45417, Phasenreserve 60°, ωD = 0.52549 rad/s
+```
+
+```csharp test
+// Regler in Parallelform erkennen: (2s² + 3s + 1)/s = 3 + 1/s + 2s
+var s = Tf("s");
+var c = PidOf((2 * s * s + 3 * s + 1) / s);
+Print($"{c.Type}: Kp = {Num(c.Kp)}, Ki = {Num(c.Ki)}, Kd = {Num(c.Kd)}");
+```
+
+```text
+PID: Kp = 3, Ki = 1, Kd = 2
+```
+
 ## Antworten und Diagramme
 
 Funktionen ohne `Response` im Namen zeichnen in das aktuelle Diagramm und geben die Daten zurück; die `…Response`-Varianten rechnen nur.
@@ -111,6 +251,47 @@ Funktionen ohne `Response` im Namen zeichnen in das aktuelle Diagramm und geben 
 | `figure`, `subplot(m,n,p)`, `plot`, `semilogx` | `Figure()`, `Subplot(m, n, p)`, `Plot(x, y, "Name")`, `Semilogx(x, y)` |
 | `title`, `xlabel`, `ylabel`, `axis` | `Title`, `XLabel`, `YLabel`, `Axis(xmin, xmax, ymin, ymax)` |
 | `stairs`, `plot(x,y,'x')` | `Plot(x, y, "Name", "stairs")`, `Plot(x, y, "Name", "x")` |
+
+### Beispiele
+
+```csharp test
+// margin(tf(1,[1 2 1 0])) aus der MATLAB-Doku
+var m = Margin(Tf(new[] { 1.0 }, new[] { 1.0, 2, 1, 0 }));
+Print($"Gm = {Num(m.Gm)}, Pm = {Num(m.Pm)}°, Wcg = {Num(m.Wcg)}, Wcp = {Num(m.Wcp)}");
+```
+
+```text
+Gm = 2, Pm = 21.386°, Wcg = 1, Wcp = 0.68233
+```
+
+```csharp test
+// Wendetangente am PT3: Ersatztotzeit T_E und Ausgleichszeit T_B
+var w = InflectionTangent(Tf(new[] { 1.0 }, new[] { 1.0, 3, 3, 1 }));
+Print($"T_E = {Num(w.TE)} s, T_B = {Num(w.TB)} s");
+```
+
+```text
+T_E = 0.80547 s, T_B = 3.6945 s
+```
+
+```csharp test
+// Wurzelortskurve von 1/(s(s+1)(s+2)): Verzweigungspunkt und Stabilitätsgrenze
+var G = Tf(new[] { 1.0 }, new[] { 1.0, 3, 2, 0 });
+Print(Breakaway(G)[0]);
+Print(Num(Rlocfind(G, 0, Math.Sqrt(2)).K));
+```
+
+```text
+s = -0.42265 bei K = 0.3849
+6
+```
+
+```csharp test
+// Diagramme: Sprungantwort und Bode (ohne Ausgabe, muss nur fehlerfrei laufen)
+var G = Tf(new[] { 1.0 }, new[] { 1.0, 0.8, 1 });
+Subplot(2, 1, 1); Step(G);
+Subplot(2, 1, 2); Bode(G);
+```
 
 ## Tests
 

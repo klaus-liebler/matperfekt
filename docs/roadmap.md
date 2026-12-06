@@ -15,6 +15,8 @@ Zweites Vorbild ist WinFACT BORIS (siehe Abschnitt „Zweites Vorbild: WinFACT B
 - **C# statt MATLAB-Sprache.** Funktionsnamen folgen MATLAB in PascalCase (`Step`, `Bode`, `Lqr`), Indizes sind 0-basiert,
   Matrizen kommen aus Math.NET Numerics. Ein MATLAB-Interpreter ist ausdrücklich nicht geplant.
 - **Jede Funktion wird getestet**, möglichst mit dem Beispiel aus der MATLAB-Dokumentation (`MatlabDocTests.cs`).
+  **Seit 6.12.2026** sind die Beispiele der Doku selbst Tests: Blöcke ` ```csharp test ` mit Ausgabeblock in `docs/*.md`
+  führt `web/test/doc-examples.test.ts` aus (`npm run test:docs`), der Editor zeigt sie im Hover und bei den Vorschlägen.
 - **Läuft im Browser**, ohne Server. Was nur mit Server ginge (Codegenerierung mit Compiler), wird durch die generische
   Firmware ersetzt.
 - **Kleine, einzeln nutzbare Schritte**: jede Zeile unten ist ein eigener PR.
