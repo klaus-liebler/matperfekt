@@ -11,12 +11,17 @@ import type { ScriptHost } from '../csharp/dotnet';
 import type { Band, Fill, GuideLine, Handle, Point } from '../ui/scope';
 import { applyQuery, findModel, type SimQuery } from './sim-request';
 import { findFile, targetPath } from './data-files';
+import { figureSvg } from '../ui/figure-render';
 import type { LinSpec } from '../engine/sim-core';
 
 /** Meldung eines interaktiven Skripts an die Oberfläche (Api/Ui.cs, Ui.Send): op und je nach op weitere Felder */
 export interface UiUpdate { op: string; [key: string]: unknown }
 
-export interface Series { x: number[]; y: number[]; label: string; style?: string; color?: string; width?: number; nolegend?: boolean }
+export interface Series {
+  x: number[]; y: number[]; label: string; style?: string; color?: string; width?: number; nolegend?: boolean;
+  /** rechte y-Achse (Yyaxis); Fehlerbalken nach unten/oben (Errorbar) */
+  axis?: 'left' | 'right'; neg?: number[]; pos?: number[];
+}
 /** Ein (Teil-)Diagramm. Felder 0-basiert, zeilenweise; span umfasst ein Rechteck aus Feldern. */
 export interface Axes {
   row: number; col: number; rowSpan: number; colSpan: number;
@@ -26,6 +31,11 @@ export interface Axes {
   series: Series[];
   /** Zusätze (Ui.cs): Hilfslinien, Bänder, Flächen, Punkte, ziehbare Griffe, gleicher Maßstab */
   lines?: GuideLine[]; bands?: Band[]; fills?: Fill[]; points?: Point[]; handles?: Handle[]; equal?: boolean;
+  /** Gitter (Vorgabe an), Legende (aus, Ecke), rechte y-Achse und welche Seite Plot/YLabel/Axis gerade meinen */
+  grid?: boolean; legend?: { show?: boolean; location?: 'ne' | 'nw' | 'se' | 'sw' };
+  ylabel2?: string; ylim2?: [number | null, number | null]; yaxis?: 'left' | 'right';
+  /** Hold(false): der nächste Plot ersetzt den Inhalt (Vorgabe: Plot ergänzt wie hold on) */
+  hold?: boolean;
 }
 export interface Figure { title: string; rows: number; cols: number; axes: Axes[] }
 
@@ -188,15 +198,46 @@ export function createScriptHost(io: HostIO, figures: Figure[] = []): { host: Sc
       case 'point': { const a = currentAxes(); (a.points ??= []).push(JSON.parse(json)); return 'null'; }
       case 'handle': { const a = currentAxes(); (a.handles ??= []).push(JSON.parse(json)); return 'null'; }
       case 'labels': {
-        const l = JSON.parse(json) as Partial<Pick<Axes, 'title' | 'xlabel' | 'ylabel' | 'xlim' | 'ylim' | 'xscale' | 'equal'>>;
-        Object.assign(currentAxes(), l);
+        const l = JSON.parse(json) as Partial<Pick<Axes, 'title' | 'xlabel' | 'ylabel' | 'xlim' | 'ylim' | 'xscale' | 'equal' | 'grid'>>, a = currentAxes();
+        // YLabel und y-Grenzen gelten für die Seite, die Yyaxis gewählt hat
+        if (a.yaxis === 'right') {
+          if (l.ylabel !== undefined) { a.ylabel2 = l.ylabel; delete l.ylabel; }
+          if (l.ylim !== undefined) { a.ylim2 = l.ylim; delete l.ylim; }
+        }
+        Object.assign(a, l);
+        return 'null';
+      }
+      case 'hold': currentAxes().hold = (JSON.parse(json) as { on: boolean }).on; return 'null';
+      case 'yyaxis': currentAxes().yaxis = (JSON.parse(json) as { side: 'left' | 'right' }).side; return 'null';
+      case 'legend': {
+        const q = JSON.parse(json) as { names?: string[]; show?: boolean; location?: 'ne' | 'nw' | 'se' | 'sw' }, a = currentAxes();
+        // Namen der Reihe nach an die Linien (wie legend('a','b'))
+        q.names?.forEach((name, i) => { const s = a.series[i]; if (s) { s.label = name; s.nolegend = !name; } });
+        a.legend = { show: q.show ?? true, location: q.location ?? a.legend?.location };
+        return 'null';
+      }
+      case 'export': {
+        const q = JSON.parse(json) as { name: string; width?: number; height?: number };
+        if (!io.writeFile) return JSON.stringify({ error: 'Kein Projektordner offen: Exportgraphics geht nur in einem Projekt' });
+        if (!figures.length || !figure().axes.length) return JSON.stringify({ error: 'Kein Diagramm zum Speichern' });
+        const files = (io.files ??= {}), f = targetPath(files, q.name, /\.svg$/i);
+        if (!('path' in f)) return JSON.stringify(f);
+        io.writeFile(f.path, figureSvg(figure(), q.width, q.height));
         return 'null';
       }
       case 'plot': {
-        const { x, y, label, style, color, width, nolegend } = JSON.parse(json) as { x: (number | null)[]; y: (number | null)[]; label: string; style?: string; color?: string; width?: number; nolegend?: boolean };
+        const { x, y, label, style, color, width, nolegend, neg, pos } = JSON.parse(json) as {
+          x: (number | null)[]; y: (number | null)[]; label: string; style?: string; color?: string; width?: number; nolegend?: boolean; neg?: (number | null)[]; pos?: (number | null)[];
+        };
         if (old) { figures.length = 0; axes = undefined; old = false; }
-        const a = currentAxes();
-        a.series.push({ x: x.map(v => v ?? NaN), y: y.map(v => v ?? NaN), label: nolegend ? '' : label || `y${a.series.length + 1}`, style, color, width, nolegend });
+        const a = currentAxes(), num = (v: (number | null)[]) => v.map(e => e ?? NaN);
+        if (a.hold === false) {
+          // hold off: nur die Linien der gewählten Seite und die Zusätze weg, Beschriftungen bleiben
+          a.series = a.series.filter(s => (s.axis ?? 'left') !== (a.yaxis ?? 'left'));
+          delete a.lines; delete a.bands; delete a.fills; delete a.points; delete a.handles;
+        }
+        a.series.push({ x: num(x), y: num(y), label: nolegend ? '' : label || `y${a.series.length + 1}`, style, color, width, nolegend,
+          ...(a.yaxis === 'right' ? { axis: 'right' as const } : {}), ...(neg ? { neg: num(neg) } : {}), ...(pos ? { pos: num(pos) } : {}) });
         return 'null';
       }
       case 'simulate': {

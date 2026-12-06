@@ -25,11 +25,12 @@ export function findFile(files: Record<string, string>, name: string): { path: s
 }
 
 /** Wohin eine geschriebene Datei kommt: vorhandene Datei gleichen Namens überschreiben, sonst der Pfad wie angegeben */
-export function targetPath(files: Record<string, string>, name: string): { path: string } | { error: string } {
+/** ext: erlaubte Endungen (Vorgabe DATA_EXT; Exportgraphics: .svg) */
+export function targetPath(files: Record<string, string>, name: string, ext = DATA_EXT): { path: string } | { error: string } {
   const want = clean(name);
   if (!want || want.endsWith('/')) return { error: 'Dateiname fehlt' };
   if (want.split('/').some(p => p === '..')) return { error: `"${name}": ".." ist nicht erlaubt, nur Pfade im Projektordner` };
-  if (!DATA_EXT.test(want)) return { error: `"${name}": Endung .csv, .txt, .dat, .tsv oder .log nötig` };
+  if (!ext.test(want)) return { error: `"${name}": Endung ${ext === DATA_EXT ? '.csv, .txt, .dat, .tsv oder .log' : ext.source.replace(/[\\$^]/g, '')} nötig` };
   const f = findFile(files, want);
   return 'path' in f ? f : { path: want };
 }

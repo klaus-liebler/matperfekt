@@ -368,6 +368,15 @@ Funktionen ohne `Response` im Namen zeichnen in das aktuelle Diagramm und geben 
 | `figure`, `subplot(m,n,p)`, `plot`, `semilogx` | `Figure()`, `Subplot(m, n, p)`, `Plot(x, y, "Name")`, `Semilogx(x, y)` |
 | `title`, `xlabel`, `ylabel`, `axis` | `Title`, `XLabel`, `YLabel`, `Axis(xmin, xmax, ymin, ymax)` |
 | `stairs`, `plot(x,y,'x')` | `Plot(x, y, "Name", "stairs")`, `Plot(x, y, "Name", "x")` |
+| `hold on`, `hold off` | `Hold()`, `Hold(false)` oder `Hold("off")`: der nächste Plot ersetzt die Linien (Beschriftungen bleiben). **Anders als in MATLAB** ergänzt `Plot` ohne `Hold` (wie hold on) |
+| `legend('a','b')`, `legend off`, `legend('Location','northwest')` | `Legend("a", "b")` benennt die Linien der Reihe nach, `Legend("off")`, `Legend(true, "nw")` (Ecken ne, nw, se, sw) |
+| `grid on`, `grid off` | `Grid()`, `Grid(false)`: ohne Gitter nur Rahmen und Teilstriche |
+| `xlim`, `ylim` | `Xlim(0, 5)`, `Ylim(-1, double.NaN)` (NaN: automatisch) |
+| `yyaxis left/right` | `Yyaxis("right")`: danach zeichnen `Plot`, `YLabel` und `Ylim` an der rechten Achse; `Yyaxis("left")` zurück |
+| `errorbar(x,y,err)`, `errorbar(x,y,neg,pos)` | `Errorbar(x, y, err, "Name")`, `Errorbar(x, y, neg, pos)` |
+| `bar(y)`, `bar(x,y)` | `Bar(y)`, `Bar(x, y, "Name")`; mehrere `Bar` stehen nebeneinander |
+| `text(x,y,txt)` | `Text(x, y, "Text")` |
+| `exportgraphics(gcf,'bild.svg')` | `Exportgraphics("bilder/bild.svg")` schreibt die aktuelle Figure als SVG in den Projektordner; PNG und SVG auch über die Knöpfe am Diagramm |
 
 ### Beispiele
 
@@ -461,6 +470,37 @@ Nichols(Tf(new[] { 1.0 }, new[] { 1.0, 2, 1, 0 }));
 var G = Tf(new[] { 1.0 }, new[] { 1.0, 0.8, 1 });
 Subplot(2, 1, 1); Step(G);
 Subplot(2, 1, 2); Bode(G);
+```
+
+```csharp test
+// Messreihe mit Fehlerbalken und Modell, Legende links oben, ohne Gitter, als SVG ins Projekt
+var t = new[] { 0.0, 1, 2, 3, 4 };
+Errorbar(t, new[] { 0.02, 0.61, 0.88, 0.93, 0.99 }, new[] { 0.05, 0.05, 0.04, 0.04, 0.03 }, "Messung");
+var tm = Linspace(0, 4, 81);
+Plot(tm, tm.Map(x => 1 - Math.Exp(-x)), "Modell");
+Legend(true, "nw"); Grid(false); Xlim(0, 4.2);
+Text(2.2, 0.5, "T = 1 s");
+Exportgraphics("bilder/messung.svg");
+```
+
+```csharp test
+// Zwei y-Achsen: Drehzahl links, Strom rechts; Hold(false) ersetzt die linke Linie
+var t = Linspace(0, 2, 41);
+Plot(t, t.Map(x => 1000 * (1 - Math.Exp(-3 * x))), "vorläufig");
+Hold(false);
+Plot(t, t.Map(x => 1500 * (1 - Math.Exp(-3 * x))), "Drehzahl");
+YLabel("n in 1/min");
+Yyaxis("right");
+Plot(t, t.Map(x => 2 * Math.Exp(-3 * x) + 0.3), "Strom");
+YLabel("I in A"); Ylim(0, 2.5);
+Yyaxis("left"); XLabel("t in s");
+```
+
+```csharp test
+// Balken nebeneinander: zwei Reglereinstellungen je Kennwert
+Bar(new[] { 1.0, 2, 3 }, new[] { 12.0, 0.8, 2.1 }, "PI");
+Bar(new[] { 1.0, 2, 3 }, new[] { 4.3, 0.5, 1.2 }, "PID");
+Title("Überschwingen in %, Anregelzeit, Ausregelzeit in s");
 ```
 
 ## Tests

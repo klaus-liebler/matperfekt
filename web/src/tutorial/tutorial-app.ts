@@ -5,6 +5,7 @@ import './tutorial.css';
 import { SceneView } from '../anim/scene';
 import { DiagramEditor } from '../ui/diagram';
 import { drawPlot, type Plotted } from '../ui/scope';
+import { axesOptions } from '../ui/figure-render';
 import type { Axes, Figure } from '../script/host';
 import type { Model } from '../engine/model';
 import { Experiment, type ControlState, type StripState } from './experiment';
@@ -215,8 +216,7 @@ export class TutorialApp {
     const entry = this.plotted.get(c);
     if (!entry) return;
     const a = entry.axes;
-    entry.plot = drawPlot(c, a.series, { title: a.title, xlabel: a.xlabel, ylabel: a.ylabel, xlim: a.xlim, ylim: a.ylim, xscale: a.xscale,
-      lines: a.lines, bands: a.bands, fills: a.fills, points: a.points, handles: a.handles, equal: a.equal }) ?? entry.plot;
+    entry.plot = drawPlot(c, a.series, axesOptions(a)) ?? entry.plot;
   }
 
   private redrawFigures() {

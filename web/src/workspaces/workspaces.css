@@ -84,7 +84,8 @@ output-panel.open { height: min(34vh, 300px); }
 /* Messen in Skript-Diagrammen (Tabelle aus ui/measure-table.ts) */
 .sa-fig { position: relative; }
 .sa-fig canvas.measure { cursor: ew-resize; }
-.sa-fig-tool { position: absolute; top: 4px; left: 4px; font-size: 11px; padding: 1px 6px; border: 1px solid var(--ui-color-border); border-radius: 3px; background: var(--ui-color-bg-surface); cursor: pointer; opacity: 0.6; }
+.sa-fig-tools { position: absolute; top: 4px; left: 4px; display: flex; gap: 4px; }
+.sa-fig-tool { font-size: 11px; padding: 1px 6px; border: 1px solid var(--ui-color-border); border-radius: 3px; background: var(--ui-color-bg-surface); cursor: pointer; opacity: 0.6; }
 .sa-fig:hover .sa-fig-tool, .sa-fig-tool.on { opacity: 1; }
 .sa-fig-tool.on { background: var(--ui-color-accent-soft); border-color: var(--ui-color-accent); }
 /* Interact: Bedienelemente und Messwerte über den Diagrammen */

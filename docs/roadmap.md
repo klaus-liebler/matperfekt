@@ -104,7 +104,7 @@ Ziel: Simulink-Modelle aus dem Skript analysieren, wie `linearize` und `sim` in 
 | Numerik | `fzero`, `fminsearch`, `integral`, `trapz`, `cumtrapz`, `diff`, `spline` | P2 | M | |
 | Statistik und Zufall | `mean`, `std`, `var`, `max`/`min` mit Index, `rand`, `randn`, `histogram` | P2 | S | **`Mean`, `Std`, `Var`, `Median`, `Max`/`Min` erledigt.** Offen: Zufall, `histogram` |
 | Dateien | `readmatrix`/`writematrix` (CSV) | P1 | M | Laborprotokolle einlesen. `.mat` wird nicht gebraucht, CSV reicht (Klaus, 5.12.2026). **Erledigt 6.12.2026:** `Readmatrix`, `Readtable`, `Writematrix`, `Writetable`, `Readlines`, `Writelines` im Projektordner (`Api/Files.cs`, `script/data-files.ts`); Trenner, Dezimalkomma und Kopfzeilen werden erkannt |
-| Grafik | `hold`, `legend`, `grid`, `yyaxis`, `errorbar`, `bar`, `text`, Export als PNG/SVG | P1 | M | |
+| Grafik | `hold`, `legend`, `grid`, `yyaxis`, `errorbar`, `bar`, `text`, Export als PNG/SVG | P1 | M | **Erledigt 6.12.2026:** `Hold`, `Legend` (Namen, aus, Ecke), `Grid`, `Xlim`/`Ylim`, `Yyaxis`, `Errorbar`, `Bar`, `Text`, `Exportgraphics("x.svg")` ins Projekt; Knöpfe PNG und SVG am Diagramm. Zeichnen über einen Kontext (Canvas oder `SvgContext`), damit Bildschirm und Export gleich aussehen |
 | 3D-Grafik | `plot3`, `surf`, `mesh`, `contour` | P3 | L | Für Regelung selten nötig |
 | Symbolisches Rechnen | Symbolic Math Toolbox | P3 | L | Nicht geplant, höchstens einfache Ableitungen |
 

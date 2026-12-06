@@ -11,11 +11,18 @@ export interface Plotted {
   px(x: number): number; py(y: number): number;
 }
 
-/** style: Linie (Standard), "x"/"o" Marker, "stairs" Treppe (Halteglied), "dash" gestrichelt */
+/**
+ * style: Linie (Standard), "x"/"o" Marker, "stairs" Treppe (Halteglied), "dash" gestrichelt, "bar" Balken,
+ * "errorbar" Linie mit Fehlerbalken neg/pos (Abstand nach unten/oben)
+ */
 export interface PlotSeries {
   x: ArrayLike<number>; y: ArrayLike<number>; label: string; style?: string;
   /** feste Farbe statt der Reihenfolge; Linienbreite; ohne Eintrag in der Legende */
   color?: string; width?: number; nolegend?: boolean;
+  /** an der rechten y-Achse (Yyaxis) */
+  axis?: 'left' | 'right';
+  /** Fehlerbalken: Abstand nach unten und oben je Punkt */
+  neg?: ArrayLike<number>; pos?: ArrayLike<number>;
 }
 /** Hilfslinie über die ganze Breite (y) oder Höhe (x) mit Beschriftung */
 export interface GuideLine { x?: number; y?: number; text?: string; color?: string }
@@ -23,8 +30,8 @@ export interface GuideLine { x?: number; y?: number; text?: string; color?: stri
 export interface Band { x?: [number, number]; y?: [number, number]; color?: string }
 /** Gefüllte Fläche zwischen y0 (Zahl oder Verlauf) und y1 über x */
 export interface Fill { x: ArrayLike<number>; y0: ArrayLike<number> | number; y1: ArrayLike<number>; color?: string; label?: string }
-/** Beschrifteter Punkt; marker: o (Kreis, Standard), x (Kreuz), s (Quadrat) */
-export interface Point { x: number; y: number; color?: string; label?: string; text?: string; marker?: 'o' | 'x' | 's' }
+/** Beschrifteter Punkt; marker: o (Kreis, Standard), x (Kreuz), s (Quadrat), none (nur Text, wie text in MATLAB) */
+export interface Point { x: number; y: number; color?: string; label?: string; text?: string; marker?: 'o' | 'x' | 's' | 'none' }
 /** Ziehbarer Griff */
 export interface Handle { id: string; x: number; y: number; color?: string; label?: string }
 
@@ -54,7 +61,19 @@ export interface PlotOptions {
   handles?: Handle[];
   /** gleicher Maßstab auf beiden Achsen (s-Ebene, Ortskurve) */
   equal?: boolean;
+  /** Gitterlinien (Vorgabe: an); aus: nur Rahmen und Teilstriche */
+  grid?: boolean;
+  /** Legende: aus, und Ecke ne (Vorgabe), nw, se, sw */
+  legend?: { show?: boolean; location?: 'ne' | 'nw' | 'se' | 'sw' };
+  /** rechte y-Achse (Series mit axis "right"): Beschriftung und Grenzen */
+  ylabel2?: string; ylim2?: [number | null, number | null];
 }
+
+/** Was drawPlotOn von CanvasRenderingContext2D braucht; SvgContext bildet es als SVG nach. */
+export type Ctx2D = Pick<CanvasRenderingContext2D, 'fillStyle' | 'strokeStyle' | 'lineWidth' | 'font' | 'textAlign' | 'setLineDash' | 'beginPath' | 'moveTo'
+  | 'lineTo' | 'arc' | 'rect' | 'closePath' | 'fill' | 'stroke' | 'fillRect' | 'fillText' | 'save' | 'restore' | 'translate' | 'rotate' | 'clip'> & {
+  measureText(text: string): { width: number };
+};
 
 /** Runde Teilstriche (1, 2, 5 · 10^n) im Bereich [a, b]. */
 export function ticks(a: number, b: number, target = 5): number[] {
@@ -65,31 +84,53 @@ export function ticks(a: number, b: number, target = 5): number[] {
   return out;
 }
 
-/** Liniendiagramm mit eigenem x-Vektor je Linie. */
+/** Liniendiagramm mit eigenem x-Vektor je Linie, auf einer Canvas in deren Größe. */
 export function drawPlot(canvas: HTMLCanvasElement, input: PlotSeries[], opts: PlotOptions = {}): Plotted | undefined {
-  const c = opts.dark ? DARK : LIGHT;
-  const logX = opts.xscale === 'log';
-  // Bei log. Achse wird intern mit log10(x) gerechnet; x ≤ 0 fällt weg
-  const series = logX ? input.map(s => ({ ...s, x: Array.from(s.x, v => (v > 0 ? Math.log10(v) : NaN)) })) : input;
-  if (logX && opts.xlim) opts = { ...opts, xlim: opts.xlim.map(v => (v !== null && v > 0 ? Math.log10(v) : null)) as [number | null, number | null] };
   const dpr = devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
   canvas.width = w * dpr; canvas.height = h * dpr;
   const g = canvas.getContext('2d')!; g.scale(dpr, dpr); g.clearRect(0, 0, w, h);
-  let lo = Infinity, hi = -Infinity, x0 = Infinity, x1 = -Infinity;
+  return drawPlotOn(g, w, h, input, opts);
+}
+
+/** Bereich der Werte (ohne NaN); leer: lo = Infinity */
+interface Range { lo: number; hi: number }
+const grow = (r: Range, v: number) => { if (Number.isFinite(v)) { if (v < r.lo) r.lo = v; if (v > r.hi) r.hi = v; } };
+
+/** Liniendiagramm in einen Zeichenkontext der Größe w × h (Canvas oder SvgContext). */
+export function drawPlotOn(g: Ctx2D, w: number, h: number, input: PlotSeries[], opts: PlotOptions = {}): Plotted | undefined {
+  const c = opts.dark ? DARK : LIGHT;
+  const logX = opts.xscale === 'log', gridOn = opts.grid !== false;
+  // Bei log. Achse wird intern mit log10(x) gerechnet; x ≤ 0 fällt weg
+  const series = logX ? input.map(s => ({ ...s, x: Array.from(s.x, v => (v > 0 ? Math.log10(v) : NaN)) })) : input;
+  if (logX && opts.xlim) opts = { ...opts, xlim: opts.xlim.map(v => (v !== null && v > 0 ? Math.log10(v) : null)) as [number | null, number | null] };
+  const right = series.some(s => s.axis === 'right');
+  const yr: Range = { lo: Infinity, hi: -Infinity }, yr2: Range = { lo: Infinity, hi: -Infinity }, xr: Range = { lo: Infinity, hi: -Infinity };
+  let barWidth = Infinity;
   for (const s of series) {
+    const r = s.axis === 'right' ? yr2 : yr;
     for (let i = 0; i < s.y.length; i++) {
       const v = s.y[i], xv = s.x[i];
       if (!Number.isFinite(v) || !Number.isFinite(xv)) continue;
-      if (v < lo) lo = v; if (v > hi) hi = v; if (xv < x0) x0 = xv; if (xv > x1) x1 = xv;
+      grow(r, v); grow(xr, xv);
+      if (s.style === 'errorbar') { grow(r, v - (s.neg?.[i] ?? 0)); grow(r, v + (s.pos?.[i] ?? 0)); }
+    }
+    if (s.style === 'bar') {
+      grow(r, 0);
+      const xs = Array.from(s.x).filter(Number.isFinite).sort((a, b) => a - b);
+      for (let i = 1; i < xs.length; i++) if (xs[i] > xs[i - 1]) barWidth = Math.min(barWidth, xs[i] - xs[i - 1]);
     }
   }
+  if (!Number.isFinite(barWidth)) barWidth = 1;
+  barWidth *= 0.8;
+  if (series.some(s => s.style === 'bar') && Number.isFinite(xr.lo)) { xr.lo -= barWidth * 0.75; xr.hi += barWidth * 0.75; }
   const extend = (xv: number, v: number) => {
     if (logX) xv = xv > 0 ? Math.log10(xv) : NaN;
     if (!Number.isFinite(v) || !Number.isFinite(xv)) return;
-    if (v < lo) lo = v; if (v > hi) hi = v; if (xv < x0) x0 = xv; if (xv > x1) x1 = xv;
+    grow(yr, v); grow(xr, xv);
   };
   for (const f of opts.fills ?? []) for (let i = 0; i < f.x.length; i++) { extend(f.x[i], f.y1[i]); extend(f.x[i], typeof f.y0 === 'number' ? f.y0 : f.y0[i]); }
   for (const q of [...(opts.points ?? []), ...(opts.handles ?? [])]) extend(q.x, q.y);
+  let { lo, hi } = yr, { lo: x0, hi: x1 } = xr, { lo: lo2, hi: hi2 } = yr2;
   const fix = (v: number | null | undefined, auto: number) => (v ?? null) !== null && Number.isFinite(v) ? v! : auto;
   const T = opts.title ? 26 : 10;
   if (opts.title) { g.fillStyle = c.text; g.font = '600 12px system-ui'; g.fillText(opts.title, 54, 16); }
@@ -97,24 +138,36 @@ export function drawPlot(canvas: HTMLCanvasElement, input: PlotSeries[], opts: P
   const both = (l?: [number | null, number | null]) => (l && Number.isFinite(l[0]) && Number.isFinite(l[1]) ? (l as [number, number]) : undefined);
   if (!Number.isFinite(x0) && both(opts.xlim)) [x0, x1] = both(opts.xlim)!;
   if (!Number.isFinite(lo) && both(opts.ylim)) [lo, hi] = both(opts.ylim)!;
+  // Nur rechte Achse belegt: linke Achse wie die rechte
+  if (!Number.isFinite(lo) && Number.isFinite(lo2)) { lo = lo2; hi = hi2; }
   if (!Number.isFinite(lo) || !Number.isFinite(x0)) {
     g.fillStyle = c.empty; g.font = '12px system-ui'; g.fillText('keine Daten', w / 2 - 30, h / 2); return;
   }
-  if (lo === hi) { lo -= 1; hi += 1; } const pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
+  const padded = (a: number, b: number): [number, number] => { if (a === b) { a -= 1; b += 1; } const pad = (b - a) * 0.08; return [a - pad, b + pad]; };
+  [lo, hi] = padded(lo, hi);
+  if (right) { if (!Number.isFinite(lo2)) { lo2 = lo; hi2 = hi; } else [lo2, hi2] = padded(lo2, hi2); }
   if (x0 === x1) { x0 -= 1; x1 += 1; }
   // Marker (Pole, Nullstellen) nicht am Rand abschneiden
   if (series.some(s => s.style === 'x' || s.style === 'o') || opts.points?.length || opts.handles?.length) { const px = (x1 - x0) * 0.08; x0 -= px; x1 += px; }
+  // Balken stehen auf der Null
+  const onZero = (r: [number, number], data: Range, which: 'left' | 'right'): [number, number] =>
+    series.some(s => s.style === 'bar' && (s.axis ?? 'left') === which) ? [data.lo === 0 ? 0 : r[0], data.hi === 0 ? 0 : r[1]] : r;
+  [lo, hi] = onZero([lo, hi], yr, 'left'); if (right) [lo2, hi2] = onZero([lo2, hi2], yr2, 'right');
   lo = fix(opts.ylim?.[0], lo); hi = fix(opts.ylim?.[1], hi); x0 = fix(opts.xlim?.[0], x0); x1 = fix(opts.xlim?.[1], x1);
+  lo2 = fix(opts.ylim2?.[0], lo2); hi2 = fix(opts.ylim2?.[1], hi2);
   if (hi <= lo) hi = lo + 1;
+  if (right && hi2 <= lo2) hi2 = lo2 + 1;
   if (x1 <= x0) x1 = x0 + 1;
-  const L = opts.ylabel ? 68 : 54, R = 10, B = opts.xlabel ? 38 : 24, unit = opts.xUnit ?? '';
+  const L = opts.ylabel ? 68 : 54, R = right ? (opts.ylabel2 ? 68 : 54) : 10, B = opts.xlabel ? 38 : 24, unit = opts.xUnit ?? '';
   if (opts.equal && !logX) {
     // Gleich viele Einheiten je Pixel: die knappere Achse wird um ihre Mitte erweitert
     const k = Math.max((x1 - x0) / (w - L - R), (hi - lo) / (h - T - B)), cx = (x0 + x1) / 2, cy = (lo + hi) / 2;
     x0 = cx - (k * (w - L - R)) / 2; x1 = cx + (k * (w - L - R)) / 2; lo = cy - (k * (h - T - B)) / 2; hi = cy + (k * (h - T - B)) / 2;
   }
   const X = (v: number) => L + ((v - x0) / (x1 - x0)) * (w - L - R), Y = (v: number) => T + (1 - (v - lo) / (hi - lo)) * (h - T - B);
+  const Y2 = (v: number) => T + (1 - (v - lo2) / (hi2 - lo2)) * (h - T - B);
   const lx = (v: number) => (logX ? (v > 0 ? Math.log10(v) : NaN) : v);
+  const color = (s: PlotSeries, k: number) => s.color ?? c.series[k % c.series.length];
   // Bänder unter dem Gitter
   for (const b of opts.bands ?? []) {
     g.fillStyle = b.color ?? (opts.dark ? 'rgba(74,222,128,0.18)' : '#cdebd9');
@@ -124,14 +177,26 @@ export function drawPlot(canvas: HTMLCanvasElement, input: PlotSeries[], opts: P
   }
   g.strokeStyle = c.grid; g.fillStyle = c.label; g.font = '11px system-ui'; g.lineWidth = 1;
   if (opts.xlabel) g.fillText(opts.xlabel, L + (w - L - R) / 2 - g.measureText(opts.xlabel).width / 2, h - 4);
-  if (opts.ylabel) {
-    g.save(); g.translate(12, T + (h - T - B) / 2 + g.measureText(opts.ylabel).width / 2); g.rotate(-Math.PI / 2);
-    g.fillText(opts.ylabel, 0, 0); g.restore();
+  const vertical = (text: string, x: number) => {
+    g.save(); g.translate(x, T + (h - T - B) / 2 + g.measureText(text).width / 2); g.rotate(-Math.PI / 2);
+    g.fillText(text, 0, 0); g.restore();
+  };
+  if (opts.ylabel) vertical(opts.ylabel, 12);
+  if (right && opts.ylabel2) vertical(opts.ylabel2, w - 4);
+  // Gitter aus: Rahmen und kurze Teilstriche
+  const tick = (x: number, y: number, dx: number, dy: number) => { g.beginPath(); g.moveTo(x, y); g.lineTo(x + dx, y + dy); g.stroke(); };
+  const yCount = Math.max(2, Math.min(6, Math.floor((h - T - B) / 40)));
+  for (const v of ticks(lo, hi, yCount)) {
+    const y = Y(v);
+    if (gridOn) { g.beginPath(); g.moveTo(L, y); g.lineTo(w - R, y); g.stroke(); } else tick(L, y, 5, 0);
+    g.textAlign = 'right'; g.fillText(nice(v), L - 5, y + 4); g.textAlign = 'left';
   }
-  for (const v of ticks(lo, hi, Math.max(2, Math.min(6, Math.floor((h - T - B) / 40))))) {
-    const y = Y(v); g.beginPath(); g.moveTo(L, y); g.lineTo(w - R, y); g.stroke(); g.textAlign = 'right'; g.fillText(nice(v), L - 5, y + 4); g.textAlign = 'left';
+  if (right) for (const v of ticks(lo2, hi2, yCount)) {
+    const y = Y2(v);
+    if (!gridOn) tick(w - R, y, -5, 0); else tick(w - R, y, 4, 0);
+    g.fillText(nice(v), w - R + 6, y + 4);
   }
-  if (logX) {
+  if (logX && gridOn) {
     // Zwischenlinien bei 2…9 · 10^k
     g.strokeStyle = c.fine;
     for (let d = Math.floor(x0); d < x1; d++)
@@ -146,10 +211,12 @@ export function drawPlot(canvas: HTMLCanvasElement, input: PlotSeries[], opts: P
     ? (() => { const out: number[] = []; const step = Math.max(1, Math.ceil((x1 - x0) / 8)); for (let d = Math.ceil(x0 - 1e-9); d <= x1 + 1e-9; d += step) out.push(d); return out; })()
     : ticks(x0, x1, Math.max(2, Math.min(8, Math.floor((w - L - R) / 90))));
   for (const xv of xticks) {
-    const x = X(xv); g.beginPath(); g.moveTo(x, T); g.lineTo(x, h - B); g.stroke();
+    const x = X(xv);
+    if (gridOn) { g.beginPath(); g.moveTo(x, T); g.lineTo(x, h - B); g.stroke(); } else tick(x, h - B, 0, -5);
     const txt = (logX ? nice(Math.pow(10, xv)) : nice(xv)) + unit;
     g.fillText(txt, Math.min(Math.max(L, x - g.measureText(txt).width / 2), w - R - g.measureText(txt).width), h - B + 16);
   }
+  if (!gridOn || right) { g.strokeStyle = c.label; g.beginPath(); g.rect(L, T, w - L - R, h - T - B); g.stroke(); g.strokeStyle = c.grid; }
   g.save(); g.beginPath(); g.rect(L, T, w - L - R, h - T - B); g.clip();
   for (const f of opts.fills ?? []) {
     g.fillStyle = f.color ?? 'rgba(37,99,235,0.18)'; g.beginPath();
@@ -170,13 +237,26 @@ export function drawPlot(canvas: HTMLCanvasElement, input: PlotSeries[], opts: P
       else if (l.x !== undefined) g.fillText(l.text, X(lx(l.x)) + 4, T + 12);
     }
   }
+  // Balken mehrerer Reihen an derselben Stelle nebeneinander
+  const bars = series.filter(s => s.style === 'bar');
   series.forEach((s, k) => {
-    g.strokeStyle = g.fillStyle = s.color ?? c.series[k % c.series.length]; g.lineWidth = s.width ?? 2; g.beginPath();
+    const Ys = s.axis === 'right' ? Y2 : Y;
+    g.strokeStyle = g.fillStyle = color(s, k); g.lineWidth = s.width ?? 2; g.beginPath();
+    if (s.style === 'bar') {
+      const n = bars.length, j = bars.indexOf(s), bw = barWidth / n, base = Ys(Math.min(Math.max(0, s.axis === 'right' ? lo2 : lo), s.axis === 'right' ? hi2 : hi));
+      for (let i = 0; i < s.y.length; i++) {
+        const xv = s.x[i], yv = s.y[i];
+        if (!Number.isFinite(xv) || !Number.isFinite(yv)) continue;
+        const xa = X(xv - barWidth / 2 + j * bw), xb = X(xv - barWidth / 2 + (j + 1) * bw), py = Ys(yv);
+        g.fillRect(Math.min(xa, xb) + 0.5, Math.min(py, base), Math.max(1, Math.abs(xb - xa) - 1), Math.abs(base - py));
+      }
+      return;
+    }
     if (s.style === 'x' || s.style === 'o') {
       for (let i = 0; i < s.y.length; i++) {
         const xv = s.x[i], yv = s.y[i];
         if (!Number.isFinite(xv) || !Number.isFinite(yv)) continue;
-        const px = X(xv), py = Y(yv);
+        const px = X(xv), py = Ys(yv);
         if (s.style === 'x') { g.moveTo(px - 4, py - 4); g.lineTo(px + 4, py + 4); g.moveTo(px - 4, py + 4); g.lineTo(px + 4, py - 4); }
         else { g.moveTo(px + 4, py); g.arc(px, py, 4, 0, 2 * Math.PI); }
       }
@@ -189,13 +269,24 @@ export function drawPlot(canvas: HTMLCanvasElement, input: PlotSeries[], opts: P
       const xv = s.x[i], yv = s.y[i];
       if (!Number.isFinite(xv) || !Number.isFinite(yv)) { pen = false; continue; }
       if (pen && s.style === 'stairs') g.lineTo(X(xv), prevY);
-      if (pen) g.lineTo(X(xv), Y(yv)); else g.moveTo(X(xv), Y(yv));
-      pen = true; prevY = Y(yv);
+      if (pen) g.lineTo(X(xv), Ys(yv)); else g.moveTo(X(xv), Ys(yv));
+      pen = true; prevY = Ys(yv);
     }
     g.stroke();
     g.setLineDash([]);
+    if (s.style === 'errorbar') {
+      g.lineWidth = 1.2; g.beginPath();
+      for (let i = 0; i < s.y.length; i++) {
+        const xv = s.x[i], yv = s.y[i];
+        if (!Number.isFinite(xv) || !Number.isFinite(yv)) continue;
+        const px = X(xv), a = Ys(yv - (s.neg?.[i] ?? 0)), b = Ys(yv + (s.pos?.[i] ?? 0));
+        g.moveTo(px, a); g.lineTo(px, b); g.moveTo(px - 3, a); g.lineTo(px + 3, a); g.moveTo(px - 3, b); g.lineTo(px + 3, b);
+      }
+      g.stroke();
+    }
   });
   const marker = (px: number, py: number, m: string | undefined, r: number) => {
+    if (m === 'none') return;
     g.beginPath();
     if (m === 'x') { g.moveTo(px - r, py - r); g.lineTo(px + r, py + r); g.moveTo(px - r, py + r); g.lineTo(px + r, py - r); g.lineWidth = 2.5; g.stroke(); }
     else if (m === 's') { g.rect(px - r, py - r, 2 * r, 2 * r); g.fill(); }
@@ -206,7 +297,7 @@ export function drawPlot(canvas: HTMLCanvasElement, input: PlotSeries[], opts: P
     if (!Number.isFinite(px) || !Number.isFinite(py)) continue;
     g.strokeStyle = g.fillStyle = q.color ?? c.text;
     marker(px, py, q.marker, 4.5);
-    if (q.text) { g.font = '11px system-ui'; g.fillText(q.text, px + 7, py - 6); }
+    if (q.text) { g.font = '11px system-ui'; if (q.marker === 'none') g.fillText(q.text, px, py + 4); else g.fillText(q.text, px + 7, py - 6); }
   }
   for (const q of opts.handles ?? []) {
     const px = X(lx(q.x)), py = Y(q.y);
@@ -218,27 +309,30 @@ export function drawPlot(canvas: HTMLCanvasElement, input: PlotSeries[], opts: P
   g.strokeStyle = '#ef4444'; g.lineWidth = 1;
   for (const c of opts.cursors ?? []) { const v = logX ? Math.log10(c) : c; g.beginPath(); g.moveTo(X(v), T); g.lineTo(X(v), h - B); g.stroke(); }
   g.restore();
-  // Legende rechts oben mit hellem Hintergrund
+  // Legende in einer Ecke (Vorgabe rechts oben) mit hellem Hintergrund
   g.font = '11px system-ui';
   // Linien mit Namen und Punkte mit label (Marker in der Legende)
-  const shown: { label: string; color: string; style?: string; point?: Point }[] = [
-    ...series.map((s, k) => ({ s, k })).filter(e => !e.s.nolegend && e.s.label).map(({ s, k }) => ({ label: s.label, color: s.color ?? c.series[k % c.series.length], style: s.style })),
+  const shown: { label: string; color: string; style?: string; point?: Point }[] = opts.legend?.show === false ? [] : [
+    ...series.map((s, k) => ({ s, k })).filter(e => !e.s.nolegend && e.s.label).map(({ s, k }) => ({ label: s.label, color: color(s, k), style: s.style })),
     ...(opts.points ?? []).filter(q => q.label).map(q => ({ label: q.label!, color: q.color ?? c.text, point: q })),
   ];
-  const lw = Math.max(0, ...shown.map(e => g.measureText(e.label).width)) + 26;
+  const lw = Math.max(0, ...shown.map(e => g.measureText(e.label).width)) + 26, lh = 14 * shown.length + 6;
   if (shown.length) {
-    g.fillStyle = c.legend; g.fillRect(w - R - lw - 4, T + 4, lw, 14 * shown.length + 6);
+    const loc = opts.legend?.location ?? 'ne';
+    const bx = loc.endsWith('w') ? L + 4 : w - R - lw - 4, by = loc.startsWith('s') ? h - B - lh - 4 : T + 4, ex = bx + 4;
+    g.fillStyle = c.legend; g.fillRect(bx, by, lw, lh);
     shown.forEach((s, k) => {
-      const y = T + 15 + 14 * k;
+      const y = by + 11 + 14 * k;
       g.strokeStyle = g.fillStyle = s.color; g.lineWidth = 2; g.beginPath();
-      if (s.point) marker(w - R - lw + 8, y - 4, s.point.marker, 4);
+      if (s.point) marker(ex + 8, y - 4, s.point.marker, 4);
+      else if (s.style === 'bar') g.fillRect(ex + 2, y - 9, 12, 10);
       else {
-        if (s.style === 'x') { g.moveTo(w - R - lw + 4, y - 8); g.lineTo(w - R - lw + 12, y); g.moveTo(w - R - lw + 4, y); g.lineTo(w - R - lw + 12, y - 8); }
-        else if (s.style === 'o') g.arc(w - R - lw + 8, y - 4, 4, 0, 2 * Math.PI);
-        else { g.setLineDash(s.style === 'dash' ? [4, 3] : []); g.moveTo(w - R - lw, y - 4); g.lineTo(w - R - lw + 16, y - 4); }
+        if (s.style === 'x') { g.moveTo(ex + 4, y - 8); g.lineTo(ex + 12, y); g.moveTo(ex + 4, y); g.lineTo(ex + 12, y - 8); }
+        else if (s.style === 'o') g.arc(ex + 8, y - 4, 4, 0, 2 * Math.PI);
+        else { g.setLineDash(s.style === 'dash' ? [4, 3] : []); g.moveTo(ex, y - 4); g.lineTo(ex + 16, y - 4); }
         g.stroke(); g.setLineDash([]);
       }
-      g.fillStyle = c.text; g.fillText(s.label, w - R - lw + 20, y);
+      g.fillStyle = c.text; g.fillText(s.label, ex + 20, y);
     });
   }
   // Werte auf der x-Achse wie in den Daten, auch bei log. Achse
