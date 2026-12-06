@@ -34,6 +34,17 @@ Danach `sudo udevadm control --reload && sudo udevadm trigger`.
 
 Kein Treiber nötig: Die Firmware meldet per Microsoft-OS-2.0-Deskriptor WinUSB an.
 
+## Hardware-Test am Board
+
+`npm run test:hw` (im Ordner `web`) prüft ein angeschlossenes Board mit MatPerfekt-Firmware über WebUSB, ohne Verdrahtung
+und ohne Klick: Geräteinfo, Pinliste, BOOT-Taster und ADC, Zeitlimit der Ausgänge, Aufzeichnung und Ringpuffer, ein Modell
+mit Parameteränderung im Betrieb und Rechenzeit, Abschalten ohne Lebenszeichen, Ablehnen von IO bei geladenem Modell und
+einen eigenen C#-Block als Bytecode. Ohne Board wird der Test übersprungen. Der Test öffnet Edge (`PW_CHANNEL=chrome` für
+Chrome) mit einem frischen Profil, in dem die WebUSB-Freigabe für das Board schon steht; die Seriennummer kommt unter
+Windows aus der Geräteliste, sonst `HW_SERIAL=…` setzen. `HW_HEADLESS=0` zeigt das Fenster. Einzelne Prüfungen:
+`node test/hw-board.mjs model vm`. Von Hand: `test/hw/board.html` im Dev-Server öffnen, „Verbinden“, dann in der
+Konsole `await hw.run('info')`.
+
 ## Modelle auf dem Gerät
 
 Die Firmware enthält alle eingebauten Blöcke und wird nur einmal geflasht. Im Modell lädt **Simulation ▸ Auf Gerät** das Modell hoch und startet es. Im Browser erscheinen live die Signale mit „To Workspace“, einstellbare Parameter wirken sofort.

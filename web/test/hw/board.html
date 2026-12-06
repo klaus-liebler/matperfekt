@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><base href="/"><title>MatPerfekt Hardware-Test</title></head>
+<body>
+  <p>Hardware-Test am Board (test/hw-board.mjs). Mit „Verbinden“ geht er auch von Hand: danach in der Konsole <code>await hw.run('info')</code>.</p>
+  <button id="connect" disabled onclick="hw.connect().then(n => (this.textContent = n))">Verbinden</button>
+  <script type="module" src="/test/hw/board.ts"></script>
+</body>
+</html>
