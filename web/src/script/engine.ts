@@ -7,10 +7,24 @@ import type { BlockType } from '../engine/block';
 import { loadingRelay } from '../ui/loading';
 import { log } from '../log';
 import { csharp, model } from '../model-store';
-import { documents } from '../project/documents';
+import { documents, ModelDoc } from '../project/documents';
+import { project } from '../project/project';
+import { kindOf } from '../project/files';
+import { parse } from '../model-io';
 import { output } from '../workspaces/output-panel';
 import type { Figure } from './host';
 import type { FromWorker, Run, ToWorker } from './worker';
+
+/** Modelle des Projekts für Sim("…") und Linearize("…"): offene in ihrem aktuellen Stand, die anderen aus der Datei */
+export async function projectModels(source: string): Promise<Record<string, Model> | undefined> {
+  if (!/\b(Sim|Linearize)\s*\(/.test(source)) return undefined;
+  const models: Record<string, Model> = {};
+  for (const path of project.ready ? project.files.filter(f => kindOf(f) === 'model') : []) {
+    try { models[path] = parse(await project.read(path)).model; } catch { /* unlesbar: fehlt in der Liste */ }
+  }
+  for (const d of documents.files) if (d instanceof ModelDoc) models[d.file ?? d.name] = d.model;
+  return models;
+}
 
 export interface Outcome { success: boolean; diagnostics: Diagnostic[]; error?: string; errorLine: number }
 const FAILED: Outcome = { success: false, diagnostics: [], errorLine: -1 };
@@ -142,6 +156,7 @@ class ScriptEngine {
     const say = output.print, t0 = performance.now();
     const worker = this.getWorker();
     try {
+      const models = await projectModels(source);
       const outcome = await new Promise<FromWorker | { type: 'stopped' }>(resolve => {
         this.stopRun = () => resolve({ type: 'stopped' });
         worker.onerror = e => resolve({ type: 'failed', message: e.message || 'Skript-Worker ließ sich nicht starten' });
@@ -160,7 +175,7 @@ class ScriptEngine {
           }
         };
         const msg: ToWorker = { type: 'run', mode, source, base: document.baseURI, current: JSON.parse(JSON.stringify(model)), figures: mode === 'script' || mode === 'profile' ? [] : this.figures,
-          csharp: (csharp.compiled() ?? documents.active('blocks'))?.text ?? '' };
+          csharp: (csharp.compiled() ?? documents.active('blocks'))?.text ?? '', models };
         worker.postMessage(msg);
       });
 

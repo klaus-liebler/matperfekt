@@ -20,6 +20,7 @@ Klassen und lokale Funktionen gelten nur im Skript oder Abschnitt, in dem sie st
 |---|---|
 | Variable im Blockparameter | `m["Gain1"]["K"] = "2*c1"` oder im Eigenschaftenfeld |
 | `out = sim(mdl)` | `var r = Simulate(CurrentModel());` |
+| `sim("mdl", "StopTime", "20")`, `Simulink.SimulationInput` mit `setBlockParameter`/`setVariable` | `var r = Sim("pid-regelkreis", ("Regler.Kp", 3), ("Kp", 2), ("StopTime", 20));` oder `Sim("tank", new { c2 = 0.3 })`. Modell aus dem Projekt (Name mit oder ohne Ordner und Endung; ein offenes Modell in seinem aktuellen Stand) oder aus dem Skript (`Sim(m, …)`). Parameter gelten nur für diesen Lauf: `"Block.Parameter"`, Workspace-Variable, oder `StopTime`, `Step`, `Solver`, `RelTol`, `MaxStep`. Legt keine Variablen an, gut für Schleifen |
 | `out.h` (To Workspace) | `r.Out["h"].T`, `r.Out["h"].Y`, ab dem nächsten Lauf auch `h.T`, `h.Y` |
 | Modell im Skript bauen | `var m = new Model(10, 0.01); var g = m.Add("PT1", new { K = 2, T = 0.5 }, "Strecke"); m.Connect(a, g);`, `m.Chain(a, b, c)`; Position mit `g.X`, `g.Y` (sonst automatisch) |
 | `add_block` mit einer Übertragungsfunktion | `var (ein, aus) = m.Add(G, "Strecke");` (TransferFcn; mit Totzeit davor ein TransportDelay) |

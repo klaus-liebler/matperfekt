@@ -460,16 +460,117 @@ namespace MatPerfekt.Scripting
         /// <summary>Simuliert das Modell mit dem Simulator der Web-App.</summary>
         public static SimResult Simulate(Model m)
         {
-            using var doc = JsonDocument.Parse(Host.Call("simulate", m.ToJson()));
+            var r = ReadResult(Host.Call("simulate", m.ToJson()));
+            foreach (var s in r.Out) Workspace.Assign(s.Key, s.Value);
+            return r;
+        }
+
+        private static SimResult ReadResult(string reply)
+        {
+            using var doc = JsonDocument.Parse(reply);
             var r = doc.RootElement;
-            var t = r.GetProperty("t").EnumerateArray().Select(e => e.GetDouble()).ToArray();
-            var scopes = new Dictionary<string, double[][]>();
-            foreach (var s in r.GetProperty("scopes").EnumerateObject())
-                scopes[s.Name] = s.Value.EnumerateArray().Select(a => a.EnumerateArray().Select(e => e.ValueKind == JsonValueKind.Number ? e.GetDouble() : double.NaN).ToArray()).ToArray();
             static double[] Values(JsonElement a) => a.EnumerateArray().Select(e => e.ValueKind == JsonValueKind.Number ? e.GetDouble() : double.NaN).ToArray();
+            var t = Values(r.GetProperty("t"));
+            var scopes = r.GetProperty("scopes").EnumerateObject().ToDictionary(s => s.Name, s => s.Value.EnumerateArray().Select(Values).ToArray());
             var series = r.TryGetProperty("out", out var o) ? o.EnumerateObject().ToDictionary(s => s.Name, s => new TimeSeries(t, Values(s.Value))) : new();
-            foreach (var s in series) Workspace.Assign(s.Key, s.Value);
             return new SimResult(t, scopes) { Out = series };
+        }
+
+        /// <summary>
+        /// Simuliert ein Modell aus dem Projekt, wie sim in MATLAB. model: Dateiname mit oder ohne Ordner und Endung
+        /// ("pid-regelkreis", "modelle/pid-regelkreis.mpm.json"). Ist das Modell geöffnet, gilt sein aktueller Stand.
+        /// Parameter gelten nur für diesen Lauf, das Modell selbst bleibt unverändert:
+        ///   ("Regler.Kp", 3)   Blockparameter (Block.Parameter)
+        ///   ("Kp", 3)          Workspace-Variable, die ein Parameter des Modells benutzt
+        ///   ("StopTime", 20)   Einstellung: StopTime, Step, Solver, RelTol, MaxStep
+        /// Ergebnis: Zeit, Scopes (r["Scope"][1]) und To-Workspace-Signale (r.Out["y"]). Anders als Simulate legt Sim
+        /// keine Variablen im Workspace an; so lässt es sich in Schleifen aufrufen.
+        ///   foreach (var kp in new[] { 1.0, 2, 4 }) { var r = Sim("pid-regelkreis", ("Regler.Kp", kp)); Plot(r.T, r["Scope"][1], $"Kp = {kp}"); }
+        /// </summary>
+        public static SimResult Sim(string model, params (string Name, object Value)[] parameters) =>
+            SimRequest("sim-model", w => w.WriteString("name", model ?? throw new ArgumentNullException(nameof(model))), parameters, ReadResult);
+
+        /// <summary>Wie Sim(model, ("Name", Wert), …) mit den Parametern als Objekt: Sim("tank", new { A = 2, StopTime = 50 }).</summary>
+        public static SimResult Sim(string model, object parameters) => Sim(model, Pairs(parameters));
+
+        /// <summary>Simuliert ein Modell aus dem Skript mit Parametern nur für diesen Lauf (wie Sim mit Dateinamen).</summary>
+        public static SimResult Sim(Model model, params (string Name, object Value)[] parameters) =>
+            SimRequest("sim-model", w => { w.WritePropertyName("model"); w.WriteRawValue((model ?? throw new ArgumentNullException(nameof(model))).ToJson()); }, parameters, ReadResult);
+
+        public static SimResult Sim(Model model, object parameters) => Sim(model, Pairs(parameters));
+
+        /// <summary>Workspace-Variablen, die nur während einer Anfrage an den Simulator gelten (Sim, Linearize); liest ScriptRunner.Evaluate.</summary>
+        internal static Dictionary<string, object> SimVariables;
+
+        private static readonly string[] SimSettings = { "StopTime", "Step", "Solver", "RelTol", "MaxStep" };
+
+        internal static (string, object)[] Pairs(object parameters) => parameters switch
+        {
+            null => Array.Empty<(string, object)>(),
+            (string Name, object Value)[] a => a,
+            IDictionary<string, object> d => d.Select(kv => (kv.Key, kv.Value)).ToArray(),
+            IDictionary<string, double> d => d.Select(kv => (kv.Key, (object)kv.Value)).ToArray(),
+            string => throw new ArgumentException("Parameter als (\"Name\", Wert) oder new { Name = Wert } angeben"),
+            _ => parameters.GetType().GetProperties().Where(p => p.GetIndexParameters().Length == 0).Select(p => (p.Name, p.GetValue(parameters))).ToArray(),
+        };
+
+        /// <summary>Schickt eine Anfrage mit Modell und Parametern; Workspace-Variablen gelten nur während des Aufrufs.</summary>
+        internal static T SimRequest<T>(string op, Action<Utf8JsonWriter> model, (string Name, object Value)[] parameters, Func<string, T> read, Action<Utf8JsonWriter> more = null)
+        {
+            var vars = new Dictionary<string, object>();
+            var reply = Ask(op, w =>
+            {
+                model(w);
+                w.WriteStartArray("blocks");
+                foreach (var (name, value) in parameters)
+                {
+                    if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("Parameter ohne Namen");
+                    var dot = name.LastIndexOf('.');
+                    var setting = SimSettings.FirstOrDefault(x => string.Equals(x, name, StringComparison.OrdinalIgnoreCase));
+                    if (dot > 0)
+                    {
+                        w.WriteStartObject();
+                        w.WriteString("block", name.Substring(0, dot)); w.WriteString("param", name.Substring(dot + 1));
+                        WriteValue(w, "value", CheckParam(name.Substring(0, dot), name.Substring(dot + 1), value));
+                        w.WriteEndObject();
+                    }
+                    else if (setting == null) vars[name] = value is int or long or float or decimal ? Convert.ToDouble(value, CultureInfo.InvariantCulture) : value;
+                }
+                w.WriteEndArray();
+                w.WriteStartObject("settings");
+                foreach (var (name, value) in parameters)
+                    if (SimSettings.FirstOrDefault(x => string.Equals(x, name, StringComparison.OrdinalIgnoreCase)) is { } setting)
+                    {
+                        var key = char.ToLowerInvariant(setting[0]) + setting.Substring(1);
+                        if (value is string text) w.WriteString(key, text);
+                        else WriteValue(w, key, CheckParam(null, setting, value));
+                    }
+                w.WriteEndObject();
+                w.WriteStartArray("vars");
+                foreach (var v in vars.Keys) w.WriteStringValue(v);
+                w.WriteEndArray();
+                more?.Invoke(w);
+            }, vars);
+            return read(reply);
+        }
+
+        private static void WriteValue(Utf8JsonWriter w, string name, object v)
+        {
+            switch (v)
+            {
+                case double d: if (double.IsFinite(d)) w.WriteNumber(name, d); else w.WriteString(name, double.IsNaN(d) ? "NaN" : d > 0 ? "inf" : "-inf"); break;
+                case double[] a: WriteArray(w, name, a); break;
+                default: w.WriteString(name, (string)v); break;
+            }
+        }
+
+        /// <summary>Ask mit Workspace-Variablen, die nur während des Aufrufs gelten.</summary>
+        private static string Ask(string op, Action<Utf8JsonWriter> body, Dictionary<string, object> vars)
+        {
+            var before = SimVariables;
+            SimVariables = vars; // füllt sich erst beim Schreiben der Anfrage
+            try { return Ask(op, body); }
+            finally { SimVariables = before; }
         }
 
         /// <summary>Beginnt eine schrittweise Simulation des Modells (SimRun.Advance), etwa in Live().</summary>

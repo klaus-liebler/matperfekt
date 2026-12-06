@@ -24,7 +24,8 @@ export type ToWorker = { type: 'check'; id: number; source: string; base: string
   | { type: 'compile'; id: number; source: string; base: string }
   /** Bedienung eines interaktiven Skripts (Ui.Dispatch): {"values": …, "press": …, "tick": dt} */
   | { type: 'dispatch'; id: number; json: string };
-export type Run = { type: 'run'; mode: 'script' | 'profile' | 'section' | 'command'; source: string; base: string; current: Model; csharp: string; figures: Figure[] };
+/** models: Modelle des Projekts nach Pfad, nur wenn das Skript Sim(…) oder Linearize(…) aufruft */
+export type Run = { type: 'run'; mode: 'script' | 'profile' | 'section' | 'command'; source: string; base: string; current: Model; csharp: string; figures: Figure[]; models?: Record<string, Model> };
 export type FromWorker =
   | { type: 'progress'; text: string }
   /** .NET/Roslyn wird nachgeladen (Ladeanzeige im Haupt-Thread) */
@@ -121,6 +122,7 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       vars: vars => post({ type: 'vars', vars }),
       profile: lines => post({ type: 'profile', lines }),
       ui: updates => post({ type: 'ui', updates }),
+      models: msg.models,
     };
     lastIo = io;
     const { host, figures } = createScriptHost(io, msg.figures);

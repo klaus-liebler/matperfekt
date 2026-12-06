@@ -9,6 +9,7 @@ import { expressionsOf, withValues, workspaceSignals, type Values } from '../eng
 import { parse, serialize } from '../model-io';
 import type { ScriptHost } from '../csharp/dotnet';
 import type { Band, Fill, GuideLine, Handle, Point } from '../ui/scope';
+import { applyQuery, findModel, type SimQuery } from './sim-request';
 
 /** Meldung eines interaktiven Skripts an die Oberfläche (Api/Ui.cs, Ui.Send): op und je nach op weitere Felder */
 export interface UiUpdate { op: string; [key: string]: unknown }
@@ -54,6 +55,8 @@ export interface HostIO {
   tune?(m: Model): void;
   /** Das Modell des laufenden SimRun (für die Namen der To-Workspace-Blöcke) */
   session?: Model;
+  /** Modelle des Projekts nach Pfad, für Sim("…") und Linearize("…") (offene in ihrem aktuellen Stand) */
+  models?: Record<string, Model>;
 }
 
 /** Ordnet Blöcke ohne Position von links nach rechts nach ihrer Tiefe im Signalfluss an. */
@@ -118,6 +121,12 @@ export function createScriptHost(io: HostIO, figures: Figure[] = []): { host: Sc
     return axes;
   };
   let open: Model | undefined;
+  /** Modell für Sim/Linearize: aus dem Projekt oder dem Skript, mit den Parametern dieses Laufs und berechneten Ausdrücken */
+  const prepared = (q: SimQuery) => {
+    const source = q.name !== undefined ? structuredClone(findModel(io.models ?? {}, q.name)) : withContent(modelFromScript(JSON.stringify(q.model)), open);
+    const m = applyQuery(flatten(source), q), formulas = expressionsOf(m);
+    return withValues(m, formulas.length && io.evaluate ? io.evaluate(formulas) : new Map());
+  };
   const host: ScriptHost = (op, json) => {
     switch (op) {
       case 'print': io.print(JSON.parse(json)); return 'null';
@@ -185,6 +194,11 @@ export function createScriptHost(io: HostIO, figures: Figure[] = []): { host: Sc
       case 'simulate': {
         const m = flatten(withContent(modelFromScript(json), open)), formulas = expressionsOf(m);
         const res = io.simulate(withValues(m, formulas.length && io.evaluate ? io.evaluate(formulas) : new Map()));
+        return JSON.stringify({ t: res.t, scopes: Object.fromEntries(res.scopes), out: workspaceSignals(m, res) });
+      }
+      case 'sim-model': {
+        const m = prepared(JSON.parse(json) as SimQuery);
+        const res = io.simulate(m);
         return JSON.stringify({ t: res.t, scopes: Object.fromEntries(res.scopes), out: workspaceSignals(m, res) });
       }
       case 'sim-start': case 'sim-tune': {

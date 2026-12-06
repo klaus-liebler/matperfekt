@@ -37,6 +37,7 @@ Mit F5 ausführen.
 | `07-tank-auswertung` | Auswertung des Signals, das `tank` in den Workspace schreibt |
 | `08-schwebekoerper-auswertung` | Erst `schwebekoerper` öffnen. Misst T_E und T_B über die Wendetangente, vergleicht PTn und Küpfmüller, Kennwerte des Regelkreises |
 | `09-fuellstand-auswertung` | Erst `fuellstand` öffnen. Anstiegs- und Ausregelzeit, Überschwingen, Arbeitspunkt der Pumpe, linearisierte Strecke |
+| `10-sim-parameterstudie` | `Sim("modell", Parameter)`: Modelle aus dem Projekt mehrmals rechnen, mit Blockparametern (`"Regler.Kp"`), Workspace-Variablen und Einstellungen nur für den jeweiligen Lauf |
 
 ## C#-Blöcke (`bloecke/`)
 

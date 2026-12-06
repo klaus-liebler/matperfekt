@@ -22,8 +22,12 @@ public sealed partial class ScriptRunner
         sync?.Invoke();
         var trees = expressions.Select((e, i) => CSharpSyntaxTree.ParseText(
             $"partial class Parameter {{ public static object V{i}() => (\n{Translate(e)}\n); }}", ParseOptions, $"{i}")).ToArray();
-        var names = trees.SelectMany(t => Identifiers(t)).Distinct().Where(n => variables.TryGetValue(n, out var v) && v.Code != null).ToArray();
-        var fields = $"partial class Parameter {{ {string.Join(" ", names.Select(n => $"public static {variables[n].Code} @{n};"))} }}";
+        // Sim("modell", ("Kp", 3)): Variablen, die nur für diesen Lauf gelten (Script.SimVariables)
+        var overrides = Api().Asm.GetType("MatPerfekt.Scripting.Script")!.GetField("SimVariables", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null) as Dictionary<string, object>;
+        Variable? Lookup(string n) => overrides != null && overrides.TryGetValue(n, out var o) && o != null ? new Variable("", CodeOf(o.GetType()), o)
+            : variables.TryGetValue(n, out var v) && v.Code != null ? v : null;
+        var names = trees.SelectMany(t => Identifiers(t)).Distinct().Where(n => Lookup(n) != null).ToArray();
+        var fields = $"partial class Parameter {{ {string.Join(" ", names.Select(n => $"public static {Lookup(n)!.Code} @{n};"))} }}";
 
         // Gleiche Ausdrücke mit anderen Werten (Parameterstudie): nicht noch einmal übersetzen
         var key = fields + string.Join("\n", expressions);
@@ -45,7 +49,7 @@ public sealed partial class ScriptRunner
         }
 
         var type = compiled.Type!;
-        foreach (var n in names) type.GetField(n)!.SetValue(null, variables[n].Value);
+        foreach (var n in names) type.GetField(n)!.SetValue(null, Lookup(n)!.Value);
         var convert = Api().Asm.GetType("MatPerfekt.Scripting.Workspace")!.GetMethod("Numbers")!;
         return [.. expressions.Select((_, i) =>
         {
@@ -60,6 +64,12 @@ public sealed partial class ScriptRunner
             catch (TargetInvocationException e) { return new ParameterValue(null, false, e.InnerException!.Message); }
         })];
     }
+
+    /// <summary>Typname im Quelltext für den Wert einer Variablen nur für einen Lauf</summary>
+    private static string CodeOf(Type t) =>
+        t.IsArray && t.GetArrayRank() == 1 ? CodeOf(t.GetElementType()!) + "[]"
+        : t.IsGenericType || t.IsArray || t.FullName == null || !t.IsPublic && !t.IsNestedPublic ? "object"
+        : "global::" + t.FullName.Replace('+', '.');
 
     private static IEnumerable<string> Identifiers(SyntaxTree t) =>
         t.GetRoot().DescendantTokens().Where(x => x.IsKind(SyntaxKind.IdentifierToken)).Select(x => x.ValueText);
