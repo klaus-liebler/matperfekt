@@ -175,7 +175,7 @@ export class DiagramEditor {
   insertIntoLine(b: BlockInstance): boolean {
     const bt = byType.get(b.type);
     if (!bt || this.model.lines.some(l => l.from.block === b.id || l.to.block === b.id)) return false;
-    const g = look(bt, b.params, this.numeric?.(b) ?? b.params, b.sub);
+    const g = look(bt, b.params, this.numeric?.(b) ?? b.params, b.sub, b.ports);
     if (!g.ni || !g.no) return false;
     const x0 = snap(b.x), y0 = snap(b.y), x1 = x0 + g.w, y1 = y0 + g.h;
     for (const [i, path] of this.paths.entries()) {
@@ -346,7 +346,7 @@ export class DiagramEditor {
   }
 
   render(keep?: (l: Line) => boolean) {
-    this.looks = new Map(this.model.blocks.map(b => [b.id, look(typeOf(b.type), b.params, this.numeric(b), b.sub)]));
+    this.looks = new Map(this.model.blocks.map(b => [b.id, look(typeOf(b.type), b.params, this.numeric(b), b.sub, b.ports)]));
     const wires = this.route(keep), root = el('g', {});
     const m = el('marker', { id: 'arr', viewBox: '0 0 8 8', refX: 8, refY: 4, markerWidth: 8, markerHeight: 8, markerUnits: 'userSpaceOnUse', orient: 'auto' }, el('defs', {}, root));
     el('path', { d: 'M0,0.5 L8,4 L0,7.5 z' }, m);

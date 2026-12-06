@@ -27,6 +27,7 @@ struct block {
     const float *v; uint16_t nv;
     uint8_t np;              // Zahl der Parameter
     mp_vm_t *vm;             // eigener C#-Block
+    const float *const *lsrc; const uint8_t *lk; uint8_t nl;   // Parameter als Eingang: p[lk[i]] = *lsrc[i] vor out()
     uint16_t first, states;  // Zustände ab x[first]
     // Speicher des Blocks
     uint32_t n, size;
@@ -593,7 +594,10 @@ static const type_t types[] = {
 // ---- Rechnen ---------------------------------------------------------------------------
 static void outputs(double t, const float *s, bool major) {
     now = t;
-    for (block_t *b = blocks; b < blocks + n_blocks; b++) b->type->out(b, s + b->first, t, major);
+    for (block_t *b = blocks; b < blocks + n_blocks; b++) {
+        for (uint8_t i = 0; i < b->nl; i++) b->p[b->lk[i]] = *b->lsrc[i];
+        b->type->out(b, s + b->first, t, major);
+    }
 }
 static void derivatives(const float *s, float *dx) {
     for (const block_t *b = blocks; b < blocks + n_blocks; b++) if (b->type->deriv) b->type->deriv(b, s + b->first, dx + b->first);
@@ -753,6 +757,25 @@ static const char *load(void) {
         p[i].min = f32(); p[i].max = f32(); p[i].name = text();
     }
     mp_model.params = p;
+    if (bad) return INVALID;
+    // Optional: Parameter als Eingang, nach Blöcken geordnet (Block u16, Parameter u8, Quelle u16)
+    if (in < end) {
+        uint8_t n = u8();
+        const float **src = take(n, sizeof *src);
+        uint8_t *k = take(n, 1);
+        if (!src || !k) return MEMORY;
+        int last = -1;
+        for (uint8_t i = 0; i < n; i++) {
+            uint16_t block = u16();
+            k[i] = u8();
+            src[i] = source();
+            if (bad || block >= n_blocks || block < last || k[i] >= blocks[block].np) return INVALID;
+            block_t *b = &blocks[block];
+            if (!b->nl) { b->lsrc = &src[i]; b->lk = &k[i]; }
+            b->nl++;
+            last = block;
+        }
+    }
     return bad || in != end ? INVALID : NULL;
 }
 

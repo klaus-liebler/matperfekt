@@ -65,6 +65,8 @@ public sealed class SimBlockInstance
     public string Type { get; set; } = "";
     public Dictionary<string, double> P { get; set; } = new();
     public Dictionary<string, double[]> V { get; set; } = new();
+    /// <summary>Einstellbare Parameter, die als zusätzliche Eingänge herausgeführt sind (nach den eigenen Eingängen, in dieser Reihenfolge)</summary>
+    public string[] Ports { get; set; } = [];
 }
 public sealed class SimEnd { public string Block { get; set; } = ""; public int Port { get; set; } }
 public sealed class SimLine { public SimEnd From { get; set; } = new(); public SimEnd To { get; set; } = new(); }
@@ -162,6 +164,10 @@ public sealed class SimNode
     internal SimBlock[] Lanes = [];
     internal Ctx[] LaneCtx = [];
     internal int Ni, No;
+    /// <summary>Parameter als Eingang: Namen, erster dieser Eingänge, zuletzt übernommene Werte</summary>
+    internal string[] PortNames = [];
+    internal int PortBase;
+    internal double[] PortLast = [];
     internal readonly Ctx C = new();
     /// <summary>Linearisieren: Störungen auf Ausgängen dieses Blocks (sonst null)</summary>
     internal Injection[]? Inj;
@@ -243,10 +249,12 @@ public sealed partial class Simulator
             try { ni = block.Inputs(r); no = block.Outputs(r); n = block.States(r); ft = block.Feedthrough(r); }
             catch (Exception e) when (e is not SimulationException) { throw new SimulationException($"{b.Id}: {e.Message}", b.Id); }
             var (upd, der) = block.Has();
+            var ports = b.Ports ?? [];
             var node = new SimNode
             {
-                Id = b.Id, Type = b.Type, Block = block, R = r, U = [], Y = [], Nx = n, Ft = ft, Ni = ni, No = no,
-                HasUpdate = upd, HasDerivative = der, SrcNode = new SimNode?[ni], SrcPort = new int[ni],
+                Id = b.Id, Type = b.Type, Block = block, R = r, U = [], Y = [], Nx = n, Ft = ft, Ni = ni + ports.Length, No = no,
+                HasUpdate = upd, HasDerivative = der, SrcNode = new SimNode?[ni + ports.Length], SrcPort = new int[ni + ports.Length],
+                PortNames = ports, PortBase = ni, PortLast = ports.Select(k => r[k]).ToArray(),
             };
             map[b.Id] = node;
             nodes.Add(node);
@@ -341,7 +349,12 @@ public sealed partial class Simulator
             if (!changed) break;
             if (round > nodes.Count + 2) throw new SimulationException("Signalbreite wächst in einer Rückführung immer weiter (Mux in einer Schleife?)");
         }
-        foreach (var n in nodes) OutWidths(n, true);
+        foreach (var n in nodes)
+        {
+            OutWidths(n, true);
+            for (var j = 0; j < n.PortNames.Length; j++)
+                if (n.InW[n.PortBase + j] != 1) throw new SimulationException($"{n.Id}: Der Eingang für {n.PortNames[j]} braucht ein skalares Signal (Breite {n.InW[n.PortBase + j]})", n.Id);
+        }
     }
 
     /// <summary>Breiten der Ausgänge eines Blocks; strict: Fehler melden und LaneCount setzen</summary>
@@ -450,6 +463,21 @@ public sealed partial class Simulator
         }
     }
 
+    /// <summary>Parameter, die als Eingang herausgeführt sind: wie Tune mit dem Wert am Eingang, nur wenn er sich geändert hat</summary>
+    private static void ApplyPorts(SimNode n)
+    {
+        var changed = false;
+        for (var j = 0; j < n.PortNames.Length; j++)
+        {
+            var v = n.U[n.UOff[n.PortBase + j]];
+            if (v == n.PortLast[j]) continue;
+            n.PortLast[j] = v;
+            n.R.Set(n.PortNames[j], v);
+            changed = true;
+        }
+        if (changed) foreach (var l in n.Lanes) l.Bind(n.R);
+    }
+
     private void Outputs(double t, double[] xs, double[] dxs, bool major)
     {
         SimNode? current = null;
@@ -459,6 +487,7 @@ public sealed partial class Simulator
             {
                 current = n;
                 Inputs(n);
+                if (n.PortNames.Length > 0) ApplyPorts(n);
                 Prepare(n, t, xs, dxs, major);
                 if (n.LaneCount == 1) n.Block.Output(n.C); else Run(n, Phase.Output);
                 if (n.Inj != null) foreach (var j in n.Inj) n.Y[j.Index] = (j.Replace ? j.Base : n.Y[j.Index]) + j.Value;
@@ -501,7 +530,7 @@ public sealed partial class Simulator
     {
         var byId = nodes.ToDictionary(n => n.Id);
         foreach (var b in m.Blocks)
-            if (byId.TryGetValue(b.Id, out var n)) { foreach (var (k, v) in b.P) n.R.Set(k, v); foreach (var l in n.Lanes) l.Bind(n.R); }
+            if (byId.TryGetValue(b.Id, out var n)) { foreach (var (k, v) in b.P) if (Array.IndexOf(n.PortNames, k) < 0) n.R.Set(k, v); foreach (var l in n.Lanes) l.Bind(n.R); }
     }
 
     /// <summary>Gerechnete Schritte (Länge von Result.T)</summary>

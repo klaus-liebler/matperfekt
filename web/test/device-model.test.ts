@@ -247,6 +247,27 @@ describe('Modell auf dem Gerät', () => {
     } finally { replaceBlocks('cs:', []); }
   });
 
+  it('Parameter als Eingang: das Gerät nimmt den Wert vom Signal wie der Simulator, Tune lässt ihn aus', async () => {
+    // Verstärkung K von einer Rampe, PT1 K von einem Puls, Sättigung Max von einem Sinus; eigener C#-Block mit Max als Eingang
+    const ported = (id: string, type: string, params: object, ports: string[]) => ({ ...block(id, type, params), ports });
+    const m: Model = { stopTime: 3, step: 0.01, blocks: [block('a', 'Sine', { Frequenz_Hz: 0.7 }), block('r', 'Ramp', { Steigung: 0.5 }), block('p', 'Pulse', { Periode: 0.9 }),
+      block('c', 'Sine', { Frequenz_Hz: 0.3, Amplitude: 0.5, Offset: 0.6 }),
+      ported('g', 'Gain', { K: 9 }, ['K']), ported('t', 'PT1', { T: 0.2 }, ['K']), ported('s', 'Saturation', { Min: -0.5 }, ['Max'])],
+    lines: [line('a', 'g'), line('r', 'g', 1), line('a', 't'), line('p', 't', 1), line('a', 's'), line('c', 's', 1)] };
+    for (const solver of ['rk4', 'euler'] as const) compare({ ...m, solver });
+    const { params } = deviceModel(withRecorders(m));
+    expect(params.map(q => q.name).filter(n => /^[gts]./.test(n))).toEqual(['t.T', 's.Min']);
+    // ohne herausgeführte Parameter bleibt das Bild wie bisher (ältere Firmware nimmt es an)
+    const plain = deviceModel({ ...m, blocks: m.blocks.map(b => ({ ...b, ports: undefined })), lines: m.lines.filter(l => l.to.port === 0) }).image;
+    expect(deviceModel({ ...m, blocks: m.blocks.map(b => ({ ...b, ports: [] })), lines: m.lines.filter(l => l.to.port === 0) }).image).toEqual(plain);
+    const { types } = await compileCSharp(CS_BLOCKS);
+    replaceBlocks('cs:', types);
+    try {
+      compare({ stopTime: 3, step: 0.01, blocks: [block('d', 'cs:Dreieck', { Periode: 0.9 }), ported('s', 'cs:Saettigung', { Min: -1.5 }, ['Max']), block('c', 'Sine', { Frequenz_Hz: 0.3, Offset: 0.6 })],
+        lines: [line('d', 's'), line('c', 's', 1)] }, 2e-3, CS_BLOCKS);
+    } finally { replaceBlocks('cs:', []); }
+  });
+
   it('lehnt ab, was nicht geht', () => {
     const one = (type: string, params = {}, step = 0.01): Model => ({ stopTime: 1, step, blocks: [block('b', type, params)], lines: [] });
     expect(() => deviceModel(one('Gain', {}, 0.003))).toThrow('Schrittweite');

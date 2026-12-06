@@ -121,6 +121,7 @@ Geprüft in `web/test/device-model.test.ts` (Schalter im C-Interpreter, Umschalt
 | C#-Block (Typ 39) | u8 Typ, drei u16 Quellen, u8 Anzahl Parameter, f64 je Parameter, u16 Länge, Bytecode (`firmware/common/mp_vm.h`) |
 | u8, je Signal | u16 Quelle, str Name |
 | u8, je Parameter | u16 Block, u8 Nummer im Block, f32 Min, f32 Max, str Name |
+| optional: u8, je Verknüpfung | Parameter als Eingang, nach Blöcken geordnet: u16 Block, u8 Nummer im Block, u16 Quelle. Vor jedem Rechnen des Blocks gilt Parameter = Signal der Quelle. Fehlt der Abschnitt, endet das Bild nach den Parametern (ältere Firmware lehnt Bilder mit dem Abschnitt als beschädigt ab) |
 
 Die Blöcke stehen in der Reihenfolge der Ausführung. Eine Quelle ist die Nummer eines Blocks, `0xFFFF` heißt nicht verbunden.
 Typen und Parameter stehen in `firmware/common/mp_model.c` und `web/src/engine/device-model.ts`.

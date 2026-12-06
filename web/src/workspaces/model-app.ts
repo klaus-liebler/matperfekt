@@ -25,7 +25,7 @@ import { DISPLAYS, WINDOWED } from '../engine/displays';
 import { applyTriggers, STOPPERS, type TriggerState } from '../engine/trigger';
 import { spectrum } from '../engine/spectrum';
 import { openInputText, openInputs } from '../engine/checks';
-import { curvePath, look } from '../ui/symbols';
+import { curvePath, look, portY } from '../ui/symbols';
 import { lookupProblem, parseCsv, toCsv } from '../engine/lookup';
 import { ptnOf, type Ptn } from '../engine/ptn';
 import { allBlocks, flatten, keyOf, portsOf, reconnect } from '../engine/submodel';
@@ -36,7 +36,8 @@ import { CS_PREFIX } from '../csharp/dotnet';
 import { csharp, model } from '../model-store';
 import { baseName, modelText, openFile, parse, parseStopTime, saveFile, showStopTime, usesCSharp } from '../model-io';
 import type { Model } from '../engine/model';
-import { formatVector, parseVector, resolve, type ParamDef, type ParamValue } from '../engine/block';
+import { formatVector, ownInputsOf, parseVector, portable, resolve, type BlockType, type ParamDef, type ParamValue } from '../engine/block';
+import { exposeParam, shiftPorts, unexposeParam } from '../engine/param-ports';
 import { log } from '../log';
 import { ModelDoc, documents } from '../project/documents';
 import { createFile } from '../project/editors';
@@ -732,7 +733,37 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   private closeWindows() { for (const w of this.windows.values()) w.close(); this.windows.clear(); }
 
 
-  private setParam(b: BlockInstance, name: string, v: ParamValue) { if (name === 'Startwert') this.knobs.delete(this.key(b)); b.params[name] = v; this.editor.render(); this.commit(); }
+  private setParam(b: BlockInstance, name: string, v: ParamValue) {
+    if (name === 'Startwert') this.knobs.delete(this.key(b));
+    const before = this.ownInputs(b);
+    b.params[name] = v;
+    shiftPorts(this.editor.model, b, before, this.ownInputs(b));
+    this.editor.render(); this.commit();
+  }
+  /** Eigene Eingänge des Blocks ohne herausgeführte Parameter (0, solange die Parameter ungültig sind) */
+  private ownInputs(b: BlockInstance) {
+    const bt = byType.get(b.type);
+    try { return bt ? ownInputsOf(bt, resolve(bt, numericParams(b, this.values))) : 0; } catch { return 0; }
+  }
+  /** Parameter als Eingang herausführen (Konstante mit dem Wert davor) oder zurücknehmen */
+  private togglePort(b: BlockInstance, bt: BlockType, name: string) {
+    const d = this.editor.model, numeric = numericParams(b, this.values);
+    if (b.ports?.includes(name)) unexposeParam(d, bt, b, name, numeric);
+    else {
+      const g = look(bt, b.params, numeric, undefined, [...(b.ports ?? []), name]);
+      exposeParam(d, bt, b, name, { x: Math.round((b.x - 90) / 10) * 10, y: Math.round((b.y + portY(g.ni, g.ni - 1, g.h) - 20) / 10) * 10 }, numeric);
+    }
+    this.editor.render(); this.commit(); this.requestUpdate();
+  }
+  /** Feld eines einstellbaren Parameters mit dem Schalter „als Eingang“; herausgeführt ist das Feld gesperrt */
+  private tunableInput(b: BlockInstance, bt: BlockType, p: ParamDef) {
+    if (!portable(bt, p.name)) return this.paramInput(b, p);
+    const on = !!b.ports?.includes(p.name);
+    const button = html`<button class="ma-port ${on ? 'on' : ''}" aria-pressed=${on} data-port=${p.name} ?disabled=${!!this.live}
+      title=${on ? 'Eingang zurücknehmen: der Wert kommt wieder aus diesem Feld' : 'Als Eingang herausführen: der Wert kommt dann von einem Signal (vorerst eine Konstante mit diesem Wert)'}
+      @click=${(e: Event) => { e.preventDefault(); this.togglePort(b, bt, p.name); }}>⇥</button>`;
+    return on ? html`<input type="text" class="ma-param" disabled .value=${'Eingang'} title="Kommt als Signal über den Eingang ${p.name}">${button}` : html`${this.paramInput(b, p)}${button}`;
+  }
 
   /** Feldinhalt. In Echtzeit zeichnet sich die Ansicht ständig neu und darf angefangene Eingaben nicht überschreiben. */
   private field(v: string) { return this.live ? v : live(v); }
@@ -817,11 +848,11 @@ export class ModelApp extends LitElement implements WorkspaceApp {
         if (error) { inp.setCustomValidity(error); inp.reportValidity(); }
       }}>`;
     if (!bt) return html`${this.renderHead(nothing, name, b.type)}<div class="ma-props-scroll"><p class="hint">Blocktyp fehlt. C#-Code neu kompilieren.</p></div>`;
-    const g = look(bt, b.params, numericParams(b, this.values));
+    const g = look(bt, b.params, numericParams(b, this.values), undefined, b.ports);
     const icon = html`<svg class="ma-icon blk ${b.type.startsWith(CS_PREFIX) ? 'cs' : ''}" viewBox="-1 -1 ${g.w + 2} ${g.h + 2}" aria-hidden="true">${unsafeSVG(g.svg)}</svg>`;
     const pin = isIo(b.type) ? this.ioProblems().get(this.key(b)) : undefined, note = isIo(b.type) && !pin ? pinNote(Number(numericParams(b, this.values).Pin ?? (b.type === 'RgbLed' ? 48 : 1))) : undefined;
     const shown = bt.params.filter(p => !p.when || p.when(resolve(bt, numericParams(b, this.values)).p));
-    const rows = (list: ParamDef[]) => list.map(p => this.row(p.name, this.paramInput(b, p), p.help, p.tunable, unitOf(p)));
+    const rows = (list: ParamDef[]) => list.map(p => this.row(p.name, p.tunable ? this.tunableInput(b, bt, p) : this.paramInput(b, p), p.help, p.tunable && !b.ports?.includes(p.name), unitOf(p)));
     const fixed = shown.filter(p => !p.tunable), tunable = shown.filter(p => p.tunable);
     const extra = b.type === 'Lookup' ? this.section('Kennlinie', this.renderCurve(b))
       : b.type === 'PTn' ? this.section('Ersatzmodell', this.renderPtn(b))

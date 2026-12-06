@@ -166,12 +166,19 @@ export function deviceModel(model: Model, caps: IoCaps = ESP32S3): DeviceModel {
   for (const q of pins) { w.u8(q.pin); w.u8(q.mode); w.u32(q.freq); w.u16(q.output ? source(nodes.find(n => n.id === q.block)!, q.port ?? 0) : NONE); }
 
   const tunable: (DeviceParam & { block: number; param: number; knob: boolean })[] = [];
+  const links: { block: number; param: number; source: number }[] = [];
   for (const [i, n] of blocks.entries()) {
     try {
       const base = CODE[n.bt.type] ?? csharpCode(n), code = base.pick?.(n) ?? base, names = code.params ?? [];
       const values = code.values?.(n, pins.findIndex(p => p.block === n.id)) ?? names.map(k => n.p[k]);
       w.u8(code.id);
-      for (let k = 0; k < (code.csharp ? 3 : code.inputs ?? n.src.length); k++) w.u16(source(n, k));
+      for (let k = 0; k < (code.csharp ? 3 : code.inputs ?? n.ni - (n.ports?.length ?? 0)); k++) w.u16(source(n, k));
+      // Herausgeführte Parameter: Signal statt Einstellwert, nicht verstellbar (Abschnitt links am Ende)
+      for (const [j, name] of (n.ports ?? []).entries()) {
+        const param = names.indexOf(name);
+        if (param < 0) throw new Error(`Parameter ${name} lässt sich auf dem Gerät nicht als Eingang herausführen`);
+        links.push({ block: i, param, source: source(n, n.ni - n.ports!.length + j) });
+      }
       if (code.csharp) {
         if (values.length > 255) throw new Error('Höchstens 255 Parameter');
         w.u8(values.length);
@@ -187,7 +194,7 @@ export function deviceModel(model: Model, caps: IoCaps = ESP32S3): DeviceModel {
       }
       for (const d of n.bt.params) {
         const param = names.indexOf(d.name);
-        if (!d.tunable || param < 0 || d.when?.(n.p) === false) continue;
+        if (!d.tunable || param < 0 || d.when?.(n.p) === false || n.ports?.includes(d.name)) continue;
         const v = values[param], reach = Math.abs(v) * 10 || 10, knob = n.bt.type === 'VariableValue' || n.bt.type === 'Toggle';
         // Zeitkonstanten dürfen nicht 0 werden
         const [min, max] = n.bt.type === 'Toggle' ? [Math.min(n.p.Ein, n.p.Aus), Math.max(n.p.Ein, n.p.Aus)] : knob ? [n.p.Min, n.p.Max] : d.check ? [0, 1] : [['T', 'Tn', 'T1', 'T2', 'w0'].includes(d.name) ? v / 100 : v > 0 ? 0 : -reach, v < 0 ? 0 : reach];
@@ -215,6 +222,12 @@ export function deviceModel(model: Model, caps: IoCaps = ESP32S3): DeviceModel {
   }
   w.u8(params.length);
   for (const q of params) { w.u16(q.block); w.u8(q.param); w.f32(q.min); w.f32(q.max); w.text(short(q.name)); }
+  // Optional: herausgeführte Parameter (Block, Parameter, Quelle); ältere Bilder enden vorher
+  if (links.length) {
+    if (links.length > 255) throw new SimulationError('Höchstens 255 Parameter als Eingang auf dem Gerät');
+    w.u8(links.length);
+    for (const q of links) { w.u16(q.block); w.u8(q.param); w.u16(q.source); }
+  }
   if (w.bytes.length > MAX_IMAGE) throw new SimulationError('Das Modell ist zu groß für das Gerät');
   return { image: new Uint8Array(w.bytes), recorders: recorders.map(n => n.id), params, fixed };
 }

@@ -151,19 +151,21 @@ function draw(bt: BlockType, p: (name: string) => ParamValue, h: number): { w: n
 }
 
 /** params: für die Beschriftung; numeric: ohne Ausdrücke, bestimmt die Zahl der Ports */
-export function look(bt: BlockType, params: Record<string, ParamValue>, numeric = params, sub?: Diagram): Look {
+/** ports: als Eingang herausgeführte Parameter, sie kommen unter die eigenen Eingänge und tragen ihren Namen */
+export function look(bt: BlockType, params: Record<string, ParamValue>, numeric = params, sub?: Diagram, ports?: string[]): Look {
   if (bt.type === 'Submodel') {
     const p = portsOf(sub), [a, b] = [p.in, p.out].map(l => l.map(x => cut(x.id, 14))), h = Math.max(60, Math.max(a.length, b.length) * 20 + 20);
     const len = (l: string[]) => Math.max(0, ...l.map(s => s.length)), w = width((len(a) + len(b)) * 0.85 + 3, 100);
     const names = (l: string[], x: number, anchor: string) => l.map((s, i) => `<text class="small" x="${x}" y="${portY(l.length, i, h) + 4}" text-anchor="${anchor}">${esc(s)}</text>`).join('');
     return { w, h, ni: a.length, no: b.length, svg: `<rect class="body" width="${w}" height="${h}" rx="2"/><g class="art">${names(a, 8, 'start')}${names(b, w - 8, 'end')}</g>` };
   }
-  let ni = 0, no = 0;
-  try { const r = resolve(bt, numeric); ni = inputsOf(bt, r); no = outputsOf(bt, r); } catch { /* ungültige Parameter: Block ohne Ports */ }
+  let ni = 0, no = 0, extra: string[] = [];
+  try { const r = resolve(bt, numeric, ports); ni = inputsOf(bt, r); no = outputsOf(bt, r); extra = r.ports ?? []; } catch { /* ungültige Parameter: Block ohne Ports */ }
   if (bt.type === 'SubIn') ni = 0;
   if (bt.type === 'SubOut') no = 0;
   const h = bt.type === 'VariableValue' ? 60 : Math.max(40, Math.max(ni, no) * 20);
   const d = draw(bt, name => params[name] ?? bt.params.find(q => q.name === name)?.default ?? '', h);
   const shape = d.outline ? `<path class="body${d.bar ? ' bar' : ''}" d="${d.outline}"/>` : `<rect class="body" width="${d.w}" height="${h}" rx="2"/>`;
-  return { w: d.w, h, ni, no, svg: `${shape}<g class="art"${h > 40 && bt.type !== 'Scope' && bt.type !== 'Switch' ? ` transform="translate(0,${h / 2 - 20})"` : ''}>${d.art}</g>` };
+  const labels = extra.map((s, i) => `<text class="small port-param" x="4" y="${portY(ni, ni - extra.length + i, h) + 3}">${esc(s)}</text>`).join('');
+  return { w: d.w, h, ni, no, svg: `${shape}<g class="art"${h > 40 && bt.type !== 'Scope' && bt.type !== 'Switch' ? ` transform="translate(0,${h / 2 - 20})"` : ''}>${d.art}</g>${labels}` };
 }

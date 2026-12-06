@@ -71,6 +71,7 @@ function checkDiagram(m: Diagram, depth = 0) {
     if (!isStr(b?.id) || !isStr(b.type) || !isNum(b.x) || !isNum(b.y) || typeof b.params !== 'object' || b.params === null)
       throw new ModelFileError(`Ungültiger Block: ${JSON.stringify(b)}`);
     if (b.window !== undefined && !(['x', 'y', 'w', 'h'] as const).every(k => isNum(b.window?.[k]))) throw new ModelFileError(`Ungültiges Scope-Fenster: ${b.id}`);
+    if (b.ports !== undefined && !(Array.isArray(b.ports) && b.ports.every(isStr) && new Set(b.ports).size === b.ports.length)) throw new ModelFileError(`Ungültige Parameter-Eingänge: ${b.id}`);
     if (ids.has(b.id)) throw new ModelFileError(`Block-ID ${b.id} kommt doppelt vor.`);
     for (const [k, v] of Object.entries(b.params))
       if (!isNum(v) && !(isStr(v) && v.trim()) && !(Array.isArray(v) && v.length > 0 && v.every(isNum))) throw new ModelFileError(`Parameter ${b.id}.${k} ist keine Zahl, kein Zahlenvektor und kein Ausdruck.`);

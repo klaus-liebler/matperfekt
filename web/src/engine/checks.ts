@@ -13,7 +13,7 @@ export function openInputs(d: Diagram): { block: string; port: number }[] {
     const bt = byType.get(b.type);
     if (!bt || OPEN_OK.has(b.type)) continue;
     let n = 0;
-    try { n = inputsOf(bt, resolve(bt, b.params)); } catch { continue; }
+    try { n = inputsOf(bt, resolve(bt, b.params, b.ports)); } catch { continue; }
     for (let port = 0; port < n; port++)
       if (!d.lines.some(l => l.to.block === b.id && l.to.port === port)) out.push({ block: b.id, port });
   }

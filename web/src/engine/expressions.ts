@@ -8,9 +8,12 @@ import type { BlockInstance, Model } from './model';
 export interface Evaluated { value?: number[]; scalar: boolean; error?: string | null }
 export type Values = Map<string, Evaluated>;
 
-/** Parameter eines Blocks, die berechnet werden müssen (Textparameter wie der Variablenname gehören nicht dazu). */
+/**
+ * Parameter eines Blocks, die berechnet werden müssen (Textparameter wie der Variablenname gehören nicht dazu, als Eingang
+ * herausgeführte auch nicht: ihr Wert kommt vom Signal).
+ */
 const formulas = (b: BlockInstance) => (byType.get(b.type)?.params ?? [])
-  .flatMap(d => { const v = b.params[d.name]; return typeof v === 'string' && typeof d.default !== 'string' ? [{ name: d.name, text: v }] : []; });
+  .flatMap(d => { const v = b.params[d.name]; return typeof v === 'string' && typeof d.default !== 'string' && !b.ports?.includes(d.name) ? [{ name: d.name, text: v }] : []; });
 
 export const expressionsOf = (m: Model) => [...new Set(m.blocks.flatMap(b => formulas(b).map(f => f.text)))];
 
@@ -23,6 +26,7 @@ export function problemOf(b: BlockInstance, values: Values): string | undefined 
 /** Parameter mit Zahlen statt Ausdrücken. Was noch nicht berechnet ist, fehlt. */
 export function numericParams(b: BlockInstance, values: Values): BlockInstance['params'] {
   const params = { ...b.params };
+  for (const k of b.ports ?? []) if (typeof params[k] === 'string') delete params[k]; // Ausdruck am Eingang: Vorgabe gilt bis zum ersten Wert
   for (const f of formulas(b)) {
     const v = values.get(f.text);
     if (v?.value) params[f.name] = v.scalar ? v.value[0] : v.value; else delete params[f.name];

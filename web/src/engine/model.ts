@@ -1,7 +1,7 @@
 import type { ParamValue } from './block';
 /** Anzeigefenster eines Scopes: Lage im Editor und Achsengrenzen (null oder nicht angegeben: automatisch) */
 export interface ScopeWindowState { /** Fenster ist geöffnet */ open?: boolean; x: number; y: number; w: number; h: number; xlim?: [number | null, number | null]; ylim?: [number | null, number | null]; /** Zeitfenster in s, im Fenster gewählt (0: alles); sonst gilt der Parameter des Scopes */ span?: number }
-export interface BlockInstance { id: string; type: string; x: number; y: number; params: Record<string, ParamValue>; window?: ScopeWindowState; /** Inhalt eines Submodells */ sub?: Diagram }
+export interface BlockInstance { id: string; type: string; x: number; y: number; params: Record<string, ParamValue>; /** Einstellbare Parameter als zusätzliche Eingänge (nach den eigenen, in dieser Reihenfolge); ihr Wert in params bleibt als Vorgabe */ ports?: string[]; window?: ScopeWindowState; /** Inhalt eines Submodells */ sub?: Diagram }
 export interface Line {
   from: { block: string; port: number }; to: { block: string; port: number };
   /** Signalname, gleich für alle Leitungen desselben Ausgangs */

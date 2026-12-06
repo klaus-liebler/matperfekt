@@ -28,6 +28,13 @@ public sealed class CustomBlock(Compiler.BlockType type) : SimBlock
         x = new double[c.X.Length];
     }
 
+    /// <summary>Neue Parameterwerte (herausgeführter Parameter am Eingang, Tune)</summary>
+    public override void Bind(Resolved r)
+    {
+        if (inst is null) return;
+        foreach (var q in type.Info.Params) if (r.TryGet(q.Name, out var v)) inst.SetParam(q.Name, v);
+    }
+
     private void Load(Ctx c)
     {
         c.U.CopyTo(u, 0);

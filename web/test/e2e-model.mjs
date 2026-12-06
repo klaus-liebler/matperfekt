@@ -346,6 +346,25 @@ w = Abs(Fft([1, 2, 3, 4]))[0] + Eig(A)[0].Real`));
     && !(await page.$('.ma-props h3 button')) && await page.$eval('.ma-row', r => getComputedStyle(r).display === 'grid'), `Eigenschaften: Breite ${w0} → ${w1}, Tune-Markierung immer sichtbar, einzeilig`);
   await page.dblclick('.ma-split');
 
+  // Parameter als Eingang: Schalter am Feld K führt ihn heraus (Konstante mit dem Wert davor), Feld gesperrt; zurück holt den Wert der Konstante
+  const k0 = await page.evaluate(() => window.mp.model.blocks.find(b => b.id === 'Verstärkung').params.K ?? 1);
+  await page.click('.ma-port[data-port="K"]');
+  await settle();
+  const px = await page.evaluate(() => { const m = window.mp.model, c = m.blocks.find(b => b.id === 'Verstärkung K');
+    return { ports: m.blocks.find(b => b.id === 'Verstärkung').ports?.join(), wert: c?.params.Wert, port: m.lines.find(l => l.from.block === 'Verstärkung K')?.to.port,
+      label: document.querySelector('[data-block="Verstärkung"] .port-param')?.textContent, disabled: document.querySelector('.ma-port[data-port="K"]').previousElementSibling.disabled }; });
+  check(px.ports === 'K' && px.wert === k0 && px.port === 1 && px.label === 'K' && px.disabled, `K als Eingang: Konstante mit ${k0} an Eingang 2, beschriftet, Feld gesperrt (${JSON.stringify(px)})`);
+  const errors = () => page.evaluate(() => window.mp.log().filter(e => e.level === 'error').map(e => e.text));
+  const e0 = (await errors()).length;
+  await page.evaluate(() => { window.mp.model.blocks.find(b => b.id === 'Verstärkung K').params.Wert = 2.5; window.mp.run(); });
+  await idle();
+  const perr = (await errors()).slice(e0).join(' / ');
+  await page.click('.ma-port[data-port="K"]');
+  await settle();
+  const back = await page.evaluate(() => { const m = window.mp.model, v = m.blocks.find(b => b.id === 'Verstärkung'); return { ports: v.ports, k: v.params.K, c: m.blocks.some(b => b.id === 'Verstärkung K') }; });
+  check(!perr && back.ports === undefined && back.k === 2.5 && !back.c, `Zurückgenommen: Wert der Konstante wird K, Konstante weg (${JSON.stringify(back)}${perr ? ', ' + perr : ''})`);
+  await page.evaluate(k => { window.mp.model.blocks.find(b => b.id === 'Verstärkung').params.K = k; }, k0);
+
   // Offene Eingänge: orange markiert, Warnung in den Meldungen; Block auf eine Leitung ziehen fügt ihn ein
   const ins = await page.evaluate(() => {
     const e = window.mp.editor, add = (type, x, y) => { e.addBlock(type, x, y); return e.selected.id; };

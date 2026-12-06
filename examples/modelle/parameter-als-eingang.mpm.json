@@ -1,0 +1,25 @@
+{
+  "format": "matperfekt-model",
+  "version": 1,
+  "name": "Parameter als Eingang",
+  "model": {
+    "stopTime": 4,
+    "step": 0.005,
+    "blocks": [
+      { "id": "Träger", "type": "Sine", "x": 40, "y": 40, "params": { "Amplitude": 1, "Frequenz_Hz": 5, "Phase_rad": 0, "Offset": 0 } },
+      { "id": "Hüllkurve", "type": "Sine", "x": 40, "y": 130, "params": { "Amplitude": 0.5, "Frequenz_Hz": 0.5, "Phase_rad": 0, "Offset": 1 } },
+      { "id": "Modulation", "type": "Gain", "x": 200, "y": 70, "params": { "K": 1 }, "ports": ["K"] },
+      { "id": "Grenze", "type": "Ramp", "x": 200, "y": 190, "params": { "Steigung": 0.3, "Startzeit": 0, "Anfangswert": 0.1 } },
+      { "id": "Begrenzung", "type": "Saturation", "x": 360, "y": 110, "params": { "Min": -0.5, "Max": 0.5 }, "ports": ["Max"] },
+      { "id": "Scope", "type": "Scope", "x": 520, "y": 90, "params": { "Eingaenge": 2 } }
+    ],
+    "lines": [
+      { "from": { "block": "Träger", "port": 0 }, "to": { "block": "Modulation", "port": 0 } },
+      { "from": { "block": "Hüllkurve", "port": 0 }, "to": { "block": "Modulation", "port": 1 } },
+      { "from": { "block": "Modulation", "port": 0 }, "to": { "block": "Begrenzung", "port": 0 } },
+      { "from": { "block": "Grenze", "port": 0 }, "to": { "block": "Begrenzung", "port": 1 } },
+      { "from": { "block": "Modulation", "port": 0 }, "to": { "block": "Scope", "port": 0 } },
+      { "from": { "block": "Begrenzung", "port": 0 }, "to": { "block": "Scope", "port": 1 } }
+    ]
+  }
+}

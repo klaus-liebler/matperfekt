@@ -5,8 +5,8 @@ export type ParamValue = number | number[] | string;
 export interface ParamDef { name: string; default: ParamValue; tunable?: boolean; help?: string; /** Auswahl, gespeichert als Nummer */ options?: string[]; /** 0 oder 1 */ check?: boolean; /** Text ist eine Taste */ key?: boolean;
   /** Nur dann von Bedeutung. Darf nicht von einstellbaren Parametern abhängen. */ when?: (p: Record<string, number>) => boolean }
 
-/** Parameter eines Blocks, getrennt nach Skalaren und Vektoren. */
-export interface Resolved { p: Record<string, number>; v: Record<string, number[]> }
+/** Parameter eines Blocks, getrennt nach Skalaren und Vektoren. ports: einstellbare Parameter, die als Eingang herausgeführt sind */
+export interface Resolved { p: Record<string, number>; v: Record<string, number[]>; ports?: string[] }
 
 type PerParams<T> = T | ((r: Resolved) => T);
 
@@ -30,8 +30,10 @@ export interface BlockType {
 const val = <T>(x: PerParams<T> | undefined, r: Resolved, fallback: T): T =>
   x === undefined ? fallback : typeof x === 'function' ? (x as (r: Resolved) => T)(r) : x;
 
-export function resolve(bt: BlockType, params: Record<string, ParamValue>): Resolved {
+export function resolve(bt: BlockType, params: Record<string, ParamValue>, ports?: string[]): Resolved {
   const r: Resolved = { p: {}, v: {} };
+  const exposed = ports?.filter(n => portable(bt, n));
+  if (exposed?.length) r.ports = exposed;
   for (const d of bt.params) {
     const given = params[d.name] ?? d.default, value = typeof given === 'string' ? d.default : given;
     if (typeof value === 'string') continue; // Textparameter
@@ -41,7 +43,15 @@ export function resolve(bt: BlockType, params: Record<string, ParamValue>): Reso
   return r;
 }
 
-export const inputsOf = (bt: BlockType, r: Resolved) => val(bt.inputs, r, 0);
+/** Eigene Eingänge des Blocktyps und dahinter die herausgeführten Parameter */
+export const inputsOf = (bt: BlockType, r: Resolved) => val(bt.inputs, r, 0) + (r.ports?.length ?? 0);
+/** Eigene Eingänge ohne die herausgeführten Parameter */
+export const ownInputsOf = (bt: BlockType, r: Resolved) => val(bt.inputs, r, 0);
+/** Lässt sich der Parameter als Eingang herausführen? Nur einstellbare Skalare (keine Auswahl, kein Text, keine Taste) */
+export const portable = (bt: BlockType, name: string) => {
+  const d = bt.params.find(p => p.name === name);
+  return !!d?.tunable && typeof d.default === 'number' && !d.options && !d.key && !d.check;
+};
 export const outputsOf = (bt: BlockType, r: Resolved) => val(bt.outputs, r, 0);
 export const statesOf = (bt: BlockType, r: Resolved) => val(bt.states, r, 0);
 export const feedthroughOf = (bt: BlockType, r: Resolved) => val(bt.directFeedthrough, r, true);

@@ -161,3 +161,9 @@ scope-window footer { padding: 3px 10px; border-top: 1px solid #3b4252; color: #
 .ma-rates li { display: flex; align-items: center; gap: 6px; } .ma-rates i { width: 14px; height: 3px; background: var(--st); }
 .ma-rates .st-continuous { --st: #111827; } .ma-rates .st-constant { --st: #c026d3; } .ma-rates .st-hybrid { --st: #ca8a04; }
 .ma-rates .st-d1 { --st: #dc2626; } .ma-rates .st-d2 { --st: #16a34a; } .ma-rates .st-d3 { --st: #2563eb; } .ma-rates .st-d4 { --st: #0891b2; } .ma-rates .st-d5 { --st: #166534; } .ma-rates .st-d6 { --st: #7c3aed; }
+/* Einstellbarer Parameter: Schalter „als Eingang“ hinter Tune; herausgeführt ist das Feld gesperrt */
+.ma-props .ma-row:has(> .ma-port) { grid-template-columns: minmax(48px, 38%) minmax(0, 1fr) minmax(0, max-content) 16px 22px; }
+.ma-row > .ma-port { grid-area: 1 / 5; width: 22px; height: 22px; padding: 0; font-size: 14px; line-height: 1; border-radius: var(--ui-radius-sm); }
+.ma-row > .ma-port.on { background: var(--ui-color-accent, #2563eb); color: #fff; }
+.ma-row > input:disabled { font-style: italic; }
+.blk text.port-param { font-size: 9px; fill: var(--ui-color-text-muted, #666); }

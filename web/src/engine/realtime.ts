@@ -20,7 +20,7 @@ export interface Hardware {
 /** Alles, was sich nicht im laufenden Betrieb ändern lässt. */
 export const structure = (m: Model) => JSON.stringify([m.stopTime, m.step, m.solver ?? 'rk4', m.relTol, m.maxStep, m.lines.map(l => [l.from, l.to]), m.blocks.map(b => {
   const tunable = b.type.startsWith('cs:') ? [] : (byType.get(b.type)?.params ?? []).filter(p => p.tunable).map(p => p.name);
-  return [b.id, b.type, Object.entries(b.params).filter(([k]) => !tunable.includes(k))];
+  return [b.id, b.type, b.ports ?? [], Object.entries(b.params).filter(([k]) => !tunable.includes(k))];
 })]);
 
 /** Für die Statuszeile: Trigger wartet oder hat ausgelöst */

@@ -29,6 +29,14 @@ describe('Modelldatei', () => {
     expect(() => bad(d => (d.model.blocks[0].params.Zeit = [1, 2]))()).not.toThrow();;
   });
 
+  it('Parameter als Eingang: ports wird gespeichert, alte Dateien ohne ports bleiben gültig, kaputte werden abgelehnt', () => {
+    const model = exampleModel();
+    model.blocks[1].ports = ['K'];
+    expect(parse(serialize({ name: 'p', model, csharp: '' })).model.blocks[1].ports).toEqual(['K']);
+    expect(parse(serialize({ name: 'p', model: exampleModel(), csharp: '' })).model.blocks[1].ports).toBeUndefined();
+    for (const ports of ['K', [1], ['K', 'K']]) expect(() => parse(serialize({ name: 'p', model: { ...model, blocks: model.blocks.map((b, i) => (i === 1 ? { ...b, ports: ports as never } : b)) }, csharp: '' }))).toThrow(/Parameter-Eingänge/);
+  });
+
   it('speichert Grafik und lehnt kaputte ab', () => {
     const model = { ...exampleModel(), shapes: [
       { type: 'rect' as const, x: 0, y: 0, w: 100, h: 50, color: '#334455', width: 2, dash: 'dotted' as const, fill: '#ffeedd' },

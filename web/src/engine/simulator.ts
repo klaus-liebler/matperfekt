@@ -46,7 +46,7 @@ export class Graph {
     for (const b of model.blocks) {
       const bt = byType.get(b.type);
       if (!bt) throw new SimulationError(`Unbekannter Blocktyp ${b.type}`, b.id);
-      const r = resolve(bt, b.params), ni = inputsOf(bt, r);
+      const r = resolve(bt, b.params, b.ports), ni = inputsOf(bt, r);
       const n: Node = { id: b.id, bt, ...r, ni, no: outputsOf(bt, r), nx: statesOf(bt, r), ft: feedthroughOf(bt, r), src: Array(ni).fill(null) };
       map.set(b.id, n); this.nodes.push(n);
     }
