@@ -1,0 +1,107 @@
+{
+  "format": "matperfekt-model",
+  "version": 1,
+  "name": "Inkrementalgeber",
+  "model": {
+    "stopTime": 2,
+    "step": 0.001,
+    "blocks": [
+      {
+        "id": "SpurA",
+        "type": "Pulse",
+        "x": 40,
+        "y": 40,
+        "params": {
+          "Amplitude": 1,
+          "Periode": 0.04,
+          "Breite_Prozent": 50,
+          "Verzoegerung": 0
+        }
+      },
+      {
+        "id": "SpurB",
+        "type": "Pulse",
+        "x": 40,
+        "y": 140,
+        "params": {
+          "Amplitude": 1,
+          "Periode": 0.04,
+          "Breite_Prozent": 50,
+          "Verzoegerung": 0.01
+        }
+      },
+      {
+        "id": "AusA",
+        "type": "DigitalOut",
+        "x": 260,
+        "y": 40,
+        "params": {
+          "Pin": 6
+        }
+      },
+      {
+        "id": "AusB",
+        "type": "DigitalOut",
+        "x": 260,
+        "y": 140,
+        "params": {
+          "Pin": 7
+        }
+      },
+      {
+        "id": "Geber",
+        "type": "EncoderIn",
+        "x": 40,
+        "y": 260,
+        "params": {
+          "PinA": 4,
+          "PinB": 5,
+          "Faktor": 1,
+          "Testwert": 0
+        }
+      },
+      {
+        "id": "Scope",
+        "type": "Scope",
+        "x": 260,
+        "y": 260,
+        "params": {
+          "Eingaenge": 1
+        }
+      }
+    ],
+    "lines": [
+      {
+        "from": {
+          "block": "SpurA",
+          "port": 0
+        },
+        "to": {
+          "block": "AusA",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "SpurB",
+          "port": 0
+        },
+        "to": {
+          "block": "AusB",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Geber",
+          "port": 0
+        },
+        "to": {
+          "block": "Scope",
+          "port": 0
+        }
+      }
+    ]
+  },
+  "csharp": ""
+}

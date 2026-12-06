@@ -358,6 +358,17 @@ INIT(hardware) {
 }
 OUT(digital) { Y = P(1) != 0 ? 1 - U : U; }   // P(1): invertiert (low-aktiv)
 OUT(analog) { Y = P(1) + U * (P(2) - P(1)) / 4095.0f; }
+// Inkrementalgeber: U ist der Zählerstand modulo 65536, aufsummiert wird die Differenz (höchstens ±32767 je Schritt).
+// P: Pin-Eintrag Faktor; n: letzter Rohwert, next: begonnen, at: Zählerstand
+INIT(encoder) { b->next = 0; b->at = 0; return hardware_init(b); }
+OUT(encoder) {
+    if (major) {
+        uint16_t raw = (uint16_t)U;
+        if (b->next) b->at += (int16_t)(uint16_t)(raw - (uint16_t)b->n); else { b->at = (int16_t)raw; b->next = 1; }
+        b->n = raw;
+    }
+    Y = (float)(b->at * P(1));
+}
 
 // Eigener C#-Block: Bytecode für mp_vm.c. Ein Fehler (Endlosschleife) hält das Modell an.
 INIT(cs) {
@@ -576,6 +587,7 @@ static const type_t types[] = {
     [57] = {2, 2, 1, 0, intreset_init, intreset_out, intreset_deriv, NULL},
     [58] = {1, 1, 0, 6, dtf_init, dtf_out, NULL, dvec_update},
     [59] = {1, 1, 0, 7, dss_init, dss_out, NULL, dvec_update},
+    [60] = {0, 2, 0, 0, encoder_init, encoder_out, NULL, NULL},
 };
 
 // ---- Rechnen ---------------------------------------------------------------------------

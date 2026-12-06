@@ -1,6 +1,8 @@
-// Ein- und Ausgänge des ESP32-S3: GPIO, ADC1 (12 Bit), LEDC-PWM (12 Bit) und die RGB-LED (WS2812 über RMT).
+// Ein- und Ausgänge des ESP32-S3: GPIO, ADC1 (12 Bit), LEDC-PWM (12 Bit), die RGB-LED (WS2812 über RMT)
+// und Inkrementalgeber über die Pulszähler (PCNT, vierfach ausgewertet).
 #include "driver/gpio.h"
 #include "driver/ledc.h"
+#include "driver/pulse_cnt.h"
 #include "driver/rmt_tx.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -10,9 +12,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include "mt_protocol.h"
+/** Pulszähler des ESP32-S3: 4 Einheiten (web/src/engine/io.ts erlaubt ebenso höchstens 4 Geber) */
+#define MAX_ENC 4
 
 #define LEDC_MODE LEDC_LOW_SPEED_MODE
-#define D (MT_CAP_DI | MT_CAP_DO | MT_CAP_PWM)
+#define D (MT_CAP_DI | MT_CAP_DO | MT_CAP_PWM | MT_CAP_ENC)
 #define A (D | MT_CAP_AI)
 #define P(pin, caps) {pin, caps, MT_PWM_FREE}
 
@@ -34,6 +38,52 @@ static rmt_channel_handle_t rgb_chan;
 static rmt_encoder_handle_t rgb_enc;
 static uint8_t rgb_value[3], rgb_sent[3] = {1, 1, 1}, rgb_order, rgb_percent;   // value: R, G, B wie vom Modell
 static uint8_t rgb_buf[3];
+
+// ---- Inkrementalgeber: ein Pulszähler je Geber, Zählerstand mit Überlauf (accum_count) -------------------
+#define ENC_LIMIT 30000
+typedef struct { pcnt_unit_handle_t unit; pcnt_channel_handle_t a, b; } encoder_t;
+static encoder_t enc[MAX_ENC];
+static uint8_t n_enc, enc_of[MT_MAX_IO];   // enc_of: Geber des Eintrags (Spur A)
+
+static void enc_free(void) {
+    for (uint8_t i = 0; i < n_enc; i++) {
+        encoder_t *e = &enc[i];
+        if (!e->unit) continue;
+        pcnt_unit_stop(e->unit);
+        pcnt_unit_disable(e->unit);
+        if (e->a) pcnt_del_channel(e->a);
+        if (e->b) pcnt_del_channel(e->b);
+        pcnt_unit_remove_watch_point(e->unit, ENC_LIMIT);
+        pcnt_unit_remove_watch_point(e->unit, -ENC_LIMIT);
+        pcnt_del_unit(e->unit);
+        memset(e, 0, sizeof *e);
+    }
+    n_enc = 0;
+}
+
+static const char *enc_setup(gpio_num_t a, gpio_num_t b, uint8_t at) {
+    if (n_enc == MAX_ENC) return "Zu viele Inkrementalgeber";
+    encoder_t *e = &enc[n_enc++];
+    pcnt_unit_config_t u = {.high_limit = ENC_LIMIT, .low_limit = -ENC_LIMIT, .flags.accum_count = 1};
+    pcnt_glitch_filter_config_t f = {.max_glitch_ns = 1000};
+    pcnt_chan_config_t ca = {.edge_gpio_num = a, .level_gpio_num = b}, cb = {.edge_gpio_num = b, .level_gpio_num = a};
+    if (pcnt_new_unit(&u, &e->unit) != ESP_OK) { e->unit = NULL; return "Kein Pulszähler frei"; }
+    if (pcnt_unit_set_glitch_filter(e->unit, &f) != ESP_OK || pcnt_new_channel(e->unit, &ca, &e->a) != ESP_OK || pcnt_new_channel(e->unit, &cb, &e->b) != ESP_OK)
+        return "Inkrementalgeber lässt sich nicht einrichten";
+    // Quadratur vierfach: Flanken beider Spuren zählen, Richtung aus dem Pegel der anderen Spur
+    pcnt_channel_set_edge_action(e->a, PCNT_CHANNEL_EDGE_ACTION_DECREASE, PCNT_CHANNEL_EDGE_ACTION_INCREASE);
+    pcnt_channel_set_level_action(e->a, PCNT_CHANNEL_LEVEL_ACTION_KEEP, PCNT_CHANNEL_LEVEL_ACTION_INVERSE);
+    pcnt_channel_set_edge_action(e->b, PCNT_CHANNEL_EDGE_ACTION_INCREASE, PCNT_CHANNEL_EDGE_ACTION_DECREASE);
+    pcnt_channel_set_level_action(e->b, PCNT_CHANNEL_LEVEL_ACTION_KEEP, PCNT_CHANNEL_LEVEL_ACTION_INVERSE);
+    // Geber mit offenem Kollektor brauchen Pull-ups; bei Gegentaktausgängen schaden sie nicht
+    gpio_set_pull_mode(a, GPIO_PULLUP_ONLY);
+    gpio_set_pull_mode(b, GPIO_PULLUP_ONLY);
+    if (pcnt_unit_add_watch_point(e->unit, ENC_LIMIT) != ESP_OK || pcnt_unit_add_watch_point(e->unit, -ENC_LIMIT) != ESP_OK
+        || pcnt_unit_enable(e->unit) != ESP_OK || pcnt_unit_clear_count(e->unit) != ESP_OK || pcnt_unit_start(e->unit) != ESP_OK)
+        return "Inkrementalgeber lässt sich nicht starten";
+    enc_of[at] = n_enc - 1;
+    return NULL;
+}
 
 static void rgb_free(void) {
     if (rgb_chan) { rmt_tx_wait_all_done(rgb_chan, 10); rmt_disable(rgb_chan); rmt_del_channel(rgb_chan); rgb_chan = NULL; }
@@ -92,6 +142,7 @@ static const mt_pin_t *find(uint8_t pin) {
 static void release(void) {
     if (rgb_chan) { memset(rgb_value, 0, sizeof rgb_value); rgb_show(); }   // LED aus
     rgb_free();
+    enc_free();
     for (uint8_t i = 0; i < n_conf; i++) {
         if (conf[i].mode == MT_IO_PWM) ledc_stop(LEDC_MODE, channel[i], 0);
         if (mt_io_rgb(conf[i].mode)) continue;   // gibt rgb_free() frei
@@ -102,7 +153,7 @@ static void release(void) {
 }
 
 static const char *setup(const mt_io_t *list, uint8_t n) {
-    static const uint8_t need[] = {0, MT_CAP_DI, MT_CAP_DO, MT_CAP_AI, MT_CAP_PWM, MT_CAP_DI, MT_CAP_DI, MT_CAP_RGB, MT_CAP_RGB, MT_CAP_RGB};
+    static const uint8_t need[] = {0, MT_CAP_DI, MT_CAP_DO, MT_CAP_AI, MT_CAP_PWM, MT_CAP_DI, MT_CAP_DI, MT_CAP_RGB, MT_CAP_RGB, MT_CAP_RGB, MT_CAP_ENC, MT_CAP_ENC};
     uint32_t freq[LEDC_TIMER_MAX];
     uint8_t timers = 0, channels = 0;
     for (uint8_t i = 0; i < n; i++) {
@@ -142,6 +193,14 @@ static const char *setup(const mt_io_t *list, uint8_t n) {
             channel[i] = channels++;
             break;
         }
+        case MT_IO_ENC_A: gpio_reset_pin(pin); break;   // eingerichtet mit Spur B
+        case MT_IO_ENC_B: {
+            if (!i || list[i - 1].mode != MT_IO_ENC_A) return "Spur B ohne Spur A";
+            gpio_reset_pin(pin);
+            const char *e = enc_setup(list[i - 1].pin, pin, i - 1);
+            if (e) return e;
+            break;
+        }
         case MT_IO_RGB_R: case MT_IO_RGB_G: case MT_IO_RGB_B: {
             if (!rgb_chan) gpio_reset_pin(pin);
             const char *e = rgb_setup(pin, list[i].freq_hz);
@@ -168,6 +227,8 @@ static const char *configure(const mt_io_t *list, uint8_t n) {
 }
 
 static uint16_t read_pin(uint8_t i) {
+    if (conf[i].mode == MT_IO_ENC_A) { int c = 0; pcnt_unit_get_count(enc[enc_of[i]].unit, &c); return (uint16_t)c; }
+    if (conf[i].mode == MT_IO_ENC_B) return 0;
     if (conf[i].mode != MT_IO_AI) return gpio_get_level(conf[i].pin);
     int raw;
     if (adc_oneshot_read(adc, channel[i], &raw) == ESP_OK) last[i] = raw;

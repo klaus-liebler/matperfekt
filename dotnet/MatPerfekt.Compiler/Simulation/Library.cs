@@ -24,7 +24,7 @@ public static class Library
         ["VariableValue"] = () => new VariableValue(), ["Toggle"] = () => new Toggle(),
         ["Mux"] = () => new Mux(), ["Demux"] = () => new Demux(),
         ["Submodel"] = () => new Submodel(), ["SubIn"] = () => new PassThrough(), ["SubOut"] = () => new PassThrough(),
-        ["DigitalIn"] = () => new DigitalIn(), ["DigitalOut"] = () => new Recorder(), ["AnalogIn"] = () => new AnalogIn(), ["PwmOut"] = () => new Recorder(), ["RgbLed"] = () => new RgbLed(),
+        ["DigitalIn"] = () => new DigitalIn(), ["DigitalOut"] = () => new Recorder(), ["AnalogIn"] = () => new AnalogIn(), ["EncoderIn"] = () => new EncoderIn(), ["PwmOut"] = () => new Recorder(), ["RgbLed"] = () => new RgbLed(),
         ["TriggerStart"] = () => new TriggerStart(), ["TriggerStop"] = () => new TriggerStop(), ["StopSimulation"] = () => new StopSimulation(),
         ["RepeatingSequence"] = () => new RepeatingSequence(), ["PwmGenerator"] = () => new PwmGenerator(), ["MinMax"] = () => new MinMax(), ["Divide"] = () => new Divide(),
         ["RelationalOperator"] = () => new Relational(false), ["CompareToConstant"] = () => new Relational(true), ["LogicalOperator"] = () => new Logical(),
@@ -926,6 +926,25 @@ internal sealed class DigitalIn : Source
     {
         var v = c.Hw?.Read((int)c.P("Pin"), c.T) ?? c.P("Testwert");
         c.Y[0] = c.P("Invertiert") > 0 ? 1 - v : v;   // low-aktiv, z. B. der BOOT-Taster an GPIO 0
+    }
+}
+/// <summary>Inkrementalgeber: Das Gerät liefert den Zählerstand modulo 65536; aufsummiert wird die Differenz (wie encoder_out in mp_model.c)</summary>
+internal sealed class EncoderIn : Source
+{
+    private double count;
+    private int last = -1;
+    public override void Init(Ctx c) { count = 0; last = -1; }
+    public override void Output(Ctx c)
+    {
+        var raw = c.Hw?.Read((int)c.P("PinA"), c.T);
+        if (raw is not double v) { c.Y[0] = c.P("Testwert") * c.P("Faktor"); return; }
+        if (c.Major)
+        {
+            int r = (int)v & 0xFFFF;
+            count += last < 0 ? (short)r : (short)(ushort)(r - last);
+            last = r;
+        }
+        c.Y[0] = count * c.P("Faktor");
     }
 }
 internal sealed class AnalogIn : Source

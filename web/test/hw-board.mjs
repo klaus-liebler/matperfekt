@@ -48,11 +48,12 @@ try {
     console.log(`Board: ${name}`);
     const wanted = process.argv.slice(2), results = [];
     for (const test of await page.evaluate(() => window.hw.names())) {
-      if (wanted.length && !wanted.includes(test)) continue;
+      // live-…: braucht jemanden am Board (z. B. Geber drehen), läuft nur, wenn ausdrücklich genannt
+      if (wanted.length ? !wanted.includes(test) : test.startsWith('live-')) continue;
       const t0 = Date.now(), r = await page.evaluate(n => window.hw.run(n), test);
       results.push({ test, ...r, ms: Date.now() - t0 });
-      console.log(`${r.ok ? '✓' : '✗'} ${test}: ${r.msg}`);
-      if (!r.ok) { failed++; if (r.detail) console.log(JSON.stringify(r.detail).slice(0, 600)); }
+      console.log(`${r.skipped ? '–' : r.ok ? '✓' : '✗'} ${test}: ${r.msg}`);
+      if (!r.ok && !r.skipped) { failed++; if (r.detail) console.log(JSON.stringify(r.detail).slice(0, 600)); }
     }
     await page.evaluate(() => window.hw.close());
     writeFileSync(resolve(web, 'test/hw/ergebnis.json'), JSON.stringify({ board: name, date: new Date().toISOString(), results }, null, 2));

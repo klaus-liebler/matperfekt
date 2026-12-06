@@ -12,7 +12,7 @@ const CONTINUOUS = new Set(['Sine', 'Step', 'Ramp', 'Pulse', 'Clock', 'FromWorks
   'TransportDelay', 'PTn', 'PID', 'PIDT1', 'RateLimiter', 'ActuatorRate', 'ActuatorMotor', 'ZeroPole', 'StateSpace', 'RepeatingSequence', 'PwmGenerator', 'Derivative']);
 const CONSTANT = new Set(['Constant', 'VariableValue', 'Toggle']);
 /** Eingänge vom Gerät: einmal je Grundschritt gemessen */
-const SAMPLED = new Set(['AnalogIn', 'DigitalIn']);
+const SAMPLED = new Set(['AnalogIn', 'DigitalIn', 'EncoderIn']);
 
 const key = (r: Rate) => (r.kind === 'discrete' ? `d${r.ts}` : r.kind);
 

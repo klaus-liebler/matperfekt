@@ -1,9 +1,11 @@
 // Ein- und Ausgänge eines Geräts: Welche Pins braucht das Modell, und geht das zusammen?
 import type { BlockInstance } from './model';
 
-export const Cap = { DI: 1, DO: 2, AI: 4, PWM: 8, RGB: 16 } as const;
+export const Cap = { DI: 1, DO: 2, AI: 4, PWM: 8, RGB: 16, ENC: 32 } as const;
 /** Modus der drei Kanäle einer RGB-LED (WS2812): Rot, Grün, Blau auf demselben Pin */
 export const RGB_MODES = [7, 8, 9];
+/** Spur A und B eines Inkrementalgebers; A liefert den Zählerstand modulo 65536 */
+export const ENC_MODES = [10, 11];
 /** group: Pins derselben Gruppe haben immer dieselbe PWM-Frequenz. 255: frei zuteilbar */
 export interface PinInfo { pin: number; caps: number; group: number }
 /** timers: so viele verschiedene PWM-Frequenzen gleichzeitig */
@@ -16,7 +18,7 @@ const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i)
 /** Gilt, solange kein Gerät verbunden ist (wie firmware/esp32s3/main/io.c). */
 export const ESP32S3: IoCaps = { timers: 4, channels: 8, minHz: 20, maxHz: 19531,
   pins: [{ pin: 0, caps: Cap.DI, group: FREE },   // BOOT-Taster: nur Eingang
-    ...[...range(1, 18), 21, ...range(38, 42), 47, 48].map(pin => ({ pin, caps: Cap.DI | Cap.DO | Cap.PWM | (pin <= 10 ? Cap.AI : 0) | (pin === 48 || pin === 38 ? Cap.RGB : 0), group: FREE }))] };
+    ...[...range(1, 18), 21, ...range(38, 42), 47, 48].map(pin => ({ pin, caps: Cap.DI | Cap.DO | Cap.PWM | Cap.ENC | (pin <= 10 ? Cap.AI : 0) | (pin === 48 || pin === 38 ? Cap.RGB : 0), group: FREE }))] };
 /** Hinweise zu Pins mit Sonderrolle beim ESP32-S3 (kein Fehler) */
 export const pinNote = (pin: number): string | undefined =>
   pin === 0 ? 'GPIO 0 ist der BOOT-Taster: gedrückt = 0 (low-aktiv, „Invertiert“ liefert gedrückt = 1). Beim Einschalten nicht gedrückt halten, sonst startet der Bootloader'
@@ -29,6 +31,7 @@ const TYPES: Record<string, { name: string; cap: number; mode: (p: (n: string) =
   AnalogIn: { name: 'analoger Eingang', cap: Cap.AI, mode: () => 3 },
   PwmOut: { name: 'PWM-Ausgang', cap: Cap.PWM, mode: () => 4 },
   RgbLed: { name: 'RGB-LED', cap: Cap.RGB, mode: () => RGB_MODES[0] },
+  EncoderIn: { name: 'Inkrementalgeber', cap: Cap.ENC, mode: () => ENC_MODES[0] },
 };
 export const isIo = (type: string) => type in TYPES;
 export const PWM_HZ = 1000;
@@ -43,12 +46,14 @@ export const rgbConfig = (order: number, brightness: number) => (order === 1 ? 1
 /** Blöcke mit ausgerechneten Parametern. */
 export function ioPins(blocks: BlockInstance[]): IoPin[] {
   return blocks.filter(b => isIo(b.type)).flatMap(b => {
-    const p = (n: string) => Number(b.params[n] ?? (n === 'Pin' ? 1 : n === 'Frequenz' ? PWM_HZ : 0));
+    const p = (n: string) => Number(b.params[n] ?? (n === 'Pin' ? 1 : n === 'PinA' ? 4 : n === 'PinB' ? 5 : n === 'Frequenz' ? PWM_HZ : 0));
     if (b.type === 'RgbLed') {
       // Drei Kanäle auf einem Pin, Blau zuletzt: Dann schreibt das Gerät die Farbe
       const freq = rgbConfig(Number(b.params.Farbfolge ?? 0), Number(b.params.Helligkeit ?? RGB_BRIGHTNESS));
       return RGB_MODES.map((mode, port) => ({ block: b.id, pin: Number(b.params.Pin ?? RGB_PIN), mode, freq, output: true, port }));
     }
+    // Spur A zuerst: ihr Wert ist der Zählerstand, das Gerät richtet den Zähler mit Spur B ein
+    if (b.type === 'EncoderIn') return [{ block: b.id, pin: p('PinA'), mode: ENC_MODES[0], freq: 0, output: false }, { block: b.id, pin: p('PinB'), mode: ENC_MODES[1], freq: 0, output: false }];
     return [{ block: b.id, pin: p('Pin'), mode: TYPES[b.type].mode(p), freq: b.type === 'PwmOut' ? p('Frequenz') : 0, output: TYPES[b.type].cap === Cap.DO || TYPES[b.type].cap === Cap.PWM }];
   });
 }
@@ -62,8 +67,11 @@ export function ioProblems(blocks: BlockInstance[], caps: IoCaps): Map<string, s
     const t = TYPES[type.get(p.block)!], info = caps.pins.find(i => i.pin === p.pin), twin = pins.find(q => q.block !== p.block && q.pin === p.pin);
     const able = caps.pins.filter(i => i.caps & t.cap).map(i => i.pin).join(', ');
     let e: string | undefined;
+    const same = t.cap === Cap.ENC && pins.filter(q => q.block === p.block && q.pin === p.pin).length > 1;
     if (!info || !(info.caps & t.cap)) e = `Pin ${p.pin} geht nicht als ${t.name}. Möglich: ${able}`;
+    else if (same) e = 'Spur A und Spur B brauchen verschiedene Pins';
     else if (twin) e = `Pin ${p.pin} benutzt auch ${twin.block}`;
+    else if (t.cap === Cap.ENC && pins.filter(q => q.mode === ENC_MODES[0]).length > 4) e = 'Das Gerät hat nur 4 Pulszähler: höchstens 4 Inkrementalgeber';
     else if (t.cap === Cap.PWM) {
       const other = info.group === FREE ? undefined : pwm.find(q => q.freq !== p.freq && caps.pins.find(i => i.pin === q.pin)?.group === info.group);
       if (!(p.freq >= caps.minHz && p.freq <= caps.maxHz)) e = `Frequenz muss zwischen ${caps.minHz} und ${caps.maxHz} Hz liegen`;

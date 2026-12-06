@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { deviceModel } from '../src/engine/device-model';
+import { ioPins } from '../src/engine/io';
 import { DeviceRun, loadPercent } from '../src/engine/device-run';
 import { library, replaceBlocks } from '../src/engine/library';
 import type { Model } from '../src/engine/model';
@@ -53,7 +54,7 @@ const line = (from: string, to: string, port = 0) => ({ from: { block: from, por
 describe('Modell auf dem Gerät', () => {
   it('rechnet jeden Block wie der Simulator, mit jedem Solver', () => {
     // Alle Blöcke hängen an Quellen mit verschiedenen Signalen
-    const skip = new Set(['Scope', 'ToWorkspace', 'DigitalOut', 'PwmOut', 'DigitalIn', 'AnalogIn', 'Submodel', 'Mux', 'Demux', 'TriggerStop', 'StopSimulation', 'Terminator', 'Goto', 'From']); // Trigger Stop: eigener Test // Vektoren: nicht auf dem Gerät
+    const skip = new Set(['Scope', 'ToWorkspace', 'DigitalOut', 'PwmOut', 'DigitalIn', 'AnalogIn', 'EncoderIn', 'Submodel', 'Mux', 'Demux', 'TriggerStop', 'StopSimulation', 'Terminator', 'Goto', 'From']); // Trigger Stop: eigener Test // Vektoren: nicht auf dem Gerät
     const all = library.filter(t => !skip.has(t.type) && !t.type.startsWith('cs:'));
     expect(all.length).toBeGreaterThan(25);
     for (const solver of ['rk4', 'heun', 'euler'] as const) for (let part = 0; part < all.length; part += 14) {
@@ -172,6 +173,13 @@ describe('Modell auf dem Gerät', () => {
   it('bedient die Pins', () => {
     const m: Model = { stopTime: 1, step: 0.001, lines: [line('ein', 'k'), line('k', 'aus'), line('d', 's')], blocks: [block('d', 'DigitalIn', { Pin: 2 }), block('ein', 'AnalogIn', { Pin: 1 }), block('k', 'Gain', { K: 2.5 }), block('aus', 'PwmOut', { Pin: 5 }), block('s', 'ToWorkspace')] };
     expect(runC(m, 2)).toEqual([[1000, 2500], [1000, 2500], [1000, 2500]]);
+  }, 60000);
+
+  it('liest den Inkrementalgeber über zwei Pins (A und B) und rechnet in Einheiten um', () => {
+    // Der Testaufbau liefert an jedem Eingang 1000: Zählerstand 1000 · Faktor 0,25 = 250
+    const m: Model = { stopTime: 1, step: 0.001, lines: [line('e', 's')], blocks: [block('e', 'EncoderIn', { PinA: 4, PinB: 5, Faktor: 0.25 }), block('s', 'ToWorkspace')] };
+    expect(runC(m, 2)).toEqual([[250], [250], [250]]);
+    expect(ioPins(m.blocks).map(p => [p.pin, p.mode])).toEqual([[4, 10], [5, 11]]);
   }, 60000);
 
   it('steuert die RGB-LED: Eingänge R, G, B je 0 bis 255, begrenzt und gerundet', () => {

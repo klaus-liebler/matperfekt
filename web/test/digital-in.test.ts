@@ -27,3 +27,18 @@ describe('Digitaler Eingang', () => {
     expect(() => deviceModel(model(1, 0))).not.toThrow();
   });
 });
+
+describe('Inkrementalgeber', () => {
+  it('braucht zwei verschiedene Pins mit Zähler, höchstens vier Geber', () => {
+    const enc = (id: string, a: number, b: number) => blk(id, 'EncoderIn', { PinA: a, PinB: b });
+    expect(ioProblems([enc('e', 4, 5)], ESP32S3).size).toBe(0);
+    expect(ioProblems([enc('e', 4, 4)], ESP32S3).get('e')).toBeTruthy();
+    expect(ioProblems([enc('a', 1, 2), enc('b', 4, 5), enc('c', 6, 7), enc('d', 8, 9), enc('f', 10, 11)], ESP32S3).get('f')).toBeTruthy();
+  });
+
+  it('ohne Gerät liefert er Testwert · Faktor', () => {
+    const m: Model = { stopTime: 0.1, step: 0.01, blocks: [blk('e', 'EncoderIn', { Testwert: 400, Faktor: 0.5 }), blk('s', 'Scope')],
+      lines: [{ from: { block: 'e', port: 0 }, to: { block: 's', port: 0 } }] };
+    expect(simulate(m).scopes.get('s')![0].at(-1)).toBe(200);
+  });
+});

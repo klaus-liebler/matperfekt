@@ -313,6 +313,10 @@ export const library: BlockType[] = [
   { type: 'AnalogIn', category: 'Hardware', label: 'Analoger Eingang', inputs: 0, outputs: 1, directFeedthrough: false,
     params: [{ name: 'Pin', default: 1 }, { name: 'Min', default: 0, tunable: true, help: 'Ausgabe beim Messwert 0' }, { name: 'Max', default: 4095, tunable: true, help: 'Ausgabe beim Messwert 4095' },
       { ...TEST, help: 'Messwert 0 bis 4095, wenn kein Gerät mitläuft' }] },
+  { type: 'EncoderIn', category: 'Hardware', label: 'Inkrementalgeber', inputs: 0, outputs: 1, directFeedthrough: false,
+    params: [{ name: 'PinA', default: 4, help: 'Spur A. Pull-ups sind eingeschaltet (Geber mit offenem Kollektor)' }, { name: 'PinB', default: 5, help: 'Spur B. Dreht der Geber falsch herum: A und B tauschen oder Faktor negativ' },
+      { name: 'Faktor', default: 1, tunable: true, help: 'Ausgang = Zählerstand · Faktor. Gezählt wird vierfach: bei 100 Strichen je Umdrehung ergibt 360/400 den Winkel in Grad' },
+      { ...TEST, help: 'Zählerstand, wenn kein Gerät mitläuft' }] },
   { type: 'PwmOut', category: 'Hardware', label: 'PWM-Ausgang', inputs: 1, outputs: 0, directFeedthrough: true, record: true,
     params: [{ name: 'Pin', default: 1, help: 'Eingang 0 bis 4095, 4095 ist dauernd an' }, { name: 'Frequenz', default: PWM_HZ, help: 'In Hz. Je nach Gerät teilen sich mehrere Ausgänge eine Frequenz' }] },
   // Eingänge R, G, B je 0 bis 255. Der Block zeigt die Farbe auch ohne Gerät.

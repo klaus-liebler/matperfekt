@@ -10,7 +10,8 @@ import type { Model } from '../../src/engine/model';
 import { EspLoader, loadFirmware, serialTransport, webSerial } from '../../src/hw/esp-flasher';
 import { FIRMWARE, FIRMWARE_MANIFEST } from '../../src/hw/firmware-dir';
 
-type Check = { ok: boolean; msg: string; detail?: unknown };
+/** skipped: Aufbau fehlt (z. B. Drahtbrücke), zählt nicht als Fehler */
+type Check = { ok: boolean; msg: string; detail?: unknown; skipped?: boolean };
 let dev: MtDevice;
 const inbox: DeviceMessage[] = [];
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
@@ -282,6 +283,63 @@ const tests: Record<string, () => Promise<Check>> = {
     await next('modelState');
     const bad = cases.filter(([id, , , , want]) => got[id] !== want).map(([id, type, , , want]) => `${type}: ${got[id]} statt ${want}`);
     return { ok: !bad.length && signals.length === cases.length, msg: bad.length ? bad.join('; ') : `${cases.length} Blöcke rechnen auf dem Gerät wie erwartet`, detail: got };
+  },
+
+  /** Inkrementalgeber mit Drahtbrücken GPIO 6 → 4 (A) und 7 → 5 (B): das Modell erzeugt ein Quadratursignal (40 ms Periode,
+   *  B um 10 ms später) und zählt es mit dem Pulszähler. Vierfach gezählt: 100 Flanken je Sekunde, A vor B zählt aufwärts. */
+  async encoder() {
+    flush();
+    const m: Model = { stopTime: Infinity, step: 0.001, solver: 'rk4', blocks: [
+      block('qa', 'Pulse', { Periode: 0.04, Breite_Prozent: 50 }), block('qb', 'Pulse', { Periode: 0.04, Breite_Prozent: 50, Verzoegerung: 0.01 }),
+      block('oa', 'DigitalOut', { Pin: 6 }), block('ob', 'DigitalOut', { Pin: 7 }),
+      block('e', 'EncoderIn', { PinA: 4, PinB: 5, Faktor: 1 }), block('w', 'ToWorkspace', { Variable: 'zaehler' })],
+    lines: [line('qa', 'oa'), line('qb', 'ob'), line('e', 'w')] };
+    await send(...encode.modelLoad(deviceModel(m).image));
+    const st0 = await next('modelState');
+    if (st0.message) return { ok: false, msg: st0.message };
+    await send(encode.hello(), encode.list());
+    const { info } = await next('info');
+    await next('signals');
+    await send(encode.modelRun(2000), encode.start(1, 1));
+    const pts: [number, number][] = [];
+    for (let k = 0; k < 40; k++) {
+      const d = await next('data', 1000);
+      for (let j = 0; j < d.data.nSamples; j++) pts.push([(d.data.tick + j) / info.baseRateHz, d.data.values[j]]);
+    }
+    await send(encode.stop(), encode.modelLoad(new Uint8Array())[0]);
+    await next('modelState');
+    const [t0, c0] = pts[0], [t1, c1] = pts.at(-1)!, rate = (c1 - c0) / (t1 - t0);
+    if (c1 === c0) return { ok: false, skipped: true, msg: 'Zähler steht: Drahtbrücken GPIO 6 → 4 und 7 → 5 fehlen (oder kein Geber angeschlossen)' };
+    const ok = Math.abs(rate - 100) < 2;
+    return { ok, msg: `${pts.length} Werte über ${(t1 - t0).toFixed(2)} s: ${c1 - c0} Flanken, ${rate.toFixed(1)}/s (erwartet 100/s, aufwärts)`, detail: { c0, c1, rate } };
+  },
+
+  /** Echter Geber an GPIO 4 (A) und 5 (B): zeichnet 20 s auf, während jemand dreht. Wertet aus: Spanne, Richtungswechsel,
+   *  größter Sprung je Millisekunde (über 4 deutet auf Prellen oder zu schnelles Drehen) und Zappeln im Stillstand. */
+  async 'live-geber'() {
+    flush();
+    const m: Model = { stopTime: Infinity, step: 0.001, solver: 'rk4', blocks: [block('e', 'EncoderIn', { PinA: 4, PinB: 5, Faktor: 1 }), block('w', 'ToWorkspace', { Variable: 'zaehler' })], lines: [line('e', 'w')] };
+    await send(...encode.modelLoad(deviceModel(m).image));
+    const st0 = await next('modelState');
+    if (st0.message) return { ok: false, msg: st0.message };
+    await send(encode.hello(), encode.list());
+    await next('info'); await next('signals');
+    await send(encode.modelRun(25000), encode.start(1, 1));
+    const v: number[] = [];
+    const end = performance.now() + 20000;
+    while (performance.now() < end) { const d = await next('data', 2000); for (let j = 0; j < d.data.nSamples; j++) v.push(d.data.values[j]); }
+    await send(encode.stop(), encode.modelLoad(new Uint8Array())[0]);
+    await next('modelState');
+    let jump = 0, turns = 0, dir = 0, up = 0, down = 0;
+    for (let i = 1; i < v.length; i++) {
+      const d = v[i] - v[i - 1];
+      jump = Math.max(jump, Math.abs(d));
+      if (d > 0) up += d; else down -= d;
+      if (d && Math.sign(d) !== dir) { if (dir) turns++; dir = Math.sign(d); }
+    }
+    const min = Math.min(...v), max = Math.max(...v);
+    if (max === min) return { ok: false, skipped: true, msg: `${v.length} Werte, Zähler steht bei ${min}: nicht gedreht oder Geber nicht an GPIO 4/5` };
+    return { ok: jump <= 4, msg: `${v.length} Werte: Start ${v[0]}, Ende ${v.at(-1)}, Spanne ${min} … ${max}, aufwärts ${up}, abwärts ${down}, ${turns} Richtungswechsel, größter Sprung ${jump}/ms`, detail: { min, max, up, down, turns, jump } };
   },
 
   /** Schalter (Toggle) auf dem Gerät: Umschalten wie ein Klick in der App, ohne neuen Start */

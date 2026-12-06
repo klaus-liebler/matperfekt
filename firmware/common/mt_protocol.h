@@ -28,11 +28,13 @@ typedef struct { const char *name; volatile float *value; } mt_signal_t;
 typedef struct { const char *name; volatile float *value; float min, max; } mt_param_t;
 
 // ---- Ein- und Ausgänge (Protokoll v2) ---------------------------------------------
-enum { MT_CAP_DI = 1, MT_CAP_DO = 2, MT_CAP_AI = 4, MT_CAP_PWM = 8, MT_CAP_RGB = 16 };
+enum { MT_CAP_DI = 1, MT_CAP_DO = 2, MT_CAP_AI = 4, MT_CAP_PWM = 8, MT_CAP_RGB = 16, MT_CAP_ENC = 32 };
 /** MT_IO_RGB_R/G/B: die drei Kanäle einer adressierbaren LED (WS2812) auf demselben Pin, je 0…255.
     Im Feld freq_hz: Bit 0…7 Farbfolge (0 GRB, 1 RGB), Bit 8…15 größte Helligkeit in Prozent. */
+/** MT_IO_ENC_A/B: Spur A und B eines Inkrementalgebers (Quadratur, vierfach ausgewertet), B direkt nach A in der Liste.
+    Wert von A: Zählerstand modulo 65536 (das Modell bildet daraus die Differenz), B liefert 0. */
 enum { MT_IO_DI = 1, MT_IO_DO = 2, MT_IO_AI = 3, MT_IO_PWM = 4, MT_IO_DI_PULLUP = 5, MT_IO_DI_PULLDOWN = 6,
-       MT_IO_RGB_R = 7, MT_IO_RGB_G = 8, MT_IO_RGB_B = 9 };
+       MT_IO_RGB_R = 7, MT_IO_RGB_G = 8, MT_IO_RGB_B = 9, MT_IO_ENC_A = 10, MT_IO_ENC_B = 11 };
 static inline bool mt_io_rgb(uint8_t mode) { return mode >= MT_IO_RGB_R && mode <= MT_IO_RGB_B; }
 static inline bool mt_io_output(uint8_t mode) { return mode == MT_IO_DO || mode == MT_IO_PWM || mt_io_rgb(mode); }
 /** Größter Wert eines Ausgangs: digital 1, PWM 4095, RGB-Kanal 255 */

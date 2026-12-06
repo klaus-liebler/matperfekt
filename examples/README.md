@@ -21,6 +21,7 @@ Ein Modell simuliert sofort nach dem Öffnen. Parameter lassen sich rechts ände
 | `submodell-regelkreis` | Regelkreis mit der Strecke als Submodell, beschriftet mit Text und Rechteck |
 | `eigener-csharp-block` | Regelkreis mit Sättigung und PT2 aus eigenem C#-Code |
 | `vektorsignale` | Ein PID-Regler für drei Strecken (PT1, PT2, PTn) auf einmal: Das Signal ist ein Vektor der Breite 3. Der Regelfehler und der Regler rechnen elementweise, der Demux teilt auf die Strecken auf und der Mux fasst die Istwerte wieder zusammen. Breite Leitungen sind dicker gezeichnet, an ihnen steht die Breite. |
+| `inkrementalgeber` | Inkrementalgeber am ESP32-S3: Spur A an GPIO 4, Spur B an GPIO 5, GND an GND; Signale höchstens 3,3 V (Open-Collector-Geber direkt, die Pull-ups sind an). Ohne Geber zwei Drahtbrücken GPIO 6 → 4 und 7 → 5: Das Modell erzeugt dort ein Quadratursignal, der Zähler steigt um 100 je Sekunde. **Gerät verbinden**, dann **Auf Gerät** (in Echtzeit ist das Quadratursignal aus dem Browser zu langsam). Faktor 360/(4·Striche) zeigt Grad |
 
 ## Skripte (`skripte/`)
 
