@@ -6,7 +6,7 @@ import type { Model } from './model';
 export type Rate = { kind: 'continuous' } | { kind: 'discrete'; ts: number } | { kind: 'constant' } | { kind: 'hybrid' };
 
 /** Parameter mit der eigenen Abtastzeit */
-const OWN: Record<string, string> = { UnitDelay: 'Abtastzeit', ZOH: 'Abtastzeit', DiscreteIntegrator: 'Abtastzeit', RateTransition: 'Abtastzeit', Noise: 'Abtastzeit', AdcSampling: 'Abtastintervall' };
+const OWN: Record<string, string> = { UnitDelay: 'Abtastzeit', ZOH: 'Abtastzeit', DiscreteIntegrator: 'Abtastzeit', DiscretePID: 'Abtastzeit', RateTransition: 'Abtastzeit', Noise: 'Abtastzeit', AdcSampling: 'Abtastintervall' };
 /** Zeitabhängige Quellen und Blöcke mit kontinuierlichen Zuständen */
 const CONTINUOUS = new Set(['Sine', 'Step', 'Ramp', 'Pulse', 'Clock', 'FromWorkspace', 'Integrator', 'IntegratorLimited', 'PT1', 'PT1T2', 'PT2', 'DT1', 'TransferFcn',
   'TransportDelay', 'PTn', 'PID', 'PIDT1', 'RateLimiter', 'ActuatorRate', 'ActuatorMotor']);

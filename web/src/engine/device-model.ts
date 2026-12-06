@@ -15,7 +15,7 @@ const MAX_SIGNALS = 32, MAX_PAYLOAD = 1024, MAX_NAME = 29, MAX_IMAGE = 65535;
 const NONE = 0xffff;
 
 interface Code {
-  id: number; params?: string[]; values?(n: Node, pin: number): number[]; vector?(n: Node): number[];
+  id: number; params?: string[]; /** Variante je nach Parametern */ pick?(n: Node): Code; /** Zahl der Quellen, falls fest (sonst die Eingänge des Blocks) */ inputs?: number; values?(n: Node, pin: number): number[]; vector?(n: Node): number[];
   /** Eigene C#-Blöcke: immer drei Quellen, vor den Parametern ihre Zahl, statt Zahlen Bytecode */
   csharp?: number[];
 }
@@ -29,6 +29,9 @@ function csharpCode(n: Node): Code {
 const PID_PARAMS = ['Kp', 'Ki', 'Kd', 'N', 'Struktur', 'Tn', 'Tv', 'I_aktiv', 'D_aktiv', 'AntiWindup', 'I_min', 'I_max', 'u_min', 'u_max', 'T1'];
 /** −1: Diesen Parameter gibt es nur beim anderen Regler. */
 const PID_CODE: Code = { id: 22, params: PID_PARAMS, values: n => PID_PARAMS.map(k => n.p[k] ?? -1) };
+/** 2-DOF: Sollwert und Istwert, dazu Eingang und die Gewichte b, c */
+const PID2_PARAMS = [...PID_PARAMS, 'Eingang', 'b', 'c'];
+const PID2_CODE: Code = { id: 44, params: PID2_PARAMS, values: n => PID2_PARAMS.map(k => n.p[k] ?? -1) };
 /** Nummer und Parameter jedes Blocks wie in mp_model.c */
 const CODE: Record<string, Code> = {
   Sine: { id: 0, params: ['Amplitude', 'Frequenz_Hz', 'Phase_rad', 'Offset'] },
@@ -55,12 +58,14 @@ const CODE: Record<string, Code> = {
   PT1: { id: 19, params: ['K', 'T'] },
   DT1: { id: 20, params: ['K', 'T'] },
   TransferFcn: { id: 21, vector: n => { const { a, b } = tfCoeffs(n.v.Zaehler, n.v.Nenner); return [b[0], ...a.slice(1).map((aj, j) => b[j + 1] - aj * b[0]), ...a.slice(1)]; } },
-  PID: PID_CODE, PIDT1: PID_CODE,
+  PID: { ...PID_CODE, pick: n => (n.p.Eingang === 1 ? PID2_CODE : PID_CODE) }, PIDT1: { ...PID_CODE, pick: n => (n.p.Eingang === 1 ? PID2_CODE : PID_CODE) },
   TransportDelay: { id: 23, params: ['Totzeit', 'Anfangswert'] },
   UnitDelay: { id: 24, params: ['Abtastzeit', 'Anfangswert'] },
   ZOH: { id: 25, params: ['Abtastzeit'] },
   RateTransition: { id: 25, params: ['Abtastzeit'] }, // auf dem Raster der Schrittweite dasselbe wie das Halteglied
   DiscreteIntegrator: { id: 26, params: ['K', 'Abtastzeit', 'Anfangswert'] },
+  // Mit einem Eingang bleibt die zweite Quelle offen (0)
+  DiscretePID: { id: 43, inputs: 2, params: ['Eingang', 'Kp', 'Ki', 'Kd', 'N', 'b', 'c', 'Abtastzeit', 'Methode', 'Begrenzung', 'u_min', 'u_max', 'AntiWindup', 'Kb'] },
   DigitalIn: { id: 27, values: (n, pin) => [pin, n.p.Invertiert ? 1 : 0] },
   Lookup: { id: 30, params: ['Interpolation', 'Extrapolation'], vector: n => [...n.v.X, ...n.v.Y, ...(n.p.Interpolation === 2 ? splineM(n.v.X, n.v.Y) : n.v.X.map(() => 0))] },
   PTn: { id: 31, params: ['K'], values: n => { const q = ptnOf(n.p); return [n.p.K, q.n, q.T, q.Tt]; } },
@@ -141,10 +146,10 @@ export function deviceModel(model: Model, caps: IoCaps = ESP32S3): DeviceModel {
   const tunable: (DeviceParam & { block: number; param: number; knob: boolean })[] = [];
   for (const [i, n] of blocks.entries()) {
     try {
-      const code = CODE[n.bt.type] ?? csharpCode(n), names = code.params ?? [];
+      const base = CODE[n.bt.type] ?? csharpCode(n), code = base.pick?.(n) ?? base, names = code.params ?? [];
       const values = code.values?.(n, pins.findIndex(p => p.block === n.id)) ?? names.map(k => n.p[k]);
       w.u8(code.id);
-      for (let k = 0; k < (code.csharp ? 3 : n.src.length); k++) w.u16(source(n, k));
+      for (let k = 0; k < (code.csharp ? 3 : code.inputs ?? n.src.length); k++) w.u16(source(n, k));
       if (code.csharp) {
         if (values.length > 255) throw new Error('Höchstens 255 Parameter');
         w.u8(values.length);

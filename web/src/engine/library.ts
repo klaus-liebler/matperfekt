@@ -23,9 +23,15 @@ const tfStates = (r: Resolved) => { try { return tfCoeffs(r.v.Zaehler, r.v.Nenne
 
 const parallel = (p: Record<string, number>) => p.Struktur !== 1, ideal = (p: Record<string, number>) => p.Struktur === 1;
 
+/** PID mit einem Eingang (Regelfehler) oder zwei (2-DOF: Sollwert und Istwert, Sollwertgewichte b und c) */
+const EINGANG: ParamDef = { name: 'Eingang', default: 0, options: ['Regelfehler e', 'Sollwert w und Istwert y (2-DOF)'], help: '2-DOF: P- und D-Anteil wirken mit den Gewichten b und c auf den Sollwert, der I-Anteil auf den ganzen Regelfehler' };
+const WEIGHT_B: ParamDef = { name: 'b', default: 1, tunable: true, when: p => p.Eingang === 1, help: 'Sollwertgewicht des P-Anteils: Kp·(b·w − y). Kleiner als 1: weniger Überschwingen auf Sollwertsprünge' };
+const WEIGHT_C: ParamDef = { name: 'c', default: 0, tunable: true, when: p => p.Eingang === 1, help: 'Sollwertgewicht des D-Anteils: 0 vermeidet den Stoß bei Sollwertsprüngen' };
+
 const pidBlock = (type: string, label: string, filter: ParamDef, d = { Kd: 0, Tv: 0 }): BlockType => (
-  { type, category: 'Kontinuierlich', label, inputs: 1, outputs: 1, states: 2, directFeedthrough: true,
+  { type, category: 'Kontinuierlich', label, inputs: r => (r.p.Eingang === 1 ? 2 : 1), outputs: 1, states: 2, directFeedthrough: true,
     params: [{ name: 'Struktur', default: 0, options: ['Parallel', 'Ideal'], help: 'Parallel: Kp + Ki/s + Kd·s. Ideal: Kp·(1 + 1/(Tn·s) + Tv·s)' },
+      EINGANG, WEIGHT_B, WEIGHT_C,
       { name: 'Kp', default: 2, tunable: true },
       { name: 'I_aktiv', default: 1, tunable: true, check: true },
       { name: 'Ki', default: 1, tunable: true, when: parallel },
@@ -156,6 +162,20 @@ export const library: BlockType[] = [
     params: [{ name: 'Abtastzeit', default: 0.1, help: 'Abtastzeit des Ausgangs in s. Schnell → langsam: tastet ab und hält; langsam → schnell: hält den letzten Wert' }] },
   { type: 'DiscreteIntegrator', category: 'Diskret', label: 'Diskreter Integrator', inputs: 1, outputs: 1, directFeedthrough: false,
     params: [{ name: 'K', default: 1, tunable: true }, { name: 'Abtastzeit', default: 0.1 }, { name: 'Anfangswert', default: 0 }] },
+  { type: 'DiscretePID', category: 'Diskret', label: 'Diskreter PID-Regler', inputs: r => (r.p.Eingang === 1 ? 2 : 1), outputs: 1, directFeedthrough: true,
+    params: [EINGANG,
+      { name: 'Kp', default: 2, tunable: true },
+      { name: 'Ki', default: 1, tunable: true },
+      { name: 'Kd', default: 0, tunable: true },
+      { name: 'N', default: 10, tunable: true, help: 'Filterkoeffizient des D-Anteils in 1/s. Bei Vorwärts-Euler stabil nur mit N·Abtastzeit < 2' },
+      WEIGHT_B, WEIGHT_C,
+      { name: 'Abtastzeit', default: 0.1, help: 'Abtastzeit Ts in s. Zwischen den Abtastzeitpunkten hält der Regler die Stellgröße' },
+      { name: 'Methode', default: 0, options: ['Vorwärts-Euler', 'Rückwärts-Euler', 'Trapez (Tustin)'], help: 'Diskretisierung von I-Anteil und D-Filter: Ts/(z−1), Ts·z/(z−1) oder Ts/2·(z+1)/(z−1)' },
+      { name: 'Begrenzung', default: 0, check: true, help: 'Stellgröße auf u_min … u_max begrenzen' },
+      { name: 'u_min', default: -10, tunable: true, when: p => p.Begrenzung === 1, help: 'Kleinste Stellgröße' },
+      { name: 'u_max', default: 10, tunable: true, when: p => p.Begrenzung === 1, help: 'Größte Stellgröße' },
+      { name: 'AntiWindup', default: 1, options: ['keiner', 'Clamping (I-Anteil anhalten)', 'Back-Calculation (zurückrechnen)'], when: p => p.Begrenzung === 1 },
+      { name: 'Kb', default: 1, tunable: true, when: p => p.Begrenzung === 1 && p.AntiWindup === 2, help: 'Rückführverstärkung der Back-Calculation in 1/s, üblich etwa Ki/Kp' }] },
 
   { type: 'Lookup', category: 'Unstetigkeiten', label: 'Kennlinie', inputs: 1, outputs: 1, directFeedthrough: true,
     params: [{ name: 'X', default: [0, 1], help: 'Stützpunkte x, streng steigend (Tabelle unten, CSV-Import)' }, { name: 'Y', default: [0, 1], help: 'Werte an den Stützpunkten' },

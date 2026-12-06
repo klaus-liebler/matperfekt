@@ -86,6 +86,27 @@ Print($"Endwert {Num(r["Scope"][0][^1])}");
 Endwert 2
 ```
 
+```csharp test
+// Diskreter PID-Regler (Abtastzeit 0,1 s, Tustin) mit zwei Freiheitsgraden und Begrenzung an einer PT1-Strecke.
+// Sollwertgewicht b < 1 nimmt den Stoß des P-Anteils auf Sollwertsprünge heraus: weniger Überschwingen, gleiche Störantwort
+var m = new Model(8, 0.01);
+var w = m.Add("Step", new { Zeit = 0, Endwert = 1 }, "Sollwert");
+var r = m.Add("DiscretePID", new { Eingang = 1, Kp = 3, Ki = 4, b = 1, Abtastzeit = 0.1, Methode = 2, Begrenzung = 1, u_min = 0, u_max = 5 }, "Regler");
+var g = m.Add("PT1", new { K = 1, T = 1 }, "Strecke");
+var y = m.Add("SubOut", null, "y");
+m.Connect(w, r.In(0)).Connect(g, r.In(1)).Connect(r, g).Connect(g, y);
+foreach (var b in new[] { 1.0, 0.3 })
+{
+    var yb = Sim(m, ("Regler.b", b)).Out["y"].Y;
+    Print($"b = {Num(b)}: Maximum {Num(yb.Max())}, y(8 s) = {Num(yb[^1])}");
+}
+```
+
+```text
+b = 1: Maximum 1.0318, y(8 s) = 1
+b = 0.3: Maximum 1, y(8 s) = 1
+```
+
 ## Dateien (CSV und Text)
 
 Skripte lesen und schreiben Dateien im Projektordner (`.csv`, `.txt`, `.dat`, `.tsv`, `.log`). Namen gehen mit oder ohne Ordner (`"messung.csv"`, `"daten/messung.csv"`). Geschriebene Dateien stehen sofort im Projekt und sind im selben Lauf wieder lesbar.

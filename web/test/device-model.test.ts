@@ -72,6 +72,23 @@ describe('Modell auf dem Gerät', () => {
       lines: [line('w', 'e'), line('t', 'e', 1), line('e', 'r'), line('r', 'b'), line('b', 'g'), line('g', 'z'), line('z', 't')] });
   }, 60000);
 
+  it('rechnet den diskreten PID-Regler wie der Simulator: Methoden, 2-DOF, Anti-Windup', () => {
+    const variants = [{ Kd: 0.3 }, { Methode: 1, Kd: 0.5, N: 20 }, { Methode: 2, Kd: 0.5, Begrenzung: 1, u_min: -1, u_max: 1.2 },
+      { Eingang: 1, b: 0.6, c: 0.2, Kd: 0.4, Begrenzung: 1, u_min: 0, u_max: 1.5, AntiWindup: 2, Kb: 2 }, { Eingang: 1, Begrenzung: 1, u_min: 0, u_max: 1.3, AntiWindup: 0 }];
+    for (const params of variants) {
+      const two = params.Eingang === 1, blocks = [block('w', 'Step', { Endwert: 1 }), block('r', 'DiscretePID', { Kp: 1.5, Ki: 2, Abtastzeit: 0.05, ...params }), block('g', 'PT1', { T: 0.8 })];
+      const lines = two ? [line('w', 'r'), line('g', 'r', 1), line('r', 'g')] : [line('w', 'e'), line('g', 'e', 1), line('e', 'r'), line('r', 'g')];
+      if (!two) blocks.push(block('e', 'Sum'));
+      compare({ stopTime: 6, step: 0.01, blocks, lines });
+    }
+  }, 60000);
+
+  it('rechnet den kontinuierlichen PID mit zwei Freiheitsgraden wie der Simulator', () => {
+    for (const [type, params] of [['PID', { Kd: 0.4, b: 0.6, c: 0.3 }], ['PIDT1', { Struktur: 1, Tn: 1.5, Tv: 0.3, b: 0.8, AntiWindup: 3 }], ['PID', { b: 0.5, AntiWindup: 2, u_min: 0, u_max: 1.4 }]] as const)
+      compare({ stopTime: 6, step: 0.01, blocks: [block('w', 'Step', { Endwert: 1 }), block('r', type, { Eingang: 1, ...params }), block('g', 'PT1', { T: 0.8 })],
+        lines: [line('w', 'r'), line('g', 'r', 1), line('r', 'g')] });
+  }, 60000);
+
   it('rechnet jede Kennlinie wie der Simulator', () => {
     for (const Interpolation of [0, 1, 2]) for (const Extrapolation of [0, 1]) compare({ stopTime: 4, step: 0.01,
       blocks: [block('s', 'Sine', { Amplitude: 3, Frequenz_Hz: 0.4 }), block('k', 'Lookup', { X: [-2, -0.5, 0.1, 1, 2.5], Y: [1, -1, 0.5, 2, 1.5], Interpolation, Extrapolation })],

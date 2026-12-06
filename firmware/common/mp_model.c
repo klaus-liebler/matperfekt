@@ -215,17 +215,21 @@ DERIV(tf) {
 // P: Kp Ki Kd N Struktur Tn Tv I_aktiv D_aktiv AntiWindup I_min I_max u_min u_max T1 (kleiner 0: N gilt)
 // Filterzeitkonstante mindestens eine Schrittweite, sonst wird der Filterzustand instabil (wie library.ts)
 static float pid_n(const block_t *b) { return P(14) >= 0 ? 1 / fmaxf(P(14), (float)h) : fminf(P(3), (float)(1 / h)); }
+// 2-DOF (Typ 44, zusätzlich P: Eingang b c): Sollwert w = U, Istwert y = V
+static float pid_e(const block_t *b) { return b->np > 15 && P(15) == 1 ? U - V : U; }
+static float pid_ep(const block_t *b) { return b->np > 15 && P(15) == 1 ? P(16) * U - V : U; }
+static float pid_ed(const block_t *b) { return b->np > 15 && P(15) == 1 ? P(17) * U - V : U; }
 static float pid(const block_t *b, const float *x, float *di) {
-    float e = U, i = x[0];
+    float e = pid_e(b), i = x[0];
     bool ideal = P(4) == 1;
     float ki = !(P(7) > 0) ? 0 : !ideal ? P(1) : P(5) > 0 ? P(0) / P(5) : 0;
     float kd = !(P(8) > 0) ? 0 : ideal ? P(0) * P(6) : P(2);
     if (P(9) == 1) i = fminf(P(11), fmaxf(P(10), i));
     *di = ki * e;
-    return P(0) * e + i + kd * pid_n(b) * (e - x[1]);
+    return P(0) * pid_ep(b) + i + kd * pid_n(b) * (pid_ed(b) - x[1]);
 }
 static void pid_major(block_t *b, float *i) {
-    float e = U;
+    float e = pid_e(b);
     if (!(P(7) > 0) || (P(9) == 3 && ((e > 0 && b->m < 0) || (e < 0 && b->m > 0)))) *i = 0;
     if (P(9) == 1) *i = fminf(P(11), fmaxf(P(10), *i));
     if (e != 0) b->m = e > 0 ? 1 : -1;
@@ -240,8 +244,32 @@ OUT(pid) {
 DERIV(pid) {
     float di, v = pid(b, x, &di);
     dx[0] = P(9) == 2 && ((v >= P(13) && di > 0) || (v <= P(12) && di < 0)) ? 0 : di;
-    dx[1] = pid_n(b) * (U - x[1]);
+    dx[1] = pid_n(b) * (pid_ed(b) - x[1]);
 }
+
+// Diskreter PID-Regler (Parallelform, wie DiscretePid in Library.cs).
+// P: Eingang Kp Ki Kd N b c Abtastzeit Methode Begrenzung u_min u_max AntiWindup Kb
+// buf: Integrator des I-Anteils, Integrator im D-Filter, beide für den nächsten Abtastschritt; n: Werte stehen bereit
+INIT(dpid) {
+    if (!(D(7) > 0)) return "Diskreter PID-Regler: Die Abtastzeit muss größer als 0 sein";
+    if (P(9) > 0 && !(P(10) < P(11))) return "Diskreter PID-Regler: u_min muss kleiner als u_max sein";
+    return (b->buf = take(4, sizeof(float))) ? NULL : "Zu wenig Speicher auf dem Gerät";
+}
+OUT(dpid) {
+    if (major && hit(t, D(7))) {
+        float ts = (float)D(7), kp = P(1), ki = P(2), kd = P(3), n = P(4), ep, ei, ed;
+        float g = P(8) == 1 ? 1.0f : P(8) == 2 ? 0.5f : 0.0f;
+        if (P(0) == 1) { ep = P(5) * U - V; ei = U - V; ed = P(6) * U - V; } else ep = ei = ed = U;
+        float *s = b->buf, i = s[0] + g * ki * ts * ei, d = (kd * n * ed - n * s[1]) / (1 + g * n * ts);
+        float v = kp * ep + i + d, sat = P(9) > 0 ? fminf(P(11), fmaxf(P(10), v)) : v, di = ki * ei;
+        if (P(9) > 0 && P(12) == 1 && sat != v && (di > 0) - (di < 0) == (v - sat > 0) - (v - sat < 0)) di = 0;
+        if (P(9) > 0 && P(12) == 2) di += P(13) * (sat - v);
+        s[2] = s[0] + ts * di; s[3] = s[1] + ts * d; b->n = 1;
+        b->m = sat;
+    }
+    Y = b->m;
+}
+UPDATE(dpid) { if (b->n && hit(t, D(7))) { b->buf[0] = b->buf[2]; b->buf[1] = b->buf[3]; b->n = 0; } }
 
 // Begrenzter Integrator. P: Startwert Min Max
 INIT(limint) { x[b->first] = fminf(P(2), fmaxf(P(1), P(0))); return P(2) > P(1) ? NULL : "Integrator (begrenzt): Min muss kleiner als Max sein"; }
@@ -390,6 +418,8 @@ static const type_t types[] = {
     [40] = {1, 4, 0, 0, NULL, trigger_start_out, NULL, NULL},
     [41] = {1, 4, 0, 0, NULL, trigger_stop_out, NULL, NULL},
     [42] = {1, 1, 0, 0, NULL, mathfcn_out, NULL, NULL},
+    [43] = {2, 14, 0, 0, dpid_init, dpid_out, NULL, dpid_update},
+    [44] = {2, 18, 2, 0, NULL, pid_out, pid_deriv, NULL},
 };
 
 // ---- Rechnen ---------------------------------------------------------------------------

@@ -14,13 +14,14 @@ import { parse } from '../src/model-io';
 
 type Params = Record<string, ParamValue>;
 const VARIANTS: Record<string, Params[]> = {
-  PID: [{ Struktur: 1 }, { AntiWindup: 1, I_min: -0.2, I_max: 0.2 }, { AntiWindup: 2, u_min: -0.5, u_max: 0.5 }, { AntiWindup: 3 }, { I_aktiv: 0, D_aktiv: 0 }],
-  PIDT1: [{ T1: 0 }, { Struktur: 1, Tn: 0.5 }],
+  PID: [{ Struktur: 1 }, { AntiWindup: 1, I_min: -0.2, I_max: 0.2 }, { AntiWindup: 2, u_min: -0.5, u_max: 0.5 }, { AntiWindup: 3 }, { I_aktiv: 0, D_aktiv: 0 }, { Eingang: 1, b: 0.5, c: 0.2, Kd: 0.3 }],
+  PIDT1: [{ T1: 0 }, { Struktur: 1, Tn: 0.5 }, { Eingang: 1, Struktur: 1, b: 0.7 }],
   PTn: [{ Eingabe: 1, n: 3, T: 0.3, Totzeit: 0.2 }, { T_E: 0.3, T_B: 1.5 }, { Eingabe: 1, n: 0 }],
   Lookup: [{ X: [-1, 0, 0.5, 1], Y: [0, 1, 0.5, 2], Interpolation: 2, Extrapolation: 1 }, { X: [-1, 0, 1], Y: [1, 0, 1], Interpolation: 1 }, { X: [0, 0], Y: [1, 2] }],
   TransferFcn: [{ Zaehler: [1, 2], Nenner: [1, 3, 2] }, { Zaehler: [2, 1, 1], Nenner: [1, 3, 2] }, { Zaehler: [1], Nenner: [0] }, { Zaehler: [3], Nenner: [0, 2] }],
   TransportDelay: [{ Totzeit: 0 }, { Totzeit: 0.13, Anfangswert: 0.4 }],
   UnitDelay: [{ Abtastzeit: 0.05, Anfangswert: 1 }], DiscreteIntegrator: [{ Abtastzeit: 0.05, K: 2 }], ZOH: [{ Abtastzeit: 0.07 }],
+  DiscretePID: [{ Eingang: 1, Kd: 0.5, b: 0.5, c: 0.3 }, { Methode: 1, Kd: 1, Begrenzung: 1, u_min: -0.5, u_max: 0.5 }, { Methode: 2, Begrenzung: 1, u_min: -0.5, u_max: 0.5, AntiWindup: 2 }, { Abtastzeit: 0 }],
   Noise: [{ Abtastzeit: 0.04, Startwert_Zufall: 7 }, { Startwert_Zufall: -3.7 }], AdcSampling: [{ Bits: 3, Abtastintervall: 0.04, Min: -1, Max: 1 }, { Bits: 2.5 }],
   Relay: [{ Ein_ab: 0.5, Aus_ab: -0.5 }], ThreePoint: [{ Ansprechwert: 0.3, Hysterese: 0.2 }],
   PT2: [{ D: 1.5, w0: 5 }, { w0: 0 }], PT1T2: [{ T2: 0 }], ActuatorRate: [{ Max: 0 }, { Stellzeit: 0.5, Min: -1, Max: 1 }], ActuatorMotor: [{ Min: -1, Max: 1, Stellzeit: 1 }],

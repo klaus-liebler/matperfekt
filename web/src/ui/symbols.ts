@@ -58,6 +58,9 @@ const fraction = (num: string, den: string) => {
 };
 const label = (s: string, cls = '') => { const c = cut(s), w = width(c.length); return { w, art: text(w / 2, 24, c, cls) }; };
 
+/** Beschriftung der Eingänge w und y eines 2-DOF-Reglers */
+const wy = (p: (name: string) => ParamValue, h: number) => (p('Eingang') === 1 ? text(8, portY(2, 0, h) + 4, 'w', 'small') + text(8, portY(2, 1, h) + 4, 'y', 'small') : '');
+
 /** Form und Inhalt. outline: Umriss statt des Rechtecks */
 function draw(bt: BlockType, p: (name: string) => ParamValue, h: number): { w: number; art: string; outline?: string; round?: boolean; bar?: boolean } {
   if (bt.type === 'Lookup') return { w: 60, art: `<g transform="translate(14,8)"><path class="axes" d="M1 23H31M1 1V23"/><path d="${curvePath(p('X'), p('Y'), 32, 24, p('Interpolation') === 1)}"/></g>` };
@@ -96,12 +99,16 @@ function draw(bt: BlockType, p: (name: string) => ParamValue, h: number): { w: n
     case 'TransferFcn': return fraction(poly(p('Zaehler'), '0'), poly(p('Nenner'), '0'));
     case 'PID': case 'PIDT1': {
       const ideal = p('Struktur') === 1, i = p('I_aktiv') !== 0 && (ideal || p('Ki') !== 0), d = p('D_aktiv') !== 0 && p(ideal ? 'Tv' : 'Kd') !== 0;
-      return { w: 60, art: text(30, 18, `P${i ? 'I' : ''}${d ? bt.type.slice(2) : ''}`) + text(30, 32, ideal ? 'ideal' : 'parallel', 'small') };
+      return { w: 60, art: wy(p, h) + text(32, 18, `P${i ? 'I' : ''}${d ? bt.type.slice(2) : ''}`) + text(32, 32, ideal ? 'ideal' : 'parallel', 'small') };
     }
     case 'SubIn': case 'SubOut': return { w: 40, art: text(20, 24, shown(p('Nummer'))), outline: 'M10 10H30A10 10 0 0 1 30 30H10A10 10 0 0 1 10 10z' };
     case 'PTn': return { w: 60, art: '<g transform="translate(14,8)"><path class="axes" d="M1 23H31M1 1V23"/><path d="M1 22C9 22 11 5 31 4"/></g>' + text(44, 32, 'n', 'small') };
     case 'TransportDelay': return { w: 60, art: '<path class="axes" d="M8 33H52"/><path d="M10 31H18V12H28M32 31H40V12H50"/>' };
     case 'UnitDelay': return { ...fraction('1', 'z'), w: 60 };
+    case 'DiscretePID': {
+      const i = p('Ki') !== 0, d = p('Kd') !== 0;
+      return { w: 60, art: wy(p, h) + text(32, 18, `P${i ? 'I' : ''}${d ? 'D' : ''}`) + text(32, 32, 'z', 'small') };
+    }
     case 'DiscreteIntegrator': return fraction(p('K') === 1 ? 'T' : `${shown(p('K'))}T`, 'z−1');
     case 'Mux': case 'Demux': return { w: 12, art: '', outline: `M2 0H10V${h}H2z`, bar: true };
     case 'Scope': return { w: 40, art: `<rect x="7" y="${h / 2 - 12}" width="26" height="18" class="screen"/><path d="M10 ${h / 2 - 1}L15 ${h / 2 - 8}L21 ${h / 2 + 2}L29 ${h / 2 - 6}"/>` };

@@ -213,6 +213,46 @@ const tests: Record<string, () => Promise<Check>> = {
     } finally { replaceBlocks('cs:', []); }
   },
 
+  /** Diskreter PID und kontinuierlicher PID mit zwei Freiheitsgraden: Stellgrößen gegen die Formeln */
+  async pid() {
+    flush();
+    const m: Model = { stopTime: Infinity, step: 0.001, solver: 'rk4', blocks: [
+      block('e', 'Constant', { Wert: 1 }), block('w', 'Constant', { Wert: 1 }), block('y', 'Constant', { Wert: 0.25 }),
+      // u = 2 + 0,1·k im k-ten Abtastschritt (Vorwärts-Euler, Ts = 0,1 s)
+      block('d', 'DiscretePID', { Kp: 2, Ki: 1, Kd: 0, Abtastzeit: 0.1 }),
+      // u = Kp·(b·w − y) + Ki·(w − y)·t = 0,5 + 0,75·t
+      block('p', 'PID', { Eingang: 1, Kp: 2, Ki: 1, D_aktiv: 0, b: 0.5 }),
+      // 2-DOF diskret, Rückwärts-Euler: 2·(0,5 − 0,25) + 0,075·(k + 1)
+      block('q', 'DiscretePID', { Eingang: 1, Kp: 2, Ki: 1, Kd: 0, b: 0.5, Abtastzeit: 0.1, Methode: 1 }),
+      block('rd', 'ToWorkspace', { Variable: 'd' }), block('rp', 'ToWorkspace', { Variable: 'p' }), block('rq', 'ToWorkspace', { Variable: 'q' })],
+    lines: [line('e', 'd'), line('w', 'p'), { from: { block: 'y', port: 0 }, to: { block: 'p', port: 1 } }, line('w', 'q'), { from: { block: 'y', port: 0 }, to: { block: 'q', port: 1 } },
+      line('d', 'rd'), line('p', 'rp'), line('q', 'rq')] };
+    await send(...encode.modelLoad(deviceModel(m).image));
+    const st0 = await next('modelState');
+    if (st0.message) return { ok: false, msg: st0.message };
+    await send(encode.hello(), encode.list());
+    const { info } = await next('info'), { signals } = await next('signals');
+    const at = (name: string) => signals.findIndex(x => x.name === name);
+    await send(encode.modelRun(1000), encode.start(1, 7));
+    const want: Record<string, (t: number) => number> = {
+      d: t => 2 + 0.1 * Math.floor(t / 0.1 + 1e-9), p: t => 0.5 + 0.75 * t, q: t => 0.5 + 0.075 * (Math.floor(t / 0.1 + 1e-9) + 1) };
+    const worst: Record<string, number> = { d: 0, p: 0, q: 0 };
+    let n = 0;
+    for (let k = 0; k < 30; k++) {
+      const d = await next('data', 1000);
+      for (let j = 0; j < d.data.nSamples; j++, n++) {
+        const t = (d.data.tick + j) / info.baseRateHz;
+        // Abtastzeitpunkte selbst auslassen: float-Zeit des Geräts
+        if (Math.abs(t / 0.1 - Math.round(t / 0.1)) < 0.002) continue;
+        for (const v of ['d', 'p', 'q']) worst[v] = Math.max(worst[v], Math.abs(d.data.values[j * d.data.nSignals + at(v)] - want[v](t)) / Math.max(1, Math.abs(want[v](t))));
+      }
+    }
+    await send(encode.stop(), encode.modelLoad(new Uint8Array())[0]);
+    await next('modelState');
+    const ok = n > 100 && signals.length === 3 && Object.values(worst).every(w => w < 1e-3);
+    return { ok, msg: `${n} Werte; größte relative Abweichung diskret ${worst.d.toExponential(1)}, PID 2-DOF ${worst.p.toExponential(1)}, diskret 2-DOF ${worst.q.toExponential(1)}`, detail: { signals, worst } };
+  },
+
   /** Schalter (Toggle) auf dem Gerät: Umschalten wie ein Klick in der App, ohne neuen Start */
   async toggle() {
     flush();

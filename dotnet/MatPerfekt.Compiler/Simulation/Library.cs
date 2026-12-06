@@ -17,7 +17,7 @@ public static class Library
         ["Integrator"] = () => new Integrator(), ["IntegratorLimited"] = () => new IntegratorLimited(), ["PT1"] = () => new Pt1(),
         ["PT1T2"] = () => new Pt1T2(), ["PT2"] = () => new Pt2(), ["DT1"] = () => new Dt1(), ["TransferFcn"] = () => new TransferFcn(),
         ["PID"] = () => new Pid(false), ["PIDT1"] = () => new Pid(true), ["TransportDelay"] = () => new TransportDelay(), ["PTn"] = () => new Ptn(),
-        ["UnitDelay"] = () => new UnitDelay(), ["ZOH"] = () => new Zoh(), ["RateTransition"] = () => new Zoh(), ["DiscreteIntegrator"] = () => new DiscreteIntegrator(),
+        ["UnitDelay"] = () => new UnitDelay(), ["ZOH"] = () => new Zoh(), ["RateTransition"] = () => new Zoh(), ["DiscreteIntegrator"] = () => new DiscreteIntegrator(), ["DiscretePID"] = () => new DiscretePid(),
         ["Lookup"] = () => new LookupBlock(), ["AdcSampling"] = () => new AdcSampling(),
         ["Scope"] = () => new Scope(), ["Display"] = () => new Recorder(), ["Bargraph"] = () => new Recorder(), ["Lamp"] = () => new Recorder(),
         ["Spectrum"] = () => new Recorder(), ["ToWorkspace"] = () => new Recorder(), ["FromWorkspace"] = () => new FromWorkspace(),
@@ -442,10 +442,16 @@ internal sealed class Pid(bool t1) : SimBlock
         ideal = r["Struktur"] == 1; iAktiv = r["I_aktiv"] > 0; dAktiv = r["D_aktiv"] > 0;
         kp = r["Kp"]; ki = r["Ki"]; tn = r["Tn"]; kd = r["Kd"]; tv = r["Tv"]; filter = t1 ? r["T1"] : r["N"];
         aw = r["AntiWindup"]; iMin = r["I_min"]; iMax = r["I_max"]; uMin = r["u_min"]; uMax = r["u_max"];
+        two = r["Eingang"] == 1; wb = r["b"]; wc = r["c"];
     }
+    // 2-DOF: Sollwert w und Istwert y; P-Anteil auf b·w − y, I-Anteil auf w − y, D-Anteil auf c·w − y
+    private bool two;
+    private double wb, wc;
+    public override int Inputs(Resolved r) => r["Eingang"] == 1 ? 2 : 1;
+    private (double p, double i, double d) Errors(Ctx c) => two ? (wb * c.U[0] - c.U[1], c.U[0] - c.U[1], wc * c.U[0] - c.U[1]) : (c.U[0], c.U[0], c.U[0]);
     private (double di, double n, double y) Calc(Ctx c)
     {
-        double e = c.U[0];
+        var (ep, e, ed) = Errors(c);
         double ki = !iAktiv ? 0 : !ideal ? this.ki : tn > 0 ? kp / tn : 0;
         double kd = !dAktiv ? 0 : ideal ? kp * tv : this.kd;
         double x0 = c.xs[c.xOff], x1 = c.xs[c.xOff + 1];
@@ -453,7 +459,7 @@ internal sealed class Pid(bool t1) : SimBlock
         // Filterzeitkonstante mindestens eine Schrittweite: Der Filterzustand läuft immer mit (auch ohne D-Anteil),
         // mit Eigenwert −n. Bei h·n > 2,8 würde RK4 instabil (Euler schon ab 2).
         double n = t1 ? 1 / Math.Max(filter, c.H) : Math.Min(filter, 1 / c.H);
-        return (ki * e, n, kp * e + i + kd * n * (e - x1));
+        return (ki * e, n, kp * ep + i + kd * n * (ed - x1));
     }
     public override void Init(Ctx c)
     {
@@ -462,7 +468,7 @@ internal sealed class Pid(bool t1) : SimBlock
     }
     public override void Output(Ctx c)
     {
-        var e = c.U[0];
+        var e = Errors(c).i;
         if (c.Major)
         {
             // Hier und nicht in Update(): So gilt der neue I-Anteil schon in diesem Schritt
@@ -478,7 +484,7 @@ internal sealed class Pid(bool t1) : SimBlock
         var (di, n, y) = Calc(c);
         var stop = aw == 2 && ((y >= uMax && di > 0) || (y <= uMin && di < 0));
         c.dxs[c.xOff] = stop ? 0 : di;
-        c.dxs[c.xOff + 1] = n * (c.U[0] - c.xs[c.xOff + 1]);
+        c.dxs[c.xOff + 1] = n * (Errors(c).d - c.xs[c.xOff + 1]);
     }
 }
 
@@ -609,6 +615,50 @@ internal sealed class Ptn : SimBlock, IDelayBlock
 }
 
 // ---- Diskret ----------------------------------------------------------------------------------------------
+internal sealed class DiscretePid : SimBlock
+{
+    // Integrator des I-Anteils und Integrator im Filter des D-Anteils, dazu die Werte für den nächsten Abtastschritt
+    private double xi, xf, nextI, nextF, u;
+    private bool pending;
+    public override int Inputs(Resolved r) => r["Eingang"] == 1 ? 2 : 1;
+    public override void Init(Ctx c)
+    {
+        xi = xf = u = 0; pending = false;
+        if (!(c.P("Abtastzeit") > 0)) throw new Exception("Die Abtastzeit muss größer als 0 sein");
+        if (c.P("Begrenzung") > 0 && !(c.P("u_min") < c.P("u_max"))) throw new Exception("u_min muss kleiner als u_max sein");
+    }
+    /// <summary>Parallelform u = Kp·(b·w − y) + Ki·F(z)·(w − y) + Kd·N/(1 + N·F(z))·(c·w − y). F(z): Ts/(z−1) Vorwärts-,
+    /// Ts·z/(z−1) Rückwärts-Euler, Ts/2·(z+1)/(z−1) Trapez. Mit einem Eingang ist e = w − y der Regelfehler.</summary>
+    public override void Output(Ctx c)
+    {
+        if (c.Major && Js.Hit(c.T, c.P("Abtastzeit")))
+        {
+            double ts = c.P("Abtastzeit"), kp = c.P("Kp"), ki = c.P("Ki"), kd = c.P("Kd"), n = c.P("N");
+            double g = c.P("Methode") switch { 1 => 1, 2 => 0.5, _ => 0 };
+            double ep, ei, ed;
+            if (c.P("Eingang") == 1) { double w = c.U[0], y = c.U[1]; ep = c.P("b") * w - y; ei = w - y; ed = c.P("c") * w - y; }
+            else ep = ei = ed = c.U[0];
+            double i = xi + g * ki * ts * ei;
+            double d = (kd * n * ed - n * xf) / (1 + g * n * ts);
+            double v = kp * ep + i + d, sat = c.P("Begrenzung") > 0 ? Js.Clamp(v, c.P("u_min"), c.P("u_max")) : v;
+            double dI = c.P("Begrenzung") > 0 ? c.P("AntiWindup") switch
+            {
+                // Clamping: nicht weiter integrieren, solange die Stellgröße am Anschlag steht und der Fehler weiter hineindrückt
+                1 => sat != v && Math.Sign(ki * ei) == Math.Sign(v - sat) ? 0 : ki * ei,
+                // Back-Calculation: der Integrator läuft mit Kb zurück, bis die Stellgröße wieder im Bereich ist
+                2 => ki * ei + c.P("Kb") * (sat - v),
+                _ => ki * ei,
+            } : ki * ei;
+            nextI = xi + ts * dI; nextF = xf + ts * d; pending = true;
+            u = sat;
+        }
+        c.Y[0] = u;
+    }
+    public override void Update(Ctx c)
+    {
+        if (pending && Js.Hit(c.T, c.P("Abtastzeit"))) { xi = nextI; xf = nextF; pending = false; }
+    }
+}
 internal sealed class UnitDelay : SimBlock
 {
     private double m;
