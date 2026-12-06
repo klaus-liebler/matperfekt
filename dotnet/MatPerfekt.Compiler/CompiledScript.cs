@@ -36,8 +36,41 @@ public static class CompiledScript
         }
     }
 
-    /// <summary>Kennung der Skript-API. Vorübersetzte Skripte passen nur zu genau dieser API.</summary>
-    public static string ApiVersion => Api.ManifestModule.ModuleVersionId.ToString();
+    private static string? apiVersion;
+
+    /// <summary>
+    /// Kennung der Skript-API: Hash über ihre öffentliche Oberfläche (Typen, Signaturen, Konstanten, Vorgabewerte), denn nur
+    /// darauf verweist ein vorübersetztes Skript. Nicht die MVID: Die unterscheidet sich zwischen Builds auf verschiedenen
+    /// Rechnern oder Pfaden auch bei gleichem Quelltext, dann liefe jeder Versuch unnötig über Roslyn.
+    /// </summary>
+    public static string ApiVersion => apiVersion ??= Surface(Api);
+
+    internal static string Surface(Assembly asm)
+    {
+        const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+        static bool Visible(MemberInfo m) => m switch
+        {
+            MethodBase b => b.IsPublic || b.IsFamily || b.IsFamilyOrAssembly,
+            FieldInfo f => f.IsPublic || f.IsFamily || f.IsFamilyOrAssembly,
+            _ => true, // Eigenschaften und Ereignisse: ihre Zugriffsmethoden stehen ohnehin einzeln drin
+        };
+        static string Param(ParameterInfo p) => p.HasDefaultValue ? $"{p}={p.DefaultValue}" : p.ToString();
+        var lines = new List<string>();
+        foreach (var t in asm.GetExportedTypes())
+        {
+            lines.Add($"{t.FullName} : {t.BaseType} {string.Join(",", t.GetInterfaces().Select(i => i.FullName).Order(StringComparer.Ordinal))}");
+            foreach (var m in t.GetMembers(all).Where(Visible))
+                lines.Add(t.FullName + "::" + m switch
+                {
+                    MethodBase b => $"{m.MemberType} {m}({string.Join(",", b.GetParameters().Select(Param))})",
+                    FieldInfo { IsLiteral: true } f => $"{m} = {f.GetRawConstantValue()}",
+                    _ => $"{m.MemberType} {m}",
+                });
+        }
+        lines.Sort(StringComparer.Ordinal);
+        var hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(string.Join('\n', lines)));
+        return new Guid(hash.AsSpan(0, 16)).ToString();
+    }
 
     /// <summary>Neuer Versuch: Bedienelemente und Rückrufe (Interact, Live) des vorigen Skripts vergessen.</summary>
     public static void ResetUi() => Api.GetType("MatPerfekt.Scripting.Ui")!.GetMethod("Reset")!.Invoke(null, null);

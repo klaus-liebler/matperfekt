@@ -37,6 +37,9 @@
 .tut-text p { margin: 0 0 11px; }
 .tut-text .formel { overflow: auto hidden; margin: 4px 0 14px; padding: 4px 0; font-size: 16px; }
 .tut-text .formel math { display: block math; margin: 0 auto; font-family: "Cambria Math", "STIX Two Math", "Noto Sans Math", math; }
+.tut-text table.tabelle { border-collapse: collapse; margin: 4px 0 14px; font-size: 14px; }
+.tut-text table.tabelle th, .tut-text table.tabelle td { border: 1px solid var(--border, #d0d7de); padding: 2px 8px; text-align: right; }
+.tut-text table.tabelle th { text-align: left; font-weight: 500; }
 .tut-tasks { margin-top: 20px; padding: 13px 16px 8px; background: #e0eff8; border-radius: 4px; }
 .tut-tasks h2 { margin: 0 0 6px; font-size: 15px; }
 .tut-tasks ol { margin: 0; padding-left: 1.3em; }

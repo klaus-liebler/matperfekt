@@ -164,9 +164,10 @@
      "id": "sprungauswertung",
      "title": "Sprungantwort auswerten",
      "tasks": [
-      "Ziehen Sie die Griffe so, dass die Gerade den Wendepunkt der Kurve berührt.",
-      "Vergleichen Sie Ihr Modell mit der Messung. Wo weicht es ab?",
-      "Werten Sie dieselbe Strecke mit Ormanns aus. Welches Modell passt besser?",
+      "Ziehen Sie die Griffe so, dass die Gerade den Wendepunkt der Kurve berührt. Wo weicht das Küpfmüller-Modell ab?",
+      "Wechseln Sie zu P-Tn (Strejc). Welches n folgt aus T<sub>E</sub>/T<sub>B</sub>, und wie gut passt das Modell jetzt?",
+      "Stellen Sie auch Ormanns ein und schalten Sie „Alle Modelle vergleichen“ ein. Welches Modell hat den kleinsten Fehler?",
+      "Lassen Sie sich die wahre Strecke verraten. Wie hängt n mit der Zahl und Verteilung ihrer Zeitkonstanten zusammen?",
       "Holen Sie eine neue Strecke und entscheiden Sie selbst, welches Verfahren passt."
      ]
     }
