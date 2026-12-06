@@ -10,11 +10,12 @@ import { FIRMWARE } from '../hw/firmware-dir';
 
 const WINDOW_S = 10;
 const TARGET_RATE_HZ = 200;
-const OLD_FIRMWARE = 'Die Firmware des Geräts kennt noch keine Ein- und Ausgänge. Bitte neu flashen (firmware/README.md)';
+const OLD_FIRMWARE = 'Die Firmware des Geräts kennt noch keine Ein- und Ausgänge. Bitte unter Gerät ▸ Firmware installieren aktualisieren.';
+const NO_IO_ANSWER = 'Das Gerät hat seine Ein- und Ausgänge nicht gemeldet. Bitte Gerät trennen und neu verbinden.';
 
 /** Steht in der Geräteauswahl nichts: meist die falsche Buchse */
 const USB_HINT = 'Kein Gerät gewählt. Zeigt die Auswahl nichts an: Das Board muss an der nativen USB-Buchse hängen („USB“ bzw. „OTG“, GPIO 19/20), nicht an „COM“/„UART“, und die MatPerfekt-Firmware haben (firmware/README.md).';
-const NO_MODELS = 'Die Firmware des Geräts kann noch keine Modelle rechnen. Bitte neu flashen (firmware/README.md)';
+const NO_MODELS = 'Die Firmware des Geräts kann noch keine Modelle rechnen. Bitte unter Gerät ▸ Firmware installieren aktualisieren.';
 /** So lange rechnet das Gerät ohne Browser weiter. */
 const MODEL_TIMEOUT_MS = 3000;
 
@@ -52,10 +53,23 @@ export class Monitor implements Hardware, DeviceLink {
   get firmware() { return this.info?.firmware; }
   get rateHz() { return this.info ? this.info.baseRateHz / this.decimation : 0; }
 
+  /**
+   * Wartet auf die Pins des Geräts. Direkt nach dem Verbinden ist die Antwort auf IO_LIST noch unterwegs (Start mit
+   * Verbinden in einem Klick): früher kam dann fälschlich „Firmware kennt keine Ein- und Ausgänge“.
+   */
+  private async ioCaps(ms = 3000) {
+    for (const end = performance.now() + ms; !this.io && this.dev && performance.now() < end;) {
+      if (this.info && this.info.version < 2) break; // alte Firmware ohne IO_LIST
+      await new Promise(r => setTimeout(r, 20));
+    }
+    if (this.io) return this.io;
+    throw new Error(this.info && this.info.version < 2 ? OLD_FIRMWARE : NO_IO_ANSWER);
+  }
+
   // ---- für Modelle in Echtzeit ----
   /** Richtet die Pins ein und wartet auf die ersten Messwerte. */
   async configure(pins: IoPin[]) {
-    if (!this.io) throw new Error(OLD_FIRMWARE);
+    await this.ioCaps();
     this.pins = pins;
     this.inputs.clear();
     this.sent = { key: '', at: 0, busy: false };
@@ -103,7 +117,7 @@ export class Monitor implements Hardware, DeviceLink {
   /** Misst analoge Pins in den Speicher des Geräts und holt die Werte ab. progress: 0 bis 1 beim Abholen.
    *  ring: misst weiter (die ältesten Werte fallen heraus), bis endCapture(). Auch sonst endet endCapture() vorzeitig. */
   async capture(pins: number[], rate: number, samples: number, progress: (f: number) => void, ring = false): Promise<Recording> {
-    if (!this.io) throw new Error(OLD_FIRMWARE);
+    await this.ioCaps();
     let data = new Uint16Array(0), alive = ring ? Infinity : performance.now() + samples / rate * 1000, got = 0;
     this.capturing = () => { alive = performance.now(); };
     return new Promise((done, fail) => {
@@ -128,7 +142,7 @@ export class Monitor implements Hardware, DeviceLink {
   }
   /** Lässt eine RGB-LED (die drei Kanäle aus ioPins) ms lang weiß leuchten, um den Pin zu prüfen */
   async testLed(pins: IoPin[], ms = 1000) {
-    if (!this.io) throw new Error(OLD_FIRMWARE);
+    await this.ioCaps();
     if (this.pins.length || this.model || this.capturing) throw new Error('Das Gerät ist gerade belegt. Erst die Simulation beenden');
     await this.configure(pins);
     try {
@@ -171,9 +185,12 @@ export class Monitor implements Hardware, DeviceLink {
       else dev = await MtDevice.request();
       this.dev = dev;
       dev.onMessage = m => this.onMessage(m);
-      dev.onClose = () => this.closed();
+      dev.onClose = () => { if (this.dev === dev) this.closed(); }; // eine frühere Verbindung darf die neue nicht beenden
       await dev.stop();   // falls vom letzten Mal noch gestreamt wird
       await dev.hello();
+      // Erst zurück, wenn das Gerät sich gemeldet hat (Fassung, Pins): wer gleich danach startet, braucht beides
+      for (const end = performance.now() + 3000; this.dev === dev && performance.now() < end && !(this.info && (this.io || this.info.version < 2));)
+        await new Promise(r => setTimeout(r, 20));
       this.onChange();
       return true;
     } catch (e) {

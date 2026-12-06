@@ -28,10 +28,12 @@ function fakeUsb() {
   const alternate = { interfaceClass: 0xff, endpoints: [{ direction: 'in', endpointNumber: 1 }, { direction: 'out', endpointNumber: 1 }] };
   const usb = {
     vendorId: 0x303a, productId: 0x8150, configuration: { interfaces: [{ interfaceNumber: 0, alternates: [alternate] }] },
-    open: async () => {}, claimInterface: async () => {}, releaseInterface: async () => {}, close: async () => { dev.gone = true; wake?.(); },
+    open: async () => {}, claimInterface: async () => {}, releaseInterface: async () => {}, close: async () => { dev.gone = true; dev.gen = (dev.gen ?? 0) + 1; wake?.(); },
     async transferIn() {
+      const gen = dev.gen; // ein Leser der vorigen Verbindung darf keine Antworten der neuen abholen
       while (!queue.length && !dev.gone) await new Promise(r => (wake = r));
-      if (dev.gone) throw new Error('getrennt');
+      if (dev.lag) await new Promise(r => setTimeout(r, dev.lag)); // langsames Gerät: Antworten kommen spät
+      if (dev.gone || gen !== dev.gen || !queue.length) throw new Error('getrennt');
       return { data: new DataView(queue.shift().buffer) };
     },
     async transferOut(_, f) {
@@ -304,13 +306,27 @@ try {
   await until(() => document.querySelector('.shell-status').textContent.includes('Auswahl abgebrochen'));
   check(await page.evaluate(r => window.fake.requests === r + 1, r0), 'Aufzeichnen ohne Gerät öffnet die Geräteauswahl, Abbruch gibt einen Hinweis');
   const runs = () => page.evaluate(() => window.mp.log().filter(e => e.text.startsWith('Modell läuft auf Testgeraet')).length), n0 = await runs();
-  await page.evaluate(() => { window.fake.cancel = false; });
+  // Antworten kommen spät (wie am echten Board nach dem Verbinden): früher hieß es dann fälschlich „Firmware kann noch keine Modelle“
+  await page.evaluate(() => { window.fake.cancel = false; window.fake.lag = 150; });
   await cmd('Auf Gerät').click();
   await page.waitForFunction(n => window.mp.log().filter(e => e.text.startsWith('Modell läuft auf Testgeraet')).length > n, n0, { timeout: 30000 }).catch(() => {});
   check(await runs() === n0 + 1 && await page.evaluate(r => window.fake.requests === r + 2, r0), 'Auf Gerät ohne Gerät: verbinden, dann läuft das Modell gleich auf dem Gerät');
+  await page.evaluate(() => { window.fake.lag = 0; });
   // Das Testgerät beendet den Lauf hier selbst bald („zu langsam“ aus dem Fehlertest oben); sonst Stopp
   await cmd('Stopp').click({ timeout: 3000 }).catch(() => {});
   await page.waitForFunction(() => document.querySelector('.rb-cmd.active') === null || !/Auf Gerät/.test(document.querySelector('.rb-cmd.active')?.textContent ?? ''), null, { timeout: 10000 }).catch(() => {});
+
+  // Echtzeit ohne Verbindung, Gerät antwortet spät: erst verbinden, dann auf die Pins warten (früher sofort „Firmware kennt noch keine Ein- und Ausgänge“)
+  await page.evaluate(() => document.querySelector('monitor-app').disconnect());
+  await until(() => !getComputedStyle(document.querySelector('.sb-ws'), '::after').content.includes('Testgeraet'));
+  await page.evaluate(() => { window.fake.lag = 150; });
+  const e1 = await page.evaluate(() => window.mp.log().filter(e => e.level === 'error').length);
+  await cmd('Echtzeit').click();
+  await page.waitForFunction(() => /Echtzeit: t = .*verbunden mit Testgeraet/.test(document.querySelector('.shell-status').textContent), null, { timeout: 20000 }).catch(() => {});
+  const lateErr = await page.evaluate(n => window.mp.log().filter(e => e.level === 'error').slice(n).map(e => e.text).join(' / '), e1);
+  check(/verbunden mit Testgeraet/.test(await status()) && !lateErr, `Echtzeit verbindet und wartet auf die Pins des Geräts (${lateErr || 'ohne Fehler'}; ${(await status()).replace(/\s+/g, ' ').slice(0, 160)})`);
+  await page.evaluate(() => { window.fake.lag = 0; });
+  await cmd('Stopp').click({ timeout: 3000 }).catch(() => {});
 
   // Gerät abgezogen
   await cmd('Echtzeit').click();
