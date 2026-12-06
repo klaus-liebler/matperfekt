@@ -383,6 +383,7 @@ namespace MatPerfekt.Scripting
             double d => Num(d),
             Complex z => Num(z),
             double[] v => "[" + string.Join(" ", v.Select(Num)) + "]",
+            int[] v => "[" + string.Join(" ", v) + "]",
             Complex[] v => "[" + string.Join("  ", v.Select(Num)) + "]",
             Matrix m => m.Rows == 1 || m.Length == 0 ? "[" + string.Join(" ", m.ToArray().Select(Num)) + "]" : m.ToString(),
             double[][] m => string.Join("\n", m.Select(Format)),

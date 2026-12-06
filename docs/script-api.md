@@ -140,6 +140,9 @@ Print(K);
 | `trapz(y)`, `trapz(x,y)`, `trapz(x,Y,2)` | `Trapz(y)`, `Trapz(x, y)`, `Trapz(x, Y, 2)` |
 | `mean`, `median`, `std`, `var` | `Mean(x)`, `Median(x)`, `Std(x)`, `Var(x)`; Matrix spaltenweise: `Std(A)`, `Std(A, 0, 2)` je Zeile, `Var(A, 1)` geteilt durch n, `Std(A, [1, 1, 0.5])` gewichtet, `Std(A, "omitnan")` ohne NaN |
 | `fft(x)`, `fft(x,n)`, `ifft(X)`, `abs(fft(x))`, `angle(X)` | `Fft(x)`, `Fft(x, n)`, `Ifft(X)`, `Abs(Fft(x))`, `Angle(X)` |
+| `y = filter(b,a,x)`, `[y,zf] = filter(b,a,x,zi)` | `Filter(b, a, x)`, `Filter(b, a, x, zi, out var zf)` (Direktform II transponiert wie MATLAB, b und a in Potenzen von z⁻¹) |
+| `[r,lags] = xcorr(x,y,maxlag,scale)` | `var r = Xcorr(x, y, maxlag, "coeff");` mit `r.R`, `r.Lags`; ohne y Autokorrelation; scale `"none"`, `"biased"`, `"unbiased"`, `"normalized"`/`"coeff"` |
+| `[pxx,f] = pwelch(x,window,noverlap,nfft,fs)`, `hamming(n)`, `hann(n)` | `var p = Pwelch(x, fs: 1000);` mit `p.Pxx`, `p.F`; Vorgaben wie MATLAB (Hamming, 8 Segmente mit 50 % Überlappung, nfft ≥ 256), `windowLength:` oder `window:`, einseitig; `Hamming(n)`, `Hann(n)` |
 | `[t,y] = ode45(@(t,y) [y(2); -y(1)], [0 10], [1; 0])` | `var (t, y) = Ode45((t, y) => [y[1], -y[0]], [0, 10], [1, 0]);` Wie MATLAB vier Ausgabepunkte je Schritt (`refine: 4`, stetige Erweiterung), `refine: 1` nur die Schritte; mit mehr als zwei Zeiten in tspan (`Linspace(0, 10, 101)`) Ergebnisse genau zu diesen Zeiten. Toleranzen: `relTol`, `absTol` (Vorgabe 1e-3, 1e-6) |
 | `ode23`, `ode23s`, `ode15s` | `Ode23(f, tspan, y0)` (Bogacki-Shampine 3(2)), für steife Systeme `Ode23s` (Rosenbrock 2(3), Jacobi-Matrix je Schritt) und `Ode15s` (NDF Ordnung 1–5, Ordnung und Schritt veränderlich, `maxOrder:`); gleiche Parameter wie `Ode45`, `refine` Vorgabe 1 wie MATLAB. Jacobi-Matrizen per Vorwärtsdifferenzen |
 | `plot(t, y(:,1))` | `Plot(t, y.GetColumn(0))` |
@@ -181,6 +184,25 @@ Print(Conv([1.0, 1], [1.0, 2]));
 [1  2]
 6
 [1 3 2]
+```
+
+```csharp test
+// Messdaten glätten und auswerten: Tiefpass 1. Ordnung, Verzögerung per Kreuzkorrelation, Spektrum
+Print(Filter([1], [1, -0.2], [2, 1, 6, 2, 4, 3]));
+var r = Xcorr([1, 2, 3]);
+Print(r.R);
+Print(r.Lags);
+double fs = 1000;
+var x = Linspace(0, 3.999, 4000).Select(t => 2 * Sin(2 * PI * 100 * t)).ToArray();
+var p = Pwelch(x, fs: fs);
+Print($"Spitze bei {Num(Math.Round(p.F[Array.IndexOf(p.Pxx, p.Pxx.Max())]))} Hz, Leistung {Num(Math.Round(p.Pxx.Sum() * (p.F[1] - p.F[0]), 2))}");
+```
+
+```text
+[2 1.4 6.28 3.256 4.6512 3.9302]
+[3 8 14 8 3]
+[-2 -1 0 1 2]
+Spitze bei 100 Hz, Leistung 2
 ```
 
 ```csharp test
