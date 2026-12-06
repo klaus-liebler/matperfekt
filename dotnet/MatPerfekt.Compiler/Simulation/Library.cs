@@ -25,7 +25,11 @@ public static class Library
         ["Mux"] = () => new Mux(), ["Demux"] = () => new Demux(),
         ["Submodel"] = () => new Submodel(), ["SubIn"] = () => new PassThrough(), ["SubOut"] = () => new PassThrough(),
         ["DigitalIn"] = () => new DigitalIn(), ["DigitalOut"] = () => new Recorder(), ["AnalogIn"] = () => new AnalogIn(), ["PwmOut"] = () => new Recorder(), ["RgbLed"] = () => new RgbLed(),
-        ["TriggerStart"] = () => new TriggerStart(), ["TriggerStop"] = () => new TriggerStop(),
+        ["TriggerStart"] = () => new TriggerStart(), ["TriggerStop"] = () => new TriggerStop(), ["StopSimulation"] = () => new StopSimulation(),
+        ["RepeatingSequence"] = () => new RepeatingSequence(), ["PwmGenerator"] = () => new PwmGenerator(), ["MinMax"] = () => new MinMax(), ["Divide"] = () => new Divide(),
+        ["RelationalOperator"] = () => new Relational(false), ["CompareToConstant"] = () => new Relational(true), ["LogicalOperator"] = () => new Logical(),
+        ["Quantizer"] = () => new Quantizer(), ["Backlash"] = () => new Backlash(), ["ManualSwitch"] = () => new ManualSwitch(), ["MultiportSwitch"] = () => new MultiportSwitch(),
+        ["Derivative"] = () => new Derivative(), ["Terminator"] = () => new Terminator(),
     };
 
     public static IEnumerable<string> Names => Types.Keys;
@@ -829,6 +833,8 @@ internal abstract class Trigger : SimBlock
     public override void Output(Ctx c) { }
     protected bool Fired(double u, double t)
     {
+        // Flanke 3 (Simulation beenden): jeder Wert ungleich 0
+        if (edge == 3) { if (!fired && u != 0 && !double.IsNaN(u)) { fired = true; At = t; } return fired; }
         if (!started) { started = true; high = u >= threshold; return fired; }
         var now = high ? !(u < threshold - hysteresis / 2) : u >= threshold + hysteresis / 2;
         if (now != high)
@@ -846,12 +852,26 @@ internal sealed class TriggerStart : Trigger
     public override double Recorded(double[] u, double t) => Fired(u[0], t) ? 1 : 0;
 }
 /// <summary>Beendet den Lauf, Nachlauf Sekunden nach der Flanke</summary>
-internal sealed class TriggerStop : Trigger
+internal class TriggerStop : Trigger
 {
     protected override string TimeParam => "Nachlauf";
     public override double Recorded(double[] u, double t) => Fired(u[0], t) && t >= At + Time - 1e-9 ? 1 : 0;
 }
 // ---- Signalführung ---------------------------------------------------------------------------------
+/// <summary>Simulation beenden: sobald der Eingang ungleich 0 ist (Trigger Stop mit Flanke 3 ohne Nachlauf; auf dem Gerät ebenso)</summary>
+internal sealed class StopSimulation : TriggerStop
+{
+    public override void Bind(Resolved r)
+    {
+        var p = new Resolved(new Dictionary<string, double> { ["Flanke"] = 3, ["Schwelle"] = 0, ["Hysterese"] = 0, ["Nachlauf"] = 0 });
+        base.Bind(p);
+    }
+}
+internal sealed class Terminator : SimBlock
+{
+    public override int Outputs(Resolved r) => 0;
+    public override void Output(Ctx c) { }
+}
 /// <summary>Fasst die Eingänge (Skalare oder Vektoren) zu einem Vektor zusammen</summary>
 internal sealed class Mux : SimBlock
 {
@@ -891,4 +911,126 @@ internal sealed class DigitalIn : Source
 internal sealed class AnalogIn : Source
 {
     public override void Output(Ctx c) => c.Y[0] = c.P("Min") + (c.Hw?.Read((int)c.P("Pin"), c.T) ?? c.P("Testwert")) * (c.P("Max") - c.P("Min")) / 4095;
+}
+
+// ---- Weitere Quellen, Mathematik, Logik, Unstetigkeiten, Signalführung (wie in mp_model.c) ---------------------
+/// <summary>Periodisch wiederholte, stückweise lineare Folge; Periode ist die letzte Zeit</summary>
+internal sealed class RepeatingSequence : Source
+{
+    private double[] t = [], y = [];
+    public override void Init(Ctx c)
+    {
+        t = c.V("Zeiten"); y = c.V("Werte");
+        if (t.Length != y.Length || t.Length < 2) throw new Exception("Zeiten und Werte: gleich viele, mindestens zwei");
+        if (t[0] != 0) throw new Exception("Zeiten: die erste Zeit muss 0 sein");
+        for (var i = 1; i < t.Length; i++) if (t[i] < t[i - 1]) throw new Exception("Zeiten: dürfen nicht fallen");
+        if (!(t[^1] > 0)) throw new Exception("Zeiten: die letzte Zeit (Periode) muss größer als 0 sein");
+    }
+    public override void Output(Ctx c) => c.Y[0] = At(t, y, c.T);
+    /// <summary>Wert zur Zeit tt; bei doppelten Zeiten gilt der spätere Wert (Sprung)</summary>
+    public static double At(double[] t, double[] y, double tt)
+    {
+        double p = t[^1], s = tt - p * Math.Floor(tt / p);
+        if (s >= p) s = 0;
+        int k = 0;
+        while (k + 2 < t.Length && t[k + 1] <= s) k++;
+        double dt = t[k + 1] - t[k];
+        return dt > 0 ? y[k] + (y[k + 1] - y[k]) * (s - t[k]) / dt : y[k + 1];
+    }
+}
+/// <summary>Rechteck mit dem Tastgrad vom Eingang</summary>
+internal sealed class PwmGenerator : SimBlock
+{
+    public override void Output(Ctx c)
+    {
+        double f = c.P("Frequenz_Hz"), d = c.U[0] * (c.P("Eingang") == 1 ? 0.01 : 1);
+        if (!(f > 0)) { c.Y[0] = 0; return; }
+        double ph = c.T * f - Math.Floor(c.T * f + 1e-9);
+        c.Y[0] = ph < d - 1e-9 ? c.P("Amplitude") : 0;
+    }
+}
+internal sealed class MinMax : SimBlock
+{
+    public override int Inputs(Resolved r) => (int)Math.Max(2, Math.Min(8, Simulator.JsRound(r["Eingaenge"])));
+    public override void Output(Ctx c)
+    {
+        var v = c.U[0];
+        for (var i = 1; i < c.U.Length; i++) v = c.P("Funktion") == 1 ? Math.Max(v, c.U[i]) : Math.Min(v, c.U[i]);
+        c.Y[0] = v;
+    }
+}
+internal sealed class Divide : SimBlock
+{
+    public override int Inputs(Resolved r) => 2;
+    public override void Output(Ctx c) => c.Y[0] = c.U[0] / c.U[1];
+}
+/// <summary>Vergleich zweier Eingänge oder mit einer Konstanten; Operator: == ≠ &lt; ≤ &gt; ≥</summary>
+internal sealed class Relational(bool constant) : SimBlock
+{
+    public override int Inputs(Resolved r) => constant ? 1 : 2;
+    public override void Output(Ctx c)
+    {
+        double a = c.U[0], b = constant ? c.P("Konstante") : c.U[1];
+        c.Y[0] = Compare((int)c.P("Operator"), a, b) ? 1 : 0;
+    }
+    public static bool Compare(int op, double a, double b) => op switch { 0 => a == b, 1 => a != b, 2 => a < b, 3 => a <= b, 4 => a > b, _ => a >= b };
+}
+internal sealed class Logical : SimBlock
+{
+    public override int Inputs(Resolved r) => r["Operator"] == 5 ? 1 : (int)Math.Max(2, Math.Min(8, Simulator.JsRound(r["Eingaenge"])));
+    public override void Output(Ctx c)
+    {
+        int n = 0;
+        foreach (var u in c.U) if (u != 0 && !double.IsNaN(u)) n++;
+        bool y = (int)c.P("Operator") switch { 0 => n == c.U.Length, 1 => n > 0, 2 => n % 2 == 1, 3 => n < c.U.Length, 4 => n == 0, _ => n == 0 };
+        c.Y[0] = y ? 1 : 0;
+    }
+}
+internal sealed class Quantizer : SimBlock
+{
+    public override void Output(Ctx c)
+    {
+        double q = c.P("Intervall");
+        c.Y[0] = q > 0 ? q * Math.Round(c.U[0] / q, MidpointRounding.AwayFromZero) : c.U[0];
+    }
+}
+/// <summary>Lose: Der Ausgang bleibt stehen, bis der Eingang die halbe Breite des Spiels überwunden hat. Gemerkt wird im Hauptschritt.</summary>
+internal sealed class Backlash : SimBlock
+{
+    private double y;
+    public override void Init(Ctx c) => y = c.P("Anfangswert");
+    public override void Output(Ctx c)
+    {
+        double w = Math.Abs(c.P("Totgang")) / 2, v = Js.Clamp(y, c.U[0] - w, c.U[0] + w);
+        if (c.Major) y = v;
+        c.Y[0] = v;
+    }
+}
+internal sealed class ManualSwitch : SimBlock
+{
+    public override int Inputs(Resolved r) => 2;
+    public override void Output(Ctx c) => c.Y[0] = c.P("Stellung") == 1 ? c.U[1] : c.U[0];
+}
+internal sealed class MultiportSwitch : SimBlock
+{
+    public override int Inputs(Resolved r) => 1 + (int)Math.Max(2, Math.Min(7, Simulator.JsRound(r["Eingaenge"])));
+    public override void Output(Ctx c)
+    {
+        int n = c.U.Length - 1;
+        double k = Simulator.JsRound(c.U[0]) - (c.P("Zaehlung") == 1 ? 0 : 1);
+        c.Y[0] = double.IsNaN(k) ? double.NaN : c.U[1 + (int)Js.Clamp(k, 0, n - 1)];
+    }
+}
+/// <summary>du/dt als Differenzenquotient zum letzten Hauptschritt (wie Simulinks Derivative); im ersten Schritt 0</summary>
+internal sealed class Derivative : SimBlock
+{
+    private double u0, t0, last;
+    private bool started;
+    public override void Init(Ctx c) { started = false; last = 0; }
+    public override void Output(Ctx c)
+    {
+        if (started && c.T > t0) last = (c.U[0] - u0) / (c.T - t0);
+        c.Y[0] = started ? last : 0;
+    }
+    public override void Update(Ctx c) { u0 = c.U[0]; t0 = c.T; started = true; }
 }

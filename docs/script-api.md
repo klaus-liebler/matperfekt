@@ -107,6 +107,32 @@ b = 1: Maximum 1.0318, y(8 s) = 1
 b = 0.3: Maximum 1, y(8 s) = 1
 ```
 
+```csharp test
+// Logik und Simulation beenden: Der Lauf endet, sobald der Behälter (Integrator) 1 erreicht.
+// Der Zulauf ist ein PWM-Signal (Tastgrad 0,25 mit 5 Hz), ein Mehrfachschalter wählt Halt, Zulauf oder Vollgas
+var m = new Model(100, 0.01);
+var d = m.Add("Constant", new { Wert = 0.25 }, "Tastgrad");
+var pwm = m.Add("PwmGenerator", new { Frequenz_Hz = 5, Amplitude = 2 }, "PWM");
+var k = m.Add("Constant", new { Wert = 2 }, "Wahl");
+var s = m.Add("MultiportSwitch", new { Eingaenge = 3 }, "Schalter");
+var halt = m.Add("Constant", new { Wert = 0 }, "Halt");
+var voll = m.Add("Constant", new { Wert = 2 }, "Vollgas");
+var tank = m.Add("Integrator", null, "Behälter");
+var cmp = m.Add("CompareToConstant", new { Operator = 5, Konstante = 1 }, "voll?");
+var stop = m.Add("StopSimulation", null, "Ende");
+var y = m.Add("SubOut", null, "h");
+m.Chain(d, pwm);
+m.Connect(k, s.In(0)).Connect(halt, s.In(1)).Connect(pwm, s.In(2)).Connect(voll, s.In(3));
+m.Chain(s, tank, cmp, stop);
+m.Connect(tank, y);
+var h = Simulate(m).Out["h"];
+Print($"voll nach {Num(h.T[^1])} s (mittlerer Zulauf 0,5 je s), h = {Num(h.Y[^1])}");
+```
+
+```text
+voll nach 2 s (mittlerer Zulauf 0,5 je s), h = 1
+```
+
 ## Dateien (CSV und Text)
 
 Skripte lesen und schreiben Dateien im Projektordner (`.csv`, `.txt`, `.dat`, `.tsv`, `.log`). Namen gehen mit oder ohne Ordner (`"messung.csv"`, `"daten/messung.csv"`). Geschriebene Dateien stehen sofort im Projekt und sind im selben Lauf wieder lesbar.

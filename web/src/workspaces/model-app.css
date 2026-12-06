@@ -68,6 +68,7 @@ model-app.no-palette { grid-template-columns: minmax(0, 1fr); }
 .blk .art .axes { stroke: #cbd5e1; stroke-width: 1; }
 .blk text { font: 12px system-ui, sans-serif; pointer-events: none; fill: #111827; }
 .blk text.small { font-size: 10px; } .blk text.big { font-size: 20px; } .blk text.sign { font-size: 14px; }
+.blk text.tiny { font-size: 7px; font-weight: 600; } .blk path.stop { fill: #d33; stroke: #d33; } .blk path.stop + text { fill: #fff; }
 .blk .lbl { font-size: 11px; fill: #4b5563; } #diagram .lbl { cursor: text; pointer-events: all; }
 .ma-rename { position: fixed; z-index: 1000; box-sizing: border-box; padding: 1px 4px; border: 1px solid var(--ui-color-accent); background: #fff; color: #111827; font: 12px system-ui, sans-serif; text-align: center; }
 .blk.cs .body { stroke: #7c3aed; }

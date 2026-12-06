@@ -6,6 +6,7 @@
 #include <string.h>
 
 typedef struct block block_t;
+#define MAX_IN 8   // höchstens so viele Eingänge je Block
 typedef struct {
     uint8_t inputs, params, states;
     /** Feld: 0 keines, 1 Koeffizienten einer Übertragungsfunktion, 2 Wertepaare t y, 3 Kennlinie x… y… m…, 4 Bytecode (mp_vm.h) */
@@ -18,7 +19,7 @@ typedef struct {
 
 struct block {
     const type_t *type;
-    const float *u[3];
+    const float *u[MAX_IN];
     float *y;
     volatile float *p;       // Parameter, im Betrieb einstellbar
     const double *d;         // dieselben Parameter, genau genug für Zeiten
@@ -170,6 +171,7 @@ OUT(relay) {
 // Speicher: n gestartet, m Pegel, next ausgelöst, at Zeit der Flanke. Wie Trigger in dotnet/MatPerfekt.Compiler/Simulation/Library.cs.
 static bool fired(block_t *b, double t) {
     float u = U, thr = P(1), hy = fabsf(P(2)) / 2;
+    if (P(0) == 3) { if (!b->next && u != 0 && !isnan(u)) { b->next = 1; b->at = t; } return b->next; }   // Simulation beenden: ungleich 0
     if (!b->n) { b->n = 1; b->m = u >= thr; return b->next; }
     bool high = b->m > 0.5f, level = high ? !(u < thr - hy) : u >= thr + hy;
     if (level != high) {
@@ -373,6 +375,79 @@ DERIV(cs) {
     memcpy(dx, mp_vm_derivs(b->vm), b->states * sizeof *dx);
 }
 
+// ---- Weitere Blöcke (wie in dotnet/MatPerfekt.Compiler/Simulation/Library.cs) ----------------------------------
+#define UI(i) (*b->u[i])
+// Wiederholte Folge: Wertepaare t y, Periode = letzte Zeit; bei doppelten Zeiten gilt der spätere Wert
+OUT(repseq) {
+    const float *d = b->v;
+    int n = b->nv / 2, k = 0;
+    double p = d[2 * (n - 1)], s = t - p * floor(t / p);
+    if (s >= p) s = 0;
+    while (k + 2 < n && d[2 * (k + 1)] <= s) k++;
+    float dt = d[2 * (k + 1)] - d[2 * k];
+    Y = dt > 0 ? d[2 * k + 1] + (d[2 * k + 3] - d[2 * k + 1]) * (float)(s - d[2 * k]) / dt : d[2 * k + 3];
+}
+INIT(repseq) {
+    const float *d = b->v;
+    int n = b->nv / 2;
+    if (n < 2 || d[0] != 0 || !(d[2 * (n - 1)] > 0)) return "Wiederholte Folge: ungültige Zeiten";
+    for (int i = 1; i < n; i++) if (d[2 * i] < d[2 * i - 2]) return "Wiederholte Folge: Zeiten dürfen nicht fallen";
+    return NULL;
+}
+// PWM-Generator. P: Frequenz_Hz Amplitude Eingang (1: Tastgrad in %)
+OUT(pwmgen) {
+    double f = D(0), d = U * (P(2) == 1 ? 0.01 : 1);
+    if (!(f > 0)) { Y = 0; return; }
+    double ph = t * f - floor(t * f + 1e-9);
+    Y = ph < d - 1e-9 ? P(1) : 0.0f;
+}
+// Minimum/Maximum. P: Funktion (1: max) Eingaenge
+OUT(minmax) {
+    int n = (int)fmaxf(2, fminf(8, floorf(P(1) + 0.5f)));
+    float v = U;
+    for (int i = 1; i < n; i++) v = P(0) == 1 ? fmaxf(v, UI(i)) : fminf(v, UI(i));
+    Y = v;
+}
+OUT(divide) { Y = U / V; }
+// Vergleich: Operator == ≠ < ≤ > ≥ mit dem zweiten Eingang plus P(1) (Vergleich mit Konstante: zweiter Eingang offen)
+OUT(relop) {
+    float a = U, c = V + P(1);
+    bool y;
+    switch ((int)P(0)) {
+    case 0: y = a == c; break; case 1: y = a != c; break; case 2: y = a < c; break;
+    case 3: y = a <= c; break; case 4: y = a > c; break; default: y = a >= c; break;
+    }
+    Y = y;
+}
+// Logikgatter. P: Operator (UND ODER XOR NAND NOR NICHT) Eingaenge
+OUT(logic) {
+    int op = (int)P(0), n = op == 5 ? 1 : (int)fmaxf(2, fminf(8, floorf(P(1) + 0.5f))), k = 0;
+    for (int i = 0; i < n; i++) if (UI(i) != 0 && !isnan(UI(i))) k++;
+    bool y = op == 0 ? k == n : op == 1 ? k > 0 : op == 2 ? k % 2 == 1 : op == 3 ? k < n : k == 0;
+    Y = y;
+}
+OUT(quantizer) { float q = P(0); Y = q > 0 ? q * roundf(U / q) : U; }
+// Lose. P: Totgang Anfangswert; m: Ausgang im letzten Hauptschritt
+INIT(backlash) { b->m = P(1); return NULL; }
+OUT(backlash) {
+    float w = fabsf(P(0)) / 2, v = fminf(U + w, fmaxf(U - w, b->m));
+    if (major) b->m = v;
+    Y = v;
+}
+OUT(manual) { Y = P(0) == 1 ? V : U; }
+// Mehrfachschalter. P: Eingaenge Zaehlung (1: ab 0); Eingang 0 wählt
+OUT(multiport) {
+    int n = (int)fmaxf(2, fminf(7, floorf(P(0) + 0.5f)));
+    float k = floorf(U + 0.5f) - (P(1) == 1 ? 0 : 1);
+    Y = isnan(k) ? NAN : UI(1 + (int)fminf(n - 1, fmaxf(0, k)));
+}
+// Differenzierer: Differenzenquotient zum letzten Hauptschritt. m: u dort, at: Zeit, n: gestartet, next: letzter Wert
+OUT(derivative) {
+    if (b->n && t > b->at) b->next = (U - b->m) / (float)(t - b->at);
+    Y = b->n ? b->next : 0.0f;
+}
+UPDATE(derivative) { b->m = U; b->at = t; b->n = 1; }
+
 /** Die Nummer ist Teil des Formats (web/src/engine/device-model.ts): nur hinten anfügen. */
 static const type_t types[] = {
     [0] = {0, 4, 0, 0, NULL, sine_out, NULL, NULL},
@@ -420,6 +495,17 @@ static const type_t types[] = {
     [42] = {1, 1, 0, 0, NULL, mathfcn_out, NULL, NULL},
     [43] = {2, 14, 0, 0, dpid_init, dpid_out, NULL, dpid_update},
     [44] = {2, 18, 2, 0, NULL, pid_out, pid_deriv, NULL},
+    [45] = {8, 2, 0, 0, NULL, minmax_out, NULL, NULL},
+    [46] = {2, 0, 0, 0, NULL, divide_out, NULL, NULL},
+    [47] = {2, 2, 0, 0, NULL, relop_out, NULL, NULL},
+    [48] = {8, 2, 0, 0, NULL, logic_out, NULL, NULL},
+    [49] = {1, 1, 0, 0, NULL, quantizer_out, NULL, NULL},
+    [50] = {1, 2, 0, 0, backlash_init, backlash_out, NULL, NULL},
+    [51] = {2, 1, 0, 0, NULL, manual_out, NULL, NULL},
+    [52] = {8, 2, 0, 0, NULL, multiport_out, NULL, NULL},
+    [53] = {1, 0, 0, 0, NULL, derivative_out, NULL, derivative_update},
+    [54] = {1, 3, 0, 0, NULL, pwmgen_out, NULL, NULL},
+    [55] = {0, 0, 0, 2, repseq_init, repseq_out, NULL, NULL},
 };
 
 // ---- Rechnen ---------------------------------------------------------------------------
@@ -500,7 +586,7 @@ static const char *load_block(block_t *b, uint32_t *states) {
     if (type >= sizeof types / sizeof *types) return "Die Firmware kennt einen Block noch nicht. Bitte neu flashen";
     const type_t *q = b->type = &types[type];
     b->y = &y[b - blocks];
-    for (uint8_t i = 0; i < 3; i++) b->u[i] = i < q->inputs ? source() : &zero;
+    for (uint8_t i = 0; i < MAX_IN; i++) b->u[i] = i < q->inputs ? source() : &zero;
     b->np = q->params == DYNAMIC ? u8() : q->params;
     double *d = take(b->np, sizeof *d);
     float *p = take(b->np, sizeof *p);

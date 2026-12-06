@@ -102,6 +102,7 @@
 .tut-model .blk .art .axes { stroke: #cbd5e1; stroke-width: 1; }
 .tut-model .blk text { font: 12px system-ui, sans-serif; fill: #111827; }
 .tut-model .blk text.small { font-size: 10px; } .tut-model .blk text.big { font-size: 20px; } .tut-model .blk text.sign { font-size: 14px; }
+.tut-model .blk text.tiny { font-size: 7px; font-weight: 600; } .tut-model .blk path.stop { fill: #d33; stroke: #d33; } .tut-model .blk path.stop + text { fill: #fff; }
 .tut-model .blk .lbl { font-size: 11px; fill: #4b5563; }
 .tut-model .line path { fill: none; stroke: #1f2937; stroke-width: 1.2; }
 .tut-model .line .width { font-size: 10px; fill: #1f2937; }

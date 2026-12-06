@@ -21,7 +21,7 @@ import { ScopeWindow, type ScopeData } from '../ui/scope-window';
 import { knobWidget, toggleWidget } from '../ui/knob';
 import { displayWidget } from '../ui/displays';
 import { DISPLAYS, WINDOWED } from '../engine/displays';
-import { applyTriggers, type TriggerState } from '../engine/trigger';
+import { applyTriggers, STOPPERS, type TriggerState } from '../engine/trigger';
 import { spectrum } from '../engine/spectrum';
 import { openInputText, openInputs } from '../engine/checks';
 import { curvePath, look } from '../ui/symbols';
@@ -112,7 +112,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     };
     this.editor.onChange = () => this.commit();
     this.editor.onLineMenu = (line, x, y) => { this.editor.select({ kind: 'line', id: this.editor.model.lines.indexOf(line) }); this.menu = { line, x, y }; };
-    this.editor.onOpen = b => { if (b.type === 'Submodel') this.enter([...this.path, b.id]); else if (WINDOWED.has(b.type)) this.openScope(this.key(b)); else void this.updateComplete.then(() => this.querySelector<HTMLInputElement>('.ma-param')?.select()); };
+    this.editor.onOpen = b => { if (b.type === 'Submodel') this.enter([...this.path, b.id]); else if (b.type === 'ManualSwitch') this.setParam(b, 'Stellung', Number(b.params.Stellung ?? 0) === 1 ? 0 : 1); else if (WINDOWED.has(b.type)) this.openScope(this.key(b)); else void this.updateComplete.then(() => this.querySelector<HTMLInputElement>('.ma-param')?.select()); };
     this.editor.onRename = l => void this.rename(l);
     this.editor.onBlockRenamed = (b, old) => {
       // Auch die Blöcke im Inneren eines umbenannten Submodells heißen jetzt anders
@@ -601,7 +601,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
       const t0 = performance.now();
       // Aufzeichnung im Ringpuffer: gerechnet wird über die Zeit, die im Speicher blieb
       if (m.stopTime === Infinity && this.recording) m = { ...m, stopTime: this.recording.duration };
-      if (m.stopTime === Infinity && !m.blocks.some(b => b.type === 'TriggerStop')) {
+      if (m.stopTime === Infinity && !m.blocks.some(b => STOPPERS.has(b.type))) {
         // Ohne Ende lässt sich nicht vorab rechnen: Der Lauf braucht Echtzeit, das Gerät oder die Aufzeichnung, und endet mit Stopp
         this.result = { text: 'Stoppzeit inf: mit Echtzeit, Auf Gerät oder Aufzeichnen starten, der Lauf endet mit Stopp', kind: 'idle' };
         return;

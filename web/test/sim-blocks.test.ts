@@ -27,6 +27,10 @@ const VARIANTS: Record<string, Params[]> = {
   PT2: [{ D: 1.5, w0: 5 }, { w0: 0 }], PT1T2: [{ T2: 0 }], ActuatorRate: [{ Max: 0 }, { Stellzeit: 0.5, Min: -1, Max: 1 }], ActuatorMotor: [{ Min: -1, Max: 1, Stellzeit: 1 }],
   IntegratorLimited: [{ Min: -0.2, Max: 0.3, Startwert: 1 }], FromWorkspace: [{ Daten: [0, 0, 1, 1, 2, 0.5] }, { Daten: [0, 1, 2] }, { Daten: [0, 1, 0, 2] }],
   Scope: [{ Eingaenge: 3 }], Pulse: [{ Periode: 0.3, Breite_Prozent: 30, Verzoegerung: 0.1 }], RateLimiter: [{ Steigend: 0.5, Fallend: -2 }],
+  RepeatingSequence: [{ Zeiten: [0, 0.3, 0.3, 0.7], Werte: [1, 0, 2, -1] }, { Zeiten: [1, 2], Werte: [0, 1] }], PwmGenerator: [{ Eingang: 1, Frequenz_Hz: 3 }],
+  MinMax: [{ Funktion: 1, Eingaenge: 3 }], LogicalOperator: [{ Operator: 2, Eingaenge: 3 }, { Operator: 5 }], RelationalOperator: [{ Operator: 0 }, { Operator: 3 }],
+  CompareToConstant: [{ Operator: 2, Konstante: 0.3 }], Quantizer: [{ Intervall: 0.3 }], Backlash: [{ Totgang: 0.4, Anfangswert: 1 }],
+  ManualSwitch: [{ Stellung: 1 }], MultiportSwitch: [{ Eingaenge: 5, Zaehlung: 1 }],
   VariableValue: [{ Startwert: 20 }], Toggle: [{ Startwert: 1, Ein: 5, Aus: -2 }], AnalogIn: [{ Testwert: 2000 }], DigitalIn: [{ Testwert: 1 }],
 };
 const SOURCES: [string, Params][] = [['Sine', { Amplitude: 1.5, Frequenz_Hz: 0.7 }], ['Step', { Zeit: 0.5, Endwert: 0.8 }], ['Ramp', { Steigung: -0.4, Startzeit: 0.2 }]];
@@ -58,8 +62,8 @@ describe('Alle Blöcke im Prüfmodell', () => {
           const r = run(harness(bt.type, params, solver));
           if (r instanceof Error) { expect(r.message).toMatch(/^B: /); continue; }
           // Trigger Stop beendet den Lauf mit der Flanke (Sinus kreuzt 0,5 bei etwa 0,1 s)
-          const n = bt.type === 'TriggerStop' ? r.t.length : 101;
-          if (bt.type === 'TriggerStop') expect(n).toBeLessThan(101);
+          const stops = bt.type === 'TriggerStop' || bt.type === 'StopSimulation', n = stops ? r.t.length : 101;
+          if (stops) expect(n).toBeLessThan(101);
           expect(r.t.length).toBe(n);
           for (const y of r.recorded.values()) expect(y.length).toBe(n);
         }

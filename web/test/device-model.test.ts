@@ -53,15 +53,16 @@ const line = (from: string, to: string, port = 0) => ({ from: { block: from, por
 describe('Modell auf dem Gerät', () => {
   it('rechnet jeden Block wie der Simulator, mit jedem Solver', () => {
     // Alle Blöcke hängen an Quellen mit verschiedenen Signalen
-    const skip = new Set(['Scope', 'ToWorkspace', 'DigitalOut', 'PwmOut', 'DigitalIn', 'AnalogIn', 'Submodel', 'Mux', 'Demux', 'TriggerStop']); // Trigger Stop: eigener Test // Vektoren: nicht auf dem Gerät
+    const skip = new Set(['Scope', 'ToWorkspace', 'DigitalOut', 'PwmOut', 'DigitalIn', 'AnalogIn', 'Submodel', 'Mux', 'Demux', 'TriggerStop', 'StopSimulation', 'Terminator']); // Trigger Stop: eigener Test // Vektoren: nicht auf dem Gerät
     const all = library.filter(t => !skip.has(t.type) && !t.type.startsWith('cs:'));
     expect(all.length).toBeGreaterThan(25);
     for (const solver of ['rk4', 'heun', 'euler'] as const) for (let part = 0; part < all.length; part += 14) {
-      const blocks = [block('a', 'Sine', { Frequenz_Hz: 0.7 }), block('b', 'Pulse', { Periode: 0.9 })], lines: Model['lines'] = [];
+      const blocks = [block('a', 'Sine', { Frequenz_Hz: 0.7 }), block('b', 'Pulse', { Periode: 0.9 }), block('c', 'Sine', { Frequenz_Hz: 0.3, Offset: 2 })], lines: Model['lines'] = [];
       for (const t of all.slice(part, part + 14)) {
         const id = 'x' + t.type;
         blocks.push(block(id, t.type, t.type === 'TransferFcn' ? { Zaehler: [1, 3, 2], Nenner: [2, 3, 5] } : t.type === 'TransportDelay' ? { Totzeit: 0.123 } : t.type === 'AdcSampling' ? { Min: -0.8, Max: 0.8, Bits: 14 } : {}));
-        for (let i = 0; i < 3; i++) lines.push(line(i === 1 ? 'b' : 'a', id, i));
+        // Division: Nenner ohne Nullstelle
+        for (let i = 0; i < 3; i++) lines.push(line(i === 1 ? (t.type === 'Divide' ? 'c' : 'b') : 'a', id, i));
       }
       compare({ blocks, lines, stopTime: 3, step: 0.005, solver });
     }
@@ -186,6 +187,13 @@ describe('Modell auf dem Gerät', () => {
       block('b', 'TriggerStart', { Flanke: 1, Schwelle: -0.2 }), block('c', 'TriggerStop', { Flanke: 2, Schwelle: 0.8, Nachlauf: 5 })],
       lines: [line('s', 'a'), line('s', 'b'), line('s', 'c')] };
     expect(deviceModel(m).recorders).toEqual(['a', 'b', 'c']);
+    compare(m, 1e-6);
+  }, 60000);
+
+  it('Simulation beenden: auf dem Gerät dasselbe Signal wie im Simulator', () => {
+    const m: Model = { stopTime: 3, step: 0.01, blocks: [block('s', 'Pulse', { Periode: 4, Verzoegerung: 1.234 }), block('e', 'StopSimulation'), block('t', 'Terminator')], lines: [line('s', 'e'), line('s', 't')] };
+    expect(deviceModel(m).recorders).toEqual(['e']);
+    expect(new Simulator(m).run().t.at(-1)).toBeCloseTo(1.24, 9);
     compare(m, 1e-6);
   }, 60000);
 

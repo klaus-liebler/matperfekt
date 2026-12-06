@@ -253,6 +253,33 @@ const tests: Record<string, () => Promise<Check>> = {
     return { ok, msg: `${n} Werte; größte relative Abweichung diskret ${worst.d.toExponential(1)}, PID 2-DOF ${worst.p.toExponential(1)}, diskret 2-DOF ${worst.q.toExponential(1)}`, detail: { signals, worst } };
   },
 
+  /** Logik, Mathematik und Signalführung auf dem Gerät: feste Eingänge, bekannte Ausgänge */
+  async bloecke() {
+    flush();
+    const c = (id: string, v: number) => block(id, 'Constant', { Wert: v });
+    const cases: [string, string, Record<string, unknown>, string[], number][] = [
+      ['mx', 'MinMax', { Funktion: 1, Eingaenge: 3 }, ['a', 'b', 'c'], 4], ['dv', 'Divide', {}, ['a', 'b'], -0.5],
+      ['rl', 'RelationalOperator', { Operator: 2 }, ['a', 'b'], 0], ['ck', 'CompareToConstant', { Operator: 5, Konstante: 4 }, ['c'], 1],
+      ['lg', 'LogicalOperator', { Operator: 2, Eingaenge: 3 }, ['a', 'b', 'c'], 1], ['qz', 'Quantizer', { Intervall: 0.5 }, ['q'], 1.5],
+      ['ms', 'ManualSwitch', { Stellung: 1 }, ['a', 'b'], -2], ['mp', 'MultiportSwitch', { Eingaenge: 3 }, ['k', 'a', 'b', 'c'], -2]];
+    const m: Model = { stopTime: Infinity, step: 0.001, solver: 'rk4', blocks: [c('a', 1), c('b', -2), c('c', 4), c('q', 1.3), c('k', 2),
+      ...cases.map(([id, type, p]) => block(id, type, p)), ...cases.map(([id]) => block('w' + id, 'ToWorkspace', { Variable: id }))],
+    lines: cases.flatMap(([id, , , ins]) => [...ins.map((f, i) => line(f, id, i)), line(id, 'w' + id)]) };
+    await send(...encode.modelLoad(deviceModel(m).image));
+    const st0 = await next('modelState');
+    if (st0.message) return { ok: false, msg: st0.message };
+    await send(encode.hello(), encode.list());
+    await next('info');
+    const { signals } = await next('signals');
+    await send(encode.modelRun(1000), encode.start(1, (1 << cases.length) - 1));
+    const d = await next('data', 1000);
+    const got = Object.fromEntries(cases.map(([id]) => [id, d.data.values[signals.findIndex(x => x.name === id)]]));
+    await send(encode.stop(), encode.modelLoad(new Uint8Array())[0]);
+    await next('modelState');
+    const bad = cases.filter(([id, , , , want]) => got[id] !== want).map(([id, type, , , want]) => `${type}: ${got[id]} statt ${want}`);
+    return { ok: !bad.length && signals.length === cases.length, msg: bad.length ? bad.join('; ') : `${cases.length} Blöcke rechnen auf dem Gerät wie erwartet`, detail: got };
+  },
+
   /** Schalter (Toggle) auf dem Gerät: Umschalten wie ein Klick in der App, ohne neuen Start */
   async toggle() {
     flush();

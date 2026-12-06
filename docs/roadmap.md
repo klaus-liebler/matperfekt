@@ -132,15 +132,15 @@ Gegliedert wie die Simulink-Bibliotheken. Fett = P1.
 
 | Bibliothek | Neue Blöcke |
 |---|---|
-| Sources | **Signal Editor** (stückweise Signale zeichnen), **Repeating Sequence**, **Square/PWM**, Chirp, Band-Limited White Noise, From File |
-| Continuous | **State-Space**, **Zero-Pole**, **Derivative**, **Integrator mit Begrenzung/Reset**, Variable Transport Delay, PID 2-DOF (**erledigt 6.12.2026:** PID und PIDT1 mit `Eingang` = Sollwert w und Istwert y, Gewichte b, c; auch auf dem Gerät, Typ 44) |
+| Sources | **Signal Editor** (stückweise Signale zeichnen), **Repeating Sequence** (**erledigt 6.12.2026:** „Wiederholte Folge“, Sprünge über doppelte Zeiten), **Square/PWM** (**erledigt 6.12.2026:** „PWM-Generator“ mit Tastgrad am Eingang; Rechteck fester Breite: Puls), Chirp, Band-Limited White Noise, From File |
+| Continuous | **State-Space**, **Zero-Pole**, **Derivative** (**erledigt 6.12.2026:** Differenzenquotient zum letzten Hauptschritt wie Simulink), **Integrator mit Begrenzung/Reset**, Variable Transport Delay, PID 2-DOF (**erledigt 6.12.2026:** PID und PIDT1 mit `Eingang` = Sollwert w und Istwert y, Gewichte b, c; auch auf dem Gerät, Typ 44) |
 | Discrete | **Discrete Transfer Fcn**, **Discrete State-Space**, **Discrete PID** (mit Anti-Windup; **erledigt 6.12.2026:** Block `DiscretePID`, Parallelform, Vorwärts-/Rückwärts-Euler/Tustin für I und D-Filter, 2-DOF, Begrenzung mit Clamping oder Back-Calculation, Halten zwischen den Abtastzeitpunkten, Gerät Typ 43; Tests `DiscretePidTests`, Gerätevergleich, Doku-Beispiel in script-api.md), Discrete Filter, Memory, Tapped Delay |
-| Discontinuities | **Backlash**, **Quantizer**, Coulomb & Viscous Friction, Hit Crossing |
-| Math Operations | **Trigonometric/Math Function**, **MinMax**, **Sign**, **Divide**, Bias, Rounding, Polynomial, Dot Product |
-| Logic | **Relational/Logical Operator**, **Compare To Constant**, Detect Rise/Fall, Interval Test |
+| Discontinuities | **Backlash**, **Quantizer** (beide **erledigt 6.12.2026**: Lose mit Totgang, Quantisierer mit Rundung vom Nullpunkt weg), Coulomb & Viscous Friction, Hit Crossing |
+| Math Operations | **Trigonometric/Math Function**, **MinMax**, **Sign**, **Divide** (alle **erledigt 6.12.2026**: Mathematische Funktion mit sign, Minimum/Maximum mit 2–8 Eingängen, Division), Bias, Rounding, Polynomial, Dot Product |
+| Logic | **Relational/Logical Operator**, **Compare To Constant** (**erledigt 6.12.2026:** Kategorie „Logik“, 1 = wahr, UND/ODER/XOR/NAND/NOR mit 2–8 Eingängen, NICHT), Detect Rise/Fall, Interval Test |
 | Lookup Tables | **1-D Lookup Table als Kennlinienglied** mit tabellarischer Eingabe der Stützpunkte und CSV-Import (in Arbeit im Editor-Thread), 2-D Lookup Table |
-| Signal Routing | **Goto/From**, **Multiport Switch**, **Manual Switch** |
-| Sinks | **Stop Simulation**, **Terminator** |
+| Signal Routing | **Goto/From**, **Multiport Switch**, **Manual Switch** (beide Schalter **erledigt 6.12.2026**: Handschalter per Doppelklick, auch im Lauf; Mehrfachschalter mit 2–7 Dateneingängen, Zählung ab 1 oder 0) |
+| Sinks | **Stop Simulation**, **Terminator** (**erledigt 6.12.2026**; Simulation beenden auch auf dem Gerät, schon bei t = 0) |
 | Ports & Subsystems | Enabled/Triggered Subsystem, If/Switch Case |
 | User-Defined | **C#-Funktionsblock im Modell** (wie MATLAB Function: Code direkt im Block, ohne eigene Datei) |
 | Dashboard | **Slider, Knob, Toggle, Lamp, Gauge, Display** im Diagramm. Wichtig für Monitor & Tune |

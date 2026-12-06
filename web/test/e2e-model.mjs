@@ -289,8 +289,9 @@ w = Abs(Fft([1, 2, 3, 4]))[0] + Eig(A)[0].Real`));
   await settle();
   const dbox = await page.locator('#diagram').boundingBox();
   await page.mouse.click(dbox.x + 8, dbox.y + dbox.height - 8);
-  await settle();
-  check(escClosed && !(await page.isVisible('.ma-props')), 'Esc und Klick ins Leere schließen die Eigenschaften');
+  // Ausblenden: unter Last mehr als die 180 ms der Animation
+  const clickClosed = await page.waitForSelector('.ma-props', { state: 'hidden', timeout: 2000 }).then(() => true, () => false);
+  check(escClosed && clickClosed, 'Esc und Klick ins Leere schließen die Eigenschaften');
   // Breite ziehen; die Tune-Markierung steht immer da (kein Schalter mehr)
   await page.evaluate(() => window.mp.editor.select({ kind: 'block', id: 'Verstärkung' }));
   await settle();

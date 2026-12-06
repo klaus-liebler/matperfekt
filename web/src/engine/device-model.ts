@@ -65,6 +65,19 @@ const CODE: Record<string, Code> = {
   RateTransition: { id: 25, params: ['Abtastzeit'] }, // auf dem Raster der Schrittweite dasselbe wie das Halteglied
   DiscreteIntegrator: { id: 26, params: ['K', 'Abtastzeit', 'Anfangswert'] },
   // Mit einem Eingang bleibt die zweite Quelle offen (0)
+  StopSimulation: { id: 41, values: () => [3, 0, 0, 0] },   // Trigger Stop mit Flanke 3: jeder Wert ungleich 0
+  MinMax: { id: 45, inputs: 8, params: ['Funktion', 'Eingaenge'] },
+  Divide: { id: 46 },
+  RelationalOperator: { id: 47, params: ['Operator'], values: n => [n.p.Operator, 0] },
+  CompareToConstant: { id: 47, inputs: 2, params: ['Operator', 'Konstante'] },
+  LogicalOperator: { id: 48, inputs: 8, params: ['Operator', 'Eingaenge'] },
+  Quantizer: { id: 49, params: ['Intervall'] },
+  Backlash: { id: 50, params: ['Totgang', 'Anfangswert'] },
+  ManualSwitch: { id: 51, params: ['Stellung'] },
+  MultiportSwitch: { id: 52, inputs: 8, params: ['Eingaenge', 'Zaehlung'] },
+  Derivative: { id: 53 },
+  PwmGenerator: { id: 54, params: ['Frequenz_Hz', 'Amplitude', 'Eingang'] },
+  RepeatingSequence: { id: 55, vector: n => n.v.Zeiten.flatMap((t, i) => [t, n.v.Werte[i] ?? 0]) },
   DiscretePID: { id: 43, inputs: 2, params: ['Eingang', 'Kp', 'Ki', 'Kd', 'N', 'b', 'c', 'Abtastzeit', 'Methode', 'Begrenzung', 'u_min', 'u_max', 'AntiWindup', 'Kb'] },
   DigitalIn: { id: 27, values: (n, pin) => [pin, n.p.Invertiert ? 1 : 0] },
   Lookup: { id: 30, params: ['Interpolation', 'Extrapolation'], vector: n => [...n.v.X, ...n.v.Y, ...(n.p.Interpolation === 2 ? splineM(n.v.X, n.v.Y) : n.v.X.map(() => 0))] },
@@ -87,7 +100,7 @@ const CODE: Record<string, Code> = {
 /** Anzeigen und FFT-Senke: bekommen ihr Signal wie „To Workspace“ */
 const SHOWN = new Set([...DISPLAYS, 'Spectrum'].filter(t => t !== 'RgbLed'));
 /** Die RGB-LED leuchtet auf dem Gerät selbst und schickt kein Signal */
-const SINKS = new Set(['Scope', 'ToWorkspace', 'DigitalOut', 'PwmOut', 'RgbLed', ...SHOWN]);
+const SINKS = new Set(['Scope', 'ToWorkspace', 'DigitalOut', 'PwmOut', 'RgbLed', 'Terminator', ...SHOWN]);
 
 class Writer {
   bytes: number[] = [];

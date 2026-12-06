@@ -39,6 +39,10 @@ const CURVES: Record<string, { d: string; axes: string }> = {
   ActuatorRate: curve('M3 20H8L20 5H29', 'M3 1V23M1 22H31'),
   ActuatorMotor: curve('M3 20H8L15 12H20L27 5H30', 'M3 1V23M1 22H31'),
   Relay: curve('M3 19H21V5H29M11 19V5H21'),
+  RepeatingSequence: curve('M3 20L12 5V20L21 5V20L30 5', 'M3 1V23M1 22H31'),
+  PwmGenerator: curve('M3 20V6H7V20H13V6H21V20H24V6H29', 'M1 22H31'),
+  Quantizer: curve('M4 20H9V16H14V12H19V8H24V4H29'),
+  Backlash: curve('M5 20L17 6H27M3 20H13L25 6'),
   RateLimiter: curve('M4 21L13 5H19L28 21'),
   AdcSampling: curve('M3 20H9V15H15V10H21V5H30', 'M3 22C10 19 20 8 30 2M1 23H31'),
   RateTransition: curve('M3 19H8V13H13V7H18V3H30', 'M2 22H31'),
@@ -58,6 +62,8 @@ const fraction = (num: string, den: string) => {
 };
 const label = (s: string, cls = '') => { const c = cut(s), w = width(c.length); return { w, art: text(w / 2, 24, c, cls) }; };
 
+const RELATION = ['==', '≠', '<', '≤', '>', '≥'];
+
 /** Beschriftung der Eingänge w und y eines 2-DOF-Reglers */
 const wy = (p: (name: string) => ParamValue, h: number) => (p('Eingang') === 1 ? text(8, portY(2, 0, h) + 4, 'w', 'small') + text(8, portY(2, 1, h) + 4, 'y', 'small') : '');
 
@@ -74,6 +80,17 @@ function draw(bt: BlockType, p: (name: string) => ParamValue, h: number): { w: n
       return { w: 40, art: text(15, 24, k.length > 4 ? '-K-' : k, k.length > 2 ? 'small' : ''), outline: 'M0 0L40 20L0 40z' };
     }
     case 'Sum': return { w: 40, art: text(12, 14, '+', 'sign') + text(12, 34, +shown(p('Vorzeichen2')) < 0 ? '−' : '+', 'sign') };
+    case 'MinMax': return label(p('Funktion') === 1 ? 'max' : 'min');
+    case 'Divide': return { w: 40, art: text(12, 14, '×', 'small') + text(12, 34, '÷', 'small') + text(26, 25, '÷', 'big') };
+    case 'RelationalOperator': return { w: 40, art: text(20, 25, RELATION[Number(p('Operator'))] ?? '?', 'big') };
+    case 'CompareToConstant': return label(`${RELATION[Number(p('Operator'))] ?? '?'} ${cut(shown(p('Konstante')), 6)}`);
+    case 'LogicalOperator': return label(['UND', 'ODER', 'XOR', 'NAND', 'NOR', 'NICHT'][Number(p('Operator'))] ?? '?');
+    case 'ManualSwitch': { const down = p('Stellung') === 1;
+      return { w: 40, art: `<path d="M4 10H12M4 30H12M28 20H36M${down ? '12 30' : '12 10'}L28 20"/><circle cx="12" cy="10" r="2"/><circle cx="12" cy="30" r="2"/>` }; }
+    case 'MultiportSwitch': return { w: 40, art: text(20, 24, '#', 'small') };
+    case 'Derivative': return fraction('du', 'dt');
+    case 'StopSimulation': return { w: 40, art: '<path class="stop" d="M15 9H25L31 15V25L25 31H15L9 25V15Z"/>' + text(20, 23, 'STOP', 'tiny') };
+    case 'Terminator': return { w: 30, art: '<path d="M4 20H14M14 12V28M18 15V25M22 18V22"/>' };
     case 'Comparator': return { w: 40, art: text(12, 14, 'w', 'small') + text(12, 34, 'x', 'small') + text(28, 24, '−', 'sign') };
     case 'Spectrum': return { w: 40, art: `<rect x="7" y="${h / 2 - 12}" width="26" height="18" class="screen"/><path d="M11 ${h / 2 + 4}V${h / 2 - 2}M15 ${h / 2 + 4}V${h / 2 - 8}M19 ${h / 2 + 4}V${h / 2}M23 ${h / 2 + 4}V${h / 2 + 1}M27 ${h / 2 + 4}V${h / 2 + 2}"/>` };
     case 'Display': return { w: 90, art: '<rect x="5" y="9" width="80" height="22" rx="2" class="screen"/>' };

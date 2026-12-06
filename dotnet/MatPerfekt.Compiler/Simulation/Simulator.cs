@@ -529,6 +529,8 @@ public sealed partial class Simulator
             foreach (var n in recorders) Result.Recorded.Add((n.Id, new List<double>(Capacity)));
             k = 0;
             Record(0);
+            // Simulation beenden kann schon bei t = 0 auslösen
+            foreach (var i in stops) if (Result.Recorded[i].Y[^1] == 1) finished = true;
             return true;
         }
         if (k >= steps) { finished = true; return false; }

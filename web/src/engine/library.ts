@@ -21,6 +21,10 @@ const ptnStates = (r: Resolved) => { try { return ptnOf(r.p).n; } catch { return
 
 const tfStates = (r: Resolved) => { try { return tfCoeffs(r.v.Zaehler, r.v.Nenner).n; } catch { return 0; } };
 
+const RELATIONS = ['==', '≠', '<', '≤', '>', '≥'];
+/** Zahl der Eingänge 2 … 8 */
+const many = (n: number) => Math.max(2, Math.min(8, Math.round(n)));
+
 const parallel = (p: Record<string, number>) => p.Struktur !== 1, ideal = (p: Record<string, number>) => p.Struktur === 1;
 
 /** PID mit einem Eingang (Regelfehler) oder zwei (2-DOF: Sollwert und Istwert, Sollwertgewichte b und c) */
@@ -68,6 +72,12 @@ export const library: BlockType[] = [
   { type: 'Pulse', category: 'Quellen', label: 'Puls', inputs: 0, outputs: 1, directFeedthrough: false,
     params: [{ name: 'Amplitude', default: 1, tunable: true }, { name: 'Periode', default: 2 }, { name: 'Breite_Prozent', default: 50 },
       { name: 'Verzoegerung', default: 0 }] },
+  { type: 'RepeatingSequence', category: 'Quellen', label: 'Wiederholte Folge', inputs: 0, outputs: 1, directFeedthrough: false,
+    params: [{ name: 'Zeiten', default: [0, 1, 2], help: 'Zeitpunkte in s, steigend, ab 0. Die letzte Zeit ist die Periode' },
+      { name: 'Werte', default: [0, 1, 0], help: 'Werte zu den Zeitpunkten, dazwischen linear (Sägezahn, Dreieck, Treppe mit doppelten Zeiten)' }] },
+  { type: 'PwmGenerator', category: 'Quellen', label: 'PWM-Generator', inputs: 1, outputs: 1, directFeedthrough: true,
+    params: [{ name: 'Frequenz_Hz', default: 10, tunable: true }, { name: 'Amplitude', default: 1, tunable: true },
+      { name: 'Eingang', default: 0, options: ['Tastgrad 0 … 1', 'Tastgrad in %'], help: 'Am Eingang: Anteil der Periode, in dem der Ausgang die Amplitude hat' }] },
   { type: 'Constant', category: 'Quellen', label: 'Konstante', inputs: 0, outputs: 1, directFeedthrough: false,
     params: [{ name: 'Wert', default: 1, tunable: true }] },
   { type: 'Clock', category: 'Quellen', label: 'Zeit', inputs: 0, outputs: 1, directFeedthrough: false, params: [] },
@@ -87,6 +97,19 @@ export const library: BlockType[] = [
     params: [{ name: 'Funktion', default: 0, options: ['sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'exp', 'ln', 'log10', 'u²', '1/u', 'sign'], help: 'Winkel im Bogenmaß. ln, log10, 1/u: außerhalb des Definitionsbereichs NaN bzw. ±∞' }] },
   { type: 'Switch', category: 'Mathematik', label: 'Umschalter', inputs: 3, outputs: 1, directFeedthrough: true,
     params: [{ name: 'Schwelle', default: 0, tunable: true }] },
+  { type: 'MinMax', category: 'Mathematik', label: 'Minimum/Maximum', inputs: r => many(r.p.Eingaenge), outputs: 1, directFeedthrough: true,
+    params: [{ name: 'Funktion', default: 0, options: ['min', 'max'] }, { name: 'Eingaenge', default: 2, help: '2 bis 8' }] },
+  { type: 'Divide', category: 'Mathematik', label: 'Division', inputs: 2, outputs: 1, directFeedthrough: true, params: [] },
+
+  // ---- Logik ---------------------------------------------------------------------------------------
+  // Wahr ist 1, falsch 0; als Eingang gilt jeder Wert ungleich 0 als wahr
+  { type: 'RelationalOperator', category: 'Logik', label: 'Vergleich', inputs: 2, outputs: 1, directFeedthrough: true,
+    params: [{ name: 'Operator', default: 4, options: RELATIONS, help: 'Erster Eingang gegen den zweiten: 1, wenn die Beziehung gilt, sonst 0' }] },
+  { type: 'CompareToConstant', category: 'Logik', label: 'Vergleich mit Konstante', inputs: 1, outputs: 1, directFeedthrough: true,
+    params: [{ name: 'Operator', default: 5, options: RELATIONS }, { name: 'Konstante', default: 0, tunable: true }] },
+  { type: 'LogicalOperator', category: 'Logik', label: 'Logikgatter', inputs: r => (r.p.Operator === 5 ? 1 : many(r.p.Eingaenge)), outputs: 1, directFeedthrough: true,
+    params: [{ name: 'Operator', default: 0, options: ['UND', 'ODER', 'XOR', 'NICHT UND', 'NICHT ODER', 'NICHT'], help: 'XOR: 1 bei einer ungeraden Zahl wahrer Eingänge' },
+      { name: 'Eingaenge', default: 2, when: p => p.Operator !== 5, help: '2 bis 8' }] },
 
   // ---- Unstetigkeiten ---------------------------------------------------------------------------
   { type: 'Saturation', category: 'Unstetigkeiten', label: 'Begrenzung', inputs: 1, outputs: 1, directFeedthrough: true,
@@ -102,6 +125,11 @@ export const library: BlockType[] = [
       { name: 'Wert', default: 1, tunable: true, help: 'Betrag des Ausgangs' }] },
   { type: 'Preload', category: 'Unstetigkeiten', label: 'Vorlast', inputs: 1, outputs: 1, directFeedthrough: true,
     params: [{ name: 'Vorlast', default: 0.5, tunable: true, help: 'y = u + Vorlast·sign(u): Sprung um ±Vorlast bei u = 0' }] },
+  { type: 'Quantizer', category: 'Unstetigkeiten', label: 'Quantisierer', inputs: 1, outputs: 1, directFeedthrough: true,
+    params: [{ name: 'Intervall', default: 0.5, tunable: true, help: 'y = Intervall·round(u/Intervall), Hälften vom Nullpunkt weg' }] },
+  { type: 'Backlash', category: 'Unstetigkeiten', label: 'Lose (Getriebespiel)', inputs: 1, outputs: 1, directFeedthrough: true,
+    params: [{ name: 'Totgang', default: 1, tunable: true, help: 'Breite des Spiels: der Ausgang folgt erst, wenn der Eingang um die halbe Breite weitergelaufen ist' },
+      { name: 'Anfangswert', default: 0 }] },
   { type: 'RateLimiter', category: 'Unstetigkeiten', label: 'Steigungsbegrenzer', inputs: 1, outputs: 1, directFeedthrough: true,
     params: [{ name: 'Steigend', default: 1, tunable: true }, { name: 'Fallend', default: -1, tunable: true }] },
 
@@ -116,12 +144,19 @@ export const library: BlockType[] = [
   // Blöcke mit einem Vektor am Eingang rechnen elementweise; Scopes zeigen jedes Element als eigenen Kanal.
   { type: 'Mux', category: 'Signalführung', label: 'Mux', inputs: r => Math.max(2, Math.min(16, Math.round(r.p.Eingaenge))), outputs: 1, directFeedthrough: true,
     params: [{ name: 'Eingaenge', default: 2, help: '2 bis 16 Signale, auch Vektoren: werden zu einem Vektor zusammengefasst' }] },
+  { type: 'ManualSwitch', category: 'Signalführung', label: 'Handschalter', inputs: 2, outputs: 1, directFeedthrough: true,
+    params: [{ name: 'Stellung', default: 0, tunable: true, options: ['oberer Eingang', 'unterer Eingang'], help: 'Doppelklick auf den Block schaltet um, auch während der Simulation' }] },
+  { type: 'MultiportSwitch', category: 'Signalführung', label: 'Mehrfachschalter', inputs: r => 1 + Math.max(2, Math.min(7, Math.round(r.p.Eingaenge))), outputs: 1, directFeedthrough: true,
+    params: [{ name: 'Eingaenge', default: 3, help: '2 bis 7 Dateneingänge' },
+      { name: 'Zaehlung', default: 0, options: ['ab 1', 'ab 0'], help: 'Der oberste Eingang wählt: gerundet, außerhalb des Bereichs der erste bzw. letzte Dateneingang' }] },
   { type: 'Demux', category: 'Signalführung', label: 'Demux', inputs: 1, outputs: r => Math.max(2, Math.min(16, Math.round(r.p.Ausgaenge))), directFeedthrough: true,
     params: [{ name: 'Ausgaenge', default: 2, help: '2 bis 16: teilt den Vektor gleichmäßig auf (Breite 6 auf 3 Ausgänge: je 2)' }] },
 
   // ---- Kontinuierlich -----------------------------------------------------------------------------
   { type: 'Integrator', category: 'Kontinuierlich', inputs: 1, outputs: 1, states: 1, directFeedthrough: false,
     params: [{ name: 'Startwert', default: 0 }] },
+  { type: 'Derivative', category: 'Kontinuierlich', label: 'Differenzierer du/dt', inputs: 1, outputs: 1, directFeedthrough: true,
+    params: [] },
   { type: 'IntegratorLimited', category: 'Kontinuierlich', label: 'Integrator (begrenzt)', inputs: 1, outputs: 1, states: 1, directFeedthrough: false,
     params: [{ name: 'Startwert', default: 0 }, { name: 'Min', default: 0, help: 'Untere Grenze des Ausgangs' }, { name: 'Max', default: 1, help: 'Obere Grenze des Ausgangs' }] },
   { type: 'PT1', category: 'Kontinuierlich', inputs: 1, outputs: 1, states: 1, directFeedthrough: false,
@@ -195,6 +230,8 @@ export const library: BlockType[] = [
     { name: 'Vorlauf', default: 0, help: 'So viele Sekunden vor der Flanke bleiben erhalten. Bis zur Flanke wartet der Lauf, Anzeigen laufen schon mit' }] },
   { type: 'TriggerStop', category: 'Senken', label: 'Trigger Stop', inputs: 1, outputs: 0, directFeedthrough: true, record: true, params: [...TRIGGER,
     { name: 'Nachlauf', default: 0, help: 'So viele Sekunden nach der Flanke endet der Lauf' }] },
+  { type: 'StopSimulation', category: 'Senken', label: 'Simulation beenden', inputs: 1, outputs: 0, directFeedthrough: true, record: true, params: [] },
+  { type: 'Terminator', category: 'Senken', label: 'Abschluss (Terminator)', inputs: 1, outputs: 0, directFeedthrough: true, params: [] },
   { type: 'Display', category: 'Senken', label: 'Anzeige', inputs: 1, outputs: 0, directFeedthrough: true, record: true,
     params: [{ name: 'Stellen', default: 3, help: 'Nachkommastellen' }, { name: 'Einheit', default: '', help: 'Text hinter der Zahl, z. B. m oder V' }] },
   { type: 'Bargraph', category: 'Senken', label: 'Bargraph', inputs: 1, outputs: 0, directFeedthrough: true, record: true,

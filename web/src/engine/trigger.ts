@@ -3,7 +3,9 @@
 import type { Model } from './model';
 import type { SimResult } from './simulator';
 
-export const TRIGGERS = new Set(['TriggerStart', 'TriggerStop']);
+export const TRIGGERS = new Set(['TriggerStart', 'TriggerStop', 'StopSimulation']);
+/** Blöcke, die den Lauf beenden */
+export const STOPPERS = new Set(['TriggerStop', 'StopSimulation']);
 
 /** Entfernt alle Schritte vor t0 aus allen Reihen */
 function cropBefore(r: SimResult, t0: number) {
@@ -30,7 +32,7 @@ export interface TriggerState {
 
 /** Schneidet das Ergebnis auf den Vorlauf vor der Flanke von Trigger Start zu. Mehrfach aufrufbar, auch während des Laufs. */
 export function applyTriggers(m: Model, r: SimResult): TriggerState {
-  const starts = m.blocks.filter(b => b.type === 'TriggerStart'), stops = m.blocks.filter(b => b.type === 'TriggerStop');
+  const starts = m.blocks.filter(b => b.type === 'TriggerStart'), stops = m.blocks.filter(b => STOPPERS.has(b.type));
   const pre = (id: string) => Math.max(0, Number(m.blocks.find(b => b.id === id)?.params.Vorlauf ?? 0) || 0);
   const stopped = Math.min(...stops.map(b => firedAt(r, b.id) ?? Infinity));
   const state: TriggerState = { armed: false, ...(stopped < Infinity && { stopped }) };
