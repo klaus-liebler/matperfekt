@@ -83,3 +83,31 @@ describe('Outport-Logging', () => {
     expect(deviceModel(f).recorders).toEqual(['Regelgröße', '2 y']);
   });
 });
+
+describe('Goto/From', () => {
+  it('ersetzt Goto und From durch Leitungen, lokal je Ebene und global', () => {
+    // Oben: Sprung → Goto "w" (lokal), From "w" → Gain; im Submodell ein From "g" auf ein globales Goto
+    const sub: Diagram = { blocks: [blk('f', 'From', { Name: 'g' }), blk('k', 'Gain', { K: 3 }), blk('y', 'SubOut', { Nummer: 1 })], lines: [ln('f', 'k'), ln('k', 'y')] };
+    const m: Model = { stopTime: 1, step: 0.1, blocks: [blk('u', 'Step', { Zeit: 0 }), blk('G', 'Goto', { Name: 'w' }), blk('F', 'From', { Name: 'w' }), blk('k', 'Gain', { K: 2 }),
+      blk('G2', 'Goto', { Name: 'g', Sichtbarkeit: 1 }), blk('S', 'Submodel', {}, sub), blk('a', 'ToWorkspace', { Variable: 'a' }), blk('b', 'ToWorkspace', { Variable: 'b' })],
+    lines: [ln('u', 'G'), ln('F', 'k'), ln('k', 'a'), ln('u', 'G2'), ln('S', 'b')] };
+    const f = flatten(m);
+    expect(f.blocks.some(b => b.type === 'Goto' || b.type === 'From')).toBe(false);
+    expect(f.lines).toContainEqual(ln('u', 'k'));
+    expect(f.lines).toContainEqual(ln('u', 'S/k'));
+    const r = new Simulator(f).run();
+    expect(r.recorded.get('a')!.at(-1)).toBe(2);
+    expect(r.recorded.get('b')!.at(-1)).toBe(3);
+  });
+
+  it('meldet fehlende und doppelte Gotos; ein lokales Goto gilt nicht im Submodell', () => {
+    const sub: Diagram = { blocks: [blk('f', 'From', { Name: 'w' }), blk('y', 'SubOut', { Nummer: 1 })], lines: [ln('f', 'y')] };
+    const local: Model = { stopTime: 1, step: 0.1, blocks: [blk('u', 'Step'), blk('G', 'Goto', { Name: 'w' }), blk('S', 'Submodel', {}, sub)], lines: [ln('u', 'G')] };
+    expect(() => flatten(local)).toThrow('From "w": kein Goto mit diesem Namen');
+    const twice: Model = { stopTime: 1, step: 0.1, blocks: [blk('u', 'Step'), blk('G', 'Goto', { Name: 'w' }), blk('H', 'Goto', { Name: 'w' })], lines: [ln('u', 'G'), ln('u', 'H')] };
+    expect(() => flatten(twice)).toThrow('Goto "w" gibt es zweimal');
+    // Offenes Goto: der From-Ausgang bleibt ohne Quelle
+    const open: Model = { stopTime: 1, step: 0.1, blocks: [blk('G', 'Goto'), blk('F', 'From'), blk('w', 'ToWorkspace')], lines: [ln('F', 'w')] };
+    expect(flatten(open).lines).toEqual([]);
+  });
+});

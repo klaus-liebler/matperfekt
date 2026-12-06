@@ -1,5 +1,6 @@
 // Submodelle: Ein Block enthält ein eigenes Diagramm. Zum Rechnen wird alles in eine Ebene aufgelöst.
 import type { BlockInstance, Diagram, Line, Model } from './model';
+import { SimulationError } from './simulator';
 
 export const SEP = '/';
 export const keyOf = (path: readonly string[], id: string) => [...path, id].join(SEP);
@@ -25,9 +26,10 @@ export function allBlocks(d: Diagram, path: string[] = []): Placed[] {
 
 /** Dasselbe Modell ohne Submodelle. Innere Blöcke heißen dann "Submodell/Block". */
 export function flatten(m: Model): Model {
-  if (!m.blocks.some(b => b.type === 'Submodel')) return m;
-  const blocks: BlockInstance[] = [], lines: Line[] = [], seen = new Set<string>();
+  if (!m.blocks.some(b => b.type === 'Submodel' || b.type === 'Goto' || b.type === 'From')) return m;
+  const blocks: BlockInstance[] = [], lines: Line[] = [], seen = new Set<string>(), level = new Map<string, string>();
   const add = (d: Diagram, path: string[]) => {
+    for (const b of d.blocks) level.set(keyOf(path, b.id), path.join('/'));
     const subs = new Map(d.blocks.filter(b => b.type === 'Submodel').map(b => [b.id, portsOf(b.sub)]));
     for (const b of d.blocks) {
       const id = keyOf(path, b.id);
@@ -45,7 +47,35 @@ export function flatten(m: Model): Model {
     for (const l of d.lines) { const from = end(l.from, true), to = end(l.to, false); if (from && to) lines.push({ ...l, from, to }); }
   };
   add(m, []);
-  return { ...m, blocks, lines };
+  return gotos({ ...m, blocks, lines }, level);
+}
+
+/** Goto/From: Leitungen vom From kommen direkt aus der Quelle am Goto; beide Blöcke fallen weg.
+ * Lokal gilt ein Goto nur auf seiner Ebene (Submodell), global im ganzen Modell. */
+function gotos(m: Model, level: Map<string, string>): Model {
+  const gs = m.blocks.filter(b => b.type === 'Goto'), fs = m.blocks.filter(b => b.type === 'From');
+  if (!gs.length && !fs.length) return m;
+  const name = (b: BlockInstance) => String(b.params.Name ?? 'A'), global = (b: BlockInstance) => Number(b.params.Sichtbarkeit ?? 0) === 1;
+  const tags = new Map<string, BlockInstance>();
+  for (const g of gs) {
+    const k = global(g) ? `*|${name(g)}` : `${level.get(g.id) ?? ''}|${name(g)}`;
+    if (tags.has(k)) throw new SimulationError(`Goto "${name(g)}" gibt es zweimal (${tags.get(k)!.id} und ${g.id})`, g.id);
+    tags.set(k, g);
+  }
+  const source = new Map<string, Line['from'] | undefined>();
+  for (const f of fs) {
+    const g = tags.get(`${level.get(f.id) ?? ''}|${name(f)}`) ?? tags.get(`*|${name(f)}`);
+    if (!g) throw new SimulationError(`From "${name(f)}": kein Goto mit diesem Namen auf dieser Ebene (oder global)`, f.id);
+    source.set(f.id, m.lines.find(l => l.to.block === g.id)?.from);
+  }
+  const gone = new Set([...gs, ...fs].map(b => b.id));
+  const lines = m.lines.flatMap(l => {
+    if (l.to.block && gone.has(l.to.block)) return [];
+    if (!source.has(l.from.block)) return [l];
+    const from = source.get(l.from.block);
+    return from ? [{ ...l, from }] : []; // offenes Goto: der Eingang bleibt offen
+  });
+  return { ...m, blocks: m.blocks.filter(b => !gone.has(b.id)), lines };
 }
 
 /** Passt die Leitungen am Submodell an, wenn sich dessen Ports geändert haben. old: Stand von vorher */

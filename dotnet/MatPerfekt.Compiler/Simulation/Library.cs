@@ -30,6 +30,7 @@ public static class Library
         ["RelationalOperator"] = () => new Relational(false), ["CompareToConstant"] = () => new Relational(true), ["LogicalOperator"] = () => new Logical(),
         ["Quantizer"] = () => new Quantizer(), ["Backlash"] = () => new Backlash(), ["ManualSwitch"] = () => new ManualSwitch(), ["MultiportSwitch"] = () => new MultiportSwitch(),
         ["Derivative"] = () => new Derivative(), ["Terminator"] = () => new Terminator(),
+        ["ZeroPole"] = () => new ZeroPole(), ["StateSpace"] = () => new StateSpace(), ["DiscreteTransferFcn"] = () => new DiscreteTransferFcn(), ["DiscreteStateSpace"] = () => new DiscreteStateSpace(),
     };
 
     public static IEnumerable<string> Names => Types.Keys;
@@ -316,11 +317,27 @@ internal abstract class Continuous : SimBlock
     public override int States(Resolved r) => 1;
     public override bool Feedthrough(Resolved r) => false;
 }
+/// <summary>Integrator, optional mit Reset am zweiten Eingang (1 steigend, 2 fallend, 3 beide Flanken, 4 Pegel ≠ 0) wie in Simulink</summary>
 internal sealed class Integrator : Continuous
 {
-    public override void Init(Ctx c) => c.X[0] = c.P("Startwert");
-    public override void Output(Ctx c) => c.Y[0] = c.xs[c.xOff];
-    public override void Derivative(Ctx c) => c.dxs[c.xOff] = c.U[0];
+    private double prev;
+    private bool started, hold;
+    public override int Inputs(Resolved r) => r["Reset"] > 0 ? 2 : 1;
+    public override void Init(Ctx c) { c.X[0] = c.P("Startwert"); started = hold = false; }
+    public override void Output(Ctx c)
+    {
+        var mode = c.P("Reset");
+        if (c.Major && mode > 0)
+        {
+            double r = c.U[1];
+            bool up = started && prev <= 0 && r > 0, down = started && prev > 0 && r <= 0;
+            hold = mode == 4 && r != 0;
+            if (hold || (mode == 1 && up) || (mode == 2 && down) || (mode == 3 && (up || down))) c.X[0] = c.P("Startwert");
+            prev = r; started = true;
+        }
+        c.Y[0] = c.xs[c.xOff];
+    }
+    public override void Derivative(Ctx c) => c.dxs[c.xOff] = hold ? 0 : c.U[0];
 }
 internal sealed class IntegratorLimited : Continuous
 {
@@ -406,13 +423,16 @@ public sealed record Tf(int N, double[] A, double[] B)
         return v[i..];
     }
 }
-internal sealed class TransferFcn : SimBlock
+internal class TransferFcn : SimBlock
 {
     private Tf tf = new(0, [1], [0]);
-    public override int States(Resolved r) { try { return Tf.Of(V(r, "Zaehler"), V(r, "Nenner")).N; } catch { return 0; } }
-    public override bool Feedthrough(Resolved r) { try { return Tf.Of(V(r, "Zaehler"), V(r, "Nenner")).B[0] != 0; } catch { return true; } }
-    private static double[] V(Resolved r, string n) => r.V.TryGetValue(n, out var v) ? v : [];
-    public override void Init(Ctx c) => tf = Tf.Of(c.V("Zaehler"), c.V("Nenner"));
+    /// <summary>Zähler und Nenner in absteigenden Potenzen von s</summary>
+    protected virtual (double[] Num, double[] Den) Coeffs(Resolved r) => (V(r, "Zaehler"), V(r, "Nenner"));
+    private Tf Of(Resolved r) { var (n, d) = Coeffs(r); return Tf.Of(n, d); }
+    public override int States(Resolved r) { try { return Of(r).N; } catch { return 0; } }
+    public override bool Feedthrough(Resolved r) { try { return Of(r).B[0] != 0; } catch { return true; } }
+    protected static double[] V(Resolved r, string n) => r.V.TryGetValue(n, out var v) ? v : [];
+    public override void Init(Ctx c) => tf = Of(c.R);
     public override void Output(Ctx c)
     {
         var (n, a, b) = tf;
@@ -1033,4 +1053,121 @@ internal sealed class Derivative : SimBlock
         c.Y[0] = started ? last : 0;
     }
     public override void Update(Ctx c) { u0 = c.U[0]; t0 = c.T; started = true; }
+}
+
+// ---- Nullstellen/Pole, Zustandsraum, diskrete Übertragungsfunktion und diskreter Zustandsraum ------------------
+/// <summary>K·∏(s − zᵢ)/∏(s − pᵢ); komplexe Paare über die Imaginärteile (wie zpkTf in library.ts)</summary>
+internal sealed class ZeroPole : TransferFcn
+{
+    protected override (double[] Num, double[] Den) Coeffs(Resolved r)
+    {
+        var num = RootsPoly(V(r, "Nullstellen"), V(r, "Nullstellen_Im")).Select(c => c * r["K"]).ToArray();
+        var den = RootsPoly(V(r, "Pole"), V(r, "Pole_Im"));
+        if (num.Length > den.Length) throw new Exception("Nullstellen/Pole: mehr Nullstellen als Pole (nicht kausal)");
+        return (num, den);
+    }
+    public static double[] RootsPoly(double[] re, double[] im)
+    {
+        double[] p = [1];
+        for (var i = 0; i < re.Length; i++)
+        {
+            double m = i < im.Length ? im[i] : 0, r = re[i];
+            double[] q = m != 0 ? [1, -2 * r, r * r + m * m] : [1, -r];
+            var t = new double[p.Length + q.Length - 1];
+            for (var a = 0; a < p.Length; a++) for (var b = 0; b < q.Length; b++) t[a + b] += p[a] * q[b];
+            p = t;
+        }
+        return p;
+    }
+}
+/// <summary>Matrizen eines Zustandsraummodells mit einem Ein- und einem Ausgang; A zeilenweise</summary>
+internal readonly record struct SsData(int N, double[] A, double[] B, double[] C, double D, double[] X0)
+{
+    public static SsData Of(Ctx c)
+    {
+        double[] a = c.V("A"), b = c.V("B"), cc = c.V("C"), d = c.V("D"), x0 = c.V("Anfangszustand");
+        int n = b.Length;
+        if (a.Length != n * n) throw new Exception($"A braucht {n}·{n} = {n * n} Werte (zeilenweise), B hat {n}");
+        if (cc.Length != n) throw new Exception($"C braucht {n} Werte wie B");
+        if (d.Length > 1) throw new Exception("D: ein Wert (ein Ein- und ein Ausgang)");
+        if (x0.Length != 0 && x0.Length != n) throw new Exception($"Anfangszustand: {n} Werte oder leer");
+        return new(n, a, b, cc, d.Length > 0 ? d[0] : 0, x0.Length > 0 ? x0 : new double[n]);
+    }
+}
+internal sealed class StateSpace : SimBlock
+{
+    private SsData m;
+    public override int States(Resolved r) => r.V.TryGetValue("B", out var b) ? b.Length : 0;
+    public override bool Feedthrough(Resolved r) => r.V.TryGetValue("D", out var d) && d.Length > 0 && d[0] != 0;
+    public override void Init(Ctx c) { m = SsData.Of(c); m.X0.CopyTo(c.X); }
+    public override void Output(Ctx c)
+    {
+        var x = c.X;
+        double y = m.D * c.U[0];
+        for (var i = 0; i < m.N; i++) y += m.C[i] * x[i];
+        c.Y[0] = y;
+    }
+    public override void Derivative(Ctx c)
+    {
+        var x = c.X;
+        var dx = c.Dx;
+        for (var i = 0; i < m.N; i++)
+        {
+            double v = m.B[i] * c.U[0];
+            for (var j = 0; j < m.N; j++) v += m.A[i * m.N + j] * x[j];
+            dx[i] = v;
+        }
+    }
+}
+/// <summary>Diskrete Blöcke mit Zustandsvektor: im Abtastzeitpunkt rechnen und den neuen Zustand vormerken, in Update übernehmen, dazwischen halten</summary>
+internal abstract class DiscreteVector : SimBlock
+{
+    protected double[] X = [], Next = [];
+    private bool pending;
+    private double y;
+    public override void Output(Ctx c)
+    {
+        if (c.Major && Js.Hit(c.T, c.P("Abtastzeit"))) { y = Step(c.U[0]); pending = true; }
+        c.Y[0] = y;
+    }
+    public override void Update(Ctx c)
+    {
+        if (pending && Js.Hit(c.T, c.P("Abtastzeit"))) { (X, Next) = (Next, X); pending = false; }
+    }
+    protected void Reset(int n, double[]? x0 = null) { X = x0 != null ? (double[])x0.Clone() : new double[n]; Next = new double[n]; pending = false; y = 0; }
+    /// <summary>Ausgang aus X und u, neuer Zustand nach Next</summary>
+    protected abstract double Step(double u);
+    protected static void CheckTs(Ctx c) { if (!(c.P("Abtastzeit") > 0)) throw new Exception("Die Abtastzeit muss größer als 0 sein"); }
+}
+/// <summary>Zähler/Nenner in z (absteigend), Direktform II transponiert</summary>
+internal sealed class DiscreteTransferFcn : DiscreteVector
+{
+    private Tf tf = new(0, [1], [0]);
+    public override bool Feedthrough(Resolved r) { try { return Tf.Of(r.V["Zaehler"], r.V["Nenner"]).B[0] != 0; } catch { return true; } }
+    public override void Init(Ctx c) { CheckTs(c); tf = Tf.Of(c.V("Zaehler"), c.V("Nenner")); Reset(tf.N); }
+    protected override double Step(double u)
+    {
+        var (n, a, b) = tf;
+        double y = b[0] * u + (n > 0 ? X[0] : 0);
+        for (var i = 0; i < n; i++) Next[i] = (i + 1 < n ? X[i + 1] : 0) + b[i + 1] * u - a[i + 1] * y;
+        return y;
+    }
+}
+internal sealed class DiscreteStateSpace : DiscreteVector
+{
+    private SsData m;
+    public override bool Feedthrough(Resolved r) => r.V.TryGetValue("D", out var d) && d.Length > 0 && d[0] != 0;
+    public override void Init(Ctx c) { CheckTs(c); m = SsData.Of(c); Reset(m.N, m.X0); }
+    protected override double Step(double u)
+    {
+        double y = m.D * u;
+        for (var i = 0; i < m.N; i++) y += m.C[i] * X[i];
+        for (var i = 0; i < m.N; i++)
+        {
+            double v = m.B[i] * u;
+            for (var j = 0; j < m.N; j++) v += m.A[i * m.N + j] * X[j];
+            Next[i] = v;
+        }
+        return y;
+    }
 }

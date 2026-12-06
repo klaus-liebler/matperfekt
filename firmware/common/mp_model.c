@@ -9,7 +9,8 @@ typedef struct block block_t;
 #define MAX_IN 8   // höchstens so viele Eingänge je Block
 typedef struct {
     uint8_t inputs, params, states;
-    /** Feld: 0 keines, 1 Koeffizienten einer Übertragungsfunktion, 2 Wertepaare t y, 3 Kennlinie x… y… m…, 4 Bytecode (mp_vm.h) */
+    /** Feld: 0 keines, 1 Koeffizienten einer Übertragungsfunktion, 2 Wertepaare t y, 3 Kennlinie x… y… m…, 4 Bytecode (mp_vm.h),
+     *  5 Zustandsraum A B C D x0 (Zustände: n), 6 diskrete Übertragungsfunktion b0…bn a1…an, 7 diskreter Zustandsraum wie 5 */
     uint8_t vector;
     const char *(*init)(block_t *b);
     void (*out)(block_t *b, const float *x, double t, bool major);
@@ -448,6 +449,71 @@ OUT(derivative) {
 }
 UPDATE(derivative) { b->m = U; b->at = t; b->n = 1; }
 
+// ---- Integrator mit Reset, Zustandsraum, diskrete Übertragungsfunktion und diskreter Zustandsraum ------------------
+/** Zahl der Zustände eines Zustandsraumfelds A(n·n) B(n) C(n) D x0(n): nv = n² + 3n + 1, sonst −1 */
+static int ss_n(uint16_t nv) { for (int n = 0; n * n + 3 * n + 1 <= nv; n++) if (n * n + 3 * n + 1 == nv) return n; return -1; }
+// Integrator mit Reset. P: Startwert Reset (1 steigend, 2 fallend, 3 beide, 4 Pegel); m: letzter Reset-Eingang, n: gestartet, next: hält
+INIT(intreset) { x[b->first] = P(0); b->n = 0; b->next = 0; return NULL; }
+OUT(intreset) {
+    if (major) {
+        float r = V, mode = P(1);
+        bool up = b->n && b->m <= 0 && r > 0, down = b->n && b->m > 0 && r <= 0;
+        b->next = mode == 4 && r != 0;
+        if (b->next || (mode == 1 && up) || (mode == 2 && down) || (mode == 3 && (up || down))) state(b)[0] = P(0);   // x zeigt jetzt auf denselben Speicher
+        b->m = r; b->n = 1;
+    }
+    Y = x[0];
+}
+DERIV(intreset) { dx[0] = b->next ? 0.0f : U; }
+// Zustandsraum (kontinuierlich): v = A B C D x0
+INIT(ss) { const float *v = b->v; int n = b->states; for (int i = 0; i < n; i++) x[b->first + i] = v[n * n + 2 * n + 1 + i]; return NULL; }
+OUT(ss) {
+    const float *v = b->v, *c = v + b->states * (b->states + 1);
+    int n = b->states;
+    float y = c[n] * U;
+    for (int i = 0; i < n; i++) y += c[i] * x[i];
+    Y = y;
+}
+DERIV(ss) {
+    const float *v = b->v, *bb = v + b->states * b->states;
+    int n = b->states;
+    for (int i = 0; i < n; i++) { float s = bb[i] * U; for (int j = 0; j < n; j++) s += v[i * n + j] * x[j]; dx[i] = s; }
+}
+// Diskret: buf[0..n) Zustand, buf[n..2n) neuer Zustand; n (Feld) bereit; m Ausgang. P: Abtastzeit
+static const char *dvec_init(block_t *b, int n, const float *x0) {
+    if (!(D(0) > 0)) return "Die Abtastzeit muss größer als 0 sein";
+    if (!(b->buf = take(2u * (n ? n : 1), sizeof(float)))) return "Zu wenig Speicher auf dem Gerät";
+    b->size = n; b->n = 0; b->m = 0;
+    for (int i = 0; i < n; i++) b->buf[i] = x0 ? x0[i] : 0;
+    return NULL;
+}
+UPDATE(dvec) {
+    if (b->n && hit(t, D(0))) { memcpy(b->buf, b->buf + b->size, b->size * sizeof(float)); b->n = 0; }
+}
+INIT(dtf) { return dvec_init(b, b->nv / 2, NULL); }
+OUT(dtf) {   // Direktform II transponiert, v = b0…bn a1…an
+    if (major && hit(t, D(0))) {
+        int n = b->size;
+        const float *bb = b->v, *a = b->v + n + 1;
+        float *s = b->buf, *nx = b->buf + n, u = U, y = bb[0] * u + (n ? s[0] : 0);
+        for (int i = 0; i < n; i++) nx[i] = (i + 1 < n ? s[i + 1] : 0) + bb[i + 1] * u - a[i] * y;
+        b->m = y; b->n = 1;
+    }
+    Y = b->m;
+}
+INIT(dss) { int n = ss_n(b->nv); return dvec_init(b, n, b->v + n * n + 2 * n + 1); }
+OUT(dss) {
+    if (major && hit(t, D(0))) {
+        int n = b->size;
+        const float *a = b->v, *bb = a + n * n, *c = bb + n;
+        float *s = b->buf, *nx = b->buf + n, u = U, y = c[n] * u;
+        for (int i = 0; i < n; i++) y += c[i] * s[i];
+        for (int i = 0; i < n; i++) { float v = bb[i] * u; for (int j = 0; j < n; j++) v += a[i * n + j] * s[j]; nx[i] = v; }
+        b->m = y; b->n = 1;
+    }
+    Y = b->m;
+}
+
 /** Die Nummer ist Teil des Formats (web/src/engine/device-model.ts): nur hinten anfügen. */
 static const type_t types[] = {
     [0] = {0, 4, 0, 0, NULL, sine_out, NULL, NULL},
@@ -506,6 +572,10 @@ static const type_t types[] = {
     [53] = {1, 0, 0, 0, NULL, derivative_out, NULL, derivative_update},
     [54] = {1, 3, 0, 0, NULL, pwmgen_out, NULL, NULL},
     [55] = {0, 0, 0, 2, repseq_init, repseq_out, NULL, NULL},
+    [56] = {1, 0, 0, 5, ss_init, ss_out, ss_deriv, NULL},
+    [57] = {2, 2, 1, 0, intreset_init, intreset_out, intreset_deriv, NULL},
+    [58] = {1, 1, 0, 6, dtf_init, dtf_out, NULL, dvec_update},
+    [59] = {1, 1, 0, 7, dss_init, dss_out, NULL, dvec_update},
 };
 
 // ---- Rechnen ---------------------------------------------------------------------------
@@ -615,12 +685,14 @@ static const char *load_block(block_t *b, uint32_t *states) {
         b->states = b->vm->ns;
     } else if (q->vector) {
         b->nv = u16();
-        if (b->nv * 4u > (size_t)(end - in) || (q->vector == 1 ? b->nv % 2 != 1 : q->vector == 3 ? b->nv < 3 || b->nv % 3 : b->nv < 2 || b->nv % 2)) return INVALID;
+        bool odd = q->vector == 1 || q->vector == 6, ss = q->vector == 5 || q->vector == 7;
+        if (b->nv * 4u > (size_t)(end - in) || (odd ? b->nv % 2 != 1 : ss ? ss_n(b->nv) < 0 : q->vector == 3 ? b->nv < 3 || b->nv % 3 : b->nv < 2 || b->nv % 2)) return INVALID;
         float *v = take(b->nv, sizeof *v);
         if (!v) return MEMORY;
         for (uint16_t i = 0; i < b->nv; i++) v[i] = f32();
         b->v = v;
         if (q->vector == 1) b->states = b->nv / 2;
+        if (q->vector == 5) b->states = (uint16_t)ss_n(b->nv);
     }
     b->first = (uint16_t)*states;
     *states += b->states;

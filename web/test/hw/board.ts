@@ -261,7 +261,10 @@ const tests: Record<string, () => Promise<Check>> = {
       ['mx', 'MinMax', { Funktion: 1, Eingaenge: 3 }, ['a', 'b', 'c'], 4], ['dv', 'Divide', {}, ['a', 'b'], -0.5],
       ['rl', 'RelationalOperator', { Operator: 2 }, ['a', 'b'], 0], ['ck', 'CompareToConstant', { Operator: 5, Konstante: 4 }, ['c'], 1],
       ['lg', 'LogicalOperator', { Operator: 2, Eingaenge: 3 }, ['a', 'b', 'c'], 1], ['qz', 'Quantizer', { Intervall: 0.5 }, ['q'], 1.5],
-      ['ms', 'ManualSwitch', { Stellung: 1 }, ['a', 'b'], -2], ['mp', 'MultiportSwitch', { Eingaenge: 3 }, ['k', 'a', 'b', 'c'], -2]];
+      ['ms', 'ManualSwitch', { Stellung: 1 }, ['a', 'b'], -2], ['mp', 'MultiportSwitch', { Eingaenge: 3 }, ['k', 'a', 'b', 'c'], -2],
+      // Zustandsraum ohne Zustände (reiner Durchgriff), Nullstellen/Pole ohne Pole (Verstärkung), diskret: y(k) = 2·u(k−1)
+      ['ss', 'StateSpace', { A: [], B: [], C: [], D: [-1] }, ['b'], 2], ['zp', 'ZeroPole', { Pole: [], K: 3 }, ['a'], 3],
+      ['ds', 'DiscreteStateSpace', { A: [0], B: [1], C: [2], D: [0], Abtastzeit: 0.001 }, ['a'], 2]];
     const m: Model = { stopTime: Infinity, step: 0.001, solver: 'rk4', blocks: [c('a', 1), c('b', -2), c('c', 4), c('q', 1.3), c('k', 2),
       ...cases.map(([id, type, p]) => block(id, type, p)), ...cases.map(([id]) => block('w' + id, 'ToWorkspace', { Variable: id }))],
     lines: cases.flatMap(([id, , , ins]) => [...ins.map((f, i) => line(f, id, i)), line(id, 'w' + id)]) };
@@ -273,7 +276,8 @@ const tests: Record<string, () => Promise<Check>> = {
     const { signals } = await next('signals');
     await send(encode.modelRun(1000), encode.start(1, (1 << cases.length) - 1));
     const d = await next('data', 1000);
-    const got = Object.fromEntries(cases.map(([id]) => [id, d.data.values[signals.findIndex(x => x.name === id)]]));
+    const last = (d.data.nSamples - 1) * d.data.nSignals; // letzter Wert im Rahmen (der diskrete Block braucht einen Schritt)
+    const got = Object.fromEntries(cases.map(([id]) => [id, d.data.values[last + signals.findIndex(x => x.name === id)]]));
     await send(encode.stop(), encode.modelLoad(new Uint8Array())[0]);
     await next('modelState');
     const bad = cases.filter(([id, , , , want]) => got[id] !== want).map(([id, type, , , want]) => `${type}: ${got[id]} statt ${want}`);

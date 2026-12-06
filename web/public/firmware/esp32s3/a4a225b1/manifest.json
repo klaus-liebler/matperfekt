@@ -1,8 +1,8 @@
 {
   "chip": "ESP32-S3",
   "version": "2026.12.6",
-  "id": "daf72bc8",
-  "firmware": "2026.12.6 daf72bc8",
+  "id": "a4a225b1",
+  "firmware": "2026.12.6 a4a225b1",
   "files": [
     {
       "offset": 0,
@@ -19,8 +19,8 @@
     {
       "offset": 65536,
       "name": "matperfekt_esp32s3.bin",
-      "size": 307744,
-      "md5": "807af02b79c04aaff354d7de66faf693"
+      "size": 309056,
+      "md5": "b97b1e003b003286197defc520362b50"
     }
   ]
 }

@@ -1,7 +1,7 @@
 // Macht aus einem Modell das Binärbild für den Interpreter auf dem Gerät (firmware/common/mp_model.c, Format: docs/protocol.md).
 import { ESP32S3, ioPins, ioProblems, type IoCaps } from './io';
 import { knobOf, limit } from './knob';
-import { byType, tfCoeffs } from './library';
+import { byType, tfCoeffs, zpkTf } from './library';
 import { loggedOutports, outportName } from './submodel';
 import { ptnOf } from './ptn';
 import { DISPLAYS } from './displays';
@@ -32,6 +32,10 @@ const PID_CODE: Code = { id: 22, params: PID_PARAMS, values: n => PID_PARAMS.map
 /** 2-DOF: Sollwert und Istwert, dazu Eingang und die Gewichte b, c */
 const PID2_PARAMS = [...PID_PARAMS, 'Eingang', 'b', 'c'];
 const PID2_CODE: Code = { id: 44, params: PID2_PARAMS, values: n => PID2_PARAMS.map(k => n.p[k] ?? -1) };
+/** Übertragungsfunktion für mp_model.c (Typ 21): b0, bj − aj·b0, aj */
+function tfVector(num: number[], den: number[]) { const { a, b } = tfCoeffs(num, den); return [b[0], ...a.slice(1).map((aj, j) => b[j + 1] - aj * b[0]), ...a.slice(1)]; }
+/** Zustandsraum: A (zeilenweise) B C D x0; die Größen prüft der Simulationskern */
+function ssVector(n: Node) { const k = n.v.B.length, x0 = n.v.Anfangszustand.length ? n.v.Anfangszustand : new Array(k).fill(0); return [...n.v.A, ...n.v.B, ...n.v.C, n.v.D[0] ?? 0, ...x0]; }
 /** Nummer und Parameter jedes Blocks wie in mp_model.c */
 const CODE: Record<string, Code> = {
   Sine: { id: 0, params: ['Amplitude', 'Frequenz_Hz', 'Phase_rad', 'Offset'] },
@@ -54,10 +58,14 @@ const CODE: Record<string, Code> = {
   DeadZone: { id: 15, params: ['Start', 'Ende'] },
   Relay: { id: 16, params: ['Ein_ab', 'Aus_ab', 'Wert_Ein', 'Wert_Aus'] },
   RateLimiter: { id: 17, params: ['Steigend', 'Fallend'] },
-  Integrator: { id: 18, params: ['Startwert'] },
   PT1: { id: 19, params: ['K', 'T'] },
   DT1: { id: 20, params: ['K', 'T'] },
-  TransferFcn: { id: 21, vector: n => { const { a, b } = tfCoeffs(n.v.Zaehler, n.v.Nenner); return [b[0], ...a.slice(1).map((aj, j) => b[j + 1] - aj * b[0]), ...a.slice(1)]; } },
+  TransferFcn: { id: 21, vector: n => tfVector(n.v.Zaehler, n.v.Nenner) },
+  ZeroPole: { id: 21, vector: n => { const { num, den } = zpkTf(n); return tfVector(num, den); } },
+  StateSpace: { id: 56, vector: ssVector },
+  Integrator: { id: 18, params: ['Startwert'], pick: n => (n.p.Reset > 0 ? { id: 57, params: ['Startwert', 'Reset'] } : { id: 18, params: ['Startwert'] }) },
+  DiscreteTransferFcn: { id: 58, params: ['Abtastzeit'], vector: n => { const { a, b } = tfCoeffs(n.v.Zaehler, n.v.Nenner); return [...b, ...a.slice(1)]; } },
+  DiscreteStateSpace: { id: 59, params: ['Abtastzeit'], vector: ssVector },
   PID: { ...PID_CODE, pick: n => (n.p.Eingang === 1 ? PID2_CODE : PID_CODE) }, PIDT1: { ...PID_CODE, pick: n => (n.p.Eingang === 1 ? PID2_CODE : PID_CODE) },
   TransportDelay: { id: 23, params: ['Totzeit', 'Anfangswert'] },
   UnitDelay: { id: 24, params: ['Abtastzeit', 'Anfangswert'] },

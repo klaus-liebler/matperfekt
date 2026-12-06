@@ -21,6 +21,22 @@ const ptnStates = (r: Resolved) => { try { return ptnOf(r.p).n; } catch { return
 
 const tfStates = (r: Resolved) => { try { return tfCoeffs(r.v.Zaehler, r.v.Nenner).n; } catch { return 0; } };
 
+/** Polynom mit den Wurzeln re ± j·im (im ≠ 0: konjugiertes Paar), absteigende Potenzen */
+export function rootsPoly(re: number[], im: number[] = []): number[] {
+  let p = [1];
+  const mul = (q: number[]) => { const r = new Array(p.length + q.length - 1).fill(0); p.forEach((a, i) => q.forEach((b, j) => { r[i + j] += a * b; })); p = r; };
+  re.forEach((r, i) => { const m = im[i] ?? 0; mul(m ? [1, -2 * r, r * r + m * m] : [1, -r]); });
+  return p;
+}
+/** Übertragungsfunktion des Blocks Nullstellen/Pole */
+export function zpkTf(r: Resolved) {
+  const num = rootsPoly(r.v.Nullstellen ?? [], r.v.Nullstellen_Im ?? []).map(c => c * (r.p.K ?? 1)), den = rootsPoly(r.v.Pole ?? [], r.v.Pole_Im ?? []);
+  if (num.length > den.length) throw new Error('Nullstellen/Pole: mehr Nullstellen als Pole (nicht kausal)');
+  return { num, den };
+}
+const SS_PARAMS = (help: string): ParamDef[] => [{ name: 'A', default: [-1], help: `${help}. A zeilenweise (n·n Werte)` }, { name: 'B', default: [1], help: 'n Werte (ein Eingang)' },
+  { name: 'C', default: [1], help: 'n Werte (ein Ausgang)' }, { name: 'D', default: [0], help: 'Durchgriff' }, { name: 'Anfangszustand', default: [], help: 'x(0), leer: 0' }];
+
 const RELATIONS = ['==', '≠', '<', '≤', '>', '≥'];
 /** Zahl der Eingänge 2 … 8 */
 const many = (n: number) => Math.max(2, Math.min(8, Math.round(n)));
@@ -144,6 +160,11 @@ export const library: BlockType[] = [
   // Blöcke mit einem Vektor am Eingang rechnen elementweise; Scopes zeigen jedes Element als eigenen Kanal.
   { type: 'Mux', category: 'Signalführung', label: 'Mux', inputs: r => Math.max(2, Math.min(16, Math.round(r.p.Eingaenge))), outputs: 1, directFeedthrough: true,
     params: [{ name: 'Eingaenge', default: 2, help: '2 bis 16 Signale, auch Vektoren: werden zu einem Vektor zusammengefasst' }] },
+  { type: 'Goto', category: 'Signalführung', label: 'Goto', inputs: 1, outputs: 0, directFeedthrough: true,
+    params: [{ name: 'Name', default: 'A', help: 'Ein From mit demselben Namen gibt das Signal aus, ohne Leitung' },
+      { name: 'Sichtbarkeit', default: 0, options: ['lokal', 'global'], help: 'Lokal: nur Froms auf derselben Ebene (Submodell). Global: im ganzen Modell' }] },
+  { type: 'From', category: 'Signalführung', label: 'From', inputs: 0, outputs: 1, directFeedthrough: true,
+    params: [{ name: 'Name', default: 'A', help: 'Name des Goto-Blocks' }] },
   { type: 'ManualSwitch', category: 'Signalführung', label: 'Handschalter', inputs: 2, outputs: 1, directFeedthrough: true,
     params: [{ name: 'Stellung', default: 0, tunable: true, options: ['oberer Eingang', 'unterer Eingang'], help: 'Doppelklick auf den Block schaltet um, auch während der Simulation' }] },
   { type: 'MultiportSwitch', category: 'Signalführung', label: 'Mehrfachschalter', inputs: r => 1 + Math.max(2, Math.min(7, Math.round(r.p.Eingaenge))), outputs: 1, directFeedthrough: true,
@@ -153,8 +174,9 @@ export const library: BlockType[] = [
     params: [{ name: 'Ausgaenge', default: 2, help: '2 bis 16: teilt den Vektor gleichmäßig auf (Breite 6 auf 3 Ausgänge: je 2)' }] },
 
   // ---- Kontinuierlich -----------------------------------------------------------------------------
-  { type: 'Integrator', category: 'Kontinuierlich', inputs: 1, outputs: 1, states: 1, directFeedthrough: false,
-    params: [{ name: 'Startwert', default: 0 }] },
+  { type: 'Integrator', category: 'Kontinuierlich', inputs: r => (r.p.Reset > 0 ? 2 : 1), outputs: 1, states: 1, directFeedthrough: false,
+    params: [{ name: 'Startwert', default: 0 },
+      { name: 'Reset', default: 0, options: ['keiner', 'steigende Flanke', 'fallende Flanke', 'beide Flanken', 'Pegel ≠ 0'], help: 'Zweiter Eingang setzt den Integrator auf den Startwert zurück. Pegel: hält ihn dort, solange der Eingang ungleich 0 ist' }] },
   { type: 'Derivative', category: 'Kontinuierlich', label: 'Differenzierer du/dt', inputs: 1, outputs: 1, directFeedthrough: true,
     params: [] },
   { type: 'IntegratorLimited', category: 'Kontinuierlich', label: 'Integrator (begrenzt)', inputs: 1, outputs: 1, states: 1, directFeedthrough: false,
@@ -174,6 +196,15 @@ export const library: BlockType[] = [
     directFeedthrough: r => { try { const { b } = tfCoeffs(r.v.Zaehler, r.v.Nenner); return b[0] !== 0; } catch { return true; } },
     params: [{ name: 'Zaehler', default: [1], help: 'Koeffizienten in absteigenden Potenzen von s, z. B. 2 1 für 2s+1' },
       { name: 'Nenner', default: [1, 2, 1], help: 'z. B. 1 2 1 für s²+2s+1' }] },
+  { type: 'ZeroPole', category: 'Kontinuierlich', label: 'Nullstellen/Pole', inputs: 1, outputs: 1,
+    states: r => { try { return zpkTf(r).den.length - 1; } catch { return 0; } },
+    directFeedthrough: r => { try { const { num, den } = zpkTf(r); return num.length === den.length; } catch { return true; } },
+    params: [{ name: 'Nullstellen', default: [], help: 'Realteile der Nullstellen' }, { name: 'Nullstellen_Im', default: [], help: 'Imaginärteile (leer: alle reell). Ein Wert ungleich 0 steht für das konjugiert komplexe Paar' },
+      { name: 'Pole', default: [-1, -2], help: 'Realteile der Pole' }, { name: 'Pole_Im', default: [], help: 'Imaginärteile, z. B. Pole −1 und Pole_Im 2 für −1 ± 2j' },
+      { name: 'K', default: 2, tunable: true, help: 'K·(s − z₁)…/((s − p₁)…)' }] },
+  { type: 'StateSpace', category: 'Kontinuierlich', label: 'Zustandsraum', inputs: 1, outputs: 1,
+    states: r => r.v.B?.length ?? 0, directFeedthrough: r => (r.v.D?.[0] ?? 0) !== 0,
+    params: SS_PARAMS('ẋ = A·x + B·u, y = C·x + D·u') },
   pidBlock('PID', 'PID-Regler', { name: 'N', default: 100, help: 'Filterkoeffizient des D-Anteils in 1/s. Wirkt höchstens bis 1/Schrittweite' }),
   pidBlock('PIDT1', 'PIDT1-Regler', { name: 'T1', default: 0.1, tunable: true, help: 'Verzögerung des D-Anteils in s. 0: so klein wie möglich (eine Schrittweite)' }, { Kd: 0.5, Tv: 0.25 }),
   { type: 'TransportDelay', category: 'Kontinuierlich', label: 'Totzeit', inputs: 1, outputs: 1,
@@ -216,6 +247,13 @@ export const library: BlockType[] = [
     params: [{ name: 'X', default: [0, 1], help: 'Stützpunkte x, streng steigend (Tabelle unten, CSV-Import)' }, { name: 'Y', default: [0, 1], help: 'Werte an den Stützpunkten' },
       { name: 'Interpolation', default: 0, options: INTERPOLATION }, { name: 'Extrapolation', default: 0, options: EXTRAPOLATION, help: 'Außerhalb der Stützpunkte: letzten Wert halten oder den Randabschnitt verlängern' }] },
 
+  { type: 'DiscreteTransferFcn', category: 'Diskret', label: 'Diskrete Übertragungsfunktion', inputs: 1, outputs: 1,
+    directFeedthrough: r => { try { const { b } = tfCoeffs(r.v.Zaehler, r.v.Nenner); return b[0] !== 0; } catch { return true; } },
+    params: [{ name: 'Zaehler', default: [0.2], help: 'Koeffizienten in absteigenden Potenzen von z, z. B. 1 0 für z' },
+      { name: 'Nenner', default: [1, -0.8], help: 'z. B. 1 −0.8 für z − 0,8' }, { name: 'Abtastzeit', default: 0.1 }] },
+  { type: 'DiscreteStateSpace', category: 'Diskret', label: 'Diskreter Zustandsraum', inputs: 1, outputs: 1,
+    directFeedthrough: r => (r.v.D?.[0] ?? 0) !== 0,
+    params: [...SS_PARAMS('x(k+1) = A·x(k) + B·u(k), y(k) = C·x(k) + D·u(k)'), { name: 'Abtastzeit', default: 0.1 }] },
   { type: 'AdcSampling', category: 'Diskret', label: 'Rauschen durch Abtasten', inputs: 1, outputs: 1, directFeedthrough: true,
     params: [{ name: 'Min', default: 0, help: 'Kleinster Wert, den der Wandler misst' }, { name: 'Max', default: 10, help: 'Größter Wert' },
       { name: 'Bits', default: 12, help: 'Auflösung des Wandlers: 2^Bits Stufen' }, { name: 'Abtastintervall', default: 0.01, help: 'In s' }] },

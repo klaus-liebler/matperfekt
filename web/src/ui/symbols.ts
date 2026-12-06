@@ -2,6 +2,7 @@
 import { portsOf } from '../engine/submodel';
 import type { Diagram } from '../engine/model';
 import { inputsOf, outputsOf, resolve, type BlockType, type ParamValue } from '../engine/block';
+import { rootsPoly } from '../engine/library';
 
 export interface Look { w: number; h: number; ni: number; no: number; svg: string }
 
@@ -15,12 +16,12 @@ const width = (chars: number, min = 60) => Math.max(min, Math.ceil((chars * 6.6 
 const text = (x: number, y: number, s: string, cls = '') => `<text x="${x}" y="${y}" text-anchor="middle"${cls && ` class="${cls}"`}>${esc(s)}</text>`;
 
 const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹';
-function poly(v: ParamValue, name: string): string {
-  if (!Array.isArray(v)) return typeof v === 'string' ? `${v}(s)` : shown(v);
+function poly(v: ParamValue, name: string, x = 's'): string {
+  if (!Array.isArray(v)) return typeof v === 'string' ? `${v}(${x})` : shown(v);
   const n = v.length - 1;
   return v.map((k, i) => {
     const e = n - i;
-    return k === 0 ? '' : (e && k === 1 ? '' : e && k === -1 ? '-' : shown(k)) + (e ? 's' : '') + (e > 1 ? [...String(e)].map(d => SUP[+d]).join('') : '');
+    return k === 0 ? '' : (e && k === 1 ? '' : e && k === -1 ? '-' : shown(k)) + (e ? x : '') + (e > 1 ? [...String(e)].map(d => SUP[+d]).join('') : '');
   }).filter(Boolean).join('+').replace(/\+-/g, '−') || name;
 }
 
@@ -113,6 +114,15 @@ function draw(bt: BlockType, p: (name: string) => ParamValue, h: number): { w: n
     case 'PT1T2': return fraction(shown(p('K')), `(${shown(p('T1'))}s+1)(${shown(p('T2'))}s+1)`);
     case 'PT2': return { w: 60, art: '<g transform="translate(14,8)"><path class="axes" d="M1 23H31M1 1V23"/><path d="M1 22C6 22 7 2 12 2S17 14 21 11S27 8 31 9"/></g>' };
     case 'DT1': return fraction(`${shown(p('K'))}s`.replace(/^1s/, 's'), `${shown(p('T'))}s+1`.replace(/^1s/, 's'));
+    case 'ZeroPole': {
+      const v = (n: string) => { const x = p(n); return Array.isArray(x) ? x : []; };
+      return fraction(poly(rootsPoly(v('Nullstellen'), v('Nullstellen_Im')).map(c => c * Number(p('K'))), '0'), poly(rootsPoly(v('Pole'), v('Pole_Im')), '0'));
+    }
+    case 'StateSpace': return { w: 70, art: text(35, 17, 'ẋ=Ax+Bu', 'small') + text(35, 31, 'y=Cx+Du', 'small') };
+    case 'DiscreteStateSpace': return { w: 90, art: text(45, 17, 'x(k+1)=Ax+Bu', 'small') + text(45, 31, 'y(k)=Cx+Du', 'small') };
+    case 'DiscreteTransferFcn': return fraction(poly(p('Zaehler'), '0', 'z'), poly(p('Nenner'), '0', 'z'));
+    case 'Goto': return label(`[${cut(String(p('Name')), 10)}]`);
+    case 'From': return label(`[${cut(String(p('Name')), 10)}]`);
     case 'TransferFcn': return fraction(poly(p('Zaehler'), '0'), poly(p('Nenner'), '0'));
     case 'PID': case 'PIDT1': {
       const ideal = p('Struktur') === 1, i = p('I_aktiv') !== 0 && (ideal || p('Ki') !== 0), d = p('D_aktiv') !== 0 && p(ideal ? 'Tv' : 'Kd') !== 0;

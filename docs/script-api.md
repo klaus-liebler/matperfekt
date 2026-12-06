@@ -133,6 +133,36 @@ Print($"voll nach {Num(h.T[^1])} s (mittlerer Zulauf 0,5 je s), h = {Num(h.Y[^1]
 voll nach 2 s (mittlerer Zulauf 0,5 je s), h = 1
 ```
 
+```csharp test
+// Dieselbe Strecke dreimal: Nullstellen/Pole (Polpaar −1 ± 2j), Zustandsraum und diskret mit Ts = 0,1 s (ZOH-Diskretisierung aus C2d).
+// Goto/From verteilen den Sprung ohne Leitungen
+var G = Zpk(new Complex[0], new[] { new Complex(-1, 2), new Complex(-1, -2) }, 5);
+var S = Ss(G);
+var Gd = Tf(C2d(G, 0.1));
+var m = new Model(6, 0.01);
+var u = m.Add("Step", new { Zeit = 0, Endwert = 1 }, "Sprung");
+var go = m.Add("Goto", new { Name = "u" }, "Goto");
+m.Connect(u, go);
+var blocks = new[] {
+    m.Add("ZeroPole", new { Pole = new[] { -1.0 }, Pole_Im = new[] { 2.0 }, K = 5 }, "zp"),
+    m.Add("StateSpace", new { A = S.A.ToArray(), B = S.B.ToArray(), C = S.C.ToArray(), D = new[] { S.D[0, 0] } }, "ss"),
+    m.Add("DiscreteTransferFcn", new { Zaehler = Gd.Num, Nenner = Gd.Den, Abtastzeit = 0.1 }, "zd") };
+foreach (var b in blocks)
+{
+    var f = m.Add("From", new { Name = "u" });
+    var y = m.Add("SubOut", null, "y_" + b.Id);
+    m.Chain(f, b, y);
+}
+var r = Simulate(m);
+foreach (var b in blocks) Print($"{b.Id}: y(1 s) = {Num(r.Out["y_" + b.Id].Y[100])}, y(6 s) = {Num(r.Out["y_" + b.Id].Y[^1])}");
+```
+
+```text
+zp: y(1 s) = 0.98584, y(6 s) = 0.99857
+ss: y(1 s) = 0.98584, y(6 s) = 0.99857
+zd: y(1 s) = 0.98584, y(6 s) = 0.99857
+```
+
 ## Dateien (CSV und Text)
 
 Skripte lesen und schreiben Dateien im Projektordner (`.csv`, `.txt`, `.dat`, `.tsv`, `.log`). Namen gehen mit oder ohne Ordner (`"messung.csv"`, `"daten/messung.csv"`). Geschriebene Dateien stehen sofort im Projekt und sind im selben Lauf wieder lesbar.

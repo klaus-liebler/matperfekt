@@ -53,7 +53,7 @@ const line = (from: string, to: string, port = 0) => ({ from: { block: from, por
 describe('Modell auf dem Gerät', () => {
   it('rechnet jeden Block wie der Simulator, mit jedem Solver', () => {
     // Alle Blöcke hängen an Quellen mit verschiedenen Signalen
-    const skip = new Set(['Scope', 'ToWorkspace', 'DigitalOut', 'PwmOut', 'DigitalIn', 'AnalogIn', 'Submodel', 'Mux', 'Demux', 'TriggerStop', 'StopSimulation', 'Terminator']); // Trigger Stop: eigener Test // Vektoren: nicht auf dem Gerät
+    const skip = new Set(['Scope', 'ToWorkspace', 'DigitalOut', 'PwmOut', 'DigitalIn', 'AnalogIn', 'Submodel', 'Mux', 'Demux', 'TriggerStop', 'StopSimulation', 'Terminator', 'Goto', 'From']); // Trigger Stop: eigener Test // Vektoren: nicht auf dem Gerät
     const all = library.filter(t => !skip.has(t.type) && !t.type.startsWith('cs:'));
     expect(all.length).toBeGreaterThan(25);
     for (const solver of ['rk4', 'heun', 'euler'] as const) for (let part = 0; part < all.length; part += 14) {
@@ -188,6 +188,19 @@ describe('Modell auf dem Gerät', () => {
       lines: [line('s', 'a'), line('s', 'b'), line('s', 'c')] };
     expect(deviceModel(m).recorders).toEqual(['a', 'b', 'c']);
     compare(m, 1e-6);
+  }, 60000);
+
+  it('rechnet Zustandsraum, Nullstellen/Pole, diskrete Systeme und den Integrator mit Reset wie der Simulator', () => {
+    const cases: [string, Record<string, unknown>][] = [
+      ['StateSpace', { A: [0, 1, -4, -0.4], B: [0, 4], C: [1, 0.2], D: [0.1], Anfangszustand: [1, 0] }],
+      ['ZeroPole', { Nullstellen: [-3], Pole: [-1, -0.5], Pole_Im: [0, 2], K: 1.5 }],
+      ['DiscreteTransferFcn', { Zaehler: [1, 0.5], Nenner: [1, -0.3, 0.1], Abtastzeit: 0.05 }],
+      ['DiscreteStateSpace', { A: [0.5, 0.1, 0, 0.9], B: [1, 0], C: [1, 1], D: [0.2], Anfangszustand: [0.3, -1], Abtastzeit: 0.04 }]];
+    for (const solver of ['rk4', 'euler'] as const) for (const [type, params] of cases)
+      compare({ stopTime: 6, step: 0.01, solver, blocks: [block('p', 'Pulse', { Periode: 2.3 }), block('g', type, params)], lines: [line('p', 'g')] });
+    for (const Reset of [1, 2, 3, 4])
+      compare({ stopTime: 5, step: 0.01, blocks: [block('s', 'Sine', { Frequenz_Hz: 0.4 }), block('p', 'Pulse', { Periode: 1.3, Verzoegerung: 0.31 }), block('i', 'Integrator', { Reset, Startwert: 0.5 })],
+        lines: [line('s', 'i'), line('p', 'i', 1)] });
   }, 60000);
 
   it('Simulation beenden: auf dem Gerät dasselbe Signal wie im Simulator', () => {

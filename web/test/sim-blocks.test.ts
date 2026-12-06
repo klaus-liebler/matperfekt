@@ -31,6 +31,9 @@ const VARIANTS: Record<string, Params[]> = {
   MinMax: [{ Funktion: 1, Eingaenge: 3 }], LogicalOperator: [{ Operator: 2, Eingaenge: 3 }, { Operator: 5 }], RelationalOperator: [{ Operator: 0 }, { Operator: 3 }],
   CompareToConstant: [{ Operator: 2, Konstante: 0.3 }], Quantizer: [{ Intervall: 0.3 }], Backlash: [{ Totgang: 0.4, Anfangswert: 1 }],
   ManualSwitch: [{ Stellung: 1 }], MultiportSwitch: [{ Eingaenge: 5, Zaehlung: 1 }],
+  Integrator: [{ Reset: 1 }, { Reset: 3, Startwert: 2 }, { Reset: 4 }], ZeroPole: [{ Nullstellen: [-3], Pole: [-1, -0.5], Pole_Im: [0, 2] }, { Nullstellen: [1, 2], Pole: [-1] }],
+  StateSpace: [{ A: [0, 1, -4, -0.4], B: [0, 4], C: [1, 0], D: [0], Anfangszustand: [1, 0] }, { A: [1, 2], B: [1] }],
+  DiscreteTransferFcn: [{ Zaehler: [1, 0.5], Nenner: [1, -0.3, 0.1], Abtastzeit: 0.06 }, { Abtastzeit: 0 }], DiscreteStateSpace: [{ A: [0.5, 0.1, 0, 0.9], B: [1, 0], C: [1, 1], D: [0.2], Abtastzeit: 0.04 }],
   VariableValue: [{ Startwert: 20 }], Toggle: [{ Startwert: 1, Ein: 5, Aus: -2 }], AnalogIn: [{ Testwert: 2000 }], DigitalIn: [{ Testwert: 1 }],
 };
 const SOURCES: [string, Params][] = [['Sine', { Amplitude: 1.5, Frequenz_Hz: 0.7 }], ['Step', { Zeit: 0.5, Endwert: 0.8 }], ['Ramp', { Steigung: -0.4, Startzeit: 0.2 }]];
@@ -55,7 +58,7 @@ function harness(type: string, params: Params, solver: Solver): Model {
 const run = (m: Model, probe?: number) => { try { return new Simulator(m).run(probe); } catch (e) { return e as Error; } };
 
 describe('Alle Blöcke im Prüfmodell', () => {
-  for (const bt of library.filter(b => !b.type.startsWith('cs:') && b.type !== 'Submodel'))
+  for (const bt of library.filter(b => !b.type.startsWith('cs:') && b.type !== 'Submodel' && b.type !== 'Goto' && b.type !== 'From'))
     for (const params of [{}, ...(VARIANTS[bt.type] ?? [])])
       it(`${bt.type} ${JSON.stringify(params)}`, () => {
         for (const solver of Object.keys(SOLVERS) as Solver[]) {
