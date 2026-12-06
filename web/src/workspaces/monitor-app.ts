@@ -13,6 +13,15 @@ let connState: ConnectionState = 'closed';
 let device: Monitor | undefined;
 /** Das verbundene Gerät für Modelle in Echtzeit. */
 export const connectedDevice = () => (device?.connected ? device : undefined);
+/**
+ * Verbundenes Gerät oder jetzt verbinden: ein schon freigegebenes Gerät ohne Dialog, sonst die Geräteauswahl des Browsers.
+ * Aus dem Klick-Handler aufrufen (die Auswahl braucht die Geste des Klicks). undefined: abgebrochen oder kein Gerät.
+ */
+export async function ensureDevice(): Promise<Monitor | undefined> {
+  if (!device || device.connected || !('usb' in navigator)) return connectedDevice();
+  if (!(await device.connect(true)) && !(await device.connect())) return undefined;
+  return connectedDevice();
+}
 /** Für die Verbindungsanzeige in der Statusleiste. */
 export const deviceConnection = {
   state: () => connState,

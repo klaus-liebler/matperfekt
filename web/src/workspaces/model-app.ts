@@ -42,7 +42,7 @@ import { log } from '../log';
 import { ModelDoc, documents } from '../project/documents';
 import { createFile } from '../project/editors';
 import { project } from '../project/project';
-import { connectedDevice } from './monitor-app';
+import { connectedDevice, ensureDevice } from './monitor-app';
 import './model-app.css';
 
 /** Kleines Symbol für Parameter, die im Betrieb einstellbar sind (Schieberegler) */
@@ -427,7 +427,8 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     this.at = undefined;
     this.knobs.clear(); // der Lauf beginnt mit den Startwerten
     this.recording = undefined;
-    const hasHw = this.flat().blocks.some(b => isIo(b.type)), hw = hasHw ? connectedDevice() : undefined;
+    // Mit Hardware-Blöcken und ohne Verbindung: gleich verbinden; abgebrochen läuft das Modell ohne Gerät mit den Testwerten
+    const hasHw = this.flat().blocks.some(b => isIo(b.type)), hw = hasHw ? connectedDevice() ?? await this.connectFirst() : undefined;
     const where = !hasHw ? '' : hw ? `, verbunden mit ${hw.deviceName ?? 'Gerät'}` : ', ohne Gerät (Start ▸ Gerät verbinden)';
     let live: Realtime;
     try {
@@ -446,7 +447,8 @@ export class ModelApp extends LitElement implements WorkspaceApp {
 
   private async startOnDevice() {
     if (this.starting) return;
-    const hw = connectedDevice(), doc = this.doc;
+    const doc = this.doc, hw = connectedDevice() ?? await this.connectFirst();
+    if (!hw) return;
     let run: DeviceRun | undefined;
     this.at = undefined;
     this.knobs.clear();
@@ -516,7 +518,8 @@ export class ModelApp extends LitElement implements WorkspaceApp {
 
   /** Buffered: erst im Gerät messen, dann rechnen. Für Abtastraten, die live nicht gehen. */
   private async capture() {
-    const hw = connectedDevice(), doc = this.doc;
+    const doc = this.doc, hw = connectedDevice() ?? await this.connectFirst();
+    if (!hw) return;
     try {
       if (!hw) throw new Error('Kein Gerät verbunden (Start ▸ Gerät verbinden)');
       const pins = ioPins(this.runnable().blocks).filter(p => p.mode === 3).map(p => p.pin), [problem] = this.ioProblems();
@@ -542,6 +545,14 @@ export class ModelApp extends LitElement implements WorkspaceApp {
       log('Simulation', `${rec.samples} Messwerte je Eingang mit ${rate} Hz aufgezeichnet${ring ? ' (die neuesten, Zeit 0 ist der älteste)' : ''}`);
       this.run();
     } catch (e) { this.fail(e as Error); } finally { this.capturing = false; }
+  }
+
+  /** Auf Gerät/Aufzeichnen ohne Verbindung: gleich verbinden (Auswahl des Browsers), danach geht es weiter */
+  private async connectFirst() {
+    this.result = { text: 'Gerät verbinden …', kind: 'busy' };
+    const hw = await ensureDevice();
+    this.result = hw ? { text: `Verbunden mit ${hw.deviceName ?? 'Gerät'}`, kind: 'ok' } : { text: 'Kein Gerät verbunden: Auswahl abgebrochen. Gerät per USB anschließen und noch einmal starten', kind: 'warning' };
+    return hw;
   }
 
   private halt() {

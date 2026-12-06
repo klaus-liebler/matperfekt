@@ -85,7 +85,7 @@ function fakeUsb() {
       if (f[1] === 8) { dev.out = f[5] | f[6] << 8; dev.writes++; }
     },
   };
-  Object.defineProperty(navigator, 'usb', { value: { requestDevice: async () => { dev.gone = false; queue.length = 0; return usb; }, getDevices: async () => [], addEventListener() {} } });
+  Object.defineProperty(navigator, 'usb', { value: { requestDevice: async () => { dev.requests = (dev.requests ?? 0) + 1; if (dev.cancel) throw new DOMException('Keine Auswahl', 'NotFoundError'); dev.gone = false; queue.length = 0; return usb; }, getDevices: async () => [], addEventListener() {} } });
 }
 
 try {
@@ -109,9 +109,12 @@ try {
     for (const [a, b, port] of [['Constant', 'Sum', 0], ['AnalogIn', 'Sum', 1], ['Sum', 'PID', 0], ['PID', 'PwmOut', 0], ['AnalogIn', 'Scope', 0]]) m.lines.push({ from: { block: id(a), port: 0 }, to: { block: id(b), port } });
     e.fit();
   });
+  // Echtzeit mit Hardware-Blöcken ohne Verbindung: Geräteauswahl; abgebrochen läuft das Modell mit dem Testwert
+  await page.evaluate(() => { window.fake.cancel = true; });
   await cmd('Echtzeit').click();
   await until(() => /Echtzeit: t = .*ohne Gerät/.test(document.querySelector('.shell-status').textContent));
-  check(await page.evaluate(() => window.fake.writes === 0), 'Ohne Gerät läuft das Modell mit dem Testwert');
+  check(await page.evaluate(() => window.fake.writes === 0 && window.fake.requests === 1), 'Echtzeit ohne Gerät: erst die Geräteauswahl, abgebrochen läuft das Modell mit dem Testwert');
+  await page.evaluate(() => { window.fake.cancel = false; });
   await cmd('Stopp').click();
 
   const tab = name => page.locator('.doc-tab, .dt-tab, [role=tab]', { hasText: name }).first();
@@ -287,6 +290,22 @@ try {
     && await page.evaluate(() => { const p = window.mp.model.blocks.find(b => b.type === 'PIDT1').params; return p.Struktur === 1 && p.AntiWindup === 2 && p.D_aktiv === 0; }), 'PID: Struktur, Anti-Windup und Häkchen in den Eigenschaften');
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/pid.png` });
   await page.evaluate(() => { Object.assign(window.mp.model, window.saved); window.mp.editor.select(null); window.mp.run(); });
+
+  // Auf Gerät/Aufzeichnen ohne Verbindung: die Geräteauswahl kommt sofort; abgebrochen gibt es einen Hinweis, sonst geht es weiter
+  await page.evaluate(() => document.querySelector('monitor-app').disconnect());
+  await until(() => !getComputedStyle(document.querySelector('.sb-ws'), '::after').content.includes('Testgeraet'));
+  const r0 = await page.evaluate(() => { window.fake.cancel = true; return window.fake.requests; });
+  await cmd('Aufzeichnen').click();
+  await until(() => document.querySelector('.shell-status').textContent.includes('Auswahl abgebrochen'));
+  check(await page.evaluate(r => window.fake.requests === r + 1, r0), 'Aufzeichnen ohne Gerät öffnet die Geräteauswahl, Abbruch gibt einen Hinweis');
+  const runs = () => page.evaluate(() => window.mp.log().filter(e => e.text.startsWith('Modell läuft auf Testgeraet')).length), n0 = await runs();
+  await page.evaluate(() => { window.fake.cancel = false; });
+  await cmd('Auf Gerät').click();
+  await page.waitForFunction(n => window.mp.log().filter(e => e.text.startsWith('Modell läuft auf Testgeraet')).length > n, n0, { timeout: 30000 }).catch(() => {});
+  check(await runs() === n0 + 1 && await page.evaluate(r => window.fake.requests === r + 2, r0), 'Auf Gerät ohne Gerät: verbinden, dann läuft das Modell gleich auf dem Gerät');
+  // Das Testgerät beendet den Lauf hier selbst bald („zu langsam“ aus dem Fehlertest oben); sonst Stopp
+  await cmd('Stopp').click({ timeout: 3000 }).catch(() => {});
+  await page.waitForFunction(() => document.querySelector('.rb-cmd.active') === null || !/Auf Gerät/.test(document.querySelector('.rb-cmd.active')?.textContent ?? ''), null, { timeout: 10000 }).catch(() => {});
 
   // Gerät abgezogen
   await cmd('Echtzeit').click();

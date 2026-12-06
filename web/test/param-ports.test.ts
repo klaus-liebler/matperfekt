@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { byType } from '../src/engine/library';
 import { inputsOf, ownInputsOf, portable, resolve } from '../src/engine/block';
-import type { Diagram } from '../src/engine/model';
+import type { BlockInstance, Diagram } from '../src/engine/model';
 import { exposeParam, portOf, shiftPorts, unexposeParam } from '../src/engine/param-ports';
 import { openInputs } from '../src/engine/checks';
 import { look } from '../src/ui/symbols';
@@ -51,7 +51,7 @@ describe('Parameter als Eingang', () => {
   });
 
   it('zurücknehmen mit einer anderen Quelle: sie bleibt, nur die Leitung geht; die Eingänge dahinter rücken auf', () => {
-    const d = diagram(), s = { id: 'S', type: 'Saturation', x: 100, y: 100, params: { Min: -1, Max: 1 } };
+    const d = diagram(), s: BlockInstance = { id: 'S', type: 'Saturation', x: 100, y: 100, params: { Min: -1, Max: 1 } };
     d.blocks.push(s);
     exposeParam(d, sat, s, 'Min', { x: 0, y: 0 });
     exposeParam(d, sat, s, 'Max', { x: 0, y: 0 });
