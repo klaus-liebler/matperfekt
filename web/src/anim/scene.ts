@@ -28,7 +28,8 @@ export type Shape = Common & (
   | { type: 'poly'; points: [Prop, Prop][]; closed?: boolean }
   /** SVG-Pfad (fest), in lokalen Koordinaten; mit Gruppe verschieben und drehen */
   | { type: 'path'; d: string }
-  | { type: 'text'; x: Prop; y: Prop; text: string; size?: Prop; align?: 'left' | 'center' | 'right'; bold?: boolean }
+  /** w: Zeilen umbrechen auf diese Breite, der Block steht dann senkrecht mittig um y; middle: Grundlinie in der Mitte */
+  | { type: 'text'; x: Prop; y: Prop; text: string; size?: Prop; align?: 'left' | 'center' | 'right'; bold?: boolean; italic?: boolean; middle?: boolean; w?: Prop }
   /** x, y verschieben; rotate in Grad, um (0, 0) der Gruppe; scale, sx, sy strecken */
   | { type: 'group'; x?: Prop; y?: Prop; rotate?: Prop; scale?: Prop; sx?: Prop; sy?: Prop; children: Shape[] }
   /** Spur: merkt sich die letzten max Punkte (x, y); ein Wechsel von reset löscht sie */
@@ -141,7 +142,12 @@ export class SceneView {
     canvas.addEventListener('click', e => {
       const r = canvas.getBoundingClientRect(), x = (e.clientX - r.left) * (canvas.width / r.width), y = (e.clientY - r.top) * (canvas.height / r.height);
       const g = canvas.getContext('2d')!;
-      for (const h of [...this.hits].reverse()) if (g.isPointInPath(h.path, x, y)) { this.onClick?.(h.n.s.onClick!, h.n.s.id); return; }
+      // Die Umrisse stehen schon in Pixeln: ohne die Transformation des letzten Bilds prüfen
+      g.save();
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      const hit = [...this.hits].reverse().find(h => g.isPointInPath(h.path, x, y) || g.isPointInStroke(h.path, x, y));
+      g.restore();
+      if (hit) this.onClick?.(hit.n.s.onClick!, hit.n.s.id);
     });
   }
 
@@ -196,6 +202,9 @@ export class SceneView {
   }
 }
 
+/** Index nach einem Buchstaben: K_P, T_E, ω_D */
+const INDEX = /([A-Za-zΔωφα])_([A-Za-z0-9∞%Σ]+)/g;
+
 const n = (f: Compiled | undefined, env: Env, d = 0) => { if (!f) return d; const v = asNumber(f(env)); return Number.isFinite(v) ? v : d; };
 const str = (f: Compiled | undefined, env: Env) => (f ? String(f(env)) : undefined);
 
@@ -247,11 +256,28 @@ function paint(g: CanvasRenderingContext2D, nodes: Node[], env: Env & { left: nu
       }
       case 'path': if (node.path) finish(node.path, undefined, '#334'); break;
       case 'text': {
-        const size = n(p.size, env, 14);
-        g.font = `${s.bold ? '600 ' : ''}${size}px system-ui, sans-serif`;
-        g.textAlign = s.align ?? 'left';
+        const size = n(p.size, env, 14), font = (k: number) => `${s.italic ? 'italic ' : ''}${s.bold ? '600 ' : ''}${size * k}px system-ui, sans-serif`;
         g.fillStyle = fill ?? '#334';
-        g.fillText(String(node.text!(env)), n(p.x, env), n(p.y, env));
+        g.textAlign = 'left';
+        g.textBaseline = s.middle || n(p.w, env) > 0 ? 'middle' : 'alphabetic';
+        // K_P: Index tiefgestellt (wie in den Texten des Tutorials)
+        const pieces = (t: string) => t.replace(INDEX, '$1\u0001$2\u0002').split(/(\u0001[^\u0002]*\u0002)/).filter(Boolean)
+          .map(q => (q.startsWith('\u0001') ? { t: q.slice(1, -1), sub: true } : { t: q, sub: false }));
+        const measure = (t: string) => pieces(t).reduce((sum, q) => { g.font = font(q.sub ? 0.75 : 1); return sum + g.measureText(q.t).width; }, 0);
+        const line = (t: string, x: number, y: number) => {
+          const wd = measure(t);
+          x -= s.align === 'center' ? wd / 2 : s.align === 'right' ? wd : 0;
+          for (const q of pieces(t)) { g.font = font(q.sub ? 0.75 : 1); g.fillText(q.t, x, y + (q.sub ? size * 0.25 : 0)); x += g.measureText(q.t).width; }
+        };
+        const text = String(node.text!(env)), x = n(p.x, env), y = n(p.y, env), w = n(p.w, env);
+        if (!(w > 0)) { line(text, x, y); break; }
+        const lines: string[] = [];
+        for (const word of text.split(/\s+/).filter(Boolean)) {
+          const joined = lines.length ? `${lines[lines.length - 1]} ${word}` : word;
+          if (lines.length && measure(joined) <= w) lines[lines.length - 1] = joined;
+          else lines.push(word);
+        }
+        lines.forEach((l, i) => line(l, x, y + (i - (lines.length - 1) / 2) * size * 1.25));
         break;
       }
       case 'group': {

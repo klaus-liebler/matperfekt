@@ -37,11 +37,13 @@ export class Experiment {
   private worker?: Worker;
   private ids = 0;
   private inFlight = false;
-  private pending: { values: Record<string, unknown>; press: string[]; tick: number; redraw: boolean } = { values: {}, press: [], tick: 0, redraw: false };
+  private pending: { values: Record<string, unknown>; press: string[]; clicks: string[]; tick: number; redraw: boolean } = { values: {}, press: [], clicks: [], tick: 0, redraw: false };
   private generation = 0;
   private listeners = new Set<() => void>();
   /** Änderungen, die nur das nächste Bild betreffen (Signale, Linienschreiber), ohne die Seite neu aufzubauen */
   onFrame?: () => void;
+  /** OpenExperiment(id) im Skript: zu einem anderen Versuch wechseln */
+  onOpen?: (id: string) => void;
 
   subscribe(cb: () => void) { this.listeners.add(cb); return () => { this.listeners.delete(cb); }; }
   private changed() { for (const l of this.listeners) l(); }
@@ -60,7 +62,7 @@ export class Experiment {
     Object.assign(this, { controls: [], readouts: [], items: [], figures: [], signals: {}, live: false, interactive: false, error: undefined, running: true, inFlight: false });
     this.strips = new Map();
     this.sceneResets = new Set();
-    this.pending = { values: {}, press: [], tick: 0, redraw: false };
+    this.pending = { values: {}, press: [], clicks: [], tick: 0, redraw: false };
     this.status = 'Versuch wird vorbereitet …';
     this.changed();
     this.getWorker().postMessage({ type: 'run', mode: 'script', source, base: document.baseURI, current: { stopTime: 10, step: 0.01, blocks: [], lines: [] }, csharp: '', figures: [] } satisfies ToWorker);
@@ -156,6 +158,7 @@ export class Experiment {
           break;
         }
         case 'scene-reset': this.sceneResets.add(u.id as number); break;
+        case 'open': this.onOpen?.(u.id as string); break;
         case 'signal': this.signals[name] = (u.value as number | string | null) ?? NaN; break;
       }
     }
@@ -173,6 +176,9 @@ export class Experiment {
 
   press(name: string) { this.pending.press.push(name); this.flush(); }
 
+  /** Klick auf ein Objekt einer Fläche (OnClick im Skript) */
+  click(id: string) { this.pending.clicks.push(id); this.flush(); }
+
   /** Takt eines laufenden Versuchs; dt sammelt sich, solange eine Anfrage unterwegs ist (höchstens 0,1 s je Schritt) */
   tick(dt: number) {
     if (!this.live || this.running || this.error) return;
@@ -185,6 +191,7 @@ export class Experiment {
     const p = this.pending, hasValues = Object.keys(p.values).length > 0;
     let msg: Record<string, unknown> | undefined;
     if (p.press.length) { msg = { values: p.values, press: p.press.shift() }; p.values = {}; }
+    else if (p.clicks.length) { msg = { values: p.values, click: p.clicks.shift() }; p.values = {}; }
     else if (hasValues && !this.live) { msg = { values: p.values }; p.values = {}; }
     else if (this.live && (p.tick > 0 || hasValues)) {
       // Im laufenden Versuch kommen Werte mit dem nächsten Takt; ohne Takt (pausiert) einzeln

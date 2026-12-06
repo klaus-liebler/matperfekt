@@ -57,6 +57,7 @@ export class TutorialApp {
     this.resize.observe(this.area);
     this.exp.subscribe(() => this.sync());
     this.exp.onFrame = () => { this.dirty = true; };
+    this.exp.onOpen = id => { if (allExperiments(this.tutorial).some(x => x.id === id)) location.hash = id; };
     window.addEventListener('hashchange', () => this.show());
     document.addEventListener('visibilitychange', () => (document.hidden ? this.stop() : this.loop()));
   }
@@ -92,7 +93,7 @@ export class TutorialApp {
     this.message.className = `tut-message${e.error ? ' error' : ''}`;
     this.message.hidden = !msg;
     this.layout();
-    this.values.innerHTML = e.readouts.map(r => `<div><dt>${indices(r.name)}</dt><dd class="${r.ok === undefined ? '' : r.ok ? 'ok' : 'bad'}">${esc(r.text)}</dd></div>`).join('');
+    this.values.innerHTML = e.readouts.map(r => `<div><dt>${indices(r.name)}</dt><dd class="${r.ok === undefined ? '' : r.ok ? 'ok' : 'bad'}">${indices(r.text)}</dd></div>`).join('');
     this.renderPanel();
     this.dirty = true;
     this.redrawFigures();
@@ -284,7 +285,7 @@ export class TutorialApp {
       tip.innerHTML = a.text;
     }
     if (a.set) for (const [k, v] of Object.entries(a.set)) this.exp.set(k, v);
-    if (id) this.exp.set('klick', id);
+    if (id) this.exp.click(id);
   }
 
   /** Bildtakt: Takt an den Versuch, Flächen und Linienschreiber zeichnen */

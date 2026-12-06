@@ -93,6 +93,10 @@ export function drawPlot(canvas: HTMLCanvasElement, input: PlotSeries[], opts: P
   const fix = (v: number | null | undefined, auto: number) => (v ?? null) !== null && Number.isFinite(v) ? v! : auto;
   const T = opts.title ? 26 : 10;
   if (opts.title) { g.fillStyle = c.text; g.font = '600 12px system-ui'; g.fillText(opts.title, 54, 16); }
+  // Ohne Daten, aber mit festen Grenzen: leere Achsen zeigen (z. B. bevor Messpunkte eingetragen sind)
+  const both = (l?: [number | null, number | null]) => (l && Number.isFinite(l[0]) && Number.isFinite(l[1]) ? (l as [number, number]) : undefined);
+  if (!Number.isFinite(x0) && both(opts.xlim)) [x0, x1] = both(opts.xlim)!;
+  if (!Number.isFinite(lo) && both(opts.ylim)) [lo, hi] = both(opts.ylim)!;
   if (!Number.isFinite(lo) || !Number.isFinite(x0)) {
     g.fillStyle = c.empty; g.font = '12px system-ui'; g.fillText('keine Daten', w / 2 - 30, h / 2); return;
   }
@@ -216,17 +220,24 @@ export function drawPlot(canvas: HTMLCanvasElement, input: PlotSeries[], opts: P
   g.restore();
   // Legende rechts oben mit hellem Hintergrund
   g.font = '11px system-ui';
-  const shown = series.map((s, k) => ({ s, k })).filter(e => !e.s.nolegend && e.s.label);
-  const lw = Math.max(0, ...shown.map(e => g.measureText(e.s.label).width)) + 26;
+  // Linien mit Namen und Punkte mit label (Marker in der Legende)
+  const shown: { label: string; color: string; style?: string; point?: Point }[] = [
+    ...series.map((s, k) => ({ s, k })).filter(e => !e.s.nolegend && e.s.label).map(({ s, k }) => ({ label: s.label, color: s.color ?? c.series[k % c.series.length], style: s.style })),
+    ...(opts.points ?? []).filter(q => q.label).map(q => ({ label: q.label!, color: q.color ?? c.text, point: q })),
+  ];
+  const lw = Math.max(0, ...shown.map(e => g.measureText(e.label).width)) + 26;
   if (shown.length) {
     g.fillStyle = c.legend; g.fillRect(w - R - lw - 4, T + 4, lw, 14 * shown.length + 6);
-    shown.forEach(({ s, k: n }, k) => {
+    shown.forEach((s, k) => {
       const y = T + 15 + 14 * k;
-      g.strokeStyle = s.color ?? c.series[n % c.series.length]; g.lineWidth = 2; g.beginPath();
-      if (s.style === 'x') { g.moveTo(w - R - lw + 4, y - 8); g.lineTo(w - R - lw + 12, y); g.moveTo(w - R - lw + 4, y); g.lineTo(w - R - lw + 12, y - 8); }
-      else if (s.style === 'o') g.arc(w - R - lw + 8, y - 4, 4, 0, 2 * Math.PI);
-      else { g.setLineDash(s.style === 'dash' ? [4, 3] : []); g.moveTo(w - R - lw, y - 4); g.lineTo(w - R - lw + 16, y - 4); }
-      g.stroke(); g.setLineDash([]);
+      g.strokeStyle = g.fillStyle = s.color; g.lineWidth = 2; g.beginPath();
+      if (s.point) marker(w - R - lw + 8, y - 4, s.point.marker, 4);
+      else {
+        if (s.style === 'x') { g.moveTo(w - R - lw + 4, y - 8); g.lineTo(w - R - lw + 12, y); g.moveTo(w - R - lw + 4, y); g.lineTo(w - R - lw + 12, y - 8); }
+        else if (s.style === 'o') g.arc(w - R - lw + 8, y - 4, 4, 0, 2 * Math.PI);
+        else { g.setLineDash(s.style === 'dash' ? [4, 3] : []); g.moveTo(w - R - lw, y - 4); g.lineTo(w - R - lw + 16, y - 4); }
+        g.stroke(); g.setLineDash([]);
+      }
       g.fillStyle = c.text; g.fillText(s.label, w - R - lw + 20, y);
     });
   }

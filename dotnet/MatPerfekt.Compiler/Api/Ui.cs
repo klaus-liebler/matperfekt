@@ -48,15 +48,25 @@ namespace MatPerfekt.Scripting
             this.value = Math.Clamp(value, min, max);
             Ui.Register(this);
         }
-        public double Min { get; }
-        public double Max { get; }
-        public string Unit { get; }
+        public double Min { get; private set; }
+        public double Max { get; private set; }
+        public string Unit { get; private set; }
         public int Digits { get; }
         public bool Log { get; }
         private double value;
         /// <summary>Setzen aus dem Skript verschiebt auch den Regler.</summary>
         public double Value { get => value; set { this.value = Math.Clamp(value, Min, Max); Ui.Send("value", w => { w.WriteString("name", Name); w.WriteNumber("value", this.value); }); } }
         public static implicit operator double(Slider s) => s.value;
+        /// <summary>Neuer Bereich (und Einheit); der Regler bleibt an derselben relativen Stelle.</summary>
+        public void SetRange(double min, double max, string unit = null)
+        {
+            if (!(min < max)) throw new ArgumentException($"Slider {Name}: min muss kleiner als max sein");
+            double a = (value - Min) / (Max - Min);
+            (Min, Max) = (min, max);
+            if (unit != null) Unit = unit;
+            value = Math.Clamp(Math.Round(min + a * (max - min), Math.Clamp(Digits, 0, 15)), min, max);
+            Ui.Register(this);
+        }
         internal override string Kind => "slider";
         internal override void Describe(Utf8JsonWriter w)
         {
@@ -193,12 +203,14 @@ namespace MatPerfekt.Scripting
         internal static readonly List<Control> Controls = new();
         private static Action interact;
         private static Action<double> live;
+        private static Action<string> click;
         /// <summary>Während einer Antwort auf die Oberfläche werden Meldungen gesammelt und auf einmal geschickt.</summary>
         private static List<string> batch;
 
         internal static void Register(Control c)
         {
             var old = Controls.FindIndex(x => x.Name == c.Name);
+            if (old >= 0 && !ReferenceEquals(Controls[old], c)) throw new ArgumentException($"Ein Bedienelement \"{c.Name}\" gibt es schon (Namen müssen eindeutig sein)");
             if (old >= 0) Controls.RemoveAt(old);
             Controls.Add(c);
             Send("control", w =>
@@ -229,6 +241,7 @@ namespace MatPerfekt.Scripting
             Controls.Clear();
             interact = null;
             live = null;
+            click = null;
             batch = null;
         }
 
@@ -245,6 +258,8 @@ namespace MatPerfekt.Scripting
             Send("live", w => { });
         }
 
+        internal static void SetClick(Action<string> f) => click = f ?? throw new ArgumentNullException(nameof(f));
+
         private static void Redraw()
         {
             if (interact == null) return;
@@ -255,7 +270,7 @@ namespace MatPerfekt.Scripting
         }
 
         /// <summary>
-        /// Aufruf aus der Oberfläche (Interop.UiDispatch): {"values": {name: wert}, "press": name, "tick": dt}.
+        /// Aufruf aus der Oberfläche (Interop.UiDispatch): {"values": {name: wert}, "press": name, "click": id, "tick": dt}.
         /// Erst die Werte der Bedienelemente übernehmen, dann Taster, Takt bzw. Neuberechnung. Antwort: null oder Fehlertext.
         /// </summary>
         public static string Dispatch(string json)
@@ -279,6 +294,7 @@ namespace MatPerfekt.Scripting
                     var b = Controls.OfType<Button>().FirstOrDefault(x => x.Name == press.GetString());
                     if (b != null) { b.Action(); changed = true; }
                 }
+                if (r.TryGetProperty("click", out var id) && click != null) { click(id.GetString()); changed = true; }
                 if (r.TryGetProperty("tick", out var tick) && live != null) live(tick.GetDouble());
                 else if (changed || r.TryGetProperty("redraw", out _)) Redraw();
                 return null;
@@ -358,9 +374,25 @@ namespace MatPerfekt.Scripting
         /// <summary>Laufender Versuch: f(dt) je Bild (dt in Sekunden, höchstens 0,1), solange der Versuch sichtbar ist.</summary>
         public static void Live(Action<double> f) => Ui.SetLive(f);
 
+        /// <summary>Wechselt im Tutorial zum Versuch mit dieser id (z. B. am Ende eines Wegweisers).</summary>
+        public static void OpenExperiment(string id) => Ui.Send("open", w => w.WriteString("id", id));
+
+        /// <summary>Klick auf ein Objekt einer Animationsfläche, das onClick hat: f(id des Objekts). Danach wird neu gerechnet (Interact).</summary>
+        public static void OnClick(Action<string> f) => Ui.SetClick(f);
+
         /// <summary>Messwert unter dem Experimentierbereich. ok färbt grün (true) oder rot (false).</summary>
         public static void Readout(string name, double value, string unit = "", int digits = 2, bool? ok = null) =>
-            Readout(name, (double.IsFinite(value) ? value.ToString("F" + Math.Clamp(digits, 0, 10), CultureInfo.InvariantCulture).Replace('.', ',').Replace('-', '−') : "—") + (unit == "" ? "" : " " + unit), ok);
+            Readout(name, Decimal(value, digits) + (unit == "" ? "" : " " + unit), ok);
+
+        /// <summary>Zahl mit Dezimalkomma und echtem Minuszeichen, ohne „−0“; NaN: „—“, unendlich: „∞“.</summary>
+        public static string Decimal(double value, int digits = 2)
+        {
+            if (double.IsNaN(value)) return "—";
+            if (double.IsInfinity(value)) return value > 0 ? "∞" : "−∞";
+            var text = value.ToString("F" + Math.Clamp(digits, 0, 10), CultureInfo.InvariantCulture);
+            if (text.TrimStart('-').All(ch => ch == '0' || ch == '.')) text = text.TrimStart('-');
+            return text.Replace('.', ',').Replace('-', '−');
+        }
 
         public static void Readout(string name, string text, bool? ok = null) =>
             Ui.Send("readout", w => { w.WriteString("name", name); w.WriteString("text", text ?? ""); if (ok is bool b) w.WriteBoolean("ok", b); });
@@ -396,9 +428,9 @@ namespace MatPerfekt.Scripting
         /// <summary>Gefüllte Fläche zwischen y0 und y1 über x.</summary>
         public static void Fill(double[] x, double[] y0, double[] y1, string color = null) => Ask("fill", w => { WriteArray(w, "x", x); WriteArray(w, "y0", y0); WriteArray(w, "y1", y1); if (color != null) w.WriteString("color", color); });
         public static void Fill(double[] x, double y0, double[] y1, string color = null) => Fill(x, x.Select(_ => y0).ToArray(), y1, color);
-        /// <summary>Beschrifteter Punkt; marker: "o", "x" oder "s".</summary>
-        public static void Point(double x, double y, string text = null, string color = null, string marker = "o") =>
-            Ask("point", w => { w.WriteNumber("x", x); w.WriteNumber("y", y); if (text != null) w.WriteString("text", text); if (color != null) w.WriteString("color", color); w.WriteString("marker", marker ?? "o"); });
+        /// <summary>Beschrifteter Punkt; marker: "o", "x" oder "s"; label: Eintrag in der Legende.</summary>
+        public static void Point(double x, double y, string text = null, string color = null, string marker = "o", string label = null) =>
+            Ask("point", w => { w.WriteNumber("x", x); w.WriteNumber("y", y); if (text != null) w.WriteString("text", text); if (color != null) w.WriteString("color", color); w.WriteString("marker", marker ?? "o"); if (label != null) w.WriteString("label", label); });
         /// <summary>Gleicher Maßstab auf beiden Achsen (s-Ebene, Ortskurve).</summary>
         public static void AxisEqual() => Ask("labels", w => w.WriteBoolean("equal", true));
         /// <summary>Zeigt einen ziehbaren Punkt im aktuellen Diagramm.</summary>
