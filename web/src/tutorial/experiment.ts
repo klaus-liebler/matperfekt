@@ -39,6 +39,8 @@ export class Experiment {
   running = false;
   private worker?: Worker;
   private ids = 0;
+  /** Anfrage des vorigen Versuchs, die beim Wechsel noch unterwegs war: ihre Meldungen gehören nicht zum neuen Versuch */
+  private stale = 0;
   private inFlight = false;
   private pending: { values: Record<string, unknown>; press: string[]; clicks: string[]; tick: number; redraw: boolean } = { values: {}, press: [], clicks: [], tick: 0, redraw: false };
   private generation = 0;
@@ -63,6 +65,8 @@ export class Experiment {
   /** Beginnt einen Versuch: alles Bisherige vergessen, Skript übersetzen und ausführen */
   start(source: string) {
     const gen = ++this.generation;
+    // Der Worker arbeitet der Reihe nach: erst die laufende Anfrage (Takt des alten Versuchs), dann der neue Lauf
+    this.stale = this.inFlight ? this.ids : 0;
     Object.assign(this, { controls: [], readouts: [], items: [], figures: [], signals: {}, live: false, interactive: false, error: undefined, running: true, inFlight: false });
     this.strips = new Map();
     this.sceneResets = new Set();
@@ -74,6 +78,10 @@ export class Experiment {
   }
 
   private receive(m: FromWorker) {
+    if (this.stale) {
+      if (m.type === 'dispatched' && m.id === this.stale) this.stale = 0;
+      if (m.type === 'dispatched' || m.type === 'ui' || m.type === 'show' || m.type === 'print') return;
+    }
     switch (m.type) {
       case 'loading': this.loading = m.state; this.changed(); break;
       case 'progress': this.status = m.text; this.changed(); break;
@@ -215,5 +223,5 @@ export class Experiment {
   }
 
   /** Bricht alles ab (Worker beenden), z. B. bei einem hängenden Skript */
-  terminate() { this.worker?.terminate(); this.worker = undefined; this.running = false; this.inFlight = false; }
+  terminate() { this.worker?.terminate(); this.worker = undefined; this.running = false; this.inFlight = false; this.stale = 0; }
 }
