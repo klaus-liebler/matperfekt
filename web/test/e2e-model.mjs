@@ -14,8 +14,12 @@ const lines = () => page.evaluate(() => structuredClone(window.mp.model.lines));
 const until = (f, arg) => page.waitForFunction(f, arg, { timeout: 60000 });
 /** Bedingung wird bald wahr (mit dem C#-Kern kommen Ergebnisse aus dem Worker) */
 const soon = (f, arg) => page.waitForFunction(f, arg, { timeout: 10000 }).then(() => true, () => false);
-/** Mitte eines Elements */
-const center = async sel => { const r = await page.locator(sel).first().evaluate(e => { const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }); return r; };
+/** Mitte eines Elements, in einem Schritt im Browser gesucht und gemessen: Das Diagramm wird nach jedem Simulationsergebnis
+ *  neu aufgebaut, ein vorher gefundenes Element ist dann schon entfernt und läge bei (0, 0). */
+const center = sel => page.waitForFunction(sel => {
+  const b = document.querySelector(sel)?.getBoundingClientRect();
+  return b && (b.width || b.height) ? [b.x + b.width / 2, b.y + b.height / 2] : null;
+}, sel).then(h => h.jsonValue());
 // Die modale Ladeanzeige (.NET wird beim ersten Simulieren nachgeladen) fängt Mausereignisse ab
 const idle = () => page.waitForFunction(() => !document.querySelector('dialog.mp-loading[open]'), null, { timeout: 60000 });
 const drag = async ([x, y], [x2, y2]) => { await idle(); await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move((x + x2) / 2, (y + y2) / 2); await page.mouse.move(x2, y2); await page.mouse.up(); };
@@ -57,13 +61,10 @@ try {
   await page.evaluate(() => { const b = id => window.mp.model.blocks.find(b => b.id === id); Object.assign(b('Scope'), { x: 400, y: 40 }); Object.assign(b('Scope1'), { x: 560, y: 40 }); window.mp.editor.fit(); });
 
   // Verbinden: vom Ausgang zum Eingang und umgekehrt
-  // Jede Verbindung neu versuchen, falls ein Simulationsergebnis das Diagramm mitten im Ziehen neu zeichnet
   const connect = async (from, to) => {
-    for (let i = 0, n = (await lines()).length; i < 3; i++) {
-      await drag(await center(from), await center(to));
-      if (await soon(n => window.mp.model.lines.length > n, n)) return;
-      console.log(`  (Verbindung ${from} → ${to} im ${i + 1}. Versuch nicht entstanden)`);
-    }
+    const n = (await lines()).length;
+    await drag(await center(from), await center(to));
+    await soon(n => window.mp.model.lines.length > n, n);
   };
   await connect('[data-out="Sprung:0"]', '[data-in="Verstärkung:0"]');
   await connect('[data-in="Scope:0"]', '[data-out="Verstärkung:0"]');
@@ -86,11 +87,8 @@ try {
 
   // Signalname über das Menü der Leitung, gilt für alle Abzweige
   // (ein waagrechtes Trefferstück ist 0 px hoch und gilt für Playwright als unsichtbar: per Koordinaten klicken)
-  for (let i = 0; i < 3 && !(await page.$('.ma-menu')); i++) {
-    const [lx, ly] = await center('.line[data-line="1"] .hit');
-    await page.mouse.click(lx, ly, { button: 'right' });
-    await soon(() => document.querySelector('.ma-menu'));
-  }
+  const [lx, ly] = await center('.line[data-line="1"] .hit');
+  await page.mouse.click(lx, ly, { button: 'right' });
   await page.click('.ma-menu button:text-is("Signalname …")');
   await page.fill('dialog[open] input', 'y');
   await page.click('dialog[open] button:text-is("Übernehmen")');
@@ -153,6 +151,9 @@ try {
   // Scope-Fenster: mehrere, verschiebbar, Lage im Modell
   await page.dblclick('[data-block="Scope"] .body');
   await page.evaluate(() => { const w = document.querySelector('scope-window'); w.change({ x: 10, y: 160, w: 360, h: 260 }); });
+  // Das Eigenschaftenfenster des eben markierten Scope liegt rechts über dem Diagramm: erst schließen
+  await page.evaluate(() => window.mp.editor.select(null));
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('.ma-props')).visibility === 'hidden');
   await page.dblclick('[data-block="Scope1"] .body');
   check((await page.$$('scope-window')).length === 2, 'Zwei Scope-Fenster gleichzeitig');
   const [hx, hy] = await center('scope-window:last-of-type header b');
