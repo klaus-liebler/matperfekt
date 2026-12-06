@@ -134,6 +134,7 @@ scope-window nav { display: flex; flex-wrap: wrap; align-items: center; gap: 2px
 scope-window nav i { width: 1px; height: 16px; margin: 0 4px; background: #475569; }
 .sw-axes { display: flex; flex-wrap: wrap; gap: 10px; padding: 5px 10px; border-bottom: 1px solid #3b4252; }
 .sw-axes input { width: 64px; margin-left: 5px; padding: 2px 5px; border: 1px solid #475569; border-radius: 3px; background: #11151c; color: inherit; font: inherit; }
+.sw-span { display: flex; align-items: center; gap: 4px; margin: 0 4px; font-size: 12px; } .sw-span select { padding: 1px 3px; border: 1px solid #475569; border-radius: 3px; background: #11151c; color: inherit; font: inherit; }
 .sw-plot { flex: 1; min-height: 60px; position: relative; background: #11151c; }
 .sw-plot canvas { position: absolute; inset: 0; width: 100%; height: 100%; } .sw-plot canvas.measure { cursor: ew-resize; }
 .sw-measure { border-collapse: collapse; } .sw-measure :is(th, td) { padding: 2px 8px; text-align: right; font-weight: 400; } .sw-measure :is(th, td):first-child { text-align: left; } .sw-measure th { color: #aeb6c4; }

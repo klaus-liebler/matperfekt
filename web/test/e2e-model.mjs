@@ -156,6 +156,10 @@ try {
   await page.waitForFunction(() => getComputedStyle(document.querySelector('.ma-props')).visibility === 'hidden');
   await page.dblclick('[data-block="Scope1"] .body');
   check((await page.$$('scope-window')).length === 2, 'Zwei Scope-Fenster gleichzeitig');
+  await page.locator('scope-window').first().locator('.sw-span select').selectOption('1');
+  check(await soon(() => { const w = document.querySelector('scope-window'); return w.span === 1 && window.mp.model.blocks.find(b => b.id === 'Scope').window?.span === 1; }),
+    'Scope-Fenster: Zeitfenster „letzte 1 s“ gewählt und im Modell gemerkt');
+  await page.locator('scope-window').first().locator('.sw-span select').selectOption('0');
   const [hx, hy] = await center('scope-window:last-of-type header b');
   await drag([hx, hy], [hx + 30, hy + 20]);
   const win = await page.evaluate(() => window.mp.model.blocks.find(b => b.id === 'Scope1').window);
@@ -164,6 +168,7 @@ try {
   check((await page.$$('scope-window')).length === 2, 'Fenster bleiben beim Simulieren und Rückgängig offen');
   await page.evaluate(() => { const d = window.mp.documents, m = d.active('model'); d.setCurrent('model', undefined); d.setCurrent('model', m); });
   check((await page.$$('scope-window')).length === 2, 'Modell erneut gezeigt: die Scope-Fenster sind wieder offen');
+  await page.evaluate(() => document.querySelector('scope-window').front()); // die Fenster überlappen sich
   const popup = page.waitForEvent('popup');
   await page.locator('scope-window').first().locator('button:text-is("Abdocken")').click();
   const p = await popup;

@@ -6,6 +6,19 @@ import type { ScopeWindowState } from '../engine/model';
 import { measureTable } from './measure-table';
 import { DARK_SERIES, drawPlot, drawStacked, type Plotted } from './scope';
 
+/** Zeitfenster zum Auswählen im Scope-Fenster (s); 0: alles */
+export const SPANS = [0, 1, 2, 5, 10, 20, 60];
+
+/** Rollendes Zeitfenster: die letzten span Sekunden (feste Breite, beginnt frühestens bei t[0]) und der erste Index darin.
+ *  span ≤ 0 oder leere Daten: undefined (alles zeigen). */
+export function spanWindow(t: readonly number[], span: number): { lo: number; hi: number; i0: number } | undefined {
+  if (!(span > 0) || !t.length) return undefined;
+  const end = t[t.length - 1], lo = Math.max(t[0], end - span);
+  let a = 0, b = t.length - 1;
+  while (a < b) { const m = (a + b) >> 1; if (t[m] < lo) a = m + 1; else b = m; }
+  return { lo, hi: lo + span, i0: Math.max(0, a - 1) };
+}
+
 /** group: Achse je Linie (Scope mit einer Achse je Eingang), sonst alle in einem Diagramm */
 export interface ScopeData { t: number[]; s: number[][]; n: string[]; group?: number[] }
 
@@ -18,6 +31,10 @@ export class ScopeWindow extends LitElement {
   @property({ type: Boolean }) stepping = false;
   /** Einheit der x-Achse: Zeit beim Scope, Frequenz bei der FFT-Senke */
   @property() xUnit = ' s';
+  /** Zeitfenster aus dem Parameter des Scopes (s, 0: alles), wenn im Fenster keins gewählt ist */
+  @property({ type: Number }) defaultSpan = 0;
+  /** Gezeigtes Zeitfenster (s), 0: alles */
+  get span() { return this.xUnit === ' s' ? this.pos.span ?? this.defaultSpan : 0; }
   /** run, forward, back oder stop */
   onCommand: (c: 'run' | 'forward' | 'back' | 'stop') => void = () => {};
   onClose: () => void = () => {};
@@ -46,12 +63,19 @@ export class ScopeWindow extends LitElement {
 
   private draw() {
     if (!this.canvas?.clientWidth) return;
-    const { t, s, n, group } = this.data, { xlim, ylim } = this.pos, series = s.map((y, k) => ({ x: t, y, label: n[k] }));
+    const { group } = this.data, { ylim } = this.pos, { t, s, n, xlim } = this.visible(), series = s.map((y, k) => ({ x: t, y, label: n[k] }));
     const opts = { xUnit: this.xUnit, title: n.length === 1 ? n[0] : undefined, xlim, ylim, dark: true, cursors: this.cursors };
     // Eine Achse je Eingang: untereinander, die Zeitachse ist überall gleich (Messlinien und Zoom wie sonst)
     const plots = group && new Set(group).size > 1 ? drawStacked(this.canvas, series, group, opts) : [drawPlot(this.canvas, series, opts)];
     this.plot = plots.find(p => p);
     this.axesCount = plots.length;
+  }
+
+  /** Daten und Zeitachse im gewählten Zeitfenster; feste Achsengrenzen (Zoom, „Achsen“) gehen vor */
+  private visible(): ScopeData & { xlim?: [number | null, number | null] } {
+    const d = this.data, win = this.pos.xlim ? undefined : spanWindow(d.t, this.span);
+    if (!win) return { ...d, xlim: this.pos.xlim };
+    return { ...d, t: d.t.slice(win.i0), s: d.s.map(y => y.slice(win.i0)), xlim: [win.lo, win.hi] };
   }
 
   private change(s: Partial<ScopeWindowState>) { this.pos = { ...this.pos, ...s }; this.onState(this.pos); }
@@ -74,7 +98,7 @@ export class ScopeWindow extends LitElement {
   }
 
   private measure() {
-    const t = this.data.t, a = this.pos.xlim?.[0] ?? t[0] ?? 0, b = this.pos.xlim?.[1] ?? t[t.length - 1] ?? 1;
+    const v = this.visible(), t = v.t, a = v.xlim?.[0] ?? t[0] ?? 0, b = Math.min(v.xlim?.[1] ?? Infinity, t[t.length - 1] ?? 1);
     this.cursors = this.cursors ? undefined : [a + (b - a) / 3, a + (b - a) * 2 / 3];
   }
   /** Zieht die nähere Messlinie. */
@@ -128,7 +152,7 @@ export class ScopeWindow extends LitElement {
   /** Werte an den Messlinien; Min, Max, Mittel und Effektivwert nur über den Bereich zwischen den beiden Linien */
   private renderMeasure() {
     if (!this.cursors) return nothing;
-    const { t, s, n } = this.data;
+    const { t, s, n } = this.visible();
     return measureTable(s.map((y, k) => ({ label: n[k], x: t, y, color: DARK_SERIES[k % DARK_SERIES.length] })), this.cursors, { unit: this.xUnit, time: this.xUnit === ' s' });
   }
 
@@ -154,6 +178,10 @@ export class ScopeWindow extends LitElement {
           ${b('Autoskalieren', 'Achsen an die Daten anpassen', () => this.change({ xlim: undefined, ylim: undefined }))}
           ${b('Achsen', 'Achsengrenzen einstellen', () => (this.axes = !this.axes), this.axes)}
           ${b('Messen', 'Zwei Messlinien zum Ziehen', () => this.measure(), !!this.cursors)}
+          ${this.xUnit === ' s' ? html`<label class="sw-span" title="Zeitfenster: nur die letzten so vielen Sekunden zeigen, die Zeitachse rollt mit">
+            <select @change=${(e: Event) => { const v = Number((e.target as HTMLSelectElement).value); this.change({ span: v === this.defaultSpan ? undefined : v, xlim: undefined }); }}>
+              ${[...new Set([...SPANS, this.span])].sort((a, b) => a - b).map(v => html`<option value=${v} ?selected=${v === this.span}>${v ? `${v} s` : 'alles'}</option>`)}
+            </select></label>` : nothing}
           <i></i>
           ${this.popup ? b('Andocken', 'Zurück in den Editor', () => this.popup!.close()) : b('Abdocken', 'Eigenes Browserfenster, etwa für den zweiten Bildschirm', () => this.undock())}
         </nav>

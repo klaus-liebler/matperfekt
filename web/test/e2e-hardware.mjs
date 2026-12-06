@@ -172,6 +172,17 @@ try {
   await until(() => Math.abs(window.fake.y - 2000) < 30);
   check((await status()).includes('Echtzeit: t ='), 'Parameter im Betrieb ändern, ohne neu zu starten');
 
+  // Im Hintergrund läuft die Echtzeit weiter (Takt aus dem Worker), früher brach sie ab. Gedrosselt wird headless nicht,
+  // darum hier nur: verdeckt melden, dann muss der Lauf weitergehen und die Zeit weiterlaufen
+  const tNow = async () => Number((await status()).match(/Echtzeit: t = ([\d.]+)/)?.[1] ?? NaN);
+  await page.evaluate(() => { Object.defineProperty(document, 'hidden', { get: () => true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+  const t0 = await tNow(), w0 = await page.evaluate(() => window.fake.writes);
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); });
+  await page.waitForTimeout(300);
+  const t1 = await tNow(), w1 = await page.evaluate(() => window.fake.writes);
+  check(t1 - t0 > 1.2 && w1 > w0, `Echtzeit läuft weiter, wenn MatPerfekt verdeckt ist (t ${t0} → ${t1} s)`);
+
   await cmd('Stopp').click();
   await until(() => !window.fake.pins.length);
   const n = await page.evaluate(() => window.fake.writes);

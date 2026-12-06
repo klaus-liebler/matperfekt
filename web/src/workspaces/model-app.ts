@@ -14,6 +14,7 @@ import { CAPTURE_VALUES, ESP32S3, ioPins, ioProblems, isIo, pinNote, type Record
 import { keyName, knobOf, knobProblem, limit, stepped } from '../engine/knob';
 import { DeviceRun } from '../engine/device-run';
 import { Realtime, type LiveRun } from '../engine/realtime';
+import { startTicker, type StopTicker } from '../engine/ticker';
 import type { SimResult } from '../engine/simulator';
 import { simulate, validate } from '../engine/sim-core';
 import { DiagramEditor } from '../ui/diagram';
@@ -65,7 +66,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   @state() private propsWidth = Number(localStorage.getItem('matperfekt.propsWidth')) || 260;
   /** Markierte Grafik */
   @state() private shape?: Shape;
-  @state() private result: { text: string; kind: 'ok' | 'error' | 'idle' | 'busy' } = { text: 'Bereit', kind: 'idle' };
+  @state() private result: { text: string; kind: 'ok' | 'error' | 'idle' | 'busy' | 'warning' } = { text: 'Bereit', kind: 'idle' };
   @state() private libVersion = 0;
   @state() private rev = 0;
   @state() private palette = true;
@@ -82,7 +83,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   private sim?: SimResult;
   /** Lauf in Echtzeit */
   @state() private live?: LiveRun;
-  private timer = 0;
+  private stopTicker: StopTicker = () => {};
   /** Messung vom Gerät, mit der das Modell rechnet */
   private recording?: Recording;
   /** true: das Gerät misst, 'fetch': Werte kommen */
@@ -155,8 +156,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     window.addEventListener('keydown', e => { this.onKey(e); this.onKnobKey(e); this.onEscape(e); });
     onLibraryChange(() => { this.libVersion++; this.editor.render(); });
     project.subscribe(() => this.requestUpdate());
-    // Im Hintergrund drosselt der Browser die Zeitgeber: dann darf kein Modell ein Gerät regeln
-    document.addEventListener('visibilitychange', () => { if (document.hidden && connectedDevice() && this.realtime) this.stopLive('Echtzeit beendet: MatPerfekt war nicht mehr sichtbar', 'error'); });
+    // Im Hintergrund läuft die Echtzeit weiter (Takt aus dem Worker, engine/ticker.ts); fehlt Rechenzeit, zeigt die Statuszeile sie gelb
     window.addEventListener('pagehide', () => this.stopLive());
   }
 
@@ -471,13 +471,15 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     let drawn = 0;
     this.live = live;
     this.editor.render();
-    this.timer = window.setInterval(() => {
+    // Takt aus einem Worker: läuft weiter, wenn MatPerfekt im Hintergrund liegt (ein Regler im Browser regelt weiter)
+    this.stopTicker = startTicker(() => {
       try { live.tick(); } catch (e) { this.stopLive(); this.fail(e as Error); return; }
       this.sim = live.result;
       if (live.done) { this.stopLive(); return; }
-      if (performance.now() - drawn < 100) return;
+      if (document.hidden || performance.now() - drawn < 100) return;
       drawn = performance.now();
-      this.result = { text: live.status, kind: 'busy' };
+      // Ausgesetzte Zeit (der Browser kam nicht zum Rechnen): gelb statt Abbruch
+      this.result = { text: live.status, kind: live instanceof Realtime && live.lost > 0.05 ? 'warning' : 'busy' };
       this.draw();
     }, 10);
   }
@@ -485,7 +487,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   /** Beendet den Lauf in Echtzeit. Die Ausgänge des Geräts gehen aus. */
   private stopLive(reason = this.live instanceof DeviceRun ? 'Modell auf dem Gerät beendet' : 'Echtzeit beendet', kind: 'ok' | 'error' = 'ok') {
     if (!this.live) return;
-    clearInterval(this.timer);
+    this.stopTicker();
     const run = this.live;
     run.stop();
     this.live = undefined;
@@ -697,6 +699,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
       if (!placed) { w.close(); this.windows.delete(id); continue; }
       const fft = placed.block.type === 'Spectrum', data = fft ? this.spectrumData(id, placed.block) : this.scopeData(id);
       w.xUnit = fft ? ' Hz' : ' s';
+      if (!fft) { const span = Number(this.displayParams(placed.block).Zeitfenster ?? placed.block.params.Zeitfenster ?? 0); w.defaultSpan = span > 0 ? span : model.stopTime === Infinity ? 10 : 0; }
       Object.assign(w, { data, stepping: this.at !== undefined || !!this.live, status: `${this.result.text}${this.at === undefined && model.stopTime !== Infinity ? `, T = ${model.stopTime} s` : ''}` });
     }
   }
