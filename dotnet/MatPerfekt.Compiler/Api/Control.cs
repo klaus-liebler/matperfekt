@@ -695,6 +695,7 @@ namespace MatPerfekt.Scripting
             var (gains, phases) = Crossings(sys);
             double gm = double.PositiveInfinity, wcg = double.NaN, pm = double.PositiveInfinity, wcp = double.NaN;
             foreach (var (m, x) in gains) if (Math.Abs(Math.Log(m)) < Math.Abs(Math.Log(gm))) { gm = m; wcg = x; }
+            if (gains.Count == 0) wcg = double.PositiveInfinity; // wie MATLAB: kein Phasendurchgang, Gm = Inf bei Wcg = Inf
             foreach (var (m, x) in phases) if (Math.Abs(m) < Math.Abs(pm)) { pm = m; wcp = x; }
             return new MarginResult(gm, pm, wcg, wcp);
         }

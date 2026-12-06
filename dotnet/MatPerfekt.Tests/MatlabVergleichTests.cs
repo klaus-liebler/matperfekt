@@ -199,10 +199,10 @@ public class MatlabVergleichTests
         new("fft.winkel", () => Angle(Fft(xf[..6]))),
         new("ode.skalar.ende", () => Ode45((t, y) => -2 * y + 2 * Math.Cos(t) * Math.Sin(2 * t), [0, 3], -5, 1e-10, 1e-12).Y[^1], Tol: 1e-7),
         new("ode.vdp.ende", () => LetzteZeile(Ode45(Vdp, [0, 20], [2, 0], 1e-10, 1e-12).Y), Tol: 1e-6),
-        new("ode.vdp.standard.ende", () => LetzteZeile(Ode45(Vdp, [0, 20], [2, 0]).Y), Tol: 1e-6, Info: true),
-        // MATLAB gibt mit Refine = 4 je Schritt vier Punkte aus (237 statt 60), die Schritte selbst sind dieselben (offen)
-        new("ode.vdp.standard.t10", () => Ode45(Vdp, [0, 20], [2, 0]).T[..10], Tol: 1e-6, Info: true),
-        new("ode.vdp.standard.anzahl", () => Ode45(Vdp, [0, 20], [2, 0]).T.Length, Info: true),
+        new("ode.vdp.standard.ende", () => LetzteZeile(Ode45(Vdp, [0, 20], [2, 0]).Y), Tol: 1e-6),
+        // Wie MATLAB mit Refine = 4 je Schritt vier Punkte (237 Werte bei 60 Schritten)
+        new("ode.vdp.standard.t10", () => Ode45(Vdp, [0, 20], [2, 0]).T[..10], Tol: 1e-6),
+        new("ode.vdp.standard.anzahl", () => Ode45(Vdp, [0, 20], [2, 0]).T.Length),
 
         // ---------- Übertragungsfunktionen ----------
         .. TfPaar("tf.produkt", () => G1 * G2),
@@ -280,8 +280,8 @@ public class MatlabVergleichTests
         new("margin.g4", () => Margen(G4), Tol: 1e-3),
         new("margin.g5", () => Margen(G5), Tol: 1e-3),
         new("margin.totzeit", () => Margen(Gt), Tol: 1e-3),
-        // MATLAB: Wcg = Inf, wenn die Phase −180° erst bei ω → ∞ erreicht; MatPerfekt liefert NaN (offen, dann Info entfernen)
-        new("margin.g1", () => Margen(G1), Tol: 1e-6, Info: true),
+        // Wie MATLAB: Wcg = Inf, wenn die Phase −180° erst bei ω → ∞ erreicht
+        new("margin.g1", () => Margen(G1), Tol: 1e-6),
 
         // ---------- Reglerentwurf (MATLAB legt das Verfahren nicht offen: nur berichten) ----------
         new("pidtune.g2.pi", () => PidWerte(Pidtune(G2, "PI")), Tol: 0.05, Info: true),

@@ -406,11 +406,20 @@ namespace MatPerfekt.Scripting
         }
 
         // ---- Differentialgleichungen ----
-        /// <summary>Löst y' = f(t, y) mit Schrittweitensteuerung: var (t, y) = Ode45((t, y) => [y[1], -y[0]], [0, 10], [1, 0]). Jede Spalte von y ist ein Zustand.</summary>
-        public static (double[] T, Matrix Y) Ode45(Func<double, double[], double[]> f, double[] tspan, double[] y0, double relTol = 1e-3, double absTol = 1e-6)
+        /// <summary>
+        /// Löst y' = f(t, y) mit Schrittweitensteuerung: var (t, y) = Ode45((t, y) => [y[1], -y[0]], [0, 10], [1, 0]). Jede
+        /// Spalte von y ist ein Zustand. Wie MATLAB gibt es je Schritt refine Ausgabepunkte (Vorgabe 4, über die stetige
+        /// Erweiterung nach Dormand und Prince); refine: 1 liefert nur die Schritte. Mit mehr als zwei Werten in tspan kommen
+        /// die Ergebnisse genau zu diesen Zeiten.
+        /// </summary>
+        public static (double[] T, Matrix Y) Ode45(Func<double, double[], double[]> f, double[] tspan, double[] y0, double relTol = 1e-3, double absTol = 1e-6, int refine = 4)
         {
-            if (tspan.Length != 2) throw new ArgumentException("Ode45: tspan ist [Anfang, Ende]");
-            double t = tspan[0], end = tspan[1], dir = Math.Sign(end - t), span = Math.Abs(end - t);
+            if (tspan == null || tspan.Length < 2) throw new ArgumentException("Ode45: tspan ist [Anfang, Ende] oder eine Folge von Ausgabezeiten");
+            if (refine < 1) throw new ArgumentException("Ode45: refine muss mindestens 1 sein");
+            double t = tspan[0], end = tspan[^1], dir = Math.Sign(end - t), span = Math.Abs(end - t);
+            for (int i = 1; i < tspan.Length; i++)
+                if (Math.Sign(tspan[i] - tspan[i - 1]) != dir) throw new ArgumentException("Ode45: tspan muss streng monoton sein");
+            int nextOut = 1; // Index der nächsten Ausgabezeit, wenn tspan mehr als zwei Werte hat
             var y = (double[])y0.Clone();
             var (ts, ys) = (new List<double> { t }, new List<double[]> { y });
             var k = new double[7][];
@@ -440,17 +449,52 @@ namespace MatPerfekt.Scripting
                     h = Math.Max(hmin, failed || !double.IsFinite(r) ? 0.5 * h : h * Math.Max(0.1, 0.8 * Math.Pow(r, -0.2)));
                     failed = true;
                 }
-                t = Math.Abs(end - t) <= h * (1 + 1e-12) ? end : t + dir * h;
-                y = next; k[0] = k[6]; ts.Add(t); ys.Add(y);
+                double tNew = Math.Abs(end - t) <= h * (1 + 1e-12) ? end : t + dir * h;
+                if (tspan.Length > 2)
+                {
+                    // Ausgabe genau zu den vorgegebenen Zeiten in (t, tNew]
+                    while (nextOut < tspan.Length && dir * (tspan[nextOut] - tNew) <= 0)
+                    {
+                        double tq = tspan[nextOut++];
+                        ts.Add(tq); ys.Add(tq == tNew ? next : Dense(y, k, t, tNew - t, tq));
+                    }
+                }
+                else
+                {
+                    for (int i = 1; i < refine; i++) { double tq = t + (tNew - t) * i / refine; ts.Add(tq); ys.Add(Dense(y, k, t, tNew - t, tq)); }
+                    ts.Add(tNew); ys.Add(next);
+                }
+                t = tNew;
+                y = next; k[0] = k[6];
                 if (!failed) { double g = 1.25 * Math.Pow(r, 0.2); h = g > 0.2 ? h / g : 5 * h; }
             }
             return (ts.ToArray(), Matrix.FromRows(ys.ToArray()));
         }
-        public static (double[] T, double[] Y) Ode45(Func<double, double, double> f, double[] tspan, double y0, double relTol = 1e-3, double absTol = 1e-6)
+        public static (double[] T, double[] Y) Ode45(Func<double, double, double> f, double[] tspan, double y0, double relTol = 1e-3, double absTol = 1e-6, int refine = 4)
         {
-            var (t, y) = Ode45((s, v) => new[] { f(s, v[0]) }, tspan, new[] { y0 }, relTol, absTol);
+            var (t, y) = Ode45((s, v) => new[] { f(s, v[0]) }, tspan, new[] { y0 }, relTol, absTol, refine);
             return (t, y.GetColumn(0));
         }
+
+        /// <summary>Stetige Erweiterung des Dormand-Prince-Schritts (wie ntrp45 in MATLAB): y(tq) aus y(t), den Stufen k und h</summary>
+        private static double[] Dense(double[] y, double[][] k, double t, double h, double tq)
+        {
+            double s = (tq - t) / h;
+            var pw = new[] { s, s * s, s * s * s, s * s * s * s };
+            var b = DenseWeights.Select(row => row[0] * pw[0] + row[1] * pw[1] + row[2] * pw[2] + row[3] * pw[3]).ToArray();
+            return y.Select((v, i) => { double acc = 0; for (int j = 0; j < 7; j++) if (b[j] != 0) acc += b[j] * k[j][i]; return v + h * acc; }).ToArray();
+        }
+
+        private static readonly double[][] DenseWeights =
+        {
+            new[] { 1, -183 / 64.0, 37 / 12.0, -145 / 128.0 },
+            new[] { 0.0, 0, 0, 0 },
+            new[] { 0, 1500 / 371.0, -1000 / 159.0, 1000 / 371.0 },
+            new[] { 0, -125 / 32.0, 125 / 12.0, -375 / 64.0 },
+            new[] { 0, 9477 / 3392.0, -729 / 106.0, 25515 / 6784.0 },
+            new[] { 0, -11 / 7.0, 11 / 3.0, -55 / 28.0 },
+            new[] { 0, 3 / 2.0, -4.0, 5 / 2.0 },
+        };
 
         // Runge-Kutta-Verfahren nach Dormand und Prince, Ordnung 5 mit Fehlerschätzung der Ordnung 4
         private static readonly double[] Nodes = { 0, 1 / 5.0, 3 / 10.0, 4 / 5.0, 8 / 9.0, 1, 1 };

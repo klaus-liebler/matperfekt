@@ -389,8 +389,12 @@ public class MatlabDocTests2
     [Fact] // doc: ode45, "Solve Nonstiff Equation" van der Pol μ = 1 auf [0, 20], y0 = [2; 0]: erste Schritte wie MATLAB
     public void Ode45VanDerPol()
     {
+        // Schritte selbst (refine: 1); die Standardausgabe hat wie MATLAB vier Punkte je Schritt (Refine = 4)
+        var (steps, _) = Ode45((s, v) => [v[1], (1 - v[0] * v[0]) * v[1] - v[0]], [0, 20], [2, 0], refine: 1);
+        Near([0, 1.0048e-04, 6.0285e-04, 0.0031, 0.0157, 0.0785, 0.2844, 0.5407, 0.8788, 1.4032], steps.Take(10).ToArray(), 2e-3);
         var (t, y) = Ode45((s, v) => [v[1], (1 - v[0] * v[0]) * v[1] - v[0]], [0, 20], [2, 0]);
-        Near([0, 1.0048e-04, 6.0285e-04, 0.0031, 0.0157, 0.0785, 0.2844, 0.5407, 0.8788, 1.4032], t.Take(10).ToArray(), 2e-3);
+        Assert.Equal(4 * (steps.Length - 1) + 1, t.Length);
+        for (int i = 0; i < steps.Length; i++) Assert.Equal(steps[i], t[4 * i]);
         var (tr, yr) = Ode45((s, v) => [v[1], (1 - v[0] * v[0]) * v[1] - v[0]], [0, 20], [2, 0], 1e-10, 1e-12);
         Assert.Equal(20, tr[^1]);
         Near(yr[yr.Rows - 1, 0], y[y.Rows - 1, 0], 1e-2);

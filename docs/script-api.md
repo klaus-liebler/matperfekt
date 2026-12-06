@@ -140,7 +140,7 @@ Print(K);
 | `trapz(y)`, `trapz(x,y)`, `trapz(x,Y,2)` | `Trapz(y)`, `Trapz(x, y)`, `Trapz(x, Y, 2)` |
 | `mean`, `median`, `std`, `var` | `Mean(x)`, `Median(x)`, `Std(x)`, `Var(x)`; Matrix spaltenweise: `Std(A)`, `Std(A, 0, 2)` je Zeile, `Var(A, 1)` geteilt durch n, `Std(A, [1, 1, 0.5])` gewichtet, `Std(A, "omitnan")` ohne NaN |
 | `fft(x)`, `fft(x,n)`, `ifft(X)`, `abs(fft(x))`, `angle(X)` | `Fft(x)`, `Fft(x, n)`, `Ifft(X)`, `Abs(Fft(x))`, `Angle(X)` |
-| `[t,y] = ode45(@(t,y) [y(2); -y(1)], [0 10], [1; 0])` | `var (t, y) = Ode45((t, y) => [y[1], -y[0]], [0, 10], [1, 0]);` |
+| `[t,y] = ode45(@(t,y) [y(2); -y(1)], [0 10], [1; 0])` | `var (t, y) = Ode45((t, y) => [y[1], -y[0]], [0, 10], [1, 0]);` Wie MATLAB vier Ausgabepunkte je Schritt (`refine: 4`, stetige Erweiterung), `refine: 1` nur die Schritte; mit mehr als zwei Zeiten in tspan (`Linspace(0, 10, 101)`) Ergebnisse genau zu diesen Zeiten. Toleranzen: `relTol`, `absTol` (Vorgabe 1e-3, 1e-6) |
 | `plot(t, y(:,1))` | `Plot(t, y.GetColumn(0))` |
 
 ### Beispiele
@@ -215,6 +215,20 @@ Print(Num(Math.Round(y[y.Rows - 1, 0], 3)));
 | `[K,S,P] = lqr(A,B,Q,R,N)`, `lqr(sys,Q,R)`, `dlqr(A,B,Q,R,N)` | `var (K, S, P) = Lqr(A, B, Q, R);`, `Lqr(sys, Q, R)` (zeitdiskretes `sys` rechnet wie `dlqr`), `Dlqr(A, B, Q, R)` |
 
 ### Beispiele
+
+```csharp test
+// Van der Pol: 60 Schritte, wie MATLAB vier Ausgabepunkte je Schritt; refine: 1 gibt nur die Schritte
+Func<double, double[], double[]> vdp = (t, y) => [y[1], (1 - y[0] * y[0]) * y[1] - y[0]];
+Print(Ode45(vdp, [0, 20], [2, 0]).T.Length);
+Print(Ode45(vdp, [0, 20], [2, 0], refine: 1).T.Length);
+Print(Ode45(vdp, Linspace(0, 20, 5), [2, 0]).T);
+```
+
+```text
+237
+60
+[0 5 10 15 20]
+```
 
 ```csharp test
 var s = Tf("s");
@@ -315,6 +329,16 @@ Print(Num(Rlocfind(G, 0, Math.Sqrt(2)).K));
 ```text
 s = -0.42265 bei K = 0.3849
 6
+```
+
+```csharp test
+// Ohne Phasendurchgang (Phase erreicht −180° erst bei ω → ∞) wie MATLAB: Gm = Inf bei Wcg = Inf
+var m = Margin(Tf(new[] { 4.0 }, new[] { 1.0, 2, 10 }));
+Print($"Gm = {Num(m.Gm)}, Wcg = {Num(m.Wcg)}, Pm = {Num(m.Pm)}°");
+```
+
+```text
+Gm = Inf, Wcg = Inf, Pm = Inf°
 ```
 
 ```csharp test
