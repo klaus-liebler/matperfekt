@@ -79,3 +79,19 @@ Erwartung ohne Messung, aus der Erfahrung mit Mono-WASM, bitte am echten Build p
 4. **Monaco und .NET später laden:** Die Startseite und der Modelleditor ohne C# kämen mit etwa 0,3 MB aus.
 5. **Service Worker:** Er speichert die Dateien und macht MatPerfekt offline nutzbar. Das passt zu Punkt 1 und ist erst mit festen Versionen sinnvoll.
 6. **AOT:** erst messen, wenn `wasm-tools-net10` installiert ist oder das Projekt auf net11 umgestellt wird. Dann nur für den Simulationskern im Worker, nicht für Roslyn.
+
+## Nachher: Punkte 1 bis 5 umgesetzt (6.12.2026)
+
+Gleiche Messung (`vite preview`, Edge/Chromium), Größen mit brotli wie von nginx ausgeliefert:
+
+| | vorher | nachher |
+|---|---:|---:|
+| Startseite | 7 Dateien, 0,9 MB (Monaco im Haupt-Bundle) | 3 Dateien, 0,11 MB |
+| Haupt-Bundle `index-*.js` | 3,7 MB roh | 0,39 MB roh (Monaco eigener Chunk, 3,3 MB, erst beim ersten Code-Editor) |
+| .NET beim Öffnen eines Projekts | immer, zweimal gestartet (Haupt-Thread und Worker) | erst bei der ersten Simulation, einmal je Worker |
+| Simulations-Worker | mit Roslyn und Referenz-Assemblies | ohne (≈ 7 MB statt ≈ 11 MB), Roslyn nur für eigene C#-Blöcke |
+| zweites Laden | ≈ 190 bedingte Anfragen (304) | 0 Anfragen (Service Worker), nur der Browser fragt nach `sw.js` |
+| offline | nein | ja, nach dem ersten Besuch (Service Worker legt im Hintergrund ≈ 12 MB ab) |
+
+Während etwas nachgeladen wird, zeigt eine modale Anzeige, was gerade kommt („C#-Laufzeit wird geladen …“, mit Zahl der
+Dateien), bei Fehlern mit „Erneut versuchen“. Laden im Hintergrund (Code-Analyse, To Workspace) sperrt die Oberfläche nicht.

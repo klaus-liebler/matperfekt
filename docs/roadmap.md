@@ -40,6 +40,7 @@ Aufwand: **S** ≤ 1 Tag, **M** einige Tage, **L** mehr als eine Woche.
 | Mathematik | Matrix/Poly-Grundfunktionen, Control Toolbox SISO (Tf/Zpk/Ss, Feedback, Step/Impulse/Lsim, Bode/Margin/Nyquist/Pzmap/Rlocus, C2d, Acker) |
 | Grafik | Figure/Subplot/Plot/Semilogx/Stairs, Titel, Achsen |
 | Hardware | ESP32-S3 über WebUSB, Binärprotokoll, Remote-IO und Buffered |
+| Laden und Cache | Versionsordner mit langem Cache, brotli, Monaco und .NET erst bei Bedarf (modale Ladeanzeige), Roslyn nachladbar, Service Worker: offline nach dem ersten Besuch, Hinweis „Neue Version verfügbar“ (Messung: `docs/messungen-groesse-aot.md`) |
 | In Arbeit (anderer Thread) | IntelliSense, Zoom/Raster, Grafikelemente, Subsysteme, erweiterte PID-Blöcke |
 
 ## Phase 1: Simulink-Kern vervollständigen (P1)

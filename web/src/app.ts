@@ -24,6 +24,7 @@ import { output } from './workspaces/output-panel';
 import { autoLayout } from './script/host';
 import { serialize, usesCSharp } from './model-io';
 import { openProjectFile } from './project/editors';
+import { registerServiceWorker } from './sw-client';
 
 const shell = document.querySelector('app-shell') as AppShell;
 const studio = document.createElement('studio-app') as StudioApp;
@@ -148,3 +149,5 @@ void shell.updateComplete.then(async () => {
 
   await guarded('Projekt öffnen', () => project.start());
 });
+
+registerServiceWorker();

@@ -15,7 +15,7 @@ function element() {
     style.id = 'mp-loading-style';
     style.textContent = `
 .mp-loading { border: none; border-radius: 8px; padding: 20px 28px; min-width: 300px; max-width: 460px; box-shadow: 0 8px 32px rgba(0,0,0,.35);
-  font: 14px system-ui, sans-serif; color: var(--ui-color-text, #222); background: var(--ui-color-surface, #fff); }
+  font: 14px system-ui, sans-serif; color: var(--ui-color-text-primary, #222); background: var(--ui-color-bg-surface, #fff); }
 .mp-loading::backdrop { background: rgba(0, 0, 0, .35); }
 .mp-loading .ml-row { display: flex; align-items: center; gap: 14px; }
 .mp-loading .ml-spin { width: 28px; height: 28px; flex: none; border-radius: 50%; border: 3px solid rgba(127,127,127,.3); border-top-color: var(--ui-color-accent, #0b63c5);
