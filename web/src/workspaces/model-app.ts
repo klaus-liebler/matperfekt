@@ -28,6 +28,7 @@ import { curvePath, look } from '../ui/symbols';
 import { lookupProblem, parseCsv, toCsv } from '../engine/lookup';
 import { ptnOf, type Ptn } from '../engine/ptn';
 import { allBlocks, flatten, keyOf, portsOf, reconnect } from '../engine/submodel';
+import { combine, rateColors, sampleTimes, type Rate } from '../engine/sample-times';
 import { SHAPES, shapeProps } from '../ui/shapes';
 import { scripts } from '../script/engine';
 import { CS_PREFIX } from '../csharp/dotnet';
@@ -73,6 +74,9 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   @state() private zoom = 1;
   /** Raster zeigen; gilt für alle Modelle */
   @state() private grid = localStorage.getItem('matperfekt.grid') !== '0';
+  /** Abtastzeit-Farben an Blöcken und Leitungen */
+  @state() private rates = localStorage.getItem('matperfekt.rates') === '1';
+  private rateCache?: { key: string; rates: Map<string, Rate>; cls: (r: Rate) => string; legend: { cls: string; text: string }[] };
   /** Schrittweise Simulation: Nummer des gezeigten Schritts */
   @state() private at?: number;
   private sim?: SimResult;
@@ -127,6 +131,13 @@ export class ModelApp extends LitElement implements WorkspaceApp {
       knobWidget(g, this.knob(b), this.knobValue(b), (v, done) => this.turn(b, v, done));
     };
     this.editor.numeric = b => numericParams(b, this.values);
+    this.editor.rate = b => (this.rates ? this.rateOf(this.key(b)) : undefined);
+    this.editor.lineRate = l => {
+      if (!this.rates) return undefined;
+      // Ausgang eines Submodells: die Abtastzeit an seinem Block „Submodellausgang“
+      const sub = this.editor.model.blocks.find(b => b.id === l.from.block && b.type === 'Submodel'), out = sub && portsOf(sub.sub).out[l.from.port];
+      return this.rateOf(out ? keyOf([...this.path, sub.id], out.id) : keyOf(this.path, l.from.block));
+    };
     this.editor.value = (id, port) => {
       // Ausgang eines Submodells: der Wert an seinem Block "Submodellausgang"
       const sub = this.editor.model.blocks.find(b => b.id === id && b.type === 'Submodel'), out = sub && portsOf(sub.sub).out[port];
@@ -323,6 +334,24 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     this.editor.select(null);
   }
 
+  /** Abtastzeiten des aufgelösten Modells, neu nur nach Änderungen */
+  private rateInfo() {
+    const m = this.flat(), params = new Map(m.blocks.map(b => [b.id, numericParams(b, this.values)]));
+    const key = JSON.stringify([m.step, m.lines.map(l => [l.from.block, l.to.block]), [...params]]);
+    if (this.rateCache?.key !== key) {
+      const rates = sampleTimes(m, id => params.get(id)!), { cls, legend } = rateColors(rates.values());
+      this.rateCache = { key, rates, cls, legend };
+    }
+    return this.rateCache;
+  }
+  /** CSS-Klasse der Abtastzeit; ein Submodell fasst seine Blöcke zusammen */
+  private rateOf(key: string) {
+    const { rates, cls } = this.rateInfo(), own = rates.get(key);
+    if (own) return cls(own);
+    const inner = [...rates].filter(([k]) => k.startsWith(key + '/')).map(([, r]) => r);
+    return inner.length ? cls(combine(inner)) : undefined;
+  }
+  private setRates(on: boolean) { this.rates = on; localStorage.setItem('matperfekt.rates', on ? '1' : '0'); this.editor.render(); }
   private setGrid(on: boolean) { this.grid = this.editor.grid = on; localStorage.setItem('matperfekt.grid', on ? '1' : '0'); }
 
   private onKey(e: KeyboardEvent) {
@@ -358,6 +387,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
           { id: 'zoom-out', label: 'Verkleinern', icon: 'collapse', size: 'small', disabled: noDoc, title: 'Verkleinern (Strg+Minus)', run: () => this.editor.zoom(0.8) },
           { id: 'actual', label: '100 %', icon: 'reset', size: 'small', disabled: noDoc, title: 'Originalgröße (Strg+0)', run: () => this.editor.actualSize() },
           { id: 'grid', label: 'Raster', icon: 'registers', size: 'small', active: this.grid, title: 'Raster anzeigen. Blöcke rasten immer ein', run: () => this.setGrid(!this.grid) },
+          { id: 'rates', label: 'Abtastzeiten', icon: 'cycle', size: 'small', active: this.rates, disabled: noDoc, title: 'Blöcke und Leitungen nach Abtastzeit färben: schwarz kontinuierlich, rot/grün/blau diskret (schnellste zuerst), magenta konstant, gelb gemischt', run: () => this.setRates(!this.rates) },
         ] },
         { label: 'Bearbeiten', commands: [
           { id: 'undo', label: 'Rückgängig', icon: 'left', size: 'small', disabled: !d?.history.canUndo, title: 'Rückgängig (Strg+Z)', run: () => this.undo() },
@@ -924,7 +954,8 @@ export class ModelApp extends LitElement implements WorkspaceApp {
       <section class="ma-center">
         ${this.path.length ? html`<nav class="ma-path" aria-label="Submodell"><button title="Eine Ebene nach außen" @click=${() => this.enter(this.path.slice(0, -1))}>▲ Nach außen</button>
           ${['Modell', ...this.path].map((name, i) => i === this.path.length ? html`<b>${name}</b>` : html`<a href="#" @click=${(e: Event) => { e.preventDefault(); this.enter(this.path.slice(0, i)); }}>${name}</a> ›`)}</nav>` : nothing}
-        <svg id="diagram"></svg>
+        <svg id="diagram" class=${this.rates ? 'rates' : ''}></svg>
+        ${this.rates && this.doc ? html`<ul class="ma-rates" aria-label="Abtastzeiten">${this.rateInfo().legend.map(x => html`<li class=${x.cls}><i></i>${x.text}</li>`)}</ul>` : nothing}
       </section>
       <aside class="ma-props ${this.selected || this.shape ? 'open' : ''}" style="width:${this.propsWidth}px" aria-label="Eigenschaften" ?inert=${!(this.selected || this.shape)}>
         <div class="ma-split" title="Breite ziehen, Doppelklick: Standard" @mousedown=${(e: MouseEvent) => this.resize(e)}

@@ -146,3 +146,15 @@ scope-window footer { padding: 3px 10px; border-top: 1px solid #3b4252; color: #
 .blk .disp-bar { fill: #2563eb; stroke: none; }
 .blk .disp-lamp { fill: #e5e7eb; stroke: #6b7280; stroke-width: 1; }
 .blk .disp-lamp.on { stroke: none; filter: drop-shadow(0 0 3px currentColor); }
+
+/* Abtastzeit-Farben (wie Simulink): D1 schnellste diskrete Abtastzeit */
+#diagram.rates { --st: #111827; }
+#diagram.rates .st-continuous { --st: #111827; } #diagram.rates .st-constant { --st: #c026d3; } #diagram.rates .st-hybrid { --st: #ca8a04; }
+#diagram.rates .st-d1 { --st: #dc2626; } #diagram.rates .st-d2 { --st: #16a34a; } #diagram.rates .st-d3 { --st: #2563eb; }
+#diagram.rates .st-d4 { --st: #0891b2; } #diagram.rates .st-d5 { --st: #166534; } #diagram.rates .st-d6 { --st: #7c3aed; }
+#diagram.rates .blk[class*=st-] .body { stroke: var(--st); stroke-width: 2; }
+#diagram.rates .line[class*=st-] path { stroke: var(--st); }
+.ma-rates { position: absolute; right: 12px; bottom: 12px; margin: 0; padding: 6px 10px; list-style: none; background: #fffe; border: 1px solid #cbd5e1; border-radius: 4px; font: 12px system-ui, sans-serif; color: #111827; }
+.ma-rates li { display: flex; align-items: center; gap: 6px; } .ma-rates i { width: 14px; height: 3px; background: var(--st); }
+.ma-rates .st-continuous { --st: #111827; } .ma-rates .st-constant { --st: #c026d3; } .ma-rates .st-hybrid { --st: #ca8a04; }
+.ma-rates .st-d1 { --st: #dc2626; } .ma-rates .st-d2 { --st: #16a34a; } .ma-rates .st-d3 { --st: #2563eb; } .ma-rates .st-d4 { --st: #0891b2; } .ma-rates .st-d5 { --st: #166534; } .ma-rates .st-d6 { --st: #7c3aed; }

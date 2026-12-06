@@ -58,6 +58,7 @@ const CODE: Record<string, Code> = {
   TransportDelay: { id: 23, params: ['Totzeit', 'Anfangswert'] },
   UnitDelay: { id: 24, params: ['Abtastzeit', 'Anfangswert'] },
   ZOH: { id: 25, params: ['Abtastzeit'] },
+  RateTransition: { id: 25, params: ['Abtastzeit'] }, // auf dem Raster der Schrittweite dasselbe wie das Halteglied
   DiscreteIntegrator: { id: 26, params: ['K', 'Abtastzeit', 'Anfangswert'] },
   DigitalIn: { id: 27, values: (n, pin) => [pin, n.p.Invertiert ? 1 : 0] },
   Lookup: { id: 30, params: ['Interpolation', 'Extrapolation'], vector: n => [...n.v.X, ...n.v.Y, ...(n.p.Interpolation === 2 ? splineM(n.v.X, n.v.Y) : n.v.X.map(() => 0))] },

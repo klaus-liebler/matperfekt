@@ -103,7 +103,7 @@ MODEL_LOAD mit Größe 0 entfernt das Modell, Trennen von USB auch. Solange eine
   ganzen Laufs als Anteil der Schrittweite (z. B. „höchstens 42 µs, 0.4 % der Schrittweite“ bei 10 ms). Beim Stopp steht das Maximum im Log.
   Braucht ein Schritt 20-mal hintereinander über 90 % der Schrittweite, hält das Gerät an („Modell rechnet zu lange für diese Schrittweite“).
 - **Messwerte im Workspace:** Die Signale der Blöcke „To Workspace“ stehen nach dem Stopp als Variablen im Workspace, wie nach einer Simulation
-  (`simout.T`, `simout.Y`), und lassen sich direkt weiterverarbeiten, etwa mit `Writematrix` oder `Plot`.
+  (`simout.T`, `simout.Y`), und lassen sich direkt weiterverarbeiten, etwa mit `Procest`, `Tfest` oder `Writematrix`.
 
 Geprüft in `web/test/device-model.test.ts` (Schalter im C-Interpreter, Umschalten über `tune`, Auslastung), `web/test/e2e-hardware.mjs`
 (nachgebildetes Gerät: Klick und Taste, Workspace nach dem Stopp, Taskzeit im Log) und am Board mit `npm run test:hw` (Prüfung `toggle`).

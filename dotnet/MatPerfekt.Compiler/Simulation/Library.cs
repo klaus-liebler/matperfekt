@@ -17,7 +17,7 @@ public static class Library
         ["Integrator"] = () => new Integrator(), ["IntegratorLimited"] = () => new IntegratorLimited(), ["PT1"] = () => new Pt1(),
         ["PT1T2"] = () => new Pt1T2(), ["PT2"] = () => new Pt2(), ["DT1"] = () => new Dt1(), ["TransferFcn"] = () => new TransferFcn(),
         ["PID"] = () => new Pid(false), ["PIDT1"] = () => new Pid(true), ["TransportDelay"] = () => new TransportDelay(), ["PTn"] = () => new Ptn(),
-        ["UnitDelay"] = () => new UnitDelay(), ["ZOH"] = () => new Zoh(), ["DiscreteIntegrator"] = () => new DiscreteIntegrator(),
+        ["UnitDelay"] = () => new UnitDelay(), ["ZOH"] = () => new Zoh(), ["RateTransition"] = () => new Zoh(), ["DiscreteIntegrator"] = () => new DiscreteIntegrator(),
         ["Lookup"] = () => new LookupBlock(), ["AdcSampling"] = () => new AdcSampling(),
         ["Scope"] = () => new Scope(), ["Display"] = () => new Recorder(), ["Bargraph"] = () => new Recorder(), ["Lamp"] = () => new Recorder(),
         ["Spectrum"] = () => new Recorder(), ["ToWorkspace"] = () => new Recorder(), ["FromWorkspace"] = () => new FromWorkspace(),

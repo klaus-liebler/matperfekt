@@ -431,6 +431,28 @@ w = Abs(Fft([1, 2, 3, 4]))[0] + Eig(A)[0].Real`));
   check(inside === 'SubIn,SubOut' && palette.includes('SubIn') && palette.includes('SubOut') && ports === 3 && sy === 6,
     `Submodell: Doppelklick öffnet, innen Eingang/Ausgang, außen 1 Ein- und 2 Ausgänge, rechnet 3·2 = ${sy} (${inside}, ${ports} Ports)`);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/submodell.png` });
+
+  // Abtastzeit-Farben: Halteglied (0,1 s) und Rate Transition (0,5 s), Konstante, Submodell; Legende; ausschalten
+  const rt = await page.evaluate(() => {
+    const e = window.mp.editor, add = (type, x, y) => { e.addBlock(type, x, y); return e.selected.id; };
+    const z = add('ZOH', 120, 700), r = add('RateTransition', 300, 700);
+    e.model.blocks.find(b => b.id === r).params.Abtastzeit = 0.5;
+    e.model.lines.push({ from: { block: z, port: 0 }, to: { block: r, port: 0 } });
+    e.onChange(); e.select(null); e.render();
+    return { z, r };
+  });
+  await cmd('Abtastzeiten').click();
+  const colored = await page.evaluate(({ z, r, c, sub }) => {
+    const has = (id, cls) => document.querySelector(`[data-block="${id}"]`).classList.contains(cls);
+    const line = [...document.querySelectorAll('#diagram .line')].find(g => window.mp.model.lines[+g.dataset.line].from.block === z);
+    return has(z, 'st-d1') && has(r, 'st-d2') && has(c, 'st-constant') && has(sub, 'st-constant') && line?.classList.contains('st-d1')
+      && getComputedStyle(document.querySelector(`[data-block="${z}"] .body`)).stroke === 'rgb(220, 38, 38)'
+      && [...document.querySelectorAll('.ma-rates li')].map(li => li.textContent).join('|');
+  }, { ...rt, ...sm });
+  check(/kontinuierlich\|D1: 0\.1 s\|D2: 0\.5 s\|konstant/.test(colored), `Abtastzeiten: D1 rot (Halteglied), D2 (Rate Transition), Konstante und Submodell magenta, Legende (${colored})`);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/abtastzeiten.png` });
+  await cmd('Abtastzeiten').click();
+  check(await soon(() => !document.querySelector('#diagram.rates, .ma-rates')), 'Abtastzeiten ausschalten');
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/modell.png` });
 } catch (e) {
   check(false, 'Ausnahme: ' + e.stack);

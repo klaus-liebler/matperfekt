@@ -41,6 +41,7 @@ const CURVES: Record<string, { d: string; axes: string }> = {
   Relay: curve('M3 19H21V5H29M11 19V5H21'),
   RateLimiter: curve('M4 21L13 5H19L28 21'),
   AdcSampling: curve('M3 20H9V15H15V10H21V5H30', 'M3 22C10 19 20 8 30 2M1 23H31'),
+  RateTransition: curve('M3 19H8V13H13V7H18V3H30', 'M2 22H31'),
   ZOH: curve('M3 19H10V13H17V7H24V3H30', 'M2 22H31'),
 };
 /** Verlauf einer Kennlinie als Pfad in einem Feld w × h (Stützpunkte; bei Text oder Fehlern eine Beispielkurve) */

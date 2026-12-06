@@ -54,6 +54,9 @@ export class DiagramEditor {
   value: (block: string, port: number) => number | number[] | undefined = () => undefined;
   /** Signalbreite am Ausgang (Vektorsignale aus dem letzten Lauf); breite Leitungen zeichnen dicker und mit Zahl */
   width: (block: string, port: number) => number = () => 1;
+  /** Abtastzeit-Farben: CSS-Klasse eines Blocks und einer Leitung (nach ihrer Quelle), undefined: aus */
+  rate: (b: BlockInstance) => string | undefined = () => undefined;
+  lineRate: (l: Line) => string | undefined = () => undefined;
   private view = { x: 20, y: 20, k: 1 };
   private fitting = false;
   private looks = new Map<string, Look>();
@@ -313,7 +316,8 @@ export class DiagramEditor {
       const p = this.paths[i];
       if (!p?.length) continue;
       const l = this.model.lines[i], width = this.width(l.from.block, l.from.port);
-      const g = el('g', { class: 'line' + isSel('line', i) + (width > 1 ? ' vec' : ''), 'data-line': i }, root);
+      const rate = this.lineRate(l);
+      const g = el('g', { class: 'line' + isSel('line', i) + (width > 1 ? ' vec' : '') + (rate ? ` ${rate}` : ''), 'data-line': i }, root);
       el('path', { d: 'M' + p.map(q => q.join(',')).join(' L'), 'marker-end': 'url(#arr)' }, g);
       if (width > 1) el('text', { x: p[0][0] + 6, y: p[0][1] - 4, class: 'width' }, g).textContent = String(width);
       p.slice(1).forEach((q, k) => {
@@ -328,7 +332,8 @@ export class DiagramEditor {
 
     for (const b of this.model.blocks) {
       const { ni, no, w, h, svg } = this.looks.get(b.id)!, problem = this.problem(b);
-      const g = el('g', { class: 'blk' + isSel('block', b.id) + (b.type.startsWith('cs:') ? ' cs' : '') + (problem ? ' bad' : ''), transform: `translate(${snap(b.x)},${snap(b.y)})`, 'data-block': b.id }, root);
+      const rate = this.rate(b);
+      const g = el('g', { class: 'blk' + isSel('block', b.id) + (b.type.startsWith('cs:') ? ' cs' : '') + (problem ? ' bad' : '') + (rate ? ` ${rate}` : ''), transform: `translate(${snap(b.x)},${snap(b.y)})`, 'data-block': b.id }, root);
       g.innerHTML = svg;
       this.widget(b, g);
       if (problem) el('title', {}, g).textContent = problem;

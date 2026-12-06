@@ -152,6 +152,8 @@ export const library: BlockType[] = [
     params: [{ name: 'Abtastzeit', default: 0.1 }, { name: 'Anfangswert', default: 0 }] },
   { type: 'ZOH', category: 'Diskret', label: 'Halteglied', inputs: 1, outputs: 1, directFeedthrough: true,
     params: [{ name: 'Abtastzeit', default: 0.1 }] },
+  { type: 'RateTransition', category: 'Diskret', label: 'Rate Transition', inputs: 1, outputs: 1, directFeedthrough: true,
+    params: [{ name: 'Abtastzeit', default: 0.1, help: 'Abtastzeit des Ausgangs in s. Schnell → langsam: tastet ab und hält; langsam → schnell: hält den letzten Wert' }] },
   { type: 'DiscreteIntegrator', category: 'Diskret', label: 'Diskreter Integrator', inputs: 1, outputs: 1, directFeedthrough: false,
     params: [{ name: 'K', default: 1, tunable: true }, { name: 'Abtastzeit', default: 0.1 }, { name: 'Anfangswert', default: 0 }] },
 
