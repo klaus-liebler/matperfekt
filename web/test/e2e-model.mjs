@@ -75,7 +75,7 @@ try {
   await page.click('.ma-menu button:text-is("Signalname …")');
   await page.fill('dialog[open] input', 'y');
   await page.click('dialog[open] button:text-is("Übernehmen")');
-  await until(() => document.querySelector('.signal')?.textContent === 'y');
+  await until(() => document.querySelector('.signal')?.textContent === 'y' && window.mp.scope().n.join() === 'y');   // Scope erst nach dem neuen Lauf
   check((await lines()).filter(l => l.name === 'y').length === 3 && await page.evaluate(() => window.mp.scope().n.join()) === 'y', 'Signalname an der Leitung und im Scope');
   check(await page.evaluate(() => document.querySelector('#diagram').clientHeight === document.querySelector('.ma-center').clientHeight && !document.querySelector('model-app canvas')), 'Das Diagramm nutzt die volle Höhe');
 

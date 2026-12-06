@@ -33,7 +33,8 @@ export interface Header {
 export function unpack(h: Header, data: ArrayLike<number>, res: SimResult = { t: [], scopes: new Map(), recorded: new Map() }): SimResult {
   if (h.error !== undefined) throw new SimulationError(h.error, h.blockId ?? undefined);
   let k = 0;
-  const take = (into: number[]) => { for (let i = 0; i < h.n; i++) into.push(data[k + i]); k += h.n; };
+  // Länge vorab setzen statt push: halb so viel Zeit im Hauptthread bei langen Läufen (test/e2e-simcore.mjs, Bildpause)
+  const take = (into: number[]) => { const b = into.length, n = h.n; into.length = b + n; for (let i = 0; i < n; i++) into[b + i] = data[k + i]; k += n; };
   take(res.t);
   for (const s of h.scopes) {
     let ch = res.scopes.get(s.id);
