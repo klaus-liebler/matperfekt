@@ -245,6 +245,9 @@ Funktionen ohne `Response` im Namen zeichnen in das aktuelle Diagramm und geben 
 | Wendetangente (kein MATLAB-Befehl) | `var w = InflectionTangent(G);` oder `InflectionTangent(y, t, yEnd)`: `w.TE` (Ersatztotzeit T<sub>E</sub>), `w.TB` (Ausgleichszeit T<sub>B</sub>), `w.Ratio`, Wendepunkt `w.Tw`, `w.Yw` |
 | `bode(G)`, `[mag,phase,w] = bode(G)` | `Bode(G)`, `BodeResponse(G)` |
 | `margin(G)`, `[Gm,Pm,Wcg,Wcp] = margin(G)` | `MarginPlot(G)`, `var m = Margin(G); m.Gm, m.Pm, m.Wcg, m.Wcp` |
+| `allmargin(G)` | `var a = Allmargin(G);` alle Durchtritte: `a.GainMargin`, `a.GMFrequency`, `a.PhaseMargin`, `a.PMFrequency`, `a.DelayMargin` (in s, zeitdiskret in Abtastschritten; bei negativer Phasenreserve mit φ + 360°), `a.Stable` (geschlossener Kreis). `Margin` nimmt daraus die kleinsten Reserven |
+| `bandwidth(G)`, `bandwidth(G,dbdrop)` | `Bandwidth(G)`, `Bandwidth(G, -6)`: erste Frequenz, bei der der Betrag 3 dB (bzw. dbdrop) unter den stationären Wert fällt; unendlich, wenn nie, NaN mit Integrator |
+| `nichols(G)`, `sigma(G)` | `Nichols(G)` (Betrag in dB über der Phase, kritischer Punkt bei −180°/0 dB), `Sigma(G)` (Singulärwerte; bei einem Ein- und Ausgang der Betrag in dB) |
 | `nyquist`, `pzmap`, `rlocus` | `Nyquist(G)`, `Pzmap(G)`, `Rlocus(G)` |
 | `[r,k] = rlocus(G)`, `rlocfind` | `var rl = RlocusData(G)` mit `rl.K[i]` und `rl.Poles[i][ast]` (Äste stetig sortiert), `Rlocfind(G, re, im)` gibt K für einen Pol an der Stelle und die Pole dazu, `Breakaway(G)` die Verzweigungspunkte mit K |
 | `controlSystemDesigner(G)`, `sisotool` | `SisoTool(G)`, `SisoTool(G, C, "Regler")` oder `SisoTool("Regler")` neben dem Skript: Wurzelortskurve mit ziehbarem Pol des Regelkreises (setzt K), Reglerpole und -nullstellen zum Hinzufügen und Ziehen (reell oder als Paar), Integrator, schraffierte Vorgaben für Überschwingen und Ausregelzeit, Bode mit Reserven, Sprungantwort. „In Block übernehmen“ als PID (`PidOf(C)` erkennt die Form) oder als Transfer Fcn (`m.Replace(id, "TransferFcn", …)`) |
@@ -284,6 +287,35 @@ Print(Num(Rlocfind(G, 0, Math.Sqrt(2)).K));
 ```text
 s = -0.42265 bei K = 0.3849
 6
+```
+
+```csharp test
+// Bedingt stabiler Kreis: zwei Phasendurchgänge, die Verstärkung darf weder zu klein noch zu groß werden
+var s = Tf("s");
+var L = 100 * (s + 1) * (s + 1) / (s * s * s * (s + 10) * (s + 10));
+Print(Allmargin(L));
+```
+
+```text
+  GainMargin  = [0.82876  12.066] bei [1.2984  7.7016] rad/s
+  PhaseMargin = [4.2419]° bei [1.4472] rad/s
+  DelayMargin = [0.051158] bei [1.4472] rad/s
+  Stable = ja
+```
+
+```csharp test
+Print(Num(Bandwidth(Tf(new[] { 1.0 }, new[] { 1.0, 1 }))));
+Print(Num(Bandwidth(Tf(new[] { 1.0 }, new[] { 1.0, 0.8, 1 }), -6)));
+```
+
+```text
+0.99763
+1.5924
+```
+
+```csharp test
+// Nichols-Diagramm des offenen Kreises (ohne Ausgabe)
+Nichols(Tf(new[] { 1.0 }, new[] { 1.0, 2, 1, 0 }));
 ```
 
 ```csharp test

@@ -5,19 +5,8 @@
   <ItemGroup>
     <!-- Die Block-API wird nicht hier kompiliert, sondern als Quelltext in jede Benutzer-Kompilierung eingebettet. -->
     <Compile Remove="Api/**" />
-    <EmbeddedResource Include="Api/BlockApi.cs" LogicalName="MatPerfekt.BlockApi.cs" />
-    <EmbeddedResource Include="Api/ScriptApi.cs" LogicalName="MatPerfekt.ScriptApi.cs" />
-    <EmbeddedResource Include="Api/Workspace.cs" LogicalName="MatPerfekt.Workspace.cs" />
-    <EmbeddedResource Include="Api/Matrix.cs" LogicalName="MatPerfekt.Matrix.cs" />
-    <EmbeddedResource Include="Api/Control.cs" LogicalName="MatPerfekt.Control.cs" />
-    <EmbeddedResource Include="Api/Numerics.cs" LogicalName="MatPerfekt.Numerics.cs" />
-    <EmbeddedResource Include="Api/LinAlg.cs" LogicalName="MatPerfekt.LinAlg.cs" />
-    <EmbeddedResource Include="Api/Ui.cs" LogicalName="MatPerfekt.Ui.cs" />
-    <EmbeddedResource Include="Api/Analysis.cs" LogicalName="MatPerfekt.Analysis.cs" />
-    <EmbeddedResource Include="Api/Tuning.cs" LogicalName="MatPerfekt.Tuning.cs" />
-    <EmbeddedResource Include="Api/Designer.cs" LogicalName="MatPerfekt.Designer.cs" />
-    <EmbeddedResource Include="Api/RootLocus.cs" LogicalName="MatPerfekt.RootLocus.cs" />
-    <EmbeddedResource Include="Api/Sisotool.cs" LogicalName="MatPerfekt.Sisotool.cs" />
+    <!-- Alle Dateien unter Api/: BlockApi.cs für Blöcke, die übrigen sind die Skript-API (ScriptRunner.ApiSources) -->
+    <EmbeddedResource Include="Api/*.cs" LogicalName="MatPerfekt.%(Filename)%(Extension)" />
     <EmbeddedResource Include="$(PkgMathNet_Numerics)/lib/net6.0/MathNet.Numerics.dll" LogicalName="MathNet.Numerics.dll" />
   </ItemGroup>
   <ItemGroup>

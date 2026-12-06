@@ -689,50 +689,13 @@ namespace MatPerfekt.Scripting
             return new FreqResponse(w, h.Select(z => z.Magnitude).ToArray(), ph, h);
         }
 
+        /// <summary>Kleinste Stabilitätsreserven (wie margin): aus allen Durchtritten (Allmargin) die betragsmäßig kleinsten.</summary>
         public static MarginResult Margin(Lti sys)
         {
-            var w = DefaultFrequencies(sys);
-            // feiner abtasten, dann Nullstellen der Kriterien per Bisektion
-            w = Logspace(Math.Log10(w[0]) - 1, Math.Log10(w[^1]) + 1, 4000);
-            var r = BodeResponse(sys, w);
+            var (gains, phases) = Crossings(sys);
             double gm = double.PositiveInfinity, wcg = double.NaN, pm = double.PositiveInfinity, wcp = double.NaN;
-            Func<double, double> magDb = x => 20 * Math.Log10(Complex.Abs(Freqresp(sys, new[] { x })[0]));
-            double PhaseAt(double x, double near)
-            {
-                var p = Freqresp(sys, new[] { x })[0].Phase * 180 / Math.PI;
-                return p + 360 * Math.Round((near - p) / 360);
-            }
-            double Bisect(Func<double, double> f, double a, double b)
-            {
-                double fa = f(a);
-                for (int i = 0; i < 80; i++)
-                {
-                    double m = Math.Sqrt(a * b), fm = f(m);
-                    if (Math.Sign(fm) == Math.Sign(fa)) { a = m; fa = fm; } else b = m;
-                }
-                return Math.Sqrt(a * b);
-            }
-            for (int i = 1; i < w.Length; i++)
-            {
-                double m0 = 20 * Math.Log10(r.Mag[i - 1]), m1 = 20 * Math.Log10(r.Mag[i]);
-                if (Math.Sign(m0) != Math.Sign(m1) && double.IsFinite(m0) && double.IsFinite(m1))
-                {
-                    double x = Bisect(magDb, w[i - 1], w[i]);
-                    double p = PhaseAt(x, r.PhaseDeg[i]);
-                    double margin = p + 180; margin -= 360 * Math.Round(margin / 360);
-                    if (Math.Abs(margin) < Math.Abs(pm)) { pm = margin; wcp = x; }
-                }
-                // Phasendurchgang durch −180° + k·360°
-                double k0 = Math.Floor((r.PhaseDeg[i - 1] + 180) / 360), k1 = Math.Floor((r.PhaseDeg[i] + 180) / 360);
-                if (k0 != k1)
-                {
-                    double target = 360 * Math.Max(k0, k1) - 180;
-                    double near = r.PhaseDeg[i];
-                    double x = Bisect(v => PhaseAt(v, near) - target, w[i - 1], w[i]);
-                    double g = 1 / Complex.Abs(Freqresp(sys, new[] { x })[0]);
-                    if (Math.Abs(Math.Log(g)) < Math.Abs(Math.Log(gm))) { gm = g; wcg = x; }
-                }
-            }
+            foreach (var (m, x) in gains) if (Math.Abs(Math.Log(m)) < Math.Abs(Math.Log(gm))) { gm = m; wcg = x; }
+            foreach (var (m, x) in phases) if (Math.Abs(m) < Math.Abs(pm)) { pm = m; wcp = x; }
             return new MarginResult(gm, pm, wcg, wcp);
         }
 

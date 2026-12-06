@@ -141,7 +141,7 @@ namespace MatPerfekt.Scripting
             }
             // Automatisch nicht schneller als die Strecke selbst (ohne D-Anteil) bzw. doppelt so schnell (mit D-Anteil):
             // sonst wächst Ki bei Strecken erster und zweiter Ordnung ohne Grenze
-            double cap = wc > 0 ? double.PositiveInfinity : Bandwidth(g) * (type.Contains('D') ? 2 : 1.1);
+            double cap = wc > 0 ? double.PositiveInfinity : PlantBandwidth(g) * (type.Contains('D') ? 2 : 1.1);
             PidTuneResult Design(double x, bool check)
             {
                 if (check && x > cap) return null;
@@ -197,7 +197,7 @@ namespace MatPerfekt.Scripting
         }
 
         /// <summary>Bandbreite der Strecke ohne Integratoren: |G| fällt auf 1/√2 des stationären Werts; unendlich, wenn nie</summary>
-        private static double Bandwidth(Tf g)
+        private static double PlantBandwidth(Tf g)
         {
             var den = g.Den.ToList();
             while (den.Count > 1 && den[^1] == 0) den.RemoveAt(den.Count - 1);
