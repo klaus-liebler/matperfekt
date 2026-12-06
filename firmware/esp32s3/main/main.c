@@ -1,9 +1,9 @@
-// MatPerfekt – Firmware für ESP32-S3 (z. B. ESP32-S3 SuperMini).
+// MatPerfekt – Firmware für ESP32-S3 (z. B. ESP32-S3 DevKit).
 // Rechnet Modelle, die der Browser schickt (common/mp_model.c). Signale und Parameter sind über WebUSB
-// sichtbar bzw. live einstellbar (Protokoll: docs/protocol.md). Solange keines geladen ist, regelt zur
-// Demonstration ein PI-Regler eine simulierte PT1-Strecke mit 1 kHz.
+// sichtbar bzw. live einstellbar (Protokoll: docs/protocol.md). Ohne Modell rechnet das Gerät nichts.
 // Daneben stehen die Pins als Ein- und Ausgänge für Modelle bereit, die im Browser laufen (io.c).
 #include <stdio.h>
+#include "esp_system.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "esp_log.h"
@@ -16,36 +16,10 @@
 #include "mt_protocol.h"
 
 extern const mt_io_driver_t io_driver;   // io.c
+void io_selftest(void);                    // io.c: LED-Blitz rot = GPIO48, grün = GPIO38
 
 static const char *TAG = "matperfekt";
 #define BASE_RATE_HZ 1000
-
-// ---- Demo-Modell ---------------------------------------------------------------
-static volatile float w, y, u, e;                                    // Signale
-static volatile float amp = 1.0f, period = 4.0f, kp = 2.0f, ki = 1.0f, t_plant = 0.5f;  // Parameter
-static float integ;
-
-static const mt_signal_t signals[] = {
-    {"Sollwert", &w}, {"Istwert", &y}, {"Stellgroesse", &u}, {"Regelabweichung", &e},
-};
-static const mt_param_t params[] = {
-    {"Amplitude", &amp, 0.0f, 10.0f},
-    {"Periode_s", &period, 0.2f, 60.0f},
-    {"Kp", &kp, 0.0f, 50.0f},
-    {"Ki", &ki, 0.0f, 50.0f},
-    {"T_Strecke", &t_plant, 0.01f, 10.0f},
-};
-
-static void model_step(uint32_t tick) {
-    const float h = 1.0f / BASE_RATE_HZ;
-    float t = tick * h;
-    float phase = t - period * (int)(t / period);
-    w = phase < period / 2 ? amp : 0.0f;          // Rechteck-Sollwert
-    e = w - y;
-    integ += e * h;
-    u = kp * e + ki * integ;
-    y += h * (u - y) / t_plant;                   // PT1-Strecke, explizites Euler
-}
 
 // ---- USB-Transport ---------------------------------------------------------------
 static bool usb_write(const uint8_t *frame, size_t len, void *ctx) {
@@ -58,10 +32,8 @@ static bool usb_write(const uint8_t *frame, size_t len, void *ctx) {
 static uint32_t micros(void) { return (uint32_t)esp_timer_get_time(); }
 
 static const mt_config_t mt_cfg = {
-    .device_name = "ESP32-S3 PI-Regelkreis (Demo)",
+    .device_name = "ESP32-S3 MatPerfekt",
     .base_rate_hz = BASE_RATE_HZ,
-    .signals = signals, .n_signals = sizeof signals / sizeof signals[0],
-    .params = params, .n_params = sizeof params / sizeof params[0],
     .write = usb_write,
     .io = &io_driver,
     .micros = micros,
@@ -72,6 +44,7 @@ static void control_task(void *arg) {
     uint32_t tick = 0;
     bool was_mounted = false;
     uint8_t buf[64];
+    mt_init(&mt_cfg);                             // vor dem ersten mt_sample: sonst fehlt die Konfiguration (Absturz, Neustart)
     for (;;) {
         bool mounted = tud_mounted();
         if (mounted != was_mounted) { mt_init(&mt_cfg); was_mounted = mounted; ESP_LOGI(TAG, "%s", mounted ? "USB verbunden" : "USB getrennt"); }
@@ -79,8 +52,7 @@ static void control_task(void *arg) {
             uint32_t n = tud_vendor_read(buf, sizeof buf);
             mt_rx(buf, n);
         }
-        if (!mt_model_tick()) {
-            model_step(tick);
+        if (!mt_model_tick()) {                    // kein Modell geladen: nur die Pins für Modelle im Browser
             mt_sample(tick);
             tick++;
         }
@@ -94,6 +66,9 @@ void app_main(void) {
     esp_read_mac(mac, ESP_MAC_WIFI_STA);
     snprintf(serial, sizeof serial, "%02X%02X%02X%02X%02X%02X", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
     mp_string_descriptors[3] = serial;
+    esp_reset_reason_t why = esp_reset_reason();
+    ESP_LOGI(TAG, "Start (Grund %d)", why);
+    if (why == ESP_RST_POWERON || why == ESP_RST_EXT || why == ESP_RST_UNKNOWN) io_selftest();   // nicht nach Absturz oder Watchdog
 
     tinyusb_config_t cfg = TINYUSB_DEFAULT_CONFIG();
     cfg.descriptor.device = &mp_device_descriptor;

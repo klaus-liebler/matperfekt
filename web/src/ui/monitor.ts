@@ -10,6 +10,8 @@ const WINDOW_S = 10;
 const TARGET_RATE_HZ = 200;
 const OLD_FIRMWARE = 'Die Firmware des Geräts kennt noch keine Ein- und Ausgänge. Bitte neu flashen (firmware/README.md)';
 
+/** Steht in der Geräteauswahl nichts: meist die falsche Buchse */
+const USB_HINT = 'Kein Gerät gewählt. Zeigt die Auswahl nichts an: Das Board muss an der nativen USB-Buchse hängen („USB“ bzw. „OTG“, GPIO 19/20), nicht an „COM“/„UART“, und die MatPerfekt-Firmware haben (firmware/README.md).';
 const NO_MODELS = 'Die Firmware des Geräts kann noch keine Modelle rechnen. Bitte neu flashen (firmware/README.md)';
 /** So lange rechnet das Gerät ohne Browser weiter. */
 const MODEL_TIMEOUT_MS = 3000;
@@ -120,6 +122,18 @@ export class Monitor implements Hardware, DeviceLink {
       this.dev!.send(encode.capture(pins, rate, samples, ring)).catch(e => { end(); fail(e as Error); });
     });
   }
+  /** Lässt eine RGB-LED (die drei Kanäle aus ioPins) ms lang weiß leuchten, um den Pin zu prüfen */
+  async testLed(pins: IoPin[], ms = 1000) {
+    if (!this.io) throw new Error(OLD_FIRMWARE);
+    if (this.pins.length || this.model || this.capturing) throw new Error('Das Gerät ist gerade belegt. Erst die Simulation beenden');
+    await this.configure(pins);
+    try {
+      for (const end = performance.now() + ms; performance.now() < end && this.dev;) {
+        await this.dev.send(encode.ioWrite(pins.map(() => 255)));   // öfter als die Abschaltzeit von 0,5 s
+        await new Promise(r => setTimeout(r, 200));
+      }
+    } finally { this.release(); }
+  }
   /** Läuft eine Aufzeichnung: beenden, das Gerät schickt dann die Werte */
   private capturing?: () => void;
   endCapture() {
@@ -146,7 +160,25 @@ export class Monitor implements Hardware, DeviceLink {
     } catch (e) {
       // Abbruch der Geräteauswahl ist kein Fehler
       if ((e as Error).name !== 'NotFoundError') this.log('Hardware: ' + (e as Error).message, 'error');
+      else this.log(USB_HINT);
     }
+  }
+
+  private streaming = false;
+  private stream() {
+    const mask = this.signals.reduce((a, s) => a | (1 << s.id), 0) >>> 0;
+    this.t = []; this.y = this.signals.map(() => []); this.lastSeq = -1; this.lost = 0;
+    cancelAnimationFrame(this.raf);
+    if (!this.streaming) return;
+    if (mask) void this.dev?.start(this.decimation, mask);
+    this.loop();
+  }
+  /** Gerätemonitor sichtbar oder nicht: Signale des Geräts streamen oder anhalten (ein Modell aus dem Browser streamt immer) */
+  visibilityChanged() {
+    const on = !!this.model || this.isVisible();
+    if (!this.dev || on === this.streaming || this.pins.length || this.capturing) return;
+    this.streaming = on;
+    if (on) this.stream(); else { cancelAnimationFrame(this.raf); void this.dev.stop().catch(() => {}); }
   }
 
   async disconnect() {
@@ -190,11 +222,9 @@ export class Monitor implements Hardware, DeviceLink {
         // Alle Signale streamen, auf ca. 200 Hz dezimiert
         const base = this.info?.baseRateHz ?? 1000;
         this.decimation = this.model ? 1 : Math.max(1, Math.round(base / TARGET_RATE_HZ)); // Modelle vom Browser: jeder Wert
-        const mask = this.signals.reduce((a, s) => a | (1 << s.id), 0) >>> 0;
-        this.t = []; this.y = this.signals.map(() => []); this.lastSeq = -1; this.lost = 0;
-        if (mask) void this.dev?.start(this.decimation, mask);
-        cancelAnimationFrame(this.raf);
-        this.loop();
+        // Das eingebaute Demo-Modell der Firmware nur streamen, wenn der Gerätemonitor zu sehen ist
+        this.streaming = !!this.model || this.isVisible();
+        this.stream();
         this.answered('params');
         break;
       }
@@ -249,7 +279,7 @@ export class Monitor implements Hardware, DeviceLink {
 
   private renderParams(params: ParamDesc[]) {
     this.panel.innerHTML = '<h3>Parameter</h3>';
-    if (!params.length) { this.panel.insertAdjacentHTML('beforeend', '<p class="hint">Nicht verbunden. ESP32-S3 per USB anschließen und im Ribbon „Verbinden“ wählen.</p>'); return; }
+    if (!params.length) { this.panel.insertAdjacentHTML('beforeend', '<p class="hint">Nicht verbunden. ESP32-S3 an der nativen USB-Buchse („USB“/„OTG“, nicht „COM“/„UART“) anschließen und im Ribbon „Verbinden“ wählen.</p>'); return; }
     for (const p of params) {
       const l = document.createElement('label');
       l.className = 'tune';

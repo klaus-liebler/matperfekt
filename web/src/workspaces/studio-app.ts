@@ -115,7 +115,8 @@ export class StudioApp extends LitElement implements WorkspaceApp {
         ...favorites.list.map((x): RibbonCommand => ({ id: `fav-${x.name}`, label: x.name, icon: 'run', size: 'small', title: x.command, run: () => favorites.run(x) })),
       ] },
       { label: 'Hardware', commands: [
-        { id: 'device', label: 'Gerät verbinden', icon: 'device', title: 'ESP32-S3 über WebUSB: Signale live, Parameter verstellen (Chrome/Edge)', run: () => this.openDevice() },
+        { id: 'device', label: 'Gerät verbinden', icon: 'device', title: 'ESP32-S3 über WebUSB verbinden (Chrome/Edge). Das offene Modell bleibt vorn', run: () => this.connectDevice() },
+        { id: 'monitor', label: 'Gerätemonitor', icon: 'device', title: 'Signale des Geräts live, Parameter verstellen (Monitor & Tune)', run: () => this.openDevice() },
       ] },
     ] };
   }
@@ -151,6 +152,9 @@ export class StudioApp extends LitElement implements WorkspaceApp {
     input.click();
   }
 
+  /** Verbindet nur, ohne den Gerätemonitor zu öffnen */
+  connectDevice() { this.monitor.connect(); }
+  /** Gerätemonitor öffnen, verbindet auch */
   openDevice() {
     documents.activate(documents.active('device') ?? new DeviceDoc());
     this.monitor.connect();

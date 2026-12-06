@@ -178,7 +178,7 @@
      "id": "board",
      "optional": true,
      "text": "Freiwillig, mit Board: Verbinde den ESP32-S3 (**Start → Gerät verbinden**) und starte das Modell auf dem Gerät. Die LED an Pin 2 blinkt.",
-     "hint": "WebUSB geht in Chrome und Edge. Das Board braucht die MatPerfekt-Firmware (siehe firmware/README.md).",
+     "hint": "WebUSB geht in Chrome und Edge. Das Kabel gehört an die native USB-Buchse des Boards („USB“/„OTG“), nicht an „COM“/„UART“. Das Board braucht die MatPerfekt-Firmware (siehe firmware/README.md).",
      "checks": [
       {
        "board": true

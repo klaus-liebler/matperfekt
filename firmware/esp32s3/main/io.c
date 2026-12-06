@@ -2,6 +2,8 @@
 #include "driver/gpio.h"
 #include "driver/ledc.h"
 #include "driver/rmt_tx.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "esp_adc/adc_continuous.h"
 #include "esp_adc/adc_oneshot.h"
 #include "soc/soc_caps.h"
@@ -14,11 +16,12 @@
 #define A (D | MT_CAP_AI)
 #define P(pin, caps) {pin, caps, MT_PWM_FREE}
 
-// Nicht dabei: 0, 45, 46 (Boot), 19, 20 (USB), 26 bis 37 (Flash, PSRAM), 43, 44 (Konsole)
+// Nicht dabei: 45, 46 (Boot), 19, 20 (USB), 26 bis 37 (Flash, PSRAM), 43, 44 (Konsole). GPIO 0 (BOOT-Taster) nur als Eingang, mit Pull-up
 static const mt_pin_t pins[] = {
+    P(0, MT_CAP_DI),
     P(1, A), P(2, A), P(3, A), P(4, A), P(5, A), P(6, A), P(7, A), P(8, A), P(9, A), P(10, A),
     P(11, D), P(12, D), P(13, D), P(14, D), P(15, D), P(16, D), P(17, D), P(18, D), P(21, D),
-    P(38, D), P(39, D), P(40, D), P(41, D), P(42, D), P(47, D), P(48, D | MT_CAP_RGB),   // 48: RGB-LED des SuperMini
+    P(38, D | MT_CAP_RGB), P(39, D), P(40, D), P(41, D), P(42, D), P(47, D), P(48, D | MT_CAP_RGB),   // RGB-LED des ESP32-S3-DevKitC: 48 (v1.0) oder 38 (v1.1)
 };
 
 static adc_oneshot_unit_handle_t adc;
@@ -62,6 +65,23 @@ static void rgb_show(void) {
     rgb_buf[2] = b;
     rmt_transmit_config_t t = {.loop_count = 0};
     rmt_transmit(rgb_chan, rgb_enc, rgb_buf, sizeof rgb_buf, &t);
+}
+
+/** Selbsttest beim Start: schwach rot über GPIO48, dann schwach grün über GPIO38, je 300 ms.
+ *  Die Farbe zeigt, an welchem Pin die LED des Boards hängt (rot = 48, grün = 38). */
+void io_selftest(void) {
+    static const struct { gpio_num_t pin; uint8_t r, g; } test[] = {{48, 255, 0}, {38, 0, 255}};
+    for (int i = 0; i < 2; i++) {
+        if (rgb_setup(test[i].pin, 10 << 8)) continue;   // GRB, 10 % Helligkeit
+        rgb_value[0] = test[i].r; rgb_value[1] = test[i].g; rgb_value[2] = 0;
+        rgb_show();
+        vTaskDelay(pdMS_TO_TICKS(300));
+        memset(rgb_value, 0, sizeof rgb_value);
+        rgb_show();
+        rmt_tx_wait_all_done(rgb_chan, 10);
+        rgb_free();
+        gpio_reset_pin(test[i].pin);
+    }
 }
 
 static const mt_pin_t *find(uint8_t pin) {
@@ -131,7 +151,7 @@ static const char *setup(const mt_io_t *list, uint8_t n) {
         default: {
             bool out = list[i].mode == MT_IO_DO;
             gpio_reset_pin(pin);
-            gpio_set_pull_mode(pin, list[i].mode == MT_IO_DI_PULLUP ? GPIO_PULLUP_ONLY : list[i].mode == MT_IO_DI_PULLDOWN ? GPIO_PULLDOWN_ONLY : GPIO_FLOATING);
+            gpio_set_pull_mode(pin, list[i].mode == MT_IO_DI_PULLUP || (pin == 0 && list[i].mode == MT_IO_DI) ? GPIO_PULLUP_ONLY : list[i].mode == MT_IO_DI_PULLDOWN ? GPIO_PULLDOWN_ONLY : GPIO_FLOATING);
             if (out) gpio_set_level(pin, 0);
             gpio_set_direction(pin, out ? GPIO_MODE_OUTPUT : GPIO_MODE_INPUT);
         }

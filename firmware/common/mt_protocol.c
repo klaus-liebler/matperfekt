@@ -54,6 +54,7 @@ static void start(uint16_t dec, uint32_t mask) {
 static void io_tick(uint32_t tick);
 
 void mt_sample(uint32_t tick) {
+    if (!cfg) return;   // noch kein mt_init
     if (cfg->io) io_tick(tick);
     if (!streaming) return;
     if (dec_count++ % decimation) return;
@@ -253,7 +254,7 @@ static void model_run(const uint8_t *p, uint16_t n) {
 }
 
 bool mt_model_tick(void) {
-    if (cfg == own) return false;
+    if (cfg == own) return false;   // auch vor mt_init (beide NULL): dann rechnet das eigene Modell, mt_sample tut nichts
     if (!running) return true;
     if (run_timeout && ++run_silent > run_timeout) { model_halt("Der Browser meldet sich nicht mehr"); return true; }
     if (run_ms++ % mp_model.step_ms) return true;

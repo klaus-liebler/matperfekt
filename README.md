@@ -100,7 +100,7 @@ ungespeichert, Strg+S speichert. Nach dem Neuladen sind die Tabs wieder da, soba
 - **Block in eine Leitung einfügen:** einen unverbundenen Block (aus der Bibliothek oder im Diagramm) auf eine Leitung ziehen.
 - **Offene Eingänge** (außer am Scope) sind orange markiert und rechnen mit 0; die Simulation meldet sie als Warnung.
 - **Blöcke umbenennen:** Doppelklick auf die Beschriftung unter dem Block, oder Feld „Name“ in den Eigenschaften.
-- **Menü Simulation:** Stoppzeit, Schrittweite, Solver und schrittweises Simulieren. Neben Runge-Kutta, Heun und Euler mit fester Schrittweite gibt es ode45 (Dormand-Prince) mit variabler Schrittweite und einstellbarer Toleranz; die Schrittweite ist dann das Raster der Ausgaben. Stoppzeit `inf` (auch `Inf` oder `∞`) lässt einen Lauf in Echtzeit, auf dem Gerät oder beim Aufzeichnen weiterlaufen, bis Stopp gedrückt wird; erhalten bleiben die letzten Sekunden laut Feld „Speicher“ (Ringpuffer, Vorgabe 60 s). **Aufzeichnen** mit Stoppzeit inf misst im Speicher des Geräts als Ringpuffer weiter, bis Stopp; danach rechnet das Modell mit den neuesten Werten (der älteste gilt als t = 0). Mit fester Stoppzeit beendet Stopp das Aufzeichnen vorzeitig.
+- **Menü Simulation:** Stoppzeit, Schrittweite, Solver und schrittweises Simulieren. Neben Runge-Kutta, Heun und Euler mit fester Schrittweite gibt es ode45 (Dormand-Prince) mit variabler Schrittweite, einstellbarer Toleranz und größter Schrittweite („Max. Schritt“); die Schrittweite ist dann das Raster der Ausgaben. Stoppzeit `inf` (auch `Inf` oder `∞`) lässt einen Lauf in Echtzeit, auf dem Gerät oder beim Aufzeichnen weiterlaufen, bis Stopp gedrückt wird; erhalten bleiben die letzten Sekunden laut Feld „Speicher“ (Ringpuffer, Vorgabe 60 s). **Aufzeichnen** mit Stoppzeit inf misst im Speicher des Geräts als Ringpuffer weiter, bis Stopp; danach rechnet das Modell mit den neuesten Werten (der älteste gilt als t = 0). Mit fester Stoppzeit beendet Stopp das Aufzeichnen vorzeitig.
 - **Vektorsignale:** Mux fasst Signale zu einem Vektor zusammen, Demux teilt ihn wieder auf. Alle anderen Blöcke rechnen elementweise (ein Skalar am zweiten Eingang gilt für alle Elemente), ein Scope zeigt jedes Element als eigenen Kanal. Breite Leitungen sind dicker gezeichnet und tragen ihre Breite. Anzeigen, To Workspace und Hardware-Blöcke nehmen nur Skalare; auf dem Gerät laufen Vektoren noch nicht. Beispiel: `examples/modelle/vektorsignale`.
 - **Scopes:** Ein Doppelklick öffnet das Anzeigefenster mit Achsen und Messlinien. „Abdocken“ macht daraus ein eigenes Browserfenster. Offene Fenster merkt sich das Modell.
 - **Blockparameter** sind Zahlen, Vektoren oder Ausdrücke mit Variablen aus dem Workspace: `2*c1`, `[1 2*w0 w0^2]`. Fehlt eine Variable, ist der Block rot umrandet.
@@ -123,7 +123,7 @@ ungespeichert, Strg+S speichert. Nach dem Neuladen sind die Tabs wieder da, soba
   mit Hann-Fenster, in dB und erst ab einer Startzeit. Läuft auch in Echtzeit und mit dem Gerät mit.
 - **Integrator (begrenzt)** hält an Min und Max an, z. B. für einen Füllstand zwischen leer und voll.
 - **Variable Value** (Quellen): Slider und Eingabefeld im Block, auf Wunsch mit Tasten für Auf und Ab. Wirkt sofort, auch in Echtzeit.
-- **Hardware-Blöcke:** digitaler Ein- und Ausgang, analoger Eingang (0 bis 4095), PWM-Ausgang (0 bis 4095, Frequenz einstellbar), „On Board RGB LED“ (WS2812 auf der Platine, GPIO 48 beim ESP32-S3 SuperMini; Eingänge R, G, B je 0 bis 255, Farbfolge GRB/RGB und größte Helligkeit einstellbar, ohne Board zeigt der Block die Farbe).
+- **Hardware-Blöcke:** digitaler Ein- und Ausgang, analoger Eingang (0 bis 4095), PWM-Ausgang (0 bis 4095, Frequenz einstellbar), „On Board RGB LED“ (WS2812 auf der Platine, GPIO 48 oder 38 beim ESP32-S3 DevKit, beim Einschalten blitzt sie rot an 48 bzw. grün an 38, „LED testen“ prüft den Pin; Eingänge R, G, B je 0 bis 255, Farbfolge GRB/RGB und größte Helligkeit einstellbar, ohne Board zeigt der Block die Farbe).
   Passt ein Pin oder eine Frequenz nicht zum Gerät, ist der Block rot umrandet. Der ESP32-S3 kann vier verschiedene PWM-Frequenzen gleichzeitig.
 - **Echtzeit** (Menü Simulation) rechnet das Modell im Takt der Uhr und verbindet die Hardware-Blöcke mit dem Gerät.
   Der Regler läuft im Browser, alle 10 ms oder seltener: nur für langsame Strecken. Beim Stopp gehen die Ausgänge aus,
@@ -140,7 +140,9 @@ Beispiele zum Ausprobieren liegen in [examples](examples/README.md).
 
 ### Hardware
 
-**Start ▸ Gerät verbinden** öffnet Monitor & Tune als eigenen Tab.
+**Start ▸ Gerät verbinden** verbindet nur; das offene Modell bleibt vorn, die Statusleiste zeigt das Gerät. **Start ▸ Gerätemonitor** (oder ein Klick auf die Verbindung in der Statusleiste) öffnet Monitor & Tune als eigenen Tab; nur solange er zu sehen ist, streamt das Gerät seine Signale. Ohne geladenes Modell rechnet die Firmware nichts (das frühere PI-Demo ist entfallen). Das Kabel gehört an die native USB-Buchse des Boards („USB“/„OTG“), nicht an „COM“/„UART“.
+
+Der **BOOT-Taster** (GPIO 0) geht als digitaler Eingang (Pull-up immer an, gedrückt = 0); mit „Invertiert: ja (low-aktiv)“ liefert er gedrückt 1, z. B. für **Trigger Start** mit steigender Flanke.
 
 ## Lizenz
 

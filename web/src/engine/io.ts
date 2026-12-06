@@ -15,7 +15,13 @@ const FREE = 255;
 const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 /** Gilt, solange kein Gerät verbunden ist (wie firmware/esp32s3/main/io.c). */
 export const ESP32S3: IoCaps = { timers: 4, channels: 8, minHz: 20, maxHz: 19531,
-  pins: [...range(1, 18), 21, ...range(38, 42), 47, 48].map(pin => ({ pin, caps: Cap.DI | Cap.DO | Cap.PWM | (pin <= 10 ? Cap.AI : 0) | (pin === 48 ? Cap.RGB : 0), group: FREE })) };
+  pins: [{ pin: 0, caps: Cap.DI, group: FREE },   // BOOT-Taster: nur Eingang
+    ...[...range(1, 18), 21, ...range(38, 42), 47, 48].map(pin => ({ pin, caps: Cap.DI | Cap.DO | Cap.PWM | (pin <= 10 ? Cap.AI : 0) | (pin === 48 || pin === 38 ? Cap.RGB : 0), group: FREE }))] };
+/** Hinweise zu Pins mit Sonderrolle beim ESP32-S3 (kein Fehler) */
+export const pinNote = (pin: number): string | undefined =>
+  pin === 0 ? 'GPIO 0 ist der BOOT-Taster: gedrückt = 0 (low-aktiv, „Invertiert“ liefert gedrückt = 1). Beim Einschalten nicht gedrückt halten, sonst startet der Bootloader'
+  : pin === 3 ? 'GPIO 3 ist ein Strapping-Pin: beim Einschalten nicht von außen festlegen'
+  : pin === 38 || pin === 48 ? `An GPIO ${pin} sitzt bei vielen ESP32-S3-DevKits die RGB-LED` : undefined;
 
 const TYPES: Record<string, { name: string; cap: number; mode: (p: (n: string) => number) => number }> = {
   DigitalIn: { name: 'digitaler Eingang', cap: Cap.DI, mode: p => [1, 5, 6][p('Pull')] ?? 1 },
@@ -28,7 +34,8 @@ export const isIo = (type: string) => type in TYPES;
 export const PWM_HZ = 1000;
 /** So viele Messwerte fasst der Speicher des ESP32-S3 beim Aufzeichnen (alle Pins zusammen, firmware/esp32s3/main/io.c) */
 export const CAPTURE_VALUES = 100000;
-/** RGB-LED des ESP32-S3 SuperMini (und DevKitC-1 v1.0): WS2812 an GPIO 48 */
+/** RGB-LED der ESP32-S3-DevKits: WS2812 an GPIO 48 (DevKitC-1 v1.0 und viele Nachbauten) oder 38 (v1.1).
+ *  Die Firmware blitzt beim Start rot über 48, dann grün über 38: Die Farbe zeigt den Pin. */
 export const RGB_PIN = 48, RGB_BRIGHTNESS = 30;
 /** Im Feld der PWM-Frequenz: Bit 0…7 Farbfolge (0 GRB, 1 RGB), Bit 8…15 größte Helligkeit in Prozent */
 export const rgbConfig = (order: number, brightness: number) => (order === 1 ? 1 : 0) | (Math.max(0, Math.min(100, Math.round(brightness))) << 8);

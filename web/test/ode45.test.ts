@@ -34,6 +34,14 @@ describe('ode45', () => {
     expect(() => parse(serialize({ name: 'p', model: { ...m, relTol: 2 }, csharp: '' }))).toThrow(/Toleranz/);
   });
 
+  it('maxStep begrenzt die Schritte, auch in der Datei', () => {
+    const r = simulate(pt1({ maxStep: 0.01 }));
+    expect(r.steps!.accepted).toBeGreaterThanOrEqual(300);
+    const m = pt1({ maxStep: 0.05 });
+    expect(parse(serialize({ name: 'p', model: m, csharp: '' })).model.maxStep).toBe(0.05);
+    expect(() => parse(serialize({ name: 'p', model: { ...m, maxStep: -1 }, csharp: '' }))).toThrow(/maxStep/);
+  });
+
   it('nicht auf dem Gerät', () => {
     expect(() => deviceModel({ ...pt1(), step: 0.01 })).toThrow(/feste[r]? Schrittweite/);
   });

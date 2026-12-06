@@ -18,7 +18,7 @@ export const deviceConnection = {
   state: () => connState,
   onChange: (cb: () => void) => { listeners.add(cb); },
   get name() { return connectedDevice()?.deviceName; },
-  get title() { return this.name ? `Über WebUSB verbunden mit ${this.name}. Klick öffnet das Gerät.` : 'Kein Gerät verbunden. Klick verbindet ein Gerät über WebUSB.'; },
+  get title() { return this.name ? `Über WebUSB verbunden mit ${this.name}. Klick öffnet den Gerätemonitor.` : 'Kein Gerät verbunden. Klick verbindet ein Gerät über WebUSB.'; },
 };
 
 @customElement('monitor-app')
@@ -43,8 +43,8 @@ export class MonitorApp extends LitElement implements WorkspaceApp {
   }
 
   // Verlustzähler in der Statusleiste einmal pro Sekunde auffrischen
-  onShow() { this.visible = true; this.timer = window.setInterval(() => this.tick++, 1000); }
-  onHide() { this.visible = false; clearInterval(this.timer); }
+  onShow() { this.visible = true; this.timer = window.setInterval(() => this.tick++, 1000); this.monitor?.visibilityChanged(); }
+  onHide() { this.visible = false; clearInterval(this.timer); this.monitor?.visibilityChanged(); }
 
   connect() { if (this.monitor && !this.monitor.connected) void this.monitor.connect(); }
   disconnect() { if (this.monitor?.connected) void this.monitor.disconnect(); }

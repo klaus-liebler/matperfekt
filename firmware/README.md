@@ -3,7 +3,7 @@
 | Ordner | Inhalt |
 |---|---|
 | `common/` | Geräteseite des Monitor-&-Tune-Protokolls (C, transportunabhängig, auch für STM32 gedacht), dazu `mp_model.c`, das Modelle vom Browser rechnet |
-| `esp32s3/` | ESP-IDF-Projekt für ESP32-S3 (getestet ist das Ziel ESP32-S3 SuperMini) |
+| `esp32s3/` | ESP-IDF-Projekt für ESP32-S3 (getestet mit einem ESP32-S3 DevKit, Nachbau des DevKitC-1, 8 MB Flash) |
 | `test/` | Host-Test: kompiliert `common/` mit gcc und prüft es gegen den TypeScript-Decoder |
 
 ## ESP32-S3 bauen und flashen
@@ -46,7 +46,9 @@ Die Firmware enthält alle eingebauten Blöcke und wird nur einmal geflasht. Im 
 
 ## Ein- und Ausgänge
 
-`esp32s3/main/io.c` stellt die Pins bereit: GPIO 1 bis 18, 21, 38 bis 42, 47 und 48. Analog messen GPIO 1 bis 10 (ADC1, bis etwa 3,1 V). An GPIO 48 sitzt beim SuperMini die RGB-LED (WS2812), angesteuert über RMT.
+`esp32s3/main/io.c` stellt die Pins bereit: GPIO 1 bis 18, 21, 38 bis 42, 47 und 48. Analog messen GPIO 1 bis 10 (ADC1, bis etwa 3,1 V). Die RGB-LED (WS2812) des DevKit sitzt an GPIO 48 (DevKitC-1 v1.0 und viele Nachbauten) oder 38 (v1.1), angesteuert über RMT. Beim Einschalten und nach RESET blitzt die Firmware sie kurz an: **rot = GPIO 48, grün = GPIO 38**. Im Block „On Board RGB LED“ prüft „LED testen“ den eingestellten Pin am verbundenen Gerät.
+
+**Zwei USB-Buchsen:** WebUSB läuft nur über die native Buchse („USB“/„OTG“, GPIO 19/20). Die Buchse „COM“/„UART“ (USB-Seriell-Wandler) taugt zum Flashen ohne BOOT-Taste und zeigt das Startprotokoll (115200 Baud), aber die App findet das Board dort nicht.
 Für einen anderen Chip füllt eine eigene `mt_io_driver_t` dieselben Funktionen, siehe `common/mt_protocol.h`.
 
 ## VID/PID

@@ -202,7 +202,8 @@ export const library: BlockType[] = [
   // ---- Hardware -----------------------------------------------------------------------------------
   // Mit dem Gerät verbunden sind sie nur in Echtzeit (engine/realtime.ts). Sonst liefern Eingänge den Testwert, Ausgänge werden aufgezeichnet.
   { type: 'DigitalIn', category: 'Hardware', label: 'Digitaler Eingang', inputs: 0, outputs: 1, directFeedthrough: false,
-    params: [{ name: 'Pin', default: 1 }, { name: 'Pull', default: 0, options: ['keiner', 'Pull-up', 'Pull-down'] }, TEST] },
+    params: [{ name: 'Pin', default: 1, help: 'GPIO 0 ist der BOOT-Taster: gedrückt = 0 (low-aktiv), Pull-up ist dort immer an' }, { name: 'Pull', default: 0, options: ['keiner', 'Pull-up', 'Pull-down'] },
+      { name: 'Invertiert', default: 0, options: ['nein', 'ja (low-aktiv)'], help: 'ja: Pegel 0 liefert 1, z. B. damit ein Taster gegen Masse gedrückt 1 ist' }, TEST] },
   { type: 'DigitalOut', category: 'Hardware', label: 'Digitaler Ausgang', inputs: 1, outputs: 0, directFeedthrough: true, record: true,
     params: [{ name: 'Pin', default: 1, help: 'Ab 0.5 ist der Ausgang an' }] },
   { type: 'AnalogIn', category: 'Hardware', label: 'Analoger Eingang', inputs: 0, outputs: 1, directFeedthrough: false,
@@ -212,7 +213,7 @@ export const library: BlockType[] = [
     params: [{ name: 'Pin', default: 1, help: 'Eingang 0 bis 4095, 4095 ist dauernd an' }, { name: 'Frequenz', default: PWM_HZ, help: 'In Hz. Je nach Gerät teilen sich mehrere Ausgänge eine Frequenz' }] },
   // Eingänge R, G, B je 0 bis 255. Der Block zeigt die Farbe auch ohne Gerät.
   { type: 'RgbLed', category: 'Hardware', label: 'On Board RGB LED', inputs: 3, outputs: 0, directFeedthrough: true, record: true,
-    params: [{ name: 'Pin', default: RGB_PIN, help: 'WS2812-LED auf der Platine: GPIO 48 beim ESP32-S3 SuperMini' },
+    params: [{ name: 'Pin', default: RGB_PIN, help: 'WS2812-LED auf der Platine: GPIO 48 oder 38 beim ESP32-S3 DevKit. Beim Einschalten blitzt die LED rot, wenn sie an 48 hängt, grün bei 38' },
       { name: 'Farbfolge', default: 0, options: ['GRB (WS2812)', 'RGB'], help: 'Reihenfolge, in der die LED die Farben erwartet. Stimmen Rot und Grün nicht, umstellen' },
       { name: 'Helligkeit', default: RGB_BRIGHTNESS, help: 'Höchstens so viel Prozent der vollen Helligkeit (blendet sonst). Eingänge R, G, B je 0 bis 255' }] },
 ];

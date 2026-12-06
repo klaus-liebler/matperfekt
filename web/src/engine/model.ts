@@ -27,6 +27,8 @@ export interface Model extends Diagram {
   step: number; solver?: Solver;
   /** ode45: relative Toleranz (Vorgabe 1e-3) */
   relTol?: number;
+  /** ode45: größte Schrittweite (MaxStep), Vorgabe: die Schrittweite des Rasters */
+  maxStep?: number;
   /** Stoppzeit inf: so viele Sekunden bleiben erhalten (Ringpuffer, Vorgabe BUFFER_S) */
   buffer?: number;
 }

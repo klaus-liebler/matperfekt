@@ -11,7 +11,7 @@ import type { Interop } from '../csharp/dotnet';
 /** Modell, wie es der Kern liest: jeder Parameter als Zahl oder Vektor, auch die Vorgabewerte */
 export function coreModel(m: Model): string {
   return JSON.stringify({
-    stopTime: m.stopTime, step: m.step, solver: m.solver ?? 'rk4', ...(m.solver === 'ode45' && m.relTol && { relTol: m.relTol }),
+    stopTime: m.stopTime, step: m.step, solver: m.solver ?? 'rk4', ...(m.solver === 'ode45' && m.relTol && { relTol: m.relTol }), ...(m.solver === 'ode45' && m.maxStep && { maxStep: m.maxStep }),
     blocks: m.blocks.map(b => { const bt = byType.get(b.type); return { id: b.id, type: b.type, ...(bt ? resolve(bt, b.params) : { p: {}, v: {} }) }; }),
     lines: m.lines.map(l => ({ from: l.from, to: l.to })),
   }, (_k, v) => (typeof v === 'number' && !Number.isFinite(v) ? String(v) : v)); // "Infinity" und "NaN" liest .NET als Zahl

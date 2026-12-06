@@ -346,6 +346,9 @@ try {
   await page.evaluate(() => { navigator.usb.requestDevice = async () => { throw new DOMException('kein Gerät', 'NotFoundError'); }; });
   await menu('Start');
   await cmd('Gerät verbinden').click();
+  await page.waitForFunction(() => window.mp.log().some(e => e.text.includes('nativen USB-Buchse')));
+  check(!(await tabs()).includes('Gerät'), 'Gerät verbinden öffnet keinen Tab; ohne Gerät kommt der Hinweis auf die native USB-Buchse');
+  await cmd('Gerätemonitor').click();
   await page.waitForSelector('monitor-app:not([hidden])');
   await page.waitForFunction(() => document.querySelector('.rb-tab-active')?.textContent.trim() === 'Gerät');
   check(await ribbon() === 'Start,Gerät,Lernen,Ansicht' && (await tabs()).includes('Gerät'), 'Monitor & Tune ist ein eigener Tab');

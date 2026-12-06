@@ -795,7 +795,11 @@ internal sealed class Submodel : SimBlock
 internal sealed class PassThrough : SimBlock { public override void Output(Ctx c) => c.Y[0] = c.U[0]; }
 internal sealed class DigitalIn : Source
 {
-    public override void Output(Ctx c) => c.Y[0] = c.Hw?.Read((int)c.P("Pin"), c.T) ?? c.P("Testwert");
+    public override void Output(Ctx c)
+    {
+        var v = c.Hw?.Read((int)c.P("Pin"), c.T) ?? c.P("Testwert");
+        c.Y[0] = c.P("Invertiert") > 0 ? 1 - v : v;   // low-aktiv, z. B. der BOOT-Taster an GPIO 0
+    }
 }
 internal sealed class AnalogIn : Source
 {

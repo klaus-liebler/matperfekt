@@ -34,7 +34,13 @@ Klassen und lokale Funktionen gelten nur im Skript oder Abschnitt, in dem sie st
 | `eye(n)`, `zeros(r,c)`, `ones(r,c)`, `diag(v)` | `Eye(n)`, `Zeros(r, c)`, `Ones(r, c)`, `Diag(1, 2, 3)` |
 | `A'`, `A*B`, `A.*B`, `A./B`, `A^n` | `A.T`, `A * B`, `A.Times(B)`, `A.Over(B)`, `A.Pow(n)` |
 | `A\b`, `inv(A)`, `det(A)` | `Solve(A, b)` bzw. `A.Solve(b)`, `Inv(A)`, `Det(A)`. Nicht quadratisch: kleinste Quadrate bzw. Basislösung wie MATLAB |
-| `eig(A)`, `expm(A)`, `rank(A)`, `trace(A)` | `Eig(A)`, `Expm(A)`, `Rank(A)`, `Trace(A)` |
+| `eig(A)`, `expm(A)`, `rank(A)`, `rank(A,tol)`, `trace(A)` | `Eig(A)`, `Expm(A)` (Higham 2005 wie MATLAB), `Rank(A)`, `Rank(A, tol)`, `Trace(A)` |
+| `[V,D] = eig(A)` | `var (V, D) = EigVectors(A);` (komplex, Math.NET `Matrix<Complex>`; reell: `V.Real()`); symmetrisch: `var (V, D) = EigSym(A);` (reell) |
+| `[U,T] = schur(A)`, `schur(A,'complex')` | `var (U, T) = Schur(A);` (reelle Schur-Form), `SchurComplex(A)` |
+| `rcond(A)` | `Rcond(A)`; `A\b` und `inv` warnen wie MATLAB bei (fast) singulären Matrizen und rechnen weiter |
+| `kron(A,B)`, `dot(a,b)`, `cross(a,b)` | `Kron(A, B)`, `Dot(a, b)`, `Cross(a, b)` |
+| `sum(A,1)`, `sum(A,2)`, `prod(A,1)`, `cumsum(A)`, `cumprod(A)` | `Sum(A, 1)`, `Sum(A, 2)`, `Prod(A, 1)`, `Cumsum(A)`, `Cumprod(A)`; `"omitnan"` als letzter Parameter. Für Vektoren wie bisher `Sum(v)` |
+| `max(A,[],1)`, `max(A,[],2)`, `max(A,B)`, `min(…)` | `Max(A, [], 1)`, `Max(A, [], 2)`, `Max(A, B)` (elementweise, auch mit Zahl), ebenso `Min`; NaN wird übergangen |
 | `norm(A)`, `norm(A,1)`, `norm(A,Inf)`, `norm(A,"fro")`, `cond(A)`, `cond(A,1)` | `Norm(A)` (Matrix: 2-Norm), `Norm(A, 1)`, `Norm(A, double.PositiveInfinity)`, `Norm(A, "fro")`, `Cond(A)`, `Cond(A, 1)` |
 | `[U,S,V] = svd(A)`, `s = svd(A)`, `[Q,R] = qr(A)`, `chol(A)` | `var (U, S, V) = Svd(A);`, `SingularValues(A)`, `var (Q, R) = Qr(A);`, `Chol(A)` |
 | `[L,U,P] = lu(A)` | `var (L, U, P) = Lu(A);` (P·A = L·U) |
@@ -72,6 +78,9 @@ Gerechnet wird mit [Math.NET Numerics](https://numerics.mathdotnet.com). Alles d
 | `pole`, `zero`, `dcgain`, `damp`, `isstable` | `Pole(G)`, `Zero(G)`, `DcGain(G)`, `Damp(G)`, `IsStable(G)` |
 | `c2d(G,Ts,'zoh')`, `c2d(G,Ts,'tustin')` | `C2d(G, Ts)`, `C2d(G, Ts, "tustin")` |
 | `ctrb`, `obsv`, `acker` | `Ctrb(A, B)`, `Obsv(A, C)`, `Acker(A, B, pole)` |
+| `lyap(A,Q)`, `lyap(A,B,C)`, `dlyap(A,Q)`, `dlyap(A,B,C)` | `Lyap(A, Q)` (A·X + X·A' + Q = 0), `Lyap(A, B, C)`, `Dlyap(A, Q)` (A·X·A' − X + Q = 0), `Dlyap(A, B, C)` |
+| `[X,K,L] = icare(A,B,Q,R,S)`, `idare(…)` | `var (X, K, L) = Care(A, B, Q, R, S);`, `Dare(…)`; R und S dürfen fehlen. Dare braucht ein reguläres R |
+| `[K,S,P] = lqr(A,B,Q,R,N)`, `lqr(sys,Q,R)`, `dlqr(A,B,Q,R,N)` | `var (K, S, P) = Lqr(A, B, Q, R);`, `Lqr(sys, Q, R)` (zeitdiskretes `sys` rechnet wie `dlqr`), `Dlqr(A, B, Q, R)` |
 
 ## Antworten und Diagramme
 
@@ -90,5 +99,7 @@ Funktionen ohne `Response` im Namen zeichnen in das aktuelle Diagramm und geben 
 | `stairs`, `plot(x,y,'x')` | `Plot(x, y, "Name", "stairs")`, `Plot(x, y, "Name", "x")` |
 
 ## Tests
+
+`dotnet/MatPerfekt.Tests/LinAlgReferenceTests.cs` und `LinAlgExtensionTests.cs` prüfen die lineare Algebra an Fällen aus den Testsuiten von numpy und SciPy (Matrixexponential nach Burkardt, CAREX/DAREX-Sammlung für Riccati-Gleichungen), siehe `docs/lineare-algebra-bewertung.md`.
 
 `dotnet/MatPerfekt.Tests/MatlabDocTests.cs` prüft die Funktionen an Beispielen aus der MATLAB-Dokumentation (z. B. `margin(tf(1,[1 2 1 0]))`, `feedback(G,H)`, `inv`, `expm`, `rank(magic(4))`) und an analytisch bekannten Lösungen.

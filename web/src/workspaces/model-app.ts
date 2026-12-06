@@ -10,7 +10,7 @@ import { setAppRibbon } from '@klaus-liebler/ui-shell/shell/ribbon.ts';
 import { library, byType, onLibraryChange } from '../engine/library';
 import { expressionsOf, numericParams, problemOf, withValues, workspaceSignals, type Values } from '../engine/expressions';
 import { BUFFER_S, SOLVERS, type BlockInstance, type Diagram, type Line, type Shape, type ShapeType, type Solver } from '../engine/model';
-import { CAPTURE_VALUES, ESP32S3, ioPins, ioProblems, isIo, type Recording } from '../engine/io';
+import { CAPTURE_VALUES, ESP32S3, ioPins, ioProblems, isIo, pinNote, type Recording } from '../engine/io';
 import { keyName, knobOf, knobProblem, limit, stepped } from '../engine/knob';
 import { DeviceRun } from '../engine/device-run';
 import { Realtime, type LiveRun } from '../engine/realtime';
@@ -169,7 +169,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   }
 
   private load(run = true) {
-    Object.assign(model, { solver: undefined, relTol: undefined, buffer: undefined, shapes: undefined }, this.doc!.model);
+    Object.assign(model, { solver: undefined, relTol: undefined, maxStep: undefined, buffer: undefined, shapes: undefined }, this.doc!.model);
     // Rückgängig ändert das Modell, nicht die offenen Scope-Fenster
     for (const { block: b, key } of allBlocks(model)) {
       const w = this.windows.get(key);
@@ -727,8 +727,8 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     if (!b) return html`<p class="hint">Block, Leitung oder Grafik anklicken. Blöcke aus der Bibliothek hineinziehen, von Port zu Port ziehen verbindet, Entf löscht. Leitungen lassen sich mit der Maus verschieben, „…“ an der Leitung ändert den Signalnamen.</p>`;
     const bt = byType.get(b.type);
     if (!bt) return html`<p><b>${b.id}</b></p><p class="hint">Blocktyp fehlt. C#-Code neu kompilieren.</p>`;
-    const pin = isIo(b.type) ? this.ioProblems().get(this.key(b)) : undefined;
-    return html`<p><span class="chip">${bt.label ?? bt.type}</span></p>${pin ? html`<small class="ma-error">${pin}</small>` : ''}
+    const pin = isIo(b.type) ? this.ioProblems().get(this.key(b)) : undefined, note = isIo(b.type) && !pin ? pinNote(Number(numericParams(b, this.values).Pin ?? (b.type === 'RgbLed' ? 48 : 1))) : undefined;
+    return html`<p><span class="chip">${bt.label ?? bt.type}</span></p>${pin ? html`<small class="ma-error">${pin}</small>` : ''}${note && b.type !== 'RgbLed' ? html`<small class="hint">${note}</small>` : ''}
       ${this.row('Name', html`<input type="text" spellcheck="false" class="ma-name" .value=${this.field(b.id)}
         @input=${(e: Event) => (e.target as HTMLInputElement).setCustomValidity('')}
         @change=${(e: Event) => {
@@ -740,7 +740,15 @@ export class ModelApp extends LitElement implements WorkspaceApp {
       ${b.type === 'Lookup' ? this.renderCurve(b) : ''}
       ${b.type === 'PTn' ? this.renderPtn(b) : ''}
       ${b.type === 'Submodel' ? html`<button class="ma-keep" @click=${() => this.enter([...this.path, b.id])}>Submodell öffnen</button><small class="hint">Oder Doppelklick auf den Block. Ein- und Ausgänge sind die Blöcke Submodelleingang und Submodellausgang darin.</small>` : ''}
-      ${b.type === 'VariableValue' && this.knobs.has(this.key(b)) ? html`<button class="ma-keep" @click=${() => this.setParam(b, 'Startwert', this.knobValue(b))}>${this.knobValue(b)} als Startwert übernehmen</button>` : ''}`;
+      ${b.type === 'VariableValue' && this.knobs.has(this.key(b)) ? html`<button class="ma-keep" @click=${() => this.setParam(b, 'Startwert', this.knobValue(b))}>${this.knobValue(b)} als Startwert übernehmen</button>` : ''}
+      ${b.type === 'RgbLed' ? html`<button class="ma-keep" ?disabled=${!connectedDevice() || !!this.live} title=${connectedDevice() ? 'Lässt die LED an diesem Pin 1 s weiß leuchten' : 'Erst ein Gerät verbinden'}
+        @click=${() => void this.testLed(b)}>LED testen</button><small class="hint">Bleibt sie dunkel: anderen Pin wählen. Beim Einschalten blitzt die LED rot, wenn sie an GPIO 48 hängt, grün bei GPIO 38.</small>` : ''}`;
+  }
+  private async testLed(b: BlockInstance) {
+    const hw = connectedDevice();
+    if (!hw) return;
+    try { await hw.testLed(ioPins([{ ...b, params: numericParams(b, this.values) }])); }
+    catch (e) { this.fail(e as Error); }
   }
 
   /** Was Strejc aus T_E und T_B macht, nur zum Lesen; auf Wunsch als n und T übernehmen */
@@ -816,6 +824,12 @@ export class ModelApp extends LitElement implements WorkspaceApp {
           const inp = e.target as HTMLInputElement, v = Number(inp.value.replace(',', '.')), ok = v > 0 && v < 1;
           inp.classList.toggle('bad', !ok);
           if (ok) { model.relTol = v === 1e-3 ? undefined : v; this.commit(); }
+        }}></label>
+      <label title="Größte Schrittweite von ode45 (MaxStep), leer: die Schrittweite des Rasters. Kleiner verhindert, dass ode45 kurze Ereignisse überspringt">Max. Schritt in s
+        <input .value=${this.field(model.maxStep === undefined ? '' : String(model.maxStep))} placeholder=${String(model.step)} ?disabled=${!this.doc} @change=${(e: Event) => {
+          const inp = e.target as HTMLInputElement, text = inp.value.trim(), v = Number(text.replace(',', '.')), ok = !text || v > 0;
+          inp.classList.toggle('bad', !ok);
+          if (ok) { model.maxStep = text && v < model.step ? v : undefined; this.commit(); }
         }}></label>` : nothing}
       <label>Solver <select ?disabled=${!this.doc} .value=${live(model.solver ?? 'rk4')} @change=${(e: Event) => { model.solver = (e.target as HTMLSelectElement).value as Solver; this.commit(); }}>
         ${Object.entries(SOLVERS).map(([k, v]) => html`<option value=${k}>${v}</option>`)}</select></label>

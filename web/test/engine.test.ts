@@ -287,7 +287,7 @@ describe('Ein- und Ausgänge', () => {
     expect(ioPins([led({ Farbfolge: 1, Helligkeit: 40 })])).toEqual([7, 8, 9].map((mode, port) => ({ block: 'L', pin: 48, mode, freq: 1 | 40 << 8, output: true, port })));
     expect(ioPins([led()])[0].freq).toBe(30 << 8); // GRB, 30 %
     expect(ioProblems([led()], ESP32S3).size).toBe(0);
-    expect(ioProblems([led({ Pin: 5 })], ESP32S3).get('L')).toBe('Pin 5 geht nicht als RGB-LED. Möglich: 48');
+    expect(ioProblems([led({ Pin: 5 })], ESP32S3).get('L')).toBe('Pin 5 geht nicht als RGB-LED. Möglich: 38, 48');
     expect(ioProblems([led(), pwm(48, 100)], ESP32S3).get('P48')).toBe('Pin 48 benutzt auch L');
     const packed = 255 * 65536 + 128 * 256 + 7;
     expect([0, 1, 2].map(k => rgbChannel(packed, k))).toEqual([255, 128, 7]);

@@ -32,7 +32,7 @@ shell.RegisterApp('/', 'Simulation im Browser', 'simulator', studio, { group: 'M
 shell.Start({ productName: 'MatPerfekt', logoSvg, connection: deviceConnection, statusInfo: 'MatPerfekt 0.2' });
 // Verbindungsanzeige in der Statusleiste: mit Gerätename, Klick verbindet oder zeigt das Gerät
 deviceConnection.onChange(() => shell.style.setProperty('--device', JSON.stringify(deviceConnection.name ? `mit ${deviceConnection.name}` : '')));
-shell.addEventListener('click', e => { if ((e.target as Element).closest('.shell-status .sb-ws')) studio.openDevice(); });
+shell.addEventListener('click', e => { if ((e.target as Element).closest('.shell-status .sb-ws')) { if (deviceConnection.name) studio.openDevice(); else studio.connectDevice(); } });
 
 // Ohne offenen Ordner gibt es keine Dokumente.
 void shell.updateComplete.then(async () => {

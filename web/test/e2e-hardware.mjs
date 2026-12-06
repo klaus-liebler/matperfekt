@@ -116,9 +116,11 @@ try {
 
   const tab = name => page.locator('.doc-tab, .dt-tab, [role=tab]', { hasText: name }).first();
   check(!(await page.isVisible('.tb')) && (await page.locator('.rb').boundingBox()).y === 0, 'Keine Titelzeile');
+  const front = await page.evaluate(() => document.querySelector('.dt.active > span')?.textContent);
   await page.click('.shell-status .sb-ws');
-  await until(() => document.querySelector('.shell-status').textContent.includes('Verbunden: Testgeraet'));
-  check(await page.evaluate(() => getComputedStyle(document.querySelector('.sb-ws'), '::after').content.includes('Testgeraet')), 'Statusleiste: Klick auf die Verbindung verbindet, danach steht dort der Gerätename');
+  await until(() => getComputedStyle(document.querySelector('.sb-ws'), '::after').content.includes('Testgeraet'));
+  check(await page.evaluate(f => document.querySelector('.dt.active > span')?.textContent === f && !document.querySelector('.dt[title="Monitor & Tune"]'), front),
+    'Statusleiste: Klick auf die Verbindung verbindet nur (kein Tab „Gerät“, das Modell bleibt vorn), danach steht dort der Gerätename');
   check(await page.evaluate(() => !window.fake.writes && !window.fake.pins.length), 'Verbinden stellt nichts am Gerät');
   await tab('Regler').click();
   await page.locator('.rb-tab', { hasText: 'Simulation' }).first().click();

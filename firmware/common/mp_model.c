@@ -315,7 +315,7 @@ INIT(hardware) {
     b->u[0] = &hw_in[(uint8_t)D(0)];
     return NULL;
 }
-OUT(digital) { Y = U; }
+OUT(digital) { Y = P(1) != 0 ? 1 - U : U; }   // P(1): invertiert (low-aktiv)
 OUT(analog) { Y = P(1) + U * (P(2) - P(1)) / 4095.0f; }
 
 // Eigener C#-Block: Bytecode für mp_vm.c. Ein Fehler (Endlosschleife) hält das Modell an.
@@ -364,7 +364,7 @@ static const type_t types[] = {
     [24] = {1, 2, 0, 0, unit_init, unit_out, NULL, unit_update},
     [25] = {1, 1, 0, 0, NULL, zoh_out, NULL, NULL},
     [26] = {1, 3, 0, 0, dint_init, dint_out, NULL, dint_update},
-    [27] = {0, 1, 0, 0, hardware_init, digital_out, NULL, NULL},
+    [27] = {0, 2, 0, 0, hardware_init, digital_out, NULL, NULL},
     [28] = {0, 3, 0, 0, hardware_init, analog_out, NULL, NULL},
     [29] = {1, 4, 0, 0, adc_init, adc_out, NULL, NULL},
     [30] = {1, 2, 0, 3, NULL, curve_out, NULL, NULL},

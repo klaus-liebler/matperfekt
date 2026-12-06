@@ -57,7 +57,7 @@ const CODE: Record<string, Code> = {
   UnitDelay: { id: 24, params: ['Abtastzeit', 'Anfangswert'] },
   ZOH: { id: 25, params: ['Abtastzeit'] },
   DiscreteIntegrator: { id: 26, params: ['K', 'Abtastzeit', 'Anfangswert'] },
-  DigitalIn: { id: 27, values: (_, pin) => [pin] },
+  DigitalIn: { id: 27, values: (n, pin) => [pin, n.p.Invertiert ? 1 : 0] },
   Lookup: { id: 30, params: ['Interpolation', 'Extrapolation'], vector: n => [...n.v.X, ...n.v.Y, ...(n.p.Interpolation === 2 ? splineM(n.v.X, n.v.Y) : n.v.X.map(() => 0))] },
   PTn: { id: 31, params: ['K'], values: n => { const q = ptnOf(n.p); return [n.p.K, q.n, q.T, q.Tt]; } },
   IntegratorLimited: { id: 32, params: ['Startwert', 'Min', 'Max'] },
