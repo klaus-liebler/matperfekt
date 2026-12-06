@@ -1,0 +1,58 @@
+# MatPerfekt gegen MATLAB
+
+`matlab_vergleich.m` rechnet 226 Aufgaben quer durch die Skript-API in MATLAB und schreibt die Ergebnisse nach
+`matlab_ergebnisse.json`. `dotnet/MatPerfekt.Tests/MatlabVergleichTests.cs` rechnet dieselben Aufgaben (gleiche Kennungen)
+in MatPerfekt und vergleicht mit Toleranzen.
+
+## Ablauf
+
+1. In MATLAB (mit Control System Toolbox) in diesen Ordner wechseln und `matlab_vergleich` ausführen.
+   Es entsteht `matlab_ergebnisse.json` (MATLAB-Version und Toolbox stehen mit drin).
+2. `dotnet test dotnet/MatPerfekt.Tests --filter MatlabVergleich`
+   - `GleichWieMatlab(id)`: ein Testfall je Aufgabe, schlägt bei einer Abweichung fehl. Ohne `matlab_ergebnisse.json`
+     bestehen die Fälle ohne Prüfung.
+   - `Bericht`: schreibt zu jeder `*_ergebnisse.json` hier einen Bericht `bericht_*.md` (Tabelle mit Abweichung,
+     Toleranz und den Werten beider Seiten). Schlägt nie fehl.
+3. `matlab_ergebnisse.json` und `bericht_matlab.md` einchecken. Dann prüft jeder Testlauf (auch in GitHub Actions) gegen MATLAB.
+
+## Vergleichsarten
+
+| Art | Wofür |
+|---|---|
+| Werte | elementweise, \|ist − soll\| ≤ Tol · max(Boden, \|soll\|), Boden meist 1; Vektoren dürfen Zeile oder Spalte sein |
+| Menge | Reihenfolge egal: Eigenwerte, Wurzeln, Pole, Nullstellen |
+| Spalten / Zeilen | bis aufs Vorzeichen je Spalte bzw. Zeile: Eigen- und Singulärvektoren, Q und R |
+| Unterraum | gleicher Spaltenraum (Projektoren Q·Qᴴ): null, orth |
+| Phase | Grad, bis auf Vielfache von 360° |
+
+Übertragungsfunktionen werden als normierte Polynome verglichen (führende Nullen weg, Nenner mit führendem Koeffizienten 1),
+Zustandsraummodelle über ihre Übertragungsfunktion. Aufgaben mit „Info“ (pidtune, ode45 mit Standardtoleranz) werden nur
+berichtet: MATLAB legt das Verfahren von pidtune nicht offen, und ode45 gibt bei Standardtoleranz zusätzliche Zwischenpunkte aus.
+
+## Neue Aufgabe
+
+Im m-File `R = t(R, 'kennung', @() ausdruck);`, in `MatlabVergleichTests.Alle` `new("kennung", () => ausdruck, Art, Tol)`.
+Mehrere Ausgaben: `nth(k, n, @f, …)` liefert die k-te von n Ausgaben. Der Test `KennungenImMFile` passt auf, dass beide
+Listen zusammenpassen.
+
+## Vorabvergleich mit GNU Octave
+
+`octave_ergebnisse.json` kommt aus Octave 8.4 mit dem Paket control 4.0 (`octave --eval matlab_vergleich('octave_ergebnisse.json')`),
+Bericht in `bericht_octave.md`. Octave kennt einige Funktionen nicht (pidtune, stepinfo, pade, InputDelay, `'omitnan'`)
+und rechnet einige anders als MATLAB; die verbleibenden Abweichungen sind Octave-Eigenheiten:
+
+- `interp.pchip`: MATLAB extrapoliert bei pchip ohne Angabe (Doku-Beispiel 19.3684 bei x = 0), Octave liefert NaN.
+- `la.mldivide.wide`: MATLAB liefert bei unterbestimmten Systemen die Basislösung [0 0 0.0623 0.0010]' (Doku mldivide), Octave die mit kleinster Norm.
+- `margin.g1`: ohne Durchtritt durch 0 dB gibt MATLAB Pm = Inf, Octave 180.
+- `lsim.rechteck`: Octaves lsim weicht nach dem ersten Sprung vom reinen Halteglied ab; hier entscheidet der MATLAB-Lauf.
+
+## Ergebnis des MATLAB-Laufs (R2025b, Control System Toolbox 25.2, 6.12.2026)
+
+226 Aufgaben, alle in MATLAB gerechnet: 219 gleich, 7 nur Info, keine Abweichung. Befunde:
+
+- **margin, stepinfo**: MatPerfekt ist genauer als MATLAB. MATLAB wertet auf einem Raster aus (margin etwa 1e-4 genau,
+  stepinfo PeakTime 1.0592 statt π/3 = 1.0472 bei 4/(s²+2s+10)). Die Toleranzen decken MATLABs Fehler ab, die genauen Werte stehen im Test.
+- **minreal**: MATLAB kürzt bei (s+1)(s+2)/((s+1)²(s+2)) nur (s+2), weil die doppelte Polstelle numerisch zerfällt; MatPerfekt kürzt bis 1/(s+1). Gewollt.
+- **margin ohne Phasendurchgang** (offen): MATLAB gibt Wcg = Inf, wenn die Phase −180° erst für ω → ∞ erreicht, MatPerfekt NaN.
+- **ode45-Ausgabe** (offen): MATLAB gibt mit Refine = 4 je Schritt vier Punkte aus (van der Pol: 237 statt 60), die Schritte selbst stimmen überein.
+- **pidtune** (Info): Kp weicht 5 bis 8 % ab, Ki unter 1 %; MATLAB legt sein Verfahren nicht offen.
