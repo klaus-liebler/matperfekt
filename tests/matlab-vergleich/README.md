@@ -45,3 +45,14 @@ und rechnet einige anders als MATLAB; die verbleibenden Abweichungen sind Octave
 - `la.mldivide.wide`: MATLAB liefert bei unterbestimmten Systemen die Basislösung [0 0 0.0623 0.0010]' (Doku mldivide), Octave die mit kleinster Norm.
 - `margin.g1`: ohne Durchtritt durch 0 dB gibt MATLAB Pm = Inf, Octave 180.
 - `lsim.rechteck`: Octaves lsim weicht nach dem ersten Sprung vom reinen Halteglied ab; hier entscheidet der MATLAB-Lauf.
+
+## Ergebnis des MATLAB-Laufs (R2025b, Control System Toolbox 25.2, 6.12.2026)
+
+226 Aufgaben, alle in MATLAB gerechnet: 219 gleich, 7 nur Info, keine Abweichung. Befunde:
+
+- **margin, stepinfo**: MatPerfekt ist genauer als MATLAB. MATLAB wertet auf einem Raster aus (margin etwa 1e-4 genau,
+  stepinfo PeakTime 1.0592 statt π/3 = 1.0472 bei 4/(s²+2s+10)). Die Toleranzen decken MATLABs Fehler ab, die genauen Werte stehen im Test.
+- **minreal**: MATLAB kürzt bei (s+1)(s+2)/((s+1)²(s+2)) nur (s+2), weil die doppelte Polstelle numerisch zerfällt; MatPerfekt kürzt bis 1/(s+1). Gewollt.
+- **margin ohne Phasendurchgang** (offen): MATLAB gibt Wcg = Inf, wenn die Phase −180° erst für ω → ∞ erreicht, MatPerfekt NaN.
+- **ode45-Ausgabe** (offen): MATLAB gibt mit Refine = 4 je Schritt vier Punkte aus (van der Pol: 237 statt 60), die Schritte selbst stimmen überein.
+- **pidtune** (Info): Kp weicht 5 bis 8 % ab, Ki unter 1 %; MATLAB legt sein Verfahren nicht offen.

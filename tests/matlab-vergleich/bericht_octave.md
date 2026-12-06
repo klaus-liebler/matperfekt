@@ -2,8 +2,8 @@
 
 Quelle: `octave_ergebnisse.json`, Octave 8.4.0, control 4.0.1, gerechnet 2026-12-06 17:30:11. Erzeugt von `MatlabVergleichTests.Bericht`.
 
-- **Abweichung**: 4
-- nur Info: 3
+- **Abweichung**: 3
+- nur Info: 4
 - gleich: 197
 - dort nicht gerechnet: 22
 
@@ -12,7 +12,7 @@ Quelle: `octave_ergebnisse.json`, Octave 8.4.0, control 4.0.1, gerechnet 2026-12
 | `interp.pchip` | **Abweichung** | Infinity | 1E-09 | zu weit weg; erwartet 1×6 [NaN, NaN, 13.211, 29.031, NaN, NaN], erhalten 1×6 [19.368, 13.632, 13.211, 29.031, 7.48, 12.56] |
 | `la.mldivide.wide` | **Abweichung** | 3.09e-2 | 1E-09 | zu weit weg; erwartet 4×1 [0.013883, 0.027625, 0.031433, 0.0043825], erhalten 4×1 [0, 0, 0.062317, 0.00097371] |
 | `lsim.rechteck` | **Abweichung** | 2.17e-2 | 1E-07 | zu weit weg; erwartet 61×1 [0, 0.0048258, 0.018558, 0.040005, 0.06793, 0.1011, 0.13834, 0.17854, …], erhalten 1×61 [0, 0.0048258, 0.018558, 0.040005, 0.06793, 0.1011, 0.13834, 0.17854, …] |
-| `margin.g1` | **Abweichung** | Infinity | 1E-06 | zu weit weg; erwartet 1×4 [Inf, 180, NaN, NaN], erhalten 1×4 [Inf, Inf, NaN, NaN] |
+| `margin.g1` | nur Info | Infinity | 1E-06 | zu weit weg; erwartet 1×4 [Inf, 180, NaN, NaN], erhalten 1×4 [Inf, Inf, NaN, NaN] |
 | `ode.vdp.standard.anzahl` | nur Info | 7.01e-1 | 1E-09 | zu weit weg; erwartet 1×1 [201], erhalten 1×1 [60] |
 | `ode.vdp.standard.ende` | nur Info | 1.12e-1 | 1E-06 | zu weit weg; erwartet 1×2 [2.0074, -0.071766], erhalten 1×2 [2.0172, 0.040393] |
 | `ode.vdp.standard.t10` | nur Info | 1.19e+0 | 1E-06 | zu weit weg; erwartet 1×10 [0, 0.017032, 0.034065, 0.051097, 0.068129, 0.093678, 0.11923, 0.14477, …], erhalten 1×10 [0, 0.00010048, 0.00060285, 0.0031147, 0.015674, 0.078471, 0.2844, 0.5407, …] |
@@ -125,8 +125,8 @@ Quelle: `octave_ergebnisse.json`, Octave 8.4.0, control 4.0.1, gerechnet 2026-12
 | `la.trace.a3` | gleich | 0e+0 | 1E-09 |  |
 | `lsim.rampe` | gleich | 5.66e-16 | 1E-09 |  |
 | `lsim.sinus` | gleich | 5.55e-16 | 1E-07 |  |
-| `margin.g4` | gleich | 1.33e-15 | 1E-06 |  |
-| `margin.g5` | gleich | 7.72e-16 | 1E-06 |  |
+| `margin.g4` | gleich | 1.33e-15 | 0.001 |  |
+| `margin.g5` | gleich | 7.72e-16 | 0.001 |  |
 | `ode.skalar.ende` | gleich | 1.99e-12 | 1E-07 |  |
 | `ode.vdp.ende` | gleich | 1.69e-11 | 1E-06 |  |
 | `poly.conv` | gleich | 0e+0 | 1E-09 |  |
@@ -216,7 +216,7 @@ Quelle: `octave_ergebnisse.json`, Octave 8.4.0, control 4.0.1, gerechnet 2026-12
 | `bode.totzeit.betrag` | dort nicht gerechnet |  | 1E-09 | bode: require at least one LTI model |
 | `bode.totzeit.phase` | dort nicht gerechnet |  | 1E-08 | bode: require at least one LTI model |
 | `lsim.rampe.zoh` | dort nicht gerechnet |  | 1E-09 | Invalid call to lsim.  Correct usage is: |
-| `margin.totzeit` | dort nicht gerechnet |  | 1E-06 | margin: argument sys must be an LTI system |
+| `margin.totzeit` | dort nicht gerechnet |  | 0.001 | margin: argument sys must be an LTI system |
 | `pidtune.g2.pi` | dort nicht gerechnet |  | 0.05 | 'pidtune' undefined near line 303, column 40 |
 | `pidtune.g2.pi.wc` | dort nicht gerechnet |  | 0.05 | 'pidtune' undefined near line 304, column 43 |
 | `pidtune.g5.pid` | dort nicht gerechnet |  | 0.05 | 'pidtune' undefined near line 305, column 41 |
@@ -226,9 +226,9 @@ Quelle: `octave_ergebnisse.json`, Octave 8.4.0, control 4.0.1, gerechnet 2026-12
 | `stat.sum.omitnan` | dort nicht gerechnet |  | 1E-09 | sum: unrecognized type argument 'omitnan' |
 | `step.totzeit` | dort nicht gerechnet |  | 1E-08 | step: require at least one LTI model |
 | `stepinfo.g1.overshoot` | dort nicht gerechnet |  | 0.001 | 'stepinfo' undefined near line 279, column 48 |
-| `stepinfo.g1.peak` | dort nicht gerechnet |  | 0.0001 | 'stepinfo' undefined near line 280, column 43 |
-| `stepinfo.g1.peaktime` | dort nicht gerechnet |  | 0.001 | 'stepinfo' undefined near line 281, column 47 |
-| `stepinfo.g1.risetime` | dort nicht gerechnet |  | 0.001 | 'stepinfo' undefined near line 277, column 47 |
+| `stepinfo.g1.peak` | dort nicht gerechnet |  | 0.0005 | 'stepinfo' undefined near line 280, column 43 |
+| `stepinfo.g1.peaktime` | dort nicht gerechnet |  | 0.02 | 'stepinfo' undefined near line 281, column 47 |
+| `stepinfo.g1.risetime` | dort nicht gerechnet |  | 0.005 | 'stepinfo' undefined near line 277, column 47 |
 | `stepinfo.g1.settlingtime` | dort nicht gerechnet |  | 0.001 | 'stepinfo' undefined near line 278, column 51 |
 | `stepinfo.g3.overshoot` | dort nicht gerechnet |  | 0.001 | 'stepinfo' undefined near line 284, column 48 |
 | `stepinfo.g3.risetime` | dort nicht gerechnet |  | 0.001 | 'stepinfo' undefined near line 282, column 47 |
