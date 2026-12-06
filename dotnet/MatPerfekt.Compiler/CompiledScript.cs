@@ -1,0 +1,114 @@
+using System.Diagnostics;
+using System.Reflection;
+
+namespace MatPerfekt.Compiler;
+
+/// <summary>
+/// Skript-API laden und vorübersetzte Skripte (Tutorial-Versuche, ScriptRunner.Precompile) ausführen, ohne Roslyn:
+/// Diese Klasse benutzt keinen Typ aus Microsoft.CodeAnalysis, damit die Web-App Roslyn (mehrere MB) für Tutorials gar
+/// nicht erst laden muss. Bedienung (Interact, Live) läuft für alle Skripte hierüber.
+/// </summary>
+public static class CompiledScript
+{
+    public const string ApiAssemblyName = "MatPerfekt.ScriptApi";
+    private static Assembly? api;
+
+    internal static byte[] Resource(string name)
+    {
+        using var s = typeof(CompiledScript).Assembly.GetManifestResourceStream(name) ?? throw new InvalidOperationException($"Ressource {name} fehlt");
+        var bytes = new byte[s.Length];
+        s.ReadExactly(bytes);
+        return bytes;
+    }
+
+    /// <summary>Die beim Bauen übersetzte Skript-API (Projekt MatPerfekt.ScriptApi), einmal pro Sitzung geladen.</summary>
+    public static Assembly Api
+    {
+        get
+        {
+            if (api != null) return api;
+            var mathNet = Assembly.Load(Resource("MathNet.Numerics.dll"));
+            mathNet.GetType("MathNet.Numerics.Control")!.GetMethod("UseSingleThread")!.Invoke(null, null); // keine Threads im Browser
+            var asm = Assembly.Load(Resource(ApiAssemblyName + ".dll"));
+            // Skript-Assemblies verweisen per Name auf die API: beim Laden auf die schon geladene umleiten.
+            AppDomain.CurrentDomain.AssemblyResolve += (_, e) => new AssemblyName(e.Name).Name switch { ApiAssemblyName => asm, "MathNet.Numerics" => mathNet, _ => null };
+            return api = asm;
+        }
+    }
+
+    /// <summary>Kennung der Skript-API. Vorübersetzte Skripte passen nur zu genau dieser API.</summary>
+    public static string ApiVersion => Api.ManifestModule.ModuleVersionId.ToString();
+
+    /// <summary>Neuer Versuch: Bedienelemente und Rückrufe (Interact, Live) des vorigen Skripts vergessen.</summary>
+    public static void ResetUi() => Api.GetType("MatPerfekt.Scripting.Ui")!.GetMethod("Reset")!.Invoke(null, null);
+
+    /// <summary>
+    /// Bedienung aus der Oberfläche (Regler, Taster, Takt) an Interact/Live des zuletzt gelaufenen Skripts.
+    /// Antwort: null oder Fehlermeldung. Ausgaben (Print) gehen wie bei Skripten an host.
+    /// </summary>
+    public static string? Dispatch(string json, Func<string, string, string> host) =>
+        WithHost(host, () => (string?)Api.GetType("MatPerfekt.Scripting.Ui")!.GetMethod("Dispatch")!.Invoke(null, [json]), ex => $"{ex.GetType().Name}: {ex.Message}");
+
+    /// <summary>Führt ein vorübersetztes Skript aus: ohne Workspace (Variablen bleiben nicht stehen), mit Zeilenmarken für Fehler.</summary>
+    public static ScriptResult Run(byte[] image, Func<string, string, string> host)
+    {
+        var asm = Assembly.Load(image);
+        var hostType = Api.GetType("MatPerfekt.Scripting.Host")!;
+        var lineField = hostType.GetField("Line")!;
+        lineField.SetValue(null, -1);
+        ((System.Collections.IDictionary)hostType.GetField("Profile")!.GetValue(null)!).Clear();
+        var workspace = Api.GetType("MatPerfekt.Scripting.Workspace")!;
+        var watched = (System.Collections.IList)workspace.GetField("Watched")!.GetValue(null)!;
+        watched.Clear();
+        workspace.GetField("Assign")!.SetValue(null, (Action<string, object>)((_, _) => { }));
+        var entry = asm.EntryPoint ?? throw new InvalidOperationException("Skript hat keine Anweisungen");
+        var sw = Stopwatch.StartNew();
+        try
+        {
+            return WithHost(host, () =>
+            {
+                entry.Invoke(null, entry.GetParameters().Length == 0 ? null : [Array.Empty<string>()]);
+                return new ScriptResult(true, [], null, -1, 0, sw.Elapsed.TotalMilliseconds);
+            }, ex => new ScriptResult(false, [], $"{ex.GetType().Name}: {ex.Message}", (int)lineField.GetValue(null)!, 0, sw.Elapsed.TotalMilliseconds, ex.ToString()));
+        }
+        finally { watched.Clear(); }
+    }
+
+    /// <summary>Host, Ausgabe und Zahlenformat (0.5 statt 0,5, wie in MATLAB) für die Dauer von f setzen.</summary>
+    private static T WithHost<T>(Func<string, string, string> host, Func<T> f, Func<Exception, T> failed)
+    {
+        Api.GetType("MatPerfekt.Scripting.Host")!.GetField("Call")!.SetValue(null, host);
+        var oldOut = Console.Out;
+        var oldCulture = System.Globalization.CultureInfo.CurrentCulture;
+        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
+        using var writer = new HostWriter(host);
+        Console.SetOut(writer);
+        try { return f(); }
+        catch (TargetInvocationException tie) when (tie.InnerException is { } ex) { return failed(ex); }
+        finally
+        {
+            writer.Flush();
+            Console.SetOut(oldOut);
+            System.Globalization.CultureInfo.CurrentCulture = oldCulture;
+        }
+    }
+}
+
+/// <summary>Leitet Console.Write zeilenweise als "print" an den Host weiter.</summary>
+internal sealed class HostWriter(Func<string, string, string> host) : TextWriter
+{
+    private readonly System.Text.StringBuilder line = new();
+    public override System.Text.Encoding Encoding => System.Text.Encoding.UTF8;
+    public override void Write(char value)
+    {
+        if (value == '\n') { Send(); return; }
+        if (value != '\r') line.Append(value);
+    }
+    public override void Write(string? value) { if (value != null) foreach (var c in value) Write(c); }
+    public override void Flush() { if (line.Length > 0) Send(); }
+    private void Send()
+    {
+        host("print", System.Text.Json.JsonSerializer.Serialize(line.ToString(), ScriptJson.Default.String));
+        line.Clear();
+    }
+}

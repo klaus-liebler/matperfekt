@@ -132,12 +132,14 @@ export interface CompiledScript { api: string; image: string }
  * compiled: vorübersetzt (Tutorials); passt es zur geladenen Skript-API, läuft es ohne Übersetzung.
  */
 export async function runCSharpScript(source: string, host: ScriptHost, onProgress?: (msg: string) => void, run: 'RunScript' | 'RunCommand' | 'RunProfile' = 'RunScript', compiled?: CompiledScript): Promise<ScriptResult> {
-  const dn = await withRoslyn(onProgress);
+  // Vorübersetzt: nur die Laufzeit, Roslyn (mehrere MB) wird nicht geladen
+  const ready = compiled && run === 'RunScript' && (await loadDotnet(onProgress)).ScriptApiVersion() === compiled.api;
+  const dn = ready ? await loadDotnet() : await withRoslyn(onProgress);
   onProgress?.('Skript läuft …');
   await new Promise(r => setTimeout(r, 0));
   scriptHost = host;
   try {
-    if (compiled && run === 'RunScript' && dn.ScriptApiVersion() === compiled.api) return JSON.parse(dn.RunCompiled(compiled.image)) as ScriptResult;
+    if (ready) return JSON.parse(dn.RunCompiled(compiled.image)) as ScriptResult;
     return JSON.parse(dn[run](source)) as ScriptResult;
   }
   finally { scriptHost = () => { throw new Error('Kein Skript aktiv'); }; }

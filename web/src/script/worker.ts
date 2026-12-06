@@ -114,7 +114,8 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
   try {
     setDotnetBase(msg.base);
     await ensureBlocks(msg.csharp);
-    const evaluate = await syncEvaluator(), dn = await loadDotnet();
+    // Vorübersetzte Skripte (Tutorials) laufen ohne Roslyn; Ausdrücke in Blockparametern gibt es dort nicht
+    const evaluate = msg.compiled ? undefined : await syncEvaluator(), dn = await loadDotnet();
     let update = false;
     const io: HostIO = {
       evaluate,

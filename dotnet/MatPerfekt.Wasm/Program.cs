@@ -42,19 +42,20 @@ namespace MatPerfekt.Wasm
 
         /// <summary>Kennung der eingebetteten Skript-API; vorübersetzte Skripte (Tutorials) passen nur zu ihr.</summary>
         [JSExport]
-        public static string ScriptApiVersion() => ScriptRunner.ApiVersion;
+        public static string ScriptApiVersion() => CompiledScript.ApiVersion;
 
         /// <summary>Führt ein vorübersetztes Skript aus (Base64 der Assembly aus ScriptRunner.Precompile).</summary>
         [JSExport]
         public static string RunCompiled(string image)
         {
-            Runner.ResetUi();
-            return JsonSerializer.Serialize(Runner.RunCompiled(Convert.FromBase64String(image), HostCall), Json.Default.ScriptResult);
+            // Ohne ScriptRunner: der braucht Roslyn, das die Web-App für vorübersetzte Skripte nicht lädt
+            CompiledScript.ResetUi();
+            return JsonSerializer.Serialize(CompiledScript.Run(Convert.FromBase64String(image), HostCall), Json.Default.ScriptResult);
         }
 
         /// <summary>Regler, Taster oder Takt eines interaktiven Skripts (Ui.cs). Antwort: leer oder Fehlermeldung.</summary>
         [JSExport]
-        public static string UiDispatch(string json) => Runner.Dispatch(json, HostCall) ?? "";
+        public static string UiDispatch(string json) => CompiledScript.Dispatch(json, HostCall) ?? "";
 
         /// <summary>Wie RunScript, mit Zeitprofil je Zeile.</summary>
         [JSExport]

@@ -37,28 +37,14 @@ public sealed partial class ScriptRunner
     /// </summary>
     private static (MetadataReference[] Refs, Assembly Asm)? api;
 
-    private static byte[] Resource(string name)
-    {
-        using var s = typeof(ScriptRunner).Assembly.GetManifestResourceStream(name) ?? throw new InvalidOperationException($"Ressource {name} fehlt");
-        var bytes = new byte[s.Length];
-        s.ReadExactly(bytes);
-        return bytes;
-    }
-
     private static (MetadataReference[] Refs, Assembly Asm) Api()
     {
         if (api is { } a) return a;
-        var mathNet = Resource("MathNet.Numerics.dll");
-        var (mathNetAsm, mathNetRef) = (Assembly.Load(mathNet), MetadataReference.CreateFromImage(mathNet));
-        mathNetAsm.GetType("MathNet.Numerics.Control")!.GetMethod("UseSingleThread")!.Invoke(null, null); // keine Threads im Browser
-        var image = Resource(ApiAssemblyName + ".dll");
-        // Skript-Assemblies verweisen per Name auf die API: beim Laden auf die schon geladene umleiten.
-        AppDomain.CurrentDomain.AssemblyResolve += (_, e) => new AssemblyName(e.Name).Name switch { ApiAssemblyName => apiAsm, "MathNet.Numerics" => mathNetAsm, _ => null };
-        var asm = apiAsm = Assembly.Load(image);
-        api = ([MetadataReference.CreateFromImage(image, documentation: new ApiDocs(Resource(ApiAssemblyName + ".xml"))), mathNetRef], asm);
+        var asm = CompiledScript.Api;
+        api = ([MetadataReference.CreateFromImage(CompiledScript.Resource(ApiAssemblyName + ".dll"), documentation: new ApiDocs(CompiledScript.Resource(ApiAssemblyName + ".xml"))),
+            MetadataReference.CreateFromImage(CompiledScript.Resource("MathNet.Numerics.dll"))], asm);
         return api.Value;
     }
-    private static Assembly? apiAsm;
 
     private CSharpCompilation CreateCompilation(SyntaxTree script, SyntaxTree workspace, string? name = null) => CSharpCompilation.Create(
         name ?? $"MatPerfekt.Script{++generation}",
@@ -102,30 +88,13 @@ public sealed partial class ScriptRunner
 
     /// <summary>Code-Analyse beim Tippen: nur prüfen, nicht ausführen.</summary>
     /// <summary>Neuer Versuch: Bedienelemente und Rückrufe (Interact, Live) des vorigen Skripts vergessen.</summary>
-    public void ResetUi() => Api().Asm.GetType("MatPerfekt.Scripting.Ui")!.GetMethod("Reset")!.Invoke(null, null);
+    public void ResetUi() => CompiledScript.ResetUi();
 
     /// <summary>
     /// Bedienung aus der Oberfläche (Regler, Taster, Takt) an Interact/Live des zuletzt gelaufenen Skripts.
     /// Antwort: null oder Fehlermeldung. Ausgaben (Print) gehen wie bei Skripten an host.
     /// </summary>
-    public string? Dispatch(string json, Func<string, string, string> host)
-    {
-        var hostType = Api().Asm.GetType("MatPerfekt.Scripting.Host")!;
-        hostType.GetField("Call")!.SetValue(null, host);
-        var oldOut = Console.Out;
-        var oldCulture = System.Globalization.CultureInfo.CurrentCulture;
-        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
-        using var writer = new HostWriter(host);
-        Console.SetOut(writer);
-        try { return (string?)Api().Asm.GetType("MatPerfekt.Scripting.Ui")!.GetMethod("Dispatch")!.Invoke(null, [json]); }
-        catch (TargetInvocationException tie) when (tie.InnerException is { } ex) { return $"{ex.GetType().Name}: {ex.Message}"; }
-        finally
-        {
-            writer.Flush();
-            Console.SetOut(oldOut);
-            System.Globalization.CultureInfo.CurrentCulture = oldCulture;
-        }
-    }
+    public string? Dispatch(string json, Func<string, string, string> host) => CompiledScript.Dispatch(json, host);
 
     public ScriptResult Check(string source)
     {
@@ -177,7 +146,7 @@ public sealed partial class ScriptRunner
     }
 
     /// <summary>Kennung der eingebetteten Skript-API. Vorübersetzte Skripte passen nur zu genau dieser API.</summary>
-    public static string ApiVersion => Api().Asm.ManifestModule.ModuleVersionId.ToString();
+    public static string ApiVersion => CompiledScript.ApiVersion;
 
     /// <summary>
     /// Übersetzt ein Skript im Voraus (z. B. Tutorial-Versuche beim Bündeln), mit Zeilenmarken für Fehlermeldungen,
@@ -194,8 +163,6 @@ public sealed partial class ScriptRunner
             : (null, [.. emit.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Select(d => BlockCompiler.ToDiagnostic(d, ScriptFile))]);
     }
 
-    /// <summary>Führt ein mit Precompile übersetztes Skript aus (ohne Roslyn-Übersetzung, ohne Workspace-Variablen).</summary>
-    public ScriptResult RunCompiled(byte[] image, Func<string, string, string> host) => Execute(image, [], [], [], 0, host, []);
 
     private ScriptResult Execute(byte[] image, string[] fields, Dictionary<string, Variable> types, Diagnostic[] diagnostics, double compileMs, Func<string, string, string> host, string[] echo)
     {
@@ -363,24 +330,6 @@ public sealed partial class ScriptRunner
         }
     }
 
-    /// <summary>Leitet Console.Write zeilenweise als "print" an den Host weiter.</summary>
-    private sealed class HostWriter(Func<string, string, string> host) : TextWriter
-    {
-        private readonly System.Text.StringBuilder line = new();
-        public override System.Text.Encoding Encoding => System.Text.Encoding.UTF8;
-        public override void Write(char value)
-        {
-            if (value == '\n') { Send(); return; }
-            if (value != '\r') line.Append(value);
-        }
-        public override void Write(string? value) { if (value != null) foreach (var c in value) Write(c); }
-        public override void Flush() { if (line.Length > 0) Send(); }
-        private void Send()
-        {
-            host("print", System.Text.Json.JsonSerializer.Serialize(line.ToString(), ScriptJson.Default.String));
-            line.Clear();
-        }
-    }
 }
 
 [System.Text.Json.Serialization.JsonSerializable(typeof(string))]
