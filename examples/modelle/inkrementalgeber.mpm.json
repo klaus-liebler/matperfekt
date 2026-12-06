@@ -3,7 +3,7 @@
   "version": 1,
   "name": "Inkrementalgeber",
   "model": {
-    "stopTime": 2,
+    "stopTime": 30,
     "step": 0.001,
     "blocks": [
       {

@@ -42,6 +42,13 @@ try {
   await page.evaluate(() => window.mp.run());
   await idle();
 
+  // Erster Hardware-Block: Stoppzeit 10 s wird 30 s, im selben Rückgängig-Schritt
+  await page.evaluate(() => window.mp.editor.addBlock('DigitalOut', 400, 40));
+  const hwStop = await page.evaluate(() => window.mp.model.stopTime);
+  await page.evaluate(() => window.mp.undo());
+  const undone = await page.evaluate(() => [window.mp.model.stopTime, window.mp.model.blocks.some(b => b.type === 'DigitalOut')]);
+  check(hwStop === 30 && undone[0] === 10 && !undone[1], `Hardware-Block setzt die Stoppzeit auf 30 s, Rückgängig nimmt beides zurück (${hwStop}, ${undone})`);
+
   // Bibliothek: suchen, per Doppelklick einfügen, Namen zählen hoch
   await page.fill('.ma-palette input', 'scope');
   check(await page.$$eval('.ma-item', e => e.length) === 1, 'Suche in der Bibliothek');

@@ -29,6 +29,7 @@ import { curvePath, look, portY } from '../ui/symbols';
 import { lookupProblem, parseCsv, toCsv } from '../engine/lookup';
 import { ptnOf, type Ptn } from '../engine/ptn';
 import { allBlocks, flatten, keyOf, portsOf, reconnect } from '../engine/submodel';
+import { DEFAULT_STOP, HW_STOP, hasIo } from '../engine/hw-defaults';
 import { combine, rateColors, sampleTimes, type Rate } from '../engine/sample-times';
 import { SHAPES, shapeProps } from '../ui/shapes';
 import { scripts } from '../script/engine';
@@ -204,12 +205,19 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   }
 
   /** Nach jeder Änderung: Rückgängig-Stapel, neu simulieren. */
+  /** Hatte das Modell beim letzten Stand schon Hardware-Blöcke? (Stoppzeit 30 s beim ersten) */
+  private hadIo = false;
+
   private commit() {
     if (!this.doc) return;
     // Andere Ein- oder Ausgänge im Submodell: Leitungen außen an den Block anpassen
     const now = portsOf(this.editor.model), parent = this.diagramAt(this.path.slice(0, -1));
     if (parent && this.path.length) reconnect(parent, this.path.at(-1)!, this.ports, now);
     this.ports = now;
+    // Erster Hardware-Block im Modell: Standard-Stoppzeit 10 s wird 30 s (Zeit zum Drehen, Drücken, Zuschauen); im selben Rückgängig-Schritt
+    const io = hasIo(model);
+    if (io && !this.hadIo && model.stopTime === DEFAULT_STOP) { model.stopTime = HW_STOP; log('Simulation', `Stoppzeit ${HW_STOP} s: Standard für Modelle mit Hardware-Blöcken`); }
+    this.hadIo = io;
     this.doc.history.push(modelText(model));
     this.linkBlocks();
     this.rev++;
@@ -230,6 +238,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     const d = this.diagramAt(path)!;
     this.path = path;
     this.ports = portsOf(d);
+    this.hadIo = hasIo(model);
     this.editor.open(d);
   }
 
