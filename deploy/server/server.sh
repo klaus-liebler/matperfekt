@@ -2,10 +2,23 @@
 # Auf dem Server mit sudo: MatPerfekt aus /tmp/matperfekt.tar.gz nach /var/www/matperfekt, nginx-Einbindung ohne Passwort.
 # Muster: fraktionperfekt/deploy/grevensgral. Vorige Fassung bleibt in /var/www/matperfekt.vorher (Rückweg: --zurueck).
 set -euo pipefail
+# Aufruf (von deploy.ps1): server.sh [--zurueck] [--apps-d <ordner>] [--host <hostname>]
 ZIEL=/var/www/matperfekt
-APPS_D=/etc/nginx/liebler.d
+APPS_D=/etc/nginx/apps.d          # Ordner, den der TLS-Server-Block per include <ordner>/*.conf einbindet (NGINX_APPS_D)
 PAKET=/tmp/matperfekt.tar.gz
-ADRESSE=https://liebler.iui.hs-osnabrueck.de/matperfekt/
+HOST_NAME=""
+ZURUECK=""
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --zurueck) ZURUECK=1 ;;
+        --apps-d) APPS_D="${2:?--apps-d braucht einen Ordner}"; shift ;;
+        --host) HOST_NAME="${2:?--host braucht einen Namen}"; shift ;;
+        *) echo "Unbekannte Option: $1" >&2; exit 1 ;;
+    esac
+    shift
+done
+[[ -d "$APPS_D" ]] || { echo "nginx-Ordner $APPS_D fehlt – NGINX_APPS_D in deploy/server/konfiguration.lokal.env setzen" >&2; exit 1; }
+ADRESSE="${HOST_NAME:+https://$HOST_NAME}/matperfekt/"
 
 nginx_neu_laden() {
     if nginx -t; then
@@ -16,7 +29,7 @@ nginx_neu_laden() {
     fi
 }
 
-if [[ "${1:-}" == "--zurueck" ]]; then
+if [[ -n "$ZURUECK" ]]; then
     [[ -d "$ZIEL.vorher" ]] || { echo "Keine vorige Fassung in $ZIEL.vorher" >&2; exit 1; }
     rm -rf "$ZIEL.defekt"; mv "$ZIEL" "$ZIEL.defekt"; mv "$ZIEL.vorher" "$ZIEL"
     echo "Vorige Fassung wieder aktiv (die zurückgenommene liegt in $ZIEL.defekt): $ADRESSE"; exit 0
@@ -46,7 +59,7 @@ fi
 # assets/ (Vite, Hash im Namen) und dotnet/<Kennung>/ (neuer Ordner je Fassung) ändern sich nie: ein Jahr, immutable.
 # add_header gilt in einer inneren location nur, wenn dort keine eigenen stehen: deshalb wiederholt.
 cat > "$APPS_D/matperfekt.conf" <<NGINX
-# MatPerfekt – statische Web-App (Vite + .NET-WebAssembly), öffentlich, ohne Zugangspasswort (matperfekt/deploy/liebler)
+# MatPerfekt – statische Web-App (Vite + .NET-WebAssembly), öffentlich, ohne Zugangspasswort (matperfekt/deploy/server)
 location = /matperfekt { return 301 /matperfekt/; }
 location ^~ /matperfekt/ {
     alias /var/www/matperfekt/;

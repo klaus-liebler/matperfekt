@@ -4,14 +4,14 @@ Web-basierte, Simulink-artige Modellierungs- und Simulationsumgebung als Single 
 C# statt MATLAB als Programmiersprache (Roslyn im Browser via WebAssembly, geplant),
 Monaco als Editor und Monitor & Tune echter Hardware (ESP32-S3, STM32) über WebUSB.
 
-Online: **https://liebler.iui.hs-osnabrueck.de/matperfekt/** (Ausrollen: [deploy/liebler/README.md](deploy/liebler/README.md)).
+Ausrollen auf einen eigenen Server: [deploy/server/README.md](deploy/server/README.md).
 
 ## Aufbau
 
 | Ordner | Inhalt |
 |---|---|
 | `web/` | SPA (TypeScript + Vite): Blockdiagramm-Editor, Scope, Monaco, Monitor & Tune über WebUSB |
-| `deploy/liebler/` | Ausrollen als statische Seite nach liebler.iui.hs-osnabrueck.de/matperfekt/ (nginx) |
+| `deploy/server/` | Ausrollen als statische Seite unter `/matperfekt/` (nginx), Aufruf `.\deploy\server\deploy.ps1` |
 | `dotnet/` | C#-Teil: Simulationskern für Blockdiagramme und Roslyn-Blockcompiler (`MatPerfekt.Compiler`), WebAssembly-Host (`MatPerfekt.Wasm`), Tests |
 | `firmware/` | Gerätefirmware (ESP32-S3) und transportunabhängige Protokoll-Bibliothek, siehe [firmware/README.md](firmware/README.md) |
 | `docs/` | [Binärprotokoll für Monitor & Tune](docs/protocol.md), [Roadmap](docs/roadmap.md), [Lernsystem und eigene Kurse](docs/lernsystem.md) |
