@@ -15,6 +15,7 @@ Ein Modell simuliert sofort nach dem Öffnen. Parameter lassen sich rechts ände
 | `trigger` | Stoppzeit inf mit den Blöcken Trigger Start und Trigger Stop: Der Lauf beginnt mit der steigenden Flanke des Tasters (0,5 s Vorlauf bleiben) und endet 1 s nach der fallenden. Mit einem Taster am Gerät (Digitaler Eingang statt Puls) wie ein Oszilloskop in Echtzeit. |
 | `rgb-led` | Drei um 120° versetzte Sinus steuern die RGB-LED eines ESP32-S3 DevKit (Block „On Board RGB LED“, GPIO 48, bei manchen Boards 38): Die Farbe läuft im Kreis. Ohne Board zeigt der Block die Farbe selbst. Mit Board **Echtzeit** oder **Auf Gerät** starten. |
 | `tank` | Tank mit Ablauf. Die Blöcke benutzen die Variablen `u0`, `c1` und `c2`: erst `skripte/06-tank-parameter` ausführen |
+| `praktikum-pid-pt1` | Modell aus dem Praktikum (Nachbau von `Modell.slx`): PID-Regler in Parallelform K_pr·(1 + 1/(T_n·s) + T_v·s) aus einzelnen Blöcken (Gain, Integrator, Derivative, Summe mit drei Eingängen) an der PT1-Strecke K_ps/(T_s·s + 1), Signale `w` und `x`, ode45 bis 5 s. Parameter aus dem Workspace: erst `skripte/15-praktikum-pid-pt1` ausführen. Abweichungen zu Simulink stehen im Modell |
 | `esp32-regelkreis` | Regler im Browser, Strecke am ESP32-S3: PWM an GPIO 2, 10 kΩ zu GPIO 1, dort 10 µF gegen GND. **Gerät verbinden**, dann **Echtzeit**. Sollwert mit ↑ und ↓, Kp mit + und − oder am Slider |
 | `schwebekoerper-mega` | Schwebekörperversuch am **Arduino Mega 2560**: PI-Regler im Browser, Lüfter-PWM 25 kHz an D11, Störklappe (Modellbau-Servo) an D9, Höhensensor an A0 (Pin 54). Board steht auf Arduino Mega. **Gerät ▸ Arduino verbinden**, dann **Echtzeit**; Sollwert mit ↑/↓, Klappe mit Bild↑/Bild↓. Anschlussplan: `docs/arduino-mega.md` |
 | `schwebekoerper` | Lehrstrecke Schwebekörper: PTn nach Strejc (T_E = 0,8 s, T_B = 3,5 s) und Küpfmüller-Näherung (Totzeit + PT1) als Submodelle im Vergleich, darunter ein PID-Regelkreis nach Chien-Hrones-Reswick. Auswertung: `skripte/08-schwebekoerper-auswertung` |
@@ -45,6 +46,7 @@ Mit F5 ausführen.
 | `12-pidtune` | `Pidtune`: PI/PIDF für 1/(s+1)³ wie in der MATLAB-Doku, PI für ein PT1 mit Totzeit bei verschiedenen Phasenreserven, Regler für `pid-regelkreis` aus Linearisieren, Entwurf und `Sim(…, r.For("Regler"))` |
 | `13-pidtuner` | `PidTuner("Regler")`: interaktiver Reglerentwurf für den PID-Block in `pid-regelkreis` (Modell vorher öffnen), Schieber für Durchtritt und Phasenreserve, „In Block übernehmen“ |
 | `14-sisotool` | `SisoTool`: Wurzelortskurve mit ziehbaren Polen und Nullstellen, Vorgaben als Bereiche; dazu `Breakaway` und `Rlocfind` am Lehrbuchbeispiel 1/(s(s+1)(s+2)) |
+| `15-praktikum-pid-pt1` | Werte für `praktikum-pid-pt1` (hier die Praktikumswerte eintragen), simuliert und plottet w und x, Gegenprobe mit `Feedback` und `LsimResponse`: ohne D-Anteil gleich, mit idealem Differenzierer nach dem Abklingen der Spitze |
 
 ## C#-Blöcke (`bloecke/`)
 

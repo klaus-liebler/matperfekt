@@ -1,0 +1,304 @@
+{
+  "format": "matperfekt-model",
+  "version": 1,
+  "name": "Praktikum PID an PT1",
+  "model": {
+    "stopTime": 5,
+    "step": 0.01,
+    "solver": "ode45",
+    "relTol": 0.001,
+    "blocks": [
+      {
+        "id": "Step",
+        "type": "Step",
+        "x": 70,
+        "y": 250,
+        "params": {
+          "Zeit": "T_step",
+          "Endwert": "w_after",
+          "Anfangswert": "w_before"
+        }
+      },
+      {
+        "id": "Sum",
+        "type": "Sum",
+        "x": 170,
+        "y": 250,
+        "params": {
+          "Vorzeichen2": -1
+        }
+      },
+      {
+        "id": "Gain",
+        "type": "Gain",
+        "x": 250,
+        "y": 250,
+        "params": {
+          "K": "K_pr"
+        }
+      },
+      {
+        "id": "Gain1",
+        "type": "Gain",
+        "x": 380,
+        "y": 190,
+        "params": {
+          "K": "1/T_n"
+        }
+      },
+      {
+        "id": "Integrator",
+        "type": "Integrator",
+        "x": 470,
+        "y": 190,
+        "params": {
+          "Startwert": 0
+        }
+      },
+      {
+        "id": "Gain2",
+        "type": "Gain",
+        "x": 380,
+        "y": 300,
+        "params": {
+          "K": "T_v"
+        }
+      },
+      {
+        "id": "Derivative",
+        "type": "Derivative",
+        "x": 470,
+        "y": 300,
+        "params": {}
+      },
+      {
+        "id": "Add",
+        "type": "Sum",
+        "x": 570,
+        "y": 240,
+        "params": {
+          "Vorzeichen2": 1,
+          "Vorzeichen3": 1
+        }
+      },
+      {
+        "id": "Transfer Fcn",
+        "type": "TransferFcn",
+        "x": 700,
+        "y": 250,
+        "params": {
+          "Zaehler": "[K_ps]",
+          "Nenner": "[T_s 1]"
+        }
+      },
+      {
+        "id": "Scope",
+        "type": "Scope",
+        "x": 990,
+        "y": 140,
+        "params": {
+          "Eingaenge": 2
+        }
+      },
+      {
+        "id": "To Workspace",
+        "type": "ToWorkspace",
+        "x": 970,
+        "y": 250,
+        "params": {
+          "Variable": "x"
+        }
+      }
+    ],
+    "lines": [
+      {
+        "from": {
+          "block": "Step",
+          "port": 0
+        },
+        "to": {
+          "block": "Sum",
+          "port": 0
+        },
+        "name": "w"
+      },
+      {
+        "from": {
+          "block": "Step",
+          "port": 0
+        },
+        "to": {
+          "block": "Scope",
+          "port": 0
+        },
+        "name": "w"
+      },
+      {
+        "from": {
+          "block": "Sum",
+          "port": 0
+        },
+        "to": {
+          "block": "Gain",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Gain",
+          "port": 0
+        },
+        "to": {
+          "block": "Gain1",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Gain",
+          "port": 0
+        },
+        "to": {
+          "block": "Add",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Gain",
+          "port": 0
+        },
+        "to": {
+          "block": "Gain2",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Gain1",
+          "port": 0
+        },
+        "to": {
+          "block": "Integrator",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Integrator",
+          "port": 0
+        },
+        "to": {
+          "block": "Add",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Gain2",
+          "port": 0
+        },
+        "to": {
+          "block": "Derivative",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Derivative",
+          "port": 0
+        },
+        "to": {
+          "block": "Add",
+          "port": 2
+        }
+      },
+      {
+        "from": {
+          "block": "Add",
+          "port": 0
+        },
+        "to": {
+          "block": "Transfer Fcn",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Transfer Fcn",
+          "port": 0
+        },
+        "to": {
+          "block": "To Workspace",
+          "port": 0
+        },
+        "name": "x"
+      },
+      {
+        "from": {
+          "block": "Transfer Fcn",
+          "port": 0
+        },
+        "to": {
+          "block": "Scope",
+          "port": 1
+        },
+        "name": "x"
+      },
+      {
+        "from": {
+          "block": "Transfer Fcn",
+          "port": 0
+        },
+        "to": {
+          "block": "Sum",
+          "port": 1
+        },
+        "name": "x"
+      }
+    ],
+    "shapes": [
+      {
+        "type": "text",
+        "x": 20,
+        "y": -40,
+        "w": 0,
+        "h": 0,
+        "text": "Praktikum: PID-Regler (Parallelform) an PT1-Strecke",
+        "size": 18,
+        "color": "#111827",
+        "bold": true
+      },
+      {
+        "type": "text",
+        "x": 20,
+        "y": -16,
+        "w": 0,
+        "h": 0,
+        "text": "Nachbau von Modell.slx (Simulink R2022b). Parameter kommen aus dem Workspace: erst skripte/praktikum-pid-pt1.cs ausführen.",
+        "size": 12,
+        "color": "#475569"
+      },
+      {
+        "type": "text",
+        "x": 20,
+        "y": 400,
+        "w": 0,
+        "h": 0,
+        "text": "Abweichungen zu Simulink: Sum rechteckig statt rund; Solver ode45 mit Ausgaberaster 0,01 s und MaxStep 0,01 s (Simulink: auto = 0,1 s).",
+        "size": 12,
+        "color": "#475569"
+      },
+      {
+        "type": "text",
+        "x": 20,
+        "y": 418,
+        "w": 0,
+        "h": 0,
+        "text": "Derivative ist ideal wie in Simulink (Differenzenquotient): Beim Sollwertsprung entsteht eine Spitze; die Rechnung bleibt nur für K_pr·K_ps·T_v < T_s stabil.",
+        "size": 12,
+        "color": "#475569"
+      }
+    ]
+  }
+}

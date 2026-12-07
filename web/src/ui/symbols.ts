@@ -80,7 +80,11 @@ function draw(bt: BlockType, p: (name: string) => ParamValue, h: number): { w: n
       const k = shown(p('K')); // zu lange Werte stehen nur in den Eigenschaften
       return { w: 40, art: text(15, 24, k.length > 4 ? '-K-' : k, k.length > 2 ? 'small' : ''), outline: 'M0 0L40 20L0 40z' };
     }
-    case 'Sum': return { w: 40, art: text(12, 14, '+', 'sign') + text(12, 34, +shown(p('Vorzeichen2')) < 0 ? '−' : '+', 'sign') };
+    case 'Sum': {
+      const sign = (v: ParamValue) => (+shown(v) < 0 ? '−' : '+'), third = +shown(p('Vorzeichen3')) || 0;
+      const signs = ['+', sign(p('Vorzeichen2')), ...(third ? [sign(third)] : [])];
+      return { w: 40, art: signs.map((s, i) => text(12, portY(signs.length, i, h) + 4, s, 'sign')).join('') };
+    }
     case 'MinMax': return label(p('Funktion') === 1 ? 'max' : 'min');
     case 'Divide': return { w: 40, art: text(12, 14, '×', 'small') + text(12, 34, '÷', 'small') + text(26, 25, '÷', 'big') };
     case 'RelationalOperator': return { w: 40, art: text(20, 25, RELATION[Number(p('Operator'))] ?? '?', 'big') };

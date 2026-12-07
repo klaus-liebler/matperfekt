@@ -175,10 +175,12 @@ internal sealed class Gain : SimBlock
 }
 internal sealed class Sum : SimBlock
 {
-    private double sign;
-    public override int Inputs(Resolved r) => 2;
-    public override void Bind(Resolved r) => sign = r["Vorzeichen2"];
-    public override void Output(Ctx c) => c.Y[0] = c.U[0] + sign * c.U[1];
+    private double sign, sign3;
+    /// <summary>Vorzeichen3 ≠ 0: dritter Eingang (fehlt in älteren Modellen: zwei Eingänge)</summary>
+    private static double Third(Resolved r) => r["Vorzeichen3"] is var s && !double.IsNaN(s) ? s : 0;
+    public override int Inputs(Resolved r) => Third(r) != 0 ? 3 : 2;
+    public override void Bind(Resolved r) { sign = r["Vorzeichen2"]; sign3 = Third(r); }
+    public override void Output(Ctx c) => c.Y[0] = c.U[0] + sign * c.U[1] + (sign3 != 0 ? sign3 * c.U[2] : 0);
 }
 internal sealed class Product : SimBlock
 {

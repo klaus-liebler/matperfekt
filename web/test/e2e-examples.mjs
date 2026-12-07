@@ -52,6 +52,7 @@ try {
     const problems = () => page.evaluate(() => window.mp.log().filter(e => e.level === 'error').map(e => e.text).join(' / '));
     if (path.endsWith('.mpm.json')) {
       if (path.includes('tank')) await page.evaluate(() => window.mp.command('u0 = 1.0; c1 = 0.5; c2 = 0.25;'));
+      if (path.includes('praktikum')) await page.evaluate(() => window.mp.command('K_ps = 2.0; T_s = 1.0; K_pr = 1.0; T_n = 1.0; T_v = 0.1; T_step = 1.0; w_before = 0.0; w_after = 10.0;'));
       await open(path);
       // trigger: Stoppzeit inf, Trigger Start bei 1 s mit 0,5 s Vorlauf, Trigger Stop 1 s nach der fallenden Flanke bei 3 s
       const m = JSON.parse(text).model, n = path.includes('trigger') ? 351 : Math.round(m.stopTime / m.step) + 1;

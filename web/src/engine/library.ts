@@ -106,8 +106,9 @@ export const library: BlockType[] = [
   // ---- Mathematik ---------------------------------------------------------------------------------
   { type: 'Gain', category: 'Mathematik', label: 'Verstärkung', inputs: 1, outputs: 1, directFeedthrough: true,
     params: [{ name: 'K', default: 2, tunable: true }] },
-  { type: 'Sum', category: 'Mathematik', label: 'Summe', inputs: 2, outputs: 1, directFeedthrough: true,
-    params: [{ name: 'Vorzeichen2', default: -1, help: '+1 oder −1 für den zweiten Eingang' }] },
+  { type: 'Sum', category: 'Mathematik', label: 'Summe', inputs: r => (r.p.Vorzeichen3 ? 3 : 2), outputs: 1, directFeedthrough: true,
+    params: [{ name: 'Vorzeichen2', default: -1, help: '+1 oder −1 für den zweiten Eingang' },
+      { name: 'Vorzeichen3', default: 0, help: '0: zwei Eingänge. +1 oder −1: dritter Eingang mit diesem Vorzeichen (wie „+++“ oder „+-+“ in Simulink)' }] },
   { type: 'Product', category: 'Mathematik', label: 'Produkt', inputs: 2, outputs: 1, directFeedthrough: true, params: [] },
   { type: 'Abs', category: 'Mathematik', label: 'Betrag', inputs: 1, outputs: 1, directFeedthrough: true, params: [] },
   { type: 'Sqrt', category: 'Mathematik', label: 'Wurzel', inputs: 1, outputs: 1, directFeedthrough: true, params: [] },

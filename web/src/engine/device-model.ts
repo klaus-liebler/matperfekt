@@ -51,7 +51,7 @@ const CODE: Record<string, Code> = {
   FromWorkspace: { id: 7, vector: n => n.v.Daten },
   Gain: { id: 8, params: ['K'] },
   SubIn: { id: 8, values: () => [1] }, SubOut: { id: 8, values: () => [1] },
-  Sum: { id: 9, params: ['Vorzeichen2'] },
+  Sum: { id: 9, params: ['Vorzeichen2'], pick: n => { if (n.p.Vorzeichen3) throw new Error('Summe mit drei Eingängen läuft noch nicht auf dem Gerät (zwei Summen hintereinander verwenden)'); return { id: 9, params: ['Vorzeichen2'] }; } },
   Product: { id: 10 }, Abs: { id: 11 }, Sqrt: { id: 12 },
   Switch: { id: 13, params: ['Schwelle'] },
   Saturation: { id: 14, params: ['Min', 'Max'] },
