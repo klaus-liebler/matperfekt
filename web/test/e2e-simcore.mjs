@@ -4,14 +4,14 @@
 // dotnet/MatPerfekt.Tests/SimulationParityTests.cs gegen eingefrorene Läufe.)
 // Voraussetzung: npm run build:dotnet && npm run build
 import { readFileSync, readdirSync } from 'node:fs';
-import { chromium } from 'playwright';
+import { launch } from './browser.mjs';
 import { preview } from 'vite';
 
 const dir = new URL('../../examples/', import.meta.url);
 const files = readdirSync(dir, { recursive: true }).map(f => f.replaceAll('\\', '/')).filter(f => /\.(cs|json)$/.test(f)).sort()
   .map(f => [f, readFileSync(new URL(f, dir), 'utf8')]);
 const server = await preview({ preview: { port: 4179, strictPort: true } });
-const browser = await chromium.launch();
+const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 1380, height: 820 } });
 let failed = false;
 const check = (ok, msg) => { console.log(`${ok ? '✓' : '✗'} ${msg}`); if (!ok) failed = true; };
@@ -50,7 +50,8 @@ try {
     await page.dblclick(`.pe-file[data-file="${path}"] .pe-name`);
     await page.waitForFunction(f => document.querySelector('.dt.active > span')?.textContent === f, path.split('/').pop());
   };
-  await page.evaluate(() => window.mp.command('u0 = 1.0; c1 = 0.5; c2 = 0.25;'));
+  // Workspace-Variablen der Beispiele tank und praktikum-pid-pt1 (sonst aus ihren Skripten)
+  await page.evaluate(() => window.mp.command('u0 = 1.0; c1 = 0.5; c2 = 0.25; K_ps = 2.0; T_s = 1.0; K_pr = 1.0; T_n = 1.0; T_v = 0.1; T_step = 1.0; w_before = 0.0; w_after = 10.0;'));
   const times = [];
   for (const [path] of files.filter(([p]) => p.endsWith('.mpm.json'))) {
     await open(path);

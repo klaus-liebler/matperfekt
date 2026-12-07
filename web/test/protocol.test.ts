@@ -1,8 +1,9 @@
-// Prüft die TypeScript-Seite gegen die echte C-Implementierung der Firmware (mit gcc kompiliert).
+// Prüft die TypeScript-Seite gegen die echte C-Implementierung der Firmware (den C-Compiler sucht host-cc.ts: cc, MT_CC oder emcc aus .NET).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { hostCc } from './host-cc';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { deviceModel } from '../src/engine/device-model';
 import { encode, FrameDecoder, withCrc, type DeviceMessage } from '../src/hw/protocol';
@@ -18,17 +19,17 @@ beforeAll(() => {
   if (js) return;
   const dir = mkdtempSync(join(tmpdir(), 'mt-'));
   exe = join(dir, 'harness'); small = join(dir, 'harness-small');
-  const cc = (out: string, extra: string[], files: string[]) => execFileSync('cc', ['-std=c11', '-Wall', '-Wextra', '-Werror', ...extra, '-I', join(fw, 'common'),
-    join(fw, 'test/host_harness.c'), join(fw, 'common/mt_protocol.c'), ...files, '-lm', '-o', out]);
-  cc(exe, [], [join(fw, 'common/mp_model.c'), join(fw, 'common/mp_vm.c')]);
-  cc(small, SMALL, []);
-});
+  const cc = (out: string, extra: string[], files: string[]) => hostCc().build(out, ['-std=c11', '-Wall', '-Wextra', '-Werror', ...extra, '-I', join(fw, 'common'),
+    join(fw, 'test/host_harness.c'), join(fw, 'common/mt_protocol.c'), ...files, '-lm']);
+  exe = cc(exe, [], [join(fw, 'common/mp_model.c'), join(fw, 'common/mp_vm.c')]);
+  small = cc(small, SMALL, []);
+}, 180000);
 
 function run(frames: Uint8Array[], ticks = 1000, tiny = false): DeviceMessage[] {
   const input = Buffer.concat(frames.map(f => Buffer.from(tiny ? withCrc(f) : f)));
   const script = tiny ? jsSmall : js;
   if (js && tiny && !jsSmall) throw new Error('MT_HARNESS_SMALL fehlt (mit SMALL übersetzt)');
-  const out: Buffer = execFileSync(script ? process.execPath : tiny ? small : exe, [...(script ? [script] : []), String(ticks)], { input });
+  const out: Buffer = script ? execFileSync(process.execPath, [script, String(ticks)], { input }) : hostCc().run(tiny ? small : exe, [String(ticks)], input);
   const msgs: DeviceMessage[] = [];
   const dec = new FrameDecoder(tiny);
   // in kleinen Stücken dekodieren, wie bei USB-Transfers

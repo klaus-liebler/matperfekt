@@ -2,11 +2,11 @@
 // anfragen), MatPerfekt startet und rechnet offline, eine neue Fassung meldet sich mit „Neue Version verfügbar“.
 // Voraussetzung: npm run build:dotnet && npm run build
 import { readFileSync, writeFileSync } from 'node:fs';
-import { chromium } from 'playwright';
+import { launch } from './browser.mjs';
 import { preview } from 'vite';
 
 const server = await preview({ preview: { port: 4183, strictPort: true } });
-const browser = await chromium.launch();
+const browser = await launch();
 const context = await browser.newContext({ viewport: { width: 1380, height: 820 } });
 const page = await context.newPage();
 let failed = false;

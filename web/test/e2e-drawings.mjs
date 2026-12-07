@@ -2,11 +2,11 @@
 // Glättungsfenster an den Griffen, Waagerechte (Klick und Umschalt-Ziehen), Schnittpunkte (Δ = T_B im SVG), Entf, Strg+Z,
 // Speichern im Modell, PNG- und SVG-Export.
 // Voraussetzung: npm run build:dotnet && npm run build
-import { chromium } from 'playwright';
+import { launch } from './browser.mjs';
 import { preview } from 'vite';
 
 const server = await preview({ preview: { port: 4179, strictPort: true } });
-const browser = await chromium.launch();
+const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
 let failed = false;
 const check = (ok, msg) => { console.log(`${ok ? '✓' : '✗'} ${msg}`); if (!ok) failed = true; };

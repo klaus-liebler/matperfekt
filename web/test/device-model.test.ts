@@ -1,9 +1,9 @@
-// Rechnet der Interpreter der Firmware (C) wie der Simulator? Übersetzt wird mit cc oder mit dem Befehl aus MT_CC.
+// Rechnet der Interpreter der Firmware (C) wie der Simulator? Den C-Compiler sucht host-cc.ts (cc, MT_CC oder emcc aus .NET).
 import { boardOf } from '../src/engine/boards';
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { hostCc } from './host-cc';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { deviceModel } from '../src/engine/device-model';
 import { ioPins } from '../src/engine/io';
@@ -16,16 +16,15 @@ import { Simulator } from './core';
 import { flatten } from '../src/engine/submodel';
 import { parse } from '../src/model-io';
 
-const fw = resolve(__dirname, '../../firmware'), cc = process.env.MT_CC;
+const fw = resolve(__dirname, '../../firmware');
 let exe = '';
 beforeAll(() => {
-  exe = join(mkdtempSync(join(tmpdir(), 'mp-')), cc ? 'model.cjs' : 'model');
-  execFileSync(cc ?? 'cc', ['-std=gnu11', '-O1', '-Wall', '-Wextra', '-Werror', '-I', join(fw, 'common'),
-    join(fw, 'test/model_harness.c'), join(fw, 'common/mp_model.c'), join(fw, 'common/mp_vm.c'), '-lm', '-o', exe], { shell: !!cc, stdio: 'pipe' });
+  exe = hostCc().build(join(mkdtempSync(join(tmpdir(), 'mp-')), 'model'), ['-std=gnu11', '-O1', '-Wall', '-Wextra', '-Werror', '-I', join(fw, 'common'),
+    join(fw, 'test/model_harness.c'), join(fw, 'common/mp_model.c'), join(fw, 'common/mp_vm.c'), '-lm']);
 }, 120000);
 
 const runImage = (image: Uint8Array, steps: number) =>
-  execFileSync(cc ? process.execPath : exe, [...(cc ? [exe] : []), String(steps)], { input: image, maxBuffer: 1e9 }).toString().trimEnd();
+  hostCc().run(exe, [String(steps)], Buffer.from(image)).toString().trimEnd();
 /** Liefert je Schritt die Werte der Blöcke "To Workspace". */
 const runC = (m: Model, steps: number) => runImage(deviceModel(m).image, steps).split('\n').map(l => l.trim().split(' ').map(Number));
 

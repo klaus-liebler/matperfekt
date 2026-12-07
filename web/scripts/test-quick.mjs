@@ -6,7 +6,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 const dir = join(import.meta.dirname, '../test');
-const HEAVY = /from '\.\/core'|compileCSharp|withRoslyn|dotnet|execFileSync|MT_CC|playwright/;
+const HEAVY = /from '\.\/core'|hostCc|compileCSharp|withRoslyn|dotnet|execFileSync|MT_CC|playwright/;
 const quick = readdirSync(dir).filter(f => f.endsWith('.test.ts') && !HEAVY.test(readFileSync(join(dir, f), 'utf8'))).map(f => `test/${f}`);
 const extra = process.argv.slice(2);
 console.log(`test:quick: ${quick.length} Dateien${extra.length ? ` + ${extra.join(' ')}` : ''}`);

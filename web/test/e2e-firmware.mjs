@@ -2,11 +2,11 @@
 // einen nachgebildeten seriellen Port mit ROM-Bootloader des ESP32-S3, danach verbindet die App wieder über WebUSB und
 // das Gerät meldet die neue Fassung. Dazu: anderer Chip (ESP32-C6) gibt eine klare Meldung.
 // Voraussetzung: npm run build:dotnet && npm run build
-import { chromium } from 'playwright';
+import { launch } from './browser.mjs';
 import { preview } from 'vite';
 
 const server = await preview({ preview: { port: 4181, strictPort: true } });
-const browser = await chromium.launch();
+const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 let failed = false;
 const check = (ok, msg) => { console.log(`${ok ? '✓' : '✗'} ${msg}`); if (!ok) failed = true; };

@@ -1,12 +1,12 @@
 // Lernsystem im echten Browser: Jede Lektion jedes eingebauten Kurses wird mit der Musterlösung gelöst,
 // danach müssen alle Prüfungen grün sein. Ein Kurs allein: node test/e2e-learn.mjs <kurs-id>
 // Voraussetzung: npm run build:dotnet && npm run build
-import { chromium } from 'playwright';
+import { launch } from './browser.mjs';
 import { preview } from 'vite';
 
 const only = process.argv[2];
 const server = await preview({ preview: { port: 4178, strictPort: true } });
-const browser = await chromium.launch();
+const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 let failed = false;
 const check = (ok, msg) => { console.log(`${ok ? '✓' : '✗'} ${msg}`); if (!ok) failed = true; };

@@ -1,14 +1,14 @@
 // Öffnet jede Datei aus examples/ in der gebauten Anwendung: Modelle simulieren, Skripte laufen, C#-Blöcke übersetzen.
 // Voraussetzung: npm run build:dotnet && npm run build
 import { readFileSync, readdirSync } from 'node:fs';
-import { chromium } from 'playwright';
+import { launch } from './browser.mjs';
 import { preview } from 'vite';
 
 const dir = new URL('../../examples/', import.meta.url);
 const files = readdirSync(dir, { recursive: true }).map(f => f.replaceAll('\\', '/')).filter(f => /\.(cs|json)$/.test(f)).sort()
   .map(f => [f, readFileSync(new URL(f, dir), 'utf8')]);
 const server = await preview({ preview: { port: 4175, strictPort: true } });
-const browser = await chromium.launch();
+const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 1380, height: 820 } });
 let failed = false;
 const check = (ok, msg) => { console.log(`${ok ? '✓' : '✗'} ${msg}`); if (!ok) failed = true; };

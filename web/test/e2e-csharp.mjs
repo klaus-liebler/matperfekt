@@ -1,11 +1,11 @@
 // End-to-End-Test im echten Chromium: .NET-Laufzeit laden, C# mit Roslyn kompilieren, C#-Blöcke simulieren.
 // Voraussetzung: npm run build:dotnet && npm run build
-import { chromium } from 'playwright';
+import { launch } from './browser.mjs';
 import { preview } from 'vite';
 
 const server = await preview({ preview: { port: 4173, strictPort: true } });
 const url = 'http://localhost:4173/';
-const browser = await chromium.launch();
+const browser = await launch();
 const page = await browser.newPage();
 const errors = [];
 page.on('pageerror', e => errors.push(e.message));

@@ -1,24 +1,23 @@
 // Rechnet der Interpreter für C#-Blöcke (firmware/common/mp_vm.c) wie die echten C#-Blöcke?
 // Die Sollwerte und den Bytecode schreibt dotnet/MatPerfekt.Tests/DeviceCodeTests.cs nach fixtures/cs-device.json.
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { hostCc } from './host-cc';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-const fw = resolve(__dirname, '../../firmware'), cc = process.env.MT_CC;
+const fw = resolve(__dirname, '../../firmware');
 interface Case { name: string; program: number[]; params: number[]; states: number; init: number[]; y: number[]; dx: number[][] }
 const { cases } = JSON.parse(readFileSync(join(__dirname, 'fixtures/cs-device.json'), 'utf8')) as { cases: Case[] };
 
 let exe = '';
 beforeAll(() => {
-  exe = join(mkdtempSync(join(tmpdir(), 'vm-')), cc ? 'vm.cjs' : 'vm');
-  execFileSync(cc ?? 'cc', ['-std=gnu11', '-O1', '-Wall', '-Wextra', '-Werror', '-I', join(fw, 'common'),
-    join(fw, 'test/vm_harness.c'), join(fw, 'common/mp_vm.c'), '-lm', '-o', exe], { shell: !!cc, stdio: 'pipe' });
+  exe = hostCc().build(join(mkdtempSync(join(tmpdir(), 'vm-')), 'vm'), ['-std=gnu11', '-O1', '-Wall', '-Wextra', '-Werror', '-I', join(fw, 'common'),
+    join(fw, 'test/vm_harness.c'), join(fw, 'common/mp_vm.c'), '-lm']);
 }, 120000);
 
 const run = (input: string) =>
-  execFileSync(cc ? process.execPath : exe, cc ? [exe] : [], { input, maxBuffer: 1e8 }).toString().trimEnd().split('\n').map(l => l.trim());
+  hostCc().run(exe, [], input).toString().trimEnd().split('\n').map(l => l.trim());
 
 /** Eingänge und Zustände je Schritt wie in DeviceCodeTests.cs */
 function steps(c: Case) {
