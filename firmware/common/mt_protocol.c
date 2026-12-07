@@ -1,4 +1,8 @@
+#ifdef MT_NO_MODELS   // kleine Geräte: nur Ein- und Ausgänge für Modelle im Browser
+#include "mt_protocol.h"
+#else
 #include "mp_model.h"
+#endif
 #include <stdlib.h>
 #include <string.h>
 
@@ -6,11 +10,11 @@ static const mt_config_t *cfg;    // gilt gerade: das eigene oder das geladene M
 static const mt_config_t *own;
 
 // ---- Senden -----------------------------------------------------------------
-static uint8_t tx[4 + MT_MAX_PAYLOAD];
+static uint8_t tx[4 + MT_MAX_PAYLOAD + 2];   // + CRC bei MT_CRC
 static size_t tx_len;
 
 static void tx_begin(uint8_t type) { tx[0] = MT_SYNC; tx[1] = type; tx_len = 4; }
-static void put_u8(uint8_t v) { if (tx_len < sizeof tx) tx[tx_len++] = v; }
+static void put_u8(uint8_t v) { if (tx_len < 4 + MT_MAX_PAYLOAD) tx[tx_len++] = v; }
 static void put_u16(uint16_t v) { put_u8(v & 0xFF); put_u8(v >> 8); }
 static void put_u32(uint32_t v) { put_u16(v & 0xFFFF); put_u16(v >> 16); }
 static void put_f32(float f) { uint32_t u; memcpy(&u, &f, 4); put_u32(u); }
@@ -19,14 +23,29 @@ static void put_str(const char *s) {
     put_u8((uint8_t)n);
     for (size_t i = 0; i < n; i++) put_u8((uint8_t)s[i]);
 }
+uint16_t mt_crc16(const uint8_t *p, size_t n) {
+    uint16_t c = 0xFFFF;
+    while (n--) {
+        c ^= (uint16_t)*p++ << 8;
+        for (uint8_t k = 0; k < 8; k++) c = c & 0x8000 ? (uint16_t)(c << 1) ^ 0x1021 : (uint16_t)(c << 1);
+    }
+    return c;
+}
+
 static bool tx_end(void) {
     uint16_t n = (uint16_t)(tx_len - 4);
     tx[2] = n & 0xFF; tx[3] = n >> 8;
+#ifdef MT_CRC   // serielle Leitung: CRC-16 hinter dem Rahmen (docs/protocol.md)
+    uint16_t c = mt_crc16(tx, tx_len);
+    tx[tx_len] = c & 0xFF; tx[tx_len + 1] = c >> 8;
+    return cfg->write(tx, tx_len + 2, cfg->ctx);
+#else
     return cfg->write(tx, tx_len, cfg->ctx);
+#endif
 }
 static void send_error(uint8_t code, const char *msg) { tx_begin(MT_ERROR); put_u8(code); put_str(msg); tx_end(); }
 
-static uint16_t get_u16(const uint8_t *p) { return (uint16_t)(p[0] | p[1] << 8); }
+static uint16_t get_u16(const uint8_t *p) { return (uint16_t)(p[0] | (uint16_t)p[1] << 8); }   // int kann 16 Bit haben (AVR)
 static uint32_t get_u32(const uint8_t *p) { return get_u16(p) | (uint32_t)get_u16(p + 2) << 16; }
 
 // ---- Streaming-Zustand -------------------------------------------------------
@@ -39,12 +58,12 @@ static float batch[MT_MAX_PAYLOAD / 4];
 static void start(uint16_t dec, uint32_t mask) {
     n_sel = 0;
     for (uint8_t i = 0; i < cfg->n_signals && i < MT_MAX_SIGNALS; i++)
-        if (mask & (1u << i)) sel[n_sel++] = i;
+        if (mask & ((uint32_t)1 << i)) sel[n_sel++] = i;
     if (!n_sel || !dec) { send_error(MT_ERR_ARG, "Maske leer oder Dezimierung 0"); return; }
     decimation = dec;
     // So viele Samples pro Rahmen, dass er <= 512 Byte bleibt und höchstens ~20 ms Latenz entstehen.
-    uint32_t by_size = (512 - 4 - 8) / (4u * n_sel);
-    uint32_t by_time = cfg->base_rate_hz / (dec * 50u);
+    uint32_t by_size = ((MT_MAX_PAYLOAD < 512 ? MT_MAX_PAYLOAD + 4 : 512) - 4 - 8) / (4u * n_sel);
+    uint32_t by_time = cfg->base_rate_hz / ((uint32_t)dec * 50u);
     uint32_t m = by_size < by_time ? by_size : by_time;
     batch_max = (uint8_t)(m < 1 ? 1 : m > 255 ? 255 : m);
     batch_n = 0; dec_count = 0; seq = 0;
@@ -130,6 +149,9 @@ static uint8_t cap_pins;
 static uint32_t cap_total, cap_sent;
 static const uint16_t *cap_data;
 
+/** Werte je CAPTURE_DATA-Rahmen */
+#define CAP_CHUNK ((MT_MAX_PAYLOAD - 8) / 2 < 240 ? (MT_MAX_PAYLOAD - 8) / 2 : 240)
+
 static void capture_stop(void) {
     if (cap_on) cfg->io->capture(NULL, 0, 0, 0, false);
     cap_on = cap_ready = false;
@@ -161,7 +183,7 @@ static void capture_tick(void) {
     const uint16_t *d = cap_data;
     // Was nicht in den Sendepuffer passt, kommt im nächsten Takt noch einmal.
     for (uint8_t k = 0; k < 4 && cap_sent < cap_total; k++) {
-        uint32_t m = cap_total - cap_sent < 240 ? cap_total - cap_sent : 240;
+        uint32_t m = cap_total - cap_sent < CAP_CHUNK ? cap_total - cap_sent : CAP_CHUNK;
         tx_begin(MT_CAPTURE_DATA); put_u32(cap_total); put_u32(cap_sent);
         for (uint32_t i = 0; i < m; i++) put_u16(d[cap_sent + i]);
         if (!tx_end()) return;
@@ -179,6 +201,7 @@ static void io_tick(uint32_t tick) {
 }
 
 // ---- Modelle vom Browser ---------------------------------------------------------
+#ifndef MT_NO_MODELS
 static uint8_t *image;
 static uint32_t image_size, image_len;
 static mt_config_t loaded;
@@ -267,15 +290,19 @@ bool mt_model_tick(void) {
     if (us > run_us) run_us = us;
     mt_sample(run_tick++);
     // Dauernd zu langsam: lieber anhalten, als mit falschem Takt zu regeln
-    overruns = us > mp_model.step_ms * 900u ? overruns + 1 : 0;
+    overruns = us > mp_model.step_ms * 900ul ? overruns + 1 : 0;
     if (!stable) model_halt(mp_model.error ? mp_model.error : "Modell ist instabil (Schrittweite zu groß?)");
     else if (overruns >= 20) model_halt("Modell rechnet zu lange für diese Schrittweite");
     else if ((run_ms - 1) / 200 != (run_ms - 1 + mp_model.step_ms) / 200) model_state("");
     return true;
 }
+#else
+static void model_unload(void) {}
+bool mt_model_tick(void) { return false; }
+#endif
 
 // ---- Empfangen ---------------------------------------------------------------
-static uint8_t rx[4 + MT_MAX_PAYLOAD];
+static uint8_t rx[4 + MT_MAX_PAYLOAD + 2];
 static size_t rx_len;
 
 static float get_f32(const uint8_t *p) { uint32_t u = get_u32(p); float f; memcpy(&f, &u, 4); return f; }
@@ -287,6 +314,7 @@ static void handle(uint8_t type, const uint8_t *p, uint16_t n) {
         put_u8(MT_PROTOCOL_VERSION); put_u32(cfg->base_rate_hz);
         put_u8(cfg->n_signals); put_u8(cfg->n_params); put_str(cfg->device_name);
         put_str(own->firmware ? own->firmware : "");
+        put_str(own->board ? own->board : "");
         tx_end();
         break;
     case MT_LIST:
@@ -330,10 +358,15 @@ static void handle(uint8_t type, const uint8_t *p, uint16_t n) {
         put_u8(cfg->io->pwm_timers); put_u8(cfg->io->pwm_channels);
         put_u32(cfg->io->pwm_min_hz); put_u32(cfg->io->pwm_max_hz); put_u8(cfg->io->n_pins);
         for (uint8_t i = 0; i < cfg->io->n_pins; i++) { put_u8(cfg->io->pins[i].pin); put_u8(cfg->io->pins[i].caps); put_u8(cfg->io->pins[i].pwm_group); }
+        put_u8(cfg->io->servo_group);
         tx_end();
         break;
+#ifndef MT_NO_MODELS
     case MT_MODEL_LOAD: model_load(p, n); break;
     case MT_MODEL_RUN: model_run(p, n); break;
+#else
+    case MT_MODEL_LOAD: case MT_MODEL_RUN: send_error(MT_ERR_MODEL, "Dieses Gerät rechnet keine Modelle: bitte Echtzeit (Modell im Browser) verwenden"); break;
+#endif
     case MT_BOOTLOADER:
         if (!own->bootloader) { send_error(MT_ERR_ARG, "Dieses Gerät kann nicht selbst in den Bootloader wechseln"); break; }
         own->bootloader();
@@ -349,12 +382,22 @@ void mt_rx(const uint8_t *data, size_t len) {
         if (rx_len == 0 && b != MT_SYNC) continue;          // resynchronisieren
         rx[rx_len++] = b;
         if (rx_len == 4 && get_u16(rx + 2) > MT_MAX_PAYLOAD) { rx_len = 0; continue; }
+#ifdef MT_CRC   // falscher CRC: Rahmen verwerfen, ab dem nächsten SYNC neu
+        if (rx_len >= 4 && rx_len == 6u + get_u16(rx + 2)) {
+            uint16_t n = get_u16(rx + 2);
+            if (mt_crc16(rx, 4u + n) == get_u16(rx + 4 + n)) handle(rx[1], rx + 4, n);
+            rx_len = 0;
+        }
+#else
         if (rx_len >= 4 && rx_len == 4u + get_u16(rx + 2)) {
             handle(rx[1], rx + 4, get_u16(rx + 2));
             rx_len = 0;
         }
+#endif
     }
 }
+
+void mt_rx_idle(void) { rx_len = 0; }
 
 void mt_init(const mt_config_t *c) {
     if (cfg) model_unload();

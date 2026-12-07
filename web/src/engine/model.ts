@@ -31,6 +31,8 @@ export interface Model extends Diagram {
   maxStep?: number;
   /** Stoppzeit inf: so viele Sekunden bleiben erhalten (Ringpuffer, Vorgabe BUFFER_S) */
   buffer?: number;
+  /** Board für die Hardware-Blöcke (engine/boards.ts), fehlt: ESP32-S3. Gilt, solange kein Gerät verbunden ist */
+  board?: string;
 }
 export const BUFFER_S = 60;
 /** Wie viele Schritte ein Lauf höchstens behält: bei Stoppzeit inf die letzten buffer Sekunden, sonst alle */

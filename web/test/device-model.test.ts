@@ -1,4 +1,5 @@
 // Rechnet der Interpreter der Firmware (C) wie der Simulator? Übersetzt wird mit cc oder mit dem Befehl aus MT_CC.
+import { boardOf } from '../src/engine/boards';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -228,6 +229,7 @@ describe('Modell auf dem Gerät', () => {
     let ok = 0;
     for (const f of readdirSync(dir)) {
       const m = parse(readFileSync(join(dir, f), 'utf8')).model;
+      if (!boardOf(m.board).models) continue;   // Arduino Mega: Modelle nur im Browser
       let image;
       try { image = deviceModel(m).image; } catch (e) { expect((e as Error).message).toMatch(/C#-Blöcke|Schrittweite|nicht auf dem Gerät/); continue; }
       expect(runImage(image, 5), f).not.toContain('Fehler');

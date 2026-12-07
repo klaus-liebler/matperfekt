@@ -10,7 +10,8 @@ import { setAppRibbon } from '@klaus-liebler/ui-shell/shell/ribbon.ts';
 import { library, byType, onLibraryChange } from '../engine/library';
 import { expressionsOf, numericParams, problemOf, withValues, workspaceSignals, type Values } from '../engine/expressions';
 import { BUFFER_S, SOLVERS, type BlockInstance, type Diagram, type Line, type Shape, type ShapeType, type Solver } from '../engine/model';
-import { CAPTURE_VALUES, ESP32S3, ioPins, ioProblems, isIo, pinNote, type Recording } from '../engine/io';
+import { ioPins, ioProblems, isIo, SERVO_PIN, type Recording } from '../engine/io';
+import { BOARDS, boardOf, DEFAULT_BOARD, type Board, type BoardId } from '../engine/boards';
 import { keyName, knobOf, knobProblem, limit, stepped } from '../engine/knob';
 import { DeviceRun } from '../engine/device-run';
 import { Realtime, type LiveRun } from '../engine/realtime';
@@ -192,7 +193,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   }
 
   private load(run = true) {
-    Object.assign(model, { solver: undefined, relTol: undefined, maxStep: undefined, buffer: undefined, shapes: undefined }, this.doc!.model);
+    Object.assign(model, { solver: undefined, relTol: undefined, maxStep: undefined, buffer: undefined, board: undefined, shapes: undefined }, this.doc!.model);
     // Rückgängig ändert das Modell, nicht die offenen Scope-Fenster
     for (const { block: b, key } of allBlocks(model)) {
       const w = this.windows.get(key);
@@ -427,8 +428,10 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     });
   }
 
-  /** Pins und PWM-Frequenzen, die nicht zum Gerät passen. Ohne Gerät gilt der ESP32-S3. */
-  private ioProblems() { return ioProblems(this.flat().blocks.map(b => ({ ...b, params: numericParams(b, this.values) })), connectedDevice()?.io ?? ESP32S3); }
+  /** Board, für das die Hardware-Blöcke gelten: das verbundene Gerät, sonst das im Modell eingestellte */
+  private board(): Board { return connectedDevice()?.board ?? boardOf(model.board); }
+  /** Pins und PWM-Frequenzen, die nicht zum Gerät passen. Ohne Gerät gilt das Board des Modells. */
+  private ioProblems() { return ioProblems(this.flat().blocks.map(b => ({ ...b, params: numericParams(b, this.values) })), connectedDevice()?.io ?? this.board().caps); }
 
   private starting = false;
   private async startLive() {
@@ -458,6 +461,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     if (this.starting) return;
     const doc = this.doc, hw = connectedDevice() ?? await this.connectFirst();
     if (!hw) return;
+    if (!this.board().models) { this.fail(new Error(`${this.board().name}: Modelle laufen nicht auf dem Gerät (8 KB RAM). Bitte „Echtzeit“ nehmen: Das Modell rechnet im Browser, das Board liefert die Ein- und Ausgänge`)); return; }
     let run: DeviceRun | undefined;
     this.at = undefined;
     this.knobs.clear();
@@ -535,7 +539,9 @@ export class ModelApp extends LitElement implements WorkspaceApp {
       if (problem) throw new Error(`${problem[0]}: ${problem[1]}`);
       if (!pins.length) throw new Error('Das Modell hat keinen analogen Eingang');
       // Stoppzeit inf: Ringpuffer im Gerät, bis Stopp. Es bleiben die letzten Sekunden laut „Speicher“, soweit der Speicher des Geräts reicht.
-      const rate = Math.round(1 / model.step), ring = model.stopTime === Infinity, fit = Math.floor(CAPTURE_VALUES / pins.length);
+      const rate = Math.round(1 / model.step), ring = model.stopTime === Infinity, board = this.board(), fit = Math.floor(board.captureValues / pins.length);
+      const badRate = board.captureRate(rate, pins.length);
+      if (badRate) throw new Error(`${badRate}. Schrittweite anpassen (jetzt ${model.step} s, also ${rate} Hz)`);
       const samples = Math.min(fit, Math.round((ring ? model.buffer ?? BUFFER_S : model.stopTime) * rate) + 1);
       if (!ring && samples < Math.round(model.stopTime * rate) + 1) throw new Error(`Das Gerät fasst ${fit} Werte je Eingang, also ${((fit - 1) / rate).toFixed(1)} s bei ${rate} Hz: Stoppzeit verkleinern oder inf (Ringpuffer)`);
       this.capturing = true;
@@ -559,7 +565,9 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   /** Auf Gerät/Aufzeichnen ohne Verbindung: gleich verbinden (Auswahl des Browsers), danach geht es weiter */
   private async connectFirst() {
     this.result = { text: 'Gerät verbinden …', kind: 'busy' };
-    const hw = await ensureDevice();
+    const hw = await ensureDevice(boardOf(model.board).transport);
+    if (hw && hw.board && model.board !== undefined && hw.board.id !== boardOf(model.board).id)
+      log('Hardware', `Das Modell ist für ${boardOf(model.board).name} eingestellt, verbunden ist ${hw.board.name}: Pins werden für ${hw.board.name} geprüft`, 'warn');
     this.result = hw ? { text: `Verbunden mit ${hw.deviceName ?? 'Gerät'}`, kind: 'ok' } : { text: 'Kein Gerät verbunden: Auswahl abgebrochen. Gerät per USB anschließen und noch einmal starten', kind: 'warning' };
     return hw;
   }
@@ -870,7 +878,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     if (!bt) return html`${this.renderHead(nothing, name, b.type)}<div class="ma-props-scroll"><p class="hint">Blocktyp fehlt. C#-Code neu kompilieren.</p></div>`;
     const g = look(bt, b.params, numericParams(b, this.values), undefined, b.ports);
     const icon = html`<svg class="ma-icon blk ${b.type.startsWith(CS_PREFIX) ? 'cs' : ''}" viewBox="-1 -1 ${g.w + 2} ${g.h + 2}" aria-hidden="true">${unsafeSVG(g.svg)}</svg>`;
-    const pin = isIo(b.type) ? this.ioProblems().get(this.key(b)) : undefined, note = isIo(b.type) && !pin ? pinNote(Number(numericParams(b, this.values).Pin ?? (b.type === 'RgbLed' ? 48 : 1))) : undefined;
+    const pin = isIo(b.type) ? this.ioProblems().get(this.key(b)) : undefined, note = isIo(b.type) && !pin ? this.board().pinNote(Number(numericParams(b, this.values).Pin ?? (b.type === 'RgbLed' ? 48 : b.type === 'Servo' ? SERVO_PIN : 1))) : undefined;
     const shown = bt.params.filter(p => !p.when || p.when(resolve(bt, numericParams(b, this.values)).p));
     const rows = (list: ParamDef[]) => list.map(p => this.row(p.name, p.tunable ? this.tunableInput(b, bt, p) : this.paramInput(b, p), p.help, p.tunable && !b.ports?.includes(p.name), unitOf(p)));
     const fixed = shown.filter(p => !p.tunable), tunable = shown.filter(p => p.tunable);
@@ -979,6 +987,9 @@ export class ModelApp extends LitElement implements WorkspaceApp {
           inp.classList.toggle('bad', !ok);
           if (ok) { model.maxStep = text && v < model.step ? v : undefined; this.commit(); }
         }}></label>` : nothing}
+      ${this.flat().blocks.some(b => isIo(b.type)) || model.board ? html`<label title="Board für die Hardware-Blöcke: Danach richten sich die erlaubten Pins und der Weg der Verbindung (ESP32-S3: WebUSB, Arduino: Web Serial). Ein verbundenes Gerät meldet sein Board selbst">Board
+        <select ?disabled=${!this.doc} .value=${live(model.board ?? DEFAULT_BOARD)} @change=${(e: Event) => { const v = (e.target as HTMLSelectElement).value as BoardId; model.board = v === DEFAULT_BOARD ? undefined : v; this.commit(); }}>
+        ${Object.values(BOARDS).map(x => html`<option value=${x.id}>${x.name}</option>`)}</select></label>` : nothing}
       <label>Solver <select ?disabled=${!this.doc} .value=${live(model.solver ?? 'rk4')} @change=${(e: Event) => { model.solver = (e.target as HTMLSelectElement).value as Solver; this.commit(); }}>
         ${Object.entries(SOLVERS).map(([k, v]) => html`<option value=${k}>${v}</option>`)}</select></label>
     </div><span class="rb-group-caption">Einstellungen</span>`;

@@ -57,6 +57,7 @@ static const mt_config_t mt_cfg = {
     .micros = micros,
     .firmware = firmware,
     .bootloader = reboot_bootloader,
+    .board = "esp32s3",
 };
 
 static void control_task(void *arg) {

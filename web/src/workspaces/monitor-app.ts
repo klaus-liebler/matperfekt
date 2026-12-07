@@ -6,6 +6,7 @@ import { setAppStatus } from '@klaus-liebler/ui-shell/shell/status-bar.ts';
 import { setAppRibbon } from '@klaus-liebler/ui-shell/shell/ribbon.ts';
 import type { ConnectionState } from '@klaus-liebler/ui-shell/shell/app-shell.ts';
 import { Monitor } from '../ui/monitor';
+import type { Transport } from '../hw/link';
 import { log } from '../log';
 
 const listeners = new Set<() => void>();
@@ -15,11 +16,12 @@ let device: Monitor | undefined;
 export const connectedDevice = () => (device?.connected ? device : undefined);
 /**
  * Verbundenes Gerät oder jetzt verbinden: ein schon freigegebenes Gerät ohne Dialog, sonst die Geräteauswahl des Browsers.
+ * transport: Weg des Boards, für das das Modell eingestellt ist (usb: ESP32-S3, serial: Arduino Mega).
  * Aus dem Klick-Handler aufrufen (die Auswahl braucht die Geste des Klicks). undefined: abgebrochen oder kein Gerät.
  */
-export async function ensureDevice(): Promise<Monitor | undefined> {
-  if (!device || device.connected || !('usb' in navigator)) return connectedDevice();
-  if (!(await device.connect(true)) && !(await device.connect())) return undefined;
+export async function ensureDevice(transport: Transport = Monitor.lastTransport()): Promise<Monitor | undefined> {
+  if (!device || device.connected) return connectedDevice();
+  if (!(await device.connect(true, transport)) && !(await device.connect(false, transport))) return undefined;
   return connectedDevice();
 }
 /** Für die Verbindungsanzeige in der Statusleiste. */
@@ -27,7 +29,7 @@ export const deviceConnection = {
   state: () => connState,
   onChange: (cb: () => void) => { listeners.add(cb); },
   get name() { return connectedDevice()?.deviceName; },
-  get title() { return this.name ? `Über WebUSB verbunden mit ${this.name}. Klick öffnet den Gerätemonitor.` : 'Kein Gerät verbunden. Klick verbindet ein Gerät über WebUSB.'; },
+  get title() { return this.name ? `Über ${connectedDevice()?.transport === 'serial' ? 'Web Serial' : 'WebUSB'} verbunden mit ${this.name}. Klick öffnet den Gerätemonitor.` : 'Kein Gerät verbunden. Klick verbindet ein Gerät (ESP32-S3 über WebUSB, Arduino über Web Serial).'; },
 };
 
 @customElement('monitor-app')
@@ -55,7 +57,8 @@ export class MonitorApp extends LitElement implements WorkspaceApp {
   onShow() { this.visible = true; this.timer = window.setInterval(() => this.tick++, 1000); this.monitor?.visibilityChanged(); }
   onHide() { this.visible = false; clearInterval(this.timer); this.monitor?.visibilityChanged(); }
 
-  connect() { if (this.monitor && !this.monitor.connected) void this.monitor.connect(); }
+  /** transport fehlt: der zuletzt benutzte Weg */
+  connect(transport?: Transport) { if (this.monitor && !this.monitor.connected) void this.monitor.connect(false, transport); }
   disconnect() { if (this.monitor?.connected) void this.monitor.disconnect(); }
   /** Dialog „Firmware installieren“ (wird erst jetzt geladen) */
   async installFirmware() {
@@ -63,7 +66,8 @@ export class MonitorApp extends LitElement implements WorkspaceApp {
     const { openFirmwareDialog } = await import('../ui/firmware-dialog');
     openFirmwareDialog(m && {
       get connected() { return m.connected; }, get firmware() { return m.firmware; },
-      bootloader: () => m.bootloader(), reconnect: () => m.connect(true),
+      get board() { return m.board?.id; }, get transport() { return m.transport; },
+      bootloader: () => m.bootloader(), reconnect: t => m.connect(true, t), disconnect: () => m.disconnect(),
     });
   }
 
@@ -78,11 +82,12 @@ export class MonitorApp extends LitElement implements WorkspaceApp {
     setAppRibbon(this, [
       { id: 'doc', label: 'Gerät', groups: [
         { label: 'Verbindung', commands: [
-          { id: 'connect', label: 'Verbinden', icon: 'device', disabled: on, title: 'ESP32-S3 über WebUSB verbinden (Chrome/Edge)', run: () => this.connect() },
+          { id: 'connect', label: 'ESP32-S3 verbinden', icon: 'device', disabled: on, title: 'ESP32-S3 über WebUSB verbinden (Chrome/Edge)', run: () => this.connect('usb') },
+          { id: 'connect-serial', label: 'Arduino verbinden', icon: 'device', disabled: on, title: 'Arduino Mega 2560 mit MatPerfekt-Firmware über Web Serial verbinden (Chrome/Edge)', run: () => this.connect('serial') },
           { id: 'disconnect', label: 'Trennen', icon: 'stop', disabled: !on, run: () => this.disconnect() },
         ] },
         { label: 'Firmware', commands: [
-          { id: 'firmware', label: 'Firmware installieren', icon: 'download-run', title: 'MatPerfekt-Firmware auf einen ESP32-S3 flashen (Web Serial, Chrome/Edge), auch zum Aktualisieren', run: () => void this.installFirmware() },
+          { id: 'firmware', label: 'Firmware installieren', icon: 'download-run', title: 'MatPerfekt-Firmware auf einen ESP32-S3 oder Arduino Mega 2560 flashen (Web Serial, Chrome/Edge), auch zum Aktualisieren', run: () => void this.installFirmware() },
         ] },
       ] },
     ]);

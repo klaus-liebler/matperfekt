@@ -25,6 +25,7 @@ import './monitor-app';
 import { learn } from '../learn/learn';
 import { progress } from '../learn/progress';
 import '../learn/learn-panel';
+import type { Transport } from '../hw/link';
 
 const KINDS = Object.keys(KIND_LABEL) as FileKind[];
 
@@ -115,9 +116,10 @@ export class StudioApp extends LitElement implements WorkspaceApp {
         ...favorites.list.map((x): RibbonCommand => ({ id: `fav-${x.name}`, label: x.name, icon: 'run', size: 'small', title: x.command, run: () => favorites.run(x) })),
       ] },
       { label: 'Hardware', commands: [
-        { id: 'device', label: 'Gerät verbinden', icon: 'device', title: 'ESP32-S3 über WebUSB verbinden (Chrome/Edge). Das offene Modell bleibt vorn', run: () => this.connectDevice() },
+        { id: 'device', label: 'Gerät verbinden', icon: 'device', title: 'ESP32-S3 über WebUSB verbinden (Chrome/Edge). Das offene Modell bleibt vorn', run: () => this.connectDevice('usb') },
+        { id: 'device-serial', label: 'Arduino verbinden', icon: 'device', title: 'Arduino Mega 2560 über Web Serial verbinden (Chrome/Edge). Das offene Modell bleibt vorn', run: () => this.connectDevice('serial') },
         { id: 'monitor', label: 'Gerätemonitor', icon: 'device', title: 'Signale des Geräts live, Parameter verstellen (Monitor & Tune)', run: () => this.openDevice() },
-        { id: 'firmware', label: 'Firmware installieren', icon: 'download-run', title: 'MatPerfekt-Firmware auf einen ESP32-S3 flashen (Web Serial, Chrome/Edge), auch zum Aktualisieren', run: () => void this.monitor.installFirmware() },
+        { id: 'firmware', label: 'Firmware installieren', icon: 'download-run', title: 'MatPerfekt-Firmware auf einen ESP32-S3 oder Arduino Mega 2560 flashen (Web Serial, Chrome/Edge), auch zum Aktualisieren', run: () => void this.monitor.installFirmware() },
       ] },
     ] };
   }
@@ -154,7 +156,7 @@ export class StudioApp extends LitElement implements WorkspaceApp {
   }
 
   /** Verbindet nur, ohne den Gerätemonitor zu öffnen */
-  connectDevice() { this.monitor.connect(); }
+  connectDevice(transport?: Transport) { this.monitor.connect(transport); }
   /** Gerätemonitor öffnen, verbindet auch */
   openDevice() {
     documents.activate(documents.active('device') ?? new DeviceDoc());

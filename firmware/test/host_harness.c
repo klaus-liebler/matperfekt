@@ -42,11 +42,19 @@ static const uint16_t *captured(bool end, uint32_t *samples) {
     return cap;
 }
 static const mt_pin_t pins[] = {{1, 15, MT_PWM_FREE}, {2, 3, 0}, {3, 8, 1}};
-static const mt_io_driver_t io = {pins, 3, 4, 8, 20, 19531, configure, rd, set, capture, captured};
+#ifdef MT_NO_MODELS   // wie ein kleines Gerät (Arduino Mega): Servos am Timer der Gruppe 1
+static const mt_io_driver_t io = {pins, 3, 4, 8, 20, 19531, configure, rd, set, capture, captured, 1};
+#else
+static const mt_io_driver_t io = {pins, 3, 4, 8, 20, 19531, configure, rd, set, capture, captured, 0};
+#endif
 
 int main(int argc, char **argv) {
     int ticks = argc > 1 ? atoi(argv[1]) : 1000;
-    mt_config_t cfg = {"Host-Test", 1000, signals, 4, params, 3, wr, NULL, &io, NULL, NULL, NULL};
+#ifdef MT_NO_MODELS   // meldet ein Board
+    mt_config_t cfg = {"Host-Test", 1000, signals, 4, params, 3, wr, NULL, &io, NULL, NULL, NULL, "klein"};
+#else
+    mt_config_t cfg = {"Host-Test", 1000, signals, 4, params, 3, wr, NULL, &io, NULL, NULL, NULL, NULL};
+#endif
     mt_init(&cfg);
     static uint8_t in[65536];
     size_t n = fread(in, 1, sizeof in, stdin), i = 0;

@@ -1,0 +1,290 @@
+{
+  "format": "matperfekt-model",
+  "version": 1,
+  "name": "schwebekoerper-mega",
+  "model": {
+    "stopTime": 120,
+    "step": 0.01,
+    "solver": "rk4",
+    "board": "mega2560",
+    "shapes": [
+      {
+        "type": "text",
+        "x": 20,
+        "y": -60,
+        "w": 0,
+        "h": 0,
+        "text": "Schwebekörper am Arduino Mega 2560: PI-Regler im Browser, Lüfter, Störklappe, Höhensensor",
+        "size": 16,
+        "color": "#111827",
+        "bold": true
+      },
+      {
+        "type": "text",
+        "x": 20,
+        "y": -34,
+        "w": 0,
+        "h": 0,
+        "text": "Anschluss: Lüfter-PWM (4-Pin-Lüfter, blaue Ader) an D11 (25 kHz) · Servo-Signal an D9 · Höhensensor an A0 (= Pin 54) · Lüfter 12 V und Servo 5 V extern, GND gemeinsam",
+        "size": 12,
+        "color": "#475569"
+      },
+      {
+        "type": "text",
+        "x": 20,
+        "y": 420,
+        "w": 0,
+        "h": 0,
+        "text": "Board ▸ Arduino Mega 2560, Gerät ▸ Arduino verbinden, dann Echtzeit. Sollwert mit ↑/↓, Störklappe mit Bild↑/Bild↓ (0 … 90°)",
+        "size": 12,
+        "color": "#475569"
+      }
+    ],
+    "blocks": [
+      {
+        "id": "Sollwert",
+        "type": "VariableValue",
+        "x": 20,
+        "y": 60,
+        "params": {
+          "Startwert": 50,
+          "Min": 0,
+          "Max": 100,
+          "Skalierung": 0,
+          "Schrittweite": 5,
+          "TasteAuf": "ArrowUp",
+          "TasteAb": "ArrowDown"
+        }
+      },
+      {
+        "id": "Höhe",
+        "type": "AnalogIn",
+        "x": 20,
+        "y": 170,
+        "params": {
+          "Pin": 54,
+          "Min": 0,
+          "Max": 100,
+          "Testwert": 0
+        }
+      },
+      {
+        "id": "Regelabweichung",
+        "type": "Sum",
+        "x": 180,
+        "y": 70,
+        "params": {
+          "Vorzeichen2": -1
+        }
+      },
+      {
+        "id": "PI-Regler",
+        "type": "PID",
+        "x": 300,
+        "y": 60,
+        "params": {
+          "Struktur": 1,
+          "Kp": 40,
+          "Tn": 3.5,
+          "D_aktiv": 0,
+          "Tv": 0,
+          "AntiWindup": 2,
+          "u_min": 0,
+          "u_max": 4095
+        }
+      },
+      {
+        "id": "Lüfter",
+        "type": "PwmOut",
+        "x": 470,
+        "y": 70,
+        "params": {
+          "Pin": 11,
+          "Frequenz": 25000
+        }
+      },
+      {
+        "id": "Klappe",
+        "type": "VariableValue",
+        "x": 20,
+        "y": 300,
+        "params": {
+          "Startwert": 0,
+          "Min": 0,
+          "Max": 90,
+          "Skalierung": 0,
+          "Schrittweite": 15,
+          "TasteAuf": "PageUp",
+          "TasteAb": "PageDown"
+        }
+      },
+      {
+        "id": "Störklappe",
+        "type": "Servo",
+        "x": 300,
+        "y": 310,
+        "params": {
+          "Pin": 9,
+          "MinPuls": 1000,
+          "MaxPuls": 2000
+        }
+      },
+      {
+        "id": "Verlauf",
+        "type": "Scope",
+        "x": 620,
+        "y": 150,
+        "params": {
+          "Eingaenge": 3
+        }
+      },
+      {
+        "id": "Stellgröße",
+        "type": "Scope",
+        "x": 620,
+        "y": 40,
+        "params": {
+          "Eingaenge": 1
+        }
+      },
+      {
+        "id": "h",
+        "type": "ToWorkspace",
+        "x": 470,
+        "y": 190,
+        "params": {
+          "Variable": "h"
+        }
+      },
+      {
+        "id": "u",
+        "type": "ToWorkspace",
+        "x": 470,
+        "y": 10,
+        "params": {
+          "Variable": "u"
+        }
+      }
+    ],
+    "lines": [
+      {
+        "from": {
+          "block": "Sollwert",
+          "port": 0
+        },
+        "to": {
+          "block": "Regelabweichung",
+          "port": 0
+        },
+        "name": "w"
+      },
+      {
+        "from": {
+          "block": "Höhe",
+          "port": 0
+        },
+        "to": {
+          "block": "Regelabweichung",
+          "port": 1
+        },
+        "name": "h"
+      },
+      {
+        "from": {
+          "block": "Regelabweichung",
+          "port": 0
+        },
+        "to": {
+          "block": "PI-Regler",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "PI-Regler",
+          "port": 0
+        },
+        "to": {
+          "block": "Lüfter",
+          "port": 0
+        },
+        "name": "u"
+      },
+      {
+        "from": {
+          "block": "PI-Regler",
+          "port": 0
+        },
+        "to": {
+          "block": "Stellgröße",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "PI-Regler",
+          "port": 0
+        },
+        "to": {
+          "block": "u",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Klappe",
+          "port": 0
+        },
+        "to": {
+          "block": "Störklappe",
+          "port": 0
+        },
+        "name": "Klappe"
+      },
+      {
+        "from": {
+          "block": "Sollwert",
+          "port": 0
+        },
+        "to": {
+          "block": "Verlauf",
+          "port": 0
+        },
+        "name": "w"
+      },
+      {
+        "from": {
+          "block": "Höhe",
+          "port": 0
+        },
+        "to": {
+          "block": "Verlauf",
+          "port": 1
+        },
+        "name": "h"
+      },
+      {
+        "from": {
+          "block": "Klappe",
+          "port": 0
+        },
+        "to": {
+          "block": "Verlauf",
+          "port": 2
+        },
+        "name": "Klappe"
+      },
+      {
+        "from": {
+          "block": "Höhe",
+          "port": 0
+        },
+        "to": {
+          "block": "h",
+          "port": 0
+        }
+      }
+    ]
+  },
+  "csharp": ""
+}

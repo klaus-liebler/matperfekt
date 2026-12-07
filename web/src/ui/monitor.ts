@@ -1,12 +1,15 @@
 // Monitor & Tune: Live-Signale vom Gerät anzeigen und Parameter im Betrieb verstellen.
 import { MtDevice } from '../hw/webusb';
+import { MtSerial } from '../hw/webserial';
+import type { MtLink, Transport } from '../hw/link';
+import { boardOf, type Board } from '../engine/boards';
 import { encode, type DeviceMessage, type Info, type ParamDesc, type SignalDesc } from '../hw/protocol';
 import { Recording, type IoCaps, type IoPin } from '../engine/io';
 import type { DeviceLink, ModelEvents } from '../engine/device-run';
 import type { Hardware } from '../engine/realtime';
 import { drawScope } from './scope';
 import { firmwareState } from '../hw/esp-flasher';
-import { FIRMWARE } from '../hw/firmware-dir';
+import { FIRMWARES } from '../hw/firmware-dir';
 
 const WINDOW_S = 10;
 const TARGET_RATE_HZ = 200;
@@ -14,13 +17,14 @@ const OLD_FIRMWARE = 'Die Firmware des Geräts kennt noch keine Ein- und Ausgän
 const NO_IO_ANSWER = 'Das Gerät hat seine Ein- und Ausgänge nicht gemeldet. Bitte Gerät trennen und neu verbinden.';
 
 /** Steht in der Geräteauswahl nichts: meist die falsche Buchse */
+const SERIAL_HINT = 'Kein Gerät gewählt. Zeigt die Auswahl nichts an: Arduino per USB anschließen; Nachbauten mit CH340 brauchen unter Windows evtl. den CH340-Treiber. Die MatPerfekt-Firmware kommt über Gerät ▸ Firmware installieren aufs Board.';
 const USB_HINT = 'Kein Gerät gewählt. Zeigt die Auswahl nichts an: Das Board muss an der nativen USB-Buchse hängen („USB“ bzw. „OTG“, GPIO 19/20), nicht an „COM“/„UART“, und die MatPerfekt-Firmware haben (firmware/README.md).';
 const NO_MODELS = 'Die Firmware des Geräts kann noch keine Modelle rechnen. Bitte unter Gerät ▸ Firmware installieren aktualisieren.';
 /** So lange rechnet das Gerät ohne Browser weiter. */
 const MODEL_TIMEOUT_MS = 3000;
 
 export class Monitor implements Hardware, DeviceLink {
-  private dev?: MtDevice;
+  private dev?: MtLink;
   private info?: Info;
   private signals: SignalDesc[] = [];
   private decimation = 1;
@@ -49,6 +53,10 @@ export class Monitor implements Hardware, DeviceLink {
 
   get connected() { return !!this.dev; }
   get deviceName() { return this.info?.name; }
+  /** Board des verbundenen Geräts (aus INFO; ältere Firmware: ESP32-S3) */
+  get board(): Board | undefined { return this.info ? boardOf(this.info.board) : undefined; }
+  /** Weg der Verbindung (usb: ESP32-S3, serial: Arduino) */
+  get transport(): Transport | undefined { return this.dev?.transport; }
   /** Fassung der Firmware („2026.12.6 1a2b3c4d“), fehlt bei älterer Firmware */
   get firmware() { return this.info?.firmware; }
   get rateHz() { return this.info ? this.info.baseRateHz / this.decimation : 0; }
@@ -110,7 +118,7 @@ export class Monitor implements Hardware, DeviceLink {
   write(values: number[]) {
     const key = values.join(), now = performance.now(), s = this.sent;
     // Auch unveränderte Werte ab und zu senden: sonst schaltet das Gerät die Ausgänge nach 0,5 s ab
-    if (!this.dev || s.busy || (key === s.key && now - s.at < 100)) return;
+    if (!this.dev || s.busy || (key === s.key && now - s.at < 100) || now - s.at < this.dev.writeGapMs) return;
     Object.assign(s, { key, at: now, busy: true });
     this.dev.send(encode.ioWrite(values)).catch(e => this.log((e as Error).message, 'error')).finally(() => (s.busy = false));
   }
@@ -176,27 +184,47 @@ export class Monitor implements Hardware, DeviceLink {
     await dev.close().catch(() => {});
   }
 
-  /** known: ein schon freigegebenes Gerät öffnen (ohne Auswahl), z. B. nach dem Flashen; false, wenn keins da ist */
-  async connect(known = false): Promise<boolean> {
-    if (!MtDevice.supported()) { this.log('WebUSB wird nicht unterstützt. Bitte Chrome oder Edge über https:// oder localhost verwenden.', 'error'); return false; }
+  /** Weg ohne Angabe: der zuletzt benutzte */
+  static lastTransport(): Transport { try { return localStorage.getItem('mp.transport') === 'serial' ? 'serial' : 'usb'; } catch { return 'usb'; } }
+
+  /**
+   * known: ein schon freigegebenes Gerät öffnen (ohne Auswahl), z. B. nach dem Flashen; false, wenn keins da ist.
+   * transport: usb (ESP32-S3 über WebUSB) oder serial (Arduino Mega über Web Serial). Welches Board es ist, sagt das Gerät selbst (INFO).
+   */
+  async connect(known = false, transport: Transport = Monitor.lastTransport()): Promise<boolean> {
+    const serial = transport === 'serial';
+    if (serial ? !MtSerial.supported() : !MtDevice.supported()) { this.log(`${serial ? 'Web Serial' : 'WebUSB'} wird nicht unterstützt. Bitte Chrome oder Edge über https:// oder localhost verwenden.`, 'error'); return false; }
     try {
-      let dev: MtDevice;
-      if (known) { const [d] = await MtDevice.known(); if (!d) return false; dev = await MtDevice.open(d); }
+      let dev: MtLink;
+      if (serial) {
+        if (known) { const [p] = await MtSerial.known(); if (!p) return false; dev = await MtSerial.open(p); }
+        else dev = await MtSerial.request();
+      } else if (known) { const [d] = await MtDevice.known(); if (!d) return false; dev = await MtDevice.open(d); }
       else dev = await MtDevice.request();
+      try { localStorage.setItem('mp.transport', transport); } catch { /* ohne Speicher */ }
       this.dev = dev;
       dev.onMessage = m => this.onMessage(m);
       dev.onClose = () => { if (this.dev === dev) this.closed(); }; // eine frühere Verbindung darf die neue nicht beenden
       await dev.stop();   // falls vom letzten Mal noch gestreamt wird
       await dev.hello();
-      // Erst zurück, wenn das Gerät sich gemeldet hat (Fassung, Pins): wer gleich danach startet, braucht beides
-      for (const end = performance.now() + 3000; this.dev === dev && performance.now() < end && !(this.info && (this.io || this.info.version < 2));)
+      // Erst zurück, wenn das Gerät sich gemeldet hat (Fassung, Pins): wer gleich danach startet, braucht beides.
+      // Ein Arduino startet beim Öffnen neu: HELLO wiederholen, bis die Firmware nach dem Bootloader antwortet
+      let again = performance.now() + 400;
+      for (const end = performance.now() + (dev.resetsOnOpen ? 5000 : 3000); this.dev === dev && performance.now() < end && !(this.info && (this.io || this.info.version < 2));) {
         await new Promise(r => setTimeout(r, 20));
+        if (dev.resetsOnOpen && !this.info && performance.now() > again) { again += 400; await dev.hello().catch(() => {}); }
+      }
+      if (this.dev === dev && !this.info && dev.resetsOnOpen) {
+        this.log('Das Gerät an der seriellen Schnittstelle antwortet nicht. Ist die MatPerfekt-Firmware drauf? Gerät ▸ Firmware installieren', 'error');
+        await this.disconnect();
+        return false;
+      }
       this.onChange();
       return true;
     } catch (e) {
       // Abbruch der Geräteauswahl ist kein Fehler
       if ((e as Error).name !== 'NotFoundError') this.log('Hardware: ' + (e as Error).message, 'error');
-      else if (!known) this.log(USB_HINT);
+      else if (!known) this.log(serial ? SERIAL_HINT : USB_HINT);
       return false;
     }
   }
@@ -246,8 +274,9 @@ export class Monitor implements Hardware, DeviceLink {
         this.info = m.info;
         this.onChange();
         if (!first) break;
-        if (FIRMWARE && ['missing', 'older'].includes(firmwareState(m.info.firmware, FIRMWARE)))
-          this.log(`Für das Gerät gibt es neuere Firmware (${FIRMWARE}, auf dem Gerät: ${m.info.firmware || 'ältere Fassung'}). Gerät ▸ Firmware installieren`, 'warn');
+        const shipped = FIRMWARES[boardOf(m.info.board).id].firmware;
+        if (shipped && ['missing', 'older'].includes(firmwareState(m.info.firmware, shipped)))
+          this.log(`Für das Gerät gibt es neuere Firmware (${shipped}, auf dem Gerät: ${m.info.firmware || 'ältere Fassung'}). Gerät ▸ Firmware installieren`, 'warn');
         if (m.info.version >= 2) void this.dev?.send(encode.ioList());
         if (m.info.version >= 3) this.stopModel(); else void this.dev?.list(); // ein altes Modell ist vielleicht noch geladen
         this.log(`Verbunden mit „${m.info.name}“ (Protokoll v${m.info.version}, ${m.info.baseRateHz} Hz, ${m.info.nSignals} Signale, ${m.info.nParams} Parameter)`);

@@ -5,25 +5,32 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { deviceModel } from '../src/engine/device-model';
-import { encode, FrameDecoder, type DeviceMessage } from '../src/hw/protocol';
+import { encode, FrameDecoder, withCrc, type DeviceMessage } from '../src/hw/protocol';
 import { servoConfig, servoUs, SERVO_MODE } from '../src/engine/io';
 
 const fw = resolve(__dirname, '../../firmware');
-let exe = '';
-/** Ohne cc im Pfad: mit Emscripten vorab übersetztes host_harness.js */
-const js = process.env.MT_HARNESS;
+let exe = '', small = '';
+/** Ohne cc im Pfad: mit Emscripten vorab übersetztes host_harness.js (MT_HARNESS) und die Fassung für kleine Geräte (MT_HARNESS_SMALL) */
+const js = process.env.MT_HARNESS, jsSmall = process.env.MT_HARNESS_SMALL;
+/** Wie die Firmware des Arduino Mega (firmware/mega2560/platformio.ini): kleine Puffer, keine Modelle */
+export const SMALL = ['-DMT_NO_MODELS', '-DMT_CRC', '-DMT_MAX_PAYLOAD=240', '-DMT_MAX_IO=16'];
 beforeAll(() => {
   if (js) return;
-  exe = join(mkdtempSync(join(tmpdir(), 'mt-')), 'harness');
-  execFileSync('cc', ['-std=c11', '-Wall', '-Wextra', '-Werror', '-I', join(fw, 'common'),
-    join(fw, 'test/host_harness.c'), join(fw, 'common/mt_protocol.c'), join(fw, 'common/mp_model.c'), join(fw, 'common/mp_vm.c'), '-lm', '-o', exe]);
+  const dir = mkdtempSync(join(tmpdir(), 'mt-'));
+  exe = join(dir, 'harness'); small = join(dir, 'harness-small');
+  const cc = (out: string, extra: string[], files: string[]) => execFileSync('cc', ['-std=c11', '-Wall', '-Wextra', '-Werror', ...extra, '-I', join(fw, 'common'),
+    join(fw, 'test/host_harness.c'), join(fw, 'common/mt_protocol.c'), ...files, '-lm', '-o', out]);
+  cc(exe, [], [join(fw, 'common/mp_model.c'), join(fw, 'common/mp_vm.c')]);
+  cc(small, SMALL, []);
 });
 
-function run(frames: Uint8Array[], ticks = 1000): DeviceMessage[] {
-  const input = Buffer.concat(frames.map(f => Buffer.from(f)));
-  const out: Buffer = execFileSync(js ? process.execPath : exe, [...(js ? [js] : []), String(ticks)], { input });
+function run(frames: Uint8Array[], ticks = 1000, tiny = false): DeviceMessage[] {
+  const input = Buffer.concat(frames.map(f => Buffer.from(tiny ? withCrc(f) : f)));
+  const script = tiny ? jsSmall : js;
+  if (js && tiny && !jsSmall) throw new Error('MT_HARNESS_SMALL fehlt (mit SMALL übersetzt)');
+  const out: Buffer = execFileSync(script ? process.execPath : tiny ? small : exe, [...(script ? [script] : []), String(ticks)], { input });
   const msgs: DeviceMessage[] = [];
-  const dec = new FrameDecoder();
+  const dec = new FrameDecoder(tiny);
   // in kleinen Stücken dekodieren, wie bei USB-Transfers
   for (let i = 0; i < out.length; i += 13) dec.push(new Uint8Array(out.subarray(i, i + 13)), m => msgs.push(m));
   return msgs;
@@ -121,6 +128,24 @@ describe('Monitor & Tune Protokoll', () => {
 
   it('lehnt leere Maske ab', () => {
     expect(run([encode.start(1, 0)], 10)[0]).toMatchObject({ type: 'error', code: 4 });
+  });
+
+  describe('kleines Gerät (Arduino Mega: Rahmen bis 240 Byte, keine Modelle)', () => {
+    it('meldet sein Board und den Timer der Servos; Modelle lehnt es mit Hinweis auf Echtzeit ab', () => {
+      const m = run([encode.hello(), encode.ioList(), ...encode.modelLoad(new Uint8Array(100))], 0, true);
+      expect(m[0]).toMatchObject({ type: 'info', info: { board: 'klein', name: 'Host-Test' } });
+      expect(m[1]).toMatchObject({ type: 'ioPins', caps: { servoGroup: 1, pins: [{ pin: 1 }, { pin: 2 }, { pin: 3 }] } });
+      expect(m[2]).toMatchObject({ type: 'error', code: 6, message: expect.stringContaining('Echtzeit') });
+    });
+
+    it('Aufzeichnung in Stücken, die in die kleinen Rahmen passen; Streaming ebenso', () => {
+      const m = run([encode.capture([1, 2], 20000, 1000)], 10, true), values: number[] = [];
+      for (const x of m) if (x.type === 'capture') { expect(x.values.length).toBeLessThanOrEqual(116); values.push(...x.values); }
+      expect(values).toEqual(Array.from({ length: 2000 }, (_, i) => i));
+      const d = run([encode.start(1, 0b1111)], 200, true).filter(x => x.type === 'data');
+      expect(d.length).toBeGreaterThan(0);
+      for (const x of d) if (x.type === 'data') expect(12 + 4 * x.data.values.length).toBeLessThanOrEqual(240);
+    });
   });
 
   describe('Modell laden', () => {

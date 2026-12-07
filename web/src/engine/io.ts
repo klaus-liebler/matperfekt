@@ -19,7 +19,11 @@ export const servoUs = (min: number, max: number, deg: number) => {
 /** group: Pins derselben Gruppe haben immer dieselbe PWM-Frequenz. 255: frei zuteilbar */
 export interface PinInfo { pin: number; caps: number; group: number }
 /** timers: so viele verschiedene PWM-Frequenzen gleichzeitig */
-export interface IoCaps { timers: number; channels: number; minHz: number; maxHz: number; pins: PinInfo[] }
+/** servoGroup: Die Servos belegen den Timer dieser PWM-Gruppe (Arduino Mega: Timer 5), höchstens MAX_TIMER_SERVOS.
+ *  Fehlt: Servos teilen sich einen eigenen Timer, der wie eine weitere PWM-Frequenz zählt, und je einen PWM-Kanal (ESP32-S3) */
+export interface IoCaps { timers: number; channels: number; minHz: number; maxHz: number; pins: PinInfo[]; servoGroup?: number }
+/** Servos an einem Timer (Arduino Mega): je bis 2,5 ms Puls nacheinander in 20 ms */
+export const MAX_TIMER_SERVOS = 8;
 /** mode: wie im Protokoll (docs/protocol.md). freq: PWM-Frequenz, bei der RGB-LED Farbfolge und Helligkeit. port: Eingang des Blocks */
 export interface IoPin { block: string; pin: number; mode: number; freq: number; output: boolean; port?: number }
 
@@ -78,7 +82,9 @@ export function ioProblems(blocks: BlockInstance[], caps: IoCaps): Map<string, s
   const out = new Map<string, string>(), pins = ioPins(blocks), type = new Map(blocks.map(b => [b.id, b.type]));
   // Servos teilen sich einen eigenen Timer mit 50 Hz (Schlüssel -1): zählt wie eine weitere PWM-Frequenz
   const pwm = pins.filter(p => type.get(p.block) === 'PwmOut' || p.mode === SERVO_MODE), key = (p: IoPin) => p.mode === SERVO_MODE ? -1 : p.freq;
-  const freqs = [...new Set(pwm.map(key))], servos = pwm.some(p => p.mode === SERVO_MODE);
+  const freqs = [...new Set(pwm.map(key))], servos = pwm.filter(p => p.mode === SERVO_MODE).length, timerServos = caps.servoGroup !== undefined;
+  // Gruppe, deren Frequenz ein Pin festlegt: Servos an einem Timer gehören zu dessen Gruppe, nicht zu der ihres Pins
+  const group = (q: IoPin) => q.mode === SERVO_MODE && timerServos ? caps.servoGroup! : caps.pins.find(i => i.pin === q.pin)?.group ?? FREE;
   for (const p of pins) {
     if (out.has(p.block)) continue; // RGB-LED: nur eine Meldung für die drei Kanäle
     const t = TYPES[type.get(p.block)!], info = caps.pins.find(i => i.pin === p.pin), twin = pins.find(q => q.block !== p.block && q.pin === p.pin);
@@ -91,11 +97,17 @@ export function ioProblems(blocks: BlockInstance[], caps: IoCaps): Map<string, s
     else if (t.cap === Cap.ENC && pins.filter(q => q.mode === ENC_MODES[0]).length > 4) e = 'Das Gerät hat nur 4 Pulszähler: höchstens 4 Inkrementalgeber';
     else if (t.cap === Cap.PWM || t.cap === Cap.SERVO) {
       const servo = t.cap === Cap.SERVO, lo = p.freq % 65536, hi = Math.floor(p.freq / 65536);
-      const other = info.group === FREE ? undefined : pwm.find(q => key(q) !== key(p) && caps.pins.find(i => i.pin === q.pin)?.group === info.group);
+      const g = group(p), other = g === FREE ? undefined : pwm.find(q => key(q) !== key(p) && group(q) === g);
       const what = (q: IoPin) => q.mode === SERVO_MODE ? 'Servo, 50 Hz' : `${q.freq} Hz`;
+      const servoPin = other && timerServos && (servo || other.mode === SERVO_MODE) ? (servo ? other : p) : undefined;
       if (servo && [lo, hi].some(us => !(us >= SERVO_US.lo && us <= SERVO_US.hi))) e = `Pulsbreiten müssen zwischen ${SERVO_US.lo} und ${SERVO_US.hi} µs liegen`;
       else if (!servo && !(p.freq >= caps.minHz && p.freq <= caps.maxHz)) e = `Frequenz muss zwischen ${caps.minHz} und ${caps.maxHz} Hz liegen`;
+      else if (other && servoPin) e = `Pin ${servoPin.pin} hängt am Timer der Servos: als PWM-Ausgang nicht zusammen mit Servos nutzbar`
+        + ` (PWM-Pins dieses Timers: ${caps.pins.filter(i => i.group === caps.servoGroup && i.caps & Cap.PWM).map(i => i.pin).join(', ')})`;
       else if (other) e = `Pin ${p.pin} (${what(p)}) und Pin ${other.pin} (${other.block}, ${what(other)}) haben immer dieselbe Frequenz`;
+      else if (servo && timerServos && servos > MAX_TIMER_SERVOS) e = `Das Gerät kann höchstens ${MAX_TIMER_SERVOS} Servos ansteuern`;
+      else if (timerServos && !servo && pwm.length - servos > caps.channels) e = `Das Gerät hat nur ${caps.channels} PWM-Ausgänge`;
+      else if (timerServos) { /* Servos zählen weder als Frequenz noch als PWM-Kanal */ }
       else if (freqs.length > caps.timers) e = `Das Gerät kann nur ${caps.timers} verschiedene PWM-Frequenzen gleichzeitig, das Modell braucht ${freqs.length}`
         + (servos ? ' (die Servos brauchen einen eigenen Timer mit 50 Hz)' : '');
       else if (pwm.length > caps.channels) e = `Das Gerät hat nur ${caps.channels} PWM-Ausgänge${servos ? ' (Servos mitgezählt)' : ''}`;

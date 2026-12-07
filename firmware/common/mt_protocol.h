@@ -11,9 +11,14 @@ extern "C" {
 
 #define MT_PROTOCOL_VERSION 3
 #define MT_SYNC 0xA5
+// Kleine Geräte (Arduino Mega, 8 KB RAM) setzen kleinere Puffer beim Übersetzen; das Protokoll bleibt gleich
+#ifndef MT_MAX_PAYLOAD
 #define MT_MAX_PAYLOAD 1024
+#endif
 #define MT_MAX_SIGNALS 32
+#ifndef MT_MAX_IO
 #define MT_MAX_IO 32
+#endif
 
 enum {
     MT_HELLO = 0x01, MT_LIST = 0x02, MT_START = 0x03, MT_STOP = 0x04, MT_SET_PARAM = 0x05,
@@ -70,6 +75,9 @@ typedef struct {
     /** Jeden Takt aufgerufen. end: jetzt aufhören. Wenn fertig: die Werte, reihum je Pin, die ältesten zuerst,
         und in *samples, wie viele je Pin. Sonst NULL. */
     const uint16_t *(*captured)(bool end, uint32_t *samples);
+    /** 0: Servos teilen sich einen eigenen Timer (zählt wie eine PWM-Frequenz, ESP32-S3).
+        Sonst die PWM-Gruppe, deren Timer die Servos belegen (Arduino Mega: Timer 5, Pins 44…46) */
+    uint8_t servo_group;
 } mt_io_driver_t;
 
 typedef struct {
@@ -84,11 +92,16 @@ typedef struct {
     uint32_t (*micros)(void);   // Uhr für die Rechenzeit geladener Modelle, NULL: keine Messung
     const char *firmware;       // Fassung der Firmware für INFO (z. B. "2026.12.6 1a2b3c4d"), NULL: leer
     void (*bootloader)(void);   // Neustart in den Bootloader zum Flashen (kehrt nicht zurück), NULL: geht nicht
+    const char *board;          // Kennung des Boards für INFO ("esp32s3", "mega2560"), NULL: leer (gilt als ESP32-S3)
 } mt_config_t;
 
 void mt_init(const mt_config_t *cfg);
 /** Empfangene Bytes (beliebig zerstückelt) einspeisen. */
 void mt_rx(const uint8_t *data, size_t len);
+/** Seit einer Weile nichts empfangen: angefangenen Rahmen verwerfen (serielle Leitung, verstümmelte Länge) */
+void mt_rx_idle(void);
+/** CRC-16/CCITT-FALSE (Polynom 0x1021, Start 0xFFFF): mit MT_CRC hinter jedem Rahmen, little endian */
+uint16_t mt_crc16(const uint8_t *p, size_t n);
 /** Einmal pro Basistakt aus der Regelschleife aufrufen. */
 void mt_sample(uint32_t tick);
 /** Jede Millisekunde aufrufen: rechnet das geladene Modell (mp_model.h). false: keines geladen, dann läuft das eigene. */

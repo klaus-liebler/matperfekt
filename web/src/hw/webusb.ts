@@ -1,16 +1,16 @@
-// WebUSB-Transport für das Monitor-&-Tune-Protokoll (nur Chromium-Browser, https oder localhost).
-import { encode, FrameDecoder, type DeviceMessage } from './protocol';
+// WebUSB-Transport für das Monitor-&-Tune-Protokoll (ESP32-S3; nur Chromium-Browser, https oder localhost).
+import { MtLink } from './link';
 
 export const USB_FILTERS: USBDeviceFilter[] = [{ vendorId: 0x303a, productId: 0x8150 }];
 
-export class MtDevice {
+export class MtDevice extends MtLink {
+  readonly transport = 'usb' as const;
+  readonly writeGapMs = 0;
+  readonly resetsOnOpen = false;
   private ep = { in: 1, out: 1, itf: 0 };
-  private decoder = new FrameDecoder();
   private running = false;
-  onMessage: (m: DeviceMessage) => void = () => {};
-  onClose: () => void = () => {};
 
-  private constructor(public readonly usb: USBDevice) {}
+  private constructor(public readonly usb: USBDevice) { super(); }
 
   static supported() { return 'usb' in navigator; }
 
@@ -46,7 +46,7 @@ export class MtDevice {
     try {
       while (this.running) {
         const r = await this.usb.transferIn(this.ep.in, 4096);
-        if (r.data && r.data.byteLength) this.decoder.push(new Uint8Array(r.data.buffer, r.data.byteOffset, r.data.byteLength), m => this.onMessage(m));
+        if (r.data && r.data.byteLength) this.received(new Uint8Array(r.data.buffer, r.data.byteOffset, r.data.byteLength));
       }
     } catch (e) {
       if (this.running) console.warn('WebUSB-Lesefehler', e);
@@ -57,11 +57,6 @@ export class MtDevice {
   }
 
   async send(frame: Uint8Array<ArrayBuffer>) { await this.usb.transferOut(this.ep.out, frame); }
-  hello() { return this.send(encode.hello()); }
-  list() { return this.send(encode.list()); }
-  start(decimation: number, mask: number) { return this.send(encode.start(decimation, mask)); }
-  stop() { return this.send(encode.stop()); }
-  setParam(id: number, value: number) { return this.send(encode.setParam(id, value)); }
 
   async close() {
     if (!this.running) return;

@@ -13,6 +13,7 @@
     "test:full": "vitest run && npm run test:docs && dotnet test ../dotnet && npm run build && npm run test:e2e",
     "test:e2e": "node test/e2e-csharp.mjs && node test/e2e-loading.mjs && node test/e2e-offline.mjs && node test/e2e-model.mjs && node test/e2e-hardware.mjs && node test/e2e-firmware.mjs && node test/e2e-examples.mjs && node test/e2e-learn.mjs && node test/e2e-simcore.mjs",
     "copy:firmware": "node scripts/copy-firmware.mjs",
+    "copy:firmware:mega": "node scripts/copy-firmware-mega.mjs",
     "test:hw": "node test/hw-board.mjs",
     "test:hw:flash": "node test/hw-flash.mjs",
     "test:docs": "vitest run test/doc-examples.test.ts",

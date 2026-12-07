@@ -42,12 +42,12 @@ USB sichert die Pakete bereits per CRC ab, daher hat der Rahmen keine eigene Pr�
 
 | Typ | Name | Nutzdaten |
 |---|---|---|
-| `0x81` | INFO | u8 Protokollversion (=3), u32 Basisrate in Hz, u8 Anzahl Signale, u8 Anzahl Parameter, str Gerätename, optional str Fassung der Firmware („2026.12.6 1a2b3c4d“: Version und die ersten 4 Byte des ELF-SHA-256 des App-Bilds; fehlt bei älterer Firmware) |
+| `0x81` | INFO | u8 Protokollversion (=3), u32 Basisrate in Hz, u8 Anzahl Signale, u8 Anzahl Parameter, str Gerätename, optional str Fassung der Firmware („2026.12.6 1a2b3c4d“: Version und die ersten 4 Byte des ELF-SHA-256 des App-Bilds; fehlt bei älterer Firmware), optional str Board („esp32s3“, „mega2560“; fehlt oder leer: ESP32-S3) |
 | `0x82` | SIGNALS | u8 Anzahl, dann je: u8 ID, str Name |
 | `0x83` | PARAMS | u8 Anzahl, dann je: u8 ID, f32 Wert, f32 Min, f32 Max, str Name |
 | `0x85` | DATA | u16 Sequenznummer, u32 Tick des ersten Samples (in Basisrate), u8 Anzahl Signale k, u8 Anzahl Samples m, dann m × k f32 (Sample-major) |
 | `0x86` | PARAM_VALUE | u8 Parameter-ID, f32 tatsächlich gesetzter Wert (nach Begrenzung) |
-| `0x87` | IO_PINS | u8 PWM-Timer, u8 PWM-Kanäle, u32 kleinste und u32 größte PWM-Frequenz in Hz, u8 Anzahl, dann je: u8 Pin, u8 Fähigkeiten, u8 PWM-Gruppe |
+| `0x87` | IO_PINS | u8 PWM-Timer, u8 PWM-Kanäle, u32 kleinste und u32 größte PWM-Frequenz in Hz, u8 Anzahl, dann je: u8 Pin, u8 Fähigkeiten, u8 PWM-Gruppe, optional u8 Servo-Gruppe (s. u.) |
 | `0x88` | IO_VALUES | u32 Takt, u8 Anzahl Eingänge, dann je u16 Wert |
 | `0x89` | CAPTURE_DATA | u32 Gesamtzahl der Werte, u32 Nummer des ersten Werts, dann u16 Werte (reihum je Pin) |
 | `0x8A` | MODEL_STATE | u8 läuft (0/1), u32 Takt, u32 längste Rechenzeit eines Schritts in µs seit der letzten Meldung, str Meldung |
@@ -69,6 +69,8 @@ Digitale Werte sind 0 oder 1, analoge Werte und PWM 0 bis 4095 (12 Bit, PWM 4095
 **RGB-LED:** Die drei Kanäle stehen als eigene Einträge mit demselben Pin in der Liste, Blau zuletzt: Beim Schreiben von Blau schickt das Gerät die Farbe (nur wenn sie sich geändert hat). Statt der PWM-Frequenz steht im u32: Bit 0…7 Farbfolge (0 GRB wie WS2812, 1 RGB), Bit 8…15 größte Helligkeit in Prozent. Es geht eine RGB-LED je Gerät.
 
 **Inkrementalgeber:** Spur A (Modus 10) und gleich danach Spur B (Modus 11) stehen als zwei Einträge in der Liste. Das Gerät zählt mit dem Hardware-Pulszähler (PCNT, vierfach, Pull-ups an, Glitch-Filter 1 µs). Spur A liefert den Zählerstand als u16 (Zweierkomplement, läuft über; das Modell bildet die Differenz), Spur B liefert 0. Höchstens 4 Geber.
+
+**Servos an einem Timer (Arduino Mega):** IO_PINS endet optional mit u8 Servo-Gruppe. 0 oder fehlt: Servos teilen sich einen eigenen Timer (ESP32-S3, zählt wie eine PWM-Frequenz). Sonst die PWM-Gruppe, deren Timer die Servos belegen (Mega: 5, Pins 44…46), höchstens 8 Servos.
 
 **Modellbau-Servo:** Wert = Winkel in ganzen Grad 0…180 (größere Werte begrenzt), Puls alle 20 ms (50 Hz). Statt der PWM-Frequenz steht im u32: Bit 0…15 Pulsbreite bei 0° in µs, Bit 16…31 bei 180° (Standard 1000 und 2000, erlaubt 400…2600; kleiner bei 180° dreht die Richtung um). Pulsbreite = lo + ((hi − lo) · Winkel ± 90) / 180 in ganzen µs (`mt_servo_us`). Bis zum ersten IO_WRITE und nach dem Zeitlimit kommen keine Pulse: Das Servo bleibt stehen, statt auf 0° zu fahren. ESP32-S3: alle Servos teilen sich einen eigenen LEDC-Timer (50 Hz, 14 Bit), der wie eine weitere PWM-Frequenz zählt; jedes Servo braucht einen PWM-Kanal.
 
@@ -145,3 +147,17 @@ Typen und Parameter stehen in `firmware/common/mp_model.c` und `web/src/engine/d
 - BOS enthält die WebUSB Platform Capability und einen Microsoft OS 2.0 Deskriptor (WinUSB),
   damit Windows ohne Treiberinstallation funktioniert.
 - Unter Linux braucht der Benutzer Zugriff auf das Gerät (udev-Regel, siehe `firmware/README.md`).
+
+## Transport
+
+| Weg | Board | Rahmen |
+|---|---|---|
+| WebUSB (Vendor-Interface, Bulk) | ESP32-S3 | wie oben; USB prüft jedes Paket selbst |
+| Web Serial, 500000 Baud, 8N1 | Arduino Mega 2560 | wie oben, dahinter **CRC-16** (CCITT-FALSE: Polynom 0x1021, Start 0xFFFF, über SYNC bis Ende der Nutzdaten, little endian). Die Länge zählt den CRC nicht mit |
+
+Seriell gilt: Der Empfänger wirft Bytes weg, bis SYNC kommt, liest Typ und Länge (zu groß: ab dem nächsten Byte neu suchen),
+sammelt die Nutzdaten und prüft den CRC. Falscher CRC: Rahmen verwerfen; der Browser sucht in den schon empfangenen Bytes
+ab dem Byte nach dem falschen SYNC weiter, das Gerät verwirft. Kommt mitten im Rahmen 20 ms nichts, verwirft das Gerät
+den angefangenen Rahmen (verstümmelte Länge). Nutzdaten bis 240 Byte (Sendepuffer des Mega), Aufzeichnung daher in
+Stücken zu 116 Werten. Öffnen der Schnittstelle startet den Mega neu (DTR): Der Browser wiederholt HELLO, bis INFO kommt.
+MODEL_LOAD/MODEL_RUN beantwortet der Mega mit ERROR 6 (keine Modelle auf dem Gerät).

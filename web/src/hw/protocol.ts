@@ -9,7 +9,8 @@ export const Msg = {
 } as const;
 
 /** firmware: Fassung der Firmware mit Kennung des App-Bilds ("2026.12.6 1a2b3c4d"), fehlt bei älterer Firmware */
-export interface Info { version: number; baseRateHz: number; nSignals: number; nParams: number; name: string; firmware?: string }
+/** board: Kennung des Boards ("esp32s3", "mega2560"), fehlt bei älterer Firmware (dann ESP32-S3) */
+export interface Info { version: number; baseRateHz: number; nSignals: number; nParams: number; name: string; firmware?: string; board?: string }
 export interface SignalDesc { id: number; name: string }
 export interface ParamDesc { id: number; value: number; min: number; max: number; name: string }
 export interface DataFrame { seq: number; tick: number; nSignals: number; nSamples: number; values: Float32Array }
@@ -109,6 +110,7 @@ export function decodePayload(type: number, p: Uint8Array): DeviceMessage {
     case Msg.Info: {
       const info: Info = { version: r.u8(), baseRateHz: r.u32(), nSignals: r.u8(), nParams: r.u8(), name: r.str() };
       if (r.left > 0) info.firmware = r.str();
+      if (r.left > 0) { const board = r.str(); if (board) info.board = board; }
       return { type: 'info', info };
     }
     case Msg.Signals: { const n = r.u8(); return { type: 'signals', signals: Array.from({ length: n }, () => ({ id: r.u8(), name: r.str() })) }; }
@@ -122,7 +124,9 @@ export function decodePayload(type: number, p: Uint8Array): DeviceMessage {
     case Msg.ParamValue: return { type: 'paramValue', id: r.u8(), value: r.f32() };
     case Msg.IoPins: {
       const caps = { timers: r.u8(), channels: r.u8(), minHz: r.u32(), maxHz: r.u32() }, n = r.u8();
-      return { type: 'ioPins', caps: { ...caps, pins: Array.from({ length: n }, () => ({ pin: r.u8(), caps: r.u8(), group: r.u8() })) } };
+      const io: IoCaps = { ...caps, pins: Array.from({ length: n }, () => ({ pin: r.u8(), caps: r.u8(), group: r.u8() })) };
+      if (r.left > 0) { const g = r.u8(); if (g) io.servoGroup = g; }
+      return { type: 'ioPins', caps: io };
     }
     case Msg.IoValues: { const tick = r.u32(), n = r.u8(); return { type: 'ioValues', tick, values: Array.from({ length: n }, () => r.u16()) }; }
     case Msg.CaptureData: return { type: 'capture', total: r.u32(), offset: r.u32(), values: Array.from({ length: (p.length - 8) / 2 }, () => r.u16()) };
@@ -132,21 +136,63 @@ export function decodePayload(type: number, p: Uint8Array): DeviceMessage {
   }
 }
 
-/** Setzt Rahmen aus beliebig zerstückelten USB-Transfers zusammen. */
+/** CRC-16/CCITT-FALSE (Polynom 0x1021, Start 0xFFFF), wie mt_crc16 in der Firmware */
+export function crc16(p: Uint8Array): number {
+  let c = 0xffff;
+  for (const b of p) {
+    c ^= b << 8;
+    for (let k = 0; k < 8; k++) c = c & 0x8000 ? ((c << 1) ^ 0x1021) & 0xffff : (c << 1) & 0xffff;
+  }
+  return c;
+}
+/** Rahmen mit CRC-16 dahinter (little endian), für die serielle Leitung */
+export function withCrc(frame: Uint8Array): Uint8Array<ArrayBuffer> {
+  const f = new Uint8Array(frame.length + 2), c = crc16(frame);
+  f.set(frame);
+  f[frame.length] = c & 0xff; f[frame.length + 1] = c >> 8;
+  return f;
+}
+
+/**
+ * Setzt Rahmen aus beliebig zerstückelten Transfers zusammen. crc: Jeder Rahmen trägt CRC-16 (serielle Leitung, Arduino);
+ * stimmt er nicht, wird ab dem Byte nach dem falschen SYNC neu gesucht, so geht kein Rahmen dahinter verloren.
+ */
 export class FrameDecoder {
-  private buf = new Uint8Array(4 + MAX_PAYLOAD);
+  private buf = new Uint8Array(4 + MAX_PAYLOAD + 2);
   private len = 0;
+  /** Rahmen mit falschem CRC (für die Statusanzeige und Tests) */
+  bad = 0;
+  constructor(private crc = false) {}
   push(chunk: Uint8Array, out: (m: DeviceMessage) => void) {
-    for (const b of chunk) {
-      if (this.len === 0 && b !== SYNC) continue;
-      this.buf[this.len++] = b;
-      if (this.len < 4) continue;
-      const n = this.buf[2] | (this.buf[3] << 8);
-      if (n > MAX_PAYLOAD) { this.len = 0; continue; }
-      if (this.len === 4 + n) {
-        out(decodePayload(this.buf[1], this.buf.slice(4, 4 + n)));
+    const extra = this.crc ? 2 : 0;
+    let pending: Uint8Array = chunk;
+    while (pending.length) {
+      const bytes = pending;
+      pending = new Uint8Array();
+      for (let i = 0; i < bytes.length; i++) {
+        const b = bytes[i];
+        if (this.len === 0 && b !== SYNC) continue;
+        this.buf[this.len++] = b;
+        if (this.len < 4) continue;
+        const n = this.buf[2] | (this.buf[3] << 8);
+        if (n > MAX_PAYLOAD) { pending = this.rescan(bytes.subarray(i + 1)); break; }
+        if (this.len < 4 + n + extra) continue;
+        if (this.crc && crc16(this.buf.subarray(0, 4 + n)) !== (this.buf[4 + n] | this.buf[5 + n] << 8)) {
+          this.bad++;
+          pending = this.rescan(bytes.subarray(i + 1));
+          break;
+        }
         this.len = 0;
+        out(decodePayload(this.buf[1], this.buf.slice(4, 4 + n)));
       }
     }
+  }
+  /** Verworfen: alles nach dem SYNC des kaputten Rahmens noch einmal ansehen */
+  private rescan(rest: Uint8Array): Uint8Array {
+    const again = new Uint8Array(this.len - 1 + rest.length);
+    again.set(this.buf.subarray(1, this.len));
+    again.set(rest, this.len - 1);
+    this.len = 0;
+    return again;
   }
 }

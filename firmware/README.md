@@ -4,7 +4,21 @@
 |---|---|
 | `common/` | Geräteseite des Monitor-&-Tune-Protokolls (C, transportunabhängig, auch für STM32 gedacht), dazu `mp_model.c`, das Modelle vom Browser rechnet |
 | `esp32s3/` | ESP-IDF-Projekt für ESP32-S3 (getestet mit einem ESP32-S3 DevKit, Nachbau des DevKitC-1, 8 MB Flash) |
+| `mega2560/` | PlatformIO-Projekt für den Arduino Mega 2560: nur Ein- und Ausgänge für Modelle im Browser, Web Serial mit 500000 Baud und CRC (`docs/arduino-mega.md`) |
 | `test/` | Host-Test: kompiliert `common/` mit gcc und prüft es gegen den TypeScript-Decoder |
+
+## Arduino Mega 2560 bauen
+
+Voraussetzung: PlatformIO mit der Plattform `atmelavr`.
+
+```bash
+cd firmware/mega2560
+pio run
+cd ../../web && npm run copy:firmware:mega
+```
+
+Flashen aus der App: **Gerät ▸ Firmware installieren**, Board „Arduino Mega 2560“ (über den Arduino-Bootloader, wie die Arduino-IDE).
+Ohne App: `pio run -t upload`.
 
 ## ESP32-S3 bauen und flashen
 

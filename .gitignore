@@ -6,3 +6,4 @@ sdkconfig.old
 managed_components/
 .vscode/
 web/test/hw/ergebnis.json
+.pio/
