@@ -160,4 +160,6 @@ Der **BOOT-Taster** (GPIO 0) geht als digitaler Eingang (Pull-up immer an, gedr�
 
 ## Lizenz
 
-MIT, siehe [LICENSE](LICENSE). Mitgelieferte Bibliotheken: [THIRD-PARTY.md](THIRD-PARTY.md).
+[EUPL-1.2](LICENSE) (European Union Public Licence 1.2, seit 7.12.2026; vorher MIT). Die EUPL gilt in allen Amtssprachen
+der EU gleichermaßen, die deutsche Fassung steht auf https://joinup.ec.europa.eu/collection/eupl/eupl-text-eupl-12.
+Mitgelieferte Bibliotheken und ihre Lizenzen (alle mit der EUPL verträglich): [THIRD-PARTY.md](THIRD-PARTY.md).

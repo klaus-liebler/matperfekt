@@ -93,3 +93,9 @@ Für einen anderen Chip füllt eine eigene `mt_io_driver_t` dieselben Funktionen
 `0x303A:0x8150` ist eine Test-PID unter der Espressif-VID. Für eine Veröffentlichung eine eigene PID
 bei Espressif beantragen (kostenlos für ESP-Kunden) und in `esp32s3/main/usb_descriptors.h` sowie
 `web/src/hw/webusb.ts` eintragen.
+
+## Lizenz
+
+EUPL-1.2 wie das ganze Projekt (`LICENSE`). Die Mega-Firmware linkt den Arduino-AVR-Kern (LGPL-2.1-or-later) statisch;
+der vollständige Quelltext liegt hier und baut mit `pio run`, damit lässt sie sich mit einem geänderten Kern neu bauen.
+ESP32-S3: ESP-IDF und TinyUSB (Apache-2.0, MIT). Übersicht: `THIRD-PARTY.md`.

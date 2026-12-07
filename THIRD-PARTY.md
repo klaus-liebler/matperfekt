@@ -7,6 +7,18 @@
 | [Basic.Reference.Assemblies](https://github.com/jaredpar/basic-reference-assemblies) | Verweise für den C#-Compiler | MIT |
 | [Monaco Editor](https://github.com/microsoft/monaco-editor) | Code-Editor | MIT |
 | [Lit](https://lit.dev) | Oberfläche | BSD-3-Clause |
+| [@klaus-liebler/ui-shell](https://github.com/klaus-liebler) (eigenes Paket, eigenes Repository) | Ribbon, Fenster, Dialoge | MIT |
+
+## Firmware
+
+| Bibliothek | Wofür | Lizenz |
+|---|---|---|
+| [ESP-IDF](https://github.com/espressif/esp-idf) mit [TinyUSB](https://github.com/hathach/tinyusb) (`espressif/esp_tinyusb`) | Firmware ESP32-S3 | Apache-2.0, MIT |
+| [ArduinoCore-avr](https://github.com/arduino/ArduinoCore-avr) über PlatformIO | Firmware Arduino Mega 2560 (`firmware/mega2560`) | LGPL-2.1-or-later |
+
+Der Arduino-Kern wird statisch in die Mega-Firmware gelinkt. Die LGPL verlangt, dass man die Firmware mit einem geänderten
+Kern neu bauen kann: Der vollständige Quelltext der Firmware liegt in `firmware/mega2560` und baut mit `pio run`.
+
 
 ## Übernommene Algorithmen und Testdaten
 
@@ -14,3 +26,9 @@
 |---|---|---|
 | [JAMA](https://math.nist.gov/javanumerics/jama/) (orthes/hqr2), NIST/MathWorks | Schur-Zerlegung in `dotnet/MatPerfekt.Compiler/Api/LinAlg.cs` | gemeinfrei |
 | [SciPy](https://scipy.org) Testsuite: CAREX/DAREX-Fälle (`test_solvers.py`, `carex_*_data.npz`), Matrixexponential-Fälle (`test_matfuncs.py`), Copyright SciPy Developers | `dotnet/MatPerfekt.Tests/AreBenchmarkData.cs`, `LinAlgReferenceTests.cs`, `LinAlgExtensionTests.cs` | BSD-3-Clause |
+
+## Verträglichkeit mit der EUPL-1.2
+
+MatPerfekt steht unter der EUPL-1.2. MIT, BSD-3-Clause und Apache-2.0 sind freizügig: Diese Teile dürfen in einem Werk unter der
+EUPL stehen, ihre Hinweise bleiben erhalten (diese Datei). Die LGPL-2.1 des Arduino-Kerns gilt nur für den Kern selbst und
+steht ausdrücklich in der Liste verträglicher Lizenzen im Anhang der EUPL (LGPL v. 2.1, v. 3); MatPerfekts eigener Firmware-Code bleibt EUPL.
