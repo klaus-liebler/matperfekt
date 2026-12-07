@@ -12,7 +12,7 @@ project-explorer.collapsed { width: 26px; }
 project-explorer button { border: 0; background: none; cursor: pointer; padding: 3px 5px; color: inherit; font: inherit; border-radius: var(--ui-radius-sm); }
 project-explorer button:hover:not(:disabled) { background: var(--ui-color-accent-soft); }
 project-explorer button:disabled { opacity: .4; cursor: default; }
-.pe-strip { writing-mode: vertical-rl; height: 100%; }
+.pe-strip { writing-mode: vertical-rl; height: 100%; width: 100%; padding: 8px 0 !important; font-weight: 600; }
 .pe-head { display: flex; justify-content: space-between; align-items: center; padding: 6px 6px 2px 10px; }
 .pe-tools { display: flex; gap: 2px; padding: 0 6px 4px; border-bottom: 1px solid var(--ui-color-border-soft); }
 .pe-root { padding: 6px 10px 2px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

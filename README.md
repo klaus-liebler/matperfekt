@@ -116,6 +116,9 @@ ungespeichert, Strg+S speichert. Nach dem Neuladen sind die Tabs wieder da, soba
 - **Blockparameter** sind Zahlen, Vektoren oder Ausdrücke mit Variablen aus dem Workspace: `2*c1`, `[1 2*w0 w0^2]`. Fehlt eine Variable, ist der Block rot umrandet.
 - **To Workspace** legt ein Signal als Variable ab (`h.T`, `h.Y`), **From Workspace** speist eine Zeitreihe oder eine Matrix `[t y]` ein.
 - **Submodelle:** Block „Submodell“, innen Submodelleingang und -ausgang. Doppelklick öffnet, „▲ Nach außen“ führt zurück.
+- **Platz für große Modelle**: Dateiliste und Blockbibliothek lassen sich mit ◂ im Kopf, im Ribbon (Simulation ▸ Ansicht:
+  „Dateiliste“, „Bibliothek“) oder mit **Strg+B** bzw. **Strg+Umschalt+B** ausblenden; eine schmale Leiste am Rand blendet sie
+  wieder ein. Der Zustand bleibt gemerkt.
 - **Grafik** (Bibliothek ▸ Grafik): Text, Linie und Rechteck zum Beschriften; Zoom mit Strg+Plus/Minus/0, Raster im Menü Simulation.
   Ein Rechteck mit **Titel** wird zum farbigen **Bereich** hinter den Blöcken: Im Eigenschaftenfenster setzen die Knöpfe
   „Eingabe“ (grün), „Regler“ (blau), „Regelstrecke“ (orange) und „Ausgabe“ (lila) Titel und Farben, der Titel lässt sich frei ändern.

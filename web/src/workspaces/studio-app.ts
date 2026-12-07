@@ -10,7 +10,7 @@ import { EXAMPLES, KIND_LABEL, closeProject, createFile, guarded, save } from '.
 import type { FileKind } from '../project/files';
 import { project } from '../project/project';
 import { favorites } from '../script/favorites';
-import { KIND_ICON } from '../project/project-explorer';
+import { KIND_ICON, toggleExplorer } from '../project/project-explorer';
 import '../project/doc-tabs';
 import '../project/start-page';
 import './output-panel';
@@ -51,6 +51,10 @@ export class StudioApp extends LitElement implements WorkspaceApp {
     onAppStatusChange(() => this.publish());
     learn.subscribe(() => this.publish());
     progress.subscribe(() => this.publish());
+    // Strg+B: Dateiliste ein/aus (auch über das Ribbon und ◂ im Kopf der Liste)
+    addEventListener('keydown', e => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'b' && !(e.target as HTMLElement).closest?.('input, textarea, select, .monaco-editor')) { e.preventDefault(); toggleExplorer(); }
+    });
     this.sync();
   }
   onShow() {}

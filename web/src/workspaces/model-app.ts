@@ -44,6 +44,7 @@ import { log } from '../log';
 import { ModelDoc, documents } from '../project/documents';
 import { createFile } from '../project/editors';
 import { project } from '../project/project';
+import { explorerShown, toggleExplorer } from '../project/project-explorer';
 import { connectedDevice, deviceConnection, ensureDevice, type MonitorApp } from './monitor-app';
 import './model-app.css';
 
@@ -55,6 +56,7 @@ function unitOf(d: ParamDef) {
   if (suffix) return suffix === 'Prozent' ? '%' : suffix;
   return /\bin (s|ms|Hz|%|V|rad|°C)(?=[\s.,;)]|$)/.exec(d.help ?? '')?.[1] ?? '';
 }
+const PALETTE = 'matperfekt.palette';
 const TUNE = svg`<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.2"/><circle cx="5" cy="4" r="1.8"/><circle cx="11" cy="8" r="1.8"/><circle cx="7" cy="12" r="1.8"/></svg>`;
 
 /** Zwei Ribbons: reine Software-Simulation und Läufe mit Hardware (Echtzeit, Auf Gerät, Aufzeichnen) */
@@ -77,7 +79,8 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   @state() private result: { text: string; kind: 'ok' | 'error' | 'idle' | 'busy' | 'warning' } = { text: 'Bereit', kind: 'idle' };
   @state() private libVersion = 0;
   @state() private rev = 0;
-  @state() private palette = true;
+  /** Blockbibliothek links; ausgeblendet bleibt eine schmale Leiste. Gemerkt, beim ersten Start eingeblendet */
+  @state() private palette = localStorage.getItem(PALETTE) !== '0';
   @state() private filter = '';
   @state() private menu?: { line: Line; x: number; y: number };
   @state() private zoom = 1;
@@ -171,6 +174,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
       place(this.settingsHw, HW_TAB, 'Zeit und Solver');
       place(this.boardField, HW_TAB, 'Zielhardware');
     } });
+    addEventListener('explorer-toggle', () => this.requestUpdate());   // Ribbon-Knopf „Dateiliste“
     deviceConnection.onChange(() => this.requestUpdate()); // Verbinden/Trennen im Tab „Simulation mit Hardware“
     window.addEventListener('keydown', e => { this.onKey(e); this.onKnobKey(e); this.onEscape(e); });
     onLibraryChange(() => { this.libVersion++; this.editor.render(); });
@@ -388,9 +392,11 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || t.closest?.('.monaco-editor')) return;
     const k = e.key.toLowerCase(), view = this.doc && { '+': 1.25, '=': 1.25, '-': 0.8, '0': 0 }[k];
     if (view !== undefined && !e.altKey) { e.preventDefault(); if (view) this.editor.zoom(view); else this.editor.actualSize(); }
+    else if (k === 'b' && e.shiftKey && !e.altKey) { e.preventDefault(); this.togglePalette(); }
     else if (k === 'z' && !e.shiftKey) { e.preventDefault(); this.undo(); }
     else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); this.redo(); }
   }
+  private togglePalette() { this.palette = !this.palette; localStorage.setItem(PALETTE, this.palette ? '1' : '0'); }
   onHide() {}
 
   protected willUpdate() {
@@ -408,7 +414,8 @@ export class ModelApp extends LitElement implements WorkspaceApp {
         // Felder (renderSettings) hängt firstUpdated hier ein
         { label: 'Zeit und Solver', commands: [] },
         { label: 'Ansicht', commands: [
-          { id: 'palette', label: 'Bibliothek', icon: 'new-object', active: this.palette, title: 'Blockbibliothek ein- oder ausblenden', run: () => (this.palette = !this.palette) },
+          { id: 'palette', label: 'Bibliothek', icon: 'new-object', active: this.palette, title: 'Blockbibliothek ein- oder ausblenden (Strg+Umschalt+B)', run: () => this.togglePalette() },
+          { id: 'explorer', label: 'Dateiliste', icon: 'new-folder', active: explorerShown(), title: 'Dateiliste (Projekt) ein- oder ausblenden (Strg+B)', run: () => toggleExplorer() },
           { id: 'fit', label: 'Einpassen', icon: 'open', size: 'small', disabled: noDoc, title: 'Ganzes Modell zeigen (Mausrad zoomt, Ziehen am Hintergrund verschiebt)', run: () => this.editor.fit() },
           { id: 'zoom-in', label: 'Vergrößern', icon: 'add', size: 'small', disabled: noDoc, title: 'Vergrößern (Strg+Plus, Strg+Mausrad)', run: () => this.editor.zoom(1.25) },
           { id: 'zoom-out', label: 'Verkleinern', icon: 'collapse', size: 'small', disabled: noDoc, title: 'Verkleinern (Strg+Minus)', run: () => this.editor.zoom(0.8) },
@@ -680,7 +687,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   }
 
   private finish(res: SimResult, ms: number, render: boolean) {
-    const hardware = this.recording ? ', mit der Aufzeichnung vom Gerät' : this.flat().blocks.some(b => isIo(b.type)) ? ', Hardware-Blöcke ohne Gerät simuliert' : '';
+    const hardware = this.recording ? ', mit der Aufzeichnung vom Gerät' : this.flat().blocks.some(b => isIo(b.type)) ? ', Hardware-Blöcke mit Testwerten (für das Gerät: Echtzeit)' : '';
     const open = this.warnOpenInputs(), note = open ? `, ${open} ${open === 1 ? 'Eingang' : 'Eingänge'} offen` : '';
     // Trigger Start: nur der Vorlauf vor der Flanke (beim schrittweisen Simulieren bleibt alles, die Schritte zählen ab 0)
     const tr = this.at === undefined ? applyTriggers(this.runnable(), res) : { armed: false } as TriggerState;
@@ -1078,7 +1085,9 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     void this.libVersion;
     this.classList.toggle('no-palette', !this.palette);
     return html`
+      ${this.palette ? nothing : html`<button class="ma-palette-strip" title="Blockbibliothek einblenden (Strg+Umschalt+B)" @click=${() => this.togglePalette()}>▸ Bibliothek</button>`}
       <aside class="ma-palette">
+        <div class="ma-palette-head"><b>Bibliothek</b><button title="Blockbibliothek ausblenden (Strg+Umschalt+B)" @click=${() => this.togglePalette()}>◂</button></div>
         <input type="search" placeholder="Block suchen" .value=${live(this.filter)} @input=${(e: Event) => (this.filter = (e.target as HTMLInputElement).value)}>
         ${this.renderLibrary()}
       </aside>

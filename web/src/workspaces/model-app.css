@@ -1,7 +1,12 @@
 model-app:not([hidden]) { display: grid !important; }
-model-app { grid-template-columns: 190px minmax(0, 1fr); height: 100%; min-height: 0; position: relative; }
-model-app.no-palette { grid-template-columns: minmax(0, 1fr); }
+/* overflow: clip: Das eingeklappte Eigenschaftenfenster liegt rechts außerhalb; ohne Abschneiden scrollte die ganze Oberfläche waagerecht */
+model-app { grid-template-columns: 190px minmax(0, 1fr); height: 100%; min-height: 0; position: relative; overflow: clip; }
+model-app.no-palette { grid-template-columns: 26px minmax(0, 1fr); }
 .no-palette > .ma-palette { display: none; }
+.ma-palette-strip { writing-mode: vertical-rl; padding: 8px 0; border: 0; border-right: 1px solid var(--ui-color-border); background: var(--ui-color-bg-subtle); color: inherit; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.ma-palette-strip:hover, .ma-palette-head button:hover { background: var(--ui-color-accent-soft); }
+.ma-palette-head { display: flex; justify-content: space-between; align-items: center; margin: -2px 0 4px; font-size: 13px; }
+.ma-palette-head button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; padding: 3px 5px; border-radius: var(--ui-radius-sm); }
 .ma-palette, .ma-props { padding: 8px 10px; overflow: auto; background: var(--ui-color-bg-subtle); }
 .ma-palette { border-right: 1px solid var(--ui-color-border); min-width: 0; box-sizing: border-box; overflow-x: hidden; }
 /* Eigenschaften: schwebt rechts über dem Diagramm und erscheint nur mit einem markierten Block oder einer Grafik */

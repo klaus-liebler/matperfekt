@@ -1140,31 +1140,22 @@
       },
       {
         "type": "text",
-        "x": 0,
-        "y": 1055,
+        "x": 1200,
+        "y": 548,
         "w": 0,
         "h": 0,
-        "text": "Abweichungen zum Simulink-Modell: Slider Gain → Konstante × Variable Value (Schieber, Tasten); Data Type Conversion (Floor) → Mathematische Funktion floor;",
-        "size": 12,
-        "color": "#475569"
+        "text": "Abweichungen zum Simulink-Modell",
+        "size": 13,
+        "color": "#111827",
+        "bold": true
       },
       {
         "type": "text",
-        "x": 0,
-        "y": 1073,
+        "x": 1200,
+        "y": 570,
         "w": 0,
         "h": 0,
-        "text": "Arduino-Analogeingang 0…1023 → Analoger Eingang mit Max 1023; PWM 0…255 (analogWrite) → zusätzlicher Faktor 4095/255 auf den 12-Bit-PWM-Ausgang (490 Hz); Continuous Servo Write → Modellbau-Servo (Winkel 0…180°).",
-        "size": 12,
-        "color": "#475569"
-      },
-      {
-        "type": "text",
-        "x": 0,
-        "y": 1091,
-        "w": 0,
-        "h": 0,
-        "text": "Klappe: statt Slider Gain × 90° die drei Praktikumsstellungen 0°, 30°, 60° (Mehrfachschalter; Variable Value 1…3 mit Bild auf/ab, Start 0°); „Trimmung Klappe“ (Schieber −30…+90°, Start 0) gleicht eine falsche Nullstellung der Mechanik aus. Tacho (Drehzahl an D2) bewusst nicht ausgewertet. Stoppzeit inf → „Endzeit unbestimmt“ (Standard); im Browser rechnet das Modell 60 s mit den Testwerten.",
+        "text": "Slider Gain → Konstante × Variable Value (Schieber, Tasten);\nData Type Conversion (Floor) → Mathematische Funktion floor;\n\nArduino-Analogeingang 0…1023 → Analoger Eingang mit Max 1023;\nPWM 0…255 (analogWrite) → zusätzlicher Faktor 4095/255 auf den\n12-Bit-PWM-Ausgang (490 Hz); Continuous Servo Write →\nModellbau-Servo (Winkel 0…180°).\n\nKlappe: statt Slider Gain × 90° die drei Praktikumsstellungen\n0°, 30°, 60° (Mehrfachschalter; Variable Value 1…3 mit Bild\nauf/ab, Start 0°); „Trimmung Klappe“ (Schieber −30…+90°, Start\n0) gleicht eine falsche Nullstellung der Mechanik aus. Tacho\n(Drehzahl an D2) bewusst nicht ausgewertet. Stoppzeit inf →\n„Endzeit unbestimmt“ (Standard); im Browser rechnet das Modell\n60 s mit den Testwerten.",
         "size": 12,
         "color": "#475569"
       }

@@ -57,7 +57,9 @@ try {
       // trigger: Stoppzeit inf, Trigger Start bei 1 s mit 0,5 s Vorlauf, Trigger Stop 1 s nach der fallenden Flanke bei 3 s
       const m = JSON.parse(text).model, n = path.includes('trigger') ? 351 : Math.round(m.stopTime / m.step) + 1;
       // Vektorsignale: je Element ein Kanal (vektorsignale: y mit drei Elementen und w)
-      const channels = path.includes('vektorsignale') ? 4 : m.lines.filter(l => l.to.block === 'Scope').length;
+      // Das erste Scope des Modells (window.mp.scope), egal wie es heißt
+      const first = m.blocks.find(b => b.type === 'Scope')?.id;
+      const channels = path.includes('vektorsignale') ? 4 : m.lines.filter(l => l.to.block === first).length;
       const ok = await page.waitForFunction(([n, inputs]) => { const s = window.mp.scope(); return s.t.length === n && s.s.length === inputs && s.s.flat().every(Number.isFinite); },
         [n, channels], { timeout: 60000 }).then(() => true, () => false);
       const range = await page.evaluate(() => window.mp.scope().s.map(v => `${Math.min(...v).toFixed(2)}…${Math.max(...v).toFixed(2)} → ${v.at(-1).toFixed(3)}`).join(', '));

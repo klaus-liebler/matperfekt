@@ -13,6 +13,13 @@ interface Folder { folders: Map<string, Folder>; files: string[] }
 export const KIND_ICON: Record<DocKind, IconName> = { model: 'simulator', script: 'terminal', blocks: 'build', device: 'device' };
 const COLLAPSED = 'matperfekt.explorerCollapsed';
 const WIDTH = 'matperfekt.explorerWidth', DEFAULT_WIDTH = 210;
+/** Dateiliste (Projekt-Explorer) ein- oder ausblenden, auch über Ribbon und Strg+B; Zustand bleibt gemerkt */
+export const explorerShown = () => localStorage.getItem(COLLAPSED) !== '1';
+export function toggleExplorer() {
+  localStorage.setItem(COLLAPSED, explorerShown() ? '1' : '0');
+  document.querySelectorAll<ProjectExplorer>('project-explorer').forEach(e => e.sync());
+  dispatchEvent(new Event('explorer-toggle'));
+}
 
 export function buildTree(files: string[]): Folder {
   const root: Folder = { folders: new Map(), files: [] };
@@ -39,10 +46,9 @@ export class ProjectExplorer extends LitElement {
   connectedCallback() { super.connectedCallback(); this.unsubscribe = project.subscribe(() => this.requestUpdate()); }
   disconnectedCallback() { super.disconnectedCallback(); this.unsubscribe?.(); }
 
-  private toggle() {
-    this.collapsed = !this.collapsed;
-    localStorage.setItem(COLLAPSED, this.collapsed ? '1' : '0');
-  }
+  private toggle() { toggleExplorer(); }
+  /** Zustand aus dem Speicher übernehmen (nach toggleExplorer) */
+  sync() { this.collapsed = !explorerShown(); }
 
   private onKey(e: KeyboardEvent, f: string) {
     const act = { Enter: () => openProjectFile(f), F2: () => renameFile(f), Delete: () => deleteFile(f) }[e.key];
@@ -87,8 +93,8 @@ export class ProjectExplorer extends LitElement {
   render() {
     this.classList.toggle('collapsed', this.collapsed);
     this.style.width = this.collapsed ? '' : `${this.width}px`;
-    if (this.collapsed) return html`<button class="pe-strip" title="Projekt-Explorer einblenden" @click=${() => this.toggle()}>▸ Projekt</button>`;
-    const head = html`<div class="pe-head"><b>Projekt</b><button title="Projekt-Explorer ausblenden" @click=${() => this.toggle()}>◂</button></div>`;
+    if (this.collapsed) return html`<button class="pe-strip" title="Dateiliste einblenden (Strg+B)" @click=${() => this.toggle()}>▸ Projekt</button>`;
+    const head = html`<div class="pe-head"><b>Projekt</b><button title="Dateiliste ausblenden (Strg+B)" @click=${() => this.toggle()}>◂</button></div>`;
     if (!project.ready) return html`${head}<div class="pe-none"><p class="hint">Kein Ordner geöffnet</p>${project.canOpenFolder ? folderButtons() : nothing}</div>`;
     // Ordner umbenannt oder leer geworden: wieder alles zeigen
     if (!project.files.some(f => f.startsWith(project.folder))) project.folder = '';
