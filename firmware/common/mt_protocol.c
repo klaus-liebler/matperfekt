@@ -92,7 +92,7 @@ static void io_send(uint32_t tick) {
 }
 
 static void io_outputs_off(void) {
-    for (uint8_t i = 0; i < n_io; i++) if (is_output(io[i].mode)) cfg->io->write(i, 0);
+    for (uint8_t i = 0; i < n_io; i++) if (is_output(io[i].mode)) cfg->io->write(i, io[i].mode == MT_IO_SERVO ? MT_SERVO_OFF : 0);
 }
 
 static void io_config(const uint8_t *p, uint16_t n) {

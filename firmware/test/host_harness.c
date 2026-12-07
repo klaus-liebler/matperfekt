@@ -20,7 +20,8 @@ static const char *configure(const mt_io_t *l, uint8_t n) {
     return NULL;
 }
 static uint16_t rd(uint8_t i) { return (uint16_t)(conf[i].mode == MT_IO_AI ? 1000 * conf[i].pin + level[0] : 1); }
-static void set(uint8_t i, uint16_t v) { level[i] = v; }
+// Servo: gespeichert wird die Pulsbreite in µs (0: keine Pulse), so prüft der Test mt_servo_us
+static void set(uint8_t i, uint16_t v) { level[i] = conf[i].mode != MT_IO_SERVO ? v : v == MT_SERVO_OFF ? 0 : mt_servo_us(conf[i].freq_hz, v); }
 static uint16_t cap[5000];
 static uint32_t cap_n, cap_s;
 static bool cap_ring;

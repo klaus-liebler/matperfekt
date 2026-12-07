@@ -6,6 +6,7 @@ import { join, resolve } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { deviceModel } from '../src/engine/device-model';
 import { encode, FrameDecoder, type DeviceMessage } from '../src/hw/protocol';
+import { servoConfig, servoUs, SERVO_MODE } from '../src/engine/io';
 
 const fw = resolve(__dirname, '../../firmware');
 let exe = '';
@@ -87,6 +88,16 @@ describe('Monitor & Tune Protokoll', () => {
   it('schaltet Ausgänge ab, wenn der Browser schweigt', () => {
     const m = run([encode.ioConfig([{ pin: 3, mode: 4, freq: 1000 }, { pin: 1, mode: 3, freq: 0 }], 100, 250), encode.ioWrite([500])], 400);
     expect(m.map(x => x.type === 'ioValues' && x.values[0])).toEqual([1000, 1500, 1500, 1000, 1000]);
+  });
+
+  it('Servo: Winkel begrenzt auf 180°, Pulsbreite nach mt_servo_us, ohne Lebenszeichen keine Pulse statt 0°', () => {
+    // Der Test-Treiber merkt sich beim Servo die Pulsbreite in µs; der analoge Eingang an Pin 1 liefert 1000 + diesen Wert
+    const conf = (min: number, max: number) => [{ pin: 3, mode: SERVO_MODE, freq: servoConfig(min, max) }, { pin: 1, mode: 3, freq: 0 }];
+    const at = (deg: number, min = 1000, max = 2000) => (run([encode.ioConfig(conf(min, max), 10, 0), encode.ioWrite([deg])], 15).at(-1) as { values: number[] }).values[0] - 1000;
+    for (const [deg, min, max] of [[0, 1000, 2000], [45, 1000, 2000], [90, 1000, 2000], [1, 1000, 2000], [999, 1000, 2000], [1, 2000, 1000], [37, 500, 2500]])
+      expect(at(deg, min, max), `${deg}° bei ${min} … ${max} µs`).toBe(servoUs(min, max, Math.min(deg, 180)));
+    const m = run([encode.ioConfig(conf(1000, 2000), 100, 250), encode.ioWrite([90])], 400);
+    expect(m.map(x => x.type === 'ioValues' && x.values[0])).toEqual([1000, 2500, 2500, 1000, 1000]);
   });
 
   it('misst in den Speicher und liefert alles in der richtigen Reihenfolge', () => {

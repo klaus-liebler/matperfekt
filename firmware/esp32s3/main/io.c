@@ -1,4 +1,4 @@
-// Ein- und Ausgänge des ESP32-S3: GPIO, ADC1 (12 Bit), LEDC-PWM (12 Bit), die RGB-LED (WS2812 über RMT)
+// Ein- und Ausgänge des ESP32-S3: GPIO, ADC1 (12 Bit), LEDC-PWM (12 Bit), Servos (LEDC, 50 Hz, 14 Bit), die RGB-LED (WS2812 über RMT)
 // und Inkrementalgeber über die Pulszähler (PCNT, vierfach ausgewertet).
 #include "driver/gpio.h"
 #include "driver/ledc.h"
@@ -16,7 +16,10 @@
 #define MAX_ENC 4
 
 #define LEDC_MODE LEDC_LOW_SPEED_MODE
-#define D (MT_CAP_DI | MT_CAP_DO | MT_CAP_PWM | MT_CAP_ENC)
+#define D (MT_CAP_DI | MT_CAP_DO | MT_CAP_PWM | MT_CAP_SERVO | MT_CAP_ENC)
+/** Servos: ein eigener LEDC-Timer mit 50 Hz und 14 Bit (1 Schritt = 1,22 µs) für alle Servos; zählt wie eine weitere PWM-Frequenz */
+#define SERVO_HZ 50
+#define SERVO_BITS LEDC_TIMER_14_BIT
 #define A (D | MT_CAP_AI)
 #define P(pin, caps) {pin, caps, MT_PWM_FREE}
 
@@ -144,7 +147,7 @@ static void release(void) {
     rgb_free();
     enc_free();
     for (uint8_t i = 0; i < n_conf; i++) {
-        if (conf[i].mode == MT_IO_PWM) ledc_stop(LEDC_MODE, channel[i], 0);
+        if (conf[i].mode == MT_IO_PWM || conf[i].mode == MT_IO_SERVO) ledc_stop(LEDC_MODE, channel[i], 0);
         if (mt_io_rgb(conf[i].mode)) continue;   // gibt rgb_free() frei
         gpio_reset_pin(conf[i].pin);
         gpio_set_pull_mode(conf[i].pin, GPIO_FLOATING);
@@ -153,7 +156,7 @@ static void release(void) {
 }
 
 static const char *setup(const mt_io_t *list, uint8_t n) {
-    static const uint8_t need[] = {0, MT_CAP_DI, MT_CAP_DO, MT_CAP_AI, MT_CAP_PWM, MT_CAP_DI, MT_CAP_DI, MT_CAP_RGB, MT_CAP_RGB, MT_CAP_RGB, MT_CAP_ENC, MT_CAP_ENC};
+    static const uint8_t need[] = {0, MT_CAP_DI, MT_CAP_DO, MT_CAP_AI, MT_CAP_PWM, MT_CAP_DI, MT_CAP_DI, MT_CAP_RGB, MT_CAP_RGB, MT_CAP_RGB, MT_CAP_ENC, MT_CAP_ENC, MT_CAP_SERVO};
     uint32_t freq[LEDC_TIMER_MAX];
     uint8_t timers = 0, channels = 0;
     for (uint8_t i = 0; i < n; i++) {
@@ -177,16 +180,23 @@ static const char *setup(const mt_io_t *list, uint8_t n) {
             last[i] = 0;
             break;
         }
-        case MT_IO_PWM: {
+        case MT_IO_PWM: case MT_IO_SERVO: {
+            bool servo = list[i].mode == MT_IO_SERVO;
+            uint32_t key = servo ? 0 : list[i].freq_hz;   // 0: der Timer der Servos (PWM hat mindestens 20 Hz)
+            if (servo) {
+                uint16_t lo = list[i].freq_hz & 0xFFFF, hi = list[i].freq_hz >> 16;
+                if (lo < 400 || lo > 2600 || hi < 400 || hi > 2600) return "Servo: Pulsbreiten zwischen 400 und 2600 µs";
+            }
             uint8_t t = 0;
-            while (t < timers && freq[t] != list[i].freq_hz) t++;
-            if (t == LEDC_TIMER_MAX) return "Zu viele verschiedene PWM-Frequenzen";
-            if (channels == LEDC_CHANNEL_MAX) return "Zu viele PWM-Ausgänge";
+            while (t < timers && freq[t] != key) t++;
+            if (t == LEDC_TIMER_MAX) return servo ? "Kein PWM-Timer frei für die Servos (50 Hz): weniger verschiedene PWM-Frequenzen" : "Zu viele verschiedene PWM-Frequenzen";
+            if (channels == LEDC_CHANNEL_MAX) return "Zu viele PWM-Ausgänge und Servos";
             if (t == timers) {
                 // alle Timer teilen sich den Takt, deshalb nicht LEDC_AUTO_CLK
-                ledc_timer_config_t c = {.speed_mode = LEDC_MODE, .timer_num = t, .duty_resolution = LEDC_TIMER_12_BIT, .freq_hz = list[i].freq_hz, .clk_cfg = LEDC_USE_APB_CLK};
-                if (ledc_timer_config(&c) != ESP_OK) return "PWM-Frequenz nicht möglich";
-                freq[timers++] = list[i].freq_hz;
+                ledc_timer_config_t c = {.speed_mode = LEDC_MODE, .timer_num = t, .duty_resolution = servo ? SERVO_BITS : LEDC_TIMER_12_BIT,
+                                         .freq_hz = servo ? SERVO_HZ : list[i].freq_hz, .clk_cfg = LEDC_USE_APB_CLK};
+                if (ledc_timer_config(&c) != ESP_OK) return servo ? "Servo-Timer lässt sich nicht einrichten" : "PWM-Frequenz nicht möglich";
+                freq[timers++] = key;
             }
             ledc_channel_config_t c = {.gpio_num = pin, .speed_mode = LEDC_MODE, .channel = channels, .timer_sel = t, .duty = 0};
             if (ledc_channel_config(&c) != ESP_OK) return "PWM-Ausgang nicht verfügbar";
@@ -240,6 +250,11 @@ static void write_pin(uint8_t i, uint16_t v) {
     if (mt_io_rgb(conf[i].mode)) {
         rgb_value[conf[i].mode - MT_IO_RGB_R] = v > 255 ? 255 : v;
         if (conf[i].mode == MT_IO_RGB_B) rgb_show();   // Blau kommt zuletzt (web/src/engine/io.ts)
+        return;
+    }
+    if (conf[i].mode == MT_IO_SERVO) {   // Puls in µs, eine Periode 20000 µs = 16384 Schritte; MT_SERVO_OFF: keine Pulse
+        ledc_set_duty(LEDC_MODE, channel[i], v == MT_SERVO_OFF ? 0 : ((uint32_t)mt_servo_us(conf[i].freq_hz, v) * (1u << SERVO_BITS) + 10000) / 20000);
+        ledc_update_duty(LEDC_MODE, channel[i]);
         return;
     }
     ledc_set_duty(LEDC_MODE, channel[i], v == 4095 ? 4096 : v);   // 4095 ist dauernd an

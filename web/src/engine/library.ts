@@ -1,5 +1,5 @@
 // Eingebaute Blöcke. Parameternamen sind Teil des Dateiformats (.mpm.json): nicht umbenennen.
-import { PWM_HZ, RGB_BRIGHTNESS, RGB_PIN } from './io';
+import { PWM_HZ, RGB_BRIGHTNESS, RGB_PIN, SERVO_PIN, SERVO_US } from './io';
 import { EXTRAPOLATION, INTERPOLATION, lookup, lookupProblem, splineM } from './lookup';
 import { ptnOf } from './ptn';
 import { SCALES, WINDOWS } from './spectrum';
@@ -69,6 +69,8 @@ const pidBlock = (type: string, label: string, filter: ParamDef, d = { Kd: 0, Tv
 const STELLZEIT: ParamDef = { name: 'Stellzeit', default: 5, tunable: true, help: 'Zeit in s für den ganzen Stellbereich von Min bis Max' };
 const STELLBEREICH: ParamDef[] = [{ name: 'Min', default: 0, help: 'Unterer Anschlag' }, { name: 'Max', default: 1, help: 'Oberer Anschlag' },
   { name: 'Startwert', default: 0, help: 'Stellung bei t = 0' }];
+/** µs als ms mit Komma: 1000 → „1,0“, 1250 → „1,25“ */
+const ms = (us: number) => (us / 1000).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 3 });
 const TEST = { name: 'Testwert', default: 0, tunable: true, help: 'Wert, wenn kein Gerät mitläuft' };
 
 /** Parameter der Trigger: Schmitt-Trigger mit Schwelle ± Hysterese/2 */
@@ -325,6 +327,12 @@ export const library: BlockType[] = [
   { type: 'PwmOut', category: 'Hardware', label: 'PWM-Ausgang', inputs: 1, outputs: 0, directFeedthrough: true, record: true,
     range: 'Eingang 0 … 4095 (12 Bit): 0 aus, 4095 dauernd an; gerundet, außerhalb begrenzt',
     params: [{ name: 'Pin', default: 1, help: 'Eingang 0 bis 4095, 4095 ist dauernd an' }, { name: 'Frequenz', default: PWM_HZ, help: 'In Hz. Je nach Gerät teilen sich mehrere Ausgänge eine Frequenz' }] },
+  // Modellbau-Servo: Puls alle 20 ms, Breite linear zwischen MinPuls (0°) und MaxPuls (180°)
+  { type: 'Servo', category: 'Hardware', label: 'Modellbau-Servo', inputs: 1, outputs: 0, directFeedthrough: true, record: true,
+    range: r => `0 … 180° → ${ms(r.p.MinPuls)} … ${ms(r.p.MaxPuls)} ms, alle 20 ms (50 Hz); auf ganze Grad gerundet, begrenzt`,
+    params: [{ name: 'Pin', default: SERVO_PIN, help: 'Signalleitung des Servos (meist gelb oder weiß). Versorgung (rot, 5 V) besser nicht vom Board: Servos ziehen beim Anlaufen über 500 mA' },
+      { name: 'MinPuls', default: SERVO_US.min, help: `Pulsbreite in µs bei 0°. Viele Servos fahren mit ${SERVO_US.lo + 100} … ${SERVO_US.hi - 100} µs weiter als mit 1000 … 2000 µs; am Anschlag brummt das Servo` },
+      { name: 'MaxPuls', default: SERVO_US.max, help: 'Pulsbreite in µs bei 180°. Kleiner als MinPuls dreht die Richtung um' }] },
   // Eingänge R, G, B je 0 bis 255. Der Block zeigt die Farbe auch ohne Gerät.
   { type: 'RgbLed', category: 'Hardware', label: 'On Board RGB LED', inputs: 3, outputs: 0, directFeedthrough: true, record: true,
     range: 'Eingänge R, G, B je 0 … 255 (8 Bit); gerundet, außerhalb begrenzt. Helligkeit 0 … 100 %',

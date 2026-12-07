@@ -24,7 +24,7 @@ public static class Library
         ["VariableValue"] = () => new VariableValue(), ["Toggle"] = () => new Toggle(),
         ["Mux"] = () => new Mux(), ["Demux"] = () => new Demux(),
         ["Submodel"] = () => new Submodel(), ["SubIn"] = () => new PassThrough(), ["SubOut"] = () => new PassThrough(),
-        ["DigitalIn"] = () => new DigitalIn(), ["DigitalOut"] = () => new Recorder(), ["AnalogIn"] = () => new AnalogIn(), ["EncoderIn"] = () => new EncoderIn(), ["PwmOut"] = () => new Recorder(), ["RgbLed"] = () => new RgbLed(),
+        ["DigitalIn"] = () => new DigitalIn(), ["DigitalOut"] = () => new Recorder(), ["AnalogIn"] = () => new AnalogIn(), ["EncoderIn"] = () => new EncoderIn(), ["PwmOut"] = () => new Recorder(), ["Servo"] = () => new Recorder(), ["RgbLed"] = () => new RgbLed(),
         ["TriggerStart"] = () => new TriggerStart(), ["TriggerStop"] = () => new TriggerStop(), ["StopSimulation"] = () => new StopSimulation(),
         ["RepeatingSequence"] = () => new RepeatingSequence(), ["PwmGenerator"] = () => new PwmGenerator(), ["MinMax"] = () => new MinMax(), ["Divide"] = () => new Divide(),
         ["RelationalOperator"] = () => new Relational(false), ["CompareToConstant"] = () => new Relational(true), ["LogicalOperator"] = () => new Logical(),

@@ -37,7 +37,7 @@ import { CS_PREFIX } from '../csharp/dotnet';
 import { csharp, model } from '../model-store';
 import { baseName, modelText, openFile, parse, parseStopTime, saveFile, showStopTime, usesCSharp } from '../model-io';
 import type { Model } from '../engine/model';
-import { formatVector, ownInputsOf, parseVector, portable, resolve, type BlockType, type ParamDef, type ParamValue } from '../engine/block';
+import { formatVector, ownInputsOf, parseVector, portable, rangeOf, resolve, type BlockType, type ParamDef, type ParamValue } from '../engine/block';
 import { exposeParam, shiftPorts, unexposeParam } from '../engine/param-ports';
 import { log } from '../log';
 import { ModelDoc, documents } from '../project/documents';
@@ -885,7 +885,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     return html`${this.renderHead(icon, name, bt.label ?? bt.type)}
       <div class="ma-props-scroll">
         ${pin ? html`<small class="ma-error ma-note">${pin}</small>` : nothing}${note && b.type !== 'RgbLed' ? html`<small class="hint ma-note">${note}</small>` : nothing}
-        ${bt.range ? html`<small class="hint ma-note ma-range" title="Wertebereich am Gerät">Signal: ${bt.range}</small>` : nothing}
+        ${bt.range ? html`<small class="hint ma-note ma-range" title="Wertebereich am Gerät">Signal: ${rangeOf(bt, numericParams(b, this.values))}</small>` : nothing}
         ${!shown.length ? html`<p class="hint">Keine Parameter</p>` : nothing}
         ${fixed.length ? this.section('Parameter', rows(fixed)) : nothing}
         ${tunable.length ? this.section('Im Betrieb einstellbar', rows(tunable), html`<span class="ma-tune" title="Lassen sich bei laufender Simulation und auf dem Gerät ändern (Monitor & Tune)">${TUNE}</span>`) : nothing}

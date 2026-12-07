@@ -78,6 +78,24 @@ const tests: Record<string, () => Promise<Check>> = {
     return { ok, msg: `BOOT = ${boot.at(-1)} (nicht gedrückt), ADC GPIO 1 = ${Math.min(...adc)}…${Math.max(...adc)}`, detail: { first, values } };
   },
 
+  /** Servo: eigener 50-Hz-Timer neben drei PWM-Frequenzen geht, neben vier nicht (klare Meldung). Pulse ohne Verdrahtung nicht messbar */
+  async servo() {
+    flush(); await send(encode.ioList());
+    const { caps } = await next('ioPins');
+    if (!caps.pins.some(p => p.pin === 2 && p.caps & 64)) return { ok: false, msg: 'Firmware meldet keine Servo-Pins (zu alt?)' };
+    const servo = { pin: 2, mode: 12, freq: 1000 + 2000 * 65536 }, pwm = (pin: number, freq: number) => ({ pin, mode: 4, freq });
+    flush();
+    await send(encode.ioConfig([servo, pwm(4, 1000), pwm(5, 2000), pwm(6, 3000), { pin: 1, mode: 3, freq: 0 }], 10, 500));
+    await next('ioValues');
+    for (const deg of [0, 90, 180, 45]) { await send(encode.ioWrite([deg, 0, 0, 0])); await sleep(150); }
+    flush();
+    await send(encode.ioConfig([servo, pwm(4, 1000), pwm(5, 2000), pwm(6, 3000), pwm(7, 4000)], 10, 500));
+    const e = await next('error', 2000);
+    await send(encode.ioConfig([], 1, 0));
+    const ok = e.type === 'error' && /Servo/.test(e.message);
+    return { ok, msg: `Servo + 3 PWM-Frequenzen geht; mit 4: „${e.type === 'error' ? e.message : '?'}“ (Pulse nur mit Servo oder Oszilloskop sichtbar)` };
+  },
+
   /** Zeitlimit: Ohne IO_WRITE gehen die Ausgänge aus, IO_VALUES kommen weiter */
   async ioTimeout() {
     flush();

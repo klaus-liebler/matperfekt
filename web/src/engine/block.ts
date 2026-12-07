@@ -16,7 +16,7 @@ export interface BlockType {
   /** Anzeigename, falls abweichend von type */
   label?: string;
   /** Wertebereich der Signale am Gerät (Hardware-Blöcke), wie die Firmware ihn behandelt; steht im Eigenschaftenfenster */
-  range?: string;
+  range?: PerParams<string>;
   inputs: PerParams<number>;
   outputs: PerParams<number>;
   states?: PerParams<number>;
@@ -31,6 +31,9 @@ export interface BlockType {
 
 const val = <T>(x: PerParams<T> | undefined, r: Resolved, fallback: T): T =>
   x === undefined ? fallback : typeof x === 'function' ? (x as (r: Resolved) => T)(r) : x;
+
+/** Wertebereich am Gerät (Hardware-Blöcke) für diese Parameter */
+export const rangeOf = (bt: BlockType, params: Record<string, ParamValue>) => bt.range === undefined ? undefined : val(bt.range, resolve(bt, params), '');
 
 export function resolve(bt: BlockType, params: Record<string, ParamValue>, ports?: string[]): Resolved {
   const r: Resolved = { p: {}, v: {} };

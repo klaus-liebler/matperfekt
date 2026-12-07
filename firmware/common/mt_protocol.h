@@ -28,17 +28,27 @@ typedef struct { const char *name; volatile float *value; } mt_signal_t;
 typedef struct { const char *name; volatile float *value; float min, max; } mt_param_t;
 
 // ---- Ein- und Ausgänge (Protokoll v2) ---------------------------------------------
-enum { MT_CAP_DI = 1, MT_CAP_DO = 2, MT_CAP_AI = 4, MT_CAP_PWM = 8, MT_CAP_RGB = 16, MT_CAP_ENC = 32 };
+enum { MT_CAP_DI = 1, MT_CAP_DO = 2, MT_CAP_AI = 4, MT_CAP_PWM = 8, MT_CAP_RGB = 16, MT_CAP_ENC = 32, MT_CAP_SERVO = 64 };
 /** MT_IO_RGB_R/G/B: die drei Kanäle einer adressierbaren LED (WS2812) auf demselben Pin, je 0…255.
     Im Feld freq_hz: Bit 0…7 Farbfolge (0 GRB, 1 RGB), Bit 8…15 größte Helligkeit in Prozent. */
 /** MT_IO_ENC_A/B: Spur A und B eines Inkrementalgebers (Quadratur, vierfach ausgewertet), B direkt nach A in der Liste.
     Wert von A: Zählerstand modulo 65536 (das Modell bildet daraus die Differenz), B liefert 0. */
+/** MT_IO_SERVO: Modellbau-Servo, Wert = Winkel in ganzen Grad 0…180, Puls alle 20 ms (50 Hz).
+    Im Feld freq_hz: Bit 0…15 Pulsbreite bei 0° in µs, Bit 16…31 bei 180° (Standard 1000 und 2000). Wert 0…180 linear dazwischen. */
 enum { MT_IO_DI = 1, MT_IO_DO = 2, MT_IO_AI = 3, MT_IO_PWM = 4, MT_IO_DI_PULLUP = 5, MT_IO_DI_PULLDOWN = 6,
-       MT_IO_RGB_R = 7, MT_IO_RGB_G = 8, MT_IO_RGB_B = 9, MT_IO_ENC_A = 10, MT_IO_ENC_B = 11 };
+       MT_IO_RGB_R = 7, MT_IO_RGB_G = 8, MT_IO_RGB_B = 9, MT_IO_ENC_A = 10, MT_IO_ENC_B = 11, MT_IO_SERVO = 12 };
 static inline bool mt_io_rgb(uint8_t mode) { return mode >= MT_IO_RGB_R && mode <= MT_IO_RGB_B; }
-static inline bool mt_io_output(uint8_t mode) { return mode == MT_IO_DO || mode == MT_IO_PWM || mt_io_rgb(mode); }
-/** Größter Wert eines Ausgangs: digital 1, PWM 4095, RGB-Kanal 255 */
-static inline uint16_t mt_io_max(uint8_t mode) { return mode == MT_IO_DO ? 1 : mt_io_rgb(mode) ? 255 : 4095; }
+static inline bool mt_io_output(uint8_t mode) { return mode == MT_IO_DO || mode == MT_IO_PWM || mode == MT_IO_SERVO || mt_io_rgb(mode); }
+/** Größter Wert eines Ausgangs: digital 1, PWM 4095, RGB-Kanal 255, Servo 180 (Grad) */
+static inline uint16_t mt_io_max(uint8_t mode) { return mode == MT_IO_DO ? 1 : mt_io_rgb(mode) ? 255 : mode == MT_IO_SERVO ? 180 : 4095; }
+/** Pulsbreite des Servos in µs für den Winkel deg (0…180), lo/hi: Pulsbreite bei 0° und 180° (hi < lo dreht die Richtung um) */
+static inline uint16_t mt_servo_us(uint32_t conf, uint16_t deg) {
+    int32_t lo = conf & 0xFFFF, hi = conf >> 16;
+    if (deg > 180) deg = 180;
+    return (uint16_t)(lo + ((hi - lo) * (int32_t)deg + (hi >= lo ? 90 : -90)) / 180);
+}
+/** Wert für write() im sicheren Zustand (Zeitüberschreitung): Servo ohne Pulse, statt auf 0° zu fahren */
+#define MT_SERVO_OFF 0xFFFF
 #define MT_PWM_FREE 255   // Pin ist an keinen PWM-Timer gebunden
 
 /** pwm_group: Pins derselben Gruppe haben immer dieselbe Frequenz. MT_PWM_FREE: das Gerät teilt selbst einen Timer zu. */
