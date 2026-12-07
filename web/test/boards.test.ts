@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BOARDS, boardOf, MEGA2560, MEGA_PWM } from '../src/engine/boards';
-import { Cap, ESP32S3, ioProblems, MAX_TIMER_SERVOS } from '../src/engine/io';
+import { Cap, ESP32S3, ioPins, ioProblems, MAX_TIMER_SERVOS } from '../src/engine/io';
 import { parse as parseModel, serialize } from '../src/model-io';
 import type { BlockInstance } from '../src/engine/model';
 
@@ -77,6 +77,14 @@ describe('Board-Profile', () => {
     expect(types).toEqual(expect.arrayContaining(['PwmOut', 'Servo', 'AnalogIn', 'PID']));
     expect(ioProblems(doc.model.blocks, boardOf(doc.model.board).caps)).toEqual(new Map());
     expect(ioProblems(doc.model.blocks, ESP32S3).get('Höhe')).toMatch(/Pin 54 geht nicht als analoger Eingang/);
+  });
+
+  it('Beispiel mega-blink: Puls → LED „L“ an Pin 13, am Arduino Mega 2560 geprüft (test:hw:mega blink)', () => {
+    const doc = parseModel(readFileSync(resolve(__dirname, '../../examples/modelle/mega-blink.mpm.json'), 'utf8'));
+    expect([doc.model.board, doc.model.untilStop]).toEqual(['mega2560', undefined]);   // Echtzeit läuft bis Stopp
+    expect(ioPins(doc.model.blocks)).toEqual([{ block: 'LED L', pin: 13, mode: 2, freq: 0, output: true }]);
+    expect(ioProblems(doc.model.blocks, boardOf(doc.model.board).caps)).toEqual(new Map());
+    expect(boardOf('mega2560').pinNote(13)).toMatch(/LED „L“/);
   });
 
   it('Modelldatei: Board wird gespeichert (nur wenn nicht ESP32-S3) und geprüft', () => {

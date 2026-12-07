@@ -6,4 +6,5 @@ sdkconfig.old
 managed_components/
 .vscode/
 web/test/hw/ergebnis.json
+web/test/hw/ergebnis-mega.json
 .pio/

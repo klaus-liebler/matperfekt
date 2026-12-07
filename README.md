@@ -44,6 +44,7 @@ npm test     # braucht vorher npm run build:dotnet (Simulationskern in C#) und c
 | `npm test` | etwa 1 Minute | Änderungen am Simulationskern, an der Firmware oder an Skripten |
 | `npm run test:full` | etwa 15 Minuten | nur auf Wunsch und vor größeren Releases: Vitest, Doku-Beispiele, .NET-Tests, Produktionsbuild, alle e2e-Läufe |
 | `npm run test:hw` | 1 Minute | mit angeschlossenem Board, nach Firmware-Änderungen |
+| `npm run test:hw:mega` | 1 Minute | mit angeschlossenem Arduino Mega (Windows), nach Änderungen an dessen Firmware oder an Web Serial; `node test/hw-mega.mjs flash` schreibt vorher die Firmware |
 
 ### C#-Blöcke (Roslyn im Browser)
 

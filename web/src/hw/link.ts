@@ -10,6 +10,9 @@ export abstract class MtLink {
   abstract readonly writeGapMs: number;
   /** Öffnen startet das Gerät neu (Arduino: DTR), es antwortet erst nach dem Bootloader: HELLO wiederholen */
   abstract readonly resetsOnOpen: boolean;
+  /** So lange wartet greet() nach dem Öffnen auf die Meldung der Firmware, bevor es selbst fragt: Der Bootloader des
+   *  Arduino Mega läuft nach dem Reset knapp 1 s, und jedes Byte in dieser Zeit hält ihn fest (am Mega gemessen, 7.12.2026) */
+  static readonly ANNOUNCE_MS = 2000;
   protected decoder = new FrameDecoder();
   onMessage: (m: DeviceMessage) => void = () => {};
   onClose: () => void = () => {};
@@ -20,6 +23,22 @@ export abstract class MtLink {
   protected received(bytes: Uint8Array) { this.decoder.push(bytes, m => this.onMessage(m)); }
 
   hello() { return this.send(encode.hello()); }
+  /**
+   * Erste Begrüßung nach dem Öffnen, bis ready() gilt oder ms um sind. Ein Gerät, das beim Öffnen neu startet (Arduino),
+   * meldet sich nach dem Bootloader selbst mit INFO: Bis dahin nichts senden. Kommt nach wait ms nichts (Board ohne
+   * Reset beim Öffnen oder ältere Firmware), ist der Bootloader sicher vorbei: dann HELLO, jede Sekunde wieder.
+   * Andere Geräte: STOP (falls vom letzten Mal noch gestreamt wird) und gleich HELLO.
+   */
+  async greet(ready: () => boolean, ms = this.resetsOnOpen ? 5000 : 3000, wait = MtLink.ANNOUNCE_MS) {
+    const sleep = (t: number) => new Promise(r => setTimeout(r, t)), t0 = performance.now();
+    let ask = t0;
+    if (this.resetsOnOpen) ask += wait; else await this.stop();
+    while (!ready() && performance.now() < t0 + ms) {
+      if (performance.now() >= ask) { ask += 1000; await this.hello().catch(() => {}); }
+      await sleep(20);
+    }
+    return ready();
+  }
   list() { return this.send(encode.list()); }
   start(decimation: number, mask: number) { return this.send(encode.start(decimation, mask)); }
   stop() { return this.send(encode.stop()); }

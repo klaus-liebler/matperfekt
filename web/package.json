@@ -16,6 +16,7 @@
     "copy:firmware:mega": "node scripts/copy-firmware-mega.mjs",
     "test:hw": "node test/hw-board.mjs",
     "test:hw:flash": "node test/hw-flash.mjs",
+    "test:hw:mega": "node test/hw-mega.mjs",
     "test:docs": "vitest run test/doc-examples.test.ts",
     "test:docs:update": "node -e \"process.env.DOC_EXAMPLES_UPDATE='1';require('child_process').execSync('npx vitest run test/doc-examples.test.ts',{stdio:'inherit'})\""
   },

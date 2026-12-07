@@ -159,5 +159,9 @@ Seriell gilt: Der Empfänger wirft Bytes weg, bis SYNC kommt, liest Typ und Län
 sammelt die Nutzdaten und prüft den CRC. Falscher CRC: Rahmen verwerfen; der Browser sucht in den schon empfangenen Bytes
 ab dem Byte nach dem falschen SYNC weiter, das Gerät verwirft. Kommt mitten im Rahmen 20 ms nichts, verwirft das Gerät
 den angefangenen Rahmen (verstümmelte Länge). Nutzdaten bis 240 Byte (Sendepuffer des Mega), Aufzeichnung daher in
-Stücken zu 116 Werten. Öffnen der Schnittstelle startet den Mega neu (DTR): Der Browser wiederholt HELLO, bis INFO kommt.
+Stücken zu 116 Werten. Öffnen der Schnittstelle startet den Mega neu (DTR). Danach läuft knapp 1 s der Arduino-Bootloader,
+und jedes Byte in dieser Zeit hält ihn fest: Die Firmware startet dann nie. Darum sendet der Browser nach dem Öffnen
+nichts, und die Firmware meldet sich nach dem Start **ungefragt mit INFO** (ab 4cb58021, gut 0,9 s nach dem Öffnen).
+Kommt 2 s lang nichts (ältere Firmware, Board ohne Reset beim Öffnen), ist der Bootloader sicher vorbei: Dann fragt der
+Browser mit HELLO, jede Sekunde wieder, und gibt nach 5 s auf (`MtLink.greet`, `src/hw/link.ts`).
 MODEL_LOAD/MODEL_RUN beantwortet der Mega mit ERROR 6 (keine Modelle auf dem Gerät).

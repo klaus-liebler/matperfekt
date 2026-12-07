@@ -1,14 +1,14 @@
 {
   "chip": "ATmega2560",
   "version": "2026.12.7",
-  "id": "85e687a6",
-  "firmware": "2026.12.7 85e687a6",
+  "id": "4cb58021",
+  "firmware": "2026.12.7 4cb58021",
   "files": [
     {
       "offset": 0,
       "name": "firmware.hex",
-      "size": 40162,
-      "md5": "875abf839e06b452325d25428f0d2fe7"
+      "size": 40399,
+      "md5": "4543851442c8d8a68a4936496ba2ffd1"
     }
   ]
 }

@@ -3,7 +3,8 @@
 // Modelle auf dem Gerät gibt es hier nicht (8 KB RAM, kein FPU: docs/entscheidungen.md, 7.12.2026).
 // Verbindung: serielle Schnittstelle des Boards (16U2 oder CH340) mit 500000 Baud (bei 16 MHz exakt), Protokoll docs/protocol.md,
 // jeder Rahmen mit CRC-16 dahinter (MT_CRC).
-// Beim Öffnen der Schnittstelle startet der Mega neu (DTR): Der Browser wiederholt HELLO, bis die Firmware antwortet.
+// Beim Öffnen der Schnittstelle startet der Mega neu (DTR). Solange der Bootloader läuft (knapp 1 s), hielte ihn jedes Byte
+// vom Browser fest: Darum meldet sich die Firmware nach dem Start selbst mit INFO, und der Browser schweigt bis dahin.
 #include <Arduino.h>
 #include "mt_protocol.h"
 
@@ -35,6 +36,7 @@ static uint32_t tick, last, last_rx;
 void setup() {
     Serial.begin(500000);
     mt_init(&mt_cfg);
+    mt_announce();
     last = micros();
 }
 

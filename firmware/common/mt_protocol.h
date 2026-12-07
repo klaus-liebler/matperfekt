@@ -102,6 +102,9 @@ void mt_init(const mt_config_t *cfg);
 void mt_rx(const uint8_t *data, size_t len);
 /** Seit einer Weile nichts empfangen: angefangenen Rahmen verwerfen (serielle Leitung, verstümmelte Länge) */
 void mt_rx_idle(void);
+/** Meldet sich ungefragt mit INFO (wie die Antwort auf HELLO): Der Arduino Mega ruft das nach dem Start auf, damit der
+ *  Browser nach dem Öffnen (Reset über DTR) nichts senden muss, solange der Bootloader läuft */
+void mt_announce(void);
 /** CRC-16/CCITT-FALSE (Polynom 0x1021, Start 0xFFFF): mit MT_CRC hinter jedem Rahmen, little endian */
 uint16_t mt_crc16(const uint8_t *p, size_t n);
 /** Einmal pro Basistakt aus der Regelschleife aufrufen. */

@@ -13,7 +13,10 @@ Begründung in `entscheidungen.md`, 7.12.2026). **Aufzeichnen** (Messen in den S
    Arduino-IDE): Reset, schreiben, zurücklesen und vergleichen, starten. Die Arduino-IDE muss dabei geschlossen sein.
 3. Im Modell unter **Einstellungen ▸ Board** „Arduino Mega 2560“ wählen. Die Hardware-Blöcke prüfen ihre Pins dann gegen den Mega.
 4. **Gerät ▸ Arduino verbinden** oder gleich **Echtzeit**: Ohne Verbindung öffnet sich die Portauswahl. Der Mega startet
-   beim Öffnen neu und meldet sich nach gut einer Sekunde mit seinem Board und der Fassung der Firmware.
+   beim Öffnen neu und meldet sich nach knapp einer Sekunde selbst mit seinem Board und der Fassung der Firmware
+   (gemessen 0,95 s). Bis dahin schickt die App nichts: Ein Byte während des Bootloaders hielte ihn fest.
+5. Zum Ausprobieren ohne Verdrahtung: Beispiel `mega-blink` öffnen, **Echtzeit**: Die LED „L“ an Pin 13 blinkt mit 1 Hz
+   bis **Stopp** („Endzeit unbestimmt“). Für 5 Hz die Periode des Pulses auf 0,2 s stellen.
 
 ## Pins
 
@@ -72,3 +75,23 @@ Der Lauf endet mit Stopp (im Original Stoppzeit inf).
 
 Dieselben Nachrichten wie beim ESP32-S3 (`protocol.md`), über die serielle Schnittstelle mit 500000 Baud und mit
 CRC-16 hinter jedem Rahmen. Flashen läuft mit 115200 Baud, die der Bootloader erwartet.
+
+## Am Board prüfen
+
+`npm run test:hw:mega` (im Ordner `web`, Windows, Mega am USB) gibt den Mega im frischen Edge-Profil frei und prüft über
+dieselben Wege wie die App (`Monitor`, `Realtime`): INFO und Fassung, Pins, A0…A3, LED an Pin 13, PWM an Pin 11
+(1 s 5 %, dann 0), Servo an Pin 9 ohne Last, Pulszähler an Pin 2, Aufzeichnen im Ringpuffer, Blinken in Echtzeit
+(Puls → Pin 13, 1 Hz und 5 Hz) und die offenen Analogeingänge (`noise`, `hum`). Relais (Pin 4) und Lüfter (Pin 5) bleiben
+unberührt. `node test/hw-mega.mjs flash` schreibt vorher die mitgelieferte Firmware, `blink=15` lässt je 15 s blinken,
+`HW_HEADLESS=0` zeigt das Fenster. Ergebnis am 7.12.2026 (Mega 2560 mit 16U2, Firmware 4cb58021): alles bestanden,
+Flashen mit Prüfen 4,7 s, Meldung 0,95 s nach dem Öffnen, Blinken 15 von 15 bzw. 75 von 75 Perioden.
+
+### Offene Analogeingänge
+
+Ein offener Eingang zeigt kein thermisches Rauschen: Das läge weit unter einer Stufe (4,9 mV bei 10 Bit und 5 V).
+Der Pin ist ein hochohmiger, schwebender Knoten. Der Wandler lädt bei jeder Messung seinen Abtastkondensator (14 pF) über
+den Multiplexer, und ein offener Pin übernimmt dabei die Ladung des vorher gemessenen Kanals. Gemessen (A0…A15 offen,
+5 s mit 200 Hz, 10-Bit-Werte): alle Kanäle gleich, Mittel 108…114, Streuung ±31, Korrelation mit dem Vorgänger 1,00;
+die Werte fallen nach dem Start langsam von etwa 400 auf etwa 100 (Ladung fließt ab). A0 allein mit 1000 Hz: ein
+kleines 50-Hz-Brummen (1,7 Stufen, 16 × Median des Spektrums), sonst langsame Drift. Folge für Versuche: unbenutzte
+Eingänge nicht auswerten; ein Sensor mit kleinem Innenwiderstand (unter 10 kΩ) treibt seinen Kanal sauber.

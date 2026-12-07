@@ -205,15 +205,9 @@ export class Monitor implements Hardware, DeviceLink {
       this.dev = dev;
       dev.onMessage = m => this.onMessage(m);
       dev.onClose = () => { if (this.dev === dev) this.closed(); }; // eine frühere Verbindung darf die neue nicht beenden
-      await dev.stop();   // falls vom letzten Mal noch gestreamt wird
-      await dev.hello();
       // Erst zurück, wenn das Gerät sich gemeldet hat (Fassung, Pins): wer gleich danach startet, braucht beides.
-      // Ein Arduino startet beim Öffnen neu: HELLO wiederholen, bis die Firmware nach dem Bootloader antwortet
-      let again = performance.now() + 400;
-      for (const end = performance.now() + (dev.resetsOnOpen ? 5000 : 3000); this.dev === dev && performance.now() < end && !(this.info && (this.io || this.info.version < 2));) {
-        await new Promise(r => setTimeout(r, 20));
-        if (dev.resetsOnOpen && !this.info && performance.now() > again) { again += 400; await dev.hello().catch(() => {}); }
-      }
+      // Ein Arduino startet beim Öffnen neu: greet() wartet seinen Bootloader ab
+      await dev.greet(() => this.dev !== dev || !!(this.info && (this.io || this.info.version < 2)));
       if (this.dev === dev && !this.info && dev.resetsOnOpen) {
         this.log('Das Gerät an der seriellen Schnittstelle antwortet nicht. Ist die MatPerfekt-Firmware drauf? Gerät ▸ Firmware installieren', 'error');
         await this.disconnect();
@@ -278,7 +272,8 @@ export class Monitor implements Hardware, DeviceLink {
         if (shipped && ['missing', 'older'].includes(firmwareState(m.info.firmware, shipped)))
           this.log(`Für das Gerät gibt es neuere Firmware (${shipped}, auf dem Gerät: ${m.info.firmware || 'ältere Fassung'}). Gerät ▸ Firmware installieren`, 'warn');
         if (m.info.version >= 2) void this.dev?.send(encode.ioList());
-        if (m.info.version >= 3) this.stopModel(); else void this.dev?.list(); // ein altes Modell ist vielleicht noch geladen
+        // Ein altes Modell ist vielleicht noch geladen. Geräte ohne Modelle (Arduino Mega) lehnen MODEL_LOAD als Fehler ab
+        if (m.info.version >= 3 && boardOf(m.info.board).models) this.stopModel(); else void this.dev?.list();
         this.log(`Verbunden mit „${m.info.name}“ (Protokoll v${m.info.version}, ${m.info.baseRateHz} Hz, ${m.info.nSignals} Signale, ${m.info.nParams} Parameter)`);
         break;
       }

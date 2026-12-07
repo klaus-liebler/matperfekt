@@ -399,6 +399,8 @@ void mt_rx(const uint8_t *data, size_t len) {
 
 void mt_rx_idle(void) { rx_len = 0; }
 
+void mt_announce(void) { handle(MT_HELLO, NULL, 0); }
+
 void mt_init(const mt_config_t *c) {
     if (cfg) model_unload();
     if (cfg && cfg->io) { io_release(); capture_stop(); }   // USB getrennt: Ausgänge aus

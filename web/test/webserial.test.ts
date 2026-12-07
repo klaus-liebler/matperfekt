@@ -98,3 +98,55 @@ describe('MtSerial: Transport über Web Serial', () => {
     expect(await MtSerial.known({ requestPort: async () => ports[0], getPorts: async () => ports })).toEqual([ports[0]]);
   });
 });
+
+/** Arduino Mega nach dem Öffnen, zeitlich verkleinert (am echten Board: Bootloader knapp 1 s, Meldung nach gut 0,9 s).
+ *  Kommt während des Bootloaders ein Byte, bleibt er stehen und die Firmware startet nie. Danach beantwortet die Firmware
+ *  HELLO mit INFO; announce: meldet sich nach dem Start selbst (ab Firmware 4cb58021). bootMs 0: Board ohne Reset beim Öffnen. */
+function megaAfterReset({ bootMs = 300, announce = true, firmware = true } = {}) {
+  const f = fakePort(), t0 = performance.now();
+  let stuck = false;
+  f.port.writable = new WritableStream<Uint8Array>({ write(b) {
+    f.sent.push(b);
+    if (performance.now() - t0 < bootMs) stuck = true;
+    else if (!stuck && firmware) f.answer(withCrc(info()));
+  } });
+  if (announce && firmware && bootMs) setTimeout(() => { if (!stuck) f.answer(withCrc(info())); }, bootMs + 10);
+  return { ...f, stuck: () => stuck };
+}
+async function greet(mega: ReturnType<typeof megaAfterReset>, ms = 2000, wait = 600) {
+  const dev = await MtSerial.open(mega.port), t0 = performance.now();
+  let name = '';
+  dev.onMessage = m => { if (m.type === 'info') name = m.info.name; };
+  const ok = await dev.greet(() => !!name, ms, wait), took = performance.now() - t0, sentBefore = mega.sent.length;
+  await dev.close();
+  return { ok, took, stuck: mega.stuck(), sentBefore };
+}
+
+describe('MtLink.greet: erstes Melden nach dem Öffnen', () => {
+  it('Arduino mit neuer Firmware: schweigt, bis sich die Firmware nach dem Bootloader selbst meldet', async () => {
+    const r = await greet(megaAfterReset());
+    expect([r.ok, r.stuck, r.sentBefore]).toEqual([true, false, 0]);
+    expect(r.took).toBeLessThan(500);   // gleich nach der Meldung, nicht erst nach der Wartezeit
+  });
+
+  it('ältere Firmware ohne Meldung: fragt nach der Wartezeit selbst (Bootloader dann sicher vorbei)', async () => {
+    const r = await greet(megaAfterReset({ announce: false }));
+    expect([r.ok, r.stuck]).toEqual([true, false]);
+    expect(r.took).toBeGreaterThanOrEqual(600);
+  });
+
+  it('Board ohne Reset beim Öffnen: Firmware läuft schon, antwortet auf das HELLO nach der Wartezeit', async () => {
+    const r = await greet(megaAfterReset({ bootMs: 0 }));
+    expect([r.ok, r.stuck]).toEqual([true, false]);
+  });
+
+  it('keine MatPerfekt-Firmware: false nach ms (die App meldet „Firmware installieren“)', async () => {
+    const r = await greet(megaAfterReset({ firmware: false }), 1200);
+    expect([r.ok, r.stuck, r.sentBefore > 0]).toEqual([false, false, true]);
+  });
+
+  it('so ging es vorher schief: HELLO gleich nach dem Öffnen hält den Bootloader fest, keine Antwort', async () => {
+    const r = await greet(megaAfterReset(), 1200, 0);
+    expect([r.ok, r.stuck]).toEqual([false, true]);
+  });
+});
