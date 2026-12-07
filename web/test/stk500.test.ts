@@ -2,6 +2,8 @@
 // geprüft gegen eine Nachbildung des Bootloaders: Rahmen, Reset und Anmelden, Signatur, seitenweises Schreiben mit
 // erweiterter Adresse (über 128 KB), Zurücklesen, Fehlerfälle. Intel-HEX wie aus avr-objcopy.
 import { describe, expect, it } from 'vitest';
+import { readdirSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { MEGA2560, parseHex, Stk500, StkDecoder, stkFrame, STK } from '../src/hw/stk500';
 import type { Transport } from '../src/hw/esp-flasher';
 
@@ -73,6 +75,20 @@ describe('Arduino-Bootloader (STK500v2) über Web Serial', () => {
     expect(img[0x10002]).toBe(0xaa);
     expect(() => parseHex(hexLine(0, 0, [1]))).toThrow('Endsatz');
     expect(() => parseHex(hexLine(0, 0, [1]).slice(0, -2) + '00\n' + hexLine(1, 0, []))).toThrow('Prüfsumme');
+  });
+
+  it('mitgelieferte Firmware: Intel-HEX passt unter den Bootloader, beginnt mit dem Reset-Vektor, md5 im Manifest', () => {
+    const root = resolve(__dirname, '../public/firmware/mega2560');
+    const dirs = readdirSync(root);
+    expect(dirs).toHaveLength(1);
+    const dir = resolve(root, dirs[0]);
+    const manifest = JSON.parse(readFileSync(resolve(dir, 'manifest.json'), 'utf8'));
+    expect(manifest.firmware).toMatch(/^\d{4}\.\d+\.\d+ [0-9a-f]{8}$/);
+    expect(manifest.firmware.endsWith(dirs[0])).toBe(true);
+    const img = parseHex(readFileSync(resolve(dir, manifest.files[0].name), 'utf8'));
+    expect(img.length).toBeGreaterThan(4096);
+    expect(img.length).toBeLessThanOrEqual(MEGA2560.flash);
+    expect([img[0], img[1] & 0xfe]).toEqual([0x0c, 0x94]); // jmp __init
   });
 
   it('Reset, Anmelden, Signatur, Schreiben über 128 KB hinaus, Zurücklesen, Start der Firmware', async () => {
