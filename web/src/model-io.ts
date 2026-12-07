@@ -2,6 +2,7 @@
 import { BOARDS, DEFAULT_BOARD, isBoard } from './engine/boards';
 import { DASHES, SOLVERS, type Diagram, type Model, type Shape } from './engine/model';
 import { allBlocks } from './engine/submodel';
+import { validDrawings } from './ui/drawings';
 
 export const FORMAT = 'matperfekt-model';
 export const FORMAT_VERSION = 1;
@@ -74,6 +75,7 @@ function checkDiagram(m: Diagram, depth = 0) {
     if (!isStr(b?.id) || !isStr(b.type) || !isNum(b.x) || !isNum(b.y) || typeof b.params !== 'object' || b.params === null)
       throw new ModelFileError(`Ungültiger Block: ${JSON.stringify(b)}`);
     if (b.window !== undefined && !(['x', 'y', 'w', 'h'] as const).every(k => isNum(b.window?.[k]))) throw new ModelFileError(`Ungültiges Scope-Fenster: ${b.id}`);
+    if (b.window?.drawings !== undefined && !validDrawings(b.window.drawings)) throw new ModelFileError(`Ungültige Zeichnung im Scope-Fenster: ${b.id}`);
     if (b.ports !== undefined && !(Array.isArray(b.ports) && b.ports.every(isStr) && new Set(b.ports).size === b.ports.length)) throw new ModelFileError(`Ungültige Parameter-Eingänge: ${b.id}`);
     if (ids.has(b.id)) throw new ModelFileError(`Block-ID ${b.id} kommt doppelt vor.`);
     for (const [k, v] of Object.entries(b.params))

@@ -1,6 +1,8 @@
 // Diagramme aus Skripten und Befehlen. Steht neben dem Skript und im Panel unten.
 // „Messen“ legt in jedes Teilbild zwei Messlinien zum Ziehen; darunter stehen die Werte an den Linien und die
 // Statistik über den Bereich dazwischen (dieselbe Tabelle wie im Scope-Fenster).
+// Zeichnen (ui/draw-tools.ts): Geraden und Tangenten mit Schnittpunkten, je Diagramm gemerkt (auch über einen neuen Lauf,
+// solange Nummer und Titel gleich bleiben); PNG und SVG mit den Zeichnungen.
 // Skripte mit Interact bekommen darüber ihre Bedienelemente und Messwerte; Griffe (Handle) lassen sich ziehen.
 import { LitElement, html, nothing } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
@@ -10,7 +12,10 @@ import { scripts } from '../script/engine';
 import type { Axes, Figure } from '../script/host';
 import { measureTable } from '../ui/measure-table';
 import { drawPlot, type Plotted } from '../ui/scope';
-import { axesOptions, figureSvg } from '../ui/figure-render';
+import { axesOptions, paintFigure } from '../ui/figure-render';
+import { DrawTools } from '../ui/draw-tools';
+import { paintDrawings, type Drawing } from '../ui/drawings';
+import { saveImage } from '../ui/export-image';
 import type { ControlState } from '../tutorial/experiment';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -31,6 +36,27 @@ export class ScriptFigures extends LitElement {
   private measuring = new WeakSet<Figure>();
   private cursors = new WeakMap<Axes, [number, number]>();
   private plotted = new WeakMap<Axes, Plotted>();
+  /** Zeichnungen je Diagramm (Nummer und Titel), je Teilbild */
+  private drawings = new Map<string, Drawing[][]>();
+  private tools = new WeakMap<Figure, DrawTools>();
+  private key(f: Figure) { return `${scripts.figures.indexOf(f)}|${f.title}`; }
+  /** Werkzeuge des Diagramms f */
+  toolsOf(f: Figure): DrawTools {
+    let t = this.tools.get(f);
+    if (!t) {
+      t = new DrawTools({
+        axes: canvas => {
+          const a = f.axes[Number(canvas.dataset.axis)], p = a && this.plotted.get(a);
+          return p ? [{ index: Number(canvas.dataset.axis), plotted: p, curves: a.series, guides: a.lines }] : [];
+        },
+        get: () => this.drawings.get(this.key(f)) ?? [],
+        set: d => { this.drawings.set(this.key(f), d); this.requestUpdate(); },
+        redraw: () => { this.draw(); this.requestUpdate(); },
+      });
+      this.tools.set(f, t);
+    }
+    return t;
+  }
 
   protected createRenderRoot() { return this; }
   connectedCallback() { super.connectedCallback(); this.unsubscribe = scripts.subscribe(() => this.requestUpdate()); this.ro.observe(this); }
@@ -42,29 +68,17 @@ export class ScriptFigures extends LitElement {
       const a = scripts.figures[i]?.axes[k];
       if (!a) return;
       const p = drawPlot(c, a.series, axesOptions(a, { cursors: this.cursors.get(a) }));
-      if (p) this.plotted.set(a, p);
+      if (p) { this.plotted.set(a, p); this.toolsOf(scripts.figures[i]).paint(c.getContext('2d')!, k, p, a.series, { guides: a.lines, xUnit: isTime(a.xlabel) ? ' s' : '' }); }
     }));
   }
 
-  /** Figure als Datei herunterladen: SVG in Bildschirmgröße, PNG aus den gezeichneten Canvas (Pixeldichte des Bildschirms) */
+  /** Figure als Datei: Größe wie auf dem Bildschirm, mit Zeichnungen (ohne Griffe), PNG in doppelter Pixeldichte */
   private save(f: Figure, kind: 'png' | 'svg', el: HTMLElement) {
-    const name = (f.title || 'diagramm').replace(/[^\p{L}\p{N}_-]+/gu, '_') + '.' + kind;
-    const download = (blob: Blob) => {
-      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    };
-    const canvases = [...el.querySelectorAll('canvas')], box = el.getBoundingClientRect();
-    if (kind === 'svg') {
-      const cell = canvases.length ? Math.round(canvases[0].clientHeight / (f.axes[0]?.rowSpan ?? 1)) : 300;
-      download(new Blob([figureSvg(f, Math.round(box.width), cell)], { type: 'image/svg+xml' }));
-      return;
-    }
-    const dpr = devicePixelRatio || 1, out = document.createElement('canvas');
-    out.width = box.width * dpr; out.height = box.height * dpr;
-    const g = out.getContext('2d')!; g.fillStyle = 'white'; g.fillRect(0, 0, out.width, out.height); g.scale(dpr, dpr);
-    if (f.title) { g.fillStyle = '#334'; g.font = '600 13px system-ui'; g.fillText(f.title, 10, 17); }
-    for (const c of canvases) { const r = c.getBoundingClientRect(); g.drawImage(c, r.left - box.left, r.top - box.top, r.width, r.height); }
-    out.toBlob(b => b && download(b), 'image/png');
+    const canvases = [...el.querySelectorAll('canvas')], width = el.getBoundingClientRect().width;
+    const cell = canvases.length ? canvases[0].clientHeight / (f.axes[0]?.rowSpan ?? 1) : 300;
+    const d = this.drawings.get(this.key(f)) ?? [];
+    return saveImage(kind, f.title || f.axes[0]?.title || '', width, (f.title ? 24 : 0) + cell * f.rows,
+      g => paintFigure(g, f, width, cell, (k, p, a) => paintDrawings(g, p, d[k] ?? [], a.series, { guides: a.lines, xUnit: isTime(a.xlabel) ? ' s' : '' })));
   }
 
   /** Messlinien an oder aus; neu gesetzt bei einem und zwei Dritteln des sichtbaren Bereichs (bei log. Achse geometrisch) */
@@ -86,6 +100,8 @@ export class ScriptFigures extends LitElement {
   private grab(e: MouseEvent, a: Axes) {
     const c = this.cursors.get(a), p = this.plotted.get(a), canvas = e.currentTarget as HTMLCanvasElement;
     if (p && !e.button && a.handles?.length && this.drag(e, a, p, canvas)) return;
+    const f = scripts.figures.find(x => x.axes.includes(a));
+    if (f && this.toolsOf(f).down(e, canvas)) return;
     if (!c || !p || e.button) return;
     e.preventDefault();
     const at = (ev: MouseEvent) => p.x(ev.clientX - canvas.getBoundingClientRect().left), scale = (v: number) => (p.log ? Math.log10(v) : v);
@@ -167,13 +183,13 @@ export class ScriptFigures extends LitElement {
     return html`${this.renderUi()}${scripts.figures.length || scripts.ui.visible ? nothing : html`<p class="hint">Diagramme aus Skripten und Befehlen erscheinen hier.</p>`}${scripts.figures.map(f => html`
       <div class="sa-fig-tools">
           <button class=${`sa-fig-tool${this.measuring.has(f) ? ' on' : ''}`} title="Zwei Messlinien zum Ziehen, mit Werten und Statistik dazwischen" @click=${() => this.measure(f)}>Messen</button>
-          <button class="sa-fig-tool" title="Als PNG-Bild speichern" @click=${(e: Event) => this.save(f, 'png', (e.target as HTMLElement).parentElement!.nextElementSibling as HTMLElement)}>PNG</button>
-          <button class="sa-fig-tool" title="Als SVG-Grafik speichern (Vektorgrafik, z. B. für Berichte)" @click=${(e: Event) => this.save(f, 'svg', (e.target as HTMLElement).parentElement!.nextElementSibling as HTMLElement)}>SVG</button>
+          ${this.toolsOf(f).toolbar('sa-fig-tool', () => this.figEls[scripts.figures.indexOf(f)]?.querySelector('canvas') ?? undefined,
+            kind => this.save(f, kind, this.figEls[scripts.figures.indexOf(f)]))}
         </div>
       <div class="sa-fig" style=${`grid-template-rows: ${f.title ? 'auto ' : ''}repeat(${f.rows}, minmax(0, 1fr)); grid-template-columns: repeat(${f.cols}, minmax(0, 1fr)); height: ${(f.title ? 24 : 0) + Math.max(260, Math.min(4, f.rows) * 210)}px`}>
         ${f.title ? html`<h4 style="grid-column: 1 / -1">${f.title}</h4>` : nothing}
-        ${f.axes.map(a => html`<canvas class=${this.measuring.has(f) ? 'measure' : ''} style=${`grid-row: ${a.row + 1 + (f.title ? 1 : 0)} / span ${a.rowSpan}; grid-column: ${a.col + 1} / span ${a.colSpan}`}
-          @mousedown=${(e: MouseEvent) => this.grab(e, a)}></canvas>`)}
+        ${f.axes.map((a, k) => html`<canvas tabindex="0" data-axis=${k} class=${this.measuring.has(f) ? 'measure' : ''} style=${`grid-row: ${a.row + 1 + (f.title ? 1 : 0)} / span ${a.rowSpan}; grid-column: ${a.col + 1} / span ${a.colSpan}`}
+          @mousedown=${(e: MouseEvent) => this.grab(e, a)} @keydown=${(e: KeyboardEvent) => { if (this.toolsOf(f).key(e)) { e.preventDefault(); e.stopPropagation(); } }}></canvas>`)}
       </div>${this.renderMeasure(f)}`)}`;
   }
 }

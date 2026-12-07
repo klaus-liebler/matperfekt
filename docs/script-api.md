@@ -448,7 +448,7 @@ Funktionen ohne `Response` im Namen zeichnen in das aktuelle Diagramm und geben 
 | `step(G1,G2)`, `[y,t] = step(G)` | `Step(G1, G2)`, `var r = StepResponse(G); r.T, r.Y` |
 | `impulse`, `lsim(G,u,t)`, `lsim(G,u,t,"zoh")` | `Impulse(G)`, `Lsim(G, u, t)` (glatte Eingänge linear verbunden wie MATLAB, Sprünge gehalten), `Lsim(G, u, t, "zoh")` |
 | `stepinfo(G)` | `StepInfo(G)` (RiseTime, SettlingTime, Overshoot, Peak, PeakTime …) |
-| Wendetangente (kein MATLAB-Befehl) | `var w = InflectionTangent(G);` oder `InflectionTangent(y, t, yEnd)`: `w.TE` (Ersatztotzeit T<sub>E</sub>), `w.TB` (Ausgleichszeit T<sub>B</sub>), `w.Ratio`, Wendepunkt `w.Tw`, `w.Yw` |
+| Wendetangente (kein MATLAB-Befehl) | `var w = InflectionTangent(G);` oder `InflectionTangent(y, t, yEnd)`, verrauschte Messung mit Glättungsfenster: `InflectionTangent(y, t, window: 1)` (Steigung als Ausgleichsgerade über 1 s, wie das Werkzeug „Tangente“ im Diagramm): `w.TE` (Ersatztotzeit T<sub>E</sub>), `w.TB` (Ausgleichszeit T<sub>B</sub>), `w.Ratio`, Wendepunkt `w.Tw`, `w.Yw` |
 | `bode(G)`, `[mag,phase,w] = bode(G)` | `Bode(G)`, `BodeResponse(G)` |
 | `margin(G)`, `[Gm,Pm,Wcg,Wcp] = margin(G)` | `MarginPlot(G)`, `var m = Margin(G); m.Gm, m.Pm, m.Wcg, m.Wcp` |
 | `allmargin(G)` | `var a = Allmargin(G);` alle Durchtritte: `a.GainMargin`, `a.GMFrequency`, `a.PhaseMargin`, `a.PMFrequency`, `a.DelayMargin` (in s, zeitdiskret in Abtastschritten; bei negativer Phasenreserve mit φ + 360°), `a.Stable` (geschlossener Kreis). Mit Totzeit nur bis zur oberen Grenze des Bode-Rasters, `Allmargin(G, maxFrequency: 300)` sucht weiter. `Margin` nimmt daraus die kleinsten Reserven |
@@ -468,7 +468,7 @@ Funktionen ohne `Response` im Namen zeichnen in das aktuelle Diagramm und geben 
 | `errorbar(x,y,err)`, `errorbar(x,y,neg,pos)` | `Errorbar(x, y, err, "Name")`, `Errorbar(x, y, neg, pos)` |
 | `bar(y)`, `bar(x,y)` | `Bar(y)`, `Bar(x, y, "Name")`; mehrere `Bar` stehen nebeneinander |
 | `text(x,y,txt)` | `Text(x, y, "Text")` |
-| `exportgraphics(gcf,'bild.svg')` | `Exportgraphics("bilder/bild.svg")` schreibt die aktuelle Figure als SVG in den Projektordner; PNG und SVG auch über die Knöpfe am Diagramm |
+| `exportgraphics(gcf,'bild.svg')` | `Exportgraphics("bilder/bild.svg")` schreibt die aktuelle Figure als SVG in den Projektordner; PNG und SVG (mit Zeichnungen) auch über die Knöpfe am Diagramm und im Scope-Fenster |
 
 ### Beispiele
 
@@ -491,6 +491,39 @@ Print($"T_E = {Num(w.TE)} s, T_B = {Num(w.TB)} s");
 ```text
 T_E = 0.80547 s, T_B = 3.6945 s
 ```
+
+```csharp test
+// Verrauschte Sprungantwort (PT2 mit T1 = T2 = 1 s, K = 2, ±3 % Rauschen): Wendetangente mit Glättungsfenster 1 s.
+// Tabelle für PT2: T_E = 0,28 s, T_B = 2,72 s. Ohne Fenster bestimmt das Rauschen die Steigung.
+var rnd = new Random(1);
+var t = Linspace(0, 15, 1501);
+var y = t.Select(x => 2 * (1 - (1 + x) * Math.Exp(-x)) + 0.06 * (2 * rnd.NextDouble() - 1)).ToArray();
+Plot(t, y, "gemessen");
+var w = InflectionTangent(y, t, window: 1);
+Print($"geglättet: T_E = {Num(Math.Round(w.TE, 2))} s, T_B = {Num(Math.Round(w.TB, 2))} s");
+var roh = InflectionTangent(y, t);
+Print($"ohne Fenster: T_B = {Num(Math.Round(roh.TB, 2))} s");
+```
+
+```text
+geglättet: T_E = 0.27 s, T_B = 2.78 s
+ohne Fenster: T_B = 0.33 s
+```
+
+#### Zeichnen in Diagrammen: Geraden, Tangenten, Schnittpunkte
+
+Über jedem Skript-Diagramm und im Scope-Fenster steht dieselbe Leiste:
+
+- **Gerade**: von Punkt zu Punkt ziehen; mit Umschalt waagerecht oder senkrecht, nur klicken gibt eine Waagerechte. Die Gerade läuft über das ganze Diagramm, die zwei eckigen Griffe bleiben ziehbar.
+- **Tangente**: auf eine Kurve klicken. Der runde Griff gleitet auf der Kurve, die eckigen Griffe links und rechts setzen das **Glättungsfenster**: Die Steigung ist die Ausgleichsgerade (kleinste Quadrate) über die Werte im Fenster, so bleibt sie auch bei verrauschten Messungen ruhig. Fensterbreite und Steigung stehen an der Tangente.
+- **Wendepunkt**: legt die gewählte Tangente an die Stelle größter Steigung (Fensterbreite bleibt); ohne gewählte Tangente eine neue Wendetangente an die erste Kurve.
+- **Schnittpunkte** aller Geraden und Tangenten (auch mit Hilfslinien aus dem Skript) stehen mit Koordinaten im Bild; auf einer Tangente zusätzlich der Abstand Δ zwischen ihren Schnittpunkten.
+- **Löschen** (Entf), **↶** (Strg+Z), Esc beendet das Werkzeug. **PNG** und **SVG** speichern das Bild mit den Zeichnungen, beim Scope hell auf weißem Grund.
+
+Wendetangente von Hand (wie im Beispiel oben): Waagerechte durch Anfangs- und Endwert, **Wendepunkt**, Fenster mit den eckigen Griffen
+verbreitern, bis die Tangente nicht mehr zittert. Der linke Schnittpunkt minus Sprungzeit ist T<sub>E</sub>, das Δ auf der Tangente ist T<sub>B</sub>.
+Im Scope bleiben die Zeichnungen im Modell gespeichert, in Skript-Diagrammen bis zum nächsten Lauf mit gleichem Diagramm. Geprüft durch
+`web/test/drawings.test.ts` (dasselbe PT2: T<sub>E</sub> und T<sub>B</sub> mit Fenster auf 5 % genau, ohne Fenster über 20 % daneben).
 
 ```csharp test
 // Wurzelortskurve von 1/(s(s+1)(s+2)): Verzweigungspunkt und Stabilitätsgrenze

@@ -1,10 +1,15 @@
 // Anzeigefenster eines Scope-Blocks: frei verschiebbar, mit Achsen und Messung, abdockbar in ein Browserfenster.
+// Zeichnen wie in Skript-Bildern (ui/draw-tools.ts): Geraden, Tangenten, Schnittpunkte; gespeichert im Modell (window.drawings).
+// PNG und SVG zeichnen das Diagramm hell auf weißem Grund nach (für Berichte), mit den Zeichnungen.
 import { LitElement, html, nothing } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import type { ScopeWindowState } from '../engine/model';
 import { measureTable } from './measure-table';
-import { DARK_SERIES, drawPlot, drawStacked, type Plotted } from './scope';
+import { DARK_SERIES, drawPlotOn, drawStackedOn, type Ctx2D, type PlotOptions, type Plotted } from './scope';
+import { DrawTools, type DrawAxis } from './draw-tools';
+import { paintDrawings } from './drawings';
+import { saveImage } from './export-image';
 
 /** Zeitfenster zum Auswählen im Scope-Fenster (s); 0: alles */
 export const SPANS = [0, 1, 2, 5, 10, 20, 60];
@@ -45,6 +50,14 @@ export class ScopeWindow extends LitElement {
   @state() private cursors?: [number, number];
   @query('canvas') private canvas?: HTMLCanvasElement;
   private plot?: Plotted;
+  /** Achsen der letzten Zeichnung, für Zeichenwerkzeuge (und Tests) */
+  drawAxes: DrawAxis[] = [];
+  readonly tools = new DrawTools({
+    axes: () => this.drawAxes,
+    get: () => this.pos.drawings ?? [],
+    set: d => this.change({ drawings: d.some(l => l?.length) ? d : undefined }),
+    redraw: () => { this.draw(); this.requestUpdate(); },
+  });
   /** Zahl der gezeichneten Achsen (für Tests) */
   axesCount = 0;
   private ro = new ResizeObserver(() => this.draw());
@@ -62,13 +75,39 @@ export class ScopeWindow extends LitElement {
   protected updated() { this.draw(); }
 
   private draw() {
-    if (!this.canvas?.clientWidth) return;
-    const { group } = this.data, { ylim } = this.pos, { t, s, n, xlim } = this.visible(), series = s.map((y, k) => ({ x: t, y, label: n[k] }));
-    const opts = { xUnit: this.xUnit, title: n.length === 1 ? n[0] : undefined, xlim, ylim, dark: true, cursors: this.cursors };
-    // Eine Achse je Eingang: untereinander, die Zeitachse ist überall gleich (Messlinien und Zoom wie sonst)
-    const plots = group && new Set(group).size > 1 ? drawStacked(this.canvas, series, group, opts) : [drawPlot(this.canvas, series, opts)];
+    const c = this.canvas;
+    if (!c?.clientWidth) return;
+    const dpr = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+    c.width = w * dpr; c.height = h * dpr;
+    const g = c.getContext('2d')!; g.scale(dpr, dpr); g.clearRect(0, 0, w, h);
+    const plots = this.paint(g, w, h, true);
     this.plot = plots.find(p => p);
     this.axesCount = plots.length;
+    this.drawAxes.forEach(a => this.tools.paint(g, a.index, a.plotted, a.curves, { dark: true, xUnit: this.xUnit }));
+  }
+
+  /** Diagramm in einen Zeichenkontext (Bildschirm dunkel, Export hell); merkt die Achsen für die Zeichenwerkzeuge */
+  private paint(g: Ctx2D, w: number, h: number, dark: boolean) {
+    const { group } = this.data, { ylim } = this.pos, { t, s, n, xlim } = this.visible(), series = s.map((y, k) => ({ x: t, y, label: n[k] }));
+    const opts: PlotOptions = { xUnit: this.xUnit, title: n.length === 1 ? n[0] : undefined, xlim, ylim, dark, cursors: dark ? this.cursors : undefined };
+    // Eine Achse je Eingang: untereinander, die Zeitachse ist überall gleich (Messlinien und Zoom wie sonst)
+    const stacked = !!group && new Set(group).size > 1, axes = stacked ? [...new Set(group)].sort((a, b) => a - b) : [0];
+    const plots = stacked ? drawStackedOn(g, w, h, series, group!, opts) : [drawPlotOn(g, w, h, series, opts)];
+    // Tangenten auf den ganzen Daten, nicht nur dem sichtbaren Ausschnitt
+    const d = this.data;
+    this.drawAxes = plots.flatMap((p, i) => (p ? [{ index: i, plotted: p, curves: d.s.flatMap((y, k) => (!stacked || group![k] === axes[i] ? [{ x: d.t, y }] : [])) }] : []));
+    return plots;
+  }
+
+  /** Als Bild speichern: helles Diagramm in Fenstergröße mit Zeichnungen (ohne Griffe) */
+  save(kind: 'png' | 'svg') {
+    const c = this.canvas, w = c?.clientWidth || this.pos.w, h = c?.clientHeight || this.pos.h, keep = this.drawAxes;
+    const done = saveImage(kind, this.name, w, h, g => {
+      this.paint(g, w, h, false);
+      this.drawAxes.forEach(a => paintDrawings(g, a.plotted, this.pos.drawings?.[a.index] ?? [], a.curves, { xUnit: this.xUnit }));
+    });
+    this.drawAxes = keep;
+    return done;
   }
 
   /** Daten und Zeitachse im gewählten Zeitfenster; feste Achsengrenzen (Zoom, „Achsen“) gehen vor */
@@ -178,6 +217,8 @@ export class ScopeWindow extends LitElement {
           ${b('Autoskalieren', 'Achsen an die Daten anpassen', () => this.change({ xlim: undefined, ylim: undefined }))}
           ${b('Achsen', 'Achsengrenzen einstellen', () => (this.axes = !this.axes), this.axes)}
           ${b('Messen', 'Zwei Messlinien zum Ziehen', () => this.measure(), !!this.cursors)}
+          <i></i>
+          ${this.tools.toolbar('', () => this.canvas ?? undefined, kind => void this.save(kind))}
           ${this.xUnit === ' s' ? html`<label class="sw-span" title="Zeitfenster: nur die letzten so vielen Sekunden zeigen, die Zeitachse rollt mit">
             <select @change=${(e: Event) => { const v = Number((e.target as HTMLSelectElement).value); this.change({ span: v === this.defaultSpan ? undefined : v, xlim: undefined }); }}>
               ${[...new Set([...SPANS, this.span])].sort((a, b) => a - b).map(v => html`<option value=${v} ?selected=${v === this.span}>${v ? `${v} s` : 'alles'}</option>`)}
@@ -186,7 +227,8 @@ export class ScopeWindow extends LitElement {
           ${this.popup ? b('Andocken', 'Zurück in den Editor', () => this.popup!.close()) : b('Abdocken', 'Eigenes Browserfenster, etwa für den zweiten Bildschirm', () => this.undock())}
         </nav>
         ${this.axes ? html`<div class="sw-axes">${this.limit('xlim', 0, 't von')}${this.limit('xlim', 1, 'bis')}${this.limit('ylim', 0, 'y von')}${this.limit('ylim', 1, 'bis')}</div>` : nothing}
-        <div class="sw-plot"><canvas class=${this.cursors ? 'measure' : ''} @mousedown=${(e: MouseEvent) => this.grab(e)} @wheel=${(e: WheelEvent) => this.wheel(e)}></canvas></div>
+        <div class="sw-plot"><canvas tabindex="0" class=${this.cursors ? 'measure' : ''} @mousedown=${(e: MouseEvent) => { if (!this.tools.down(e, this.canvas!)) this.grab(e); }}
+          @keydown=${(e: KeyboardEvent) => { if (this.tools.key(e)) { e.preventDefault(); e.stopPropagation(); } }} @wheel=${(e: WheelEvent) => this.wheel(e)}></canvas></div>
         ${this.renderMeasure()}
         <footer>${this.status}</footer>
         ${full ? nothing : html`<span class="sw-grip" @mousedown=${(e: MouseEvent) => this.moveWindow(e, true)}></span>`}`}`;

@@ -9,6 +9,8 @@ export interface Plotted {
   /** y-Wert an einer Pixelzeile, und Pixel eines Datenpunkts (für Griffe) */
   y(px: number): number; ylim: [number, number];
   px(x: number): number; py(y: number): number;
+  /** Zeichenfläche innerhalb der Achsen in Pixeln (Zeichnungen, Treffer der Maus) */
+  area: { x: number; y: number; w: number; h: number };
 }
 
 /**
@@ -103,7 +105,9 @@ export function drawStackedOn(g: Ctx2D, w: number, h: number, input: PlotSeries[
     const series = input.flatMap((s, k) => (group[k] === a ? [{ ...s, color: s.color ?? palette[k % palette.length] }] : []));
     const p = drawPlotOn(g, w, each, series, { ...opts, title: i === 0 ? opts.title : undefined, ylim: opts.ylim });
     g.restore();
-    return p;
+    // Pixel im ganzen Bild: um die Höhe der Teilbilder darüber verschoben
+    const dy = i * each;
+    return p && { ...p, py: (v: number) => p.py(v) + dy, y: (px: number) => p.y(px - dy), area: { ...p.area, y: p.area.y + dy } };
   });
 }
 export function drawStacked(canvas: HTMLCanvasElement, input: PlotSeries[], group: number[], opts: PlotOptions = {}) {
@@ -361,6 +365,6 @@ export function drawPlotOn(g: Ctx2D, w: number, h: number, input: PlotSeries[], 
   return {
     x: px => real(x0 + Math.min(1, Math.max(0, (px - L) / (w - L - R))) * (x1 - x0)), xlim: [real(x0), real(x1)], log: logX,
     y: py => lo + (1 - Math.min(1, Math.max(0, (py - T) / (h - T - B)))) * (hi - lo), ylim: [lo, hi],
-    px: v => X(lx(v)), py: Y,
+    px: v => X(lx(v)), py: Y, area: { x: L, y: T, w: w - L - R, h: h - T - B },
   };
 }

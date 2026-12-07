@@ -308,10 +308,16 @@ namespace MatPerfekt.Scripting
         }
 
         // ---- Kennwerte der Sprungantwort ----
-        /// <summary>Wendetangente der Sprungantwort (Sprung bei t[0]): T_E, T_B und Wendepunkt. yFinal: Endwert (NaN: letzter Wert).</summary>
-        public static TangentResult InflectionTangent(double[] y, double[] t, double yFinal = double.NaN)
+        /// <summary>
+        /// Wendetangente der Sprungantwort (Sprung bei t[0]): T_E, T_B und Wendepunkt. yFinal: Endwert (NaN: letzter Wert).
+        /// window &gt; 0 (in s): für verrauschte Messungen die Steigung als Ausgleichsgerade über so ein Fenster (gleitend, größte
+        /// Steigung gewinnt), Wendepunkt auf der Ausgleichsgeraden, Anfangswert gemittelt über das erste Zehntel der Fensterbreite,
+        /// Endwert (ohne yFinal) über die letzte Fensterbreite. Dasselbe Verfahren wie das Werkzeug „Tangente“ in den Diagrammen.
+        /// </summary>
+        public static TangentResult InflectionTangent(double[] y, double[] t, double yFinal = double.NaN, double window = 0)
         {
             if (y.Length != t.Length || y.Length < 3) throw new ArgumentException("InflectionTangent: y und t gleich lang, mindestens drei Werte");
+            if (window > 0) return SmoothTangent(y, t, yFinal, window);
             if (double.IsNaN(yFinal)) yFinal = y[^1];
             double y0 = y[0], dir = Math.Sign(yFinal - y0);
             if (dir == 0) throw new ArgumentException("InflectionTangent: Anfangs- und Endwert sind gleich");
@@ -323,6 +329,42 @@ namespace MatPerfekt.Scripting
             }
             if (best < 0) throw new ArgumentException("InflectionTangent: Die Antwort steigt nirgends zum Endwert hin");
             return new TangentResult(t[best] - (y[best] - y0) / slope - t[0], (yFinal - y0) / slope, t[best], y[best], slope);
+        }
+
+        /// <summary>Wendetangente mit gleitender Ausgleichsgeraden der Breite window (s), siehe InflectionTangent.</summary>
+        private static TangentResult SmoothTangent(double[] y, double[] t, double yFinal, double window)
+        {
+            int n = t.Length;
+            double Mean(Func<double, bool> inside) { double s = 0; int k = 0; for (int i = 0; i < n; i++) if (inside(t[i])) { s += y[i]; k++; } return k > 0 ? s / k : double.NaN; }
+            double y0 = Mean(x => x <= t[0] + window / 10); // kurz: die Antwort beginnt bei t[0] schon zu laufen
+            if (double.IsNaN(yFinal)) yFinal = Mean(x => x >= t[^1] - window);
+            double dir = Math.Sign(yFinal - y0);
+            if (dir == 0) throw new ArgumentException("InflectionTangent: Anfangs- und Endwert sind gleich");
+            // Summen ab Index 0, x relativ zu t[0]: Ausgleichsgerade je Fenster in O(1)
+            var S = new double[n + 1]; var Sx = new double[n + 1]; var Sy = new double[n + 1]; var Sxx = new double[n + 1]; var Sxy = new double[n + 1];
+            for (int i = 0; i < n; i++)
+            {
+                double x = t[i] - t[0];
+                S[i + 1] = S[i] + 1; Sx[i + 1] = Sx[i] + x; Sy[i + 1] = Sy[i] + y[i]; Sxx[i + 1] = Sxx[i] + x * x; Sxy[i + 1] = Sxy[i] + x * y[i];
+            }
+            double bestSlope = double.NegativeInfinity, tw = double.NaN, yw = double.NaN;
+            int lo = 0, hi = 0;
+            for (int i = 0; i < n; i++)
+            {
+                double a = t[i] - window / 2, b = t[i] + window / 2;
+                while (lo < n && t[lo] < a) lo++;
+                if (hi < lo) hi = lo;
+                while (hi < n && t[hi] <= b) hi++;
+                double k = S[hi] - S[lo];
+                if (k < 3) continue;
+                double sx = Sx[hi] - Sx[lo], sy = Sy[hi] - Sy[lo], sxx = Sxx[hi] - Sxx[lo], sxy = Sxy[hi] - Sxy[lo], den = k * sxx - sx * sx;
+                if (!(den > 0)) continue;
+                double m = (k * sxy - sx * sy) / den;
+                if (m * dir > bestSlope) { bestSlope = m * dir; tw = t[i]; yw = sy / k + m * (t[i] - t[0] - sx / k); }
+            }
+            if (!(bestSlope > 0)) throw new ArgumentException("InflectionTangent: Die Antwort steigt nirgends zum Endwert hin");
+            double slope = bestSlope * dir;
+            return new TangentResult(tw - (yw - y0) / slope - t[0], (yFinal - y0) / slope, tw, yw, slope);
         }
 
         /// <summary>Wendetangente an die Sprungantwort des Systems (feines Zeitraster).</summary>

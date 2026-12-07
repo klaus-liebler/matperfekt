@@ -1,0 +1,215 @@
+// Werkzeugleiste und Maus für Zeichnungen in Diagrammen, gemeinsam für Scope-Fenster und Skript-Bilder:
+// Gerade (zwei Griffe, Umschalt: waagerecht/senkrecht), Tangente (Punkt gleitet auf der Kurve, Griffe links und rechts
+// setzen das Glättungsfenster), Wendepunkt suchen, Löschen (Entf), Rückgängig (Strg+Z), Export als PNG und SVG.
+// Die Zeichnungen gehören dem Gastgeber (Scope: Modelldatei, Skript: je Diagramm); hier nur Bedienung und Verlauf.
+import { html, type TemplateResult } from 'lit';
+import type { GuideLine, Plotted } from './scope';
+import { findInflection, handlesOf, infiniteLines, paintDrawings, type Curve, type Drawing, type PaintOptions, type Pt } from './drawings';
+import type { Ctx2D } from './scope';
+
+/** Ein Teilbild auf einer Canvas: Index (wie in drawings), Lage in Pixeln, Kurven für Tangenten, Hilfslinien für Schnittpunkte */
+export interface DrawAxis { index: number; plotted: Plotted; curves: Curve[]; guides?: GuideLine[] }
+export interface DrawHost {
+  /** Teilbilder auf der Canvas (Koordinaten wie im Canvas-Element) */
+  axes(canvas: HTMLCanvasElement): DrawAxis[];
+  /** Zeichnungen je Teilbild */
+  get(): Drawing[][];
+  /** speichern und neu zeichnen */
+  set(d: Drawing[][]): void;
+  /** nur neu zeichnen (Auswahl, Werkzeug) */
+  redraw(): void;
+}
+
+type Tool = 'line' | 'tangent';
+const copy = (d: Drawing[][]): Drawing[][] => JSON.parse(JSON.stringify(d));
+
+export class DrawTools {
+  tool?: Tool;
+  selected?: { axis: number; index: number };
+  private history: string[] = [];
+  constructor(private host: DrawHost) {}
+
+  get canUndo() { return this.history.length > 0; }
+  private all() { return copy(this.host.get()); }
+  /** Stand vor einer Änderung merken */
+  private remember() { this.history.push(JSON.stringify(this.host.get())); if (this.history.length > 50) this.history.shift(); }
+  undo() {
+    const s = this.history.pop();
+    if (s === undefined) return;
+    this.selected = undefined;
+    this.host.set(JSON.parse(s));
+  }
+  remove() {
+    const s = this.selected;
+    if (!s) return;
+    this.remember();
+    const d = this.all();
+    d[s.axis]?.splice(s.index, 1);
+    this.selected = undefined;
+    this.host.set(d);
+  }
+  choose(t: Tool) { this.tool = this.tool === t ? undefined : t; this.host.redraw(); }
+
+  /** Wendepunkt: gewählte Tangente dorthin (Fensterbreite bleibt), sonst neue Tangente an die erste Kurve */
+  inflection(canvas: HTMLCanvasElement) {
+    const axes = this.host.axes(canvas), s = this.selected, d = this.all();
+    const sel = s && d[s.axis]?.[s.index];
+    const ax = axes.find(a => a.index === (sel ? s!.axis : axes[0]?.index));
+    if (!ax) return;
+    const t: Extract<Drawing, { kind: 'tangent' }> = sel?.kind === 'tangent' ? sel : { kind: 'tangent', series: 0, at: 0, from: 0, to: 0 };
+    const c = ax.curves[t.series];
+    if (!c) return;
+    const width = sel?.kind === 'tangent' ? Math.abs(t.to - t.from) : (ax.plotted.xlim[1] - ax.plotted.xlim[0]) * 0.04;
+    const at = findInflection(c, width);
+    if (at === undefined) return;
+    this.remember();
+    Object.assign(t, { at, from: at - width / 2, to: at + width / 2 });
+    if (sel?.kind !== 'tangent') { (d[ax.index] ??= []).push(t); this.selected = { axis: ax.index, index: d[ax.index].length - 1 }; }
+    this.host.set(d);
+  }
+
+  /** Taste im Diagramm; true: verarbeitet */
+  key(e: KeyboardEvent): boolean {
+    if ((e.key === 'Delete' || e.key === 'Backspace') && this.selected) { this.remove(); return true; }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && this.canUndo) { this.undo(); return true; }
+    if (e.key === 'Escape' && (this.tool || this.selected)) { this.tool = undefined; this.selected = undefined; this.host.redraw(); return true; }
+    return false;
+  }
+
+  /** Maus gedrückt auf der Canvas; true: Zeichnung getroffen oder neu angelegt (dann keine Messlinie ziehen) */
+  down(e: MouseEvent, canvas: HTMLCanvasElement): boolean {
+    if (e.button) return false;
+    const r = canvas.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+    const axes = this.host.axes(canvas).filter(a => !a.plotted.log);
+    const inside = (a: DrawAxis, m = 0) => mx >= a.plotted.area.x - m && mx <= a.plotted.area.x + a.plotted.area.w + m && my >= a.plotted.area.y - m && my <= a.plotted.area.y + a.plotted.area.h + m;
+    const ax = axes.find(a => inside(a)) ?? axes.find(a => inside(a, 10));
+    if (!ax) return false;
+    const p = ax.plotted, d = this.all(), list = (d[ax.index] ??= []), at = (ev: MouseEvent): Pt => {
+      const rr = canvas.getBoundingClientRect();
+      return { x: p.x(ev.clientX - rr.left), y: p.y(ev.clientY - rr.top) };
+    };
+    // Griffe: die der gewählten Zeichnung zuerst
+    const order = list.map((_, i) => i).sort((a, b) => Number(this.isSel(ax.index, b)) - Number(this.isSel(ax.index, a)));
+    for (const i of order) {
+      const k = handlesOf(list[i], ax.curves).findIndex(h => Math.hypot(p.px(h.x) - mx, p.py(h.y) - my) <= 9);
+      if (k >= 0) return this.drag(e, canvas, ax.index, i, d, ev => this.moveHandle(list[i], k, at(ev), ev.shiftKey, p));
+    }
+    if (this.tool === 'line') {
+      const a = at(e), line: Drawing = { kind: 'line', a, b: { ...a } };
+      list.push(line);
+      this.tool = undefined;
+      return this.drag(e, canvas, ax.index, list.length - 1, d, ev => this.moveHandle(line, 1, at(ev), ev.shiftKey, p), () => {
+        // nur geklickt: waagerechte Gerade
+        if (Math.hypot(p.px(line.b.x) - p.px(line.a.x), p.py(line.b.y) - p.py(line.a.y)) < 4) line.b = { x: line.a.x + (p.xlim[1] - p.xlim[0]) / 4, y: line.a.y };
+      });
+    }
+    if (this.tool === 'tangent') {
+      const x = at(e).x, k = this.nearestCurve(ax, x, my);
+      if (k < 0) return false;
+      const w = (p.xlim[1] - p.xlim[0]) * 0.04, t: Drawing = { kind: 'tangent', series: k, at: x, from: x - w / 2, to: x + w / 2 };
+      list.push(t);
+      this.tool = undefined;
+      return this.drag(e, canvas, ax.index, list.length - 1, d, ev => this.moveHandle(t, 0, at(ev), false, p));
+    }
+    // Linie selbst: auswählen und als Ganzes verschieben (Tangente gleitet auf der Kurve)
+    const lines = infiniteLines(list, ax.curves);
+    const hit = lines.find(l => {
+      if (l.vertical) return Math.abs(p.px(l.x0) - mx) <= 5;
+      const x = p.x(mx), y = l.y0 + l.slope * (x - l.x0), x2 = p.x(mx + 1), y2 = l.y0 + l.slope * (x2 - l.x0);
+      const dy = p.py(y2) - p.py(y);
+      return Math.abs(p.py(y) - my) / Math.hypot(1, dy) <= 5;
+    });
+    if (hit) {
+      const item = list[hit.source], start = at(e), orig = JSON.parse(JSON.stringify(item)) as Drawing;
+      return this.drag(e, canvas, ax.index, hit.source, d, ev => {
+        const m = at(ev), dx = m.x - start.x, dy = m.y - start.y;
+        if (item.kind === 'line' && orig.kind === 'line') { item.a = { x: orig.a.x + dx, y: orig.a.y + dy }; item.b = { x: orig.b.x + dx, y: orig.b.y + dy }; }
+        else if (item.kind === 'tangent' && orig.kind === 'tangent') Object.assign(item, { at: orig.at + dx, from: orig.from + dx, to: orig.to + dx });
+      });
+    }
+    if (this.selected) { this.selected = undefined; this.host.redraw(); }
+    return false;
+  }
+
+  private isSel(axis: number, i: number) { return this.selected?.axis === axis && this.selected.index === i; }
+
+  /** Kurve, deren Wert bei x dem Mauszeiger am nächsten liegt (höchstens 40 px) */
+  private nearestCurve(ax: DrawAxis, x: number, my: number) {
+    let best = -1, dist = 40;
+    ax.curves.forEach((c, k) => {
+      let i = 0;
+      while (i < c.x.length - 2 && c.x[i + 1] < x) i++;
+      if (c.x.length < 2) return;
+      const f = (x - c.x[i]) / (c.x[i + 1] - c.x[i] || 1), y = c.y[i] + (c.y[i + 1] - c.y[i]) * Math.min(1, Math.max(0, f));
+      const dd = Math.abs(ax.plotted.py(y) - my);
+      if (Number.isFinite(dd) && dd < dist) { dist = dd; best = k; }
+    });
+    return best;
+  }
+
+  private moveHandle(d: Drawing, k: number, m: Pt, snap: boolean, p: Plotted) {
+    if (d.kind === 'line') {
+      const other = k === 0 ? d.b : d.a;
+      if (snap) m = Math.abs(p.px(m.x) - p.px(other.x)) >= Math.abs(p.py(m.y) - p.py(other.y)) ? { x: m.x, y: other.y } : { x: other.x, y: m.y };
+      if (k === 0) d.a = m; else d.b = m;
+      return;
+    }
+    // Tangente: Mitte verschiebt das Fenster mit, die Ränder bleiben auf ihrer Seite der Mitte
+    const gap = (p.xlim[1] - p.xlim[0]) * 1e-3;
+    if (k === 0) { const dx = m.x - d.at; d.at = m.x; d.from += dx; d.to += dx; }
+    else if (k === 1) d.from = Math.min(m.x, d.at - gap);
+    else d.to = Math.max(m.x, d.at + gap);
+  }
+
+  /** Ziehen mit der Maus; gespeichert (mit Rückgängig) erst beim Loslassen, wenn sich etwas geändert hat */
+  private drag(e: MouseEvent, canvas: HTMLCanvasElement, axis: number, index: number, d: Drawing[][], move: (ev: MouseEvent) => void, done?: () => void) {
+    e.preventDefault();
+    canvas.focus();
+    const before = JSON.stringify(this.host.get());
+    this.selected = { axis, index };
+    const w = canvas.ownerDocument.defaultView!;
+    let pending = 0;
+    const show = () => { pending = 0; this.preview = d; this.host.redraw(); };
+    const mm = (ev: MouseEvent) => { move(ev); if (!pending) pending = w.requestAnimationFrame(show); };
+    const up = () => {
+      w.removeEventListener('mousemove', mm); w.removeEventListener('mouseup', up);
+      if (pending) w.cancelAnimationFrame(pending);
+      done?.();
+      this.preview = undefined;
+      if (JSON.stringify(d) !== before) { this.history.push(before); this.host.set(d); } else this.host.redraw();
+    };
+    w.addEventListener('mousemove', mm); w.addEventListener('mouseup', up);
+    this.preview = d;
+    this.host.redraw();
+    return true;
+  }
+  /** Zeichnungen während des Ziehens (noch nicht gespeichert) */
+  private preview?: Drawing[][];
+  /** Was gerade zu zeichnen ist */
+  current(): Drawing[][] { return this.preview ?? this.host.get(); }
+
+  /** Griffe einer Zeichnung in Pixeln der Canvas (Tests ziehen daran) */
+  handlePixels(canvas: HTMLCanvasElement, axis: number, index: number): [number, number][] {
+    const ax = this.host.axes(canvas).find(a => a.index === axis), d = this.host.get()[axis]?.[index];
+    return ax && d ? handlesOf(d, ax.curves).map(h => [ax.plotted.px(h.x), ax.plotted.py(h.y)]) : [];
+  }
+
+  /** Zeichnungen eines Teilbilds malen (Bildschirm: mit Griffen und Auswahl) */
+  paint(g: Ctx2D, axis: number, p: Plotted, curves: Curve[], o: PaintOptions = {}) {
+    paintDrawings(g, p, this.current()[axis] ?? [], curves, { ...o, handles: true, selected: this.selected?.axis === axis ? this.selected.index : undefined });
+  }
+
+  /** Knöpfe: Gerade, Tangente, Wendepunkt, Löschen, Rückgängig, PNG, SVG. canvas: für den Wendepunkt (erstes Teilbild) */
+  toolbar(cls: string, canvas: () => HTMLCanvasElement | undefined, save: (kind: 'png' | 'svg') => void): TemplateResult {
+    const b = (label: string, title: string, run: () => void, on = false, disabled = false) =>
+      html`<button class=${`${cls}${on ? ' on' : ''}`} title=${title} aria-label=${title} ?disabled=${disabled} @click=${run}>${label}</button>`;
+    const sel = this.selected && this.host.get()[this.selected.axis]?.[this.selected.index];
+    return html`${b('Gerade', 'Gerade zeichnen: ziehen von Punkt zu Punkt, mit Umschalt waagerecht oder senkrecht; nur klicken: waagerecht', () => this.choose('line'), this.tool === 'line')}
+      ${b('Tangente', 'Tangente an eine Kurve: auf die Kurve klicken; der runde Griff gleitet auf der Kurve, die eckigen links und rechts setzen das Glättungsfenster (Ausgleichsgerade)', () => this.choose('tangent'), this.tool === 'tangent')}
+      ${b('Wendepunkt', sel?.kind === 'tangent' ? 'Gewählte Tangente an den Punkt größter Steigung (Fensterbreite bleibt)' : 'Wendetangente an die erste Kurve legen (größte Steigung)', () => { const c = canvas(); if (c) this.inflection(c); })}
+      ${b('Löschen', 'Gewählte Zeichnung löschen (Entf)', () => this.remove(), false, !sel)}
+      ${b('↶', 'Rückgängig (Strg+Z)', () => this.undo(), false, !this.canUndo)}
+      ${b('PNG', 'Als PNG-Bild speichern (mit Zeichnungen)', () => save('png'))}
+      ${b('SVG', 'Als SVG-Grafik speichern (Vektorgrafik, z. B. für Berichte, mit Zeichnungen)', () => save('svg'))}`;
+  }
+}

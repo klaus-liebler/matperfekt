@@ -1,0 +1,90 @@
+// Zeichnungen in Diagrammen (src/ui/drawings.ts): Wendetangente mit Glättungsfenster an eine verrauschte Sprungantwort,
+// Schnittpunkte mit den Waagerechten bei Anfangs- und Endwert → T_E und T_B. So wird es auch im Scope von Hand gemacht
+// (Hilfe: docs/script-api.md, Abschnitt „Zeichnen in Diagrammen“).
+import { describe, expect, it } from 'vitest';
+import { crossings, findInflection, fitWindow, infiniteLines, intersect, paintDrawings, tangentLine, validDrawings, type Drawing } from '../src/ui/drawings';
+import { drawPlotOn } from '../src/ui/scope';
+import { SvgContext } from '../src/ui/svg-context';
+
+/** PT2 mit zwei gleichen Zeitkonstanten T, Sprung der Höhe 1 bei tS, Verstärkung K; gleichverteiltes Rauschen ±noise (fester Startwert) */
+function pt2(K: number, T: number, tS: number, noise: number) {
+  let seed = 12345;
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648) * 2 - 1;
+  const x: number[] = [], y: number[] = [];
+  for (let i = 0; i <= 1500; i++) {
+    const t = i * 0.01, u = Math.max(0, t - tS) / T;
+    x.push(t); y.push(K * (1 - (1 + u) * Math.exp(-u)) + noise * rnd());
+  }
+  return { x, y };
+}
+const mean = (y: number[], from: number, to: number) => { const v = y.slice(from, to); return v.reduce((a, b) => a + b, 0) / v.length; };
+
+/** Wie von Hand: Wendepunkt suchen, Waagerechte bei Anfangs- und Endwert, Schnittpunkte ablesen */
+function construct(c: { x: number[]; y: number[] }, window: number) {
+  const at = findInflection(c, window)!;
+  const y0 = mean(c.y, 0, 90), yEnd = mean(c.y, 1300, 1501);
+  const drawings: Drawing[] = [
+    { kind: 'tangent', series: 0, at, from: at - window / 2, to: at + window / 2 },
+    { kind: 'line', a: { x: 0, y: y0 }, b: { x: 1, y: y0 } },
+    { kind: 'line', a: { x: 0, y: yEnd }, b: { x: 1, y: yEnd } },
+  ];
+  const xs = crossings(infiniteLines(drawings, [c])).filter(q => q.a === 0 || q.b === 0).map(q => q.x).sort((a, b) => a - b);
+  return { at, drawings, TE: xs[0] - 1, TB: xs[1] - xs[0] };
+}
+
+describe('Zeichnungen: Wendetangente und Schnittpunkte', () => {
+  // PT2 mit T1 = T2 = T: Wendepunkt bei T nach dem Sprung, T_E = 0,2817·T, T_B = e·T
+  const K = 2, T = 1, TE = 0.28172, TB = Math.E;
+
+  it('ohne Rauschen: T_E und T_B wie in der Tabelle für PT2', () => {
+    const r = construct(pt2(K, T, 1, 0), 0.05);
+    expect(r.at).toBeCloseTo(2, 1);
+    expect(r.TE).toBeCloseTo(TE, 2);
+    expect(r.TB).toBeCloseTo(TB, 2);
+  });
+
+  it('verrauscht (±3 % von K): mit Glättungsfenster 1 s T_E und T_B auf wenige Prozent, ohne Glättung weit daneben', () => {
+    const c = pt2(K, T, 1, 0.06);
+    const smooth = construct(c, 1); // am Wendepunkt ist die Kurve fast gerade: ein breites Fenster schadet kaum
+    expect(Math.abs(smooth.TE - TE)).toBeLessThan(0.05);
+    expect(Math.abs(smooth.TB - TB) / TB).toBeLessThan(0.05);
+    const raw = construct(c, 0.02);
+    expect(Math.abs(raw.TB - TB) / TB).toBeGreaterThan(0.2);
+  });
+
+  it('Ausgleichsgerade: exakt auf einer Geraden, zu schmales Fenster nimmt die Nachbarn', () => {
+    const c = { x: [0, 1, 2, 3, 4], y: [1, 3, 5, 7, 9] };
+    expect(fitWindow(c, 1, 3)).toMatchObject({ slope: 2, n: 3, xc: 2, yc: 5 });
+    expect(fitWindow(c, 2.4, 2.6)).toMatchObject({ slope: 2, n: 2 });
+    expect(tangentLine({ kind: 'tangent', series: 0, at: 2.5, from: 0, to: 4 }, c)).toMatchObject({ x: 2.5, y: 6, slope: 2 });
+  });
+
+  it('Schnittpunkte: schräg, senkrecht, parallel; Hilfslinien zählen nur mit einer Zeichnung', () => {
+    expect(intersect({ x0: 0, y0: 0, slope: 1, source: 0 }, { x0: 0, y0: 2, slope: -1, source: 1 })).toEqual({ x: 1, y: 1 });
+    expect(intersect({ x0: 3, y0: 0, slope: 0, vertical: true, source: 0 }, { x0: 0, y0: 1, slope: 2, source: 1 })).toEqual({ x: 3, y: 7 });
+    expect(intersect({ x0: 0, y0: 0, slope: 1, source: 0 }, { x0: 0, y0: 1, slope: 1, source: 1 })).toBeUndefined();
+    const lines = infiniteLines([{ kind: 'line', a: { x: 0, y: 0 }, b: { x: 2, y: 2 } }], [], [{ y: 1 }, { x: 4 }]);
+    expect(crossings(lines).map(q => [q.x, q.y])).toEqual([[1, 1], [4, 4]]);
+  });
+
+  it('fallende Sprungantwort: Wendepunkt beim stärksten Abfall', () => {
+    const c = pt2(-1, 1, 1, 0);
+    expect(findInflection(c, 0.1)).toBeCloseTo(2, 1);
+  });
+
+  it('Export: Schnittpunkte mit Koordinaten und Abstand auf der Tangente (T_B) im SVG', () => {
+    const c = pt2(K, T, 1, 0), r = construct(c, 0.05), g = new SvgContext();
+    const p = drawPlotOn(g, 640, 300, [{ x: c.x, y: c.y, label: 'y' }], { xUnit: ' s' })!;
+    paintDrawings(g, p, r.drawings, [c], { xUnit: ' s' });
+    const svg = g.toString(640, 300);
+    expect(svg).toContain('Δ = 2,718 s');
+    expect(svg).toMatch(/\(1,28\d* s \| /);
+    expect(svg).toContain('Fenster 0,05 s');
+  });
+
+  it('Datei: gültige Zeichnungen werden angenommen, kaputte abgelehnt', () => {
+    expect(validDrawings([[{ kind: 'line', a: { x: 0, y: 1 }, b: { x: 2, y: 3 } }], [], [{ kind: 'tangent', series: 1, at: 1, from: 0.5, to: 1.5 }]])).toBe(true);
+    for (const bad of [[{ kind: 'kreis' }], [[{ kind: 'line', a: { x: 0 }, b: { x: 1, y: 1 } }]], [[{ kind: 'tangent', series: -1, at: 0, from: 0, to: 1 }]], 'x'])
+      expect(validDrawings(bad)).toBe(false);
+  });
+});

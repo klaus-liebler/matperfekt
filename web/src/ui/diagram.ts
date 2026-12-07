@@ -254,7 +254,7 @@ export class DiagramEditor {
 
   private onKey(e: KeyboardEvent) {
     const t = e.target as HTMLElement;
-    if (this.svg.closest('[hidden]') || !this.svg.isConnected || t.closest?.('input, textarea, select, dialog, .monaco-editor, [contenteditable]')) return;
+    if (this.svg.closest('[hidden]') || !this.svg.isConnected || t.closest?.('input, textarea, select, dialog, .monaco-editor, [contenteditable], scope-window')) return;
     if (e.key === ' ') { this.space = true; return; }
     if ((e.key === 'Delete' || e.key === 'Backspace') && this.count) { e.preventDefault(); this.deleteSelected(); return; }
     const arrow = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];

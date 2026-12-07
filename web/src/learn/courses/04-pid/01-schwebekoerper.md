@@ -11,3 +11,9 @@ Legt man die Wendetangente an, liest man zwei Zeiten ab:
 das sich direkt aus T_E und T_B einstellen lässt.
 
 > Die Zahlen in diesem Kurs (T_E = 0,3 s, T_B = 2 s) sind Beispielwerte. Für die eigene Strecke im Labor misst du sie selbst.
+
+**Von Hand im Diagramm:** Im Scope-Fenster und über jedem Skript-Diagramm gibt es die Werkzeuge **Gerade**, **Tangente** und
+**Wendepunkt**. Zieh Waagerechte durch Anfangs- und Endwert (Umschalt hält sie waagerecht) und lege mit **Wendepunkt** die Tangente an.
+Bei einer verrauschten Messung ziehst du die eckigen Griffe der Tangente auseinander, bis sie ruhig liegt: Ihre Steigung ist dann
+die Ausgleichsgerade über dieses Fenster. Die Schnittpunkte stehen mit Koordinaten im Bild; das Δ auf der Tangente ist T_B.
+Im Skript rechnet `InflectionTangent(y, t, window: 1)` genauso.

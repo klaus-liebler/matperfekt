@@ -1,0 +1,130 @@
+// Zeichnen in Diagrammen im echten Browser: Scope-Fenster und Skript-Bild mit derselben Werkzeugleiste. Wendetangente,
+// Glättungsfenster an den Griffen, Waagerechte (Klick und Umschalt-Ziehen), Schnittpunkte (Δ = T_B im SVG), Entf, Strg+Z,
+// Speichern im Modell, PNG- und SVG-Export.
+// Voraussetzung: npm run build:dotnet && npm run build
+import { chromium } from 'playwright';
+import { preview } from 'vite';
+
+const server = await preview({ preview: { port: 4179, strictPort: true } });
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+let failed = false;
+const check = (ok, msg) => { console.log(`${ok ? '✓' : '✗'} ${msg}`); if (!ok) failed = true; };
+page.on('pageerror', e => check(false, `Fehler auf der Seite: ${e.message}`));
+const idle = () => page.waitForFunction(() => !document.querySelector('dialog.mp-loading[open]'), null, { timeout: 60000 });
+/** Inhalt einer Datei, die ein Klick herunterlädt */
+const download = async (click, binary = false) => {
+  const [d] = await Promise.all([page.waitForEvent('download'), click()]);
+  const chunks = [];
+  for await (const c of await d.createReadStream()) chunks.push(c);
+  const buf = Buffer.concat(chunks);
+  return { name: d.suggestedFilename(), text: binary ? '' : buf.toString('utf8'), buf };
+};
+
+// PT2 mit T1 = T2 = 1 s und K = 2, Sprung bei 1 s: T_E = 0,28 s, T_B = 2,72 s
+const model = {
+  format: 'matperfekt-model', version: 1, name: 'pt2',
+  model: { stopTime: 12, step: 0.01, solver: 'rk4', blocks: [
+    { id: 'Step', type: 'Step', x: 40, y: 40, params: { Zeit: 1, Endwert: 1, Anfangswert: 0 } },
+    { id: 'PT2', type: 'TransferFcn', x: 180, y: 40, params: { Zaehler: [2], Nenner: [1, 2, 1] } },
+    { id: 'Scope', type: 'Scope', x: 340, y: 40, params: { Eingaenge: 1 }, window: { open: true, x: 20, y: 120, w: 760, h: 440 } },
+  ], lines: [{ from: { block: 'Step', port: 0 }, to: { block: 'PT2', port: 0 } }, { from: { block: 'PT2', port: 0 }, to: { block: 'Scope', port: 0 }, name: 'y' }] },
+  csharp: '',
+};
+
+try {
+  await page.addInitScript(() => { window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('Zeichnen', { create: true }); });
+  await page.goto('http://localhost:4179/');
+  await page.evaluate(async text => {
+    const d = await window.showDirectoryPicker(), w = await (await d.getFileHandle('pt2.mpm.json', { create: true })).createWritable();
+    await w.write(text); await w.close();
+    const c = await (await d.getFileHandle('messung.cs', { create: true })).createWritable();
+    await c.write(['// Verrauschte Sprungantwort eines PT2 (T = 1 s, K = 2)', 'var rnd = new Random(1);', 'var t = Linspace(0, 15, 1501);',
+      'var y = t.Select(x => 2 * (1 - (1 + x) * Math.Exp(-x)) + 0.06 * (2 * rnd.NextDouble() - 1)).ToArray();',
+      'Title("Messung");', 'Plot(t, y, "gemessen");'].join('\n'));
+    await c.close();
+  }, JSON.stringify(model));
+  await page.click('start-page .sp-main');
+  await page.dblclick('.pe-file[data-file="pt2.mpm.json"] .pe-name');
+  await page.waitForSelector('scope-window canvas');
+  await page.evaluate(() => window.mp.run());
+  await idle();
+  await page.waitForFunction(() => document.querySelector('scope-window')?.data.t.length > 1000, null, { timeout: 60000 });
+  const sw = page.locator('scope-window');
+  const box = await sw.locator('canvas').boundingBox();
+  /** Pixel (Seite) eines Datenpunkts im Scope */
+  const at = (x, y) => page.evaluate(([x, y]) => { const a = document.querySelector('scope-window').drawAxes[0].plotted; return [a.px(x), a.py(y)]; }, [x, y]).then(([px, py]) => [box.x + px, box.y + py]);
+  const drawings = () => page.evaluate(() => structuredClone(window.mp.model.blocks.find(b => b.id === 'Scope').window?.drawings ?? []));
+
+  // Wendetangente auf Knopfdruck, im Modell gespeichert
+  await sw.locator('button:text-is("Wendepunkt")').click();
+  let d = await drawings();
+  check(d[0]?.length === 1 && d[0][0].kind === 'tangent' && Math.abs(d[0][0].at - 2) < 0.15, `Wendepunkt: Tangente bei t = ${d[0]?.[0]?.at?.toFixed(2)} s (PT2: 2 s), im Modell gespeichert`);
+  // Griffe links und rechts je 15 px nach außen ziehen: Fenster breiter, Mitte bleibt
+  const handles = () => page.evaluate(() => { const w = document.querySelector('scope-window'); return w.tools.handlePixels(w.querySelector('canvas'), 0, 0); });
+  const before = d[0][0];
+  const pull = async ([x, y], dx) => { await page.mouse.move(box.x + x, box.y + y); await page.mouse.down(); await page.mouse.move(box.x + x + dx, box.y + y, { steps: 4 }); await page.mouse.up(); };
+  await pull((await handles())[2], 15);
+  d = await drawings();
+  const right = d[0][0].to > before.to + 0.1 && d[0][0].from === before.from && d[0][0].at === before.at;
+  await pull((await handles())[1], -15);
+  d = await drawings();
+  check(right && d[0][0].from < before.from - 0.1 && d[0][0].at === before.at, `Griffe rechts und links: Glättungsfenster ${(before.to - before.from).toFixed(2)} → ${(d[0][0].to - d[0][0].from).toFixed(2)} s, Mitte bleibt`);
+  // Waagerechte bei 0 (nur klicken) und bei 2 (ziehen mit Umschalt, leicht schräg)
+  await sw.locator('button:text-is("Gerade")').click();
+  const [x0, y0] = await at(6, 0);
+  await page.mouse.click(x0, y0);
+  await sw.locator('button:text-is("Gerade")').click();
+  const [xa, ya] = await at(5, 2), [xb, yb] = await at(9, 2.1);
+  await page.keyboard.down('Shift');
+  await page.mouse.move(xa, ya); await page.mouse.down(); await page.mouse.move(xb, yb, { steps: 5 }); await page.mouse.up();
+  await page.keyboard.up('Shift');
+  d = await drawings();
+  const [h0, h2] = [d[0][1], d[0][2]];
+  check(d[0].length === 3 && h0?.a.y === h0?.b.y && Math.abs(h0.a.y) < 0.05 && h2?.a.y === h2?.b.y && Math.abs(h2.a.y - 2) < 0.05,
+    `Waagerechte bei y = ${h0?.a.y.toFixed(3)} (Klick) und ${h2?.a.y.toFixed(3)} (Umschalt-Ziehen)`);
+  // SVG mit Schnittpunkten: Δ auf der Tangente = T_B
+  const svg = await download(() => sw.locator('button:text-is("SVG")').click());
+  const delta = Number(/Δ = ([\d,]+) s/.exec(svg.text)?.[1].replace(',', '.'));
+  const cross = [...svg.text.matchAll(/\(([\d,]+) s \| /g)].map(m => Number(m[1].replace(',', '.'))).sort((a, b) => a - b);
+  check(svg.name === 'Scope.svg' && /^<svg/.test(svg.text) && !svg.text.includes('#11151c') && Math.abs(delta - Math.E) < 0.15 && Math.abs(cross[0] - 1 - 0.28) < 0.05,
+    `SVG ${svg.name}: hell, Schnittpunkte bei ${cross.join(', ')} s → T_E = ${(cross[0] - 1).toFixed(2)} s, Δ = T_B = ${delta} s`);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/zeichnen-scope.png` });
+  const png = await download(() => sw.locator('button:text-is("PNG")').click(), true);
+  check(png.name === 'Scope.png' && png.buf.subarray(1, 4).toString() === 'PNG' && png.buf.length > 5000, `PNG ${png.name}, ${png.buf.length} Bytes`);
+  // Waagerechte wählen (Griff), Entf löscht, Strg+Z holt sie zurück; das Diagramm im Editor bleibt
+  const blocks = await page.evaluate(() => window.mp.model.blocks.length);
+  const [ha] = await page.evaluate(() => { const w = document.querySelector('scope-window'); return w.tools.handlePixels(w.querySelector('canvas'), 0, 2); });
+  await page.mouse.click(box.x + ha[0], box.y + ha[1]);
+  await page.keyboard.press('Delete');
+  const afterDelete = (await drawings())[0].length;
+  await page.keyboard.press('Control+z');
+  const afterUndo = (await drawings())[0].length;
+  check(afterDelete === 2 && afterUndo === 3 && (await page.evaluate(() => window.mp.model.blocks.length)) === blocks, `Entf löscht die Gerade (${afterDelete}), Strg+Z holt sie zurück (${afterUndo}), Blöcke unberührt`);
+  // Neuer Lauf: Zeichnungen bleiben
+  await page.evaluate(() => window.mp.run());
+  await page.waitForTimeout(500);
+  check((await drawings())[0].length === 3, 'Zeichnungen bleiben über einen neuen Lauf');
+
+  // Skript-Bild: dieselbe Leiste, verrauschte Messung
+  await page.dblclick('.pe-file[data-file="messung.cs"] .pe-name');
+  await page.waitForFunction(() => document.querySelector('.dt.active > span')?.textContent === 'messung.cs');
+  const ran = await page.evaluate(() => window.mp.runScript());
+  check(ran, `Skript mit verrauschter Messung läuft${ran ? '' : ': ' + await page.evaluate(() => window.mp.log().filter(e => e.level === 'error').map(e => e.text).join(' / '))}`);
+  await page.waitForSelector('script-figures .sa-fig canvas');
+  const tools = page.locator('script-figures .sa-fig-tools').first();
+  check(await tools.locator('button:text-is("Tangente")').count() === 1 && await tools.locator('button:text-is("SVG")').count() === 1, 'Skript-Bild: Gerade, Tangente, Wendepunkt, Löschen, PNG, SVG');
+  await tools.locator('button:text-is("Wendepunkt")').click();
+  const fig = () => page.evaluate(() => { const f = document.querySelector('script-figures'); return structuredClone([...f.drawings.values()][0]); });
+  let s = await fig();
+  check(s?.[0]?.[0]?.kind === 'tangent' && Math.abs(s[0][0].at - 1) < 0.4, `Wendetangente an die Messung bei t = ${s?.[0]?.[0]?.at?.toFixed(2)} s`);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/zeichnen-skript.png` });
+  const svg2 = await download(() => tools.locator('button:text-is("SVG")').click());
+  check(svg2.name === 'Messung.svg' && /Fenster [\d,]+, Steigung/.test(svg2.text), `SVG ${svg2.name} mit Tangente und Fenster`);
+} catch (e) {
+  check(false, 'Ausnahme: ' + e.message);
+} finally {
+  await browser.close();
+  server.httpServer.close();
+}
+process.exit(failed ? 1 : 0);

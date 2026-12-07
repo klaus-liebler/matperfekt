@@ -118,4 +118,26 @@ public class ControlDelayTests
         Assert.Equal(r.TB, f.TB, 9);
         Assert.Throws<ArgumentException>(() => InflectionTangent(new double[] { 1, 1, 1 }, new double[] { 0, 1, 2 }));
     }
+
+    /// <summary>Verrauschte Messung: PT2 mit T1 = T2 = 1 s, K = 2, ±3 % Rauschen. Tabelle: T_E = 0,2817 s, T_B = e s.</summary>
+    [Fact]
+    public void InflectionTangentWithWindowSmoothsNoise()
+    {
+        var rnd = new Random(1);
+        var t = Linspace(0, 15, 1501);
+        var y = t.Select(x => 2 * (1 - (1 + x) * Math.Exp(-x)) + 0.06 * (2 * rnd.NextDouble() - 1)).ToArray();
+        var s = InflectionTangent(y, t, window: 1);
+        Assert.InRange(s.TE, 0.2817 - 0.05, 0.2817 + 0.05);
+        Assert.InRange(s.TB / Math.E, 0.95, 1.05);
+        Assert.InRange(s.Tw, 0.7, 1.3); // am Wendepunkt ist die Steigung flach: die Lage streut stärker als T_E und T_B
+        // ohne Glättung: Steigung aus zwei Nachbarwerten, vom Rauschen bestimmt
+        var raw = InflectionTangent(y, t);
+        Assert.True(Math.Abs(raw.TB / Math.E - 1) > 0.5, $"ohne Glättung T_B = {raw.TB}");
+        // ohne Rauschen: gleiche Werte wie ohne Fenster
+        var clean = t.Select(x => 2 * (1 - (1 + x) * Math.Exp(-x))).ToArray();
+        var a = InflectionTangent(clean, t, 2, window: 0.05);
+        var b = InflectionTangent(clean, t, 2);
+        Assert.Equal(b.TE, a.TE, 2);
+        Assert.Equal(b.TB, a.TB, 2);
+    }
 }
