@@ -44,7 +44,7 @@ import { log } from '../log';
 import { ModelDoc, documents } from '../project/documents';
 import { createFile } from '../project/editors';
 import { project } from '../project/project';
-import { connectedDevice, ensureDevice } from './monitor-app';
+import { connectedDevice, deviceConnection, ensureDevice, type MonitorApp } from './monitor-app';
 import './model-app.css';
 
 /** Kleines Symbol für Parameter, die im Betrieb einstellbar sind (Schieberegler) */
@@ -56,6 +56,9 @@ function unitOf(d: ParamDef) {
   return /\bin (s|ms|Hz|%|V|rad|°C)(?=[\s.,;)]|$)/.exec(d.help ?? '')?.[1] ?? '';
 }
 const TUNE = svg`<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.2"/><circle cx="5" cy="4" r="1.8"/><circle cx="11" cy="8" r="1.8"/><circle cx="7" cy="12" r="1.8"/></svg>`;
+
+/** Zwei Ribbons: reine Software-Simulation und Läufe mit Hardware (Echtzeit, Auf Gerät, Aufzeichnen) */
+const SIM_TAB = 'Simulation', HW_TAB = 'Simulation mit Hardware';
 
 @customElement('model-app')
 export class ModelApp extends LitElement implements WorkspaceApp {
@@ -100,8 +103,11 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   private asked = 0;
   /** Im Betrieb eingestellte Werte der Blöcke "Variable Value" */
   private knobs = new Map<string, number>();
-  /** Eingabefelder im Ribbon: ui-shell kennt dort nur Schaltflächen. */
-  private settings = Object.assign(document.createElement('div'), { className: 'rb-group ma-settings' });
+  /** Eingabefelder im Ribbon (ui-shell kennt dort nur Schaltflächen): Zeit und Solver in der Gruppe „Simulation“, das Board in „Hardware“ */
+  private settings = Object.assign(document.createElement('div'), { className: 'ma-fields ma-settings' });
+  /** Dieselben Felder noch einmal im Tab „Simulation mit Hardware“ (Stoppzeit gesperrt bei „Endzeit unbestimmt“) */
+  private settingsHw = Object.assign(document.createElement('div'), { className: 'ma-fields ma-settings-hw' });
+  private boardField = Object.assign(document.createElement('div'), { className: 'ma-fields ma-board' });
   /** Das angezeigte Dokument; sein Inhalt steht zum Bearbeiten in model. */
   private doc?: ModelDoc;
   @query('#diagram') private svg!: SVGSVGElement;
@@ -155,9 +161,17 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     window.addEventListener('mousedown', e => { if (this.menu && !(e.target as Element).closest?.('.ma-menu')) this.menu = undefined; }, true);
     const shell = document.querySelector<LitElement>('app-shell');
     shell?.addController({ hostUpdated: () => {
-      const bar = shell.querySelector('.rb-groups[aria-label="Simulation"]');
-      if (!bar) this.settings.remove(); else if (this.settings.parentElement !== bar) bar.append(this.settings);
+      // Felder an das Ende der Gruppe hängen; ui-shell rendert die Gruppen neu, dann wieder einhängen
+      const place = (el: HTMLElement, tab: string, group: string) => {
+        const bar = shell.querySelector(`.rb-groups[aria-label="${tab}"]`);
+        const body = [...bar?.querySelectorAll('.rb-group') ?? []].find(g => g.querySelector('.rb-group-caption')?.textContent?.trim().startsWith(group))?.querySelector('.rb-group-body');
+        if (!body) el.remove(); else if (el.parentElement !== body) body.append(el);
+      };
+      place(this.settings, SIM_TAB, 'Zeit und Solver');
+      place(this.settingsHw, HW_TAB, 'Zeit und Solver');
+      place(this.boardField, HW_TAB, 'Zielhardware');
     } });
+    deviceConnection.onChange(() => this.requestUpdate()); // Verbinden/Trennen im Tab „Simulation mit Hardware“
     window.addEventListener('keydown', e => { this.onKey(e); this.onKnobKey(e); this.onEscape(e); });
     onLibraryChange(() => { this.libVersion++; this.editor.render(); });
     project.subscribe(() => this.requestUpdate());
@@ -215,9 +229,10 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     const now = portsOf(this.editor.model), parent = this.diagramAt(this.path.slice(0, -1));
     if (parent && this.path.length) reconnect(parent, this.path.at(-1)!, this.ports, now);
     this.ports = now;
-    // Erster Hardware-Block im Modell: Standard-Stoppzeit 10 s wird 30 s (Zeit zum Drehen, Drücken, Zuschauen); im selben Rückgängig-Schritt
+    // Erster Hardware-Block im Modell: Standard-Stoppzeit 10 s wird 30 s (Zeit zum Drehen, Drücken, Zuschauen); im selben Rückgängig-Schritt.
+    // Nur ohne „Endzeit unbestimmt“: sonst laufen die Hardware-Läufe ohnehin bis Stopp
     const io = hasIo(model);
-    if (io && !this.hadIo && model.stopTime === DEFAULT_STOP) { model.stopTime = HW_STOP; log('Simulation', `Stoppzeit ${HW_STOP} s: Standard für Modelle mit Hardware-Blöcken`); }
+    if (io && !this.hadIo && model.stopTime === DEFAULT_STOP && model.untilStop === false) { model.stopTime = HW_STOP; log('Simulation', `Stoppzeit ${HW_STOP} s: Standard für Modelle mit Hardware-Blöcken`); }
     this.hadIo = io;
     this.doc.history.push(modelText(model));
     this.linkBlocks();
@@ -323,9 +338,9 @@ export class ModelApp extends LitElement implements WorkspaceApp {
 
   /** Modell zum Simulieren, mit den Werten der Bedienelemente */
   /** Modell mit berechneten Parametern (Workspace) und ohne Submodelle; wirft, solange etwas fehlt */
-  runnable(): Model {
+  runnable(hw = false): Model {
     const m = withValues(flatten(model), this.values);
-    return { ...m, blocks: m.blocks.map(b => (this.knobs.has(b.id) ? { ...b, params: { ...b.params, Startwert: this.knobs.get(b.id)! } } : b)) };
+    return { ...m, ...(hw && { stopTime: this.hwStop() }), blocks: m.blocks.map(b => (this.knobs.has(b.id) ? { ...b, params: { ...b.params, Startwert: this.knobs.get(b.id)! } } : b)) };
   }
 
   /** Tasten der Blöcke "Variable Value" */
@@ -383,16 +398,15 @@ export class ModelApp extends LitElement implements WorkspaceApp {
       extra: this.doc ? html`<span class="sb-chip">${Math.round(this.zoom * 100)} %</span><span class="sb-chip">${SOLVERS[model.solver ?? 'rk4']}, ${model.step} s${model.solver === 'ode45' ? `, Toleranz ${model.relTol ?? 1e-3}` : ''}</span>` : null });
     const sel = this.selected || this.selectedLine || this.shape || this.multi, noDoc = !this.doc, d = this.doc;
     setAppRibbon(this, [
-      { id: 'doc', label: 'Simulation', groups: [
-        { label: 'Simulieren', commands: [
-          { id: 'back', label: 'Schritt zurück', icon: 'left', disabled: noDoc || !this.at, title: 'Einen Zeitschritt zurück', run: () => this.step(-1) },
+      { id: 'doc', label: SIM_TAB, groups: [
+        { label: 'Simulation', commands: [
           { id: 'run', label: 'Simulieren', icon: 'run', disabled: noDoc, title: 'Ganzes Modell simulieren', run: () => this.simulate() },
-          { id: 'live', label: 'Echtzeit', icon: 'device', disabled: noDoc, active: this.realtime, title: 'Modell im Takt der Uhr rechnen. Hardware-Blöcke sprechen dabei mit dem verbundenen Gerät', run: () => (this.live ? this.stopLive() : void this.startLive()) },
-          { id: 'device', label: 'Auf Gerät', icon: 'download-run', disabled: noDoc, active: this.live instanceof DeviceRun, title: 'Modell auf das verbundene Gerät laden und dort rechnen. Hier erscheinen live die Signale mit „To Workspace“', run: () => (this.live ? this.stopLive() : void this.startOnDevice()) },
-          { id: 'capture', label: 'Aufzeichnen', icon: 'import', disabled: noDoc || !!this.live || !!this.capturing, title: 'Analoge Eingänge schnell in den Speicher des Geräts messen, danach das Modell damit rechnen. Die Schrittweite bestimmt die Abtastrate. Mit Stoppzeit inf misst das Gerät im Ringpuffer weiter, bis Stopp: Es bleiben die neuesten Werte', run: () => void this.capture() },
-          { id: 'forward', label: 'Schritt vor', icon: 'right', disabled: noDoc, title: 'Einen Zeitschritt weiter: zeigt die Werte aller Signale', run: () => this.step(1) },
-          { id: 'stop', label: 'Stopp', icon: 'stop', disabled: this.at === undefined && !this.live && this.capturing !== true, title: 'Echtzeit, Aufzeichnen oder schrittweise Simulation beenden', run: () => this.halt() },
+          { id: 'back', label: 'Schritt zurück', icon: 'left', size: 'small', disabled: noDoc || !this.at, title: 'Einen Zeitschritt zurück', run: () => this.step(-1) },
+          { id: 'forward', label: 'Schritt vor', icon: 'right', size: 'small', disabled: noDoc, title: 'Einen Zeitschritt weiter: zeigt die Werte aller Signale', run: () => this.step(1) },
+          { id: 'stop', label: 'Stopp', icon: 'stop', size: 'small', disabled: this.at === undefined && !this.live && this.capturing !== true, title: 'Echtzeit, Aufzeichnen oder schrittweise Simulation beenden', run: () => this.halt() },
         ] },
+        // Felder (renderSettings) hängt firstUpdated hier ein
+        { label: 'Zeit und Solver', commands: [] },
         { label: 'Ansicht', commands: [
           { id: 'palette', label: 'Bibliothek', icon: 'new-object', active: this.palette, title: 'Blockbibliothek ein- oder ausblenden', run: () => (this.palette = !this.palette) },
           { id: 'fit', label: 'Einpassen', icon: 'open', size: 'small', disabled: noDoc, title: 'Ganzes Modell zeigen (Mausrad zoomt, Ziehen am Hintergrund verschiebt)', run: () => this.editor.fit() },
@@ -412,6 +426,22 @@ export class ModelApp extends LitElement implements WorkspaceApp {
           { id: 'export', label: 'Exportieren', icon: 'export', disabled: noDoc, title: 'Kopie als Datei außerhalb des Projekts speichern', run: () => void this.exportFile() },
         ] },
       ] },
+      { id: 'hw', label: HW_TAB, groups: [
+        { label: 'Lauf', commands: [
+          { id: 'live', label: 'Echtzeit', icon: 'device', disabled: noDoc, active: this.realtime, title: 'Modell im Takt der Uhr rechnen. Hardware-Blöcke sprechen dabei mit dem verbundenen Gerät', run: () => (this.live ? this.stopLive() : void this.startLive()) },
+          { id: 'device', label: 'Auf Gerät', icon: 'download-run', disabled: noDoc, active: this.live instanceof DeviceRun, title: 'Modell auf das verbundene Gerät laden und dort rechnen. Hier erscheinen live die Signale mit „To Workspace“', run: () => (this.live ? this.stopLive() : void this.startOnDevice()) },
+          { id: 'capture', label: 'Aufzeichnen', icon: 'import', disabled: noDoc || !!this.live || !!this.capturing, title: 'Analoge Eingänge schnell in den Speicher des Geräts messen, danach das Modell damit rechnen. Die Schrittweite bestimmt die Abtastrate. Mit Stoppzeit inf misst das Gerät im Ringpuffer weiter, bis Stopp: Es bleiben die neuesten Werte', run: () => void this.capture() },
+          { id: 'hw-stop', label: 'Stopp', icon: 'stop', disabled: this.at === undefined && !this.live && this.capturing !== true, title: 'Echtzeit, Aufzeichnen oder schrittweise Simulation beenden', run: () => this.halt() },
+        ] },
+        { label: 'Gerät', commands: [
+          { id: 'hw-connect', label: 'Verbinden', icon: 'network', disabled: !!connectedDevice(), title: `${boardOf(model.board).name} verbinden (${boardOf(model.board).transport === 'serial' ? 'Web Serial' : 'WebUSB'}, Chrome/Edge): das Board unter „Zielhardware“`, run: () => this.monitor()?.connect(boardOf(model.board).transport) },
+          { id: 'hw-disconnect', label: 'Trennen', icon: 'power', disabled: !connectedDevice() || !!this.live, title: 'Verbindung zum Gerät trennen', run: () => this.monitor()?.disconnect() },
+          { id: 'hw-firmware', label: 'Firmware installieren', icon: 'chip', title: 'MatPerfekt-Firmware auf das Board unter „Zielhardware“ flashen, auch zum Aktualisieren', run: () => void this.monitor()?.installFirmware(boardOf(model.board).id) },
+        ] },
+        // Zielhardware, Endzeit unbestimmt, Speicher (renderBoard) und Zeit/Solver hängt firstUpdated hier ein
+        { label: 'Zielhardware', commands: [] },
+        { label: 'Zeit und Solver', commands: [] },
+      ] },
     ]);
   }
 
@@ -428,6 +458,10 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     });
   }
 
+  /** Ende der Läufe mit Hardware: Infinity bei „Endzeit unbestimmt“ (Vorgabe), sonst die Stoppzeit */
+  private hwStop() { return model.untilStop === false ? model.stopTime : Infinity; }
+  /** Läuft gerade (oder rechnet) ohne Ende: Lauf mit Hardware bis Stopp oder Stoppzeit inf. Scopes rollen dann mit (Zeitfenster 10 s) */
+  private endless() { return model.stopTime === Infinity || (!!this.live && this.hwStop() === Infinity); }
   /** Board, für das die Hardware-Blöcke gelten: das verbundene Gerät, sonst das im Modell eingestellte */
   private board(): Board { return connectedDevice()?.board ?? boardOf(model.board); }
   /** Pins und PWM-Frequenzen, die nicht zum Gerät passen. Ohne Gerät gilt das Board des Modells. */
@@ -444,7 +478,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     const where = !hasHw ? '' : hw ? `, verbunden mit ${hw.deviceName ?? 'Gerät'}` : ', ohne Gerät (Start ▸ Gerät verbinden)';
     let live: Realtime;
     try {
-      const m = structuredClone(this.runnable()), doc = this.doc, [problem] = this.ioProblems();
+      const m = structuredClone(this.runnable(true)), doc = this.doc, [problem] = this.ioProblems();
       if (hw) {
         if (problem) throw new Error(`${problem[0]}: ${problem[1]}`);
         this.starting = true;
@@ -468,7 +502,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     this.recording = undefined;
     try {
       if (!hw) throw new Error('Kein Gerät verbunden (Start ▸ Gerät verbinden)');
-      const m = structuredClone(this.runnable());
+      const m = structuredClone(this.runnable(true));
       this.starting = true;
       try {
         await validate(m, { csharp: this.blocksSource(m) }); // Parameter prüfen, bevor etwas aufs Gerät geht
@@ -477,7 +511,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
         await run.start();
       } finally { this.starting = false; }
       if (doc !== this.doc) { run.stop(); return; }
-      if (!run.tune(this.runnable())) throw new Error('Das Modell hat sich beim Laden geändert. Bitte noch einmal starten');
+      if (!run.tune(this.runnable(true))) throw new Error('Das Modell hat sich beim Laden geändert. Bitte noch einmal starten');
       log('Simulation', `Modell läuft auf ${hw.deviceName ?? 'dem Gerät'}`);
       if (run.hidden) log('Simulation', 'Scopes zeigen nur Signale, die auch in einen Block „To Workspace“ gehen', 'warn');
       this.follow(run);
@@ -538,12 +572,12 @@ export class ModelApp extends LitElement implements WorkspaceApp {
       const pins = ioPins(this.runnable().blocks).filter(p => p.mode === 3).map(p => p.pin), [problem] = this.ioProblems();
       if (problem) throw new Error(`${problem[0]}: ${problem[1]}`);
       if (!pins.length) throw new Error('Das Modell hat keinen analogen Eingang');
-      // Stoppzeit inf: Ringpuffer im Gerät, bis Stopp. Es bleiben die letzten Sekunden laut „Speicher“, soweit der Speicher des Geräts reicht.
-      const rate = Math.round(1 / model.step), ring = model.stopTime === Infinity, board = this.board(), fit = Math.floor(board.captureValues / pins.length);
+      // Endzeit unbestimmt (oder Stoppzeit inf): Ringpuffer im Gerät, bis Stopp. Es bleiben die letzten Sekunden laut „Speicher“, soweit der Speicher des Geräts reicht.
+      const rate = Math.round(1 / model.step), ring = this.hwStop() === Infinity, board = this.board(), fit = Math.floor(board.captureValues / pins.length);
       const badRate = board.captureRate(rate, pins.length);
       if (badRate) throw new Error(`${badRate}. Schrittweite anpassen (jetzt ${model.step} s, also ${rate} Hz)`);
       const samples = Math.min(fit, Math.round((ring ? model.buffer ?? BUFFER_S : model.stopTime) * rate) + 1);
-      if (!ring && samples < Math.round(model.stopTime * rate) + 1) throw new Error(`Das Gerät fasst ${fit} Werte je Eingang, also ${((fit - 1) / rate).toFixed(1)} s bei ${rate} Hz: Stoppzeit verkleinern oder inf (Ringpuffer)`);
+      if (!ring && samples < Math.round(model.stopTime * rate) + 1) throw new Error(`Das Gerät fasst ${fit} Werte je Eingang, also ${((fit - 1) / rate).toFixed(1)} s bei ${rate} Hz: Stoppzeit verkleinern oder „Endzeit unbestimmt“ (Ringpuffer)`);
       this.capturing = true;
       const t0 = performance.now(), window = +((samples - 1) / rate).toPrecision(3);
       const tick = setInterval(() => {
@@ -616,7 +650,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     }
     if (this.live) {
       // Einstellbare Parameter wirken sofort, alles andere beendet den Lauf
-      try { if (this.live.tune(this.runnable())) { if (render) this.editor.render(); return; } } catch { /* Fehler meldet der Lauf unten */ }
+      try { if (this.live.tune(this.runnable(true))) { if (render) this.editor.render(); return; } } catch { /* Fehler meldet der Lauf unten */ }
       this.stopLive(this.live instanceof DeviceRun ? 'Modell auf dem Gerät beendet: Diese Änderung braucht einen neuen Start' : 'Echtzeit beendet: Modell geändert');
     }
     this.lastRun = this.runCore(++this.runs, render);
@@ -632,8 +666,8 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     try {
       let m = this.runnable();
       const t0 = performance.now();
-      // Aufzeichnung im Ringpuffer: gerechnet wird über die Zeit, die im Speicher blieb
-      if (m.stopTime === Infinity && this.recording) m = { ...m, stopTime: this.recording.duration };
+      // Aufzeichnung: gerechnet wird über die Zeit, die gemessen wurde (im Ringpuffer: die im Speicher blieb)
+      if (this.recording) m = { ...m, stopTime: this.recording.duration };
       if (m.stopTime === Infinity && !m.blocks.some(b => STOPPERS.has(b.type))) {
         // Ohne Ende lässt sich nicht vorab rechnen: Der Lauf braucht Echtzeit, das Gerät oder die Aufzeichnung, und endet mit Stopp
         this.result = { text: 'Stoppzeit inf: mit Echtzeit, Auf Gerät oder Aufzeichnen starten, der Lauf endet mit Stopp', kind: 'idle' };
@@ -730,8 +764,8 @@ export class ModelApp extends LitElement implements WorkspaceApp {
       if (!placed) { w.close(); this.windows.delete(id); continue; }
       const fft = placed.block.type === 'Spectrum', data = fft ? this.spectrumData(id, placed.block) : this.scopeData(id);
       w.xUnit = fft ? ' Hz' : ' s';
-      if (!fft) { const span = Number(this.displayParams(placed.block).Zeitfenster ?? placed.block.params.Zeitfenster ?? 0); w.defaultSpan = span > 0 ? span : model.stopTime === Infinity ? 10 : 0; }
-      Object.assign(w, { data, stepping: this.at !== undefined || !!this.live, status: `${this.result.text}${this.at === undefined && model.stopTime !== Infinity ? `, T = ${model.stopTime} s` : ''}` });
+      if (!fft) { const span = Number(this.displayParams(placed.block).Zeitfenster ?? placed.block.params.Zeitfenster ?? 0); w.defaultSpan = span > 0 ? span : this.endless() ? 10 : 0; }
+      Object.assign(w, { data, stepping: this.at !== undefined || !!this.live, status: `${this.result.text}${this.at === undefined && !this.endless() ? `, T = ${model.stopTime} s` : ''}` });
     }
   }
 
@@ -963,38 +997,53 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   }
 
   /** Felder im Ribbon, wie "Stop Time" in Simulink. */
-  private renderSettings() {
-    const number = (label: string, key: 'stopTime' | 'step' | 'buffer', title: string, value = model[key] ?? BUFFER_S) => html`<label title=${title}>${label}
-      <input .value=${this.field(key === 'stopTime' ? showStopTime(value) : String(value))} ?disabled=${!this.doc} @change=${(e: Event) => {
+  /** hw: Kopie im Tab „Simulation mit Hardware“, dort ist die Stoppzeit bei „Endzeit unbestimmt“ gesperrt */
+  private renderSettings(hw = false) {
+    const locked = hw && model.untilStop !== false;
+    const number = (label: string, key: 'stopTime' | 'step' | 'buffer', title: string, value = model[key] ?? BUFFER_S) => html`<label title=${key === 'stopTime' && locked ? 'Endzeit unbestimmt: Läufe mit Hardware enden mit Stopp. Für eine feste Dauer das Häkchen unter „Zielhardware“ entfernen' : title}><span>${label}</span>
+      <input .value=${this.field(key === 'stopTime' ? showStopTime(value) : String(value))} ?disabled=${!this.doc || (key === 'stopTime' && locked)} @change=${(e: Event) => {
         const inp = e.target as HTMLInputElement, v = key === 'stopTime' ? parseStopTime(inp.value) : Number(inp.value.replace(',', '.'));
         const ok = v > 0 && (Number.isFinite(v) || key === 'stopTime');
         inp.classList.toggle('bad', !ok);
         if (ok) { if (key === 'buffer') model.buffer = v === BUFFER_S ? undefined : v; else model[key] = v; this.commit(); }
-      }}></label>`;
-    return html`<div class="rb-group-body">
-      ${number('Stoppzeit in s', 'stopTime', 'Ende der Simulation. inf: läuft mit Gerät oder in Echtzeit, bis Stopp gedrückt wird')}
-      ${model.stopTime === Infinity ? number('Speicher in s', 'buffer', 'Bei Stoppzeit inf bleiben die letzten so vielen Sekunden erhalten (Ringpuffer), ältere Werte fallen heraus') : nothing}
-      ${number('Schrittweite in s', 'step', model.solver === 'ode45' ? 'Raster für Ausgaben, Scopes und diskrete Blöcke. Dazwischen wählt ode45 die Schrittweite selbst' : 'Feste Schrittweite des Solvers')}
-      ${model.solver === 'ode45' ? html`<label title="Relative Toleranz des Fehlers je Schritt (RelTol). Kleiner: genauer, aber mehr Rechenschritte">Toleranz
+      }}><span class="ma-unit">s</span></label>`;
+    return html`
+      ${number('Stoppzeit', 'stopTime', 'Ende der Simulation. Läufe mit Hardware enden bei „Endzeit unbestimmt“ erst mit Stopp. inf: auch hier erst mit Stopp')}
+      ${number('Schrittweite', 'step', model.solver === 'ode45' ? 'Raster für Ausgaben, Scopes und diskrete Blöcke. Dazwischen wählt ode45 die Schrittweite selbst' : 'Feste Schrittweite des Solvers')}
+      <label title="Verfahren, mit dem die Zustände integriert werden"><span>Solver</span><select ?disabled=${!this.doc} .value=${live(model.solver ?? 'rk4')} @change=${(e: Event) => { model.solver = (e.target as HTMLSelectElement).value as Solver; this.commit(); }}>
+        ${Object.entries(SOLVERS).map(([k, v]) => html`<option value=${k}>${v.replace(', variabel', '')}</option>`)}</select></label>
+      ${model.solver === 'ode45' ? html`<label title="Relative Toleranz des Fehlers je Schritt (RelTol). Kleiner: genauer, aber mehr Rechenschritte"><span>Toleranz</span>
         <input .value=${this.field(String(model.relTol ?? 1e-3))} ?disabled=${!this.doc} @change=${(e: Event) => {
           const inp = e.target as HTMLInputElement, v = Number(inp.value.replace(',', '.')), ok = v > 0 && v < 1;
           inp.classList.toggle('bad', !ok);
           if (ok) { model.relTol = v === 1e-3 ? undefined : v; this.commit(); }
         }}></label>
-      <label title="Größte Schrittweite von ode45 (MaxStep), leer: die Schrittweite des Rasters. Kleiner verhindert, dass ode45 kurze Ereignisse überspringt">Max. Schritt in s
+      <label title="Größte Schrittweite von ode45 (MaxStep), leer: die Schrittweite des Rasters. Kleiner verhindert, dass ode45 kurze Ereignisse überspringt"><span>Max. Schritt</span>
         <input .value=${this.field(model.maxStep === undefined ? '' : String(model.maxStep))} placeholder=${String(model.step)} ?disabled=${!this.doc} @change=${(e: Event) => {
           const inp = e.target as HTMLInputElement, text = inp.value.trim(), v = Number(text.replace(',', '.')), ok = !text || v > 0;
           inp.classList.toggle('bad', !ok);
           if (ok) { model.maxStep = text && v < model.step ? v : undefined; this.commit(); }
-        }}></label>` : nothing}
-      ${this.flat().blocks.some(b => isIo(b.type)) || model.board ? html`<label title="Board für die Hardware-Blöcke: Danach richten sich die erlaubten Pins und der Weg der Verbindung (ESP32-S3: WebUSB, Arduino: Web Serial). Ein verbundenes Gerät meldet sein Board selbst">Board
-        <select ?disabled=${!this.doc} .value=${live(model.board ?? DEFAULT_BOARD)} @change=${(e: Event) => { const v = (e.target as HTMLSelectElement).value as BoardId; model.board = v === DEFAULT_BOARD ? undefined : v; this.commit(); }}>
-        ${Object.values(BOARDS).map(x => html`<option value=${x.id}>${x.name}</option>`)}</select></label>` : nothing}
-      <label>Solver <select ?disabled=${!this.doc} .value=${live(model.solver ?? 'rk4')} @change=${(e: Event) => { model.solver = (e.target as HTMLSelectElement).value as Solver; this.commit(); }}>
-        ${Object.entries(SOLVERS).map(([k, v]) => html`<option value=${k}>${v}</option>`)}</select></label>
-    </div><span class="rb-group-caption">Einstellungen</span>`;
+        }}><span class="ma-unit">s</span></label>` : nothing}
+    `;
   }
-  protected updated() { render(this.renderSettings(), this.settings); }
+  /** Gruppe „Hardware“: Zielhardware (danach richten sich die Pins und der Weg der Verbindung), Ende der Läufe, Speicher */
+  private renderBoard() {
+    const endless = this.hwStop() === Infinity || model.stopTime === Infinity;
+    return html`<label title="Board für die Hardware-Blöcke: Danach richten sich die erlaubten Pins und der Weg der Verbindung (ESP32-S3: WebUSB, Arduino: Web Serial). Ein verbundenes Gerät meldet sein Board selbst"><span>Zielhardware</span>
+      <select ?disabled=${!this.doc} .value=${live(model.board ?? DEFAULT_BOARD)} @change=${(e: Event) => { const v = (e.target as HTMLSelectElement).value as BoardId; model.board = v === DEFAULT_BOARD ? undefined : v; this.commit(); }}>
+      ${Object.values(BOARDS).map(x => html`<option value=${x.id}>${x.name}</option>`)}</select></label>
+      <label class="ma-check" title="Echtzeit, Auf Gerät und Aufzeichnen laufen, bis Stopp gedrückt wird oder ein Block „Trigger Stop“ bzw. „Simulation beenden“ auslöst. Aus: Sie enden nach der Stoppzeit. Die Simulation im Browser rechnet immer bis zur Stoppzeit">
+        <input type="checkbox" ?disabled=${!this.doc} .checked=${live(model.untilStop !== false)} @change=${(e: Event) => { if ((e.target as HTMLInputElement).checked) delete model.untilStop; else model.untilStop = false; this.commit(); }}>Endzeit unbestimmt (bis Stopp)</label>
+      ${endless ? html`<label title="Läufe bis Stopp behalten die letzten so vielen Sekunden (Ringpuffer), ältere Werte fallen heraus. Beim Aufzeichnen begrenzt zusätzlich der Speicher des Geräts"><span>Speicher</span>
+        <input .value=${this.field(String(model.buffer ?? BUFFER_S))} ?disabled=${!this.doc} @change=${(e: Event) => {
+          const inp = e.target as HTMLInputElement, v = Number(inp.value.replace(',', '.')), ok = v > 0 && Number.isFinite(v);
+          inp.classList.toggle('bad', !ok);
+          if (ok) { model.buffer = v === BUFFER_S ? undefined : v; this.commit(); }
+        }}><span class="ma-unit">s</span></label>` : nothing}`;
+  }
+  protected updated() { render(this.renderSettings(), this.settings); render(this.renderSettings(true), this.settingsHw); render(this.renderBoard(), this.boardField); }
+  /** Gerätemonitor: verbindet, trennt, flasht (Tab „Gerät“ bzw. Start) */
+  private monitor() { return document.querySelector<MonitorApp>('monitor-app') ?? undefined; }
 
   private renderMenu() {
     if (!this.menu) return nothing;

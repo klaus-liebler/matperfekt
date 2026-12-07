@@ -9,7 +9,14 @@ const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 let failed = false;
 const check = (ok, msg) => { console.log(`${ok ? '✓' : '✗'} ${msg}`); if (!ok) failed = true; };
 page.on('pageerror', e => check(false, `Fehler auf der Seite: ${e.message}`));
-const cmd = name => page.locator('.rb-cmd', { has: page.locator(`.rb-label:text-is("${name}")`) });
+/** Befehl im Ribbon; steht er in einem anderen Tab (z. B. „Simulation mit Hardware“), wird erst dorthin gewechselt */
+const cmd = name => {
+  const l = page.locator('.rb-cmd', { has: page.locator(`.rb-label:text-is("${name}")`) });
+  return { click: async o => {
+    if (!(await l.isVisible())) for (const t of await page.locator('.rb-tab').all()) { await t.click(); if (await l.isVisible()) break; }
+    return l.click(o);
+  } };
+};
 const until = (f, arg) => page.waitForFunction(f, arg, { timeout: 20000 });
 /** Bedingung wird bald wahr (mit dem C#-Kern kommen Ergebnisse aus dem Worker) */
 const soon = (f, arg) => page.waitForFunction(f, arg, { timeout: 10000 }).then(() => true, () => false);
@@ -210,7 +217,8 @@ try {
   check(!(await page.$('.blk.bad')), 'Ohne den zweiten Block ist alles wieder in Ordnung');
 
   // Buffered: das Gerät misst mit 10 kHz, danach rechnet das Modell mit den Werten
-  await page.evaluate(() => { const m = window.mp.model; m.step = 0.0001; m.stopTime = 0.5; window.mp.run(); });
+  // Ohne „Endzeit unbestimmt“: genau die Stoppzeit messen
+  await page.evaluate(() => { const m = window.mp.model; m.step = 0.0001; m.stopTime = 0.5; m.untilStop = false; window.mp.run(); });
   await cmd('Aufzeichnen').click();
   await until(() => document.querySelector('.shell-status').textContent.includes('mit der Aufzeichnung vom Gerät'));
   check(await page.evaluate(() => { const s = window.mp.scope(); return window.fake.rate === 10000 && s.t.length === 5001 && s.s[0].every((y, k) => Math.abs(y - k % 100) < 1e-9); }), 'Aufzeichnen: 5001 Werte mit 10 kHz, alle am richtigen Platz');
@@ -225,7 +233,7 @@ try {
   await until(() => document.querySelector('.shell-status').textContent.includes('mit der Aufzeichnung vom Gerät'));
   check(await page.evaluate(() => { const s = window.mp.scope(); return s.t.length === 500 && Math.abs(s.t.at(-1) - 0.0499) < 1e-9 && s.s[0].every((y, k) => y === (k + 37) % 100); }),
     `Aufzeichnen im Ringpuffer: Stopp holt die neuesten 500 Werte, der älteste bei t = 0 (${await page.evaluate(() => window.mp.scope().t.length)})`);
-  await page.evaluate(() => { const m = window.mp.model; m.step = 0.01; m.stopTime = 60; m.buffer = undefined; window.mp.run(); });
+  await page.evaluate(() => { const m = window.mp.model; m.step = 0.01; m.stopTime = 60; m.buffer = undefined; delete m.untilStop; window.mp.run(); });
 
   // Modell rechnet auf dem Gerät, der Browser bekommt nur "To Workspace"
   await page.evaluate(() => {

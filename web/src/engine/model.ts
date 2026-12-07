@@ -31,6 +31,9 @@ export interface Model extends Diagram {
   maxStep?: number;
   /** Stoppzeit inf: so viele Sekunden bleiben erhalten (Ringpuffer, Vorgabe BUFFER_S) */
   buffer?: number;
+  /** Läufe mit Hardware (Echtzeit, Auf Gerät, Aufzeichnen) enden erst mit Stopp oder einem Block „Trigger Stop“/„Simulation beenden“; fehlt: ja.
+   *  false: auch dort gilt die Stoppzeit. Die Simulation im Browser rechnet immer bis zur Stoppzeit */
+  untilStop?: boolean;
   /** Board für die Hardware-Blöcke (engine/boards.ts), fehlt: ESP32-S3. Gilt, solange kein Gerät verbunden ist */
   board?: string;
 }

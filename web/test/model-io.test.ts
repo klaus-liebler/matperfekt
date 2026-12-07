@@ -37,6 +37,14 @@ describe('Modelldatei', () => {
     for (const ports of ['K', [1], ['K', 'K']]) expect(() => parse(serialize({ name: 'p', model: { ...model, blocks: model.blocks.map((b, i) => (i === 1 ? { ...b, ports: ports as never } : b)) }, csharp: '' }))).toThrow(/Parameter-Eingänge/);
   });
 
+  it('Endzeit unbestimmt: fehlt = an (alte Dateien), nur „aus“ wird gespeichert, anderes abgelehnt', () => {
+    const model = exampleModel();
+    expect(parse(serialize({ name: 'e', model, csharp: '' })).model.untilStop).toBeUndefined();
+    expect(parse(serialize({ name: 'e', model: { ...model, untilStop: false }, csharp: '' })).model.untilStop).toBe(false);
+    expect(parse(serialize({ name: 'e', model: { ...model, untilStop: true }, csharp: '' })).model.untilStop).toBeUndefined();
+    expect(() => parse(serialize({ name: 'e', model: { ...model, untilStop: 'ja' as never }, csharp: '' }))).toThrow(/untilStop/);
+  });
+
   it('speichert Grafik und lehnt kaputte ab', () => {
     const model = { ...exampleModel(), shapes: [
       { type: 'rect' as const, x: 0, y: 0, w: 100, h: 50, color: '#334455', width: 2, dash: 'dotted' as const, fill: '#ffeedd' },

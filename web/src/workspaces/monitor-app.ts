@@ -7,6 +7,7 @@ import { setAppRibbon } from '@klaus-liebler/ui-shell/shell/ribbon.ts';
 import type { ConnectionState } from '@klaus-liebler/ui-shell/shell/app-shell.ts';
 import { Monitor } from '../ui/monitor';
 import type { Transport } from '../hw/link';
+import type { BoardId } from '../engine/boards';
 import { log } from '../log';
 
 const listeners = new Set<() => void>();
@@ -61,14 +62,15 @@ export class MonitorApp extends LitElement implements WorkspaceApp {
   connect(transport?: Transport) { if (this.monitor && !this.monitor.connected) void this.monitor.connect(false, transport); }
   disconnect() { if (this.monitor?.connected) void this.monitor.disconnect(); }
   /** Dialog „Firmware installieren“ (wird erst jetzt geladen) */
-  async installFirmware() {
+  /** board: im Dialog vorgewählt (Zielhardware des Modells) */
+  async installFirmware(board?: BoardId) {
     const m = this.monitor;
     const { openFirmwareDialog } = await import('../ui/firmware-dialog');
     openFirmwareDialog(m && {
       get connected() { return m.connected; }, get firmware() { return m.firmware; },
       get board() { return m.board?.id; }, get transport() { return m.transport; },
       bootloader: () => m.bootloader(), reconnect: t => m.connect(true, t), disconnect: () => m.disconnect(),
-    });
+    }, board);
   }
 
   protected willUpdate() {

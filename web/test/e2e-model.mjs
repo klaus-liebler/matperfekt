@@ -9,7 +9,14 @@ const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 let failed = false;
 const check = (ok, msg) => { console.log(`${ok ? '✓' : '✗'} ${msg}`); if (!ok) failed = true; };
 page.on('pageerror', e => check(false, `Fehler auf der Seite: ${e.message}`));
-const cmd = name => page.locator('.rb-cmd', { has: page.locator(`.rb-label:text-is("${name}")`) });
+/** Befehl im Ribbon; steht er in einem anderen Tab (z. B. „Simulation mit Hardware“), wird erst dorthin gewechselt */
+const cmd = name => {
+  const l = page.locator('.rb-cmd', { has: page.locator(`.rb-label:text-is("${name}")`) });
+  return { click: async o => {
+    if (!(await l.isVisible())) for (const t of await page.locator('.rb-tab').all()) { await t.click(); if (await l.isVisible()) break; }
+    return l.click(o);
+  } };
+};
 const lines = () => page.evaluate(() => structuredClone(window.mp.model.lines));
 const until = (f, arg) => page.waitForFunction(f, arg, { timeout: 60000 });
 /** Bedingung wird bald wahr (mit dem C#-Kern kommen Ergebnisse aus dem Worker) */
@@ -42,12 +49,17 @@ try {
   await page.evaluate(() => window.mp.run());
   await idle();
 
-  // Erster Hardware-Block: Stoppzeit 10 s wird 30 s, im selben Rückgängig-Schritt
+  // Erster Hardware-Block: mit „Endzeit unbestimmt“ (Vorgabe) bleibt die Stoppzeit, die Hardware-Läufe enden ja mit Stopp
   await page.evaluate(() => window.mp.editor.addBlock('DigitalOut', 400, 40));
+  const keep = await page.evaluate(() => window.mp.model.stopTime);
+  await page.evaluate(() => window.mp.undo());
+  // Ohne „Endzeit unbestimmt“: Stoppzeit 10 s wird 30 s, im selben Rückgängig-Schritt
+  await page.evaluate(() => { window.mp.model.untilStop = false; window.mp.editor.addBlock('DigitalOut', 400, 40); });
   const hwStop = await page.evaluate(() => window.mp.model.stopTime);
   await page.evaluate(() => window.mp.undo());
   const undone = await page.evaluate(() => [window.mp.model.stopTime, window.mp.model.blocks.some(b => b.type === 'DigitalOut')]);
-  check(hwStop === 30 && undone[0] === 10 && !undone[1], `Hardware-Block setzt die Stoppzeit auf 30 s, Rückgängig nimmt beides zurück (${hwStop}, ${undone})`);
+  await page.evaluate(() => { delete window.mp.model.untilStop; });
+  check(keep === 10 && hwStop === 30 && undone[0] === 10 && !undone[1], `Hardware-Block: Stoppzeit bleibt bei „Endzeit unbestimmt“, sonst 30 s, Rückgängig nimmt beides zurück (${keep}, ${hwStop}, ${undone})`);
 
   // Bibliothek: suchen, per Doppelklick einfügen, Namen zählen hoch
   await page.fill('.ma-palette input', 'scope');
@@ -172,7 +184,7 @@ try {
   // ode45: Feld Toleranz erscheint, Statuszeile nennt die Rechenschritte
   await page.selectOption('.ma-settings select', 'ode45');
   // Lauf abwarten, sonst setzt das neu gezeichnete Menü das Feld zurück
-  await soon(() => document.querySelectorAll('.ma-settings input').length === 3 && document.querySelector('.shell-status')?.textContent.includes('ode45), variabel'));
+  await soon(() => document.querySelectorAll('.ma-settings input').length === 4 && document.querySelector('.shell-status')?.textContent.includes('ode45), variabel'));
   await page.evaluate(() => window.mp.lastRun);
   await field(2).fill('1e-6'); await field(2).press('Tab');
   check(await soon(() => window.mp.model.relTol === 1e-6 && document.querySelector('.shell-status')?.textContent.includes('Toleranz 0.000001')),
@@ -181,15 +193,48 @@ try {
   await soon(() => document.querySelectorAll('.ma-settings input').length === 2);
   await page.evaluate(() => window.mp.lastRun);
 
-  // Stoppzeit inf: kein Lauf vorab, Feld Speicher, Echtzeit läuft bis Stopp
+  // Zwei Ribbons: „Simulation“ (nur Software) und „Simulation mit Hardware“; Felder für Zeit und Solver in beiden
+  const tab = name => page.click(`.rb-tab:text-is("${name}")`);
+  const groupOf = sel => page.evaluate(s => document.querySelector(s)?.closest('.rb-group')?.querySelector('.rb-group-caption')?.textContent.trim(), sel);
+  const statusText = async () => (await page.textContent('.shell-status')).replace(/\s+/g, ' ').slice(0, 120);
+  check((await groupOf('.ma-settings')).startsWith('Zeit und Solver') && !(await page.$('.ma-board')) && !(await page.isVisible('.rb-cmd:has(.rb-label:text-is("Echtzeit"))')),
+    'Ribbon „Simulation“: Zeit und Solver, keine Hardware-Läufe');
+
+  // Stoppzeit inf: kein Lauf vorab, Feld Speicher (im Ribbon „Simulation mit Hardware“), Echtzeit läuft bis Stopp
   await field(0).fill('inf'); await field(0).press('Tab');
-  check(await soon(() => window.mp.model.stopTime === Infinity && document.querySelectorAll('.ma-settings input').length === 3 && document.querySelector('.shell-status')?.textContent.includes('Stoppzeit inf')),
-    'Stoppzeit inf: Hinweis statt Lauf, Feld Speicher');
-  await field(1).fill('2'); await field(1).press('Tab');
+  check(await soon(() => window.mp.model.stopTime === Infinity && document.querySelector('.shell-status')?.textContent.includes('Stoppzeit inf')), 'Stoppzeit inf: Hinweis statt Lauf');
+  await tab('Simulation mit Hardware');
+  const buffer = page.locator('.ma-board input:not([type=checkbox])');
+  check(await soon(() => document.querySelectorAll('.ma-board input:not([type=checkbox])').length === 1), 'Feld Speicher bei Läufen ohne Ende');
+  await buffer.fill('2'); await buffer.press('Tab');
   await soon(() => window.mp.model.buffer === 2);
   await cmd('Echtzeit').click();
-  check(await soon(() => /Echtzeit: t = [3-9]\.\d s, Speicher 2 von 2 s/.test(document.querySelector('.shell-status')?.textContent)), `Stoppzeit inf: Echtzeit hält die letzten 2 s (${await page.evaluate(() => document.querySelector('.shell-status')?.textContent.replace(/\s+/g, ' '))})`);
+  check(await soon(() => /Echtzeit: t = [3-9]\.\d s, Speicher 2 von 2 s/.test(document.querySelector('.shell-status')?.textContent)), `Stoppzeit inf: Echtzeit hält die letzten 2 s (${await statusText()})`);
   await cmd('Stopp').click();
+
+  // „Endzeit unbestimmt“ (Vorgabe): Echtzeit läuft über die Stoppzeit hinaus bis Stopp; die Stoppzeit ist hier gesperrt
+  await tab('Simulation');
+  await field(0).fill('1'); await field(0).press('Tab');
+  await soon(() => window.mp.model.stopTime === 1);
+  await page.evaluate(() => window.mp.lastRun);
+  await tab('Simulation mit Hardware');
+  await page.waitForSelector('.ma-settings-hw input');
+  check((await groupOf('.ma-board')).startsWith('Zielhardware') && (await groupOf('.ma-settings-hw')).startsWith('Zeit und Solver') && await page.isChecked('.ma-check input')
+    && await page.isDisabled('.ma-settings-hw input >> nth=0') && (await page.inputValue('.ma-settings-hw input >> nth=0')) === '1',
+    'Ribbon „Simulation mit Hardware“: Zielhardware, „Endzeit unbestimmt“ an, Stoppzeit gesperrt, dieselben Werte');
+  await cmd('Echtzeit').click();
+  check(await soon(() => /Echtzeit: t = (1\.[5-9]|[2-9]\.\d) s/.test(document.querySelector('.shell-status')?.textContent)), `Endzeit unbestimmt: Echtzeit läuft über die Stoppzeit 1 s hinaus (${await statusText()})`);
+  await cmd('Stopp').click();
+  await page.uncheck('.ma-check input');
+  check(await soon(() => window.mp.model.untilStop === false && !document.querySelector('.ma-board input:not([type=checkbox])') && !document.querySelector('.ma-settings-hw input').disabled),
+    'Häkchen aus: im Modell gespeichert, Stoppzeit frei, kein Feld Speicher');
+  await cmd('Echtzeit').click();
+  await soon(() => /Echtzeit: t =/.test(document.querySelector('.shell-status')?.textContent));
+  check(await page.waitForFunction(() => /Echtzeit beendet/.test(document.querySelector('.shell-status')?.textContent), null, { timeout: 8000 }).then(() => true, () => false),
+    `ohne „Endzeit unbestimmt“ endet Echtzeit nach der Stoppzeit (${await statusText()})`);
+  await page.check('.ma-check input');
+  await soon(() => window.mp.model.untilStop === undefined);
+  await tab('Simulation');
   await field(0).fill('5'); await field(0).press('Tab');
   await soon(() => window.mp.model.stopTime === 5 && document.querySelectorAll('.ma-settings input').length === 2);
   await page.evaluate(() => window.mp.lastRun);

@@ -58,7 +58,7 @@ try {
   // Die Menüs folgen der geöffneten Datei
   await create('Regelkreis', undefined, 'Regelkreis.mpm.json');
   await page.waitForFunction(() => document.querySelector('.rb-tab-active')?.textContent.trim() === 'Simulation');
-  check(await ribbon() === 'Start,Simulation,Lernen,Ansicht', `Modell offen: ${await ribbon()}`);
+  check(await ribbon() === 'Start,Simulation,Simulation mit Hardware,Lernen,Ansicht', `Modell offen: ${await ribbon()}`);
   await create('Beispielblöcke', undefined, 'Beispielblöcke.blocks.cs');
   await page.waitForFunction(() => document.querySelector('.rb-tab-active')?.textContent.trim() === 'C#');
   check(await ribbon() === 'Start,C#,Lernen,Ansicht', `C#-Blöcke offen: ${await ribbon()}`);
