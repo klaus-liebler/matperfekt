@@ -86,39 +86,60 @@
         }
       },
       {
-        "id": "Constant1",
-        "type": "Constant",
-        "x": 30,
-        "y": 380,
-        "params": {
-          "Wert": 90
-        }
-      },
-      {
-        "id": "Klappe",
+        "id": "Klappenstellung",
         "type": "VariableValue",
         "x": 30,
-        "y": 435,
+        "y": 390,
         "params": {
-          "Startwert": 0.08,
-          "Min": 0,
-          "Max": 2,
-          "Schrittweite": 0.01,
+          "Startwert": 1,
+          "Min": 1,
+          "Max": 3,
+          "Schrittweite": 1,
           "TasteAuf": "PageUp",
           "TasteAb": "PageDown"
         }
       },
       {
-        "id": "Klappe ×",
-        "type": "Product",
+        "id": "0°",
+        "type": "Constant",
         "x": 230,
-        "y": 400,
-        "params": {}
+        "y": 335,
+        "params": {
+          "Wert": 0
+        }
+      },
+      {
+        "id": "30°",
+        "type": "Constant",
+        "x": 230,
+        "y": 395,
+        "params": {
+          "Wert": 30
+        }
+      },
+      {
+        "id": "60°",
+        "type": "Constant",
+        "x": 230,
+        "y": 455,
+        "params": {
+          "Wert": 60
+        }
+      },
+      {
+        "id": "Klappe 0/30/60°",
+        "type": "MultiportSwitch",
+        "x": 340,
+        "y": 375,
+        "params": {
+          "Eingaenge": 3,
+          "Zaehlung": 0
+        }
       },
       {
         "id": "Step1",
         "type": "Step",
-        "x": 230,
+        "x": 400,
         "y": 470,
         "params": {
           "Zeit": 10,
@@ -129,7 +150,7 @@
       {
         "id": "Switch Klappe",
         "type": "ManualSwitch",
-        "x": 340,
+        "x": 460,
         "y": 420,
         "params": {
           "Stellung": 0
@@ -206,6 +227,16 @@
         "y": 420,
         "params": {
           "Pin": 9
+        }
+      },
+      {
+        "id": "Klappe in °",
+        "type": "Display",
+        "x": 1060,
+        "y": 420,
+        "params": {
+          "Stellen": 0,
+          "Einheit": "°"
         }
       },
       {
@@ -433,82 +464,6 @@
         }
       },
       {
-        "id": "Tachometer D2",
-        "type": "PulseIn",
-        "x": 30,
-        "y": 1065,
-        "params": {
-          "Pin": 2,
-          "PulseJeUmdrehung": 1
-        }
-      },
-      {
-        "id": "Memory",
-        "type": "UnitDelay",
-        "x": 180,
-        "y": 1110,
-        "params": {
-          "Abtastzeit": 0.1,
-          "Anfangswert": 0
-        }
-      },
-      {
-        "id": "Memory1",
-        "type": "UnitDelay",
-        "x": 300,
-        "y": 1110,
-        "params": {
-          "Abtastzeit": 0.1,
-          "Anfangswert": 0
-        }
-      },
-      {
-        "id": "s1",
-        "type": "Sum",
-        "x": 300,
-        "y": 1055,
-        "params": {
-          "Vorzeichen2": 1
-        }
-      },
-      {
-        "id": "s2",
-        "type": "Sum",
-        "x": 420,
-        "y": 1065,
-        "params": {
-          "Vorzeichen2": 1
-        }
-      },
-      {
-        "id": "×0.25",
-        "type": "Gain",
-        "x": 530,
-        "y": 1065,
-        "params": {
-          "K": 0.25
-        }
-      },
-      {
-        "id": "×0.5",
-        "type": "Gain",
-        "x": 640,
-        "y": 1065,
-        "params": {
-          "K": 0.5
-        }
-      },
-      {
-        "id": "n in rpm",
-        "type": "Display",
-        "x": 960,
-        "y": 1065,
-        "params": {
-          "Stellen": 0,
-          "Einheit": "1/min"
-        }
-      },
-      {
         "id": "u",
         "type": "Display",
         "x": 1240,
@@ -627,27 +582,47 @@
       },
       {
         "from": {
-          "block": "Constant1",
+          "block": "Klappenstellung",
           "port": 0
         },
         "to": {
-          "block": "Klappe ×",
+          "block": "Klappe 0/30/60°",
           "port": 0
         }
       },
       {
         "from": {
-          "block": "Klappe",
+          "block": "0°",
           "port": 0
         },
         "to": {
-          "block": "Klappe ×",
+          "block": "Klappe 0/30/60°",
           "port": 1
         }
       },
       {
         "from": {
-          "block": "Klappe ×",
+          "block": "30°",
+          "port": 0
+        },
+        "to": {
+          "block": "Klappe 0/30/60°",
+          "port": 2
+        }
+      },
+      {
+        "from": {
+          "block": "60°",
+          "port": 0
+        },
+        "to": {
+          "block": "Klappe 0/30/60°",
+          "port": 3
+        }
+      },
+      {
+        "from": {
+          "block": "Klappe 0/30/60°",
           "port": 0
         },
         "to": {
@@ -747,6 +722,17 @@
           "block": "Servo Klappe D9",
           "port": 0
         }
+      },
+      {
+        "from": {
+          "block": "Klappe + Offset",
+          "port": 0
+        },
+        "to": {
+          "block": "Klappe in °",
+          "port": 0
+        },
+        "name": "phi_flap"
       },
       {
         "from": {
@@ -921,99 +907,6 @@
           "port": 0
         },
         "name": "m_Punkt"
-      },
-      {
-        "from": {
-          "block": "Tachometer D2",
-          "port": 0
-        },
-        "to": {
-          "block": "Memory",
-          "port": 0
-        },
-        "name": "n_raw"
-      },
-      {
-        "from": {
-          "block": "Tachometer D2",
-          "port": 0
-        },
-        "to": {
-          "block": "s1",
-          "port": 0
-        },
-        "name": "n_raw"
-      },
-      {
-        "from": {
-          "block": "Memory",
-          "port": 0
-        },
-        "to": {
-          "block": "s1",
-          "port": 1
-        }
-      },
-      {
-        "from": {
-          "block": "Memory",
-          "port": 0
-        },
-        "to": {
-          "block": "Memory1",
-          "port": 0
-        }
-      },
-      {
-        "from": {
-          "block": "s1",
-          "port": 0
-        },
-        "to": {
-          "block": "s2",
-          "port": 0
-        }
-      },
-      {
-        "from": {
-          "block": "Memory1",
-          "port": 0
-        },
-        "to": {
-          "block": "s2",
-          "port": 1
-        }
-      },
-      {
-        "from": {
-          "block": "s2",
-          "port": 0
-        },
-        "to": {
-          "block": "×0.25",
-          "port": 0
-        }
-      },
-      {
-        "from": {
-          "block": "×0.25",
-          "port": 0
-        },
-        "to": {
-          "block": "×0.5",
-          "port": 0
-        }
-      },
-      {
-        "from": {
-          "block": "×0.5",
-          "port": 0
-        },
-        "to": {
-          "block": "n in rpm",
-          "port": 0
-        },
-        "name": "n"
       },
       {
         "from": {
@@ -1241,27 +1134,6 @@
       },
       {
         "type": "rect",
-        "x": 0,
-        "y": 1020,
-        "w": 1160,
-        "h": 130,
-        "color": "#64748b",
-        "width": 1,
-        "dash": "dashed",
-        "fill": "#f8fafc"
-      },
-      {
-        "type": "text",
-        "x": 8,
-        "y": 1026,
-        "w": 0,
-        "h": 0,
-        "text": "Drehzahl n (Tacho an D2, 1 Puls je Umdrehung), Mittelung wie im Original",
-        "size": 13,
-        "color": "#475569"
-      },
-      {
-        "type": "rect",
         "x": 1200,
         "y": 0,
         "w": 440,
@@ -1284,17 +1156,17 @@
       {
         "type": "text",
         "x": 0,
-        "y": 1170,
+        "y": 1055,
         "w": 0,
         "h": 0,
-        "text": "Abweichungen zum Simulink-Modell: Slider Gain → Konstante × Variable Value (Schieber, Tasten); Memory → Verzögerung z⁻¹ (0,1 s); Data Type Conversion (Floor) → Mathematische Funktion floor;",
+        "text": "Abweichungen zum Simulink-Modell: Slider Gain → Konstante × Variable Value (Schieber, Tasten); Data Type Conversion (Floor) → Mathematische Funktion floor;",
         "size": 12,
         "color": "#475569"
       },
       {
         "type": "text",
         "x": 0,
-        "y": 1188,
+        "y": 1073,
         "w": 0,
         "h": 0,
         "text": "Arduino-Analogeingang 0…1023 → Analoger Eingang mit Max 1023; PWM 0…255 (analogWrite) → zusätzlicher Faktor 4095/255 auf den 12-Bit-PWM-Ausgang (490 Hz); Continuous Servo Write → Modellbau-Servo (Winkel 0…180°).",
@@ -1304,10 +1176,10 @@
       {
         "type": "text",
         "x": 0,
-        "y": 1206,
+        "y": 1091,
         "w": 0,
         "h": 0,
-        "text": "Tachometer: der Block gibt die Drehzahl in 1/min aus; die Mittelung (n_raw + zwei ältere Werte) · 0,25 · 0,5 ist wie im Original übernommen. Stoppzeit inf → „Endzeit unbestimmt“ (Standard); im Browser rechnet das Modell 60 s mit den Testwerten.",
+        "text": "Klappe: statt Slider Gain × 90° die drei Praktikumsstellungen 0°, 30°, 60° (Mehrfachschalter; Variable Value 1…3 mit Bild auf/ab, Start 0°). Tacho (Drehzahl an D2) bewusst nicht ausgewertet. Stoppzeit inf → „Endzeit unbestimmt“ (Standard); im Browser rechnet das Modell 60 s mit den Testwerten.",
         "size": 12,
         "color": "#475569"
       }

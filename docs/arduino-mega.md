@@ -60,10 +60,10 @@ Beispiel `modelle/praktikum-dfrs-strecke` (Nachbau von `DFRS_Strecke_21b_red.slx
 | A1 (55) | Analoger Eingang, Max 1023 | Druck p2 nach dem Verdichter (SDP1108-R) | · 5/1023 · 132,63 − 30,5 → Pa |
 | A2 (56) | Analoger Eingang, Max 1023 | Druck p1 vor dem Verdichter | wie p2, dann · (−1): Saugseite negativ |
 | A3 (57) | Analoger Eingang, Max 1023 | Luftmassenstrom m1 (HFM5) | · 5/1023 V → Kennlinie → kg/h |
-| D2 | Drehzahl (Pulszähler) | Tacho, 1 Puls je Umdrehung | Mittelung über drei Werte · 0,25 · 0,5 |
+| D2 | – | Tacho | im Praktikum bewusst nicht ausgewertet (Block „Drehzahl (Pulszähler)“ ginge an D2) |
 | D4 | Digitaler Ausgang | Relais Motor (Ein/Aus) | Handschalter |
 | D5 | PWM-Ausgang, 490 Hz | Lüfter/Verdichter u in % | · 2,55 (0…255) · 4095/255 |
-| D9 | Modellbau-Servo | Klappe φ in Grad | Winkel 0…180° |
+| D9 | Modellbau-Servo | Klappe φ in Grad | Praktikumsstellungen 0°, 30°, 60° (Bild auf/ab), Start 0° |
 
 Im Ribbon **Simulation mit Hardware**: Zielhardware Arduino Mega, **Verbinden**, dann **Echtzeit**. „Endzeit unbestimmt“ ist an:
 Der Lauf endet mit Stopp (im Original Stoppzeit inf).
