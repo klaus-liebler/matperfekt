@@ -5,6 +5,7 @@ Stand: 6. Dezember 2026 (nachgeführt auf den tatsächlichen Stand des Repos). G
 [Control System Toolbox](https://www.mathworks.com/help/control/),
 [Monitor & Tune / External Mode](https://www.mathworks.com/help/simulink/supportpkg/arduino_ug/external-mode.html))
 und der aktuelle Stand dieses Repos.
+Welche MathWorks-Produkte die Hochschule lizenziert hat und wie weit MatPerfekt sie abdeckt: [hs-toolboxen.md](hs-toolboxen.md).
 Zweites Vorbild ist WinFACT BORIS (siehe Abschnitt „Zweites Vorbild: WinFACT BORIS“).
 
 ## Leitlinien

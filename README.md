@@ -14,7 +14,7 @@ Ausrollen auf einen eigenen Server: [deploy/server/README.md](deploy/server/READ
 | `deploy/server/` | Ausrollen als statische Seite unter `/matperfekt/` (nginx), Aufruf `.\deploy\server\deploy.ps1` |
 | `dotnet/` | C#-Teil: Simulationskern für Blockdiagramme und Roslyn-Blockcompiler (`MatPerfekt.Compiler`), WebAssembly-Host (`MatPerfekt.Wasm`), Tests |
 | `firmware/` | Gerätefirmware (ESP32-S3) und transportunabhängige Protokoll-Bibliothek, siehe [firmware/README.md](firmware/README.md) |
-| `docs/` | [Binärprotokoll für Monitor & Tune](docs/protocol.md), [Roadmap](docs/roadmap.md), [Lernsystem und eigene Kurse](docs/lernsystem.md) |
+| `docs/` | [Binärprotokoll für Monitor & Tune](docs/protocol.md), [Roadmap](docs/roadmap.md), [MATLAB-Produkte der Hochschule und ihr Stand](docs/hs-toolboxen.md), [Lernsystem und eigene Kurse](docs/lernsystem.md) |
 
 ## Entwicklung
 
