@@ -28,10 +28,12 @@ const FREE = 255;
 export const MEGA_PWM: Record<number, number[]> = { 1: [11, 12], 3: [2, 3, 5], 4: [6, 7, 8], 5: [44, 45, 46] };
 /** Servos am Mega: über Timer 5 (wie die Arduino-Servo-Bibliothek), an jedem digitalen Pin */
 export const MEGA_SERVO_TIMER = 5;
+/** Pins mit externem Interrupt: Pulszähler (Drehzahl) */
+export const MEGA_COUNT = [2, 3, 18, 19, 20, 21];
 const megaGroup = (pin: number) => Number(Object.keys(MEGA_PWM).find(g => MEGA_PWM[+g].includes(pin)) ?? FREE);
 /** Arduino Mega 2560 (wie firmware/mega2560/src/io.cpp): D2…D53 digital und Servo, A0…A15 = Pin 54…69 auch analog. D0/D1: serielle Verbindung */
 export const MEGA2560: IoCaps = { timers: 4, channels: 11, minHz: 1, maxHz: 40000, servoGroup: MEGA_SERVO_TIMER,
-  pins: [...range(2, 53), ...range(54, 69)].map(pin => ({ pin, caps: Cap.DI | Cap.DO | Cap.SERVO | (pin >= 54 ? Cap.AI : 0) | (megaGroup(pin) !== FREE ? Cap.PWM : 0), group: megaGroup(pin) })) };
+  pins: [...range(2, 53), ...range(54, 69)].map(pin => ({ pin, caps: Cap.DI | Cap.DO | Cap.SERVO | (pin >= 54 ? Cap.AI : 0) | (megaGroup(pin) !== FREE ? Cap.PWM : 0) | (MEGA_COUNT.includes(pin) ? Cap.CNT : 0), group: megaGroup(pin) })) };
 
 export const BOARDS: Record<BoardId, Board> = {
   esp32s3: { id: 'esp32s3', name: 'ESP32-S3', transport: 'usb', caps: ESP32S3, captureValues: CAPTURE_VALUES, models: true, pinNote: espNote, pinName: pin => `GPIO ${pin}`,

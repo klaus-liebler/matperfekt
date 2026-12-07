@@ -24,7 +24,7 @@ public static class Library
         ["VariableValue"] = () => new VariableValue(), ["Toggle"] = () => new Toggle(),
         ["Mux"] = () => new Mux(), ["Demux"] = () => new Demux(),
         ["Submodel"] = () => new Submodel(), ["SubIn"] = () => new PassThrough(), ["SubOut"] = () => new PassThrough(),
-        ["DigitalIn"] = () => new DigitalIn(), ["DigitalOut"] = () => new Recorder(), ["AnalogIn"] = () => new AnalogIn(), ["EncoderIn"] = () => new EncoderIn(), ["PwmOut"] = () => new Recorder(), ["Servo"] = () => new Recorder(), ["RgbLed"] = () => new RgbLed(),
+        ["DigitalIn"] = () => new DigitalIn(), ["DigitalOut"] = () => new Recorder(), ["AnalogIn"] = () => new AnalogIn(), ["EncoderIn"] = () => new EncoderIn(), ["PulseIn"] = () => new PulseIn(), ["PwmOut"] = () => new Recorder(), ["Servo"] = () => new Recorder(), ["RgbLed"] = () => new RgbLed(),
         ["TriggerStart"] = () => new TriggerStart(), ["TriggerStop"] = () => new TriggerStop(), ["StopSimulation"] = () => new StopSimulation(),
         ["RepeatingSequence"] = () => new RepeatingSequence(), ["PwmGenerator"] = () => new PwmGenerator(), ["MinMax"] = () => new MinMax(), ["Divide"] = () => new Divide(),
         ["RelationalOperator"] = () => new Relational(false), ["CompareToConstant"] = () => new Relational(true), ["LogicalOperator"] = () => new Logical(),
@@ -205,6 +205,7 @@ internal sealed class MathFcn : SimBlock
         {
             0 => Math.Sin(u), 1 => Math.Cos(u), 2 => Math.Tan(u), 3 => Math.Asin(u), 4 => Math.Acos(u), 5 => Math.Atan(u),
             6 => Math.Exp(u), 7 => Math.Log(u), 8 => Math.Log10(u), 9 => u * u, 10 => 1 / u, 11 => Js.Sign(u),
+            12 => Math.Floor(u), 13 => Math.Ceiling(u), 14 => Math.Round(u, MidpointRounding.AwayFromZero),
             _ => throw new Exception($"Funktion {f} gibt es nicht"),
         };
     }
@@ -947,6 +948,26 @@ internal sealed class EncoderIn : Source
             last = r;
         }
         c.Y[0] = count * c.P("Faktor");
+    }
+}
+/// <summary>Drehzahl in 1/min aus dem Pulszähler des Geräts (Zählerstand mod 65536): Pulse seit dem letzten Hauptschritt
+/// / Pulse je Umdrehung / Zeit · 60. Erster Wert 0; ohne Gerät der Testwert.</summary>
+internal sealed class PulseIn : Source
+{
+    private int last = -1;
+    private double t0, rpm;
+    public override void Init(Ctx c) { last = -1; rpm = 0; }
+    public override void Output(Ctx c)
+    {
+        var raw = c.Hw?.Read((int)c.P("Pin"), c.T);
+        if (raw is not double v) { c.Y[0] = c.P("Testwert"); return; }
+        if (c.Major)
+        {
+            int r = (int)v & 0xFFFF;
+            if (last >= 0 && c.T > t0) rpm = (ushort)(r - last) / Math.Max(1e-9, c.P("PulseJeUmdrehung")) / (c.T - t0) * 60;
+            if (last < 0 || c.T > t0) { last = r; t0 = c.T; }
+        }
+        c.Y[0] = rpm;
     }
 }
 internal sealed class AnalogIn : Source

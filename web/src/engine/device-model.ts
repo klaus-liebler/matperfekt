@@ -102,7 +102,7 @@ const CODE: Record<string, Code> = {
   // Ausgang: 0, bis die Flanke kommt (Trigger Stop: nach dem Nachlauf), dann 1. Geht als Signal an den Browser (engine/trigger.ts).
   TriggerStart: { id: 40, params: ['Flanke', 'Schwelle', 'Hysterese', 'Vorlauf'] },
   TriggerStop: { id: 41, params: ['Flanke', 'Schwelle', 'Hysterese', 'Nachlauf'] },
-  MathFcn: { id: 42, params: ['Funktion'] },
+  MathFcn: { id: 42, params: ['Funktion'], pick: n => { if (n.p.Funktion > 11) throw new Error('floor, ceil und round laufen noch nicht auf dem Gerät'); return { id: 42, params: ['Funktion'] }; } },
   EncoderIn: { id: 60, params: ['', 'Faktor'], values: (n, pin) => [pin, n.p.Faktor] },
   AnalogIn: { id: 28, params: ['', 'Min', 'Max'], values: (n, pin) => [pin, n.p.Min, n.p.Max] },
 };

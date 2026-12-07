@@ -1,0 +1,1317 @@
+{
+  "format": "matperfekt-model",
+  "version": 1,
+  "name": "Praktikum DFRS-Strecke",
+  "model": {
+    "stopTime": 60,
+    "step": 0.1,
+    "solver": "rk4",
+    "board": "mega2560",
+    "blocks": [
+      {
+        "id": "Step",
+        "type": "Step",
+        "x": 30,
+        "y": 40,
+        "params": {
+          "Zeit": 10,
+          "Anfangswert": 50,
+          "Endwert": 25
+        }
+      },
+      {
+        "id": "Constant4",
+        "type": "Constant",
+        "x": 30,
+        "y": 110,
+        "params": {
+          "Wert": 100
+        }
+      },
+      {
+        "id": "Drehzahl",
+        "type": "VariableValue",
+        "x": 30,
+        "y": 165,
+        "params": {
+          "Startwert": 0.17,
+          "Min": 0,
+          "Max": 1,
+          "Schrittweite": 0.01,
+          "TasteAuf": "ArrowUp",
+          "TasteAb": "ArrowDown"
+        }
+      },
+      {
+        "id": "Drehzahl ×",
+        "type": "Product",
+        "x": 230,
+        "y": 130,
+        "params": {}
+      },
+      {
+        "id": "Switch Drehzahl",
+        "type": "ManualSwitch",
+        "x": 340,
+        "y": 70,
+        "params": {
+          "Stellung": 0
+        }
+      },
+      {
+        "id": "Constant2",
+        "type": "Constant",
+        "x": 30,
+        "y": 250,
+        "params": {
+          "Wert": 0
+        }
+      },
+      {
+        "id": "Constant3",
+        "type": "Constant",
+        "x": 30,
+        "y": 310,
+        "params": {
+          "Wert": 1
+        }
+      },
+      {
+        "id": "Switch Ein/Aus",
+        "type": "ManualSwitch",
+        "x": 340,
+        "y": 270,
+        "params": {
+          "Stellung": 0
+        }
+      },
+      {
+        "id": "Constant1",
+        "type": "Constant",
+        "x": 30,
+        "y": 380,
+        "params": {
+          "Wert": 90
+        }
+      },
+      {
+        "id": "Klappe",
+        "type": "VariableValue",
+        "x": 30,
+        "y": 435,
+        "params": {
+          "Startwert": 0.08,
+          "Min": 0,
+          "Max": 2,
+          "Schrittweite": 0.01,
+          "TasteAuf": "PageUp",
+          "TasteAb": "PageDown"
+        }
+      },
+      {
+        "id": "Klappe ×",
+        "type": "Product",
+        "x": 230,
+        "y": 400,
+        "params": {}
+      },
+      {
+        "id": "Step1",
+        "type": "Step",
+        "x": 230,
+        "y": 470,
+        "params": {
+          "Zeit": 10,
+          "Anfangswert": 50,
+          "Endwert": 25
+        }
+      },
+      {
+        "id": "Switch Klappe",
+        "type": "ManualSwitch",
+        "x": 340,
+        "y": 420,
+        "params": {
+          "Stellung": 0
+        }
+      },
+      {
+        "id": "u ×2.55",
+        "type": "Gain",
+        "x": 640,
+        "y": 60,
+        "params": {
+          "K": 2.55
+        }
+      },
+      {
+        "id": "0…255 → 0…4095",
+        "type": "Gain",
+        "x": 760,
+        "y": 60,
+        "params": {
+          "K": 16.058824
+        }
+      },
+      {
+        "id": "PWM Lüfter D5",
+        "type": "PwmOut",
+        "x": 900,
+        "y": 60,
+        "params": {
+          "Pin": 5,
+          "Frequenz": 490
+        }
+      },
+      {
+        "id": "Relais_Motor D4",
+        "type": "DigitalOut",
+        "x": 900,
+        "y": 270,
+        "params": {
+          "Pin": 4
+        }
+      },
+      {
+        "id": "Offset Nullstellung",
+        "type": "Constant",
+        "x": 640,
+        "y": 360,
+        "params": {
+          "Wert": 0
+        }
+      },
+      {
+        "id": "Klappe + Offset",
+        "type": "Sum",
+        "x": 770,
+        "y": 420,
+        "params": {
+          "Vorzeichen2": 1
+        }
+      },
+      {
+        "id": "Gain1",
+        "type": "Gain",
+        "x": 850,
+        "y": 420,
+        "params": {
+          "K": 1
+        }
+      },
+      {
+        "id": "Servo Klappe D9",
+        "type": "Servo",
+        "x": 960,
+        "y": 420,
+        "params": {
+          "Pin": 9
+        }
+      },
+      {
+        "id": "A0",
+        "type": "AnalogIn",
+        "x": 30,
+        "y": 595,
+        "params": {
+          "Pin": 54,
+          "Min": 0,
+          "Max": 1023
+        }
+      },
+      {
+        "id": "A0 in V",
+        "type": "Gain",
+        "x": 170,
+        "y": 595,
+        "params": {
+          "K": 0.004887585532746823
+        }
+      },
+      {
+        "id": "y in cm ×13.8",
+        "type": "Gain",
+        "x": 310,
+        "y": 595,
+        "params": {
+          "K": 13.8
+        }
+      },
+      {
+        "id": "y in cm",
+        "type": "Display",
+        "x": 960,
+        "y": 595,
+        "params": {
+          "Stellen": 1,
+          "Einheit": "cm"
+        }
+      },
+      {
+        "id": "A1",
+        "type": "AnalogIn",
+        "x": 30,
+        "y": 710,
+        "params": {
+          "Pin": 55,
+          "Min": 0,
+          "Max": 1023
+        }
+      },
+      {
+        "id": "A1 in V",
+        "type": "Gain",
+        "x": 170,
+        "y": 710,
+        "params": {
+          "K": 0.004887585532746823
+        }
+      },
+      {
+        "id": "p2 ×132.63",
+        "type": "Gain",
+        "x": 310,
+        "y": 710,
+        "params": {
+          "K": 132.63
+        }
+      },
+      {
+        "id": "p2 −30.5 Konstante",
+        "type": "Constant",
+        "x": 450,
+        "y": 737,
+        "params": {
+          "Wert": 30.5
+        }
+      },
+      {
+        "id": "p2 −30.5",
+        "type": "Sum",
+        "x": 540,
+        "y": 710,
+        "params": {
+          "Vorzeichen2": -1
+        }
+      },
+      {
+        "id": "p2 in Pa",
+        "type": "Display",
+        "x": 960,
+        "y": 710,
+        "params": {
+          "Stellen": 1,
+          "Einheit": "Pa"
+        }
+      },
+      {
+        "id": "A2",
+        "type": "AnalogIn",
+        "x": 30,
+        "y": 825,
+        "params": {
+          "Pin": 56,
+          "Min": 0,
+          "Max": 1023
+        }
+      },
+      {
+        "id": "A2 in V",
+        "type": "Gain",
+        "x": 170,
+        "y": 825,
+        "params": {
+          "K": 0.004887585532746823
+        }
+      },
+      {
+        "id": "p1 ×132.63",
+        "type": "Gain",
+        "x": 310,
+        "y": 825,
+        "params": {
+          "K": 132.63
+        }
+      },
+      {
+        "id": "p1 −30.5 Konstante",
+        "type": "Constant",
+        "x": 450,
+        "y": 852,
+        "params": {
+          "Wert": 30.5
+        }
+      },
+      {
+        "id": "p1 −30.5",
+        "type": "Sum",
+        "x": 540,
+        "y": 825,
+        "params": {
+          "Vorzeichen2": -1
+        }
+      },
+      {
+        "id": "Saugseite negativ",
+        "type": "Gain",
+        "x": 680,
+        "y": 825,
+        "params": {
+          "K": -1
+        }
+      },
+      {
+        "id": "p1 in Pa",
+        "type": "Display",
+        "x": 960,
+        "y": 825,
+        "params": {
+          "Stellen": 1,
+          "Einheit": "Pa"
+        }
+      },
+      {
+        "id": "A3",
+        "type": "AnalogIn",
+        "x": 30,
+        "y": 940,
+        "params": {
+          "Pin": 57,
+          "Min": 0,
+          "Max": 1023
+        }
+      },
+      {
+        "id": "A3 in V",
+        "type": "Gain",
+        "x": 170,
+        "y": 940,
+        "params": {
+          "K": 0.004887585532746823
+        }
+      },
+      {
+        "id": "HFM5 Kennlinie",
+        "type": "Lookup",
+        "x": 310,
+        "y": 940,
+        "params": {
+          "X": [
+            0,
+            1.4837,
+            1.5819,
+            1.7898,
+            2.2739,
+            2.8868,
+            3.6255,
+            4.4727,
+            4.9406
+          ],
+          "Y": [
+            0,
+            8,
+            10,
+            15,
+            30,
+            60,
+            120,
+            250,
+            370
+          ],
+          "Interpolation": 0,
+          "Extrapolation": 0
+        }
+      },
+      {
+        "id": "m1 in kg/h",
+        "type": "Display",
+        "x": 960,
+        "y": 940,
+        "params": {
+          "Stellen": 1,
+          "Einheit": "kg/h"
+        }
+      },
+      {
+        "id": "Tachometer D2",
+        "type": "PulseIn",
+        "x": 30,
+        "y": 1065,
+        "params": {
+          "Pin": 2,
+          "PulseJeUmdrehung": 1
+        }
+      },
+      {
+        "id": "Memory",
+        "type": "UnitDelay",
+        "x": 180,
+        "y": 1110,
+        "params": {
+          "Abtastzeit": 0.1,
+          "Anfangswert": 0
+        }
+      },
+      {
+        "id": "Memory1",
+        "type": "UnitDelay",
+        "x": 300,
+        "y": 1110,
+        "params": {
+          "Abtastzeit": 0.1,
+          "Anfangswert": 0
+        }
+      },
+      {
+        "id": "s1",
+        "type": "Sum",
+        "x": 300,
+        "y": 1055,
+        "params": {
+          "Vorzeichen2": 1
+        }
+      },
+      {
+        "id": "s2",
+        "type": "Sum",
+        "x": 420,
+        "y": 1065,
+        "params": {
+          "Vorzeichen2": 1
+        }
+      },
+      {
+        "id": "×0.25",
+        "type": "Gain",
+        "x": 530,
+        "y": 1065,
+        "params": {
+          "K": 0.25
+        }
+      },
+      {
+        "id": "×0.5",
+        "type": "Gain",
+        "x": 640,
+        "y": 1065,
+        "params": {
+          "K": 0.5
+        }
+      },
+      {
+        "id": "n in rpm",
+        "type": "Display",
+        "x": 960,
+        "y": 1065,
+        "params": {
+          "Stellen": 0,
+          "Einheit": "1/min"
+        }
+      },
+      {
+        "id": "u",
+        "type": "Display",
+        "x": 1240,
+        "y": 40,
+        "params": {
+          "Stellen": 1,
+          "Einheit": "%"
+        }
+      },
+      {
+        "id": "Scope1",
+        "type": "Scope",
+        "x": 1240,
+        "y": 120,
+        "params": {
+          "Eingaenge": 2
+        }
+      },
+      {
+        "id": "Floor u",
+        "type": "MathFcn",
+        "x": 1240,
+        "y": 220,
+        "params": {
+          "Funktion": 12
+        }
+      },
+      {
+        "id": "To Workspace u",
+        "type": "ToWorkspace",
+        "x": 1360,
+        "y": 220,
+        "params": {
+          "Variable": "u"
+        }
+      },
+      {
+        "id": "Floor y",
+        "type": "MathFcn",
+        "x": 1240,
+        "y": 320,
+        "params": {
+          "Funktion": 12
+        }
+      },
+      {
+        "id": "To Workspace y",
+        "type": "ToWorkspace",
+        "x": 1360,
+        "y": 320,
+        "params": {
+          "Variable": "y"
+        }
+      }
+    ],
+    "lines": [
+      {
+        "from": {
+          "block": "Constant4",
+          "port": 0
+        },
+        "to": {
+          "block": "Drehzahl ×",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Drehzahl",
+          "port": 0
+        },
+        "to": {
+          "block": "Drehzahl ×",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Step",
+          "port": 0
+        },
+        "to": {
+          "block": "Switch Drehzahl",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Drehzahl ×",
+          "port": 0
+        },
+        "to": {
+          "block": "Switch Drehzahl",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Constant2",
+          "port": 0
+        },
+        "to": {
+          "block": "Switch Ein/Aus",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Constant3",
+          "port": 0
+        },
+        "to": {
+          "block": "Switch Ein/Aus",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Constant1",
+          "port": 0
+        },
+        "to": {
+          "block": "Klappe ×",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Klappe",
+          "port": 0
+        },
+        "to": {
+          "block": "Klappe ×",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Klappe ×",
+          "port": 0
+        },
+        "to": {
+          "block": "Switch Klappe",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Step1",
+          "port": 0
+        },
+        "to": {
+          "block": "Switch Klappe",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Switch Drehzahl",
+          "port": 0
+        },
+        "to": {
+          "block": "u ×2.55",
+          "port": 0
+        },
+        "name": "u"
+      },
+      {
+        "from": {
+          "block": "u ×2.55",
+          "port": 0
+        },
+        "to": {
+          "block": "0…255 → 0…4095",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "0…255 → 0…4095",
+          "port": 0
+        },
+        "to": {
+          "block": "PWM Lüfter D5",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Switch Ein/Aus",
+          "port": 0
+        },
+        "to": {
+          "block": "Relais_Motor D4",
+          "port": 0
+        },
+        "name": "Motor_EIN"
+      },
+      {
+        "from": {
+          "block": "Switch Klappe",
+          "port": 0
+        },
+        "to": {
+          "block": "Klappe + Offset",
+          "port": 0
+        },
+        "name": "phi_flap"
+      },
+      {
+        "from": {
+          "block": "Offset Nullstellung",
+          "port": 0
+        },
+        "to": {
+          "block": "Klappe + Offset",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Klappe + Offset",
+          "port": 0
+        },
+        "to": {
+          "block": "Gain1",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Gain1",
+          "port": 0
+        },
+        "to": {
+          "block": "Servo Klappe D9",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "A0",
+          "port": 0
+        },
+        "to": {
+          "block": "A0 in V",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "A0 in V",
+          "port": 0
+        },
+        "to": {
+          "block": "y in cm ×13.8",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "y in cm ×13.8",
+          "port": 0
+        },
+        "to": {
+          "block": "y in cm",
+          "port": 0
+        },
+        "name": "y"
+      },
+      {
+        "from": {
+          "block": "A1",
+          "port": 0
+        },
+        "to": {
+          "block": "A1 in V",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "A1 in V",
+          "port": 0
+        },
+        "to": {
+          "block": "p2 ×132.63",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "p2 ×132.63",
+          "port": 0
+        },
+        "to": {
+          "block": "p2 −30.5",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "p2 −30.5 Konstante",
+          "port": 0
+        },
+        "to": {
+          "block": "p2 −30.5",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "p2 −30.5",
+          "port": 0
+        },
+        "to": {
+          "block": "p2 in Pa",
+          "port": 0
+        },
+        "name": "p2"
+      },
+      {
+        "from": {
+          "block": "A2",
+          "port": 0
+        },
+        "to": {
+          "block": "A2 in V",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "A2 in V",
+          "port": 0
+        },
+        "to": {
+          "block": "p1 ×132.63",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "p1 ×132.63",
+          "port": 0
+        },
+        "to": {
+          "block": "p1 −30.5",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "p1 −30.5 Konstante",
+          "port": 0
+        },
+        "to": {
+          "block": "p1 −30.5",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "p1 −30.5",
+          "port": 0
+        },
+        "to": {
+          "block": "Saugseite negativ",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Saugseite negativ",
+          "port": 0
+        },
+        "to": {
+          "block": "p1 in Pa",
+          "port": 0
+        },
+        "name": "p1"
+      },
+      {
+        "from": {
+          "block": "A3",
+          "port": 0
+        },
+        "to": {
+          "block": "A3 in V",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "A3 in V",
+          "port": 0
+        },
+        "to": {
+          "block": "HFM5 Kennlinie",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "HFM5 Kennlinie",
+          "port": 0
+        },
+        "to": {
+          "block": "m1 in kg/h",
+          "port": 0
+        },
+        "name": "m_Punkt"
+      },
+      {
+        "from": {
+          "block": "Tachometer D2",
+          "port": 0
+        },
+        "to": {
+          "block": "Memory",
+          "port": 0
+        },
+        "name": "n_raw"
+      },
+      {
+        "from": {
+          "block": "Tachometer D2",
+          "port": 0
+        },
+        "to": {
+          "block": "s1",
+          "port": 0
+        },
+        "name": "n_raw"
+      },
+      {
+        "from": {
+          "block": "Memory",
+          "port": 0
+        },
+        "to": {
+          "block": "s1",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Memory",
+          "port": 0
+        },
+        "to": {
+          "block": "Memory1",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "s1",
+          "port": 0
+        },
+        "to": {
+          "block": "s2",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Memory1",
+          "port": 0
+        },
+        "to": {
+          "block": "s2",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "s2",
+          "port": 0
+        },
+        "to": {
+          "block": "×0.25",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "×0.25",
+          "port": 0
+        },
+        "to": {
+          "block": "×0.5",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "×0.5",
+          "port": 0
+        },
+        "to": {
+          "block": "n in rpm",
+          "port": 0
+        },
+        "name": "n"
+      },
+      {
+        "from": {
+          "block": "Switch Drehzahl",
+          "port": 0
+        },
+        "to": {
+          "block": "u",
+          "port": 0
+        },
+        "name": "u"
+      },
+      {
+        "from": {
+          "block": "Switch Drehzahl",
+          "port": 0
+        },
+        "to": {
+          "block": "Scope1",
+          "port": 0
+        },
+        "name": "u"
+      },
+      {
+        "from": {
+          "block": "Switch Drehzahl",
+          "port": 0
+        },
+        "to": {
+          "block": "Floor u",
+          "port": 0
+        },
+        "name": "u"
+      },
+      {
+        "from": {
+          "block": "Floor u",
+          "port": 0
+        },
+        "to": {
+          "block": "To Workspace u",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "y in cm ×13.8",
+          "port": 0
+        },
+        "to": {
+          "block": "Scope1",
+          "port": 1
+        },
+        "name": "y"
+      },
+      {
+        "from": {
+          "block": "y in cm ×13.8",
+          "port": 0
+        },
+        "to": {
+          "block": "Floor y",
+          "port": 0
+        },
+        "name": "y"
+      },
+      {
+        "from": {
+          "block": "Floor y",
+          "port": 0
+        },
+        "to": {
+          "block": "To Workspace y",
+          "port": 0
+        }
+      }
+    ],
+    "shapes": [
+      {
+        "type": "text",
+        "x": 20,
+        "y": -60,
+        "w": 0,
+        "h": 0,
+        "text": "Praktikum DFRS-Strecke (Verdichter, Schwebekörper) am Arduino Mega 2560",
+        "size": 18,
+        "color": "#111827",
+        "bold": true
+      },
+      {
+        "type": "text",
+        "x": 20,
+        "y": -36,
+        "w": 0,
+        "h": 0,
+        "text": "Nachbau von DFRS_Strecke_21b_red.slx, alles auf einer Ebene (das Subsystem „Strecke“ ist aufgelöst). Im Ribbon „Simulation mit Hardware“: Verbinden, dann Echtzeit; läuft bis Stopp.",
+        "size": 12,
+        "color": "#475569"
+      },
+      {
+        "type": "rect",
+        "x": 0,
+        "y": 0,
+        "w": 560,
+        "h": 530,
+        "color": "#64748b",
+        "width": 1,
+        "dash": "dashed",
+        "fill": "#f8fafc"
+      },
+      {
+        "type": "text",
+        "x": 8,
+        "y": 6,
+        "w": 0,
+        "h": 0,
+        "text": "Bedienung (Sollwerte, Schalter)",
+        "size": 13,
+        "color": "#475569"
+      },
+      {
+        "type": "rect",
+        "x": 600,
+        "y": 0,
+        "w": 560,
+        "h": 530,
+        "color": "#64748b",
+        "width": 1,
+        "dash": "dashed",
+        "fill": "#f8fafc"
+      },
+      {
+        "type": "text",
+        "x": 608,
+        "y": 6,
+        "w": 0,
+        "h": 0,
+        "text": "Aktoren (Arduino Mega)",
+        "size": 13,
+        "color": "#475569"
+      },
+      {
+        "type": "rect",
+        "x": 0,
+        "y": 560,
+        "w": 1160,
+        "h": 105,
+        "color": "#64748b",
+        "width": 1,
+        "dash": "dashed",
+        "fill": "#f8fafc"
+      },
+      {
+        "type": "text",
+        "x": 8,
+        "y": 566,
+        "w": 0,
+        "h": 0,
+        "text": "Abstand y (UB800 an A0)",
+        "size": 13,
+        "color": "#475569"
+      },
+      {
+        "type": "rect",
+        "x": 0,
+        "y": 675,
+        "w": 1160,
+        "h": 105,
+        "color": "#64748b",
+        "width": 1,
+        "dash": "dashed",
+        "fill": "#f8fafc"
+      },
+      {
+        "type": "text",
+        "x": 8,
+        "y": 681,
+        "w": 0,
+        "h": 0,
+        "text": "Druck p2 nach dem Verdichter (SDP1108-R, pnV, an A1)",
+        "size": 13,
+        "color": "#475569"
+      },
+      {
+        "type": "rect",
+        "x": 0,
+        "y": 790,
+        "w": 1160,
+        "h": 105,
+        "color": "#64748b",
+        "width": 1,
+        "dash": "dashed",
+        "fill": "#f8fafc"
+      },
+      {
+        "type": "text",
+        "x": 8,
+        "y": 796,
+        "w": 0,
+        "h": 0,
+        "text": "Druck p1 vor dem Verdichter (pvV, an A2), Saugseite negativ",
+        "size": 13,
+        "color": "#475569"
+      },
+      {
+        "type": "rect",
+        "x": 0,
+        "y": 905,
+        "w": 1160,
+        "h": 105,
+        "color": "#64748b",
+        "width": 1,
+        "dash": "dashed",
+        "fill": "#f8fafc"
+      },
+      {
+        "type": "text",
+        "x": 8,
+        "y": 911,
+        "w": 0,
+        "h": 0,
+        "text": "Luftmassenstrom m1 (HFM5 an A3), Kennlinie",
+        "size": 13,
+        "color": "#475569"
+      },
+      {
+        "type": "rect",
+        "x": 0,
+        "y": 1020,
+        "w": 1160,
+        "h": 130,
+        "color": "#64748b",
+        "width": 1,
+        "dash": "dashed",
+        "fill": "#f8fafc"
+      },
+      {
+        "type": "text",
+        "x": 8,
+        "y": 1026,
+        "w": 0,
+        "h": 0,
+        "text": "Drehzahl n (Tacho an D2, 1 Puls je Umdrehung), Mittelung wie im Original",
+        "size": 13,
+        "color": "#475569"
+      },
+      {
+        "type": "rect",
+        "x": 1200,
+        "y": 0,
+        "w": 440,
+        "h": 530,
+        "color": "#64748b",
+        "width": 1,
+        "dash": "dashed",
+        "fill": "#f8fafc"
+      },
+      {
+        "type": "text",
+        "x": 1208,
+        "y": 6,
+        "w": 0,
+        "h": 0,
+        "text": "Anzeige und Workspace",
+        "size": 13,
+        "color": "#475569"
+      },
+      {
+        "type": "text",
+        "x": 0,
+        "y": 1170,
+        "w": 0,
+        "h": 0,
+        "text": "Abweichungen zum Simulink-Modell: Slider Gain → Konstante × Variable Value (Schieber, Tasten); Memory → Verzögerung z⁻¹ (0,1 s); Data Type Conversion (Floor) → Mathematische Funktion floor;",
+        "size": 12,
+        "color": "#475569"
+      },
+      {
+        "type": "text",
+        "x": 0,
+        "y": 1188,
+        "w": 0,
+        "h": 0,
+        "text": "Arduino-Analogeingang 0…1023 → Analoger Eingang mit Max 1023; PWM 0…255 (analogWrite) → zusätzlicher Faktor 4095/255 auf den 12-Bit-PWM-Ausgang (490 Hz); Continuous Servo Write → Modellbau-Servo (Winkel 0…180°).",
+        "size": 12,
+        "color": "#475569"
+      },
+      {
+        "type": "text",
+        "x": 0,
+        "y": 1206,
+        "w": 0,
+        "h": 0,
+        "text": "Tachometer: der Block gibt die Drehzahl in 1/min aus; die Mittelung (n_raw + zwei ältere Werte) · 0,25 · 0,5 ist wie im Original übernommen. Stoppzeit inf → „Endzeit unbestimmt“ (Standard); im Browser rechnet das Modell 60 s mit den Testwerten.",
+        "size": 12,
+        "color": "#475569"
+      }
+    ]
+  },
+  "csharp": ""
+}

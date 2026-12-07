@@ -23,6 +23,7 @@ Begründung in `entscheidungen.md`, 7.12.2026). **Aufzeichnen** (Messen in den S
 | Analoger Eingang | A0 … A15 = Pin **54 … 69** | 10 Bit, auf 0 … 4095 hochgerechnet (Schritte von 4), damit Modelle auf jedem Board gleich rechnen |
 | PWM-Ausgang | 11, 12 (Timer 1) · 2, 3, 5 (Timer 3) · 6, 7, 8 (Timer 4) · 44, 45, 46 (Timer 5) | 1 Hz … 40 kHz, je Timer eine Frequenz. Eingang 0 … 4095; bei 25 kHz gut 8 Bit Auflösung |
 | Modellbau-Servo | jeder digitale Pin, höchstens 8 | Pulse aus Timer 5 (wie die Arduino-Servo-Bibliothek): Mit Servos gehen 44, 45, 46 nicht als PWM |
+| Drehzahl (Pulszähler) | 2, 3, 18, 19, 20, 21 (externe Interrupts) | Block „Drehzahl (Pulszähler)“: zählt steigende Flanken (Pull-up an), Ausgang in 1/min. Am ESP32-S3 noch nicht |
 | Inkrementalgeber, RGB-LED | – | nur ESP32-S3 |
 
 ## Anschlussplan Schwebekörper
@@ -48,6 +49,24 @@ Beispiel `modelle/schwebekoerper-mega`: PI-Regler im Browser, Höhe in Prozent, 
 Der Servo-Block nimmt den Winkel 0 … 180° (im Beispiel 0 … 90° am Schieberegler „Klappe“) und macht daraus Pulse von
 1,0 … 2,0 ms alle 20 ms. Bis zum ersten Wert und wenn der Browser schweigt (0,5 s), kommen keine Pulse: Die Klappe bleibt
 stehen, statt gegen den Anschlag zu fahren.
+
+## Anschlussplan DFRS-Strecke (Verdichter, Praktikum)
+
+Beispiel `modelle/praktikum-dfrs-strecke` (Nachbau von `DFRS_Strecke_21b_red.slx`, alles auf einer Ebene):
+
+| Pin | Block | Signal | Umrechnung wie im Original |
+|---|---|---|---|
+| A0 (54) | Analoger Eingang, Max 1023 | Abstand y (UB800) | · 5/1023 V · 13,8 → cm |
+| A1 (55) | Analoger Eingang, Max 1023 | Druck p2 nach dem Verdichter (SDP1108-R) | · 5/1023 · 132,63 − 30,5 → Pa |
+| A2 (56) | Analoger Eingang, Max 1023 | Druck p1 vor dem Verdichter | wie p2, dann · (−1): Saugseite negativ |
+| A3 (57) | Analoger Eingang, Max 1023 | Luftmassenstrom m1 (HFM5) | · 5/1023 V → Kennlinie → kg/h |
+| D2 | Drehzahl (Pulszähler) | Tacho, 1 Puls je Umdrehung | Mittelung über drei Werte · 0,25 · 0,5 |
+| D4 | Digitaler Ausgang | Relais Motor (Ein/Aus) | Handschalter |
+| D5 | PWM-Ausgang, 490 Hz | Lüfter/Verdichter u in % | · 2,55 (0…255) · 4095/255 |
+| D9 | Modellbau-Servo | Klappe φ in Grad | Winkel 0…180° |
+
+Im Ribbon **Simulation mit Hardware**: Zielhardware Arduino Mega, **Verbinden**, dann **Echtzeit**. „Endzeit unbestimmt“ ist an:
+Der Lauf endet mit Stopp (im Original Stoppzeit inf).
 
 ## Verbindung
 

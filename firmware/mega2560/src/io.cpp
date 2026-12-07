@@ -6,6 +6,7 @@
 //   Timer 0 (millis/micros) und Timer 2 bleiben unberührt.
 // - Servo: an jedem digitalen Pin, bis 8 Stück, Pulse nacheinander aus Timer 5 (wie die Arduino-Servo-Bibliothek).
 //   Mit Servos gehen 44…46 nicht als PWM.
+// - Pulszähler (Drehzahl): D2, D3, D18…D21 über die externen Interrupts, steigende Flanke, Pull-up an
 // - Aufzeichnen: bis 1500 Werte im RAM, abgetastet im 1-ms-Takt (Rate = 1000 Hz / ganze Zahl)
 #include <Arduino.h>
 #include <util/atomic.h>
@@ -15,12 +16,15 @@
 #define PWM_PIN(pin, timer) {pin, DIO | MT_CAP_PWM, timer}
 #define D(pin) {pin, DIO, MT_PWM_FREE}
 #define A(pin) {pin, DIO | MT_CAP_AI, MT_PWM_FREE}
+#define CNT MT_CAP_CNT
+#define PWM_CNT(pin, timer) {pin, DIO | MT_CAP_PWM | CNT, timer}
+#define D_CNT(pin) {pin, DIO | CNT, MT_PWM_FREE}
 #define SERVO_TIMER 5
 #define MAX_SERVOS 8
 
 static const mt_pin_t pins[] = {
-    PWM_PIN(2, 3), PWM_PIN(3, 3), D(4), PWM_PIN(5, 3), PWM_PIN(6, 4), PWM_PIN(7, 4), PWM_PIN(8, 4), D(9), D(10),
-    PWM_PIN(11, 1), PWM_PIN(12, 1), D(13), D(14), D(15), D(16), D(17), D(18), D(19), D(20), D(21),
+    PWM_CNT(2, 3), PWM_CNT(3, 3), D(4), PWM_PIN(5, 3), PWM_PIN(6, 4), PWM_PIN(7, 4), PWM_PIN(8, 4), D(9), D(10),
+    PWM_PIN(11, 1), PWM_PIN(12, 1), D(13), D(14), D(15), D(16), D(17), D_CNT(18), D_CNT(19), D_CNT(20), D_CNT(21),
     D(22), D(23), D(24), D(25), D(26), D(27), D(28), D(29), D(30), D(31), D(32), D(33), D(34), D(35), D(36), D(37),
     D(38), D(39), D(40), D(41), D(42), D(43), PWM_PIN(44, 5), PWM_PIN(45, 5), PWM_PIN(46, 5), D(47), D(48), D(49),
     D(50), D(51), D(52), D(53),
@@ -109,6 +113,10 @@ static void servo_stop(void) {
     sv_n = 0;
 }
 
+// ---- Pulszähler an den externen Interrupts 0…5 ----------------------------------------
+static volatile uint16_t pulses[6];
+static void (*const pulse_isr[6])(void) = {[] { pulses[0]++; }, [] { pulses[1]++; }, [] { pulses[2]++; }, [] { pulses[3]++; }, [] { pulses[4]++; }, [] { pulses[5]++; }};
+
 // ---- Liste der eingerichteten Pins ----------------------------------------------------
 static mt_io_t conf[MT_MAX_IO];
 static uint8_t n_conf, slot[MT_MAX_IO];   // slot: Servo-Nummer bzw. Kanal des Timers
@@ -116,12 +124,15 @@ static uint8_t n_conf, slot[MT_MAX_IO];   // slot: Servo-Nummer bzw. Kanal des T
 static void release(void) {
     servo_stop();
     for (uint8_t n = 1; n <= 5; n++) timer_stop(n);
-    for (uint8_t i = 0; i < n_conf; i++) { digitalWrite(conf[i].pin, LOW); pinMode(conf[i].pin, INPUT); }
+    for (uint8_t i = 0; i < n_conf; i++) {
+        if (conf[i].mode == MT_IO_COUNT) detachInterrupt(slot[i]);
+        digitalWrite(conf[i].pin, LOW); pinMode(conf[i].pin, INPUT);
+    }
     n_conf = 0;
 }
 
 static const char *setup_pins(const mt_io_t *list, uint8_t n) {
-    static const uint8_t need[] = {0, MT_CAP_DI, MT_CAP_DO, MT_CAP_AI, MT_CAP_PWM, MT_CAP_DI, MT_CAP_DI, MT_CAP_RGB, MT_CAP_RGB, MT_CAP_RGB, MT_CAP_ENC, MT_CAP_ENC, MT_CAP_SERVO};
+    static const uint8_t need[] = {0, MT_CAP_DI, MT_CAP_DO, MT_CAP_AI, MT_CAP_PWM, MT_CAP_DI, MT_CAP_DI, MT_CAP_RGB, MT_CAP_RGB, MT_CAP_RGB, MT_CAP_ENC, MT_CAP_ENC, MT_CAP_SERVO, MT_CAP_CNT};
     bool servos = false;
     for (uint8_t i = 0; i < n; i++) servos |= list[i].mode == MT_IO_SERVO;
     for (uint8_t i = 0; i < n; i++) {
@@ -160,6 +171,15 @@ static const char *setup_pins(const mt_io_t *list, uint8_t n) {
             if (!sv_n++) servo_start();
             break;
         }
+        case MT_IO_COUNT: {
+            int8_t k = digitalPinToInterrupt(pin);
+            if (k < 0 || k > 5) return "Pulse zählen nur D2, D3, D18 bis D21";
+            pinMode(pin, INPUT_PULLUP);
+            slot[i] = (uint8_t)k;
+            ATOMIC_BLOCK(ATOMIC_RESTORESTATE) { pulses[k] = 0; }
+            attachInterrupt(k, pulse_isr[k], RISING);
+            break;
+        }
         default: pinMode(pin, INPUT);   // MT_IO_DI
         }
     }
@@ -177,6 +197,7 @@ static uint16_t adc(uint8_t pin) { uint16_t v = analogRead(pin); return v << 2 |
 
 static uint16_t read_pin(uint8_t i) {
     if (conf[i].mode == MT_IO_AI) return adc(conf[i].pin);
+    if (conf[i].mode == MT_IO_COUNT) { uint16_t v; ATOMIC_BLOCK(ATOMIC_RESTORESTATE) { v = pulses[slot[i]]; } return v; }
     return digitalRead(conf[i].pin) == HIGH;
 }
 

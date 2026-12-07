@@ -1,13 +1,15 @@
 // Ein- und Ausgänge eines Geräts: Welche Pins braucht das Modell, und geht das zusammen?
 import type { BlockInstance } from './model';
 
-export const Cap = { DI: 1, DO: 2, AI: 4, PWM: 8, RGB: 16, ENC: 32, SERVO: 64 } as const;
+export const Cap = { DI: 1, DO: 2, AI: 4, PWM: 8, RGB: 16, ENC: 32, SERVO: 64, CNT: 128 } as const;
 /** Modus der drei Kanäle einer RGB-LED (WS2812): Rot, Grün, Blau auf demselben Pin */
 export const RGB_MODES = [7, 8, 9];
 /** Spur A und B eines Inkrementalgebers; A liefert den Zählerstand modulo 65536 */
 export const ENC_MODES = [10, 11];
 /** Modellbau-Servo: Wert = Winkel in ganzen Grad 0…180, Puls alle 20 ms; im Feld freq die Pulsbreiten bei 0° und 180° */
 export const SERVO_MODE = 12;
+/** Pulszähler (steigende Flanken); gelesen wird der Zählerstand modulo 65536 */
+export const COUNT_MODE = 13;
 export const SERVO_US = { min: 1000, max: 2000, lo: 400, hi: 2600 };
 /** Feld freq des Servos: Bit 0…15 Pulsbreite bei 0° in µs, Bit 16…31 bei 180° */
 export const servoConfig = (min: number, max: number) => (Math.round(min) & 0xFFFF) + (Math.round(max) & 0xFFFF) * 65536;
@@ -47,6 +49,7 @@ const TYPES: Record<string, { name: string; cap: number; mode: (p: (n: string) =
   Servo: { name: 'Servo', cap: Cap.SERVO, mode: () => SERVO_MODE },
   RgbLed: { name: 'RGB-LED', cap: Cap.RGB, mode: () => RGB_MODES[0] },
   EncoderIn: { name: 'Inkrementalgeber', cap: Cap.ENC, mode: () => ENC_MODES[0] },
+  PulseIn: { name: 'Pulszähler', cap: Cap.CNT, mode: () => COUNT_MODE },
 };
 export const isIo = (type: string) => type in TYPES;
 export const PWM_HZ = 1000;
@@ -63,7 +66,7 @@ export const rgbConfig = (order: number, brightness: number) => (order === 1 ? 1
 /** Blöcke mit ausgerechneten Parametern. */
 export function ioPins(blocks: BlockInstance[]): IoPin[] {
   return blocks.filter(b => isIo(b.type)).flatMap(b => {
-    const p = (n: string) => Number(b.params[n] ?? (n === 'Pin' ? (b.type === 'Servo' ? SERVO_PIN : 1) : n === 'PinA' ? 4 : n === 'PinB' ? 5 : n === 'Frequenz' ? PWM_HZ
+    const p = (n: string) => Number(b.params[n] ?? (n === 'Pin' ? (b.type === 'Servo' || b.type === 'PulseIn' ? SERVO_PIN : 1) : n === 'PinA' ? 4 : n === 'PinB' ? 5 : n === 'Frequenz' ? PWM_HZ
       : n === 'MinPuls' ? SERVO_US.min : n === 'MaxPuls' ? SERVO_US.max : 0));
     if (b.type === 'RgbLed') {
       // Drei Kanäle auf einem Pin, Blau zuletzt: Dann schreibt das Gerät die Farbe

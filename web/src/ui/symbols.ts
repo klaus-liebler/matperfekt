@@ -147,6 +147,7 @@ function draw(bt: BlockType, p: (name: string) => ParamValue, h: number): { w: n
     case 'FromWorkspace': return label(shown(p('Daten')));
     case 'Toggle': return { w: 80, art: '<g class="knob-art"><rect x="22" y="12" width="36" height="16" rx="8"/><circle cx="30" cy="20" r="5"/></g>' };
     case 'VariableValue': return { w: 160, art: '<g class="knob-art"><path d="M20 10H140M50 30H110"/><circle cx="60" cy="10" r="9"/></g>' };
+    case 'PulseIn': return { w: 80, art: '<circle cx="22" cy="20" r="11"/><path d="M22 20L29 13"/>' + text(57, 24, '1/min', 'small') };
     case 'EncoderIn': return { w: 80, art: '<circle cx="22" cy="20" r="11"/><path d="M22 9V13M33 20H29M22 31V27M11 20H15M22 20L28 14"/>' + text(57, 24, 'ENC', 'small') };
     case 'DigitalIn': case 'AnalogIn': return { w: 80, art: '<path d="M8 20H22M17 15L22 20L17 25M28 10H34V30H28"/>' + text(57, 24, `${bt.type === 'AnalogIn' ? 'AI' : 'DI'} ${cut(shown(p('Pin')), 3)}`) };
     // Servo: Gehäuse mit Hebel

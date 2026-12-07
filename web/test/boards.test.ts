@@ -14,18 +14,25 @@ const blk = (id: string, type: string, params: Record<string, number>): BlockIns
 describe('Board-Profile', () => {
   it('Mega: dieselben Pins und PWM-Timer wie in der Firmware', () => {
     const table = io.slice(io.indexOf('static const mt_pin_t pins[]'), io.indexOf('};', io.indexOf('static const mt_pin_t pins[]')));
-    const fw = [...table.matchAll(/(PWM_PIN|D|A)\((\d+)(?:, (\d))?\)/g)].map(m => ({ pin: +m[2], pwm: m[1] === 'PWM_PIN' ? +m[3] : 255, ai: m[1] === 'A' }));
+    const fw = [...table.matchAll(/(PWM_PIN|PWM_CNT|D_CNT|D|A)\((\d+)(?:, (\d))?\)/g)].map(m => ({ pin: +m[2], pwm: m[1].startsWith('PWM') ? +m[3] : 255, ai: m[1] === 'A', cnt: m[1].endsWith('CNT') }));
     expect(fw.map(p => p.pin)).toEqual(MEGA2560.pins.map(p => p.pin));
     for (const p of fw) {
       const caps = MEGA2560.pins.find(x => x.pin === p.pin)!;
       expect(caps.group, `Pin ${p.pin}`).toBe(p.pwm);
       expect(!!(caps.caps & Cap.AI), `Pin ${p.pin}`).toBe(p.ai);
       expect(caps.caps & Cap.SERVO).toBe(Cap.SERVO);
+      expect(!!(caps.caps & Cap.CNT), `Pin ${p.pin} Pulszähler`).toBe(p.cnt);
     }
     expect(Object.values(MEGA_PWM).flat().sort((a, b) => a - b)).toEqual(fw.filter(p => p.pwm !== 255).map(p => p.pin));
     expect(io).toMatch(/4, 11, 1, 40000,/);   // Timer, Kanäle, Frequenzen wie MEGA2560
     expect([MEGA2560.timers, MEGA2560.channels, MEGA2560.minHz, MEGA2560.maxHz]).toEqual([4, 11, 1, 40000]);
     expect(io).toMatch(new RegExp(`#define MAX_SERVOS ${MAX_TIMER_SERVOS}`));
+  });
+
+  it('Pulszähler (Drehzahl) nur an den Interrupt-Pins des Mega, nicht am ESP32-S3', () => {
+    expect(ioProblems([blk('n', 'PulseIn', { Pin: 2 }), blk('m', 'PulseIn', { Pin: 21 })], MEGA2560).size).toBe(0);
+    expect(ioProblems([blk('n', 'PulseIn', { Pin: 4 })], MEGA2560).get('n')).toMatch(/Pin 4/);
+    expect(ioProblems([blk('n', 'PulseIn', { Pin: 2 })], ESP32S3).get('n')).toMatch(/Pulszähler|kann/);
   });
 
   it('Mega: Lüfter mit 25 kHz, Servo und Höhensensor gehen zusammen; Timer-5-Pins nicht neben Servos', () => {
