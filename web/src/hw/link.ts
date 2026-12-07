@@ -27,12 +27,12 @@ export abstract class MtLink {
    * Erste Begrüßung nach dem Öffnen, bis ready() gilt oder ms um sind. Ein Gerät, das beim Öffnen neu startet (Arduino),
    * meldet sich nach dem Bootloader selbst mit INFO: Bis dahin nichts senden. Kommt nach wait ms nichts (Board ohne
    * Reset beim Öffnen oder ältere Firmware), ist der Bootloader sicher vorbei: dann HELLO, jede Sekunde wieder.
-   * Andere Geräte: STOP (falls vom letzten Mal noch gestreamt wird) und gleich HELLO.
+   * Andere Geräte (WebUSB): STOP (falls vom letzten Mal noch gestreamt wird) und gleich einmal HELLO.
    */
   async greet(ready: () => boolean, ms = this.resetsOnOpen ? 5000 : 3000, wait = MtLink.ANNOUNCE_MS) {
     const sleep = (t: number) => new Promise(r => setTimeout(r, t)), t0 = performance.now();
-    let ask = t0;
-    if (this.resetsOnOpen) ask += wait; else await this.stop();
+    let ask = t0 + wait;
+    if (!this.resetsOnOpen) { await this.stop(); await this.hello(); ask = Infinity; }   // WebUSB: einmal genügt
     while (!ready() && performance.now() < t0 + ms) {
       if (performance.now() >= ask) { ask += 1000; await this.hello().catch(() => {}); }
       await sleep(20);

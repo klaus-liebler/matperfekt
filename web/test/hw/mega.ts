@@ -160,6 +160,8 @@ const tests: Record<string, (arg?: number) => Promise<Check>> = {
       const y = run.result.recorded.get('L') ?? [], t = run.result.t;
       return { n: rises(y), t: t.at(-1) ?? 0, lost: run.lost, want: Math.floor((t.at(-1) ?? 0) / periode) };
     };
+    // Rechenkern vorher starten: Sein erster Start (Dev-Server übersetzt den Worker) zählte sonst als „ausgesetzt“
+    await realtime(model([block('c', 'Constant', { Wert: 0 }), block('L', 'DigitalOut', { Pin: 13 })], [line('c', 'L')]), 200);
     const slow = await go(1, s), fast = await go(0.2, s);
     const ok = [slow, fast].every(r => r.t > s - 0.5 && Math.abs(r.n - r.want) <= 1 && r.lost < 0.25 + 0.02 * s);
     return { ok, msg: `1 Hz: ${slow.n} Mal an in ${slow.t.toFixed(1)} s; 5 Hz: ${fast.n} Mal an in ${fast.t.toFixed(1)} s; ausgesetzt ${(slow.lost + fast.lost).toFixed(2)} s` };
