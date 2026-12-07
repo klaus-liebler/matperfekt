@@ -69,7 +69,13 @@ describe('Tutorial-Versuche', () => {
     for (const c of updates.filter(u => u.op === 'control')) {
       const name = c.name as string, kind = c.kind as string;
       if (kind === 'button') await send({ press: name }, `Taster ${name}`);
-      else if (kind === 'slider' || kind === 'choice' || kind === 'toggle') {
+      else if (kind === 'choice' && live)
+        // Jede Auswahl einmal laufen lassen (Segelboot „Am Ruder: Sie selbst“ brach erst nach Takten ab)
+        for (const o of c.options as string[]) {
+          await send({ values: { [name]: o } }, `${name} = ${o}`);
+          for (let i = 0; i < 5; i++) await send({ tick: 0.05 }, `Takt mit ${name} = ${o}`);
+        }
+      if (kind === 'slider' || kind === 'choice' || kind === 'toggle') {
         const value = kind === 'slider' ? ((c.min as number) + (c.max as number)) / 2
           : kind === 'choice' ? (c.options as string[])[Math.min(1, (c.options as string[]).length - 1)] : true;
         // Griffe (Handle) verschiebt der Browsertest
