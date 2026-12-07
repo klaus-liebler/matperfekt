@@ -9,7 +9,7 @@ export type Rate = { kind: 'continuous' } | { kind: 'discrete'; ts: number } | {
 const OWN: Record<string, string> = { UnitDelay: 'Abtastzeit', ZOH: 'Abtastzeit', DiscreteIntegrator: 'Abtastzeit', DiscretePID: 'Abtastzeit', DiscreteTransferFcn: 'Abtastzeit', DiscreteStateSpace: 'Abtastzeit', RateTransition: 'Abtastzeit', Noise: 'Abtastzeit', AdcSampling: 'Abtastintervall' };
 /** Zeitabhängige Quellen und Blöcke mit kontinuierlichen Zuständen */
 const CONTINUOUS = new Set(['Sine', 'Step', 'Ramp', 'Pulse', 'Clock', 'FromWorkspace', 'Integrator', 'IntegratorLimited', 'PT1', 'PT1T2', 'PT2', 'DT1', 'TransferFcn',
-  'TransportDelay', 'PTn', 'PID', 'PIDT1', 'RateLimiter', 'ActuatorRate', 'ActuatorMotor', 'ZeroPole', 'StateSpace', 'RepeatingSequence', 'PwmGenerator', 'Derivative']);
+  'TransportDelay', 'PTn', 'PID', 'PIDT1', 'RateLimiter', 'ActuatorRate', 'ActuatorMotor', 'ZeroPole', 'StateSpace', 'RepeatingSequence', 'SignalEditor', 'PwmGenerator', 'Derivative']);
 const CONSTANT = new Set(['Constant', 'VariableValue', 'Toggle']);
 /** Eingänge vom Gerät: einmal je Grundschritt gemessen */
 const SAMPLED = new Set(['AnalogIn', 'DigitalIn', 'EncoderIn', 'PulseIn']);

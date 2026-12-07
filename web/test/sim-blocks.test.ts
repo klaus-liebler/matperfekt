@@ -28,6 +28,7 @@ const VARIANTS: Record<string, Params[]> = {
   IntegratorLimited: [{ Min: -0.2, Max: 0.3, Startwert: 1 }], FromWorkspace: [{ Daten: [0, 0, 1, 1, 2, 0.5] }, { Daten: [0, 1, 2] }, { Daten: [0, 1, 0, 2] }],
   Scope: [{ Eingaenge: 3 }], Pulse: [{ Periode: 0.3, Breite_Prozent: 30, Verzoegerung: 0.1 }], RateLimiter: [{ Steigend: 0.5, Fallend: -2 }],
   RepeatingSequence: [{ Zeiten: [0, 0.3, 0.3, 0.7], Werte: [1, 0, 2, -1] }, { Zeiten: [1, 2], Werte: [0, 1] }], PwmGenerator: [{ Eingang: 1, Frequenz_Hz: 3 }],
+  SignalEditor: [{ Zeiten: [0.2, 0.5, 0.5, 1.5], Werte: [1, 0, 2, -1], Interpolation: 1, Ende: 2 }, { Zeiten: [0, 0.7], Werte: [0, 1], Ende: 1 }, { Zeiten: [0], Werte: [3] }, { Zeiten: [1, 0], Werte: [0, 1] }],
   MinMax: [{ Funktion: 1, Eingaenge: 3 }], LogicalOperator: [{ Operator: 2, Eingaenge: 3 }, { Operator: 5 }], RelationalOperator: [{ Operator: 0 }, { Operator: 3 }],
   CompareToConstant: [{ Operator: 2, Konstante: 0.3 }], Quantizer: [{ Intervall: 0.3 }], Backlash: [{ Totgang: 0.4, Anfangswert: 1 }],
   ManualSwitch: [{ Stellung: 1 }], MultiportSwitch: [{ Eingaenge: 5, Zaehlung: 1 }],

@@ -7,6 +7,7 @@ import { ptnOf } from './ptn';
 import { DISPLAYS } from './displays';
 import { TRIGGERS } from './trigger';
 import { splineM } from './lookup';
+import { expandSignal } from './signal-editor';
 import type { Model } from './model';
 import { Graph, SimulationError, type Node } from './simulator';
 
@@ -86,6 +87,8 @@ const CODE: Record<string, Code> = {
   Derivative: { id: 53 },
   PwmGenerator: { id: 54, params: ['Frequenz_Hz', 'Amplitude', 'Eingang'] },
   RepeatingSequence: { id: 55, vector: n => n.v.Zeiten.flatMap((t, i) => [t, n.v.Werte[i] ?? 0]) },
+  // Signalverlauf rechnet das Gerät als Wiederholte Folge (ohne eigenen Blocktyp in der Firmware)
+  SignalEditor: { id: 55, vector: n => { const s = expandSignal(n.v.Zeiten, n.v.Werte, n.p.Interpolation === 1, n.p.Ende); return s.t.flatMap((t, i) => [t, s.y[i]]); } },
   DiscretePID: { id: 43, inputs: 2, params: ['Eingang', 'Kp', 'Ki', 'Kd', 'N', 'b', 'c', 'Abtastzeit', 'Methode', 'Begrenzung', 'u_min', 'u_max', 'AntiWindup', 'Kb'] },
   DigitalIn: { id: 27, values: (n, pin) => [pin, n.p.Invertiert ? 1 : 0] },
   Lookup: { id: 30, params: ['Interpolation', 'Extrapolation'], vector: n => [...n.v.X, ...n.v.Y, ...(n.p.Interpolation === 2 ? splineM(n.v.X, n.v.Y) : n.v.X.map(() => 0))] },

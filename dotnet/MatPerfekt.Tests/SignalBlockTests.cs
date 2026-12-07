@@ -40,6 +40,27 @@ public class SignalBlockTests
     }
 
     [Fact]
+    public void Signalverlauf()
+    {
+        SimBlockInstance S(double[] t, double[] y, double interp, double end) =>
+            new() { Id = "x", Type = "SignalEditor", V = new() { ["Zeiten"] = t, ["Werte"] = y }, P = new() { ["Interpolation"] = interp, ["Ende"] = end } };
+        double At(List<double> T, List<double> Y, double tt) => Y[T.FindIndex(v => Math.Abs(v - tt) < 1e-9)];
+        // Rampe 1 → 3 zwischen 1 s und 2 s, davor der erste Wert, danach gehalten
+        var (t, y) = Run(4, 0.25, S([1, 2], [1, 3], 0, 0));
+        Assert.Equal(1, At(t, y, 0.5), 12); Assert.Equal(2, At(t, y, 1.5), 12); Assert.Equal(3, At(t, y, 4), 12);
+        // Treppe: Wert bleibt bis zum nächsten Punkt; danach 0
+        (t, y) = Run(4, 0.25, S([0, 1, 2], [5, 7, 9], 1, 2));
+        Assert.Equal(5, At(t, y, 0.75), 12); Assert.Equal(7, At(t, y, 1), 12); Assert.Equal(7, At(t, y, 1.75), 12); Assert.Equal(0, At(t, y, 2), 12); Assert.Equal(0, At(t, y, 3.5), 12);
+        // Wiederholt mit Periode 2: Sägezahn
+        (t, y) = Run(5, 0.25, S([0, 2], [0, 4], 0, 1));
+        Assert.Equal(1, At(t, y, 0.5), 12); Assert.Equal(1, At(t, y, 2.5), 12); Assert.Equal(3, At(t, y, 3.5), 12);
+        // Ein Punkt: konstant
+        Assert.Equal(2.5, Run(1, 0.5, S([0], [2.5], 0, 0)).Y[^1]);
+        Assert.Contains("fallen", Assert.ThrowsAny<Exception>(() => Run(1, 0.1, S([1, 0.5], [0, 1], 0, 0))).Message);
+        Assert.Contains("Periode", Assert.ThrowsAny<Exception>(() => Run(1, 0.1, S([0], [1], 0, 1))).Message);
+    }
+
+    [Fact]
     public void PwmGeneratorMitTastgrad()
     {
         // 10 Hz, Tastgrad 0,3: in jeder Periode 30 % an. Raster 1 ms

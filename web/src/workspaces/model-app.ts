@@ -28,6 +28,8 @@ import { spectrum } from '../engine/spectrum';
 import { openInputText, openInputs } from '../engine/checks';
 import { curvePath, look, portY } from '../ui/symbols';
 import { lookupProblem, parseCsv, toCsv } from '../engine/lookup';
+import { signalProblem } from '../engine/signal-editor';
+import { signalDraw } from '../ui/signal-draw';
 import { ptnOf, type Ptn } from '../engine/ptn';
 import { allBlocks, flatten, keyOf, portsOf, reconnect } from '../engine/submodel';
 import { DEFAULT_STOP, HW_STOP, hasIo } from '../engine/hw-defaults';
@@ -61,6 +63,11 @@ const TUNE = svg`<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="tr
 
 /** Zwei Ribbons: reine Software-Simulation und Läufe mit Hardware (Echtzeit, Auf Gerät, Aufzeichnen) */
 const SIM_TAB = 'Simulation', HW_TAB = 'Simulation mit Hardware';
+
+/** Spalten der Stützpunkt-Tabelle: Parameter und Überschriften */
+interface CurveTable { x: string; y: string; hx: string; hy: string }
+const LOOKUP_TABLE: CurveTable = { x: 'X', y: 'Y', hx: 'x', hy: 'y' };
+const SIGNAL_TABLE: CurveTable = { x: 'Zeiten', y: 'Werte', hx: 't in s', hy: 'Wert' };
 
 @customElement('model-app')
 export class ModelApp extends LitElement implements WorkspaceApp {
@@ -924,6 +931,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     const rows = (list: ParamDef[]) => list.map(p => this.row(p.name, p.tunable ? this.tunableInput(b, bt, p) : this.paramInput(b, p), p.help, p.tunable && !b.ports?.includes(p.name), unitOf(p)));
     const fixed = shown.filter(p => !p.tunable), tunable = shown.filter(p => p.tunable);
     const extra = b.type === 'Lookup' ? this.section('Kennlinie', this.renderCurve(b))
+      : b.type === 'SignalEditor' ? this.section('Verlauf', this.renderCurve(b, SIGNAL_TABLE))
       : b.type === 'PTn' ? this.section('Ersatzmodell', this.renderPtn(b))
       : b.type === 'Submodel' ? this.section('Submodell', html`<button class="ma-keep" @click=${() => this.enter([...this.path, b.id])}>Submodell öffnen</button><small class="hint">Oder Doppelklick auf den Block. Ein- und Ausgänge sind die Blöcke Submodelleingang und Submodellausgang darin.</small>`)
       : b.type === 'Toggle' && this.knobs.has(this.key(b)) ? this.section('Im Lauf', html`<button class="ma-keep" @click=${() => this.setParam(b, 'Startwert', this.switchOn(b) ? 1 : 0)}>„${this.switchOn(b) ? 'Ein' : 'Aus'}“ als Startwert übernehmen</button>`)
@@ -967,12 +975,15 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     </div>`;
   }
 
-  /** Stützpunkte der Kennlinie als Tabelle, mit Vorschau, CSV und Einfügen aus der Zwischenablage */
-  private renderCurve(b: BlockInstance) {
-    const X = b.params.X ?? [0, 1], Y = b.params.Y ?? [0, 1];
+  /** Stützpunkte als Tabelle, mit Vorschau (Signalverlauf: zum Zeichnen), CSV und Einfügen aus der Zwischenablage */
+  private renderCurve(b: BlockInstance, c: CurveTable = LOOKUP_TABLE) {
+    const bt = byType.get(b.type)!, def = (n: string) => bt.params.find(p => p.name === n)!.default as number[];
+    const X = b.params[c.x] ?? def(c.x), Y = b.params[c.y] ?? def(c.y), signal = b.type === 'SignalEditor';
     if (!Array.isArray(X) || !Array.isArray(Y)) return html`<p class="hint">Die Stützpunkte kommen aus Ausdrücken. Für die Tabelle Zahlen eintragen.</p>`;
-    const set = (x: number[], y: number[]) => { b.params.X = x; b.params.Y = y; this.editor.render(); this.commit(); this.requestUpdate(); };
-    const n = Math.max(X.length, Y.length), problem = lookupProblem(X, Y), bad = (i: number) => i > 0 && !(X[i] > X[i - 1]);
+    const store = (x: number[], y: number[]) => { b.params[c.x] = x; b.params[c.y] = y; this.editor.render(); this.requestUpdate(); };
+    const set = (x: number[], y: number[]) => { store(x, y); this.commit(); };
+    const stairs = b.params.Interpolation === 1, end = Number(b.params.Ende ?? 0);
+    const n = Math.max(X.length, Y.length), problem = signal ? signalProblem(X, Y, end) : lookupProblem(X, Y), bad = (i: number) => i > 0 && !(signal ? X[i] >= X[i - 1] : X[i] > X[i - 1]);
     const cell = (i: number, col: 'x' | 'y') => html`<input type="text" inputmode="decimal" spellcheck="false" class=${col === 'x' && bad(i) ? 'bad' : ''} .value=${live(String((col === 'x' ? X : Y)[i] ?? ''))}
       @change=${(e: Event) => {
         const v = Number((e.target as HTMLInputElement).value.trim().replace(',', '.')), x = [...X], y = [...Y];
@@ -982,10 +993,11 @@ export class ModelApp extends LitElement implements WorkspaceApp {
       }}>`;
     const paste = (text: string) => { try { const r = parseCsv(text); set(r.x, r.y); } catch (e) { this.fail(e as Error); } };
     return html`<div class="ma-curve">
-      <svg viewBox="0 0 160 80" class="ma-preview" aria-label="Vorschau"><path class="axes" d="M1 79H159M1 1V79"/><path d=${curvePath(X, Y, 160, 80, b.params.Interpolation === 1)}/></svg>
+      ${signal ? signalDraw({ t: X, y: Y, stairs, end }, (x, y, done) => (done ? set : store)(x, y))
+        : html`<svg viewBox="0 0 160 80" class="ma-preview" aria-label="Vorschau"><path class="axes" d="M1 79H159M1 1V79"/><path d=${curvePath(X, Y, 160, 80, stairs)}/></svg>`}
       ${problem ? html`<small class="ma-error">${problem}</small>` : nothing}
       <table class="ma-table" @paste=${(e: ClipboardEvent) => { const t = e.clipboardData?.getData('text') ?? ''; if (/[\n;\t]/.test(t.trim())) { e.preventDefault(); paste(t); } }}>
-        <thead><tr><th>x</th><th>y</th><th></th></tr></thead>
+        <thead><tr><th>${c.hx}</th><th>${c.hy}</th><th></th></tr></thead>
         <tbody>${Array.from({ length: n }, (_, i) => html`<tr><td>${cell(i, 'x')}</td><td>${cell(i, 'y')}</td>
           <td><button title="Zeile löschen" ?disabled=${n < 2} @click=${() => set(X.filter((_, k) => k !== i), Y.filter((_, k) => k !== i))}>×</button></td></tr>`)}</tbody>
       </table>
@@ -994,7 +1006,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
         <button title="CSV-Datei mit zwei Spalten x und y (Trennzeichen ; oder , oder Tab, Dezimalkomma geht)" @click=${() => void this.importCsv(paste)}>CSV …</button>
         <button title="Als CSV speichern" @click=${() => void saveFile(`${b.id}.csv`, toCsv(X, Y)).catch(e => this.fail(e as Error))}>Export</button>
       </div>
-      <small class="hint">Zellen mit Tab/Enter wechseln. Tabelle aus Excel einfach hineinkopieren (Strg+V).</small>
+      <small class="hint">${signal ? 'Zeichnen: Klick setzt einen Punkt, Ziehen verschiebt ihn (Umschalt: ohne Raster), Doppelklick löscht ihn. ' : ''}Zellen mit Tab/Enter wechseln. Tabelle aus Excel einfach hineinkopieren (Strg+V).</small>
     </div>`;
   }
 

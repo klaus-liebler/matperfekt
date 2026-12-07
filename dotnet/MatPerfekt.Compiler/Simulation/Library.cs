@@ -26,7 +26,7 @@ public static class Library
         ["Submodel"] = () => new Submodel(), ["SubIn"] = () => new PassThrough(), ["SubOut"] = () => new PassThrough(),
         ["DigitalIn"] = () => new DigitalIn(), ["DigitalOut"] = () => new Recorder(), ["AnalogIn"] = () => new AnalogIn(), ["EncoderIn"] = () => new EncoderIn(), ["PulseIn"] = () => new PulseIn(), ["PwmOut"] = () => new Recorder(), ["Servo"] = () => new Recorder(), ["RgbLed"] = () => new RgbLed(),
         ["TriggerStart"] = () => new TriggerStart(), ["TriggerStop"] = () => new TriggerStop(), ["StopSimulation"] = () => new StopSimulation(),
-        ["RepeatingSequence"] = () => new RepeatingSequence(), ["PwmGenerator"] = () => new PwmGenerator(), ["MinMax"] = () => new MinMax(), ["Divide"] = () => new Divide(),
+        ["RepeatingSequence"] = () => new RepeatingSequence(), ["SignalEditor"] = () => new SignalEditor(), ["PwmGenerator"] = () => new PwmGenerator(), ["MinMax"] = () => new MinMax(), ["Divide"] = () => new Divide(),
         ["RelationalOperator"] = () => new Relational(false), ["CompareToConstant"] = () => new Relational(true), ["LogicalOperator"] = () => new Logical(),
         ["Quantizer"] = () => new Quantizer(), ["Backlash"] = () => new Backlash(), ["ManualSwitch"] = () => new ManualSwitch(), ["MultiportSwitch"] = () => new MultiportSwitch(),
         ["Derivative"] = () => new Derivative(), ["Terminator"] = () => new Terminator(),
@@ -998,6 +998,37 @@ internal sealed class RepeatingSequence : Source
         while (k + 2 < t.Length && t[k + 1] <= s) k++;
         double dt = t[k + 1] - t[k];
         return dt > 0 ? y[k] + (y[k + 1] - y[k]) * (s - t[k]) / dt : y[k + 1];
+    }
+}
+/// <summary>
+/// Signalverlauf (Signal Editor): Punkte (Zeit, Wert), dazwischen linear oder als Treppe; nach dem letzten Punkt
+/// halten, wiederholen oder 0. Wird in eine Wiederholte Folge umgerechnet (Expand), so rechnet auch das Gerät.
+/// </summary>
+internal sealed class SignalEditor : Source
+{
+    /// <summary>Periode, wenn nicht wiederholt wird: lang genug für jeden Lauf, als float genau darstellbar</summary>
+    public const double Never = 1e9;
+    private double[] t = [], y = [];
+    public override void Init(Ctx c) => (t, y) = Expand(c.V("Zeiten"), c.V("Werte"), c.P("Interpolation") == 1, (int)c.P("Ende"));
+    public override void Output(Ctx c) => c.Y[0] = RepeatingSequence.At(t, y, c.T);
+    /// <summary>Stützpunkte der Wiederholten Folge. Ende: 0 halten, 1 wiederholen, 2 null</summary>
+    public static (double[] T, double[] Y) Expand(double[] t, double[] y, bool stairs, int end)
+    {
+        if (t.Length != y.Length || t.Length == 0) throw new Exception("Zeiten und Werte: gleich viele, mindestens ein Punkt");
+        if (t[0] < 0) throw new Exception("Zeiten: nicht negativ");
+        for (var i = 1; i < t.Length; i++) if (t[i] < t[i - 1]) throw new Exception("Zeiten: dürfen nicht fallen");
+        if (end == 1 && !(t[^1] > 0)) throw new Exception("Zeiten: zum Wiederholen muss die letzte Zeit (Periode) größer als 0 sein");
+        var T = new List<double>(); var Y = new List<double>();
+        void Add(double a, double b) { T.Add(a); Y.Add(b); }
+        if (t[0] > 0) Add(0, y[0]);
+        for (var i = 0; i < t.Length; i++)
+        {
+            if (stairs && i > 0) Add(t[i], y[i - 1]);
+            Add(t[i], y[i]);
+        }
+        if (end == 2) Add(t[^1], 0);
+        if (end != 1) Add(Math.Max(Never, t[^1] + 1), end == 2 ? 0 : Y[^1]);
+        return (T.ToArray(), Y.ToArray());
     }
 }
 /// <summary>Rechteck mit dem Tastgrad vom Eingang</summary>

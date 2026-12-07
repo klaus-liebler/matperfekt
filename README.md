@@ -43,6 +43,7 @@ npm test     # braucht vorher npm run build:dotnet (Simulationskern in C#) und c
 | `npm run test:quick` | wenige Sekunden | bei jeder kleinen Korrektur: Unit-Tests ohne .NET, C-Compiler und Browser. Dazu die direkt betroffenen Tests als Argument, z. B. `npm run test:quick -- test/measure.test.ts` oder ein einzelner e2e-Lauf `node test/e2e-hardware.mjs` |
 | `npm test` | etwa 1 Minute | Änderungen am Simulationskern, an der Firmware oder an Skripten |
 | `npm run test:full` | etwa 15 Minuten | nur auf Wunsch und vor größeren Releases: Vitest, Doku-Beispiele, .NET-Tests, Produktionsbuild, alle e2e-Läufe |
+| Firmware-Tests (protocol, device-model, vm) | in `npm test` | brauchen einen C-Compiler: `MT_CC`, cc/gcc/clang oder, ohne Installation, emcc aus dem .NET-Workload wasm-tools (`web/test/host-cc.ts`) |
 | `npm run test:hw` | 1 Minute | mit angeschlossenem Board, nach Firmware-Änderungen |
 | `npm run test:hw:mega` | 1 Minute | mit angeschlossenem Arduino Mega (Windows), nach Änderungen an dessen Firmware oder an Web Serial; `node test/hw-mega.mjs flash` schreibt vorher die Firmware |
 
@@ -54,7 +55,7 @@ Voraussetzung: .NET 10 SDK und `dotnet workload install wasm-tools`.
 cd web
 npm run build:dotnet   # veröffentlicht dotnet/MatPerfekt.Wasm und kopiert _framework nach web/public/dotnet
 npm run dev            # Tab „C#-Editor“ → Kompilieren
-npm run test:e2e       # nach npm run build: echter Chromium-Test (npx playwright install chromium)
+npm run test:e2e       # nach npm run build: echter Browser-Test (Playwright-Chromium, sonst Edge; PW_CHANNEL wählt fest)
 dotnet test ../dotnet/MatPerfekt.Tests
 ```
 
@@ -116,6 +117,9 @@ ungespeichert, Strg+S speichert. Nach dem Neuladen sind die Tabs wieder da, soba
 - **Blockparameter** sind Zahlen, Vektoren oder Ausdrücke mit Variablen aus dem Workspace: `2*c1`, `[1 2*w0 w0^2]`. Fehlt eine Variable, ist der Block rot umrandet.
 - **To Workspace** legt ein Signal als Variable ab (`h.T`, `h.Y`), **From Workspace** speist eine Zeitreihe oder eine Matrix `[t y]` ein.
 - **Submodelle:** Block „Submodell“, innen Submodelleingang und -ausgang. Doppelklick öffnet, „▲ Nach außen“ führt zurück.
+- **Signalverlauf** (Bibliothek ▸ Quellen, Vorbild Simulink Signal Editor): Sollwertprofile aus Punkten, im
+  Eigenschaftenfenster mit der Maus gezeichnet (Klick setzt, Ziehen verschiebt, Doppelklick löscht), linear oder als Treppe,
+  danach halten, wiederholen oder 0. Läuft auch auf dem Gerät.
 - **Platz für große Modelle**: Dateiliste und Blockbibliothek lassen sich mit ◂ im Kopf, im Ribbon (Simulation ▸ Ansicht:
   „Dateiliste“, „Bibliothek“) oder mit **Strg+B** bzw. **Strg+Umschalt+B** ausblenden; eine schmale Leiste am Rand blendet sie
   wieder ein. Der Zustand bleibt gemerkt.

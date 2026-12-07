@@ -3,6 +3,7 @@ import { portsOf } from '../engine/submodel';
 import type { Diagram } from '../engine/model';
 import { inputsOf, outputsOf, resolve, type BlockType, type ParamValue } from '../engine/block';
 import { rootsPoly } from '../engine/library';
+import { signalPolyline } from '../engine/signal-editor';
 
 export interface Look { w: number; h: number; ni: number; no: number; svg: string }
 
@@ -71,6 +72,14 @@ const wy = (p: (name: string) => ParamValue, h: number) => (p('Eingang') === 1 ?
 /** Form und Inhalt. outline: Umriss statt des Rechtecks */
 function draw(bt: BlockType, p: (name: string) => ParamValue, h: number): { w: number; art: string; outline?: string; round?: boolean; bar?: boolean } {
   if (bt.type === 'Lookup') return { w: 60, art: `<g transform="translate(14,8)"><path class="axes" d="M1 23H31M1 1V23"/><path d="${curvePath(p('X'), p('Y'), 32, 24, p('Interpolation') === 1)}"/></g>` };
+  if (bt.type === 'SignalEditor') {
+    let d = 'M3 20L10 20L13 6L22 6L25 20H30';
+    try {
+      const t = p('Zeiten'), y = p('Werte');
+      if (Array.isArray(t) && Array.isArray(y)) { const s = signalPolyline(t, y, p('Interpolation') === 1, Number(p('Ende'))); d = curvePath(s.x, s.y, 32, 24); }
+    } catch { /* ungültige Punkte: Beispielkurve */ }
+    return { w: 60, art: `<g transform="translate(14,8)"><path class="axes" d="M1 1V23M1 22H31"/><path d="${d}"/></g>` };
+  }
   const c = CURVES[bt.type];
   if (c) return { w: 60, art: `<g transform="translate(14,8)"><path class="axes" d="${c.axes}"/><path d="${c.d}"/></g>` };
   switch (bt.type) {

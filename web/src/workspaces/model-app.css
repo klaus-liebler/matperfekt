@@ -108,6 +108,11 @@ model-app.no-palette { grid-template-columns: 26px minmax(0, 1fr); }
 .ma-curve { margin-top: 6px; }
 .ma-preview { width: 100%; height: 90px; background: #fff; border: 1px solid var(--ui-color-border-soft); box-sizing: border-box; padding: 4px; }
 .ma-preview path { fill: none; stroke: #1d4ed8; stroke-width: 1.5; vector-effect: non-scaling-stroke; } .ma-preview .axes { stroke: #cbd5e1; }
+.ma-signal { width: 100%; height: auto; background: #fff; border: 1px solid var(--ui-color-border-soft); box-sizing: border-box; cursor: crosshair; touch-action: none; user-select: none; }
+.ma-signal .grid { stroke: #eef2f7; } .ma-signal .grid.zero { stroke: #cbd5e1; } .ma-signal .axes { fill: none; stroke: #94a3b8; }
+.ma-signal .tick { font-size: 9px; fill: #64748b; }
+.ma-signal .sig { fill: none; stroke: #1d4ed8; stroke-width: 1.6; }
+.ma-signal circle { fill: #fff; stroke: #1d4ed8; stroke-width: 1.6; cursor: grab; } .ma-signal circle:hover { fill: #1d4ed8; }
 .ma-table { width: 100%; border-collapse: collapse; margin: 4px 0; font-size: 12px; }
 .ma-table th { text-align: left; font-weight: 600; padding: 1px 2px; }
 .ma-table td { padding: 1px 2px; } .ma-table td:last-child { width: 22px; }

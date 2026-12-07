@@ -134,6 +134,23 @@ voll nach 2 s (mittlerer Zulauf 0,5 je s), h = 1
 ```
 
 ```csharp test
+// Signalverlauf (Signal Editor): Sollwertprofil aus Punkten. Im Modelleditor zeichnet man es mit der Maus
+// (Eigenschaften ▸ Verlauf); hier dieselben Punkte im Skript: Rampe auf 2 bis 3 s, halten, Sprung auf 1 bei 6 s
+var m = new Model(8, 0.5);
+var w = m.Add("SignalEditor", new { Zeiten = new[] { 0.0, 3, 6, 6 }, Werte = new[] { 0.0, 2, 2, 1 } }, "Sollwert");
+var treppe = m.Add("SignalEditor", new { Zeiten = new[] { 0.0, 2, 4 }, Werte = new[] { 1.0, 3, 0 }, Interpolation = 1, Ende = 1 }, "Treppe");
+m.Connect(w, m.Add("SubOut", null, "w")).Connect(treppe, m.Add("SubOut", null, "z"));
+var r = Simulate(m);
+Print("w: " + string.Join(" ", r.Out["w"].Y.Where((_, i) => i % 2 == 0).Select(Num)));
+Print("z: " + string.Join(" ", r.Out["z"].Y.Where((_, i) => i % 2 == 0).Select(Num)));
+```
+
+```text
+w: 0 0.66667 1.3333 2 2 2 1 1 1
+z: 1 1 3 3 1 1 3 3 1
+```
+
+```csharp test
 // Dieselbe Strecke dreimal: Nullstellen/Pole (Polpaar −1 ± 2j), Zustandsraum und diskret mit Ts = 0,1 s (ZOH-Diskretisierung aus C2d).
 // Goto/From verteilen den Sprung ohne Leitungen
 var G = Zpk(new Complex[0], new[] { new Complex(-1, 2), new Complex(-1, -2) }, 5);
