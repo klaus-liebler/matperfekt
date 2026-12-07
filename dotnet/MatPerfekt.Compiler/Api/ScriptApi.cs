@@ -370,6 +370,9 @@ namespace MatPerfekt.Scripting
             Matrix m => m.Length == 1 ? m[0] : m.ToArray(),
             TimeSeries s => s.T.SelectMany((t, i) => new[] { t, s.Y[i] }).ToArray(), // wie eine Matrix [t y]
             string s => s, // Ausdruck mit Workspace-Variablen
+            // Bedienelemente als Wert: m["Wert"] = an ? slider : 0 ist wegen object als Zieltyp ein Slider, kein double
+            Slider sl => sl.Value,
+            Toggle tg => tg.Value ? 1.0 : 0.0,
             _ => throw new ArgumentException($"{(id == null ? "" : $"Parameter {id}.{name}: ")}Zahl oder double[] erwartet, nicht {v?.GetType().Name ?? "null"}"),
         };
 

@@ -147,4 +147,22 @@ public class UiTests
         Assert.Null(runner.Dispatch("""{"tick":0.1}""", host.Call));
         Assert.DoesNotContain(host.Calls, c => c.Op == "print");
     }
+
+    /// <summary>Segelboot „Am Ruder: Sie selbst“: handruder["Wert"] = an ? hand : 0 übergibt (Zieltyp object) den Slider selbst.</summary>
+    [Fact]
+    public void SliderAndToggleAsBlockParameter()
+    {
+        var (_, host, r) = Run("""
+            var hand = Slider("Ihr Ruder", -30, 30, 12);
+            var an = Toggle("An", true);
+            var m = new Model(1, 0.1);
+            var c = m.Add("Constant", new { Wert = 0 });
+            c["Wert"] = an ? hand : 0;
+            Print(c["Wert"]);
+            c["Wert"] = an;
+            Print(c["Wert"]);
+            """);
+        Assert.True(r.Success, r.Error + string.Join("; ", (r.Diagnostics ?? []).Select(d => d.Message)));
+        Assert.Equal(new[] { "12", "1" }, host.Ops("print").Select(j => JsonDocument.Parse(j).RootElement.GetString()!.Trim()));
+    }
 }
