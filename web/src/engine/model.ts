@@ -15,11 +15,12 @@ export const SOLVERS = { ode45: 'Dormand-Prince (ode45), variabel', rk4: 'Runge-
 export type Solver = keyof typeof SOLVERS;
 export const DASHES = { solid: 'durchgezogen', dashed: 'gestrichelt', dotted: 'gepunktet' };
 export type ShapeType = 'text' | 'line' | 'rect';
-/** Grafik im Diagramm. Linie: von (x, y) nach (x+w, y+h). Farben als #rrggbb, ohne fill ist ein Rechteck durchsichtig */
+/** Grafik im Diagramm. Linie: von (x, y) nach (x+w, y+h). Farben als #rrggbb, ohne fill ist ein Rechteck durchsichtig.
+ *  title: Überschrift eines Rechtecks oben links (Bereich wie „Regler“, „Regelstrecke“) */
 export interface Shape {
   type: ShapeType; x: number; y: number; w: number; h: number; color: string;
   text?: string; size?: number; bold?: boolean; italic?: boolean;
-  width?: number; dash?: keyof typeof DASHES; arrow?: boolean; fill?: string;
+  width?: number; dash?: keyof typeof DASHES; arrow?: boolean; fill?: string; title?: string;
 }
 export interface Diagram { blocks: BlockInstance[]; lines: Line[]; shapes?: Shape[] }
 export interface Model extends Diagram {

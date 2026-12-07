@@ -117,6 +117,9 @@ ungespeichert, Strg+S speichert. Nach dem Neuladen sind die Tabs wieder da, soba
 - **To Workspace** legt ein Signal als Variable ab (`h.T`, `h.Y`), **From Workspace** speist eine Zeitreihe oder eine Matrix `[t y]` ein.
 - **Submodelle:** Block „Submodell“, innen Submodelleingang und -ausgang. Doppelklick öffnet, „▲ Nach außen“ führt zurück.
 - **Grafik** (Bibliothek ▸ Grafik): Text, Linie und Rechteck zum Beschriften; Zoom mit Strg+Plus/Minus/0, Raster im Menü Simulation.
+  Ein Rechteck mit **Titel** wird zum farbigen **Bereich** hinter den Blöcken: Im Eigenschaftenfenster setzen die Knöpfe
+  „Eingabe“ (grün), „Regler“ (blau), „Regelstrecke“ (orange) und „Ausgabe“ (lila) Titel und Farben, der Titel lässt sich frei ändern.
+  Verschieben, Größe, Mehrfachauswahl und Rückgängig wie bei jeder Grafik. Beispiele: `schwebekoerper-mega`, `praktikum-dfrs-strecke`.
 - **Kennlinie** (Unstetigkeiten): Stützpunkte als Tabelle, Einfügen aus Excel mit Strg+V, CSV-Import und -Export (Trennzeichen `;`, `,` oder Tab,
   Dezimalkomma geht). Interpolation linear, Stufe oder Spline, außerhalb halten oder linear verlängern.
 - **PTn (T_E, T_B)** (Kontinuierlich): Strecke aus Ersatztotzeit T_E und Ausgleichszeit T_B der Wendetangente. Nach Strejc werden daraus n gleiche

@@ -77,6 +77,15 @@ describe('Board-Profile', () => {
     expect(types).toEqual(expect.arrayContaining(['PwmOut', 'Servo', 'AnalogIn', 'PID']));
     expect(ioProblems(doc.model.blocks, boardOf(doc.model.board).caps)).toEqual(new Map());
     expect(ioProblems(doc.model.blocks, ESP32S3).get('Höhe')).toMatch(/Pin 54 geht nicht als analoger Eingang/);
+    // Trimmung der Klappe (Mechanik ohne genaue Nullstellung): −30 … +90°, zur Klappe addiert vor dem Servo
+    const trim = doc.model.blocks.find(b => b.id === 'Trimmung Klappe')!;
+    expect([trim.type, trim.params.Startwert, trim.params.Min, trim.params.Max]).toEqual(['VariableValue', 0, -30, 90]);
+    const into = (id: string) => doc.model.lines.filter(l => l.to.block === id).map(l => l.from.block).sort();
+    expect([into('Klappe + Trimmung'), into('Störklappe')]).toEqual([['Klappe', 'Trimmung Klappe'], ['Klappe + Trimmung']]);
+    // Farbige Bereiche, jeder Block in genau einem
+    const areas = doc.model.shapes!.filter(s => s.title);
+    expect(areas.map(a => a.title)).toEqual(['Eingabe', 'Regler', 'Regelstrecke (Arduino Mega)', 'Ausgabe']);
+    for (const b of doc.model.blocks) expect(areas.filter(a => b.x > a.x && b.x < a.x + a.w && b.y > a.y && b.y < a.y + a.h).length).toBe(1);
   });
 
   it('Beispiel mega-blink: Puls → LED „L“ an Pin 13, am Arduino Mega 2560 geprüft (test:hw:mega blink)', () => {

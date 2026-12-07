@@ -63,7 +63,8 @@ const COLOR = /^#[0-9a-f]{6}$/i;
 function isShape(s: Shape): boolean {
   if (!s || ![s.x, s.y, s.w, s.h].every(isNum) || !COLOR.test(s.color)) return false;
   if (s.type === 'text') return isStr(s.text) && isNum(s.size);
-  return (s.type === 'line' || s.type === 'rect') && isNum(s.width) && Object.hasOwn(DASHES, s.dash ?? '') && (s.fill === undefined || COLOR.test(s.fill));
+  return (s.type === 'line' || s.type === 'rect') && isNum(s.width) && Object.hasOwn(DASHES, s.dash ?? '') && (s.fill === undefined || COLOR.test(s.fill))
+    && (s.title === undefined || (s.type === 'rect' && isStr(s.title)));
 }
 
 function checkDiagram(m: Diagram, depth = 0) {

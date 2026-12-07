@@ -86,7 +86,9 @@ model-app.no-palette { grid-template-columns: minmax(0, 1fr); }
 #diagram .hit { stroke: transparent; stroke-width: 10; pointer-events: stroke; } #diagram .hit.h { cursor: ns-resize; } #diagram .hit.v { cursor: ew-resize; }
 #diagram .knob-art { display: none; }
 /* Grafik (ui/shapes.ts) */
-#diagram .shape { cursor: move; } #diagram .shape text { user-select: none; }
+#diagram .shape { cursor: move; } #diagram .shape text { user-select: none; } #diagram .shape .area-title { pointer-events: none; }
+.ma-props .ma-row.ma-areas { display: flex; flex-wrap: wrap; gap: 4px; } .ma-areas .ma-key { flex-basis: 100%; }
+.ma-areas .ma-area { padding: 2px 8px; font-size: 12px; border: 1px solid; border-radius: var(--ui-radius-sm); cursor: pointer; }
 #diagram .grab { fill: transparent; stroke: transparent; stroke-width: 10; }
 #diagram path.grab { fill: none; pointer-events: stroke; }
 #diagram .shape.sel path:not(.grab), #diagram .shape.sel rect:not(.grab, .handle) { filter: drop-shadow(0 0 2px var(--ui-color-accent)); }

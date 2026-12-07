@@ -9,6 +9,54 @@
     "board": "mega2560",
     "shapes": [
       {
+        "type": "rect",
+        "x": 0,
+        "y": 30,
+        "w": 300,
+        "h": 380,
+        "color": "#16a34a",
+        "width": 1.5,
+        "dash": "dashed",
+        "fill": "#f0fdf4",
+        "title": "Eingabe"
+      },
+      {
+        "type": "rect",
+        "x": 320,
+        "y": 30,
+        "w": 300,
+        "h": 170,
+        "color": "#2563eb",
+        "width": 1.5,
+        "dash": "dashed",
+        "fill": "#eff6ff",
+        "title": "Regler"
+      },
+      {
+        "type": "rect",
+        "x": 640,
+        "y": 30,
+        "w": 200,
+        "h": 380,
+        "color": "#d97706",
+        "width": 1.5,
+        "dash": "dashed",
+        "fill": "#fffbeb",
+        "title": "Regelstrecke (Arduino Mega)"
+      },
+      {
+        "type": "rect",
+        "x": 860,
+        "y": 30,
+        "w": 200,
+        "h": 380,
+        "color": "#9333ea",
+        "width": 1.5,
+        "dash": "dashed",
+        "fill": "#faf5ff",
+        "title": "Ausgabe"
+      },
+      {
         "type": "text",
         "x": 20,
         "y": -60,
@@ -32,10 +80,10 @@
       {
         "type": "text",
         "x": 20,
-        "y": 420,
+        "y": 430,
         "w": 0,
         "h": 0,
-        "text": "Board ▸ Arduino Mega 2560, Gerät ▸ Arduino verbinden, dann Echtzeit. Sollwert mit ↑/↓, Störklappe mit Bild↑/Bild↓ (0 … 90°)",
+        "text": "Board ▸ Arduino Mega 2560, Gerät ▸ Arduino verbinden, dann Echtzeit. Sollwert mit ↑/↓, Störklappe mit Bild↑/Bild↓ (0 … 90°); „Trimmung Klappe“ (−30 … +90°) gleicht die Nullstellung der Mechanik aus",
         "size": 12,
         "color": "#475569"
       }
@@ -44,7 +92,7 @@
       {
         "id": "Sollwert",
         "type": "VariableValue",
-        "x": 20,
+        "x": 30,
         "y": 60,
         "params": {
           "Startwert": 50,
@@ -59,8 +107,8 @@
       {
         "id": "Höhe",
         "type": "AnalogIn",
-        "x": 20,
-        "y": 170,
+        "x": 680,
+        "y": 180,
         "params": {
           "Pin": 54,
           "Min": 0,
@@ -71,8 +119,8 @@
       {
         "id": "Regelabweichung",
         "type": "Sum",
-        "x": 180,
-        "y": 70,
+        "x": 350,
+        "y": 80,
         "params": {
           "Vorzeichen2": -1
         }
@@ -80,8 +128,8 @@
       {
         "id": "PI-Regler",
         "type": "PID",
-        "x": 300,
-        "y": 60,
+        "x": 470,
+        "y": 70,
         "params": {
           "Struktur": 1,
           "Kp": 40,
@@ -96,8 +144,8 @@
       {
         "id": "Lüfter",
         "type": "PwmOut",
-        "x": 470,
-        "y": 70,
+        "x": 680,
+        "y": 80,
         "params": {
           "Pin": 11,
           "Frequenz": 25000
@@ -106,8 +154,8 @@
       {
         "id": "Klappe",
         "type": "VariableValue",
-        "x": 20,
-        "y": 300,
+        "x": 30,
+        "y": 215,
         "params": {
           "Startwert": 0,
           "Min": 0,
@@ -121,8 +169,8 @@
       {
         "id": "Störklappe",
         "type": "Servo",
-        "x": 300,
-        "y": 310,
+        "x": 680,
+        "y": 290,
         "params": {
           "Pin": 9,
           "MinPuls": 1000,
@@ -132,8 +180,8 @@
       {
         "id": "Verlauf",
         "type": "Scope",
-        "x": 620,
-        "y": 150,
+        "x": 890,
+        "y": 210,
         "params": {
           "Eingaenge": 3
         }
@@ -141,8 +189,8 @@
       {
         "id": "Stellgröße",
         "type": "Scope",
-        "x": 620,
-        "y": 40,
+        "x": 890,
+        "y": 60,
         "params": {
           "Eingaenge": 1
         }
@@ -150,8 +198,8 @@
       {
         "id": "h",
         "type": "ToWorkspace",
-        "x": 470,
-        "y": 190,
+        "x": 890,
+        "y": 320,
         "params": {
           "Variable": "h"
         }
@@ -159,10 +207,32 @@
       {
         "id": "u",
         "type": "ToWorkspace",
-        "x": 470,
-        "y": 10,
+        "x": 890,
+        "y": 140,
         "params": {
           "Variable": "u"
+        }
+      },
+      {
+        "id": "Trimmung Klappe",
+        "type": "VariableValue",
+        "x": 30,
+        "y": 320,
+        "params": {
+          "Startwert": 0,
+          "Min": -30,
+          "Max": 90,
+          "Skalierung": 0,
+          "Schrittweite": 1
+        }
+      },
+      {
+        "id": "Klappe + Trimmung",
+        "type": "Sum",
+        "x": 230,
+        "y": 290,
+        "params": {
+          "Vorzeichen2": 1
         }
       }
     ],
@@ -232,17 +302,6 @@
       },
       {
         "from": {
-          "block": "Klappe",
-          "port": 0
-        },
-        "to": {
-          "block": "Störklappe",
-          "port": 0
-        },
-        "name": "Klappe"
-      },
-      {
-        "from": {
           "block": "Sollwert",
           "port": 0
         },
@@ -265,23 +324,52 @@
       },
       {
         "from": {
-          "block": "Klappe",
-          "port": 0
-        },
-        "to": {
-          "block": "Verlauf",
-          "port": 2
-        },
-        "name": "Klappe"
-      },
-      {
-        "from": {
           "block": "Höhe",
           "port": 0
         },
         "to": {
           "block": "h",
           "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Klappe",
+          "port": 0
+        },
+        "to": {
+          "block": "Klappe + Trimmung",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Trimmung Klappe",
+          "port": 0
+        },
+        "to": {
+          "block": "Klappe + Trimmung",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Klappe + Trimmung",
+          "port": 0
+        },
+        "to": {
+          "block": "Störklappe",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Klappe + Trimmung",
+          "port": 0
+        },
+        "to": {
+          "block": "Verlauf",
+          "port": 2
         }
       }
     ]

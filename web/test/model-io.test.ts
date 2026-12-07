@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { History, ModelFileError, parse, serialize, usesCSharp } from '../src/model-io';
 import { exampleModel } from '../src/model-store';
+import { area, AREAS } from '../src/ui/shapes';
 
 describe('Modelldatei', () => {
   it('Rundreise: serialisieren und wieder lesen', () => {
@@ -54,6 +55,15 @@ describe('Modelldatei', () => {
     expect(parse(serialize({ name: 'g', model, csharp: '' })).model).toEqual(model);
     for (const broken of [{ ...model.shapes[0], dash: 'wellig' }, { ...model.shapes[2], size: 'groß' }, { ...model.shapes[0], fill: 'javascript:' }, { type: 'kreis', x: 0, y: 0 }])
       expect(() => parse(serialize({ name: 'g', model: { ...model, shapes: [broken as never] }, csharp: '' }))).toThrow(/Grafik/);
+  });
+
+  it('Bereiche: Rechteck mit Titel (Eingabe, Regler, Regelstrecke, Ausgabe) wird gespeichert, Titel nur bei Rechtecken', () => {
+    const model = { ...exampleModel(), shapes: [area('Regler', 320, 30, 300, 170), { ...area('Eingabe', 0, 30, 300, 380), title: 'Eingabe: Bedienung' }] };
+    expect(model.shapes[0]).toEqual({ type: 'rect', x: 320, y: 30, w: 300, h: 170, width: 1.5, dash: 'dashed', title: 'Regler', color: '#2563eb', fill: '#eff6ff' });
+    expect(parse(serialize({ name: 'b', model, csharp: '' })).model.shapes).toEqual(model.shapes);
+    for (const broken of [{ ...model.shapes[0], title: 7 }, { type: 'line', x: 0, y: 0, w: 1, h: 1, color: '#000000', width: 1, dash: 'solid', title: 'Regler' }])
+      expect(() => parse(serialize({ name: 'b', model: { ...model, shapes: [broken as never] }, csharp: '' }))).toThrow(/Grafik/);
+    expect(Object.keys(AREAS)).toEqual(['Eingabe', 'Regler', 'Regelstrecke', 'Ausgabe']);
   });
 
   it('erkennt C#-Blöcke', () => {

@@ -31,6 +31,10 @@ Begründung in `entscheidungen.md`, 7.12.2026). **Aufzeichnen** (Messen in den S
 
 ## Anschlussplan Schwebekörper
 
+Klappe: Die Mechanik hat nicht immer eine genaue Nullstellung. In beiden Schwebekörper-Beispielen addiert „Trimmung Klappe“
+(Schieber, −30 … +90°, Start 0) einen festen Winkel vor dem Servo; einmal am Aufbau einstellen, dann Modell speichern.
+
+
 Beispiel `modelle/schwebekoerper-mega`: PI-Regler im Browser, Höhe in Prozent, Störklappe von Hand.
 
 ```text

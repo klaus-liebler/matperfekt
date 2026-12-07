@@ -45,6 +45,13 @@ describe('Praktikum: DFRS-Strecke am Arduino Mega', () => {
     expect(model.blocks.find(b => b.id === 'Klappenstellung')!.params.Startwert).toBe(1);
   });
 
+  it('Trimmung Klappe (−30…+90°, Start 0) gleicht die Nullstellung aus; Bereiche Eingabe, Regelstrecke, Ausgabe', () => {
+    const trim = model.blocks.find(b => b.id === 'Trimmung Klappe')!;
+    expect([trim.type, trim.params.Startwert, trim.params.Min, trim.params.Max]).toEqual(['VariableValue', 0, -30, 90]);
+    expect(last(simulateIn(dn, withInputs({ Klappenstellung: 2, 'Trimmung Klappe': -5 })), 'Klappe in °')).toBe(25);
+    expect(model.shapes!.filter(s => s.title).map(s => s.title!.split(':')[0])).toEqual(['Eingabe', 'Regelstrecke', 'Regelstrecke', 'Ausgabe']);
+  });
+
   it('Kennlinie HFM5 hält die Ränder (Clip wie im Original)', async () => {
     expect(last(simulateIn(dn, withInputs({ A3: 0.5 })), 'm1 in kg/h')).toBeGreaterThan(0);
     expect(last(simulateIn(dn, withInputs({ A3: 5 })), 'm1 in kg/h')).toBe(370);
