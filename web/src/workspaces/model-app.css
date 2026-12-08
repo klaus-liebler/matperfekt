@@ -162,6 +162,13 @@ model-app.no-palette { grid-template-columns: 26px minmax(0, 1fr); }
 :is(scope-window, mechanics-window) button:hover:not(:disabled), :is(scope-window, mechanics-window) button.on { background: #475569; } :is(scope-window, mechanics-window) button:disabled { opacity: .35; cursor: default; }
 :is(scope-window, mechanics-window) nav { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 3px 6px; border-bottom: 1px solid #3b4252; }
 :is(scope-window, mechanics-window) nav i { width: 1px; height: 16px; margin: 0 4px; background: #475569; }
+/* Werkzeugknöpfe mit Symbol (ui/tool-icons.ts) und Text; schmales Fenster: nur das Symbol, der Tooltip nennt Name und Bedienung */
+scope-window { container-type: inline-size; }
+:is(scope-window, .sa-fig-tools) button.has-icon { display: inline-flex; align-items: center; gap: 4px; }
+:is(scope-window, .sa-fig-tools) .ti { flex: none; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+:is(scope-window, .sa-fig-tools) .ti .f { fill: currentColor; stroke: none; } :is(scope-window, .sa-fig-tools) .ti .t { stroke-width: 1.1; opacity: .75; }
+/* nur Symbol: Text auf Schriftgröße 0 (bleibt im DOM für Tooltip, Vorlesen und Tests) */
+@container (max-width: 620px) { scope-window nav button.has-icon { font-size: 0; gap: 0; padding: 4px 5px; } }
 .sw-axes { display: flex; flex-wrap: wrap; gap: 10px; padding: 5px 10px; border-bottom: 1px solid #3b4252; }
 .sw-axes input { width: 64px; margin-left: 5px; padding: 2px 5px; border: 1px solid #475569; border-radius: 3px; background: #11151c; color: inherit; font: inherit; }
 .sw-span { display: flex; align-items: center; gap: 4px; margin: 0 4px; font-size: 12px; } .sw-span select { padding: 1px 3px; border: 1px solid #475569; border-radius: 3px; background: #11151c; color: inherit; font: inherit; }

@@ -8,8 +8,9 @@ import { SERIES } from '@klaus-liebler/ui-shell/ui/colors.ts';
 import { DARK_SERIES, type Ctx2D, type GuideLine, type Plotted } from './scope';
 
 export interface Pt { x: number; y: number }
-/** Gerade durch zwei Punkte; Tangente an Linie series des Teilbilds bei at, Ausgleich über [from, to] */
-export type Drawing = { kind: 'line'; a: Pt; b: Pt } | { kind: 'tangent'; series: number; at: number; from: number; to: number };
+/** Gerade durch zwei Punkte; Waagrechte bei y; Senkrechte bei x; Tangente an Linie series des Teilbilds bei at, Ausgleich über [from, to] */
+export type Drawing = { kind: 'line'; a: Pt; b: Pt } | { kind: 'hline'; y: number } | { kind: 'vline'; x: number }
+  | { kind: 'tangent'; series: number; at: number; from: number; to: number };
 /** Kurve eines Teilbilds; label und color (wie im Diagramm) kennzeichnen bei mehreren Kurven, an welcher eine Tangente liegt */
 export interface Curve { x: ArrayLike<number>; y: ArrayLike<number>; label?: string; color?: string }
 /** Unendliche Gerade: y = y0 + slope · (x − x0), senkrecht: x = x0. source: Index der Zeichnung, −1 für Hilfslinien */
@@ -173,7 +174,9 @@ export function infiniteLines(drawings: Drawing[], curves: Curve[], guides: Guid
       const dx = d.b.x - d.a.x, dy = d.b.y - d.a.y;
       if (dx === 0 && dy === 0) return;
       out.push(dx === 0 ? { x0: d.a.x, y0: d.a.y, slope: 0, vertical: true, source: i } : { x0: d.a.x, y0: d.a.y, slope: dy / dx, source: i });
-    } else {
+    } else if (d.kind === 'hline') out.push({ x0: 0, y0: d.y, slope: 0, source: i });
+    else if (d.kind === 'vline') out.push({ x0: d.x, y0: 0, slope: 0, vertical: true, source: i });
+    else {
       const c = curves[d.series], t = c && tangentLine(d, c);
       if (t) out.push({ x0: t.x, y0: t.y, slope: t.slope, source: i });
     }
@@ -181,6 +184,20 @@ export function infiniteLines(drawings: Drawing[], curves: Curve[], guides: Guid
   for (const g of guides) {
     if (g.y !== undefined) out.push({ x0: 0, y0: g.y, slope: 0, source: -1 });
     else if (g.x !== undefined) out.push({ x0: g.x, y0: 0, slope: 0, vertical: true, source: -1 });
+  }
+  return out;
+}
+
+/** Schnittpunkte einer Waagrechten (y) oder Senkrechten (x) mit einer Kurve: lineare Interpolation zwischen den Werten */
+export function curveCrossings(d: Extract<Drawing, { kind: 'hline' | 'vline' }>, c: Curve): Pt[] {
+  if (d.kind === 'vline') { const y = valueAt(c, d.x); return y !== undefined && Number.isFinite(y) && d.x >= c.x[0] && d.x <= c.x[c.x.length - 1] ? [{ x: d.x, y }] : []; }
+  const out: Pt[] = [];
+  for (let i = 1; i < c.x.length; i++) {
+    const a = c.y[i - 1] - d.y, b = c.y[i] - d.y;
+    if (!Number.isFinite(a) || !Number.isFinite(b) || (a > 0) === (b > 0) || a === b) continue;
+    if (b === 0 && i < c.x.length - 1) continue; // genau auf einem Wert: einmal zählen (beim nächsten Paar)
+    const f = a / (a - b);
+    out.push({ x: c.x[i - 1] + f * (c.x[i] - c.x[i - 1]), y: d.y });
   }
   return out;
 }
@@ -217,8 +234,11 @@ export const fmt = (v: number) => (Number.isFinite(v) ? String(+v.toPrecision(4)
  * Griffe einer Zeichnung in Datenkoordinaten: Gerade a, b; Tangente Berührpunkt (auf der Kurve), Fensterränder links und
  * rechts. edgeY: Höhe der Fenstergriffe (am oberen Rand des Teilbilds, damit sie nicht am Berührpunkt kleben), sonst auf der Tangente.
  */
-export function handlesOf(d: Drawing, curves: Curve[], edgeY?: number): Pt[] {
+export function handlesOf(d: Drawing, curves: Curve[], edgeY?: number, lim?: Pick<Plotted, 'xlim' | 'ylim'>): Pt[] {
   if (d.kind === 'line') return [d.a, d.b];
+  // Waagrechte: Griff links im Teilbild, Senkrechte: Griff oben
+  if (d.kind === 'hline') return [{ x: lim ? lim.xlim[0] + (lim.xlim[1] - lim.xlim[0]) * 0.03 : 0, y: d.y }];
+  if (d.kind === 'vline') return [{ x: d.x, y: lim ? lim.ylim[1] - (lim.ylim[1] - lim.ylim[0]) * 0.05 : 0 }];
   const t = curves[d.series] && tangentLine(d, curves[d.series]);
   if (!t) return [];
   const on = (x: number) => ({ x, y: edgeY ?? t.y + t.slope * (x - t.x) });
@@ -277,6 +297,21 @@ export function paintDrawings(g: Ctx2D, p: Plotted, drawings: Drawing[], curves:
     const m = on(d.at);
     label(`${curveName(d.series)}Steigung ${fmt(t.slope)}${unit ? '/s' : ''} bei ${fmt(d.at)}${unit} (Fenster ${fmt(Math.abs(d.to - d.from))}${unit})`, Math.max(a[0], b[0]) + 8, m[1] + 16);
   });
+  // Waagrechte und Senkrechte: Wert an der Linie, Schnittpunkte mit den Kurven (höchstens fünf je Kurve) mit Koordinaten
+  const curveCross: Pt[] = [];
+  drawings.forEach((d, i) => {
+    if (d.kind !== 'hline' && d.kind !== 'vline') return;
+    const color = i === o.selected ? sel : ink;
+    if (d.kind === 'hline') label(`y = ${fmt(d.y)}`, L + 4, p.py(d.y) - 4, color);
+    else label(`${unit ? 't' : 'x'} = ${fmt(d.x)}${unit}`, p.px(d.x) + 4, T + 12, color);
+    curves.forEach(c => curveCross.push(...curveCrossings(d, c).slice(0, 5)));
+  });
+  for (const q of curveCross) {
+    const x = p.px(q.x), y = p.py(q.y);
+    if (x < L || x > L + W || y < T || y > T + H) continue;
+    g.fillStyle = ink; g.strokeStyle = halo; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 4, 0, 2 * Math.PI); g.fill(); g.stroke();
+    label(`(${fmt(q.x)}${unit} | ${fmt(q.y)})`, x + 7, y + 14);
+  }
   // Schnittpunkte mit Koordinaten; auf einer Tangente zusätzlich der Abstand in x zwischen ihren Schnittpunkten (T_B)
   const cross = crossings(lines).filter(q => { const x = p.px(q.x), y = p.py(q.y); return x >= L && x <= L + W && y >= T && y <= T + H; });
   for (const q of cross) {
@@ -295,7 +330,7 @@ export function paintDrawings(g: Ctx2D, p: Plotted, drawings: Drawing[], curves:
     label(`Δ = ${fmt(hi - lo)}${unit}`, (p.px(lo) + p.px(hi)) / 2 - 24, y + 9, i === o.selected ? sel : ink);
   });
   if (o.handles) drawings.forEach((d, i) => {
-    handlesOf(d, curves, edgeHandleY(p)).forEach((h, k) => {
+    handlesOf(d, curves, edgeHandleY(p), p).forEach((h, k) => {
       const x = p.px(h.x), y = p.py(h.y);
       g.fillStyle = i === o.selected ? sel : ink; g.strokeStyle = o.dark ? '#111' : 'white'; g.lineWidth = 1.5; g.beginPath();
       // Tangente: runder Griff im Berührpunkt, Fensterränder als schmale Leisten oben am Band
@@ -317,5 +352,6 @@ const pt = (p: unknown): p is Pt => !!p && num((p as Pt).x) && num((p as Pt).y);
 export function validDrawings(v: unknown): v is Drawing[][] {
   return Array.isArray(v) && v.every(list => Array.isArray(list) && list.every((d: Drawing) =>
     d?.kind === 'line' ? pt(d.a) && pt(d.b)
+      : d?.kind === 'hline' ? num(d.y) : d?.kind === 'vline' ? num(d.x)
       : d?.kind === 'tangent' && Number.isInteger(d.series) && d.series >= 0 && num(d.at) && num(d.from) && num(d.to)));
 }

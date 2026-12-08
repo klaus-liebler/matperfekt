@@ -3,8 +3,9 @@
 // Leisten oben am Band = Ränder des kleinen Ausgleichsfensters für die Steigung), Wendepunkt suchen, Löschen (Entf), Rückgängig (Strg+Z), Export als PNG und SVG.
 // Die Zeichnungen gehören dem Gastgeber (Scope: Modelldatei, Skript: je Diagramm); hier nur Bedienung und Verlauf.
 import { html, type TemplateResult } from 'lit';
+import { toolIcon } from './tool-icons';
 import type { GuideLine, Plotted } from './scope';
-import { defaultTangentWindow, edgeHandleY, findInflection, handlesOf, maxTangentWindow, infiniteLines, paintDrawings, type Curve, type Drawing, type PaintOptions, type Pt } from './drawings';
+import { valueAt, defaultTangentWindow, edgeHandleY, findInflection, handlesOf, maxTangentWindow, infiniteLines, paintDrawings, type Curve, type Drawing, type PaintOptions, type Pt } from './drawings';
 import type { Ctx2D } from './scope';
 
 /** Ein Teilbild auf einer Canvas: Index (wie in drawings), Lage in Pixeln, Kurven für Tangenten, Hilfslinien für Schnittpunkte */
@@ -20,7 +21,7 @@ export interface DrawHost {
   redraw(): void;
 }
 
-type Tool = 'line' | 'tangent' | 'inflection';
+type Tool = 'line' | 'hline' | 'vline' | 'tangent' | 'inflection';
 /** Nächster Griff höchstens 9 px vom Mauszeiger; keiner: −1 */
 function nearestHandle(hs: Pt[], p: Plotted, mx: number, my: number) {
   let best = -1, dist = 9;
@@ -117,8 +118,8 @@ export class DrawTools {
     // Griffe: die der gewählten Zeichnung zuerst
     const order = list.map((_, i) => i).sort((a, b) => Number(this.isSel(ax.index, b)) - Number(this.isSel(ax.index, a)));
     for (const i of order) {
-      const k = nearestHandle(handlesOf(list[i], ax.curves, edgeHandleY(p)), p, mx, my);
-      if (k >= 0) return this.drag(e, canvas, ax.index, i, d, ev => this.moveHandle(list[i], k, at(ev), ev.shiftKey, p));
+      const k = nearestHandle(handlesOf(list[i], ax.curves, edgeHandleY(p), p), p, mx, my);
+      if (k >= 0) return this.drag(e, canvas, ax.index, i, d, ev => this.moveHandle(list[i], k, at(ev), ev.shiftKey, p, ax.curves));
     }
     if (this.tool === 'line') {
       const a = at(e), line: Drawing = { kind: 'line', a, b: { ...a } };
@@ -128,6 +129,12 @@ export class DrawTools {
         // nur geklickt: waagerechte Gerade
         if (Math.hypot(p.px(line.b.x) - p.px(line.a.x), p.py(line.b.y) - p.py(line.a.y)) < 4) line.b = { x: line.a.x + (p.xlim[1] - p.xlim[0]) / 4, y: line.a.y };
       });
+    }
+    if (this.tool === 'hline' || this.tool === 'vline') {
+      const a = at(e), line: Drawing = this.tool === 'hline' ? { kind: 'hline', y: a.y } : { kind: 'vline', x: a.x };
+      list.push(line);
+      this.tool = undefined;
+      return this.drag(e, canvas, ax.index, list.length - 1, d, ev => this.moveHandle(line, 0, at(ev), ev.shiftKey, p, ax.curves));
     }
     if (this.tool === 'inflection') {
       const k = this.nearestCurve(ax, at(e).x, my);
@@ -158,6 +165,8 @@ export class DrawTools {
       return this.drag(e, canvas, ax.index, hit.source, d, ev => {
         const m = at(ev), dx = m.x - start.x, dy = m.y - start.y;
         if (item.kind === 'line' && orig.kind === 'line') { item.a = { x: orig.a.x + dx, y: orig.a.y + dy }; item.b = { x: orig.b.x + dx, y: orig.b.y + dy }; }
+        else if (item.kind === 'hline' && orig.kind === 'hline') item.y = orig.y + dy;
+        else if (item.kind === 'vline' && orig.kind === 'vline') item.x = orig.x + dx;
         else if (item.kind === 'tangent' && orig.kind === 'tangent') Object.assign(item, { at: orig.at + dx, from: orig.from + dx, to: orig.to + dx });
       });
     }
@@ -171,9 +180,11 @@ export class DrawTools {
     for (const ax of this.host.axes(canvas)) {
       const p = ax.plotted, list = this.current()[ax.index] ?? [];
       for (const d of list) {
-        const k = nearestHandle(handlesOf(d, ax.curves, edgeHandleY(p)), p, mx, my);
+        const k = nearestHandle(handlesOf(d, ax.curves, edgeHandleY(p), p), p, mx, my);
         if (k < 0) continue;
         if (d.kind === 'line') return 'Endpunkt der Geraden: ziehen (mit Umschalt waagerecht oder senkrecht)';
+        if (d.kind === 'hline') return 'Waagrechte: ziehen verschiebt sie; mit Umschalt rastet sie auf dem Wert der nächsten Kurve an der Mausposition ein';
+        if (d.kind === 'vline') return 'Senkrechte: ziehen verschiebt sie; mit Umschalt rastet sie auf dem nächsten Abtastwert der Kurven ein';
         return k === 0
           ? 'Berührpunkt: ziehen, er gleitet auf der Kurve; die Tangente geht durch diesen Kurvenpunkt und hat dort die Steigung der Kurve'
           : 'Fensterrand (Leiste oben am Band): ziehen; die Steigung wird über die Werte zwischen den beiden Leisten (blasses Band) ausgeglichen (breiter: ruhiger bei Rauschen, schmaler: genauer an steilen Flanken; höchstens ein Zehntel des sichtbaren Bereichs)';
@@ -198,7 +209,19 @@ export class DrawTools {
     return best;
   }
 
-  private moveHandle(d: Drawing, k: number, m: Pt, snap: boolean, p: Plotted) {
+  private moveHandle(d: Drawing, k: number, m: Pt, snap: boolean, p: Plotted, curves: Curve[] = []) {
+    // Waagrechte/Senkrechte: mit Umschalt auf Kurvenwert bzw. Abtastzeitpunkt einrasten
+    if (d.kind === 'hline') {
+      const ys = snap ? curves.map(c => valueAt(c, m.x)).filter((v): v is number => v !== undefined && Number.isFinite(v)) : [];
+      d.y = ys.length ? ys.reduce((a, b) => (Math.abs(b - m.y) < Math.abs(a - m.y) ? b : a)) : m.y;
+      return;
+    }
+    if (d.kind === 'vline') {
+      let x = m.x;
+      if (snap) for (const c of curves) { let best = Infinity; for (let i = 0; i < c.x.length; i++) if (Math.abs(c.x[i] - m.x) < Math.abs(best - m.x)) best = c.x[i]; if (Number.isFinite(best) && Math.abs(best - m.x) < Math.abs(x - m.x) + (x === m.x ? Infinity : 0)) x = best; }
+      d.x = x;
+      return;
+    }
     if (d.kind === 'line') {
       const other = k === 0 ? d.b : d.a;
       if (snap) m = Math.abs(p.px(m.x) - p.px(other.x)) >= Math.abs(p.py(m.y) - p.py(other.y)) ? { x: m.x, y: other.y } : { x: other.x, y: m.y };
@@ -242,7 +265,7 @@ export class DrawTools {
   /** Griffe einer Zeichnung in Pixeln der Canvas (Tests ziehen daran) */
   handlePixels(canvas: HTMLCanvasElement, axis: number, index: number): [number, number][] {
     const ax = this.host.axes(canvas).find(a => a.index === axis), d = this.host.get()[axis]?.[index];
-    return ax && d ? handlesOf(d, ax.curves, edgeHandleY(ax.plotted)).map(h => [ax.plotted.px(h.x), ax.plotted.py(h.y)]) : [];
+    return ax && d ? handlesOf(d, ax.curves, edgeHandleY(ax.plotted), ax.plotted).map(h => [ax.plotted.px(h.x), ax.plotted.py(h.y)]) : [];
   }
 
   /** Zeichnungen eines Teilbilds malen (Bildschirm: mit Griffen und Auswahl) */
@@ -252,10 +275,15 @@ export class DrawTools {
 
   /** Knöpfe: Gerade, Tangente, Wendepunkt, Löschen, Rückgängig, PNG, SVG. canvas: für den Wendepunkt (erstes Teilbild) */
   toolbar(cls: string, canvas: () => HTMLCanvasElement | undefined, save: (kind: 'png' | 'svg') => void): TemplateResult {
-    const b = (label: string, title: string, run: () => void, on = false, disabled = false) =>
-      html`<button class=${`${cls}${on ? ' on' : ''}`} title=${title} aria-label=${title} ?disabled=${disabled} @click=${run}>${label}</button>`;
+    // Symbol und Text; wird die Leiste schmal, zeigt das CSS nur das Symbol (Container-Abfrage), der Tooltip nennt Name und Bedienung
+    const b = (label: string, title: string, run: () => void, on = false, disabled = false) => {
+      const icon = toolIcon(label);
+      return html`<button class=${`${cls}${on ? ' on' : ''}${icon ? ' has-icon' : ''}`} title=${`${label}: ${title}`} aria-label=${`${label}: ${title}`} ?disabled=${disabled} @click=${run}>${icon}${label}</button>`;
+    };
     const sel = this.selected && this.host.get()[this.selected.axis]?.[this.selected.index];
     return html`${b('Gerade', 'Gerade zeichnen: ziehen von Punkt zu Punkt, mit Umschalt waagerecht oder senkrecht; nur klicken: waagerecht', () => this.choose('line'), this.tool === 'line')}
+      ${b('Waagrechte', 'Waagrechte Linie: in das Diagramm klicken (bei diesem y), ziehen verschiebt sie, mit Umschalt rastet sie auf einem Kurvenwert ein. Schnittpunkte mit den Kurven stehen mit Koordinaten im Bild (etwa 63 % → Zeitkonstante)', () => this.choose('hline'), this.tool === 'hline')}
+      ${b('Senkrechte', 'Senkrechte Linie: in das Diagramm klicken (bei diesem t), ziehen verschiebt sie, mit Umschalt rastet sie auf einem Abtastwert ein. Die Werte der Kurven dort stehen im Bild', () => this.choose('vline'), this.tool === 'vline')}
       ${b('Tangente', 'Tangente an eine Kurve: auf die gewünschte Kurve klicken (bei mehreren die nächstgelegene; wechseln: Tab). Runder Griff = Berührpunkt (gleitet auf der Kurve, die Tangente hat dort die Steigung der Kurve); Leisten oben = Ränder des kleinen Ausgleichsfensters (blasses Band), über das die Steigung gegen Rauschen geglättet wird', () => this.choose('tangent'), this.tool === 'tangent')}
       ${b('Wendepunkt', sel?.kind === 'tangent' ? 'Gewählte Tangente an den Wendepunkt ihrer Kurve (Punkt größter Steigung) setzen, Fensterbreite bleibt' : 'Wendetangente legen (Punkt größter Steigung); bei mehreren Kurven danach die Kurve anklicken. Mit Waagerechten bei Anfangs- und Endwert ergeben die Schnittpunkte T_E und T_B', () => { const c = canvas(); if (c) this.inflection(c); }, this.tool === 'inflection')}
       ${b('Kurve ⇄', 'Gewählte Tangente auf die nächste Kurve setzen (Tab, zurück: Umschalt+Tab); Berührstelle und Fenster bleiben', () => { const c = canvas(); if (c) this.otherCurve(c); }, false, sel?.kind !== 'tangent')}

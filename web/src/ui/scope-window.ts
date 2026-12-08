@@ -9,6 +9,7 @@ import { measureTable } from './measure-table';
 import { SERIES } from '@klaus-liebler/ui-shell/ui/colors.ts';
 import { DARK_SERIES, drawPlotOn, drawStackedOn, type Ctx2D, type PlotOptions, type Plotted } from './scope';
 import { DrawTools, type DrawAxis } from './draw-tools';
+import { toolIcon } from './tool-icons';
 import { paintDrawings } from './drawings';
 import { saveImage } from './export-image';
 
@@ -202,8 +203,11 @@ export class ScopeWindow extends LitElement {
     const { x, y, w, h } = this.pos, full = !!this.popup || this.size === 'max';
     Object.assign(this.style, full ? { left: '0', top: '0', width: '100%', height: this.popup ? '100vh' : '100%' }
       : { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: this.size === 'min' ? 'auto' : `${h}px` });
-    const b = (label: string, title: string, run: () => void, on = false, disabled = false) =>
-      html`<button class=${on ? 'on' : ''} title=${title} aria-label=${title} ?disabled=${disabled} @click=${run}>${label}</button>`;
+    // Symbol und Text (schmales Fenster: nur Symbol, siehe model-app.css); Knöpfe ohne Symbol (◁ ▶ × …) bleiben, wie sie sind
+    const b = (label: string, title: string, run: () => void, on = false, disabled = false) => {
+      const icon = toolIcon(label), tip = icon ? `${label}: ${title}` : title;
+      return html`<button class=${(on ? 'on' : '') + (icon ? ' has-icon' : '')} title=${tip} aria-label=${tip} ?disabled=${disabled} @click=${run}>${icon}${label}</button>`;
+    };
     return html`
       ${this.popup ? nothing : html`<header @mousedown=${(e: MouseEvent) => this.moveWindow(e, false)} @dblclick=${() => (this.size = this.size === 'max' ? 'normal' : 'max')}>
         <b>${this.name}</b>

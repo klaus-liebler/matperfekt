@@ -98,6 +98,10 @@ output-panel.open { height: min(34vh, 300px); }
 .sa-fig-tool { font-size: 10px; line-height: 14px; padding: 1px 5px; border: 1px solid var(--ui-color-border); border-radius: 3px; background: var(--ui-color-bg-surface); color: var(--ui-color-text-muted); cursor: pointer; }
 .sa-fig-tool:hover, .sa-fig-tool.on { color: inherit; }
 .sa-fig-tool.on { background: var(--ui-color-accent-soft); border-color: var(--ui-color-accent); }
+/* Schmales Bild: nur die Symbole der Werkzeugknöpfe (Tooltip nennt Name und Bedienung), Stil der Symbole in model-app.css */
+.sa-fig-tools { container-type: inline-size; }
+.sa-fig-tool.has-icon .ti { width: 12px; height: 12px; }
+@container (max-width: 640px) { .sa-fig-tool.has-icon { font-size: 0; gap: 0; padding: 1px 3px; } }
 /* Versuchsbereich (experiment/area.ts) über den Diagrammen: Interact, Live, Linienschreiber, Flächen */
 .sa-exp { margin-bottom: 6px; }
 .sa-exp:empty, .sa-exp:has(> .exp[hidden]) { display: none; }

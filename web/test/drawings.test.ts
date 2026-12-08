@@ -2,7 +2,7 @@
 // Schnittpunkte mit den Waagerechten bei Anfangs- und Endwert → T_E und T_B. So wird es auch im Scope von Hand gemacht
 // (Hilfe: docs/script-api.md, Abschnitt „Zeichnen in Diagrammen“).
 import { describe, expect, it } from 'vitest';
-import { crossings, defaultTangentWindow, findInflection, fitWindow, handlesOf, infiniteLines, intersect, maxTangentWindow, paintDrawings, slopeAt, tangentLine, validDrawings, type Drawing } from '../src/ui/drawings';
+import { crossings, curveCrossings, defaultTangentWindow, findInflection, fitWindow, handlesOf, infiniteLines, intersect, maxTangentWindow, paintDrawings, slopeAt, tangentLine, validDrawings, type Drawing } from '../src/ui/drawings';
 import { drawPlotOn } from '../src/ui/scope';
 import { SvgContext } from '../src/ui/svg-context';
 
@@ -99,6 +99,18 @@ describe('Zeichnungen: Wendetangente und Schnittpunkte', () => {
       const [m, l, r] = handlesOf(d, [c], -1.2);
       expect(m.y).toBeCloseTo(0, 3); expect([l.x, l.y, r.x, r.y]).toEqual([d.from, -1.2, d.to, -1.2]);
     });
+  });
+
+  it('Waagrechte bei 63 % des Endwerts schneidet die PT1-Sprungantwort bei der Zeitkonstante; Senkrechte gibt den Kurvenwert', () => {
+    const x: number[] = [], y: number[] = [];
+    for (let i = 0; i <= 1000; i++) { x.push(i * 0.01); y.push(1 - Math.exp(-(i * 0.01) / 2)); }
+    const [q] = curveCrossings({ kind: 'hline', y: 1 - Math.exp(-1) }, { x, y });
+    expect(q.x).toBeCloseTo(2, 3);
+    expect(curveCrossings({ kind: 'vline', x: 4 }, { x, y })[0].y).toBeCloseTo(1 - Math.exp(-2), 4);
+    expect(curveCrossings({ kind: 'vline', x: 40 }, { x, y })).toEqual([]);
+    expect(curveCrossings({ kind: 'hline', y: 0.5 }, { x: [0, 1, 2, 3], y: [0, 1, 0, 1] }).map(p => p.x)).toEqual([0.5, 1.5, 2.5]);
+    expect(validDrawings([[{ kind: 'hline', y: 1 }, { kind: 'vline', x: 2 }]])).toBe(true);
+    expect(validDrawings([[{ kind: 'hline', y: 'a' }]])).toBe(false);
   });
 
   it('Schnittpunkte: schräg, senkrecht, parallel; Hilfslinien zählen nur mit einer Zeichnung', () => {

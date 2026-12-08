@@ -106,6 +106,41 @@ try {
   await page.waitForTimeout(500);
   check((await drawings())[0].length === 3, 'Zeichnungen bleiben über einen neuen Lauf');
 
+  // Waagrechte bei 63 % des Endwerts (2 · 0,632 = 1,264): Schnitt mit der Kurve bei t ≈ 1 + 2,15 s; Senkrechte bei t = 5 s zeigt den Kurvenwert
+  await sw.locator('button:text-is("Waagrechte")').click();
+  const [wx, wy] = await at(8, 1.2642);
+  await page.mouse.click(wx, wy);
+  await sw.locator('button:text-is("Senkrechte")').click();
+  const [vx, vy] = await at(5, 0.5);
+  await page.mouse.click(vx, vy);
+  d = await drawings();
+  const hl = d[0].find(q => q.kind === 'hline'), vl = d[0].find(q => q.kind === 'vline');
+  check(hl && Math.abs(hl.y - 1.2642) < 0.03 && vl && Math.abs(vl.x - 5) < 0.05, `Waagrechte bei y = ${hl?.y?.toFixed(3)}, Senkrechte bei t = ${vl?.x?.toFixed(3)} s, im Modell gespeichert`);
+  const svgHV = await download(() => sw.locator('button:text-is("SVG")').click());
+  const pts = [...svgHV.text.matchAll(/\((-?[\d,]+) s \| (-?[\d,]+)\)/g)].map(m => [Number(m[1].replace(',', '.')), Number(m[2].replace(',', '.'))]);
+  const tau = pts.find(([x, y]) => Math.abs(y - hl.y) < 1e-3 && x > 2.5 && x < 3.8), at5 = pts.find(([x]) => Math.abs(x - vl.x) < 1e-3);
+  check(/y = 1,2\d/.test(svgHV.text) && /t = [45],\d+ s/.test(svgHV.text) && tau && at5 && Math.abs(at5[1] - 2 * (1 - (1 + (vl.x - 1)) * Math.exp(-(vl.x - 1)))) < 0.01,
+    `SVG: Waagrechte schneidet die Kurve bei t = ${tau?.[0]} s, Senkrechte zeigt y = ${at5?.[1]} (Kurve: ${(2 * (1 - (1 + (vl.x - 1)) * Math.exp(-(vl.x - 1)))).toFixed(4)})`);
+  // Waagrechte am Griff mit Umschalt ziehen: rastet auf dem Kurvenwert ein
+  const hIdx = d[0].indexOf(d[0].find(q => q.kind === 'hline'));
+  const [hh] = await page.evaluate(i => { const w = document.querySelector('scope-window'); return w.tools.handlePixels(w.querySelector('canvas'), 0, i); }, hIdx);
+  const [sx, sy] = await at(5, 1.6);
+  await page.keyboard.down('Shift');
+  await page.mouse.move(box.x + hh[0], box.y + hh[1]); await page.mouse.down(); await page.mouse.move(sx, sy, { steps: 4 }); await page.mouse.up();
+  await page.keyboard.up('Shift');
+  const snapped = (await drawings())[0][hIdx];
+  check(Math.abs(snapped.y - 2 * (1 - 5 * Math.exp(-4))) < 0.01, `Umschalt-Ziehen: Waagrechte rastet auf dem Kurvenwert bei t = 5 s ein (y = ${snapped.y.toFixed(4)})`);
+  // schmales Fenster: Knöpfe zeigen nur ihr Symbol, Name und Bedienung stehen im Tooltip
+  const wide = await sw.locator('button:text-is("Waagrechte")').evaluate(b => [getComputedStyle(b).fontSize, !!b.querySelector('svg.ti')]);
+  await page.evaluate(() => { const w = document.querySelector('scope-window'); w.change({ w: 520 }); });
+  await page.waitForTimeout(200);
+  const narrow = await sw.locator('button:text-is("Waagrechte")').evaluate(b => [getComputedStyle(b).fontSize, b.title, b.getBoundingClientRect().width]);
+  const navH = await sw.locator('nav').evaluate(n => n.getBoundingClientRect().height);
+  check(wide[0] !== '0px' && wide[1] && narrow[0] === '0px' && narrow[1].startsWith('Waagrechte:') && narrow[2] < 30,
+    `Breites Fenster: Symbol + Text; schmal (520 px): nur Symbol (${narrow[2].toFixed(0)} px), Tooltip „${narrow[1].slice(0, 40)}…“, Leiste ${navH.toFixed(0)} px hoch`);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/zeichnen-schmal.png` });
+  await page.evaluate(() => { const w = document.querySelector('scope-window'); w.change({ w: 760 }); });
+
   // Skript-Bild: dieselbe Leiste, verrauschte Messung
   await page.dblclick('.pe-file[data-file="messung.cs"] .pe-name');
   await page.waitForFunction(() => document.querySelector('.dt.active > span')?.textContent === 'messung.cs');
