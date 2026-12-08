@@ -108,7 +108,7 @@ describe('Prüfungen am Modell', () => {
     expect((await one({ device: true }, ctx({ ...loop, step: 0.0003 }))).ok).toBe(false);
   });
   it('Board verbunden (freiwillige Aufgaben)', async () => {
-    expect(await one({ board: true })).toEqual({ ok: false, text: 'Kein Board verbunden (Start → Gerät verbinden)' });
+    expect(await one({ board: true })).toEqual({ ok: false, text: 'Kein Board verbunden (Hardware → Verbinden)' });
     expect(await one({ board: true }, { ...ctx(), board: () => 'ESP32-S3' })).toEqual({ ok: true, text: 'Verbunden mit ESP32-S3' });
   });
   it('mehrere Prüfungen der Reihe nach', async () => {

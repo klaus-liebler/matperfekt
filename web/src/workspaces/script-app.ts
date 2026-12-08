@@ -19,6 +19,7 @@ import { highlightCs, prepareCs } from '../editor/highlight';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { sectionAt, sectionText, sectionsOf } from '../script/sections';
 import { output } from './output-panel';
+import { withIcon } from './ribbon-icons';
 import './script-figures';
 
 @customElement('script-app')
@@ -89,25 +90,30 @@ export class ScriptApp extends LitElement implements WorkspaceApp {
       <span class="sb-check ${check}" title="Code-Analyse">${!this.found ? 'Code wird geprüft' : errors ? `${errors} Fehler` : warnings ? `${warnings} Warnungen` : 'Code in Ordnung'}</span>` });
     const idle = scripts.busy || !this.doc;
     setAppRibbon(this, [
-      { id: 'doc', label: 'Skript', groups: [
+      { id: 'script-editor', label: 'Editor', groups: [
         { label: 'Ausführen', commands: [
           { id: 'run', label: 'Ausführen', icon: 'run', disabled: idle, title: 'Skript übersetzen und ausführen (F5)', run: () => void this.run() },
           { id: 'stop', label: 'Stopp', icon: 'stop', disabled: !scripts.stoppable, title: scripts.busy || !scripts.ui.live ? 'Laufendes Skript abbrechen (Umschalt+F5)' : 'Laufenden Versuch (Live) anhalten (Umschalt+F5)', run: () => this.stop() },
-          { id: 'time', label: 'Run and Time', icon: 'delay', disabled: idle, title: 'Ausführen und die Zeit je Zeile messen', run: () => void this.time() },
+          { id: 'time', label: 'Run and Time', icon: 'delay', size: 'small', disabled: idle, title: 'Ausführen und die Zeit je Zeile messen', run: () => void this.time() },
         ] },
         { label: 'Abschnitt', commands: [
           { id: 'section', label: 'Abschnitt ausführen', icon: 'step-over', disabled: idle, title: 'Nur den Abschnitt mit der Schreibmarke ausführen (Strg+Enter). Abschnitte beginnen mit //%%', run: () => void this.runSection() },
-          { id: 'section-next', label: 'Ausführen und weiter', icon: 'step-into', disabled: idle, title: 'Abschnitt ausführen und zum nächsten springen (Strg+Umschalt+Enter)', run: () => void this.runSection(true) },
-        ] },
-        { label: 'Live', commands: [
-          { id: 'live', label: 'Live-Skript', icon: 'page', disabled: idle, title: 'Ausführen und als Dokument zeigen: Text aus Kommentaren (mit $Formeln$), Code, Ausgabe und Diagramme je Abschnitt', run: () => void this.runLive() },
-          { id: 'share', label: 'Link teilen', icon: 'network', disabled: !this.doc, title: 'Link mit dem Skript in die Zwischenablage kopieren (ohne Server: der Inhalt steht im Link)', run: () => void guarded('Link teilen', () => copyShareLink(this.doc!)) },
-          { id: 'print', label: 'Drucken/PDF', icon: 'export', disabled: !scripts.live, title: 'Live-Skript drucken oder als PDF speichern', run: () => this.print() },
+          { id: 'section-next', label: 'Ausführen und weiter', icon: 'step-into', size: 'small', disabled: idle, title: 'Abschnitt ausführen und zum nächsten springen (Strg+Umschalt+Enter)', run: () => void this.runSection(true) },
         ] },
         { label: 'Ausgabe', commands: [
-          { id: 'vars', label: 'Variablen', icon: 'watch', title: 'Command Window und Variablen zeigen', run: () => output.show('out') },
-          { id: 'clear', label: 'Leeren', icon: 'clear', title: 'Ausgabe und Diagramme leeren', run: () => { output.clear(); scripts.clearFigures(); } },
+          { id: 'vars', label: 'Command Window', icon: 'terminal', size: 'small', title: 'Command Window und Variablen zeigen', run: () => output.show('out') },
+          withIcon({ id: 'clear', label: 'Leeren', icon: 'clear', size: 'small', title: 'Ausgabe und Diagramme leeren', run: () => { output.clear(); scripts.clearFigures(); } }),
+          withIcon({ id: 'figs', label: 'Diagramme', icon: 'chart', size: 'small', title: 'Diagramme des Skripts zeigen', run: () => output.show('figs') }),
+        ] },
+      ] },
+      { id: 'script-live', label: 'Live und Publizieren', groups: [
+        { label: 'Live-Skript', commands: [
+          { id: 'live', label: 'Live-Skript', icon: 'page', disabled: idle, title: 'Ausführen und als Dokument zeigen: Text aus Kommentaren (mit $Formeln$), Code, Ausgabe und Diagramme je Abschnitt', run: () => void this.runLive() },
+        ] },
+        { label: 'Teilen', commands: [
           { id: 'publish', label: 'Publish', icon: 'export', disabled: idle || !project.ready, title: 'Ausführen und als HTML-Bericht mit Code, Ausgabe und Diagrammen speichern', run: () => void guarded('Publish', () => this.publish()) },
+          withIcon({ id: 'print', label: 'Drucken/PDF', icon: 'export', size: 'small', disabled: !scripts.live, title: 'Live-Skript drucken oder als PDF speichern (erst nach „Live-Skript“)', run: () => this.print() }),
+          withIcon({ id: 'share', label: 'Link teilen', icon: 'network', size: 'small', disabled: !this.doc, title: 'Link mit dem Skript in die Zwischenablage kopieren (ohne Server: der Inhalt steht im Link)', run: () => void guarded('Link teilen', () => copyShareLink(this.doc!)) }),
         ] },
       ] },
     ]);

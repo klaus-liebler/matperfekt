@@ -151,11 +151,13 @@ ungespeichert, Strg+S speichert. Nach dem Neuladen sind die Tabs wieder da, soba
   Workspace oder Reglerblock des offenen Modells) und starten `PidTuner(…)`/`SisoTool(…)` im Versuchsbereich;
   „System-Analysator“ vergleicht Systeme aus dem Workspace (Linear System Analyzer); „Systemidentifikation“ schätzt
   Modelle aus Messdaten ([docs/systemidentifikation.md](docs/systemidentifikation.md)); „MPC Designer“ stellt einen
-  modellprädiktiven Regler ein ([docs/mpc.md](docs/mpc.md)); „Regelungstechnik-Labor“ öffnet das Tutorial in einem
-  neuen Tab; „Signal Editor“ wählt oder fügt einen Block „Signalverlauf“ ein; „.m-Import“ übersetzt MATLAB-Skripte.
-  Neue Apps sind ein Eintrag in `web/src/workspaces/apps.ts`.
+  modellprädiktiven Regler ein ([docs/mpc.md](docs/mpc.md)); „Kennlinie erstellen“ misst eine statische Kennlinie am Gerät
+  ([docs/kennlinie.md](docs/kennlinie.md)); „Signal Editor“ wählt oder fügt einen Block „Signalverlauf“ ein.
+  „Regelungstechnik-Labor“ (öffnet das Tutorial in einem neuen Tab) steht unter Lernen ▸ Kurse, „.m-Import“ unter
+  Start ▸ Importieren. Neue Apps sind ein Eintrag in `web/src/workspaces/apps.ts`. Aufteilung aller Reiter:
+  [docs/ribbon-vorschlag.md](docs/ribbon-vorschlag.md).
 - **.m-Import** (MATLAB → C#, [docs/m-import.md](docs/m-import.md)): Knopf im Projekt-Explorer, Drag & Drop von `.m`-Dateien
-  auf die Dateiliste oder Apps ▸ .m-Import. Je Datei entsteht `<name>.cs`; unsichere Stellen als `#warning` (Compilerwarnung),
+  auf die Dateiliste oder Start ▸ Importieren ▸ .m-Import. Je Datei entsteht `<name>.cs`; unsichere Stellen als `#warning` (Compilerwarnung),
   nicht übersetzbare als `#error` mit dem MATLAB-Text als Kommentar (das Skript kompiliert dann absichtlich nicht).
 - **Tutorial → MatPerfekt**: „Workspace konservieren und zurück zu MatPerfekt“ im Tutorial übernimmt Skript und
   Variablen des Versuchs ([docs/tutorial.md](docs/tutorial.md)).
@@ -167,8 +169,8 @@ ungespeichert, Strg+S speichert. Nach dem Neuladen sind die Tabs wieder da, soba
   [docs/csharp-funktion.md](docs/csharp-funktion.md)), **MPC-Regler** ([docs/mpc.md](docs/mpc.md)), **Kalman-Filter** und
   **Beobachter** ([docs/zustandsschaetzung.md](docs/zustandsschaetzung.md)), **Online-Identifikation (RLS)**
   ([docs/systemidentifikation.md](docs/systemidentifikation.md)).
-- **Platz für große Modelle**: Dateiliste und Blockbibliothek lassen sich mit ◂ im Kopf, im Ribbon (Simulation ▸ Ansicht:
-  „Dateiliste“, „Bibliothek“) oder mit **Strg+B** bzw. **Strg+Umschalt+B** ausblenden; eine schmale Leiste am Rand blendet sie
+- **Platz für große Modelle**: Dateiliste und Blockbibliothek lassen sich mit ◂ im Kopf, im Ribbon (Start ▸ Datei:
+  „Dateiliste“, Modellieren: „Bibliothek“) oder mit **Strg+B** bzw. **Strg+Umschalt+B** ausblenden; eine schmale Leiste am Rand blendet sie
   wieder ein. Der Zustand bleibt gemerkt.
 - **Grafik** (Bibliothek ▸ Grafik): Text, Linie und Rechteck zum Beschriften; Zoom mit Strg+Plus/Minus/0, Raster im Menü Simulation.
   Ein Rechteck mit **Titel** wird zum farbigen **Bereich** hinter den Blöcken: Im Eigenschaftenfenster setzen die Knöpfe
@@ -199,14 +201,14 @@ ungespeichert, Strg+S speichert. Nach dem Neuladen sind die Tabs wieder da, soba
   „Drehzahl (Pulszähler)“ (nur Arduino Mega), „CAN empfangen“ und „CAN senden“ (im Browser, mit CANable-Adapter, [docs/can.md](docs/can.md)).
 - **Boards:** ESP32-S3 (WebUSB, Modelle auch auf dem Gerät), STM32G431 auf HSOS_MiniG431 und WeAct G431 Core (WebUSB,
   Modelle auch auf dem Gerät) und Arduino Mega 2560 (Web Serial, Ein- und Ausgänge für Echtzeit, Aufzeichnen). Das Board
-  steht im Reiter „Simulation mit Hardware“ unter „Zielhardware“; ein verbundenes Gerät meldet seins selbst. Firmware für
-  alle flasht die App (Gerät ▸ Firmware installieren; STM32G431 per WebDFU, unter Windows einmal WinUSB für den
+  steht im Reiter „Hardware“ unter „Zielhardware“; ein verbundenes Gerät meldet seins selbst. Firmware für
+  alle flasht die App (Hardware ▸ Firmware installieren; STM32G431 per WebDFU, unter Windows einmal WinUSB für den
   Bootloader, [firmware/README.md](firmware/README.md)). Anschlussplan Schwebekörper: [docs/arduino-mega.md](docs/arduino-mega.md).
   Passt ein Pin oder eine Frequenz nicht zum Gerät, ist der Block rot umrandet. Der ESP32-S3 kann vier verschiedene PWM-Frequenzen gleichzeitig.
-- **Echtzeit** (Reiter „Simulation mit Hardware“) rechnet das Modell im Takt der Uhr und verbindet die Hardware-Blöcke mit dem Gerät.
+- **Echtzeit** (Reiter „Hardware“) rechnet das Modell im Takt der Uhr und verbindet die Hardware-Blöcke mit dem Gerät.
   Der Regler läuft im Browser, alle 10 ms oder seltener: nur für langsame Strecken. Beim Stopp gehen die Ausgänge aus,
   ebenso 0,5 s nach einem Absturz oder abgezogenem Kabel. Wird MatPerfekt unsichtbar, endet der Lauf.
-- **Aufzeichnen** (Reiter „Simulation mit Hardware“) ist für hohe Abtastraten: Das Gerät misst die analogen Eingänge in seinen Speicher, danach rechnet das Modell
+- **Aufzeichnen** (Reiter „Hardware“) ist für hohe Abtastraten: Das Gerät misst die analogen Eingänge in seinen Speicher, danach rechnet das Modell
   mit diesen Werten. Die Schrittweite bestimmt die Abtastrate (ESP32-S3 bis 83 kHz, höchstens 100000 Werte; STM32G431 bis
   1 kHz, 6000 Werte; Arduino Mega bis 1 kHz, 1500 Werte). Ausgänge sind dabei aus.
 - Ohne Gerät liefern die Eingänge ihren Testwert, und die Ausgänge werden nur aufgezeichnet.
@@ -219,7 +221,7 @@ Beispiele zum Ausprobieren liegen in [examples](examples/README.md).
 
 ### Hardware
 
-**Start ▸ Gerät verbinden** (ESP32-S3, STM32G431 über WebUSB) bzw. **Start ▸ Arduino verbinden** (Web Serial) verbindet nur; das offene Modell bleibt vorn, die Statusleiste zeigt das Gerät. **Start ▸ Gerätemonitor** (oder ein Klick auf die Verbindung in der Statusleiste) öffnet Monitor & Tune als eigenen Tab „Gerät“; nur solange er zu sehen ist, streamt das Gerät seine Signale. Ohne geladenes Modell rechnet die Firmware nichts (das frühere PI-Demo ist entfallen). Beim ESP32-S3 gehört das Kabel an die native USB-Buchse des Boards („USB“/„OTG“), nicht an „COM“/„UART“.
+Der Reiter **Hardware** ist immer da. Ohne Modell verbindet **USB verbinden** (ESP32-S3, STM32G431 über WebUSB) bzw. **Arduino verbinden** (Web Serial), mit offenem Modell **Verbinden** das Board unter „Zielhardware“; das offene Modell bleibt vorn, die Statusleiste zeigt das Gerät. **Hardware ▸ Gerätemonitor** (oder ein Klick auf die Verbindung in der Statusleiste) öffnet Monitor & Tune als eigenen Tab „Gerät“, dann zeigt der Reiter Hardware auch die Gruppe CAN; nur solange er zu sehen ist, streamt das Gerät seine Signale. Ohne geladenes Modell rechnet die Firmware nichts (das frühere PI-Demo ist entfallen). Beim ESP32-S3 gehört das Kabel an die native USB-Buchse des Boards („USB“/„OTG“), nicht an „COM“/„UART“.
 
 Im Tab „Gerät“ zeigt der **IO-Monitor** ohne Modell einzelne Pins (analog ein, digital ein, digital aus, PWM) als Verlauf und schaltet Ausgänge ([docs/protocol.md](docs/protocol.md#io-monitor-im-tab-gerät)). Dort verbindet die Gruppe **CAN** einen CANable-Adapter, darunter steht der CAN-Trace ([docs/can.md](docs/can.md)).
 

@@ -103,10 +103,11 @@ try {
   check(!!manifestPath, 'Die Firmware gehört zu den Dateien, die der Service Worker offline bereithält');
   const manifest = await page.evaluate(p => fetch(p).then(r => r.json()), manifestPath);
   await page.evaluate(shipped => { window.shipped = shipped; }, manifest.firmware);
-  await cmd('Gerät verbinden').waitFor();
+  await page.click('.rb-tab:text-is("Hardware")'); // Reiter Hardware: ohne Modell „USB verbinden“ und „Arduino verbinden“
+  await cmd('USB verbinden').waitFor();
 
   // Gerät mit alter Firmware verbinden: Hinweis auf neuere Firmware
-  await cmd('Gerät verbinden').click();
+  await cmd('USB verbinden').click();
   await until(() => /Meldungen \(\d/.test(document.body.textContent));
   await page.locator('text=/^Meldungen/').first().click();
   await until(() => /neuere Firmware/.test(document.body.textContent));

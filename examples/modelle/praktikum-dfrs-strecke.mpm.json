@@ -1006,7 +1006,7 @@
         "y": -36,
         "w": 0,
         "h": 0,
-        "text": "Nachbau von DFRS_Strecke_21b_red.slx, alles auf einer Ebene (das Subsystem „Strecke“ ist aufgelöst). Im Ribbon „Simulation mit Hardware“: Verbinden, dann Echtzeit; läuft bis Stopp.",
+        "text": "Nachbau von DFRS_Strecke_21b_red.slx, alles auf einer Ebene (das Subsystem „Strecke“ ist aufgelöst). Im Reiter „Hardware“: Verbinden, dann Echtzeit; läuft bis Stopp.",
         "size": 12,
         "color": "#475569"
       },

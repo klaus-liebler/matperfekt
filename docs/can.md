@@ -141,7 +141,7 @@ Ende: 800 1/min, 25 °C, 5 Botschaften
 bei t = 0,03 s: 200 1/min (gesendet bei 0,02 s)
 ```
 
-**In Echtzeit** (Simulation mit Hardware ▸ Echtzeit) mit verbundenem CAN-Adapter kommen die Botschaften vom Bus herein, und was die
+**In Echtzeit** (Hardware ▸ Echtzeit) mit verbundenem CAN-Adapter kommen die Botschaften vom Bus herein, und was die
 Blöcke senden, geht auf den Bus. Die eigenen Botschaften (Echo des Adapters) gehen nicht noch einmal in den Lauf.
 Auf dem Gerät (ESP32-S3, STM32G431) laufen die CAN-Blöcke nicht: Das Modell rechnet im Browser. Beispiel: `can-netz`.
 

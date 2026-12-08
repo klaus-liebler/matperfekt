@@ -24,6 +24,8 @@ import { DiagramEditor } from '../ui/diagram';
 import { ScopeWindow, type ScopeData } from '../ui/scope-window';
 import { MechanicsWindow, type MbData } from '../ui/mechanics-view';
 import { CharacteristicWindow } from '../ui/characteristic-window';
+import { withIcon } from './ribbon-icons';
+import { output } from './output-panel';
 import { knobWidget, toggleWidget } from '../ui/knob';
 import { displayWidget } from '../ui/displays';
 import { DISPLAYS, WINDOWED } from '../engine/displays';
@@ -52,7 +54,7 @@ import { ModelDoc, documents } from '../project/documents';
 import { copyShareLink, createFile, guarded } from '../project/editors';
 import { project } from '../project/project';
 import { explorerShown, toggleExplorer } from '../project/project-explorer';
-import { connectedDevice, deviceConnection, ensureDevice, type MonitorApp } from './monitor-app';
+import { connectedDevice, deviceConnection, ensureDevice } from './monitor-app';
 import './model-app.css';
 
 /** Kleines Symbol für Parameter, die im Betrieb einstellbar sind (Schieberegler) */
@@ -67,7 +69,7 @@ const PALETTE = 'matperfekt.palette';
 const TUNE = svg`<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.2"/><circle cx="5" cy="4" r="1.8"/><circle cx="11" cy="8" r="1.8"/><circle cx="7" cy="12" r="1.8"/></svg>`;
 
 /** Zwei Ribbons: reine Software-Simulation und Läufe mit Hardware (Echtzeit, Auf Gerät, Aufzeichnen) */
-const SIM_TAB = 'Simulation', HW_TAB = 'Simulation mit Hardware';
+const SIM_TAB = 'Simulation', HW_TAB = 'Hardware';
 
 /** Spalten der Stützpunkt-Tabelle: Parameter und Überschriften */
 interface CurveTable { x: string; y: string; hx: string; hy: string }
@@ -127,7 +129,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   private knobs = new Map<string, number>();
   /** Eingabefelder im Ribbon (ui-shell kennt dort nur Schaltflächen): Zeit und Solver in der Gruppe „Simulation“, das Board in „Hardware“ */
   private settings = Object.assign(document.createElement('div'), { className: 'ma-fields ma-settings' });
-  /** Dieselben Felder noch einmal im Tab „Simulation mit Hardware“ (Stoppzeit gesperrt bei „Endzeit unbestimmt“) */
+  /** Dieselben Felder noch einmal im Reiter „Hardware“ (Stoppzeit gesperrt bei „Endzeit unbestimmt“) */
   private settingsHw = Object.assign(document.createElement('div'), { className: 'ma-fields ma-settings-hw' });
   private boardField = Object.assign(document.createElement('div'), { className: 'ma-fields ma-board' });
   /** Das angezeigte Dokument; sein Inhalt steht zum Bearbeiten in model. */
@@ -196,13 +198,19 @@ export class ModelApp extends LitElement implements WorkspaceApp {
         const body = [...bar?.querySelectorAll('.rb-group') ?? []].find(g => g.querySelector('.rb-group-caption')?.textContent?.trim().startsWith(group))?.querySelector('.rb-group-body');
         if (!body) el.remove(); else if (el.parentElement !== body) body.append(el);
       };
-      place(this.settings, SIM_TAB, 'Zeit und Solver');
+      place(this.settings, SIM_TAB, 'Vorbereiten');
       place(this.settingsHw, HW_TAB, 'Zeit und Solver');
       place(this.boardField, HW_TAB, 'Zielhardware');
     } });
     addEventListener('explorer-toggle', () => this.requestUpdate());   // Ribbon-Knopf „Dateiliste“
-    deviceConnection.onChange(() => this.requestUpdate()); // Verbinden/Trennen im Tab „Simulation mit Hardware“
+    deviceConnection.onChange(() => this.requestUpdate()); // Verbinden/Trennen im Reiter „Hardware“
     window.addEventListener('keydown', e => { this.onKey(e); this.onKnobKey(e); this.onEscape(e); });
+    // F5 simuliert, Umschalt+F5 hält an (wie Ausführen/Stopp im Skript)
+    window.addEventListener('keydown', e => {
+      if (e.key !== 'F5' || this.hidden || !this.doc || e.ctrlKey || e.altKey || e.metaKey || (e.target as Element).closest?.('.monaco-editor, input, textarea, select')) return;
+      e.preventDefault();
+      if (e.shiftKey) this.halt(); else this.simulate();
+    });
     onLibraryChange(() => { this.libVersion++; this.editor.render(); });
     project.subscribe(() => this.requestUpdate());
     // Im Hintergrund läuft die Echtzeit weiter (Takt aus dem Worker, engine/ticker.ts); fehlt Rechenzeit, zeigt die Statuszeile sie gelb
@@ -435,54 +443,76 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     setAppStatus(this, { text: this.result.text, kind: this.result.kind,
       extra: this.doc ? html`<span class="sb-chip">${Math.round(this.zoom * 100)} %</span><span class="sb-chip">${SOLVERS[model.solver ?? 'rk4']}, ${model.step} s${model.solver === 'ode45' ? `, Toleranz ${model.relTol ?? 1e-3}` : ''}</span>` : null });
     const sel = this.selected || this.selectedLine || this.shape || this.multi, noDoc = !this.doc, d = this.doc;
+    const line = this.selectedLine ? this.editor.model.lines[this.editor.selected?.id as number] : undefined;
+    // Reiter wie Simulink (docs/ribbon-vorschlag.md): Simulation (laufen lassen), Modellieren, Format; „Hardware“ setzt
+    // studio-app.ts aus der Gruppe „Gerät“ (immer) und den Gruppen hier zusammen
     setAppRibbon(this, [
-      { id: 'doc', label: SIM_TAB, groups: [
-        { label: 'Simulation', commands: [
-          { id: 'run', label: 'Simulieren', icon: 'run', disabled: noDoc, title: 'Ganzes Modell simulieren', run: () => this.simulate() },
-          { id: 'back', label: 'Schritt zurück', icon: 'left', size: 'small', disabled: noDoc || !this.at, title: 'Einen Zeitschritt zurück', run: () => this.step(-1) },
-          { id: 'forward', label: 'Schritt vor', icon: 'right', size: 'small', disabled: noDoc, title: 'Einen Zeitschritt weiter: zeigt die Werte aller Signale', run: () => this.step(1) },
-          { id: 'to-halt', label: 'Bis Haltepunkt', icon: 'step-into', size: 'small', disabled: noDoc || !model.lines.some(l => l.halt), title: 'Weiterrechnen, bis eine Haltepunkt-Bedingung wahr wird (Rechtsklick auf eine Leitung: Haltepunkt …), dann diesen Schritt mit allen Werten zeigen', run: () => void this.runToHalt() },
-          { id: 'stop', label: 'Stopp', icon: 'stop', size: 'small', disabled: this.at === undefined && !this.live && this.capturing !== true, title: 'Echtzeit, Aufzeichnen oder schrittweise Simulation beenden', run: () => this.halt() },
-        ] },
+      { id: 'model-sim', label: SIM_TAB, groups: [
         // Felder (renderSettings) hängt firstUpdated hier ein
-        { label: 'Zeit und Solver', commands: [] },
-        { label: 'Ansicht', commands: [
-          { id: 'palette', label: 'Bibliothek', icon: 'new-object', active: this.palette, title: 'Blockbibliothek ein- oder ausblenden (Strg+Umschalt+B)', run: () => this.togglePalette() },
-          { id: 'explorer', label: 'Dateiliste', icon: 'new-folder', active: explorerShown(), title: 'Dateiliste (Projekt) ein- oder ausblenden (Strg+B)', run: () => toggleExplorer() },
-          { id: 'fit', label: 'Einpassen', icon: 'open', size: 'small', disabled: noDoc, title: 'Ganzes Modell zeigen (Mausrad zoomt, Ziehen am Hintergrund verschiebt)', run: () => this.editor.fit() },
-          { id: 'zoom-in', label: 'Vergrößern', icon: 'add', size: 'small', disabled: noDoc, title: 'Vergrößern (Strg+Plus, Strg+Mausrad)', run: () => this.editor.zoom(1.25) },
-          { id: 'zoom-out', label: 'Verkleinern', icon: 'collapse', size: 'small', disabled: noDoc, title: 'Verkleinern (Strg+Minus)', run: () => this.editor.zoom(0.8) },
-          { id: 'actual', label: '100 %', icon: 'reset', size: 'small', disabled: noDoc, title: 'Originalgröße (Strg+0)', run: () => this.editor.actualSize() },
-          { id: 'grid', label: 'Raster', icon: 'registers', size: 'small', active: this.grid, title: 'Raster anzeigen. Blöcke rasten immer ein', run: () => this.setGrid(!this.grid) },
-          { id: 'rates', label: 'Abtastzeiten', icon: 'cycle', size: 'small', active: this.rates, disabled: noDoc, title: 'Blöcke und Leitungen nach Abtastzeit färben: schwarz kontinuierlich, rot/grün/blau diskret (schnellste zuerst), magenta konstant, gelb gemischt', run: () => this.setRates(!this.rates) },
+        { label: 'Vorbereiten', commands: [] },
+        { label: 'Simulieren', commands: [
+          { id: 'run', label: 'Simulieren', icon: 'run', disabled: noDoc, title: 'Ganzes Modell simulieren (F5)', run: () => this.simulate() },
+          { id: 'stop', label: 'Stopp', icon: 'stop', disabled: this.at === undefined && !this.live && this.capturing !== true, title: 'Echtzeit, Aufzeichnen oder schrittweise Simulation beenden (Umschalt+F5)', run: () => this.halt() },
         ] },
-        { label: 'Bearbeiten', commands: [
-          { id: 'undo', label: 'Rückgängig', icon: 'left', size: 'small', disabled: !d?.history.canUndo, title: 'Rückgängig (Strg+Z)', run: () => this.undo() },
-          { id: 'redo', label: 'Wiederholen', icon: 'right', size: 'small', disabled: !d?.history.canRedo, title: 'Wiederholen (Strg+Y)', run: () => this.redo() },
-          { id: 'rotate', label: 'Drehen', icon: 'reset', size: 'small', disabled: !sel, title: 'Markierte Blöcke um 90° im Uhrzeigersinn drehen (Strg+R, dagegen: Strg+Umschalt+R)', run: () => this.editor.rotateSelected() },
-          { id: 'flip', label: 'Spiegeln', icon: 'cycle', size: 'small', disabled: !sel, title: 'Markierte Blöcke spiegeln: Eingänge und Ausgänge tauschen die Seite (Strg+I)', run: () => this.editor.flipSelected() },
-          { id: 'delete', label: 'Löschen', icon: 'clear', disabled: !sel, title: 'Markierte Blöcke, Leitungen und Grafik löschen (Entf)', run: () => this.editor.deleteSelected() },
+        { label: 'Schrittweise', commands: [
+          { id: 'back', label: 'Schritt zurück', icon: 'step-out', size: 'small', disabled: noDoc || !this.at, title: 'Einen Zeitschritt zurück', run: () => this.step(-1) },
+          { id: 'forward', label: 'Schritt vor', icon: 'step-over', size: 'small', disabled: noDoc, title: 'Einen Zeitschritt weiter: zeigt die Werte aller Signale', run: () => this.step(1) },
+          { id: 'to-halt', label: 'Bis Haltepunkt', icon: 'continue', size: 'small', disabled: noDoc || !model.lines.some(l => l.halt), title: 'Weiterrechnen, bis eine Haltepunkt-Bedingung wahr wird (Modellieren ▸ Haltepunkt), dann diesen Schritt mit allen Werten zeigen', run: () => void this.runToHalt() },
         ] },
-        { label: 'Modell', commands: [
-          { id: 'code', label: 'C#-Code', icon: 'build', disabled: !d?.code, title: 'C#-Blöcke öffnen, die dieses Modell benutzt', run: () => documents.activate(d!.code!) },
-          { id: 'export', label: 'Exportieren', icon: 'export', disabled: noDoc, title: 'Kopie als Datei außerhalb des Projekts speichern', run: () => void this.exportFile() },
-          { id: 'share', label: 'Link teilen', icon: 'network', disabled: noDoc, title: 'Link mit dem Modell in die Zwischenablage kopieren (ohne Server: der Inhalt steht im Link)', run: () => void guarded('Link teilen', () => copyShareLink(d!)) },
+        { label: 'Ergebnisse', commands: [
+          { id: 'data', label: 'Daten-Inspektor', icon: 'chart', title: 'Signale der Läufe vergleichen (unten im Ausgabebereich)', run: () => output.show('data') },
+          withIcon({ id: 'figs', label: 'Diagramme', icon: 'chart', size: 'small', title: 'Diagramme aus Skripten (unten im Ausgabebereich)', run: () => output.show('figs') }),
         ] },
       ] },
-      { id: 'hw', label: HW_TAB, groups: [
-        { label: 'Lauf', commands: [
-          { id: 'live', label: 'Echtzeit', icon: 'device', disabled: noDoc, active: this.realtime, title: 'Modell im Takt der Uhr rechnen. Hardware-Blöcke sprechen dabei mit dem verbundenen Gerät', run: () => (this.live ? this.stopLive() : void this.startLive()) },
-          { id: 'device', label: 'Auf Gerät', icon: 'download-run', disabled: noDoc, active: this.live instanceof DeviceRun, title: 'Modell auf das verbundene Gerät laden und dort rechnen. Hier erscheinen live die Signale mit „To Workspace“', run: () => (this.live ? this.stopLive() : void this.startOnDevice()) },
-          { id: 'capture', label: 'Aufzeichnen', icon: 'import', disabled: noDoc || !!this.live || !!this.capturing, title: 'Analoge Eingänge schnell in den Speicher des Geräts messen, danach das Modell damit rechnen. Die Schrittweite bestimmt die Abtastrate. Mit Stoppzeit inf misst das Gerät im Ringpuffer weiter, bis Stopp: Es bleiben die neuesten Werte', run: () => void this.capture() },
-          { id: 'hw-stop', label: 'Stopp', icon: 'stop', disabled: this.at === undefined && !this.live && this.capturing !== true, title: 'Echtzeit, Aufzeichnen oder schrittweise Simulation beenden', run: () => this.halt() },
+      { id: 'model-edit', label: 'Modellieren', groups: [
+        { label: 'Bibliothek', commands: [
+          { id: 'palette', label: 'Bibliothek', icon: 'stack', active: this.palette, title: 'Blockbibliothek ein- oder ausblenden (Strg+Umschalt+B)', run: () => this.togglePalette() },
+          { id: 'code', label: 'C#-Code', icon: 'build', size: 'small', disabled: !d?.code, title: 'C#-Blöcke öffnen, die dieses Modell benutzt', run: () => documents.activate(d!.code!) },
         ] },
-        { label: 'Gerät', commands: [
-          { id: 'hw-connect', label: 'Verbinden', icon: 'network', disabled: !!connectedDevice(), title: `${boardOf(model.board).name} verbinden (${boardOf(model.board).transport === 'serial' ? 'Web Serial' : 'WebUSB'}, Chrome/Edge): das Board unter „Zielhardware“`, run: () => this.monitor()?.connect(boardOf(model.board).transport) },
-          { id: 'hw-disconnect', label: 'Trennen', icon: 'power', disabled: !connectedDevice() || !!this.live, title: 'Verbindung zum Gerät trennen', run: () => this.monitor()?.disconnect() },
-          { id: 'hw-firmware', label: 'Firmware installieren', icon: 'chip', title: 'MatPerfekt-Firmware auf das Board unter „Zielhardware“ flashen, auch zum Aktualisieren', run: () => void this.monitor()?.installFirmware(boardOf(model.board).id) },
+        { label: 'Bearbeiten', commands: [
+          withIcon({ id: 'undo', label: 'Rückgängig', icon: 'left', size: 'small', disabled: !d?.history.canUndo, title: 'Letzte Änderung zurücknehmen (Strg+Z)', run: () => this.undo() }),
+          withIcon({ id: 'redo', label: 'Wiederholen', icon: 'right', size: 'small', disabled: !d?.history.canRedo, title: 'Zurückgenommene Änderung wiederholen (Strg+Y)', run: () => this.redo() }),
+          withIcon({ id: 'delete', label: 'Löschen', icon: 'clear', size: 'small', disabled: !sel, title: 'Markierte Blöcke, Leitungen und Grafik löschen (Entf)', run: () => this.editor.deleteSelected() }),
+          withIcon({ id: 'copy', label: 'Kopieren', icon: 'page', size: 'small', disabled: !this.selected && !this.multi && !this.shape, title: 'Markierte Blöcke mit den Leitungen zwischen ihnen kopieren (Strg+C)', run: () => this.editor.copy() }),
+          withIcon({ id: 'paste', label: 'Einfügen', icon: 'page', size: 'small', disabled: noDoc, title: 'Kopierte Blöcke versetzt einfügen, mit neuen Namen (Strg+V)', run: () => this.editor.paste() }),
+          withIcon({ id: 'duplicate', label: 'Duplizieren', icon: 'page', size: 'small', disabled: !this.selected && !this.multi, title: 'Markierte Blöcke verdoppeln (Strg+D)', run: () => this.editor.duplicate() }),
         ] },
+        { label: 'Block', commands: [
+          withIcon({ id: 'rotate', label: 'Drehen', icon: 'reset', size: 'small', disabled: !sel, title: 'Markierte Blöcke um 90° im Uhrzeigersinn drehen (Strg+R, dagegen: Strg+Umschalt+R)', run: () => this.editor.rotateSelected() }),
+          withIcon({ id: 'flip', label: 'Spiegeln', icon: 'cycle', size: 'small', disabled: !sel, title: 'Markierte Blöcke spiegeln: Eingänge und Ausgänge tauschen die Seite (Strg+I)', run: () => this.editor.flipSelected() }),
+        ] },
+        { label: 'Signale', commands: [
+          withIcon({ id: 'line-name', label: 'Signalname', icon: 'page', size: 'small', disabled: !line, title: 'Markierte Leitung benennen (auch Doppelklick auf die Leitung oder Rechtsklick)', run: () => line && void this.rename(line) }),
+          withIcon({ id: 'line-halt', label: 'Haltepunkt', icon: 'breakpoint', size: 'small', disabled: !line, title: 'Haltepunkt-Bedingung an der markierten Leitung, z. B. > 0,5 (Simulation ▸ Schrittweise ▸ Bis Haltepunkt)', run: () => line && void this.askHalt(line) }),
+          withIcon({ id: 'line-route', label: 'Automatisch verlegen', icon: 'refresh', size: 'small', disabled: !line?.route, title: 'Von Hand gelegten Verlauf der markierten Leitung verwerfen', run: () => line && this.editor.autoRoute(line) }),
+        ] },
+        { label: 'Modell', commands: [
+          { id: 'export', label: 'Exportieren', icon: 'export', size: 'small', disabled: noDoc, title: 'Kopie als Datei außerhalb des Projekts speichern', run: () => void this.exportFile() },
+          withIcon({ id: 'share', label: 'Link teilen', icon: 'network', size: 'small', disabled: noDoc, title: 'Link mit dem Modell in die Zwischenablage kopieren (ohne Server: der Inhalt steht im Link)', run: () => void guarded('Link teilen', () => copyShareLink(d!)) }),
+        ] },
+      ] },
+      { id: 'model-format', label: 'Format', groups: [
+        { label: 'Zoom', commands: [
+          withIcon({ id: 'fit', label: 'Einpassen', icon: 'open', disabled: noDoc, title: 'Ganzes Modell zeigen (Mausrad zoomt, Ziehen am Hintergrund verschiebt)', run: () => this.editor.fit() }),
+          withIcon({ id: 'zoom-in', label: 'Vergrößern', icon: 'add', size: 'small', disabled: noDoc, title: 'Vergrößern (Strg+Plus, Strg+Mausrad)', run: () => this.editor.zoom(1.25) }),
+          withIcon({ id: 'zoom-out', label: 'Verkleinern', icon: 'collapse', size: 'small', disabled: noDoc, title: 'Verkleinern (Strg+Minus)', run: () => this.editor.zoom(0.8) }),
+          withIcon({ id: 'actual', label: '100 %', icon: 'reset', size: 'small', disabled: noDoc, title: 'Originalgröße (Strg+0)', run: () => this.editor.actualSize() }),
+        ] },
+        { label: 'Anzeige', commands: [
+          withIcon({ id: 'grid', label: 'Raster', icon: 'registers', size: 'small', active: this.grid, title: 'Raster anzeigen. Blöcke rasten immer ein', run: () => this.setGrid(!this.grid) }),
+          withIcon({ id: 'rates', label: 'Abtastzeiten', icon: 'cycle', size: 'small', active: this.rates, disabled: noDoc, title: 'Blöcke und Leitungen nach Abtastzeit färben: schwarz kontinuierlich, rot/grün/blau diskret (schnellste zuerst), magenta konstant, gelb gemischt', run: () => this.setRates(!this.rates) }),
+        ] },
+      ] },
+      // Teil des Reiters „Hardware“ (studio-app.ts setzt die Gruppe „Gerät“ mit Verbinden, Trennen, Monitor, Firmware dazu)
+      { id: 'model-hw', label: HW_TAB, groups: [
         // Zielhardware, Endzeit unbestimmt, Speicher (renderBoard) und Zeit/Solver hängt firstUpdated hier ein
         { label: 'Zielhardware', commands: [] },
+        { label: 'Ausführen', commands: [
+          { id: 'live', label: 'Echtzeit', icon: 'delay', disabled: noDoc, active: this.realtime, title: 'Modell im Takt der Uhr rechnen. Hardware-Blöcke sprechen dabei mit dem verbundenen Gerät', run: () => (this.live ? this.stopLive() : void this.startLive()) },
+          { id: 'device', label: 'Auf Gerät', icon: 'download-run', disabled: noDoc, active: this.live instanceof DeviceRun, title: 'Modell auf das verbundene Gerät laden und dort rechnen. Hier erscheinen live die Signale mit „To Workspace“', run: () => (this.live ? this.stopLive() : void this.startOnDevice()) },
+          withIcon({ id: 'capture', label: 'Aufzeichnen', icon: 'import', disabled: noDoc || !!this.live || !!this.capturing, title: 'Analoge Eingänge schnell in den Speicher des Geräts messen, danach das Modell damit rechnen. Die Schrittweite bestimmt die Abtastrate. Mit Stoppzeit inf misst das Gerät im Ringpuffer weiter, bis Stopp: Es bleiben die neuesten Werte', run: () => void this.capture() }),
+          { id: 'hw-stop', label: 'Stopp', icon: 'stop', disabled: this.at === undefined && !this.live && this.capturing !== true, title: 'Echtzeit, Aufzeichnen oder Lauf auf dem Gerät beenden (Umschalt+F5)', run: () => this.halt() },
+        ] },
         { label: 'Zeit und Solver', commands: [] },
       ] },
     ]);
@@ -518,7 +548,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     this.recording = undefined;
     // Mit Hardware-Blöcken und ohne Verbindung: gleich verbinden; abgebrochen läuft das Modell ohne Gerät mit den Testwerten
     const hasHw = this.flat().blocks.some(b => isIo(b.type)), hw = hasHw ? connectedDevice() ?? await this.connectFirst() : undefined;
-    const where = !hasHw ? '' : hw ? `, verbunden mit ${hw.deviceName ?? 'Gerät'}` : ', ohne Gerät (Start ▸ Gerät verbinden)';
+    const where = !hasHw ? '' : hw ? `, verbunden mit ${hw.deviceName ?? 'Gerät'}` : ', ohne Gerät (Hardware ▸ Verbinden)';
     let live: Realtime;
     try {
       const m = structuredClone(this.runnable(true)), doc = this.doc, [problem] = this.ioProblems();
@@ -544,7 +574,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     this.knobs.clear();
     this.recording = undefined;
     try {
-      if (!hw) throw new Error('Kein Gerät verbunden (Start ▸ Gerät verbinden)');
+      if (!hw) throw new Error('Kein Gerät verbunden (Hardware ▸ Verbinden)');
       const m = structuredClone(this.runnable(true));
       this.starting = true;
       try {
@@ -616,7 +646,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     const doc = this.doc, hw = connectedDevice() ?? await this.connectFirst();
     if (!hw) return;
     try {
-      if (!hw) throw new Error('Kein Gerät verbunden (Start ▸ Gerät verbinden)');
+      if (!hw) throw new Error('Kein Gerät verbunden (Hardware ▸ Verbinden)');
       const pins = ioPins(this.runnable().blocks).filter(p => p.mode === 3).map(p => p.pin), [problem] = this.ioProblems();
       if (problem) throw new Error(`${problem[0]}: ${problem[1]}`);
       if (!pins.length) throw new Error('Das Modell hat keinen analogen Eingang');
@@ -1235,7 +1265,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   }
 
   /** Felder im Ribbon, wie "Stop Time" in Simulink. */
-  /** hw: Kopie im Tab „Simulation mit Hardware“, dort ist die Stoppzeit bei „Endzeit unbestimmt“ gesperrt */
+  /** hw: Kopie im Reiter „Hardware“, dort ist die Stoppzeit bei „Endzeit unbestimmt“ gesperrt */
   private renderSettings(hw = false) {
     const locked = hw && model.untilStop !== false;
     const number = (label: string, key: 'stopTime' | 'step' | 'buffer', title: string, value = model[key] ?? BUFFER_S) => html`<label title=${key === 'stopTime' && locked ? 'Endzeit unbestimmt: Läufe mit Hardware enden mit Stopp. Für eine feste Dauer das Häkchen unter „Zielhardware“ entfernen' : title}><span>${label}</span>
@@ -1294,8 +1324,8 @@ export class ModelApp extends LitElement implements WorkspaceApp {
         }}><span class="ma-unit">s</span></label>` : nothing}`;
   }
   protected updated() { render(this.renderSettings(), this.settings); render(this.renderSettings(true), this.settingsHw); render(this.renderBoard(), this.boardField); }
-  /** Gerätemonitor: verbindet, trennt, flasht (Tab „Gerät“ bzw. Start) */
-  private monitor() { return document.querySelector<MonitorApp>('monitor-app') ?? undefined; }
+  /** Läuft das Modell gerade in Echtzeit oder auf dem Gerät? (Hardware ▸ Trennen ist dann gesperrt) */
+  get running() { return !!this.live; }
 
   private renderMenu() {
     if (!this.menu) return nothing;

@@ -1,7 +1,35 @@
 # Ribbon: Bestandsaufnahme und Vorschlag
 
 Stand: 08.12.2026. Grundlage: `web/src/workspaces/*.ts`, ui-shell `src/shell/ribbon.ts`, `icons.ts`, `app-shell.ts`.
-Nur Vorschlag, noch nichts umgesetzt.
+Umgesetzt am 08.12.2026 (Abschnitt „Umsetzung“ direkt hier unten). Abschnitte 0–5 sind die Bestandsaufnahme und der Vorschlag, wie Klaus ihn freigegeben hat; wo die Umsetzung abweicht, steht es unten.
+
+## Umsetzung (08.12.2026)
+
+Reiterfolge: **Start · [Reiter des Dokuments] · Hardware · Apps · Lernen · Ansicht (Shell)**. Höchstens 5 Gruppen je Reiter, jeder Befehl genau einmal, Tastenkürzel im Tooltip. Eigene Symbole: `web/src/workspaces/ribbon-icons.ts` (`withIcon`, CSS wie bei den Apps; ui-shell unverändert).
+
+| Reiter | Gruppen (Befehle) |
+|---|---|
+| Start | Datei (Modell, Skript, C#-Blöcke, Plot-Style, Speichern Strg+S, Ordner öffnen, Ordner schließen, Dateiliste Strg+B) · Beispiele · Importieren (Modell importieren, .m-Import) · Favoriten |
+| Simulation (Modell) | Vorbereiten (Felder Zeit/Solver) · Simulieren (Simulieren F5, Stopp Umschalt+F5) · Schrittweise (Schritt zurück, Schritt vor, Bis Haltepunkt) · Ergebnisse (Daten-Inspektor, Diagramme) |
+| Modellieren (Modell) | Bibliothek (Bibliothek, C#-Code) · Bearbeiten (Rückgängig, Wiederholen, Löschen, Kopieren, Einfügen, Duplizieren) · Block (Drehen, Spiegeln) · Signale (Signalname, Haltepunkt, Automatisch verlegen) · Modell (Exportieren, Link teilen) |
+| Format (Modell) | Zoom (Einpassen, Vergrößern, Verkleinern, 100 %) · Anzeige (Raster, Abtastzeiten) |
+| Editor (Skript) | Ausführen (Ausführen F5, Stopp, Run and Time) · Abschnitt (Abschnitt ausführen Strg+Enter, Ausführen und weiter) · Ausgabe (Command Window, Leeren, Diagramme) |
+| Live und Publizieren (Skript) | Live-Skript · Teilen (Publish, Drucken/PDF, Link teilen) |
+| C# (C#-Blöcke) | Übersetzen (Kompilieren, Strg+B im Editor) |
+| Plot-Style | Bearbeiten als (Formular, JSON) · Vorschau (Dunkel) |
+| **Hardware (immer)** | ohne Dokument: Gerät · mit Modell: Zielhardware (Felder) · Gerät · Ausführen (Echtzeit, Auf Gerät, Aufzeichnen, Stopp) · Zeit und Solver (Felder) · mit Gerätemonitor: Gerät · CAN (CANable candleLight, slcan, CAN trennen, Mitschnitt speichern) |
+| Apps | Regelungstechnik · Systemidentifikation (Systemidentifikation, Kennlinie erstellen) · Signale |
+| Lernen | Kurse (Kursübersicht, Regelungstechnik-Labor, je Kurs) · Panel (Lernpanel, Kurse neu laden) · Fortschritt |
+
+Gruppe **Gerät** im Reiter Hardware: mit offenem Modell ein **Verbinden** für das Board unter „Zielhardware“, sonst **USB verbinden** (ESP32-S3, STM32G431) und **Arduino verbinden**; dazu Trennen (gesperrt, solange das Modell in Echtzeit oder auf dem Gerät läuft), Gerätemonitor, Firmware installieren (mit Modell für dessen Board).
+
+Abweichungen vom Vorschlag:
+- Klaus (08.12.): Die Gruppe „Gerät“ steht nicht in Start, sondern im Reiter **Hardware**, und der ist immer sichtbar. Dadurch gibt es „Verbinden“ nur einmal; der Gerätemonitor hat keinen eigenen Reiter mehr, seine CAN-Gruppe geht im Reiter Hardware auf (`studio-app.ts` `hardwareTab`, Reiter-IDs `model-hw` und `device-hw`).
+- Dateiliste steht in Start ▸ Datei (für alle Dokumente), nicht in Format.
+- Kein eigener Reiter PLOTS: „Diagramme“ steht in Editor ▸ Ausgabe, der Daten-Inspektor nur im Modell (Simulation ▸ Ergebnisse).
+- „Ausrichten“ und „Subsystem aus Auswahl“ bleiben für später.
+
+Geprüft: `e2e-csharp` (Reiterfolge je Dokumentart, Hardware ohne Modell, Gerätemonitor mit CAN), `e2e-model` (Felder in Vorbereiten, Zielhardware, Zeit und Solver), `e2e-apps` (.m-Import unter Start, Labor unter Lernen), `e2e-panels` (Dateiliste in Start), `e2e-firmware`.
 
 ## 0 Rahmen: Was ui-shell kann
 

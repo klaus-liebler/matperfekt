@@ -83,7 +83,7 @@
         "y": 430,
         "w": 0,
         "h": 0,
-        "text": "Board ▸ Arduino Mega 2560, Gerät ▸ Arduino verbinden, dann Echtzeit. Sollwert mit ↑/↓, Störklappe mit Bild↑/Bild↓ (0 … 90°); „Trimmung Klappe“ (−30 … +90°) gleicht die Nullstellung der Mechanik aus",
+        "text": "Board ▸ Arduino Mega 2560, Hardware ▸ Verbinden, dann Echtzeit. Sollwert mit ↑/↓, Störklappe mit Bild↑/Bild↓ (0 … 90°); „Trimmung Klappe“ (−30 … +90°) gleicht die Nullstellung der Mechanik aus",
         "size": 12,
         "color": "#475569"
       }

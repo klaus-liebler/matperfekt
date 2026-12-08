@@ -7,7 +7,7 @@ weiterbearbeitet.
 ## Bedienung
 
 - **Projekt-Explorer:** Knopf „.m-Datei importieren“ (Symbol Import) oder `.m`-Dateien auf die Dateiliste ziehen.
-- **Reiter Apps ▸ .m-Import:** dieselbe Dateiauswahl.
+- **Reiter Start ▸ Importieren ▸ .m-Import:** dieselbe Dateiauswahl.
 
 Je `.m`-Datei entsteht im aktuellen Ordner `<name>.cs` (ist der Name vergeben: `<name> 2.cs`), das Skript öffnet sich im
 Editor. Das Command Window listet je Datei die Hinweise mit Zeilennummer.

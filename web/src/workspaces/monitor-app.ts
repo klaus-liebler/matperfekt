@@ -13,6 +13,7 @@ import { project } from '../project/project';
 import { canAdapter, onCanFrame, setCanAdapter, SLCAN_BITRATES, type CanAdapter } from '../hw/can';
 import { CanTrace, parseFrameText } from '../ui/can-trace';
 import { serialApi } from '../hw/webserial';
+import { withIcon } from './ribbon-icons';
 
 const listeners = new Set<() => void>();
 let connState: ConnectionState = 'closed';
@@ -177,20 +178,13 @@ export class MonitorApp extends LitElement implements WorkspaceApp {
       extra: on ? html`<span class="sb-chip">${m!.rateHz.toFixed(0)} Hz</span>${m!.lost ? html`<span class="sb-warn">${m!.lost} Rahmen verloren</span>` : ''}` : null,
     });
     setAppRibbon(this, [
-      { id: 'doc', label: 'Gerät', groups: [
-        { label: 'Verbindung', commands: [
-          { id: 'connect', label: 'USB-Gerät verbinden', icon: 'device', disabled: on, title: 'ESP32-S3 oder STM32G431 über WebUSB verbinden (Chrome/Edge)', run: () => this.connect('usb') },
-          { id: 'connect-serial', label: 'Arduino verbinden', icon: 'device', disabled: on, title: 'Arduino Mega 2560 mit MatPerfekt-Firmware über Web Serial verbinden (Chrome/Edge)', run: () => this.connect('serial') },
-          { id: 'disconnect', label: 'Trennen', icon: 'stop', disabled: !on, run: () => this.disconnect() },
-        ] },
+      // geht im Reiter „Hardware“ auf (studio-app.ts hardwareTab): neben der Gruppe „Gerät“ steht dort „CAN“
+      { id: 'device-hw', label: 'Hardware', groups: [
         { label: 'CAN', commands: [
-          { id: 'can-gs', label: 'CANable (candleLight)', icon: 'device', disabled: !!canAdapter(), title: 'CAN-Adapter mit candleLight-Firmware (gs_usb) über WebUSB verbinden: CANable 1.0/2.0 (Chrome/Edge)', run: () => void this.connectCan('gs_usb') },
-          { id: 'can-slcan', label: 'CANable (slcan)', icon: 'device', size: 'small', disabled: !!canAdapter(), title: 'CAN-Adapter mit slcan-Firmware über Web Serial verbinden (Chrome/Edge)', run: () => void this.connectCan('slcan') },
-          { id: 'can-off', label: 'CAN trennen', icon: 'stop', size: 'small', disabled: !canAdapter(), run: () => void this.disconnectCan() },
+          { id: 'can-gs', label: 'CANable (candleLight)', icon: 'can', disabled: !!canAdapter(), title: 'CAN-Adapter mit candleLight-Firmware (gs_usb) über WebUSB verbinden: CANable 1.0/2.0 (Chrome/Edge)', run: () => void this.connectCan('gs_usb') },
+          { id: 'can-slcan', label: 'CANable (slcan)', icon: 'can', size: 'small', disabled: !!canAdapter(), title: 'CAN-Adapter mit slcan-Firmware über Web Serial verbinden (Chrome/Edge)', run: () => void this.connectCan('slcan') },
+          withIcon({ id: 'can-off', label: 'CAN trennen', icon: 'stop', size: 'small', disabled: !canAdapter(), title: 'CAN-Adapter freigeben', run: () => void this.disconnectCan() }),
           { id: 'can-save', label: 'Mitschnitt speichern', icon: 'save', size: 'small', disabled: !this.trace.count, title: 'Alle Botschaften als candump-Log (.log) ins Projekt; im Skript mit CanLog.Load lesen', run: () => void this.saveTrace() },
-        ] },
-        { label: 'Firmware', commands: [
-          { id: 'firmware', label: 'Firmware installieren', icon: 'download-run', title: 'MatPerfekt-Firmware auf einen ESP32-S3, Arduino Mega 2560 (Web Serial) oder STM32G431 (WebUSB) flashen (Chrome/Edge), auch zum Aktualisieren', run: () => void this.installFirmware() },
         ] },
       ] },
     ]);

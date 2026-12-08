@@ -11,7 +11,7 @@ Er liegt als eigene Datei im Projekt, auch in Unterordnern, zum Beispiel `stile/
 
 | Wo | Wie |
 |---|---|
-| Neuer Stil | Ribbon „Neu → Plot-Style“ (oder „+“ im Explorer). Unter „Beispiele“ liegen drei fertige Stile: `bericht` (schwarz-weiß druckbar), `praesentation` (groß) und `simulink-dunkel`. Dieselben Dateien stehen in `examples/stile/`. |
+| Neuer Stil | Ribbon „Start ▸ Datei ▸ Plot-Style“ (oder „+“ im Explorer). Unter „Beispiele“ liegen drei fertige Stile: `bericht` (schwarz-weiß druckbar), `praesentation` (groß) und `simulink-dunkel`. Dieselben Dateien stehen in `examples/stile/`. |
 | Bearbeiten | Die Datei öffnen. Links steht ein Formular mit allen Angaben, rechts eine Vorschau mit fünf Linien. Bei „Standard“ bzw. einem leeren Feld kommt der Wert vom Standard. Im Ribbon schaltet „JSON“ auf den Text um; Monaco prüft ihn gegen das Schema und schlägt mit Strg+Leertaste die möglichen Angaben vor. „Dunkel“ zeigt die Vorschau auf dunklem Grund, solange der Stil keine Grundlage (`base`) nennt. Strg+Z nimmt auch Änderungen im Formular zurück. |
 | Skript | `Plotstyle("bericht")` gilt für die aktuelle Figure. Ordner und Endung dürfen fehlen, wenn der Name eindeutig ist. `Plotstyle("dunkel")` nimmt den dunklen Standard, `Plotstyle("standard")` hebt den Stil auf. Ein Fehler in der Datei bricht das Skript mit Meldung und Pfad ab. |
 | Plotfenster | Der Knopf „Stil“ (Palette) an Skript-Diagrammen und im Scope, auch abgedockt. Er listet alle `*.mpstyle.json` im Projekt mit Ordner und hat Suche und Vorschau. Ein Klick wirkt sofort, „Abbrechen“ stellt den vorigen Stil wieder her. Beim Scope steht der Pfad im Modell (`window.style`). Bei Skript-Diagrammen gilt die Wahl je Diagramm (Nummer und Titel), auch über einen neuen Lauf. |

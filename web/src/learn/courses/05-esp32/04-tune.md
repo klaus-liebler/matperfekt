@@ -3,8 +3,8 @@ einstellbar markiert sind, ändern sich sofort im laufenden Betrieb, etwa Kp und
 
 So geht es:
 
-1. **Start → Gerät verbinden** (Chrome oder Edge, WebUSB).
-2. Im Reiter **Simulation** das Modell auf dem Gerät starten.
+1. **Hardware → Verbinden** (Chrome oder Edge, WebUSB).
+2. Im selben Reiter **Hardware** mit **Auf Gerät** das Modell auf dem Gerät starten.
 3. Den Regler markieren und Kp verstellen. Das Scope zeigt die Wirkung sofort.
 
 Ohne Board kannst du dasselbe Modell im Browser in Echtzeit laufen lassen. Die Eingänge liefern dann ihre Testwerte.

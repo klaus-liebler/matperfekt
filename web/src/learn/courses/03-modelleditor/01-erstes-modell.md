@@ -13,4 +13,4 @@ Das Modell wird nach jeder Änderung neu simuliert. Ein Doppelklick auf das **Sc
 > Wie in Simulink: Passt der Inhalt nicht in einen Block, ziehst du ihn an einem der vier Eckgriffe des markierten Blocks größer;
 > die Ports verteilen sich dann über die neue Höhe. Strg+R dreht die markierten Blöcke um 90° im Uhrzeigersinn
 > (Strg+Umschalt+R zurück), Strg+I spiegelt sie (Eingänge rechts, Ausgänge links), etwa für Rückführungen. Die Leitungen
-> verlegen sich neu; beides steht auch im Ribbon unter „Bearbeiten“ (Drehen, Spiegeln).
+> verlegen sich neu; beides steht auch im Reiter „Modellieren“ unter „Block“ (Drehen, Spiegeln).

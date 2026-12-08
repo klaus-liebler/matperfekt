@@ -48,7 +48,7 @@ try {
   await page.waitForSelector('start-page .sp-main');
 
   // Ohne Ordner: keine Dokumente, nichts anzulegen
-  check((await tabs()).length === 0 && await ribbon() === 'Start,Apps,Lernen,Ansicht', `Start ohne Dokumente, nur Start und Lernen (${await ribbon()})`);
+  check((await tabs()).length === 0 && await ribbon() === 'Start,Hardware,Apps,Lernen,Ansicht', `Start ohne Dokumente: Start, Hardware, Apps, Lernen (${await ribbon()})`);
   check(await cmd('Modell').isDisabled() && await cmd('Speichern').isDisabled() && await cmd('Ordner öffnen').isEnabled(), 'Ohne Ordner lässt sich nichts anlegen');
   check(!(await page.isVisible('.rb-switcher')) && !(await page.isVisible('.tb-quick')), 'Kein Umschalter für Arbeitsbereiche');
   await page.click('start-page .sp-main');
@@ -58,10 +58,10 @@ try {
   // Die Menüs folgen der geöffneten Datei
   await create('Regelkreis', undefined, 'Regelkreis.mpm.json');
   await page.waitForFunction(() => document.querySelector('.rb-tab-active')?.textContent.trim() === 'Simulation');
-  check(await ribbon() === 'Start,Simulation,Simulation mit Hardware,Apps,Lernen,Ansicht', `Modell offen: ${await ribbon()}`);
+  check(await ribbon() === 'Start,Simulation,Modellieren,Format,Hardware,Apps,Lernen,Ansicht', `Modell offen: ${await ribbon()}`);
   await create('Beispielblöcke', undefined, 'Beispielblöcke.blocks.cs');
   await page.waitForFunction(() => document.querySelector('.rb-tab-active')?.textContent.trim() === 'C#');
-  check(await ribbon() === 'Start,C#,Apps,Lernen,Ansicht', `C#-Blöcke offen: ${await ribbon()}`);
+  check(await ribbon() === 'Start,C#,Hardware,Apps,Lernen,Ansicht', `C#-Blöcke offen: ${await ribbon()}`);
 
   let t0 = Date.now();
   const ok = await page.evaluate(() => window.mp.compile());
@@ -120,8 +120,8 @@ try {
 
   // C#-Skript: Beispielskript baut Modelle, simuliert, plottet und öffnet ein Modell im Diagramm
   await create('Simulation', undefined, 'Simulation.cs');
-  await page.waitForFunction(() => document.querySelector('.rb-tab-active')?.textContent.trim() === 'Skript');
-  check(await ribbon() === 'Start,Skript,Apps,Lernen,Ansicht', `Skript offen: ${await ribbon()}`);
+  await page.waitForFunction(() => document.querySelector('.rb-tab-active')?.textContent.trim() === 'Editor');
+  check(await ribbon() === 'Start,Editor,Live und Publizieren,Hardware,Apps,Lernen,Ansicht', `Skript offen: ${await ribbon()}`);
   await page.waitForSelector('script-app .monaco-editor');
   t0 = Date.now();
   const scriptOk = await within(90000, 'Beispielskript', page.evaluate(() => window.mp.runScript()));
@@ -321,6 +321,7 @@ try {
 
   // Publish: Bericht als HTML im Projekt
   await page.evaluate(() => window.mp.editScript('var n = 5; // Punkte\nPlot(Linspace(0, 1, n));\n//%% Ergebnis\nPrint("fertig");'));
+  await menu('Live und Publizieren');
   await cmd('Publish').click();
   await page.waitForFunction(() => document.querySelector('.sa-out')?.textContent.includes('Bericht gespeichert: html/Simulation.html') || document.querySelector('dialog[open]'), null, { timeout: 30000 });
   const html = await page.evaluate(() => window.mp.project.read('html/Simulation.html'));
@@ -362,7 +363,7 @@ try {
   await page.waitForFunction(() => [...document.querySelectorAll('.sa-out > div')].some(e => e.textContent === '42'), null, { timeout: 30000 });
   check(true, 'Favorit führt seinen Befehl aus');
   check(await page.isVisible('.dt-new') && (await page.getAttribute('.dt.active', 'title')) === 'Skript: Regelung/Simulation.cs', 'Plus-Schaltfläche und Dateipfad an den Tabs');
-  await menu('Skript');
+  await menu('Editor');
 
   // F5 führt das Skript aus, Strg+S speichert es
   const tree = () => page.$$eval('.pe-file', e => e.map(x => x.dataset.file));
@@ -381,14 +382,15 @@ try {
   await page.click('.op-bar [data-tab=log]');
   check(!(await page.$('.log-table')), 'Das Panel lässt sich einklappen');
   await page.evaluate(() => { navigator.usb.requestDevice = async () => { throw new DOMException('kein Gerät', 'NotFoundError'); }; });
-  await menu('Start');
-  await cmd('Gerät verbinden').click();
+  await menu('Hardware');
+  check(await cmd('Verbinden').count() === 0 && await cmd('Arduino verbinden').isVisible(), 'Hardware ohne Modell: USB oder Arduino verbinden');
+  await cmd('USB verbinden').click();
   await page.waitForFunction(() => window.mp.log().some(e => e.text.includes('nativen USB-Buchse')));
-  check(!(await tabs()).includes('Gerät'), 'Gerät verbinden öffnet keinen Tab; ohne Gerät kommt der Hinweis auf die native USB-Buchse');
+  check(!(await tabs()).includes('Gerät'), 'USB verbinden öffnet keinen Tab; ohne Gerät kommt der Hinweis auf die native USB-Buchse');
   await cmd('Gerätemonitor').click();
   await page.waitForSelector('monitor-app:not([hidden])');
-  await page.waitForFunction(() => document.querySelector('.rb-tab-active')?.textContent.trim() === 'Gerät');
-  check(await ribbon() === 'Start,Gerät,Apps,Lernen,Ansicht' && (await tabs()).includes('Gerät'), 'Monitor & Tune ist ein eigener Tab');
+  await page.waitForFunction(() => document.querySelector('.rb-tab-active')?.textContent.trim() === 'Hardware');
+  check(await ribbon() === 'Start,Hardware,Apps,Lernen,Ansicht' && (await tabs()).includes('Gerät') && await cmd('CANable (candleLight)').isVisible() && await cmd('Gerätemonitor').isVisible(), 'Monitor & Tune ist ein eigener Tab; Hardware zeigt dazu die Gruppe CAN');
   await tab('Gerät').locator('button').click();
   check(!(await tabs()).includes('Gerät'), 'Gerät-Tab geschlossen');
 
@@ -465,7 +467,7 @@ try {
   await cmd('Ordner schließen').click();
   await dialog(undefined, 'Verwerfen');
   await page.waitForSelector('start-page:not([hidden]) .sp-main');
-  check((await tabs()).length === 0 && await ribbon() === 'Start,Apps,Lernen,Ansicht', 'Ordner geschlossen: keine Tabs, nur Start und Lernen');
+  check((await tabs()).length === 0 && await ribbon() === 'Start,Hardware,Apps,Lernen,Ansicht', 'Ordner geschlossen: keine Tabs, Start, Hardware, Apps, Lernen');
   await page.click('start-page .sp-recent');
   await page.waitForSelector('.pe-tree');
   await page.dblclick('.pe-file[data-file="A.mpm.json"] .pe-name');

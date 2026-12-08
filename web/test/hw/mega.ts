@@ -168,7 +168,7 @@ const tests: Record<string, (arg?: number) => Promise<Check>> = {
   },
 };
 
-/** Firmware über den Arduino-Bootloader (wie Gerät ▸ Firmware installieren). Vor connect(), der Port muss frei sein. */
+/** Firmware über den Arduino-Bootloader (wie Hardware ▸ Firmware installieren). Vor connect(), der Port muss frei sein. */
 async function flash(): Promise<Check> {
   const [port] = await serialApi()!.getPorts();
   if (!port) return { ok: false, msg: 'kein freigegebener Port' };

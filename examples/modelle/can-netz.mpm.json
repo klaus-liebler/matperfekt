@@ -24,7 +24,7 @@
         "y": -26,
         "w": 0,
         "h": 0,
-        "text": "Sollwert alle 10 ms (0x200), Motor alle 20 ms (0x100). Mit CANable: Gerät ▸ CANable verbinden, dann Echtzeit; der Trace zeigt die Botschaften",
+        "text": "Sollwert alle 10 ms (0x200), Motor alle 20 ms (0x100). Mit CANable: Hardware ▸ Gerätemonitor, dort CANable verbinden, zurück zum Modell, dann Echtzeit; der Trace zeigt die Botschaften",
         "size": 12,
         "color": "#475569"
       }

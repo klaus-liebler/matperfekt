@@ -9,7 +9,7 @@ const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 let failed = false;
 const check = (ok, msg) => { console.log(`${ok ? '✓' : '✗'} ${msg}`); if (!ok) failed = true; };
 page.on('pageerror', e => check(false, `Fehler auf der Seite: ${e.message}`));
-/** Befehl im Ribbon; steht er in einem anderen Tab (z. B. „Simulation mit Hardware“), wird erst dorthin gewechselt */
+/** Befehl im Ribbon; steht er in einem anderen Tab (z. B. „Hardware“), wird erst dorthin gewechselt */
 const cmd = name => {
   const l = page.locator('.rb-cmd', { has: page.locator(`.rb-label:text-is("${name}")`) });
   return { click: async o => {
@@ -198,17 +198,17 @@ try {
   await soon(() => document.querySelectorAll('.ma-settings input').length === 2);
   await page.evaluate(() => window.mp.lastRun);
 
-  // Zwei Ribbons: „Simulation“ (nur Software) und „Simulation mit Hardware“; Felder für Zeit und Solver in beiden
+  // Zwei Reiter: „Simulation“ (nur Software, Felder unter „Vorbereiten“) und „Hardware“ (Felder unter „Zeit und Solver“)
   const tab = name => page.click(`.rb-tab:text-is("${name}")`);
   const groupOf = sel => page.evaluate(s => document.querySelector(s)?.closest('.rb-group')?.querySelector('.rb-group-caption')?.textContent.trim(), sel);
   const statusText = async () => (await page.textContent('.shell-status')).replace(/\s+/g, ' ').slice(0, 120);
-  check((await groupOf('.ma-settings')).startsWith('Zeit und Solver') && !(await page.$('.ma-board')) && !(await page.isVisible('.rb-cmd:has(.rb-label:text-is("Echtzeit"))')),
-    'Ribbon „Simulation“: Zeit und Solver, keine Hardware-Läufe');
+  check((await groupOf('.ma-settings')).startsWith('Vorbereiten') && !(await page.$('.ma-board')) && !(await page.isVisible('.rb-cmd:has(.rb-label:text-is("Echtzeit"))')),
+    'Ribbon „Simulation“: Vorbereiten mit Zeit und Solver, keine Hardware-Läufe');
 
-  // Stoppzeit inf: kein Lauf vorab, Feld Speicher (im Ribbon „Simulation mit Hardware“), Echtzeit läuft bis Stopp
+  // Stoppzeit inf: kein Lauf vorab, Feld Speicher (im Ribbon „Hardware“), Echtzeit läuft bis Stopp
   await field(0).fill('inf'); await field(0).press('Tab');
   check(await soon(() => window.mp.model.stopTime === Infinity && document.querySelector('.shell-status')?.textContent.includes('Stoppzeit inf')), 'Stoppzeit inf: Hinweis statt Lauf');
-  await tab('Simulation mit Hardware');
+  await tab('Hardware');
   const buffer = page.locator('.ma-board input:not([type=checkbox])');
   check(await soon(() => document.querySelectorAll('.ma-board input:not([type=checkbox])').length === 1), 'Feld Speicher bei Läufen ohne Ende');
   await buffer.fill('2'); await buffer.press('Tab');
@@ -222,11 +222,11 @@ try {
   await field(0).fill('1'); await field(0).press('Tab');
   await soon(() => window.mp.model.stopTime === 1);
   await page.evaluate(() => window.mp.lastRun);
-  await tab('Simulation mit Hardware');
+  await tab('Hardware');
   await page.waitForSelector('.ma-settings-hw input');
   check((await groupOf('.ma-board')).startsWith('Zielhardware') && (await groupOf('.ma-settings-hw')).startsWith('Zeit und Solver') && await page.isChecked('.ma-check input')
     && await page.isDisabled('.ma-settings-hw input >> nth=0') && (await page.inputValue('.ma-settings-hw input >> nth=0')) === '1',
-    'Ribbon „Simulation mit Hardware“: Zielhardware, „Endzeit unbestimmt“ an, Stoppzeit gesperrt, dieselben Werte');
+    'Ribbon „Hardware“: Zielhardware, „Endzeit unbestimmt“ an, Stoppzeit gesperrt, dieselben Werte');
   await cmd('Echtzeit').click();
   check(await soon(() => /Echtzeit: t = (1\.[5-9]|[2-9]\.\d) s/.test(document.querySelector('.shell-status')?.textContent)), `Endzeit unbestimmt: Echtzeit läuft über die Stoppzeit 1 s hinaus (${await statusText()})`);
   await cmd('Stopp').click();

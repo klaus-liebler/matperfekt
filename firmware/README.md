@@ -18,7 +18,7 @@ pio run
 cd ../../web && npm run copy:firmware:mega
 ```
 
-Flashen aus der App: **Gerät ▸ Firmware installieren**, Board „Arduino Mega 2560“ (über den Arduino-Bootloader, wie die Arduino-IDE).
+Flashen aus der App: **Hardware ▸ Firmware installieren**, Board „Arduino Mega 2560“ (über den Arduino-Bootloader, wie die Arduino-IDE).
 Ohne App: `pio run -t upload`.
 
 ## ESP32-S3 bauen und flashen
@@ -88,7 +88,7 @@ beim Laden mit Fehlermeldung ab. Abtastung 1 kHz aus TIM7; gerechnet wird im Ste
   beim Einstecken mit 3,3 V verbinden: Dann startet der ROM-Bootloader (USB-DFU), und die App flasht wie unten.
 - **WeAct G431 Core:** BOOT0 gedrückt halten, NRST drücken, BOOT0 loslassen.
 
-Danach geht jedes Update aus der App (**Gerät ▸ Firmware installieren**, Board „HSOS MiniG431“ bzw. „WeAct G431 Core“):
+Danach geht jedes Update aus der App (**Hardware ▸ Firmware installieren**, Board „HSOS MiniG431“ bzw. „WeAct G431 Core“):
 Läuft MatPerfekt-Firmware, schickt die App den Befehl BOOTLOADER. Die Firmware merkt sich das in einem RAM-Wort, startet
 neu und springt vor allem anderen in den System-Speicher (0x1FFF0000); die Option-Bytes bleiben unverändert. Die App
 spricht dann mit dem ROM-Bootloader („STM32 BOOTLOADER“, USB-ID 0483:DF11) über WebUSB und DfuSe (`web/src/hw/dfuse.ts`):
@@ -121,7 +121,7 @@ Pulszähler und die RGB-LEDs des MiniG431 (SK6812 an PC6).
 
 ## ESP32-S3-Firmware aus MatPerfekt installieren
 
-Ohne ESP-IDF: **Gerät ▸ Firmware installieren** (oder im Modell **Simulation mit Hardware ▸ Firmware installieren**) flasht die mitgelieferte Firmware über Web Serial
+Ohne ESP-IDF: **Hardware ▸ Firmware installieren** (mit offenem Modell für das Board unter „Zielhardware“) flasht die mitgelieferte Firmware über Web Serial
 (Chrome/Edge), wie Thonny. Läuft schon MatPerfekt-Firmware (ab 2026.12.6), schaltet die App das Board selbst in den
 Bootloader (Befehl BOOTLOADER, docs/protocol.md); sonst einmal **BOOT halten, RESET drücken, BOOT loslassen** und in der
 Auswahl die serielle Schnittstelle („USB JTAG/serial debug unit“) wählen. Nach dem Flashen startet ein Watchdog-Reset die
@@ -145,7 +145,7 @@ Konsole `await hw.run('info')`.
 ## Modelle auf dem Gerät
 
 Gilt für ESP32-S3 und STM32G431 (dessen Grenzen siehe oben); der Arduino Mega rechnet keine Modelle.
-Die Firmware enthält alle eingebauten Blöcke und wird nur einmal geflasht. Im Modell lädt **Simulation mit Hardware ▸ Auf Gerät** das Modell hoch und startet es. Im Browser erscheinen live die Signale mit „To Workspace“, einstellbare Parameter wirken sofort.
+Die Firmware enthält alle eingebauten Blöcke und wird nur einmal geflasht. Im Modell lädt **Hardware ▸ Auf Gerät** das Modell hoch und startet es. Im Browser erscheinen live die Signale mit „To Workspace“, einstellbare Parameter wirken sofort.
 
 - Schrittweite: 1 ms oder mehr, als Teiler von 1 s (1, 2, 4, 5, 8, 10, 20 … ms).
 - Eigene C#-Blöcke laufen als Bytecode in `common/mp_vm.c` (Blocktyp 39), siehe [docs/codeerzeugung.md](../docs/codeerzeugung.md).

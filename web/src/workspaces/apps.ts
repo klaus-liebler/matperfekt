@@ -11,6 +11,7 @@ import { scripts } from '../script/engine';
 import { output } from './output-panel';
 import { pickAndImportM } from '../project/m-import';
 import type { DiagramEditor } from '../ui/diagram';
+import { iconStyles, ribbonIconStyles } from './ribbon-icons';
 
 export interface MatApp {
   id: string;
@@ -22,6 +23,8 @@ export interface MatApp {
   description: string;
   /** false: deaktiviert, Tooltip „folgt“ */
   available: boolean;
+  /** Steht nicht im Reiter Apps, sondern unter Start ▸ Importieren bzw. Lernen ▸ Kurse (appCommand) */
+  place?: 'start' | 'learn';
   start(): void | Promise<void>;
 }
 
@@ -185,7 +188,7 @@ export const APPS: MatApp[] = [
     start: analyzerApp,
   },
   {
-    id: 'ident', title: 'System­identifikation', group: 'Regelungstechnik', available: true,
+    id: 'ident', title: 'System­identifikation', group: 'Systemidentifikation', available: true,
     description: 'Modelle aus Messdaten schätzen und vergleichen: IdData oder zwei Signale (Ausgang, Eingang) aus dem Workspace',
     icon: `${axes}<path d="M5 25C11 25 13 9 29 8" fill="none" stroke="${G}" stroke-width="2.5"/><g fill="${B}"><circle cx="8" cy="23" r="1.8"/><circle cx="12" cy="18" r="1.8"/><circle cx="15" cy="14" r="1.8"/><circle cx="19" cy="12" r="1.8"/><circle cx="23" cy="9" r="1.8"/><circle cx="27" cy="9.5" r="1.8"/></g>`,
     start: identApp,
@@ -203,13 +206,13 @@ export const APPS: MatApp[] = [
     start: signalEditor,
   },
   {
-    id: 'kennlinie', title: 'Kennlinie erstellen', group: 'Hardware', available: true,
+    id: 'kennlinie', title: 'Kennlinie erstellen', group: 'Systemidentifikation', available: true,
     description: 'Statische Kennlinie einer realen Strecke messen: Stellwert stufenweise erhöhen, je Stufe den Beharrungswert messen (Block „Kennlinie messen“ im offenen Modell)',
     icon: `${axes}<path d="M7 25h5v-5h5v-5h5v-3h5" fill="none" stroke="${SD}" stroke-width="1.2" stroke-dasharray="2 1.5"/><path d="M7 25C14 17 19 13 28 11" fill="none" stroke="${B}" stroke-width="2.5"/><g fill="${O}" stroke="${OD}"><circle cx="12" cy="20" r="2"/><circle cx="17" cy="15.5" r="2"/><circle cx="22" cy="12.8" r="2"/></g>`,
     start: characteristicApp,
   },
   {
-    id: 'rt-labor', title: 'Regelungstechnik-Labor', group: 'Lernen', available: true,
+    id: 'rt-labor', title: 'Regelungstechnik-Labor', group: 'Lernen', place: 'learn', available: true,
     description: 'Tutorial mit 35 interaktiven Versuchen in einem neuen Tab öffnen',
     icon: `<path d="M4 7c4-2 8-2 12 1v19c-4-3-8-3-12-1z" fill="#fff" stroke="${SD}" stroke-width="1.5" stroke-linejoin="round"/><path d="M28 7c-4-2-8-2-12 1v19c4-3 8-3 12-1z" fill="${B}" stroke="${BD}" stroke-width="1.5" stroke-linejoin="round"/><path d="M6.5 20c2-4 3-8 7-8" fill="none" stroke="${O}" stroke-width="2"/><path d="M18.5 15h7M18.5 19h5" stroke="#fff" stroke-width="1.5"/>`,
     start() {
@@ -220,7 +223,7 @@ export const APPS: MatApp[] = [
     },
   },
   {
-    id: 'm-import', title: '.m-Import', group: 'Import', available: true,
+    id: 'm-import', title: '.m-Import', group: 'Importieren', place: 'start', available: true,
     description: 'MATLAB-Skripte (.m) nach C# übertragen: je Datei ein Skript daneben, unsichere Stellen als #warning, nicht übersetzte als #error',
     icon: `<path d="M7 3h12l6 6v20H7z" fill="#fff" stroke="${SD}" stroke-width="1.5"/><path d="M19 3v6h6" fill="none" stroke="${SD}" stroke-width="1.5"/><text x="16" y="21" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" font-weight="700" fill="${OD}">.m</text><path d="M9 26h10" stroke="${G}" stroke-width="2.5"/><path d="M18 23l4 3-4 3z" fill="${GD}"/>`,
     async start() { await pickAndImportM(); },
@@ -230,29 +233,23 @@ export const APPS: MatApp[] = [
 /** Tooltip; fängt mit dem Titel an, darüber findet appIconStyles das Symbol */
 const tooltip = (a: MatApp) => `${a.title.replace(/\u00ad/g, '')}: ${a.available ? a.description : `folgt. ${a.description}`}`;
 
+/** Schaltfläche einer App (im Reiter Apps groß, an anderer Stelle auch klein) */
+function command(a: MatApp, size?: 'small'): RibbonCommand {
+  return { id: `app-${a.id}`, label: a.title, icon: 'info', size, disabled: !a.available, title: tooltip(a),
+    run: () => { if (a.available) void Promise.resolve(a.start()).catch(e => void messageDialog({ title: a.title, message: (e as Error).message })); } };
+}
+/** Eine App als Befehl für einen anderen Reiter (.m-Import unter Start, Regelungstechnik-Labor unter Lernen) */
+export const appCommand = (id: string, size?: 'small') => command(APPS.find(a => a.id === id)!, size);
+
 /** Reiter „Apps“: Gruppen in der Reihenfolge ihrer ersten App */
 export function appsTab(): RibbonTab {
-  const groups = [...new Set(APPS.map(a => a.group))];
-  return { id: 'apps', label: 'Apps', groups: groups.map(g => ({ label: g, commands: APPS.filter(a => a.group === g).map((a): RibbonCommand => ({
-    id: `app-${a.id}`, label: a.title, icon: 'info', disabled: !a.available, title: tooltip(a),
-    run: () => { if (a.available) void Promise.resolve(a.start()).catch(e => void messageDialog({ title: a.title, message: (e as Error).message })); },
-  })) })) };
+  const apps = APPS.filter(a => !a.place), groups = [...new Set(apps.map(a => a.group))];
+  return { id: 'apps', label: 'Apps', groups: groups.map(g => ({ label: g, commands: apps.filter(a => a.group === g).map(a => command(a)) })) };
 }
 
-/** Eigene Symbole für Befehle außerhalb der Apps (ui-shell hat keins, das passt), nach dem Anfang des Tooltips „Titel:“ */
-const OTHER_ICONS: { title: string; icon: string }[] = [
-  // Ordner mit rotem X statt des Papierkorbs (der Papierkorb bleibt echtem Löschen vorbehalten)
-  { title: 'Ordner schließen', icon: `<path d="M3 8h10l3 3h13v16H3z" fill="#fcd34d" stroke="${OD}" stroke-width="1.2" stroke-linejoin="round"/><circle cx="23" cy="22" r="6" fill="#ef4444" stroke="#b91c1c"/><path d="M20.5 19.5l5 5M25.5 19.5l-5 5" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>` },
-];
-
-/** Stilregeln für die eigenen Symbole (einmal in den Kopf der Seite) */
-export function appIconStyles(): string {
-  return [...APPS, ...OTHER_ICONS].map(a => {
-    const sel = `.rb-cmd[title^="${a.title.replace(/\u00ad/g, '').replace(/["\\]/g, '\\$&')}:"]`;
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">${a.icon}</svg>`;
-    return `${sel} > svg { display: none; }\n${sel}::before { content: ""; display: block; width: 32px; height: 32px; flex: none; background: url("data:image/svg+xml,${encodeURIComponent(svg)}") center / contain no-repeat; }\n${sel}:disabled::before { opacity: .4; }`;
-  }).join('\n');
-}
+/** Stilregeln für die eigenen Symbole der Apps und der übrigen Ribbon-Befehle (einmal in den Kopf der Seite) */
+export const appIconStyles = () => `${iconStyles(APPS)}
+${ribbonIconStyles()}`;
 
 let styled = false;
 export function installAppIcons() {

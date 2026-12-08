@@ -25,7 +25,7 @@
         "y": -26,
         "w": 0,
         "h": 0,
-        "text": "Gerät ▸ Arduino verbinden, dann Echtzeit (Endzeit unbestimmt) und Stopp. Periode 1 s; 0,2 s für 5 Hz. Ohne Verdrahtung",
+        "text": "Hardware ▸ Verbinden, dann Echtzeit (Endzeit unbestimmt) und Stopp. Periode 1 s; 0,2 s für 5 Hz. Ohne Verdrahtung",
         "size": 12,
         "color": "#475569"
       }

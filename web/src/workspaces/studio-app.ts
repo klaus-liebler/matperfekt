@@ -4,13 +4,13 @@ import { LitElement, html } from 'lit';
 import { customElement, query, state } from 'lit/decorators.js';
 import type { WorkspaceApp } from '@klaus-liebler/ui-shell/shell/workspace-app.ts';
 import { appStatusOf, onAppStatusChange, setAppStatus, type AppStatus } from '@klaus-liebler/ui-shell/shell/status-bar.ts';
-import { appRibbonOf, onAppRibbonChange, setAppRibbon, type RibbonCommand, type RibbonTab } from '@klaus-liebler/ui-shell/shell/ribbon.ts';
+import { appRibbonOf, onAppRibbonChange, setAppRibbon, type RibbonCommand, type RibbonGroup, type RibbonTab } from '@klaus-liebler/ui-shell/shell/ribbon.ts';
 import { DeviceDoc, documents, type Doc, type DocKind } from '../project/documents';
 import { EXAMPLES, KIND_LABEL, closeProject, createFile, guarded, save } from '../project/editors';
 import type { FileKind } from '../project/files';
 import { project } from '../project/project';
 import { favorites } from '../script/favorites';
-import { KIND_ICON, toggleExplorer } from '../project/project-explorer';
+import { KIND_ICON, explorerShown, toggleExplorer } from '../project/project-explorer';
 import '../project/doc-tabs';
 import '../project/start-page';
 import './output-panel';
@@ -20,13 +20,16 @@ import type { CodeApp } from './code-app';
 import './code-app';
 import type { ScriptApp } from './script-app';
 import './script-app';
-import type { MonitorApp } from './monitor-app';
+import { connectedDevice, deviceConnection, type MonitorApp } from './monitor-app';
 import './monitor-app';
 import { learn } from '../learn/learn';
 import { progress } from '../learn/progress';
 import '../learn/learn-panel';
 import type { Transport } from '../hw/link';
-import { appsTab, installAppIcons } from './apps';
+import { appCommand, appsTab, installAppIcons } from './apps';
+import { withIcon } from './ribbon-icons';
+import { model } from '../model-store';
+import { boardOf } from '../engine/boards';
 import './style-app';
 import type { StyleApp } from './style-app';
 
@@ -54,6 +57,8 @@ export class StudioApp extends LitElement implements WorkspaceApp {
     project.subscribe(() => this.sync());
     onAppRibbonChange(() => this.publish());
     onAppStatusChange(() => this.publish());
+    deviceConnection.onChange(() => this.publish());
+    addEventListener('explorer-toggle', () => this.publish());
     learn.subscribe(() => this.publish());
     progress.subscribe(() => this.publish());
     // Strg+B: Dateiliste ein/aus (auch über das Ribbon und ◂ im Kopf der Liste)
@@ -90,12 +95,14 @@ export class StudioApp extends LitElement implements WorkspaceApp {
   private publish() {
     const tabs = this.view && appRibbonOf(this.view), d = documents.front;
     const state = [project.ready, project.kind, project.canOpenFolder, !!d && !(d instanceof DeviceDoc), JSON.stringify(favorites.list),
-      learn.open, learn.courses.map(c => `${c.id}:${progress.share(c)}`)].join();
+      learn.open, learn.courses.map(c => `${c.id}:${progress.share(c)}`), !!connectedDevice(), explorerShown(), model.board].join();
     if (tabs !== this.ribbon || state !== this.startState) {
       this.ribbon = tabs;
       this.startState = state;
-      // "Apps" und "Lernen" stehen hinten: der Reiter des Dokuments bleibt der zweite (siehe sync)
-      setAppRibbon(this, [this.start(), ...(tabs ?? []), appsTab(), this.learnTab()]);
+      // „Hardware“, „Apps“ und „Lernen“ stehen hinten: der erste Reiter des Dokuments bleibt der zweite (siehe sync).
+      // Der Hardware-Teil eines Modells (model-hw) bzw. des Gerätemonitors (device-hw, CAN) geht im immer sichtbaren Reiter „Hardware“ auf.
+      const hw = tabs?.find(t => t.id === 'model-hw' || t.id === 'device-hw'), rest = (tabs ?? []).filter(t => t !== hw);
+      setAppRibbon(this, [this.start(), ...rest, this.hardwareTab(hw), appsTab(), this.learnTab()]);
     }
     const status = this.view ? appStatusOf(this.view) : { text: project.ready ? 'Keine Datei geöffnet' : 'Kein Ordner geöffnet', kind: 'idle' as const };
     if (status && (status !== this.status) && !(status.text === this.status?.text && status.kind === this.status.kind && !status.extra && !this.status.extra)) {
@@ -107,39 +114,59 @@ export class StudioApp extends LitElement implements WorkspaceApp {
   private start(): RibbonTab {
     const closed = !project.ready, d = documents.front, file = d && !(d instanceof DeviceDoc) ? d : undefined;
     return { id: 'start', label: 'Start', groups: [
-      { label: 'Ordner', commands: [
-        { id: 'open', label: 'Ordner öffnen', icon: 'open', disabled: !closed || !project.canOpenFolder, title: closed ? 'Ordner auf diesem Rechner öffnen' : 'Erst den offenen Ordner schließen', run: () => void guarded('Ordner öffnen', () => project.openFolder()) },
-        { id: 'close', label: 'Ordner schließen', icon: 'open', title: 'Ordner schließen: alle Dateien zu, zurück zur Startseite', disabled: closed || project.kind !== 'folder', run: () => void guarded('Ordner schließen', closeProject) },
-      ] },
-      { label: 'Neu', commands: KINDS.map((k): RibbonCommand => ({ id: `new-${k}`, label: KIND_LABEL[k], icon: KIND_ICON[k], disabled: closed, title: `${KIND_LABEL[k]} als neue Datei im Projekt`,
-        run: () => void guarded('Datei anlegen', () => createFile(k)) })) },
       { label: 'Datei', commands: [
+        ...KINDS.map((k): RibbonCommand => ({ id: `new-${k}`, label: KIND_LABEL[k], icon: KIND_ICON[k], size: 'small', disabled: closed, title: `${KIND_LABEL[k]} als neue Datei im Projekt`,
+          run: () => void guarded('Datei anlegen', () => createFile(k)) })),
         { id: 'save', label: 'Speichern', icon: 'save', disabled: !file, title: 'Im Projekt speichern (Strg+S)', run: () => this.save() },
-        { id: 'import', label: 'Importieren', icon: 'import', disabled: closed, title: 'Modelldatei von außerhalb ins Projekt übernehmen', run: () => void guarded('Importieren', () => this.model.importFile()) },
+        { id: 'open', label: 'Ordner öffnen', icon: 'open', size: 'small', disabled: !closed || !project.canOpenFolder, title: closed ? 'Ordner auf diesem Rechner öffnen' : 'Erst den offenen Ordner schließen', run: () => void guarded('Ordner öffnen', () => project.openFolder()) },
+        withIcon({ id: 'close', label: 'Ordner schließen', icon: 'open', size: 'small', title: 'alle Dateien zu, zurück zur Startseite', disabled: closed || project.kind !== 'folder', run: () => void guarded('Ordner schließen', closeProject) }),
+        withIcon({ id: 'explorer', label: 'Dateiliste', icon: 'page', size: 'small', active: explorerShown(), title: 'Projekt-Explorer links ein- oder ausblenden (Strg+B)', run: () => toggleExplorer() }),
       ] },
       { label: 'Beispiele', commands: KINDS.flatMap(k => EXAMPLES[k].map((x): RibbonCommand => ({ id: `example-${x.name}`, label: x.name, icon: 'example', size: 'small', disabled: closed,
         title: `Beispiel als neue Datei anlegen (${KIND_LABEL[k]})`, run: () => void guarded('Beispiel anlegen', () => createFile(k, x.text(), x.name)) }))) },
+      { label: 'Importieren', commands: [
+        { id: 'import', label: 'Modell importieren', icon: 'import', size: 'small', disabled: closed, title: 'Modelldatei von außerhalb ins Projekt übernehmen', run: () => void guarded('Importieren', () => this.model.importFile()) },
+        appCommand('m-import', 'small'),
+      ] },
       { label: 'Favoriten', commands: [
         { id: 'fav-add', label: 'Favorit anlegen', icon: 'add', size: 'small', title: 'Befehl als Schaltfläche speichern', run: () => void favorites.add() },
-        { id: 'fav-remove', label: 'Favorit entfernen', icon: 'clear', size: 'small', disabled: !favorites.list.length, run: () => void favorites.remove() },
+        withIcon({ id: 'fav-remove', label: 'Favorit entfernen', icon: 'clear', size: 'small', title: 'Eine gespeicherte Schaltfläche entfernen', disabled: !favorites.list.length, run: () => void favorites.remove() }),
         ...favorites.list.map((x): RibbonCommand => ({ id: `fav-${x.name}`, label: x.name, icon: 'run', size: 'small', title: x.command, run: () => favorites.run(x) })),
       ] },
-      { label: 'Hardware', commands: [
-        { id: 'device', label: 'Gerät verbinden', icon: 'device', title: 'ESP32-S3 oder STM32G431 über WebUSB verbinden (Chrome/Edge). Das offene Modell bleibt vorn', run: () => this.connectDevice('usb') },
-        { id: 'device-serial', label: 'Arduino verbinden', icon: 'device', title: 'Arduino Mega 2560 über Web Serial verbinden (Chrome/Edge). Das offene Modell bleibt vorn', run: () => this.connectDevice('serial') },
-        { id: 'monitor', label: 'Gerätemonitor', icon: 'device', title: 'Signale des Geräts live, Parameter verstellen (Monitor & Tune)', run: () => this.openDevice() },
-        { id: 'firmware', label: 'Firmware installieren', icon: 'download-run', title: 'MatPerfekt-Firmware auf einen ESP32-S3, Arduino Mega 2560 (Web Serial) oder STM32G431 (WebUSB) flashen (Chrome/Edge), auch zum Aktualisieren', run: () => void this.monitor.installFirmware() },
-      ] },
     ] };
+  }
+
+  /**
+   * Reiter „Hardware“, immer da: die Gruppe „Gerät“ (Verbinden, Trennen, Gerätemonitor, Firmware). Ist ein Modell vorn,
+   * kommen dessen Gruppen dazu (model-app.ts, Reiter model-hw): Zielhardware, Ausführen, Zeit und Solver; ist der
+   * Gerätemonitor vorn, die Gruppe CAN (monitor-app.ts, Reiter device-hw).
+   * Mit Modell verbindet „Verbinden“ das Board unter „Zielhardware“, ohne Modell gibt es USB und Arduino zur Wahl.
+   */
+  private hardwareTab(hw?: RibbonTab): RibbonTab {
+    const isModel = hw?.id === 'model-hw', on = !!connectedDevice(), board = isModel ? boardOf(model.board) : undefined, busy = isModel && this.model.running;
+    const way = (t: Transport) => t === 'serial' ? 'Web Serial' : 'WebUSB';
+    const connect: RibbonCommand[] = board
+      ? [{ id: 'hw-connect', label: 'Verbinden', icon: 'network', disabled: on, title: `${board.name} verbinden (${way(board.transport)}, Chrome/Edge): das Board unter „Zielhardware“`, run: () => this.connectDevice(board.transport) }]
+      : [{ id: 'hw-connect', label: 'USB verbinden', icon: 'network', disabled: on, title: 'ESP32-S3 oder STM32G431 über WebUSB verbinden (Chrome/Edge)', run: () => this.connectDevice('usb') },
+         { id: 'hw-connect-serial', label: 'Arduino verbinden', icon: 'network', size: 'small', disabled: on, title: 'Arduino Mega 2560 über Web Serial verbinden (Chrome/Edge)', run: () => this.connectDevice('serial') }];
+    const device: RibbonGroup = { label: 'Gerät', commands: [
+      ...connect,
+      withIcon({ id: 'hw-disconnect', label: 'Trennen', icon: 'power', size: 'small', disabled: !on || !!busy, title: busy ? 'Erst den Lauf stoppen' : 'Verbindung zum Gerät trennen', run: () => this.monitor.disconnect() }),
+      { id: 'monitor', label: 'Gerätemonitor', icon: 'hmi', size: 'small', title: 'Signale des Geräts live, Parameter verstellen (Monitor & Tune); verbindet auch', run: () => this.openDevice() },
+      { id: 'firmware', label: 'Firmware installieren', icon: 'download', size: 'small', title: board ? `MatPerfekt-Firmware auf ${board.name} (Zielhardware) flashen, auch zum Aktualisieren` : 'MatPerfekt-Firmware auf einen ESP32-S3, Arduino Mega 2560 (Web Serial) oder STM32G431 (WebUSB) flashen (Chrome/Edge), auch zum Aktualisieren', run: () => void this.monitor.installFirmware(board?.id) },
+    ] };
+    const g = hw?.groups ?? [];
+    return { id: 'hardware', label: 'Hardware', groups: isModel ? [g[0], device, ...g.slice(1)] : [device, ...g] };
   }
 
   private learnTab(): RibbonTab {
     return { id: 'learn', label: 'Lernen', groups: [
       { label: 'Kurse', commands: [
         { id: 'learn-overview', label: 'Kursübersicht', icon: 'book', title: 'Alle Kurse mit Fortschritt', run: () => learn.overview() },
+        appCommand('rt-labor'),
         ...learn.courses.map((c): RibbonCommand => ({ id: `learn-${c.id}`, label: `${c.title} (${Math.round(100 * progress.share(c))} %)`, icon: 'page', size: 'small', title: c.description, run: () => learn.pick(c) })),
       ] },
-      { label: 'Ansicht', commands: [
+      { label: 'Panel', commands: [
         { id: 'learn-panel', label: 'Lernpanel', icon: 'info', active: learn.open, title: 'Lernpanel rechts ein- oder ausblenden', run: () => learn.show(!learn.open) },
         { id: 'learn-reload', label: 'Kurse neu laden', icon: 'refresh', size: 'small', title: 'Liest eigene Kurse aus kurse/ im Projekt neu ein', run: () => void guarded('Kurse laden', () => learn.load()) },
       ] },

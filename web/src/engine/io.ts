@@ -91,7 +91,7 @@ export function ioProblems(blocks: BlockInstance[], caps: IoCaps): Map<string, s
   for (const p of pins) {
     if (out.has(p.block)) continue; // RGB-LED: nur eine Meldung für die drei Kanäle
     const t = TYPES[type.get(p.block)!], info = caps.pins.find(i => i.pin === p.pin), twin = pins.find(q => q.block !== p.block && q.pin === p.pin);
-    const able = caps.pins.filter(i => i.caps & t.cap).map(i => i.pin).join(', ') || 'keiner (Firmware zu alt? Gerät ▸ Firmware installieren)';
+    const able = caps.pins.filter(i => i.caps & t.cap).map(i => i.pin).join(', ') || 'keiner (Firmware zu alt? Hardware ▸ Firmware installieren)';
     let e: string | undefined;
     const same = t.cap === Cap.ENC && pins.filter(q => q.block === p.block && q.pin === p.pin).length > 1;
     if (!info || !(info.caps & t.cap)) e = `Pin ${p.pin} geht nicht als ${t.name}. Möglich: ${able}`;

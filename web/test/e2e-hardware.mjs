@@ -9,7 +9,7 @@ const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 let failed = false;
 const check = (ok, msg) => { console.log(`${ok ? '✓' : '✗'} ${msg}`); if (!ok) failed = true; };
 page.on('pageerror', e => check(false, `Fehler auf der Seite: ${e.message}`));
-/** Befehl im Ribbon; steht er in einem anderen Tab (z. B. „Simulation mit Hardware“), wird erst dorthin gewechselt */
+/** Befehl im Ribbon; steht er in einem anderen Tab (z. B. „Hardware“), wird erst dorthin gewechselt */
 const cmd = name => {
   const l = page.locator('.rb-cmd', { has: page.locator(`.rb-label:text-is("${name}")`) });
   return { click: async o => {

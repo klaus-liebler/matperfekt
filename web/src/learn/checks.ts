@@ -218,7 +218,7 @@ export async function runCheck(c: Check, ctx: LearnContext): Promise<CheckResult
     } else if ('setting' in c) r = checkSetting(c, ctx);
     else if ('signal' in c) r = await checkSignal(c, ctx);
     else if ('device' in c) { deviceModel(ctx.model()); r = { ok: true, text: 'Das Modell passt auf das Gerät' }; }
-    else if ('board' in c) { const name = ctx.board?.(); r = { ok: !!name, text: name ? `Verbunden mit ${name}` : 'Kein Board verbunden (Start → Gerät verbinden)' }; }
+    else if ('board' in c) { const name = ctx.board?.(); r = { ok: !!name, text: name ? `Verbunden mit ${name}` : 'Kein Board verbunden (Hardware → Verbinden)' }; }
     else r = { ok: false, text: `Unbekannte Prüfung ${JSON.stringify(c)}` };
   } catch (e) { r = { ok: false, text: (e as Error).message }; }
   return r.ok || !c.message ? r : { ok: false, text: c.message };

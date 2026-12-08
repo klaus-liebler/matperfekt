@@ -15,18 +15,18 @@ import { FIRMWARES } from '../hw/firmware-dir';
 
 const WINDOW_S = 10;
 const TARGET_RATE_HZ = 200;
-const OLD_FIRMWARE = 'Die Firmware des Geräts kennt noch keine Ein- und Ausgänge. Bitte unter Gerät ▸ Firmware installieren aktualisieren.';
+const OLD_FIRMWARE = 'Die Firmware des Geräts kennt noch keine Ein- und Ausgänge. Bitte unter Hardware ▸ Firmware installieren aktualisieren.';
 const NO_IO_ANSWER = 'Das Gerät hat seine Ein- und Ausgänge nicht gemeldet. Bitte Gerät trennen und neu verbinden.';
 
 /** Steht in der Geräteauswahl nichts: meist die falsche Buchse */
-const SERIAL_HINT = 'Kein Gerät gewählt. Zeigt die Auswahl nichts an: Arduino per USB anschließen; Nachbauten mit CH340 brauchen unter Windows evtl. den CH340-Treiber. Die MatPerfekt-Firmware kommt über Gerät ▸ Firmware installieren aufs Board.';
+const SERIAL_HINT = 'Kein Gerät gewählt. Zeigt die Auswahl nichts an: Arduino per USB anschließen; Nachbauten mit CH340 brauchen unter Windows evtl. den CH340-Treiber. Die MatPerfekt-Firmware kommt über Hardware ▸ Firmware installieren aufs Board.';
 const USB_HINT = 'Kein Gerät gewählt. Zeigt die Auswahl nichts an: Das Board muss an der nativen USB-Buchse hängen („USB“ bzw. „OTG“, GPIO 19/20), nicht an „COM“/„UART“, und die MatPerfekt-Firmware haben (firmware/README.md).';
 /** Text im leeren Gerätemonitor */
 const NO_SIGNALS = ['Das Gerät sendet gerade keine Signale.',
   'Ein Modell mit Ein- und Ausgangsblöcken öffnen (z. B. Beispiel g431-blink) und dort in Echtzeit starten.'];
 const NOT_CONNECTED = 'Nicht verbunden. Board per USB anschließen (ESP32-S3 an der nativen Buchse „USB“/„OTG“, STM32G431 an seiner USB-C-Buchse) und im Ribbon „Verbinden“ wählen.';
 const NO_PARAMS = 'Keine Parameter: Das Gerät rechnet gerade kein Modell. Parameter erscheinen hier, sobald ein Modell auf dem Gerät läuft.';
-const NO_MODELS = 'Die Firmware des Geräts kann noch keine Modelle rechnen. Bitte unter Gerät ▸ Firmware installieren aktualisieren.';
+const NO_MODELS = 'Die Firmware des Geräts kann noch keine Modelle rechnen. Bitte unter Hardware ▸ Firmware installieren aktualisieren.';
 /** So lange rechnet das Gerät ohne Browser weiter. */
 const MODEL_TIMEOUT_MS = 3000;
 
@@ -227,7 +227,7 @@ export class Monitor implements Hardware, DeviceLink {
       // Ein Arduino startet beim Öffnen neu: greet() wartet seinen Bootloader ab
       await dev.greet(() => this.dev !== dev || !!(this.info && (this.io || this.info.version < 2)));
       if (this.dev === dev && !this.info && dev.resetsOnOpen) {
-        this.log('Das Gerät an der seriellen Schnittstelle antwortet nicht. Ist die MatPerfekt-Firmware drauf? Gerät ▸ Firmware installieren', 'error');
+        this.log('Das Gerät an der seriellen Schnittstelle antwortet nicht. Ist die MatPerfekt-Firmware drauf? Hardware ▸ Firmware installieren', 'error');
         await this.disconnect();
         return false;
       }
@@ -291,7 +291,7 @@ export class Monitor implements Hardware, DeviceLink {
         if (!first) break;
         const shipped = FIRMWARES[boardOf(m.info.board).firmware].firmware;
         if (shipped && ['missing', 'older'].includes(firmwareState(m.info.firmware, shipped)))
-          this.log(`Für das Gerät gibt es neuere Firmware (${shipped}, auf dem Gerät: ${m.info.firmware || 'ältere Fassung'}). Gerät ▸ Firmware installieren`, 'warn');
+          this.log(`Für das Gerät gibt es neuere Firmware (${shipped}, auf dem Gerät: ${m.info.firmware || 'ältere Fassung'}). Hardware ▸ Firmware installieren`, 'warn');
         if (m.info.version >= 2) void this.dev?.send(encode.ioList());
         // Ein altes Modell ist vielleicht noch geladen. Geräte ohne Modelle (Arduino Mega) lehnen MODEL_LOAD als Fehler ab
         if (m.info.version >= 3 && boardOf(m.info.board).models) this.stopModel(); else void this.dev?.list();

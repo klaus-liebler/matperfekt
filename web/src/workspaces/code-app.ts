@@ -60,9 +60,9 @@ export class CodeApp extends LitElement implements WorkspaceApp {
       extra: this.blocks.length ? html`${this.blocks.map(b => html`<span class="sb-chip">${b}</span>`)}` : null,
     });
     setAppRibbon(this, [
-      { id: 'doc', label: 'C#', groups: [
+      { id: 'blocks', label: 'C#', groups: [
         { label: 'Übersetzen', commands: [
-          { id: 'compile', label: 'Kompilieren', icon: 'build', disabled: this.busy || !this.doc, title: 'Mit Roslyn im Browser übersetzen (Strg+B). Blöcke erscheinen in der Bibliothek des Modells.', run: () => void this.compile() },
+          { id: 'compile', label: 'Kompilieren', icon: 'build', disabled: this.busy || !this.doc, title: 'Mit Roslyn im Browser übersetzen (Strg+B im Editor). Blöcke erscheinen in der Bibliothek des Modells.', run: () => void this.compile() },
         ] },
       ] },
     ]);

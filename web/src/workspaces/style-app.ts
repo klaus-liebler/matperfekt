@@ -11,6 +11,7 @@ import { project } from '../project/project';
 import { checkStyle, previewSeries, resolveAnnotations, resolveStyle, setPath, styleText, type PlotStyle } from '../ui/plot-style';
 import { drawPlot } from '../ui/scope';
 import { paintDrawings, type Drawing } from '../ui/drawings';
+import { withIcon } from './ribbon-icons';
 
 /** Vorschau der Zeichenwerkzeuge: Tangente an PT1 mit T_B zwischen 0 und 1, Senkrechte mit Schnittpunkten (wie im Export, ohne Griffe) */
 const PREVIEW_DRAWINGS: Drawing[] = [
@@ -164,10 +165,10 @@ export class StyleApp extends LitElement implements WorkspaceApp {
     const { errors } = this.parsed;
     setAppStatus(this, { text: !this.doc ? 'Kein Plot-Style offen' : errors.length ? `${errors.length} Fehler: ${errors[0]}` : 'Stil in Ordnung. Im Skript: Plotstyle("…"), im Plotfenster: Knopf „Stil“.', kind: errors.length ? 'error' : 'ok' });
     setAppRibbon(this, [
-      { id: 'doc', label: 'Plot-Style', groups: [
-        { label: 'Ansicht', commands: [
+      { id: 'plotstyle', label: 'Plot-Style', groups: [
+        { label: 'Bearbeiten als', commands: [
           { id: 'style-form', label: 'Formular', icon: 'page', active: this.mode === 'form', title: 'Alle Angaben als Formular mit Vorschau', run: () => this.setMode('form') },
-          { id: 'style-json', label: 'JSON', icon: 'xref', active: this.mode === 'json', title: 'Den Text der Datei bearbeiten, mit Prüfung und Vervollständigung (Strg+Leertaste)', run: () => this.setMode('json') },
+          withIcon({ id: 'style-json', label: 'JSON', icon: 'log', active: this.mode === 'json', title: 'Den Text der Datei bearbeiten, mit Prüfung und Vervollständigung (Strg+Leertaste)', run: () => this.setMode('json') }),
         ] },
         { label: 'Vorschau', commands: [
           { id: 'style-dark', label: 'Dunkel', icon: 'theme', active: this.previewDark, title: 'Vorschau auf dunklem Grund, solange der Stil keine Grundlage nennt (wie der Umschalter im Scope)', run: () => (this.previewDark = !this.previewDark) },

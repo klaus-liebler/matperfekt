@@ -11,7 +11,7 @@ Automatisierungstechnik im Bachelor. **Im Browser:** ob und wie es ohne Server g
 
 | Produkt | Status | In MatPerfekt | Lehre RT/AT | Im Browser |
 |---|---|---|---|---|
-| MATLAB | teilweise | C#-Skripte statt MATLAB-Sprache, Funktionsnamen in PascalCase (Matrix, lineare Algebra, Ode45, Fft, Interp1, Polyfit, Grafik, CSV, Numerik, Statistik, 3D-Grafik); `.m`-Übersetzer für Lehrskripte (8.12.2026, Apps ▸ .m-Import, `docs/m-import.md`) | hoch | ja (Roslyn und .NET im Browser) |
+| MATLAB | teilweise | C#-Skripte statt MATLAB-Sprache, Funktionsnamen in PascalCase (Matrix, lineare Algebra, Ode45, Fft, Interp1, Polyfit, Grafik, CSV, Numerik, Statistik, 3D-Grafik); `.m`-Übersetzer für Lehrskripte (8.12.2026, Start ▸ Importieren ▸ .m-Import, `docs/m-import.md`) | hoch | ja (Roslyn und .NET im Browser) |
 | Simulink | teilweise | Modelleditor mit über 100 Blöcken, Submodelle mit Masken, Workspace-Parameter, RK4/ode45 mit Nulldurchgängen, Echtzeit und Monitor & Tune auf ESP32-S3, Arduino Mega als Ein-/Ausgabe | hoch | ja |
 | 5G Toolbox | nicht geplant | – | gering | – |
 | AUTOSAR Blockset | nicht geplant | – | gering | – |

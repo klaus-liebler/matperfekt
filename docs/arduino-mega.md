@@ -9,11 +9,11 @@ Begründung in [entscheidungen.md](entscheidungen.md), 7.12.2026). **Aufzeichnen
 ## Einrichten
 
 1. Mega mit dem normalen USB-Kabel anschließen. Ein Programmer ist nicht nötig.
-2. **Gerät ▸ Firmware installieren**, Board „Arduino Mega 2560“, **Installieren**, den Port des Mega wählen.
+2. **Hardware ▸ Firmware installieren**, Board „Arduino Mega 2560“, **Installieren**, den Port des Mega wählen.
    Die App spricht über Web Serial mit dem Arduino-Bootloader, der schon auf dem Board ist (wie „Hochladen“ in der
    Arduino-IDE): Reset, schreiben, zurücklesen und vergleichen, starten. Die Arduino-IDE muss dabei geschlossen sein.
-3. Im Modell im Reiter **Simulation mit Hardware** unter **Zielhardware** „Arduino Mega 2560“ wählen. Die Hardware-Blöcke prüfen ihre Pins dann gegen den Mega.
-4. **Gerät ▸ Arduino verbinden** oder gleich **Echtzeit**: Ohne Verbindung öffnet sich die Portauswahl. Der Mega startet
+3. Im Modell im Reiter **Hardware** unter **Zielhardware** „Arduino Mega 2560“ wählen. Die Hardware-Blöcke prüfen ihre Pins dann gegen den Mega.
+4. **Hardware ▸ Verbinden** oder gleich **Echtzeit**: Ohne Verbindung öffnet sich die Portauswahl. Der Mega startet
    beim Öffnen neu und meldet sich nach knapp einer Sekunde selbst mit seinem Board und der Fassung der Firmware
    (gemessen 0,95 s). Bis dahin schickt die App nichts: Ein Byte während des Bootloaders hielte ihn fest.
 5. Zum Ausprobieren ohne Verdrahtung: Beispiel `mega-blink` öffnen, **Echtzeit**: Die LED „L“ an Pin 13 blinkt mit 1 Hz
@@ -73,7 +73,7 @@ Beispiel `modelle/praktikum-dfrs-strecke` (Nachbau von `DFRS_Strecke_21b_red.slx
 | D5 | PWM-Ausgang, 490 Hz | Lüfter/Verdichter u in % | · 2,55 (0…255) · 4095/255 |
 | D9 | Modellbau-Servo | Klappe φ in Grad | Praktikumsstellungen 0°, 30°, 60° (Bild auf/ab), Start 0° |
 
-Im Ribbon **Simulation mit Hardware**: Zielhardware Arduino Mega, **Verbinden**, dann **Echtzeit**. „Endzeit unbestimmt“ ist an:
+Im Reiter **Hardware**: Zielhardware Arduino Mega, **Verbinden**, dann **Echtzeit**. „Endzeit unbestimmt“ ist an:
 Der Lauf endet mit Stopp (im Original Stoppzeit inf).
 
 ## Verbindung
