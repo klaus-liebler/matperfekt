@@ -579,6 +579,7 @@ Funktionen ohne `Response` im Namen zeichnen in das aktuelle Diagramm und geben 
 | `nyquist`, `pzmap`, `rlocus` | `Nyquist(G)`, `Pzmap(G)`, `Rlocus(G)` |
 | `[r,k] = rlocus(G)`, `rlocfind` | `var rl = RlocusData(G)` mit `rl.K[i]` und `rl.Poles[i][ast]` (Äste stetig sortiert), `Rlocfind(G, re, im)` gibt K für einen Pol an der Stelle und die Pole dazu, `Breakaway(G)` die Verzweigungspunkte mit K |
 | `controlSystemDesigner(G)`, `sisotool` | `SisoTool(G)`, `SisoTool(G, C, "Regler")` oder `SisoTool("Regler")` neben dem Skript: Wurzelortskurve mit ziehbarem Pol des Regelkreises (setzt K), Reglerpole und -nullstellen zum Hinzufügen und Ziehen (reell oder als Paar), Integrator, schraffierte Vorgaben für Überschwingen und Ausregelzeit, Bode mit Reserven, Sprungantwort. „In Block übernehmen“ als PID (`PidOf(C)` erkennt die Form) oder als Transfer Fcn (`m.Replace(id, "TransferFcn", …)`) |
+| `linearSystemAnalyzer(G1,G2)`, `ltiview` | `LinearSystemAnalyzer(G1, G2)` neben dem Skript: bis zu vier Felder, Diagrammart je Feld umstellbar (`AnalyzerPlots`: Sprung, Impuls, Bode-Betrag, Bode-Phase, Nyquist, Nichols, Pol-Nullstellen), Systeme per Schalter ein- und ausblenden, Kennwerte (Anstiegszeit, Ausregelzeit, Überschwingen, Endwert, Reserven) darunter. Startfelder: `LinearSystemAnalyzer(["Sprungantwort", "Nyquist"], G1, G2)`. Nur Systeme mit einem Ein- und Ausgang (Kanal mit `sys[i, j]`). Beispiel `skripte/17-systemanalysator` |
 | `figure`, `subplot(m,n,p)`, `plot`, `semilogx` | `Figure()`, `Subplot(m, n, p)`, `Plot(x, y, "Name")`, `Semilogx(x, y)` |
 | `title`, `xlabel`, `ylabel`, `axis` | `Title`, `XLabel`, `YLabel`, `Axis(xmin, xmax, ymin, ymax)` |
 | `stairs`, `plot(x,y,'x')` | `Plot(x, y, "Name", "stairs")`, `Plot(x, y, "Name", "x")` |
@@ -593,6 +594,19 @@ Funktionen ohne `Response` im Namen zeichnen in das aktuelle Diagramm und geben 
 | `exportgraphics(gcf,'bild.svg')` | `Exportgraphics("bilder/bild.svg")` schreibt die aktuelle Figure als SVG in den Projektordner; PNG und SVG (mit Zeichnungen) auch über die Knöpfe am Diagramm und im Scope-Fenster |
 
 ### Beispiele
+
+```csharp test
+// System-Analysator: zwei Systeme, Sprungantwort und Nyquist; die Felder lassen sich danach umstellen
+var s = Tf("s");
+var a = 1 / (s * s + 0.4 * s + 1); a.Name = "D = 0.2";
+var b = 1 / (s + 1); b.Name = "PT1";
+LinearSystemAnalyzer(["Sprungantwort", "Nyquist"], a, b);
+Print(string.Join(", ", AnalyzerPlots));
+```
+
+```text
+Sprungantwort, Impulsantwort, Bode-Betrag, Bode-Phase, Nyquist, Nichols, Pol-Nullstellen, —
+```
 
 ```csharp test
 // margin(tf(1,[1 2 1 0])) aus der MATLAB-Doku

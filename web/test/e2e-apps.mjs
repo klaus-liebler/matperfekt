@@ -1,4 +1,4 @@
-// Ribbon-Reiter „Apps“ im echten Browser: Symbole, PID Tuner für eine Workspace-Variable, Systemidentifikation mit IdData, MPC Designer,
+// Ribbon-Reiter „Apps“ im echten Browser: Symbole, PID Tuner für eine Workspace-Variable, System-Analysator, Systemidentifikation mit IdData, MPC Designer,
 // SISO-Tool für den PID-Block eines offenen Modells, Signal Editor (Block „Signalverlauf“ einfügen/wählen),
 // .m-Import (Dateiauswahl, Skript entsteht im Projekt), Regelungstechnik-Labor in neuem Tab.
 // Voraussetzung: npm run build:dotnet && npm run build. Mit --dev gegen den Vite-Entwicklungsserver (ohne Build).
@@ -23,7 +23,7 @@ try {
   await page.click('start-page .sp-main');
   await page.waitForSelector('.pe-root');
   await tab('Apps').click();
-  for (const name of ['PID Tuner', 'SISO-Tool', 'System­identifikation', 'MPC Designer', 'Signal Editor', '.m-Import', 'Regelungstechnik-Labor']) check(await cmd(name).isEnabled(), `${name.replace('­', '')} bereit`);
+  for (const name of ['PID Tuner', 'SISO-Tool', 'System-Analysator', 'System­identifikation', 'MPC Designer', 'Signal Editor', '.m-Import', 'Regelungstechnik-Labor']) check(await cmd(name).isEnabled(), `${name.replace('­', '')} bereit`);
   const icons = await page.$$eval('.rb-cmd[title^="PID Tuner:"], .rb-cmd[title^="SISO-Tool:"]', b => b.map(x => [getComputedStyle(x, '::before').backgroundImage.startsWith('url("data:image/svg+xml'), getComputedStyle(x.querySelector('svg')).display]));
   check(icons.length === 2 && icons.every(([bg, d]) => bg && d === 'none'), 'eigene SVG-Symbole statt Platzhalter');
   if (shots) await page.screenshot({ path: `${shots}/apps-ribbon.png`, clip: { x: 0, y: 0, width: 900, height: 130 } });
@@ -78,6 +78,19 @@ try {
   await page.waitForFunction(mpcUp, null, { timeout: 120_000 }).catch(() => {});
   check(await page.evaluate(mpcUp), 'MPC Designer läuft mit G (Regler „Prädiktionshorizont“)');
   if (shots) await page.screenshot({ path: `${shots}/apps-mpc.png` });
+
+  // System-Analysator: G und ein zweites System im Vergleich, Feld umstellen
+  await page.evaluate(() => window.mp.command('G2 = Tf(new[] { 1.0 }, new[] { 1.0, 0.4, 1 })'));
+  await page.waitForFunction(() => window.mp.output().vars.includes('G2'), null, { timeout: 120_000 });
+  await cmd('System-Analysator').click();
+  await page.waitForSelector('dialog[open] [role=listbox]');
+  await page.click('dialog[open] [role=listbox] [role=option]:has-text("Alle")');
+  await page.click('dialog[open] button:text-is("System-Analysator starten")');
+  const lsaUp = () => [...document.querySelectorAll('.exp-control')].some(c => c.textContent.includes('Feld 4'))
+    && [...document.querySelectorAll('.exp-control')].some(c => c.textContent.includes('G2'));
+  await page.waitForFunction(lsaUp, null, { timeout: 120_000 }).catch(() => {});
+  check(await page.evaluate(lsaUp), 'System-Analysator läuft mit G und G2 (Felder und Schalter je System)');
+  if (shots) await page.screenshot({ path: `${shots}/apps-analyzer.png` });
 
   // SISO-Tool für den PID-Block eines offenen Modells (Regelkreis aus dem Beispielmodell)
   await page.evaluate(async () => {

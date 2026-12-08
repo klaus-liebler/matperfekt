@@ -113,6 +113,24 @@ async function mpcApp() {
   if (plant) await runApp(`MpcDesigner(${plant});`);
 }
 
+/** System-Analysator: ein System oder alle Systeme (Tf, Ss) aus dem Workspace, dann LinearSystemAnalyzer(...). */
+async function analyzerApp() {
+  const vars = output.vars.filter(v => v.type === 'Tf' || v.type === 'Ss');
+  if (!vars.length) {
+    await messageDialog({ title: 'System-Analysator', message: [
+      'Es gibt noch kein System.',
+      'Übertragungsfunktionen oder Zustandsmodelle im Workspace anlegen, z. B. im Command Window: G = Tf(new[] { 1.0 }, new[] { 1.0, 0.4, 1 })'] });
+    return;
+  }
+  const items: ListDialogItem[] = vars.map(v => ({ id: v.name, label: v.name, detail: `${v.type}: ${v.value}`, group: 'Ein System' }));
+  if (vars.length > 1) items.unshift({ id: vars.map(v => v.name).join(', '), label: `Alle (${vars.length})`, detail: vars.map(v => v.name).join(', '), group: 'Zum Vergleich' });
+  const pick = await listDialog({ title: 'System-Analysator', message: 'Welche Systeme?', items, confirm: 'System-Analysator starten' });
+  if (!pick) return;
+  // Legenden und Schalter mit den Variablennamen (wie MATLAB), ein vorhandener Name bleibt
+  const names = pick.split(', ');
+  await runApp(`${names.map(n => `if (${n}.Name == "") ${n}.Name = "${n}"; `).join('')}LinearSystemAnalyzer(${pick});`);
+}
+
 export const APPS: MatApp[] = [
   {
     id: 'pidtuner', title: 'PID Tuner', group: 'Regelungstechnik', available: true,
@@ -131,6 +149,12 @@ export const APPS: MatApp[] = [
       const plant = await pickPlant('SISO-Tool', ['PID', 'PIDT1', 'TransferFcn']);
       if (plant) await runApp(`SisoTool(${plant});`);
     },
+  },
+  {
+    id: 'analyzer', title: 'System-Analysator', group: 'Regelungstechnik', available: true,
+    description: 'Systeme aus dem Workspace vergleichen (Linear System Analyzer): Sprung, Impuls, Bode, Nyquist, Nichols, Pol-Nullstellen, Kennwerte',
+    icon: `<rect x="3" y="4" width="12" height="11" fill="#fff" stroke="${SD}"/><rect x="17" y="4" width="12" height="11" fill="#fff" stroke="${SD}"/><rect x="3" y="17" width="12" height="11" fill="#fff" stroke="${SD}"/><rect x="17" y="17" width="12" height="11" fill="#fff" stroke="${SD}"/><path d="M4 13c3 0 3-7 5-7s2 4 5 4" fill="none" stroke="${B}" stroke-width="1.8"/><path d="M18 7c4 0 5 1 6 3s2 3 4 3" fill="none" stroke="${O}" stroke-width="1.8"/><path d="M23 18c-4 0-5 4-3 6s5 2 7-1" fill="none" stroke="${G}" stroke-width="1.8"/><path d="M6 21l3 3M9 21l-3 3M11 21l3 3M14 21l-3 3" stroke="${OD}" stroke-width="1.5"/><circle cx="9" cy="26" r="1.3" fill="none" stroke="${GD}"/>`,
+    start: analyzerApp,
   },
   {
     id: 'ident', title: 'System­identifikation', group: 'Regelungstechnik', available: true,
