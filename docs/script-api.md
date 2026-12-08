@@ -95,10 +95,26 @@ CheckNear("bleibende Regelabweichung 1/(1+Kp)", 1 - DcGain(Feedback(Kp * G, 1)),
 | Schrittweise simulieren (Simulation Pacing, Tune) | `var sim = Start(m); sim.Advance(dt); sim["x"], sim.T, sim.Out["x"], sim.Time; sim.Restart()`. Geänderte Parameter (`g["K"] = 3`) gelten ab dem nächsten `Advance` |
 | Solver wählen | `m.Solver = "rk4"`, `"heun"` oder `"euler"` (feste Schrittweite), `"ode45"` mit variabler Schrittweite; `m.RelTol = 1e-6` setzt dessen Toleranz, `m.Step` ist dann das Ausgaberaster; `m.ZeroCrossing = false` schaltet die Nulldurchgangserkennung ab (Relais, Schalter, Sättigung, Dreipunktglied schalten dann erst auf dem Raster) |
 | `linearize(mdl, io, op)` (Simulink Control Design) | `var G = Linearize("pid-regelkreis", "Sollwert", "Strecke");` Ergebnis ist ein `Ss` minimaler Ordnung. Eingang: Signal, auf das eine Störung addiert wird (`"Block"` oder `"Block:1"` für Ausgang 1, in Submodellen `"Submodell/Block"`), Ausgang: gemessenes Signal. `t: 20` linearisiert um den Zustand der Simulation bei 20 s (Vorgabe: Anfangswerte), `openInput: true` schneidet den Kreis am Eingang auf (wie `openinput`), `parameters:` wie bei `Sim`. Totzeiten außerhalb von Schleifen bleiben exakt (`G.InputDelay`), in Schleifen nähert Padé sie (`pade: 3`, mit Hinweis). Diskrete Blöcke bleiben eingefroren (Hinweis) |
+| `frestimate(mdl, io, sinestream(w))` (Simulink Control Design), Bode-Plotter in BORIS | `var H = Frestimate("pid-regelkreis", "Sollwert", "Strecke", Logspace(-1, 1, 20));` addiert je Kreisfrequenz einen Sinus auf das Eingangssignal (Signale wie bei `Linearize`), wartet das Einschwingen ab (`settle:` in s, Vorgabe Stoppzeit des Modells, mindestens 3 Perioden) und misst per Fourier-Analyse über `periods:` Perioden (Vorgabe 4) Betrag und Phase. `amplitude:` (Vorgabe 1), `parameters:` wie bei `Sim`. Ergebnis: `Frd` mit `H.W`, `H.H`, `H.Mag`, `H.PhaseDeg`; `Bode(H, G)` zeichnet Messung und Modell. Bei Nichtlinearitäten (Begrenzung, Lose) die Beschreibungsfunktion für diese Amplitude |
 | `[A,B,C,D] = linmod(mdl)` | `var lm = Linmod("pid-regelkreis", new[] { "Sollwert" }, new[] { "Strecke", "Regler" });` mit `lm.A`, `lm.B`, `lm.C`, `lm.D`, `lm.States`, `lm.Y0` (Werte im Arbeitspunkt); `lm[1, 0]` ist die Übertragung von Eingang 0 zu Ausgang 1 als `Ss` |
 | `opspec = operspec(mdl)`, `op = findop(mdl, opspec)`, `linearize(mdl, io, op)` | `var op = Findop("tank", Operspec().FreeInput("Zulauf").Output("Füllstand", 9));` sucht den stationären Arbeitspunkt: alle Ableitungen null, Zielwerte erreicht. `Input(signal, wert)` setzt ein Signal fest, `FreeInput(signal, start)` lässt es suchen, `Output(signal, ziel)` gibt einen Zielwert vor. Ohne Vorgaben gelten die Quellen des Modells zur Zeit `t:`, `parameters:` wie bei `Sim`. Ergebnis: `op.States`, `op.X`, `op.U`, `op.Y`, `op["Name"]`, `op.Converged`, `op.Unsteady` (Zustände ohne Ruhelage). `Linearize(…, op: op)` und `Linmod(…, op: op)` linearisieren genau um diesen Punkt |
 
 ### Beispiele
+
+```csharp test
+// Frequenzgang des Regelkreises vom Sollwert zum Istwert: mit Sinus gemessen und linearisiert
+var w = new[] { 0.3, 1.0, 3.0 };
+var H = Frestimate("pid-regelkreis", "Sollwert", "Strecke", w, settle: 30);
+var F = Freqresp(Linearize("pid-regelkreis", "Sollwert", "Strecke"), w);
+for (int k = 0; k < w.Length; k++)
+    Print($"ω = {w[k]}: gemessen |H| = {H.Mag[k]:F4}, ∠ {H.PhaseDeg[k]:F2}°; linearisiert |F| = {F[k].Magnitude:F4}, ∠ {F[k].Phase * 180 / Math.PI:F2}°");
+```
+
+```text
+ω = 0.3: gemessen |H| = 0.8921, ∠ -12.90°; linearisiert |F| = 0.8921, ∠ -12.90°
+ω = 1: gemessen |H| = 0.8951, ∠ -17.56°; linearisiert |F| = 0.8951, ∠ -17.56°
+ω = 3: gemessen |H| = 0.7413, ∠ -90.01°; linearisiert |F| = 0.7413, ∠ -90.01°
+```
 
 ```csharp test
 // Arbeitspunkt des Tanks h' = c1·u − c2·√h: Zulauf für die Füllhöhe 9 suchen, dann genau dort linearisieren
@@ -527,6 +543,23 @@ Print($"Kp = {Num(k[0])}, Ki = {Num(k[1])}, ISE = {Num(Ise(k))}");
 
 ```text
 Kp = 2.7504, Ki = 0.49982, ISE = 1.3333
+```
+
+```csharp test
+// Batch-Betrieb am Modell (wie in BORIS): Kp und Ki des PID-Blocks nach ITAE = ∫ t·|w − y| dt einstellen, jeder Aufruf ein Sim
+double Itae(double[] p)
+{
+    if (p[0] <= 0 || p[1] <= 0) return 1e6;
+    var r = Sim("pid-regelkreis", ("Regler.Kp", p[0]), ("Regler.Ki", p[1]));
+    var e = r.T.Select((t, i) => t * Abs(r["Scope"][0][i] - r["Scope"][1][i])).ToArray();
+    return Trapz(r.T, e);
+}
+var k = Fminsearch(Itae, [2, 1]);
+Print($"Kp = {k[0]:F2}, Ki = {k[1]:F2}: ITAE {Itae([2, 1]):F3} → {Itae(k):F3}");
+```
+
+```text
+Kp = 1.02, Ki = 1.70: ITAE 3.177 → 0.847
 ```
 
 ```csharp test

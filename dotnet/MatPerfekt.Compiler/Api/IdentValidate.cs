@@ -16,7 +16,7 @@ namespace MatPerfekt.Scripting
         public double[] W { get; }
         public Complex[] H { get; }
         public double Ts { get; }
-        /// <summary>Verfahren: "spa" oder "etfe".</summary>
+        /// <summary>Verfahren: "spa", "etfe" oder "frestimate".</summary>
         public string Method { get; }
         public double[] Mag => H.Select(Complex.Abs).ToArray();
         /// <summary>Phase in Grad, entfaltet.</summary>

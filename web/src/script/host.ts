@@ -1,5 +1,6 @@
 // Die Web-App-Seite der C#-Skript-API (dotnet/MatPerfekt.Compiler/Api/ScriptApi.cs):
 // Simulieren, Plotten, Ausgabe und Zugriff auf das Modell im Diagramm.
+import { frestimate, type FreqSpec } from '../engine/frestimate';
 import type { Model } from '../engine/model';
 import type { SimResult } from '../engine/simulator';
 import { flatten } from '../engine/submodel';
@@ -360,6 +361,10 @@ export function createScriptHost(io: HostIO, figures: Figure[] = []): { host: Sc
         const m = prepared(JSON.parse(json) as SimQuery);
         const res = io.simulate(m);
         return JSON.stringify({ t: res.t, scopes: Object.fromEntries(res.scopes), out: workspaceSignals(m, res) });
+      }
+      case 'frestimate': {
+        const q = JSON.parse(json) as SimQuery & FreqSpec;
+        return JSON.stringify(frestimate(prepared(q), q, m => io.simulate(m)));
       }
       case 'linearize': {
         if (!io.linearize) throw new Error('Linearisieren gibt es hier nicht');
