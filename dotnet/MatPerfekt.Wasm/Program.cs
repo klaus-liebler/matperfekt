@@ -152,9 +152,11 @@ namespace MatPerfekt.Wasm
             try
             {
                 var s = JsonSerializer.Deserialize(spec, Json.Default.LinSpec) ?? throw new SimulationException("Keine Angaben zum Linearisieren");
-                return JsonSerializer.Serialize(new Simulator(ParseModel(model), Blocks).Linearize(s), Json.Default.LinResult);
+                var sim = new Simulator(ParseModel(model), Blocks);
+                return s.Trim != null ? sim.Findop(s.Trim, s.T).ToJson() : JsonSerializer.Serialize(sim.Linearize(s), Json.Default.LinResult);
             }
             catch (SimulationException e) { return SimPacking.Error(e); }
+            catch (Exception e) { return SimPacking.Error(new SimulationException($"Linearisieren: {e.Message}")); }
         }
 
         [JSExport] public static void SimTune(string model) => session?.Tune(ParseModel(model));

@@ -17,9 +17,9 @@ import type { FromWorker, Run, ToWorker } from './worker';
 import { ExperimentSession } from '../experiment/session';
 import { DATA_EXT, DATA_LIMIT, readsFiles } from './data-files';
 
-/** Modelle des Projekts für Sim("…") und Linearize("…"): offene in ihrem aktuellen Stand, die anderen aus der Datei */
+/** Modelle des Projekts für Sim("…"), Linearize("…"), Linmod("…") und Findop("…"): offene in ihrem aktuellen Stand, die anderen aus der Datei */
 export async function projectModels(source: string): Promise<Record<string, Model> | undefined> {
-  if (!/\b(Sim|Linearize)\s*\(/.test(source)) return undefined;
+  if (!/\b(Sim|Linearize|Linmod|Findop)\s*\(/.test(source)) return undefined;
   const models: Record<string, Model> = {};
   for (const path of project.ready ? project.files.filter(f => kindOf(f) === 'model') : []) {
     try { models[path] = parse(await project.read(path)).model; } catch { /* unlesbar: fehlt in der Liste */ }

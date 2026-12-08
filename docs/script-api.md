@@ -34,8 +34,29 @@ Klassen und lokale Funktionen gelten nur im Skript oder Abschnitt, in dem sie st
 | Solver wählen | `m.Solver = "rk4"`, `"heun"` oder `"euler"` (feste Schrittweite), `"ode45"` mit variabler Schrittweite; `m.RelTol = 1e-6` setzt dessen Toleranz, `m.Step` ist dann das Ausgaberaster; `m.ZeroCrossing = false` schaltet die Nulldurchgangserkennung ab (Relais, Schalter, Sättigung, Dreipunktglied schalten dann erst auf dem Raster) |
 | `linearize(mdl, io, op)` (Simulink Control Design) | `var G = Linearize("pid-regelkreis", "Sollwert", "Strecke");` Ergebnis ist ein `Ss` minimaler Ordnung. Eingang: Signal, auf das eine Störung addiert wird (`"Block"` oder `"Block:1"` für Ausgang 1, in Submodellen `"Submodell/Block"`), Ausgang: gemessenes Signal. `t: 20` linearisiert um den Zustand der Simulation bei 20 s (Vorgabe: Anfangswerte), `openInput: true` schneidet den Kreis am Eingang auf (wie `openinput`), `parameters:` wie bei `Sim`. Totzeiten außerhalb von Schleifen bleiben exakt (`G.InputDelay`), in Schleifen nähert Padé sie (`pade: 3`, mit Hinweis). Diskrete Blöcke bleiben eingefroren (Hinweis) |
 | `[A,B,C,D] = linmod(mdl)` | `var lm = Linmod("pid-regelkreis", new[] { "Sollwert" }, new[] { "Strecke", "Regler" });` mit `lm.A`, `lm.B`, `lm.C`, `lm.D`, `lm.States`, `lm.Y0` (Werte im Arbeitspunkt); `lm[1, 0]` ist die Übertragung von Eingang 0 zu Ausgang 1 als `Ss` |
+| `opspec = operspec(mdl)`, `op = findop(mdl, opspec)`, `linearize(mdl, io, op)` | `var op = Findop("tank", Operspec().FreeInput("Zulauf").Output("Füllstand", 9));` sucht den stationären Arbeitspunkt: alle Ableitungen null, Zielwerte erreicht. `Input(signal, wert)` setzt ein Signal fest, `FreeInput(signal, start)` lässt es suchen, `Output(signal, ziel)` gibt einen Zielwert vor. Ohne Vorgaben gelten die Quellen des Modells zur Zeit `t:`, `parameters:` wie bei `Sim`. Ergebnis: `op.States`, `op.X`, `op.U`, `op.Y`, `op["Name"]`, `op.Converged`, `op.Unsteady` (Zustände ohne Ruhelage). `Linearize(…, op: op)` und `Linmod(…, op: op)` linearisieren genau um diesen Punkt |
 
 ### Beispiele
+
+```csharp test
+// Arbeitspunkt des Tanks h' = c1·u − c2·√h: Zulauf für die Füllhöhe 9 suchen, dann genau dort linearisieren
+var u0 = 1.0; var c1 = 0.5; var c2 = 0.25;   // Variablen des Modells
+var op = Findop("tank", Operspec().FreeInput("Zulauf", 1).Output("Füllstand", 9));
+Print(op);
+var G = Linearize("tank", "Zulauf", "Füllstand", op: op);
+Print($"Pol {Num(Pole(G)[0].Real)} = −c2/(2·√9)");
+```
+
+```text
+Arbeitspunkt gefunden (9 Schritte, Rest 2.2204E-16)
+Zustände:
+  Füllstand = 9
+Eingänge:
+  Zulauf = 1.5   (gesucht)
+Ausgänge:
+  Füllstand = 9
+Pol -0.041667 = −c2/(2·√9)
+```
 
 ```csharp test
 // Outport-Logging: Ein Ausgang im obersten Modell erscheint nach dem Lauf unter seinem Namen

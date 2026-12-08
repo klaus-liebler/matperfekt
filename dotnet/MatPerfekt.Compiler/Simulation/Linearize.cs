@@ -13,6 +13,10 @@ public sealed class LinSpec
     public LinPoint[] Outputs { get; set; } = [];
     /// <summary>Arbeitspunkt: Zustand der Simulation zu dieser Zeit (0: Anfangswerte)</summary>
     public double T { get; set; }
+    /// <summary>Arbeitspunkt aus Findop statt des Zustands zur Zeit T (die Quellen gelten zur Zeit T)</summary>
+    public OpPoint? Op { get; set; }
+    /// <summary>Statt zu linearisieren: Arbeitspunkt bestimmen (Ergebnis TrimResult)</summary>
+    public TrimSpec? Trim { get; set; }
 }
 public sealed class LinDelay { public string Block { get; set; } = ""; public double Delay { get; set; } }
 /// <summary>
@@ -47,6 +51,7 @@ public sealed partial class Simulator
         Advance();
         while (k * h < spec.T - 1e-9 * h && Advance()) { }
         var t0 = k * h;
+        if (spec.Op != null) ApplyOp(spec.Op, "Linearisieren");
 
         var byId = nodes.ToDictionary(n => n.Id);
         (SimNode Node, int Index) Signal(LinPoint p, string what)

@@ -53,22 +53,22 @@ namespace MatPerfekt.Scripting
         /// (InputDelay), sonst Padé-Näherung der Ordnung pade. parameters wie bei Sim, nur für diesen Aufruf.
         ///   var G = Linearize("tank", "Zulauf", "Füllstand", t: 300);  Print(Tf(G));
         /// </summary>
-        public static Ss Linearize(string model, string input, string output, double t = 0, bool openInput = false, int pade = 3, object parameters = null) =>
-            LinearizeSiso(w => w.WriteString("name", model ?? throw new ArgumentNullException(nameof(model))), input, output, t, openInput, pade, parameters);
+        public static Ss Linearize(string model, string input, string output, double t = 0, bool openInput = false, int pade = 3, object parameters = null, OperatingPoint op = null) =>
+            LinearizeSiso(w => w.WriteString("name", model ?? throw new ArgumentNullException(nameof(model))), input, output, t, openInput, pade, parameters, op);
 
         /// <summary>Linearisiert ein Modell aus dem Skript (wie Linearize mit Dateinamen).</summary>
-        public static Ss Linearize(Model model, string input, string output, double t = 0, bool openInput = false, int pade = 3, object parameters = null) =>
-            LinearizeSiso(ModelBody(model), input, output, t, openInput, pade, parameters);
+        public static Ss Linearize(Model model, string input, string output, double t = 0, bool openInput = false, int pade = 3, object parameters = null, OperatingPoint op = null) =>
+            LinearizeSiso(ModelBody(model), input, output, t, openInput, pade, parameters, op);
 
         /// <summary>
         /// Linearisiert mit mehreren Ein- und Ausgängen (wie linmod): Matrizen A, B, C, D, Namen der Zustände, Werte im Arbeitspunkt.
         /// sys[o, i] ist die Übertragung von Eingang i zu Ausgang o. Totzeiten werden mit Padé der Ordnung pade genähert.
         /// </summary>
-        public static LinearModel Linmod(string model, string[] inputs, string[] outputs, double t = 0, bool openInput = false, int pade = 3, object parameters = null) =>
-            LinearizeMimo(w => w.WriteString("name", model ?? throw new ArgumentNullException(nameof(model))), inputs, outputs, t, openInput, pade, parameters);
+        public static LinearModel Linmod(string model, string[] inputs, string[] outputs, double t = 0, bool openInput = false, int pade = 3, object parameters = null, OperatingPoint op = null) =>
+            LinearizeMimo(w => w.WriteString("name", model ?? throw new ArgumentNullException(nameof(model))), inputs, outputs, t, openInput, pade, parameters, op);
 
-        public static LinearModel Linmod(Model model, string[] inputs, string[] outputs, double t = 0, bool openInput = false, int pade = 3, object parameters = null) =>
-            LinearizeMimo(ModelBody(model), inputs, outputs, t, openInput, pade, parameters);
+        public static LinearModel Linmod(Model model, string[] inputs, string[] outputs, double t = 0, bool openInput = false, int pade = 3, object parameters = null, OperatingPoint op = null) =>
+            LinearizeMimo(ModelBody(model), inputs, outputs, t, openInput, pade, parameters, op);
 
         private static Action<Utf8JsonWriter> ModelBody(Model model)
         {
@@ -79,9 +79,9 @@ namespace MatPerfekt.Scripting
         /// <summary>Zuletzt ausgegebene Hinweise (nicht in jeder Runde einer Schleife wiederholen)</summary>
         private static string lastNotes;
 
-        private static Ss LinearizeSiso(Action<Utf8JsonWriter> model, string input, string output, double t, bool open, int pade, object parameters)
+        private static Ss LinearizeSiso(Action<Utf8JsonWriter> model, string input, string output, double t, bool open, int pade, object parameters, OperatingPoint op)
         {
-            var raw = Request(model, new[] { input }, new[] { output }, t, open, parameters);
+            var raw = Request(model, new[] { input }, new[] { output }, t, open, parameters, op);
             var notes = raw.Frozen.Select(Frozen).ToList();
             Ss sys;
             if (raw.Delays.Length == 1 && Lin.ExactDelay(raw, out var exact)) { sys = exact; }
@@ -94,10 +94,10 @@ namespace MatPerfekt.Scripting
             return sys;
         }
 
-        private static LinearModel LinearizeMimo(Action<Utf8JsonWriter> model, string[] inputs, string[] outputs, double t, bool open, int pade, object parameters)
+        private static LinearModel LinearizeMimo(Action<Utf8JsonWriter> model, string[] inputs, string[] outputs, double t, bool open, int pade, object parameters, OperatingPoint op)
         {
             if (inputs == null || inputs.Length == 0 || outputs == null || outputs.Length == 0) throw new ArgumentException("Linmod: mindestens ein Eingang und ein Ausgang");
-            var raw = Request(model, inputs, outputs, t, open, parameters);
+            var raw = Request(model, inputs, outputs, t, open, parameters, op);
             var notes = raw.Frozen.Select(Frozen).ToList();
             var (a, b, c, d) = Lin.CloseDelays(raw, pade, notes);
             Hint(notes);
@@ -125,8 +125,9 @@ namespace MatPerfekt.Scripting
             public int Inputs, Outputs;
         }
 
-        private static LinRaw Request(Action<Utf8JsonWriter> model, string[] inputs, string[] outputs, double t, bool open, object parameters)
+        private static LinRaw Request(Action<Utf8JsonWriter> model, string[] inputs, string[] outputs, double t, bool open, object parameters, OperatingPoint op)
         {
+            if (op != null && op.Time != t && t == 0) t = op.Time;
             if (!(t >= 0) || double.IsInfinity(t)) throw new ArgumentException("Linearize: t muss endlich und ≥ 0 sein");
             static (string Block, int Port) Point(string s, string what)
             {
@@ -161,6 +162,7 @@ namespace MatPerfekt.Scripting
                 foreach (var (b, p) in outs) { w.WriteStartObject(); w.WriteString("block", b); w.WriteNumber("port", p); w.WriteEndObject(); }
                 w.WriteEndArray();
                 w.WriteNumber("t", t);
+                if (op != null) WriteOp(w, op);
             });
         }
     }

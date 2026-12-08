@@ -336,7 +336,7 @@ export function createScriptHost(io: HostIO, figures: Figure[] = []): { host: Sc
       case 'linearize': {
         if (!io.linearize) throw new Error('Linearisieren gibt es hier nicht');
         const q = JSON.parse(json) as SimQuery & LinSpec;
-        return io.linearize(prepared(q), { inputs: q.inputs, outputs: q.outputs, t: q.t });
+        return io.linearize(prepared(q), { inputs: q.inputs, outputs: q.outputs, t: q.t, op: q.op, trim: q.trim });
       }
       case 'sim-start': case 'sim-tune': {
         if (!io.start || !io.tune) throw new Error('Schrittweise Simulation gibt es hier nicht');

@@ -128,7 +128,13 @@ export const advanceIn = (dn: Interop, steps: number) => result(handle(dn, { typ
 export const tuneIn = (dn: Interop, m: Model) => checked(handle(dn, { type: 'tune', id: 0, base: base(), model: coreModel(m) }));
 
 /** Was Linearize im Kern bekommt (LinSpec in Simulation/Linearize.cs): Signale als Block und Ausgang */
-export interface LinSpec { inputs: { block: string; port: number; open: boolean }[]; outputs: { block: string; port: number }[]; t: number }
+export interface LinSpec {
+  inputs: { block: string; port: number; open: boolean }[]; outputs: { block: string; port: number }[]; t: number;
+  /** Arbeitspunkt aus Findop (OpPoint in Simulation/Findop.cs) statt des Zustands zur Zeit t */
+  op?: unknown;
+  /** Statt zu linearisieren einen Arbeitspunkt suchen (TrimSpec); die Antwort ist dann ein TrimResult */
+  trim?: unknown;
+}
 /** Linearisiert sofort in einer schon geladenen Laufzeit (Skript-Worker, Tests). Antwort: LinResult als JSON */
 export function linearizeIn(dn: Interop, m: Model, spec: LinSpec): string {
   const reply = dn.Linearize(coreModel(m), JSON.stringify(spec));
