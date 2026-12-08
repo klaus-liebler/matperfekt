@@ -70,6 +70,8 @@ export class DiagramEditor {
   /** Parameter mit ausgerechneten Ausdrücken */
   numeric: (b: BlockInstance) => Record<string, ParamValue> = b => b.params;
   /** Bedienelemente im Block */
+  /** Einfacher Klick auf einen Block (nicht der zweite eines Doppelklicks) */
+  onBlockClick: (b: BlockInstance) => void = () => {};
   widget: (b: BlockInstance, g: Element) => void = () => {};
   /** Signalwert an einem Ausgang (schrittweise Simulation) */
   value: (block: string, port: number) => number | number[] | undefined = () => undefined;
@@ -544,6 +546,7 @@ export class DiagramEditor {
     if (this.sel.blocks.has(b.id) && this.count > 1) { this.lastDown = undefined; this.dragGroup(e); return; }
     const again = this.lastDown?.id === b.id && e.timeStamp - this.lastDown.at < 400;
     this.lastDown = again ? undefined : { id: b.id, at: e.timeStamp };
+    if (!again) this.onBlockClick(b);
     this.select({ kind: 'block', id: b.id });
     if (again) { this.onOpen(b); return; }
     const s = this.pt(e), ox = snap(b.x), oy = snap(b.y);

@@ -247,11 +247,16 @@ try {
   // Scope-Fenster: mehrere, verschiebbar, Lage im Modell
   await page.dblclick('[data-block="Scope"] .body');
   await page.evaluate(() => { const w = document.querySelector('scope-window'); w.change({ x: 10, y: 160, w: 360, h: 260 }); });
-  // Das Eigenschaftenfenster des eben markierten Scope liegt rechts über dem Diagramm: erst schließen
-  await page.evaluate(() => window.mp.editor.select(null));
-  await page.waitForFunction(() => getComputedStyle(document.querySelector('.ma-props')).visibility === 'hidden');
+  // Doppelklick öffnet den Plot und schließt das Eigenschaftenfenster, das der erste Klick geöffnet hat (Klaus, 8.12.)
+  check(await soon(() => getComputedStyle(document.querySelector('.ma-props')).visibility === 'hidden' && window.mp.editor.selected?.id === 'Scope'),
+    'Doppelklick auf Scope: Plot offen, Eigenschaftenfenster zu, Scope bleibt markiert');
   await page.dblclick('[data-block="Scope1"] .body');
   check((await page.$$('scope-window')).length === 2, 'Zwei Scope-Fenster gleichzeitig');
+  // Klick direkt auf den Block (ein Scope-Fenster kann über ihm liegen)
+  await page.evaluate(() => { const b = document.querySelector('[data-block="Scope"] .body'); b.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, detail: 1 })); window.dispatchEvent(new MouseEvent('mouseup', { button: 0 })); });
+  check(await soon(() => getComputedStyle(document.querySelector('.ma-props')).visibility !== 'hidden'), 'Einfacher Klick auf Scope öffnet die Eigenschaften wieder');
+  await page.evaluate(() => window.mp.editor.select(null));
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('.ma-props')).visibility === 'hidden');
   await page.locator('scope-window').first().locator('.sw-span select').selectOption('1');
   check(await soon(() => { const w = document.querySelector('scope-window'); return w.span === 1 && window.mp.model.blocks.find(b => b.id === 'Scope').window?.span === 1; }),
     'Scope-Fenster: Zeitfenster „letzte 1 s“ gewählt und im Modell gemerkt');

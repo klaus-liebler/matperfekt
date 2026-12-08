@@ -77,6 +77,8 @@ const SIGNAL_TABLE: CurveTable = { x: 'Zeiten', y: 'Werte', hx: 't in s', hy: 'W
 export class ModelApp extends LitElement implements WorkspaceApp {
   @state() private selected: BlockInstance | null = null;
   @state() private selectedLine = false;
+  /** Fenster eines Blocks (Scope, XY-Graph, 3D-Welt) per Doppelklick geöffnet: Eigenschaften zu, bis wieder etwas markiert wird */
+  @state() private propsHidden = false;
   /** Mehrere Elemente markiert: so viele, sonst 0 */
   @state() private multi = 0;
   /** Geöffnetes Submodell: Namen der Submodell-Blöcke von außen nach innen */
@@ -134,12 +136,17 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     this.editor = new DiagramEditor(this.svg, model);
     this.editor.onSelect = b => {
       const s = this.editor.selected;
+      // Fenster per Doppelklick offen: Eigenschaften bleiben zu, solange derselbe Block markiert bleibt (Neuladen nach dem Öffnen)
+      this.propsHidden &&= !!b && b.id === this.selected?.id;
       this.selected = b; this.multi = this.editor.count > 1 ? this.editor.count : 0; this.selectedLine = s?.kind === 'line'; this.shape = s?.kind === 'shape' ? model.shapes?.[s.id as number] : undefined;
       this.draw();
     };
     this.editor.onChange = () => this.commit();
+    this.editor.onBlockClick = () => { this.propsHidden = false; };
     this.editor.onLineMenu = (line, x, y) => { this.editor.select({ kind: 'line', id: this.editor.model.lines.indexOf(line) }); this.menu = { line, x, y }; };
-    this.editor.onOpen = b => { if (b.type === 'Submodel') this.enter([...this.path, b.id]); else if (b.type === 'ManualSwitch') this.setParam(b, 'Stellung', Number(b.params.Stellung ?? 0) === 1 ? 0 : 1); else if (WINDOWED.has(b.type) || b.type === 'MbWorld') this.openScope(this.key(b)); else void this.updateComplete.then(() => this.querySelector<HTMLInputElement>('.ma-param')?.select()); };
+    // Doppelklick auf einen Block. Regel (Klaus, 8.12.): öffnet er ein eigenes Fenster, schließt das Eigenschaftenfenster,
+    // das der erste Klick geöffnet hat; ein einfacher Klick auf einen Block zeigt die Eigenschaften wieder
+    this.editor.onOpen = b => { if (this.openBlock(b) === 'window') this.propsHidden = true; };
     this.editor.onRename = l => void this.rename(l);
     this.editor.onBlockRenamed = (b, old) => {
       // Auch die Blöcke im Inneren eines umbenannten Submodells heißen jetzt anders
@@ -872,6 +879,15 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     return { t: (this.sim?.t ?? []).slice(0, until), view: view.map(c => c.slice(0, until)), shapes };
   }
 
+  /** Was ein Doppelklick auf b tut; 'window': ein eigenes Fenster ging auf (Scope, Spektrum, XY-Graph, 3D-Welt) */
+  private openBlock(b: BlockInstance): 'window' | 'inline' {
+    if (b.type === 'Submodel') this.enter([...this.path, b.id]);
+    else if (b.type === 'ManualSwitch') this.setParam(b, 'Stellung', Number(b.params.Stellung ?? 0) === 1 ? 0 : 1);
+    else if (WINDOWED.has(b.type) || b.type === 'MbWorld') { this.openScope(this.key(b)); return 'window'; }
+    else void this.updateComplete.then(() => this.querySelector<HTMLInputElement>('.ma-param')?.select());
+    return 'inline';
+  }
+
   openScope(id: string) {
     const b = allBlocks(model).find(p => p.key === id)?.block, n = this.windows.size, old = this.windows.get(id);
     if (!b) return;
@@ -1257,7 +1273,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
         <svg id="diagram" class=${this.rates ? 'rates' : ''}></svg>
         ${this.rates && this.doc ? html`<ul class="ma-rates" aria-label="Abtastzeiten">${this.rateInfo().legend.map(x => html`<li class=${x.cls}><i></i>${x.text}</li>`)}</ul>` : nothing}
       </section>
-      <aside class="ma-props ${this.selected || this.shape || this.multi ? 'open' : ''}" style="width:${this.propsWidth}px" aria-label="Eigenschaften" ?inert=${!(this.selected || this.shape || this.multi)}>
+      <aside class="ma-props ${(this.selected || this.shape || this.multi) && !this.propsHidden ? 'open' : ''}" style="width:${this.propsWidth}px" aria-label="Eigenschaften" ?inert=${!(this.selected || this.shape || this.multi) || this.propsHidden}>
         <div class="ma-split" title="Breite ziehen, Doppelklick: Standard" @mousedown=${(e: MouseEvent) => this.resize(e)}
           @dblclick=${() => { this.propsWidth = 260; localStorage.removeItem('matperfekt.propsWidth'); }}></div>
         <div class="ma-props-body">${this.renderProps()}</div>
