@@ -12,7 +12,7 @@ import type { ScriptHost } from '../csharp/dotnet';
 import type { Band, Fill, GuideLine, Handle, Interpreters, Patch, Point } from '../ui/scope';
 import type { Interpreter } from '../ui/mathtext';
 import { applyMasks, applyQuery, findModel, type SimQuery } from './sim-request';
-import { findFile, targetPath } from './data-files';
+import { UNREADABLE, findFile, targetPath } from './data-files';
 import { parseStyle, STYLE_EXT, type PlotStyle } from '../ui/plot-style';
 import { figureSvg } from '../ui/figure-render';
 import { colormapColor, type Line3, type Surface3 } from '../ui/plot3d';
@@ -428,7 +428,10 @@ export function createScriptHost(io: HostIO, figures: Figure[] = []): { host: Sc
       }
       case 'read-file': {
         const files = io.files ?? {}, f = findFile(files, (JSON.parse(json) as { name: string }).name);
-        return JSON.stringify('path' in f ? { path: f.path, text: files[f.path] } : f);
+        if (!('path' in f)) return JSON.stringify(f);
+        const text = files[f.path];
+        // .mat, die sich nicht übersetzen ließ: der Grund als Fehler (Load meldet ihn)
+        return JSON.stringify(text.startsWith(UNREADABLE) ? { error: text.slice(UNREADABLE.length) } : { path: f.path, text });
       }
       case 'write-file': {
         const q = JSON.parse(json) as { name: string; text: string };

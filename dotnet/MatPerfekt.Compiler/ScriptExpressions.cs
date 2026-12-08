@@ -92,10 +92,12 @@ public sealed partial class ScriptRunner
         return [.. list.Select(v => v.Name)];
     }
 
+    /// <summary>Variable aus der API setzen (To Workspace, Apps, Load): Typ zur Anzeige wie im Quelltext, für den nächsten Lauf als Code</summary>
     private void Assign(string name, object value)
     {
-        var type = value.GetType().Name;
-        variables[name] = new Variable(type, $"global::MatPerfekt.Scripting.{type}", value);
+        if (value == null) return;
+        var type = (string)Api().Asm.GetType("MatPerfekt.Scripting.Workspace")!.GetMethod("TypeName", [typeof(object)])!.Invoke(null, [value])!;
+        variables[name] = new Variable(type, CodeOf(value.GetType()), value);
         assigned?.Invoke(name);
     }
 

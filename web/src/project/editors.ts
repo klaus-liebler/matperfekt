@@ -12,6 +12,7 @@ import { DeviceDoc, ModelDoc, TextDoc, documents, type Doc, type FileDoc } from 
 import { EXT, fileName, kindOf, nameProblem, stem, withExt, type FileKind } from './files';
 import { project } from './project';
 import { dropSession } from './session';
+import { loadWorkspaceFile } from '../script/workspace-dialogs';
 
 export const KIND_LABEL: Record<FileKind, string> = { model: 'Modell', script: 'Skript', blocks: 'C#-Blöcke', plotstyle: 'Plot-Style' };
 
@@ -137,6 +138,8 @@ export async function openOther(path: string): Promise<void> {
 
 export async function openProjectFile(path: string): Promise<void> {
   const kind = kindOf(path);
+  // Workspace-Dateien: Inhalt zeigen und in den Workspace laden (wie load in MATLAB)
+  if (/\.(mpws|mat)$/i.test(path)) return loadWorkspaceFile(path);
   if (!kind) return openOther(path);
   let d = documents.files.find(o => o.file === path);
   if (!d) {

@@ -126,6 +126,14 @@ public sealed partial class ScriptRunner
     /// <summary>Führt ein Skript im gemeinsamen Workspace aus. echo: diese Variablen danach ausgeben.</summary>
     public ScriptResult Run(string source, Func<string, string, string> host, params string[] echo)
     {
+        // Load("datei") mit festem Namen: die Variablen der Datei sind schon beim Übersetzen bekannt (Felder wie der Workspace)
+        var pending = DeclareLoads(source, host);
+        try { return RunDeclared(source, host, echo); }
+        finally { if (pending.Count > 0) ForgetUnloaded(pending, host); }
+    }
+
+    private ScriptResult RunDeclared(string source, Func<string, string, string> host, string[] echo)
+    {
         var sw = Stopwatch.StartNew();
         // Erst ohne Zeilenmarken prüfen: Meldungen mit den Positionen, die der Benutzer sieht.
         var (tree, fields, fieldsTree, original, diagnostics) = Analyze(source);
@@ -222,6 +230,12 @@ public sealed partial class ScriptRunner
         var grader = Api().Asm.GetType("MatPerfekt.Scripting.Grader")!;
         grader.GetMethod("Reset")!.Invoke(null, null);
         workspace.GetField("Assign")!.SetValue(null, (Action<string, object>)((name, value) => { CompiledScript.Remember(name, value); Assign(name, value); }));
+        // Save mitten im Skript: Workspace und die bis hierher zugewiesenen Variablen
+        workspace.GetField("Snapshot")!.SetValue(null, (Func<List<(string, object)>>)(() =>
+        {
+            StoreValues();
+            return [.. variables.Where(v => v.Value.Value != null).Select(v => (v.Key, v.Value.Value!))];
+        }));
 
         var oldOut = Console.Out;
         var oldCulture = System.Globalization.CultureInfo.CurrentCulture;
@@ -251,6 +265,7 @@ public sealed partial class ScriptRunner
         {
             sync = null;
             assigned = null;
+            workspace.GetMethod("ResetSnapshot")!.Invoke(null, null);
             Console.SetOut(oldOut);
             System.Globalization.CultureInfo.CurrentCulture = oldCulture;
         }

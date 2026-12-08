@@ -26,7 +26,8 @@ try {
   await page.click('.tut-handover');
   await page.waitForURL(u => !u.search.includes('openAndShow'), { timeout: 30_000 });
   check(new URL(page.url()).hash === '', 'zurück in MatPerfekt (ohne openAndShow und Versuch)');
-  await page.waitForFunction(() => window.mp?.output().vars.includes('t'), null, { timeout: 120_000 });
+  // erst die Variablen, dann die Meldungen dazu
+  await page.waitForFunction(() => window.mp?.output().vars.includes('t') && window.mp.output().lines.some(l => l.startsWith('Übernommen')), null, { timeout: 120_000 });
   const st = await page.evaluate(() => ({ files: window.mp.project.files, front: window.mp.documents.front?.file, vars: window.mp.output().vars, lines: window.mp.output().lines }));
   check(st.files.includes('pole.cs'), `pole.cs im Projekt (${st.files.join(', ')})`);
   check(st.front === 'pole.cs', 'pole.cs im Editor offen');

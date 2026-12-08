@@ -34,11 +34,15 @@ script-app { grid-template-columns: minmax(0, 1fr) minmax(320px, 42%); }
 .sa-editor { min-height: 0; min-width: 0; }
 .ws { overflow: auto; border-left: 1px solid var(--ui-color-border); background: var(--ui-color-bg-surface); font-size: 13px; }
 .ws > p { margin: 8px 10px; }
+/* Speichern…/Laden… über der Tabelle; die Kopfzeile der Tabelle bleibt darunter stehen */
+.ws-files { position: sticky; top: 0; z-index: 1; display: flex; gap: 6px; height: 28px; box-sizing: border-box; padding: 3px 8px; background: var(--ui-color-bg-surface); }
+.ws-files button { font-size: 12px; padding: 1px 8px; }
 .ws table, .ws-detail table { border-collapse: collapse; }
 .ws table { width: 100%; }
 .ws th, .ws td { text-align: left; padding: 3px 10px; border-bottom: 1px solid var(--ui-color-border-soft); white-space: nowrap; }
 .ws td:last-child { width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
 .ws thead th, .ws-detail th { background: var(--ui-color-bg-muted); position: sticky; top: 0; font-weight: 600; }
+.ws thead th { top: 28px; }
 .ws tbody tr { cursor: default; }
 .ws tbody tr:hover { background: var(--ui-color-accent-soft); }
 .ws-detail { padding: 0; border: 1px solid var(--ui-color-border); border-radius: 6px; max-width: 80vw; background: var(--ui-color-bg-surface); color: var(--ui-color-text-primary); }

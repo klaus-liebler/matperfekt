@@ -16,7 +16,8 @@ import type { Figure } from './host';
 import type { LivePrint } from './live';
 import type { FromWorker, Run, ToWorker } from './worker';
 import { ExperimentSession } from '../experiment/session';
-import { DATA_EXT, DATA_LIMIT, readsFiles } from './data-files';
+import { DATA_EXT, DATA_LIMIT, MAT_EXT, UNREADABLE, readsFiles } from './data-files';
+import { workspaceText } from './workspace-file';
 import { STYLE_EXT } from '../ui/plot-style';
 
 /** Modelle des Projekts für Sim("…"), Linearize("…"), Linmod("…") und Findop("…"): offene in ihrem aktuellen Stand, die anderen aus der Datei */
@@ -36,9 +37,10 @@ export async function projectFiles(source: string): Promise<Record<string, strin
   const files: Record<string, string> = {};
   let total = 0;
   // Plot-Stile (Plotstyle) kommen wie Datendateien mit
-  for (const path of project.files.filter(f => DATA_EXT.test(f) || f.toLowerCase().endsWith(STYLE_EXT))) {
+  // .mat-Dateien kommen als Workspace-Text (für Load), übersetzt hier im Haupt-Thread (DecompressionStream)
+  for (const path of project.files.filter(f => DATA_EXT.test(f) || MAT_EXT.test(f) || f.toLowerCase().endsWith(STYLE_EXT))) {
     try {
-      const text = await project.read(path);
+      const text = MAT_EXT.test(path) ? await workspaceText(path, () => project.readFile(path)).catch(e => UNREADABLE + (e as Error).message) : await project.read(path);
       if ((total += text.length) > DATA_LIMIT) { output.print(`Hinweis: Dateien über ${DATA_LIMIT / 1024 / 1024} MB insgesamt werden nicht mitgegeben (ab ${path})`, 'info'); break; }
       files[path] = text;
     } catch { /* unlesbar: fehlt in der Liste */ }

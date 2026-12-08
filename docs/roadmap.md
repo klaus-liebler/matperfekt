@@ -262,7 +262,7 @@ Stand 8.12.2026: Punkte 1 bis 5 sind weitgehend erledigt (Reste stehen in den Ze
 
 ## Offene Fragen
 
-- ~~Wird `.mat`-Import gebraucht, oder reicht CSV?~~ CSV reicht, kein `.mat` (Klaus, 5.12.2026).
+- ~~Wird `.mat`-Import gebraucht, oder reicht CSV?~~ CSV reicht, kein `.mat` (Klaus, 5.12.2026). Umgekehrt am 8.12.2026: einfacher `.mat`-Import mit der Workspace-Datei, siehe Nachträge.
 
 ## Nachträge 8.12.2026: Plot-Animation, Versuchsbereich, Workspace aus Tutorials, Apps
 
@@ -271,6 +271,7 @@ Stand 8.12.2026: Punkte 1 bis 5 sind weitgehend erledigt (Reste stehen in den Ze
 | Grafikobjekte für Animationen | `patch`, `hgtransform`, `makehgtform`, `animatedline`, `addpoints`, `drawnow`, `pause` | **Erledigt 8.12.2026:** `Patch` (Füllung, Rand, Deckkraft), `Hgtransform` (verschachtelt, `Matrix`, `Visible`) mit Kindern `Patch`/`Plot`/`Text`/`Animatedline`, `Makehgtform` (translate, scale, x/y/zrotate), `Animatedline` mit `AddPoints`/`ClearPoints`/`maxPoints`, `Drawnow` schickt im Skript-Editor gedrosselt Zwischenstände, `Pause`. Gezeichnet zweidimensional. Beispiel `skripte/16-segelboot-plot`. Offen: 3D, `Faces`/`Vertices`-Form von patch, Farbverläufe |
 | Versuchsbereich im Skript-Editor | Live Scripts mit Bedienelementen, Animationen | **Erledigt 8.12.2026:** eine Komponente für Tutorial und Editor (`experiment/session.ts`, `area.ts`); `Live`, `Strip` und `Scene` laufen auch neben dem Skript, Stopp-Taste hält Live an, der nächste Lauf beendet ihn |
 | Workspace aus Tutorials übernehmen | (MATLAB Live Scripts teilen den Workspace) | **Erledigt 8.12.2026:** Knopf „Workspace konservieren und zurück zu MatPerfekt“ im Tutorial: Skript als `<id>.cs`, übertragbare Variablen (Zahlen, bool, string, Vektoren, Matrizen, Tf/Ss, Signale, Simulationsergebnisse) im Workspace, die übrigen mit Typ als Hinweis |
+| Workspace speichern und laden | `save`, `load`, `S = load(…)`, `.mat` lesen | **Erledigt 8.12.2026:** `Save("datei"[, "x", …])`, `Load("datei"[, …])` mit Ergebnis `Struct`, Befehlsform `save versuch u y`/`load dryer`; Workspace-Datei `*.mpws` (JSON, lange Zahlenreihen Base64), dasselbe Format wie „Workspace konservieren“; neuer Typ `Struct` (geschachtelt, Arrays). `.mat` Level 5 (v6/v7, komprimiert) wird in der Web-App übersetzt (`web/src/script/mat-file.ts`): double, single, Ganzzahlen, logical, komplex, char, struct, cell, sparse; Objekte (iddata) und Funktionshandles mit Hinweis übersprungen, v7.3 mit Meldung abgelehnt. Knöpfe „Speichern…“/„Laden…“ über der Variablentabelle, Doppelklick im Explorer zeigt den Inhalt und fragt vor dem Ersetzen. Tests `WorkspaceFileTests` (6), `mat-file.test.ts` (17, Testdateien selbst erzeugt mit `tests/matlab-vergleich/mat_fixtures.m`), `e2e-csharp.mjs`, Beispiele in `docs/script-api.md`. Offen: `.mat` schreiben (nicht geplant) |
 | Apps-Reiter | Reiter „Apps“ (App-Galerie) | **Erledigt 8.12.2026:** Liste `{id, Titel, Symbol, start()}` in `workspaces/apps.ts`; PID Tuner und SISO-Tool mit Auswahl der Strecke (Workspace oder Reglerblock), Regelungstechnik-Labor im neuen Tab. Anfangs deaktiviert mit „folgt“: Signal Editor als eigene App (Block „Signalverlauf“ gibt es), `.m`-Import. **Signal Editor aktiv 8.12.2026:** wählt einen Block „Signalverlauf“ im offenen Modell oder fügt einen ein und zeigt die Zeichenfläche (`e2e-apps.mjs`). **Systemidentifikation aktiv 8.12.2026:** Auswahl IdData oder zwei Signale, startet `SystemIdentification(…)` (`e2e-apps.mjs`). **MPC Designer 8.12.2026:** Strecke aus dem Workspace, startet `MpcDesigner(…)`. **.m-Import aktiv 8.12.2026.** Dazu der System-Analysator. Alle Apps sind damit aktiv |
 
 ## Nachträge 8.12.2026: Erweiterungen auf Wunsch von Klaus
@@ -295,6 +296,14 @@ Klaus: „Lücken bei System Identification Toolbox schließen.“ Erweitert den
 Tests: MATLAB-Doku-Beispiele nachgebildet (synthetische Daten ähnlich `dryer2`), MATLAB-Vergleich, falls die Toolbox lokal vorhanden ist.
 
 **Erledigt 8.12.2026:** Block „Online-Identifikation (RLS)“ (`RecursiveArx`, nur Simulation; auf dem Gerät fehlen Vektorsignale, `RecursiveArxBlockTests`); `Api/Ident.cs`, `IdentData.cs`, `IdentPoly.cs`, `IdentValidate.cs`, `IdentApp.cs`, `Random.cs`; Tests `IdentDiscreteTests`, `IdentAppTests`, 31 Aufgaben in `MatlabVergleichTests.Ident.cs` gegen R2025b; Anleitung mit Beispielen in `docs/systemidentifikation.md`.
+
+**Offen (Klaus 8.12.2026: „Verschiebe die SysId-App auf später“): Systemidentifikations-App in der Art der System Identification App.** Geplanter Umfang:
+- **Datensätze:** mehrere Datensätze nebeneinander (aus Workspace, „To Workspace“, CSV, `.mpws`/`.mat`), je mit Ts, Ein-/Ausgängen, Namen und Einheiten; Schätz- und Validierungsdaten wählbar
+- **Vorverarbeitung:** Offset/Trend entfernen, Bereich wählen (im Diagramm ziehen), filtern, umtasten, Datensätze zusammenfassen; jeder Schritt erzeugt einen neuen Datensatz
+- **Schätzer:** Prozessmodelle (P1D … P3DZ mit T<sub>E</sub>/T<sub>B</sub>-Startwerten), `tfest`, `arx`, `oe`, `armax`, `bj`, `n4sid`/`ssest`, Impuls- und Frequenzgang aus Daten; Ordnungen und Totzeit in Formularen
+- **Vergleich:** Modellliste mit Fit in %, Überlagerung im Diagramm (`compare`), Residuen, Frequenzgang, Pol-/Nullstellen
+- **Export:** Modell in den Workspace, als Block ins offene Modell, als C#-Code für das Skript
+- **Beispieldaten:** eigene, selbst erzeugte Datensätze im Repo (z. B. Schwebekörper, Trockner-ähnliche Strecke); MATLABs `dryer.mat` nur lokal zum Vergleich, nie im Repo oder in `dist`
 
 ### Sensorfusion & Zustandsschätzung (P1, M)
 

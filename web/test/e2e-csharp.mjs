@@ -2,6 +2,7 @@
 // Voraussetzung: npm run build:dotnet && npm run build
 import { launch } from './browser.mjs';
 import { preview } from 'vite';
+import { readFileSync } from 'node:fs';
 
 const server = await preview({ preview: { port: 4173, strictPort: true } });
 const url = 'http://localhost:4173/';
@@ -350,6 +351,47 @@ try {
   await page.click('.pe-tools button[title="Aktualisieren"]');
   const others = await page.waitForFunction(() => ['bilder/kurve.svg', 'werte.csv'].every(f => document.querySelector(`.pe-file[data-file="${f}"]`)), null, { timeout: 5000 }).then(() => true, () => false);
   check(others, 'Aktualisieren zeigt auch Bilder im Unterordner und CSV-Dateien');
+
+  // Workspace-Datei: „Speichern…“ über der Variablentabelle führt Save(...) aus, Doppelklick auf .mpws oder .mat zeigt
+  // den Inhalt, fragt vor dem Ersetzen und führt Load(...) aus. .mat-Dateien selbst erzeugt (tests/matlab-vergleich/mat_fixtures.m)
+  const idle = text => page.waitForFunction(t => document.querySelector('.sa-out').textContent.includes(t) && document.querySelector('.op-cmd label span').textContent === '>>', text, { timeout: 30000 });
+  await page.evaluate(() => window.mp.command('clear'));
+  await type('u = 4; w = [1, 2, 3];');
+  await page.click('.ws-save');
+  await dialog('versuch', 'Speichern');
+  await idle('Save("versuch.mpws")');
+  const saved = JSON.parse(await page.evaluate(() => window.mp.project.read('versuch.mpws')));
+  const savedListed = await page.waitForSelector('.pe-file[data-file="versuch.mpws"]', { timeout: 5000 }).then(() => true, () => false);
+  check(saved.format === 'MatPerfekt-Workspace' && saved.vars.map(v => v.name).join() === 'u,w' && savedListed, `„Speichern…“ schreibt versuch.mpws mit u und w (${saved.vars.map(v => v.name)})`);
+  await type('u = 5;');
+  await page.dblclick('.pe-file[data-file="versuch.mpws"] .pe-name');
+  await page.waitForSelector('dialog[open]');
+  const wsShown = await page.textContent('dialog[open]');
+  check(wsShown.includes('w: Matrix, 1×3 = [1 2 3]') && wsShown.includes('wird ersetzt: u, w'), `Doppelklick zeigt Inhalt und gleichnamige Variablen (${wsShown.replace(/\s+/g, ' ').slice(0, 160)})`);
+  await page.click('dialog[open] button:text-is("Alle laden und ersetzen")');
+  await idle('Load("versuch.mpws")');
+  check(await type('u') === 'u = 4', 'Laden ersetzt u durch den gespeicherten Wert');
+  const mats = Object.fromEntries(['objekt-v7.mat', 'hdf5-v73.mat'].map(f => [f, readFileSync(new URL(`./fixtures/mat/${f}`, import.meta.url)).toString('base64')]));
+  await page.evaluate(async mats => {
+    const d = await window.showDirectoryPicker();
+    for (const [name, b64] of Object.entries(mats)) {
+      const w = await (await d.getFileHandle(name, { create: true })).createWritable(); await w.write(Uint8Array.from(atob(b64), c => c.charCodeAt(0))); await w.close();
+    }
+  }, mats);
+  await page.click('.pe-tools button[title="Aktualisieren"]');
+  await page.waitForSelector('.pe-file[data-file="objekt-v7.mat"]', { timeout: 5000 });
+  await page.dblclick('.pe-file[data-file="objekt-v7.mat"] .pe-name');
+  await page.waitForSelector('dialog[open]');
+  const matShown = await page.textContent('dialog[open]');
+  check(matShown.includes('u2: double[], 1×100') && matShown.includes('Nicht ladbar: dat'), `.mat: Vorschau mit u2, y2 und Hinweis auf das iddata-Objekt (${matShown.replace(/\s+/g, ' ').slice(0, 200)})`);
+  await page.click('dialog[open] button:text-is("Laden")');
+  await idle('Load("objekt-v7.mat")');
+  check(await type('u2.Length') === 'ans = 100', 'Doppelklick lädt u2 aus der .mat-Datei');
+  await page.evaluate(() => window.mp.command('clear'));
+  await within(60000, 'Load im Skript', page.evaluate(() => window.mp.runScript('Load("objekt-v7.mat", "y2");\nPrint($"y2: {y2.Length} Werte");')));
+  check((await page.textContent('.sa-out')).includes('y2: 100 Werte'), 'Load("….mat", "y2") im Skript: y2 gleich danach nutzbar');
+  const v73 = await type('load hdf5-v73.mat');
+  check(v73.includes('v7.3 (HDF5)'), `v7.3 wird mit Meldung abgelehnt (${v73})`);
 
   // Favoriten: Befehl als Schaltfläche
   await menu('Start');

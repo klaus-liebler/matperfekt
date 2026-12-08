@@ -37,6 +37,52 @@ public sealed partial class ScriptRunner
         _ => t.TypeKind == TypeKind.Dynamic,
     };
 
+    /// <summary>
+    /// Load("datei"[, "a", "b"]) mit Text als Dateiname: Namen und Typen der Datei vorab als Variablen ohne Wert eintragen,
+    /// damit das Skript sie gleich nutzen kann (als Felder wie der übrige Workspace). Antwort: eingetragene Namen mit dem
+    /// alten Eintrag (null: gab es nicht). Fehlt die Datei, passiert nichts; dann meldet Load im Lauf den Fehler.
+    /// </summary>
+    private Dictionary<string, Variable?> DeclareLoads(string source, Func<string, string, string> host)
+    {
+        var result = new Dictionary<string, Variable?>();
+        if (!source.Contains("Load", StringComparison.Ordinal)) return result;
+        var calls = CSharpSyntaxTree.ParseText(source, ParseOptions).GetRoot().DescendantNodes().OfType<InvocationExpressionSyntax>()
+            .Where(c => c.Expression is IdentifierNameSyntax { Identifier.ValueText: "Load" } or MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Load", Expression: IdentifierNameSyntax { Identifier.ValueText: "Script" } }
+                && c.ArgumentList.Arguments.Count > 0 && c.ArgumentList.Arguments.All(a => a.Expression is LiteralExpressionSyntax { RawKind: (int)SyntaxKind.StringLiteralExpression }))
+            .Select(c => c.ArgumentList.Arguments.Select(a => ((LiteralExpressionSyntax)a.Expression).Token.ValueText).ToArray()).ToArray();
+        if (calls.Length == 0) return result;
+        var api = Api().Asm;
+        api.GetType("MatPerfekt.Scripting.Host")!.GetField("Call")!.SetValue(null, host);
+        var peek = api.GetType("MatPerfekt.Scripting.Script")!.GetMethod("LoadPeek")!;
+        foreach (var args in calls)
+        {
+            List<(string Name, string Type, string Code)> list;
+            try { list = (List<(string, string, string)>)peek.Invoke(null, [args[0], args[1..]])!; }
+            catch (TargetInvocationException) { continue; }
+            foreach (var (name, type, code) in list)
+            {
+                if (SyntaxFacts.GetKeywordKind(name) != SyntaxKind.None || !SyntaxFacts.IsValidIdentifier(name)) continue;
+                if (variables.TryGetValue(name, out var old) && old.Code == code) continue; // gleicher Typ: das Feld gibt es schon
+                if (!result.ContainsKey(name)) result[name] = old;
+                variables[name] = new Variable(type, code, null);
+            }
+        }
+        return result;
+    }
+
+    /// <summary>Nach dem Lauf: vorab eingetragene Variablen, die Load nicht gesetzt hat (Fehler davor), wieder wie vorher.</summary>
+    private void ForgetUnloaded(Dictionary<string, Variable?> pending, Func<string, string, string> host)
+    {
+        bool changed = false;
+        foreach (var (name, old) in pending)
+        {
+            if (!variables.TryGetValue(name, out var v) || v.Value != null) continue;
+            if (old == null) variables.Remove(name); else variables[name] = old;
+            changed = true;
+        }
+        if (changed) Report(host);
+    }
+
     /// <summary>Meldet alle Variablen an die Web-App.</summary>
     public void Report(Func<string, string, string> host)
     {
@@ -98,6 +144,8 @@ public sealed partial class ScriptRunner
             case IdentifierNameSyntax x when variables.TryGetValue(x.Identifier.ValueText, out var v) && v.Code != null:
                 return Go("{ }", x.Identifier.ValueText); // nur ausgeben
         }
+        // save und load wie in MATLAB ohne ans
+        if (e is InvocationExpressionSyntax { Expression: IdentifierNameSyntax { Identifier.ValueText: "Save" or "Load" } }) return Go($"{e};");
         var r = Go($"{TypeFor(e)} {New}ans = {e};", "ans");
         // CS0815: liefert nichts (Plot, Print …), also nur ausführen
         return r.Diagnostics.Any(d => d.Id == "CS0815") ? Go($"{e};") : r;
@@ -175,6 +223,8 @@ public sealed partial class ScriptRunner
     private static partial Regex CommandForm();
 
     /// <summary>Befehle ohne Argument, die in MATLAB meist so geschrieben werden</summary>
+    private static bool ParamsOfText(ParameterInfo q) => q.ParameterType == typeof(string[]) && q.GetCustomAttributes(typeof(ParamArrayAttribute), false).Length > 0;
+
     private static readonly Dictionary<string, string> Bare = new()
     {
         ["hold"] = "Hold();", ["grid"] = "Grid();", ["figure"] = "Figure();", ["format"] = "NumberFormat();", ["legend"] = "Legend(true);",
@@ -197,8 +247,10 @@ public sealed partial class ScriptRunner
         string name = word.ToLowerInvariant() switch { "format" => "NumberFormat", _ => word };
         var script = Api().Asm.GetType("MatPerfekt.Scripting.Script");
         var fits = script?.GetMethods(BindingFlags.Public | BindingFlags.Static).Where(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase)
-            && x.GetParameters() is var p && (p.Length >= args.Length && p.Take(args.Length).All(q => q.ParameterType == typeof(string)) && p.Skip(args.Length).All(q => q.IsOptional)
-                || p is [{ ParameterType: var t }] && t == typeof(string[]))).ToArray();
+            && x.GetParameters() is var p && (p.Length >= args.Length && p.Take(args.Length).All(q => q.ParameterType == typeof(string)) && p.Skip(args.Length).All(q => q.IsOptional || ParamsOfText(q))
+                || p is [{ ParameterType: var t }] && t == typeof(string[])
+                // "load dryer u2 y2": Load(string file, params string[] names)
+                || p.Length >= 1 && ParamsOfText(p[^1]) && args.Length >= p.Length - 1 && p[..^1].All(q => q.ParameterType == typeof(string)))).ToArray();
         if (fits is not { Length: > 0 }) return null;
         return $"{fits[0].Name}({string.Join(", ", args.Select(a => SymbolDisplay.FormatLiteral(a, true)))});";
     }

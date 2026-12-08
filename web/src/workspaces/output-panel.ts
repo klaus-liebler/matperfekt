@@ -8,6 +8,7 @@ import { scripts } from '../script/engine';
 import './script-figures';
 import './data-inspector';
 import { runs } from '../engine/runs';
+import { pickWorkspaceFile, saveWorkspaceFile } from '../script/workspace-dialogs';
 
 type Line = { text: string; kind: 'out' | 'error' | 'info' };
 type Tab = 'out' | 'figs' | 'data' | 'time' | 'log';
@@ -132,7 +133,9 @@ export class OutputPanel extends LitElement {
       this.detail = v;
       void this.updateComplete.then(() => this.querySelector<HTMLDialogElement>('.ws-detail')?.showModal());
     };
-    return html`<div class="ws"><table><thead><tr><th>Name</th><th>Typ</th><th>Größe</th><th>Wert</th></tr></thead><tbody>
+    return html`<div class="ws"><div class="ws-files">
+        <button class="ws-save" ?disabled=${!output.vars.length} title="Variablen in eine Workspace-Datei (.mpws) im Projekt speichern, wie Save(&quot;datei&quot;)" @click=${saveWorkspaceFile}>Speichern…</button>
+        <button class="ws-load" title="Variablen aus einer Workspace-Datei (.mpws) oder MATLAB-Datei (.mat) laden, wie Load(&quot;datei&quot;)" @click=${pickWorkspaceFile}>Laden…</button></div><table><thead><tr><th>Name</th><th>Typ</th><th>Größe</th><th>Wert</th></tr></thead><tbody>
       ${output.vars.map(v => html`<tr tabindex="0" title="Doppelklick zeigt den ganzen Wert" data-var=${v.name} @dblclick=${() => open(v)} @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter') open(v); }}>
         <td>${v.name}</td><td>${v.type}</td><td>${v.size}</td><td>${v.value}</td></tr>`)}
       </tbody></table>${output.vars.length ? nothing : html`<p class="hint">Hier stehen die Variablen aus Befehlen und Skripten.</p>`}</div>`;

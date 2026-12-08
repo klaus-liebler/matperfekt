@@ -380,6 +380,60 @@ Print(Readmatrix("doppelt.csv"));
      2  1.72
 ```
 
+## Workspace speichern und laden (save, load, .mat)
+
+`Save` schreibt Variablen in eine Workspace-Datei `*.mpws` im Projekt, `Load` liest sie wieder, auch aus MATLAB-Dateien `.mat`. Im Command Window gehen auch `save versuch`, `save versuch u y`, `load dryer` und `load dryer u2 y2`. Über der Variablentabelle stehen die Knöpfe **Speichern…** und **Laden…**; ein Doppelklick auf eine `.mpws`- oder `.mat`-Datei im Explorer zeigt, was darin steht, und fragt, bevor gleichnamige Variablen ersetzt werden.
+
+| MATLAB | MatPerfekt |
+|---|---|
+| `save versuch` | `Save("versuch")`: alle übertragbaren Variablen in `versuch.mpws` |
+| `save versuch u y` | `Save("versuch", "u", "y")` |
+| `load versuch` | `Load("versuch")`: erst `versuch.mpws`, dann `versuch.mat`; gleichnamige Variablen werden ersetzt |
+| `load dryer u2 y2` | `Load("dryer.mat", "u2", "y2")` |
+| `S = load("versuch")`, `S.u` | `var s = Load("versuch");` mit `s.Get<double>("u")`, `s.Fields`, `s["u"]` |
+
+- Steht der Dateiname als Text im Skript, sind die geladenen Variablen gleich danach im selben Skript nutzbar (`Load("dryer.mat"); Plot(u2);`).
+- Übertragbar sind Zahlen, Vektoren, Matrizen, Text, komplexe Zahlen, `Tf`, `Ss`, `TimeSeries`, Simulationsergebnisse, `IdData`, Tabellen, `Struct` (geschachtelt, auch als Array) und `object[]`. Modelle, Funktionen und eigene Klassen bleiben weg; `Save` nennt sie.
+- Format: JSON (`"format": "MatPerfekt-Workspace"`), lange Zahlenreihen (ab 16 Werten) als Base64 (Float64, little endian), NaN und ±Inf als Text. Dasselbe Format benutzt „Workspace konservieren“ im Tutorial.
+- **.mat** (MAT-Datei Level 5, gespeichert mit `-v6` oder `-v7`, auch komprimiert): double, single, Ganzzahlen (werden double), logical, komplex, char (auch Umlaute, Textmatrix als `string[]`), struct (geschachtelt, struct-Arrays als `Struct[]`), cell (als `object[]`), sparse (wird voll). MATLAB-Objekte (z. B. `iddata`) und Funktionshandles werden mit Hinweis übersprungen, `-v7.3` (HDF5) und v4 mit Meldung abgelehnt. `.mat` schreiben kann MatPerfekt nicht.
+
+### Beispiele
+
+```csharp test
+// Messung speichern, Workspace leeren, nur y wieder laden
+double[] u = { 0, 1, 1, 1 };
+double[] y = { 0, 0.39, 0.63, 0.78 };
+double Ts = 0.5;
+Save("versuch", "u", "y");
+var s = Load("versuch", "y");
+Print(s);
+Print(s.Get<double[]>("y")[^1]);
+```
+
+```text
+struct mit 1 Feld: y
+0.78
+```
+
+```csharp test
+// Was nicht übertragbar ist (Funktionen, Modelle, eigene Klassen), nennt Save
+var G = Tf(new[] { 2.0 }, new[] { 1.0, 3 });
+var st = new Struct();
+st["name"] = "Strecke";
+st["K"] = 2.0;
+Func<double, double> f = x => x * x;
+Save("alles", "G", "st", "f");
+var w = Load("alles");
+Print(string.Join(", ", w.Fields));
+Print(w.Get<Struct>("st").Get<string>("name"));
+```
+
+```text
+Save: nicht gespeichert (Typ nicht übertragbar): f (Func<double, double>)
+G, st
+Strecke
+```
+
 ## Matrizen und lineare Algebra
 
 | MATLAB | MatPerfekt |
