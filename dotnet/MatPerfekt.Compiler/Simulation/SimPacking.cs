@@ -60,6 +60,8 @@ public static class SimPacking
                 foreach (var (id, y) in probe) { w.WriteStartObject(); w.WriteString("id", id); w.WriteNumber("n", y.Length); w.WriteEndObject(); }
                 w.WriteEndArray();
             }
+            // Endzustand (SimState) mit dem letzten Teil eines Laufs
+            if (sim.Done && sim.SavesFinalState) { w.WritePropertyName("finalState"); w.WriteRawValue(sim.SaveState().ToJson()); }
             w.WriteEndObject();
         }
         return Encoding.UTF8.GetString(ms.ToArray());

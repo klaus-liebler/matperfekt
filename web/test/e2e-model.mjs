@@ -189,7 +189,7 @@ try {
   // ode45: Feld Toleranz erscheint, Statuszeile nennt die Rechenschritte
   await page.selectOption('.ma-settings select', 'ode45');
   // Lauf abwarten, sonst setzt das neu gezeichnete Menü das Feld zurück
-  await soon(() => document.querySelectorAll('.ma-settings input').length === 4 && document.querySelector('.shell-status')?.textContent.includes('ode45), variabel'));
+  await soon(() => document.querySelectorAll('.ma-settings input').length >= 4 && document.querySelector('.shell-status')?.textContent.includes('ode45), variabel'));
   await page.evaluate(() => window.mp.lastRun);
   await field(2).fill('1e-6'); await field(2).press('Tab');
   check(await soon(() => window.mp.model.relTol === 1e-6 && document.querySelector('.shell-status')?.textContent.includes('Toleranz 0.000001')),
@@ -643,6 +643,25 @@ w = Abs(Fft([1, 2, 3, 4]))[0] + Eig(A)[0].Real`));
   });
   check(axes === 2, `Scope „je Eingang“: ${axes} Achsen untereinander`);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/scope-achsen.png` });
+
+  // Systemzustand: Endzustand in eine Workspace-Variable, dann mit doppelter Stoppzeit ab dort weiterrechnen
+  await idle();
+  const stateField = async (cls, v) => { if (!(await page.locator(`input.${cls}`).isVisible())) await page.locator('.rb-tab', { hasText: /^\s*Simulation\s*$/ }).first().click(); await page.fill(`input.${cls}`, v); await page.locator(`input.${cls}`).dispatchEvent('change'); };
+  await stateField('ma-finalStateVar', 'xEnde');
+  await page.evaluate(() => window.mp.run());
+  const saved = await soon(() => window.mp.output().vars.includes('xEnde'));
+  const st0 = await page.evaluate(() => window.mp.model.stopTime), savedText = await page.evaluate(() => window.mp.status());
+  check(saved && /Endzustand bei t = /.test(savedText), `Endzustand: Variable xEnde im Workspace (${savedText})`);
+  await stateField('ma-finalStateVar', '');
+  await page.evaluate(st => { window.mp.model.stopTime = 2 * st; }, st0);
+  await stateField('ma-initialStateVar', 'xEnde');
+  await page.evaluate(() => window.mp.run());
+  const cont = await page.evaluate(() => ({ t0: window.mp.scope().t[0], t1: window.mp.scope().t.at(-1), status: window.mp.status() }));
+  check(Math.abs(cont.t0 - st0) < 1e-9 && Math.abs(cont.t1 - 2 * st0) < 1e-9 && /ab dem Zustand xEnde/.test(cont.status),
+    `Anfangszustand: Lauf von ${cont.t0} s bis ${cont.t1} s (${cont.status})`);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/systemzustand.png` });
+  await stateField('ma-initialStateVar', '');
+  await page.evaluate(st => { window.mp.model.stopTime = st; }, st0);
 
   // C#-Funktion: Code im mehrzeiligen Feld, der Kern übersetzt ihn im Worker (Roslyn wird dort nachgeladen)
   const fnIds = await page.evaluate(() => {

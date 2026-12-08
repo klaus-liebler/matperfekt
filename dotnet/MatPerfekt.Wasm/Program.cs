@@ -98,6 +98,15 @@ namespace MatPerfekt.Wasm
 
         /// <summary>Signal aus der Simulation als Variable speichern.</summary>
         [JSExport] public static void SetSeries(string name, double[] t, double[] y) => Runner.SetSeries(name, t, y);
+        /// <summary>Endzustand einer Simulation als Variable speichern.</summary>
+        [JSExport] public static void SetState(string name, string json) => Runner.SetState(name, json);
+        /// <summary>Anfangszustand aus einer Variablen: {"json": …} oder {"error": …}</summary>
+        [JSExport]
+        public static string GetState(string name)
+        {
+            try { return JsonSerializer.Serialize(new Dictionary<string, string> { ["json"] = Runner.GetState(name) }, Json.Default.DictionaryStringString); }
+            catch (Exception e) { return JsonSerializer.Serialize(new Dictionary<string, string> { ["error"] = e.Message }, Json.Default.DictionaryStringString); }
+        }
         [JSExport] public static void ReportVariables() => Runner.Report(HostCall);
 
         /// <summary>Workspace übergeben (Tutorial → MatPerfekt): Variablen des letzten Laufs als JSON, ohne Roslyn.</summary>
@@ -179,6 +188,7 @@ namespace MatPerfekt.Wasm
     [JsonSerializable(typeof(ScriptResult))]
     [JsonSerializable(typeof(AssistResult))]
     [JsonSerializable(typeof(string[]))]
+    [JsonSerializable(typeof(Dictionary<string, string>))]
     [JsonSerializable(typeof(ParameterValue[]))]
     [JsonSerializable(typeof(SimModel))]
     [JsonSerializable(typeof(LinSpec))]

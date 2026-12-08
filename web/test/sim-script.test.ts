@@ -18,7 +18,9 @@ const evaluate = await syncEvaluator();
 
 async function run(source: string) {
   const printed: string[] = [];
-  const io: HostIO = { simulate: m => simulateIn(dn, m), evaluate, print: s => printed.push(s), show: () => {}, current: () => models['modelle/tank.mpm.json'], models };
+  const files: Record<string, string> = {};
+  const io: HostIO = { simulate: m => simulateIn(dn, m), evaluate, print: s => printed.push(s), show: () => {}, current: () => models['modelle/tank.mpm.json'], models,
+    files, writeFile: () => {} };
   const r = await runCSharpScript(source, createScriptHost(io).host);
   const errors = r.diagnostics.filter(d => d.severity === 'error').map(d => d.message);
   return { ok: r.success, error: r.error ?? errors.join('; '), printed };
@@ -88,6 +90,31 @@ describe('Sim aus Skripten', () => {
       expect(numbers(r.printed)).toEqual([2, 10, 2]);
       expect(amp.blocks[1].params.K).toBe(1);
     } finally { delete models['modelle/maske.mpm.json']; }
+  }, 60_000);
+
+  it('Endzustand speichern und weiterrechnen: gleiche Kurve wie am Stück, auch über eine Datei', async () => {
+    const r = await run(`
+      var ganz = Sim("pid-regelkreis", ("StopTime", 15));
+      var a = Sim("pid-regelkreis", ("StopTime", 6), ("SaveFinalState", true));
+      Print(a.FinalState.T);
+      var b = Sim("pid-regelkreis", ("StopTime", 15), ("InitialState", a.FinalState));
+      Print(b.T[0]); Print(b.T.Length);
+      Print(Max(Map(ganz["Scope"][1].Skip(600).ToArray(), b["Scope"][1], (x, y) => Math.Abs(x - y))));
+      a.FinalState.Save("zustand");
+      var c = Sim("pid-regelkreis", ("StopTime", 15), ("InitialState", SimState.Load("zustand.simstate.json")));
+      Print(c["Scope"][1].Last() == ganz["Scope"][1].Last());
+      Print(a.FinalState);
+      Print(Sim("pid-regelkreis").FinalState == null);`);
+    expect(r.ok, r.error).toBe(true);
+    expect(numbers(r.printed.slice(0, 4))).toEqual([6, 6, 901, 0]);
+    expect(r.printed[4]).toBe('True');
+    expect(r.printed[5]).toMatch(/^Simulationszustand bei t = 6 s \(\d+ Zustände, \d+ Blöcke\)$/);
+    expect(r.printed[6]).toBe('True');
+    const e = await run(`
+      var a = Sim("pid-regelkreis", ("StopTime", 6), ("SaveFinalState", true));
+      Sim("pid-regelkreis", ("StopTime", 15), ("Step", 0.02), ("InitialState", a.FinalState));`);
+    expect(e.ok).toBe(false);
+    expect(e.error).toMatch(/Schrittweite muss gleich sein/);
   }, 60_000);
 
   it('verständliche Fehler', async () => {

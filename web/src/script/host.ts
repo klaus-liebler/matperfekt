@@ -388,7 +388,7 @@ export function createScriptHost(io: HostIO, figures: Figure[] = []): { host: Sc
       case 'sim-model': {
         const m = prepared(JSON.parse(json) as SimQuery);
         const res = io.simulate(m);
-        return JSON.stringify({ t: res.t, scopes: Object.fromEntries(res.scopes), out: workspaceSignals(m, res) });
+        return JSON.stringify({ t: res.t, scopes: Object.fromEntries(res.scopes), out: workspaceSignals(m, res), ...(res.finalState && { finalState: res.finalState }) });
       }
       case 'frestimate': {
         const q = JSON.parse(json) as SimQuery & FreqSpec;

@@ -60,6 +60,10 @@ public sealed class SimModel
     public double? MaxStep { get; set; }
     /// <summary>ode45: Nulldurchgänge (Schalten von Relais, Begrenzung, Schalter) genau orten (Vorgabe: ja, wie Simulink)</summary>
     public bool? ZeroCrossing { get; set; }
+    /// <summary>Anfangszustand (SimState als JSON): Der Lauf beginnt mit Zeit, Zuständen und Speicher daraus und rechnet bis StopTime weiter</summary>
+    public string? InitialState { get; set; }
+    /// <summary>Endzustand mitliefern (SimState, wie „Final states“ in Simulink)</summary>
+    public bool? SaveFinalState { get; set; }
     public SimBlockInstance[] Blocks { get; set; } = [];
     public SimLine[] Lines { get; set; } = [];
 }
@@ -568,6 +572,8 @@ public sealed partial class Simulator
     /// <summary>Gerechnete Schritte (Länge von Result.T)</summary>
     public int Count => Result.T.Count;
     public bool Done => finished;
+    /// <summary>Das Modell will den Endzustand (SaveFinalState)</summary>
+    public bool SavesFinalState => model.SaveFinalState == true;
 
     /// <summary>Ein Zeitschritt; false, wenn das Modell zu Ende ist.</summary>
     public bool Advance()
@@ -589,7 +595,8 @@ public sealed partial class Simulator
             }
             foreach (var n in recorders) Result.Recorded.Add((n.Id, new List<double>(Capacity)));
             k = 0;
-            Record(0);
+            if (model.InitialState is { Length: > 0 } init) LoadState(SimState.Parse(init));
+            Record(k);
             // Simulation beenden kann schon bei t = 0 auslösen
             foreach (var i in stops) if (Result.Recorded[i].Y[^1] == 1) finished = true;
             return true;
@@ -608,6 +615,9 @@ public sealed partial class Simulator
             Call(n, Phase.Update);
         }
         k++;
+        // Endzustand vor den Ausgaben des letzten Schritts festhalten: Beim Laden rechnet Record sie neu, und Blöcke,
+        // die in Output etwas mitzählen, sollen das nicht doppelt tun
+        if (model.SaveFinalState == true && (k >= steps || stops.Length > 0)) final = Snapshot();
         Record(k);
         foreach (var i in stops) if (Result.Recorded[i].Y[^1] == 1) finished = true;
         return true;
@@ -805,6 +815,57 @@ public sealed partial class Simulator
         var b = double.PositiveInfinity;
         foreach (var n in breaks) b = Math.Min(b, n.Block.NextBreak(n.R, t));
         return b;
+    }
+
+    private SimState? final;
+
+    /// <summary>
+    /// Zustand nach dem zuletzt gerechneten Schritt (Zeit, kontinuierliche Zustände, Speicher der Blöcke). Mit
+    /// SaveFinalState im Modell genau der Stand vor den Ausgaben dieses Schritts, sonst der Stand danach.
+    /// </summary>
+    public SimState SaveState()
+    {
+        if (k < 0) throw new SimulationException("Zustand speichern: Der Lauf hat noch nicht begonnen");
+        return final is { } f && f.K == k ? f : Snapshot();
+    }
+
+    private SimState Snapshot()
+    {
+        var blocks = new System.Text.Json.Nodes.JsonObject();
+        foreach (var n in nodes)
+        {
+            var lanes = new System.Text.Json.Nodes.JsonArray();
+            foreach (var l in n.Lanes) lanes.Add(StateCodec.Save(l));
+            blocks[n.Id] = new System.Text.Json.Nodes.JsonObject { ["type"] = n.Type, ["nx"] = n.Nx, ["lanes"] = lanes };
+        }
+        return new SimState { T = k * h, K = k, H = h, InnerStep = hs, X = (double[])x.Clone(), Blocks = blocks };
+    }
+
+    /// <summary>Übernimmt einen gespeicherten Zustand (nach Init, vor dem ersten Schritt); prüft, dass er zum Modell passt</summary>
+    private void LoadState(SimState s)
+    {
+        string Where(double v) => v.ToString("G6", CultureInfo.InvariantCulture);
+        if (Math.Abs(s.H - h) > 1e-12 * h) throw new SimulationException($"Anfangszustand: gespeichert mit Schrittweite {Where(s.H)} s, das Modell rechnet mit {Where(h)} s. Die Schrittweite muss gleich sein.");
+        if (!Endless && s.K >= steps) throw new SimulationException($"Anfangszustand bei t = {Where(s.T)} s: Die Stoppzeit ({Where(model.StopTime)} s) muss danach liegen. Sie zählt ab 0, nicht ab dem Zustand.");
+        if (s.X.Length != nx) throw new SimulationException($"Anfangszustand passt nicht zum Modell: {s.X.Length} kontinuierliche Zustände gespeichert, das Modell hat {nx}");
+        foreach (var n in nodes)
+        {
+            if (s.Blocks[n.Id] is not System.Text.Json.Nodes.JsonObject b)
+                throw new SimulationException($"Anfangszustand passt nicht zum Modell: Block {n.Id} fehlt darin", n.Id);
+            if ((string?)b["type"] != n.Type || (int?)b["nx"] != n.Nx || b["lanes"] is not System.Text.Json.Nodes.JsonArray lanes || lanes.Count != n.LaneCount)
+                throw new SimulationException($"Anfangszustand passt nicht zum Modell: Block {n.Id} ist dort {b["type"]} mit anderen Zuständen", n.Id);
+            for (var j = 0; j < n.LaneCount; j++)
+            {
+                try { StateCodec.Load(n.Lanes[j], (System.Text.Json.Nodes.JsonObject)lanes[j]!); }
+                catch (Exception e) when (e is not SimulationException) { throw new SimulationException($"{n.Id}: Zustand lässt sich nicht laden ({e.Message})", n.Id); }
+                n.Lanes[j].Bind(n.R);
+            }
+        }
+        var extra = s.Blocks.Select(p => p.Key).Where(id => nodes.All(n => n.Id != id)).ToArray();
+        if (extra.Length > 0) throw new SimulationException($"Anfangszustand passt nicht zum Modell: Block {extra[0]} gibt es nicht mehr");
+        s.X.CopyTo(x, 0);
+        hs = s.InnerStep;
+        k = s.K;
     }
 
     /// <summary>Math.round aus JavaScript (halbe Werte nach oben)</summary>

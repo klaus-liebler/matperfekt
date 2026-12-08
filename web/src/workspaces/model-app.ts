@@ -221,7 +221,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   }
 
   private load(run = true) {
-    Object.assign(model, { solver: undefined, relTol: undefined, maxStep: undefined, zeroCrossing: undefined, buffer: undefined, board: undefined, shapes: undefined }, this.doc!.model);
+    Object.assign(model, { solver: undefined, relTol: undefined, maxStep: undefined, zeroCrossing: undefined, buffer: undefined, board: undefined, shapes: undefined, finalStateVar: undefined, initialStateVar: undefined }, this.doc!.model);
     // Rückgängig ändert das Modell, nicht die offenen Scope-Fenster
     for (const { block: b, key } of allBlocks(model)) {
       const w = this.windows.get(key);
@@ -727,6 +727,9 @@ export class ModelApp extends LitElement implements WorkspaceApp {
         this.result = { text: 'Stoppzeit inf: mit Echtzeit, Auf Gerät oder Aufzeichnen starten, der Lauf endet mit Stopp', kind: 'idle' };
         return;
       }
+      // Anfangszustand aus dem Workspace (SimState, etwa der Endzustand eines früheren Laufs): weiter ab seiner Zeit
+      if (m.initialStateVar) m = { ...m, initialState: await scripts.stateOf(m.initialStateVar) };
+      if (id !== this.runs) return;
       const res = await simulate(m, { probe: this.at, recording: this.recording, csharp: this.blocksSource(m) });
       if (id !== this.runs) return;
       this.finish(res, performance.now() - t0, render);
@@ -743,7 +746,10 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     const steps = st ? ` (ode45: ${st.accepted} Rechenschritte${st.rejected ? `, ${st.rejected} verworfen` : ''}, kleinster ${+st.minStep.toPrecision(2)} s${st.zeroCrossings ? `, ${st.zeroCrossings} Nulldurchgänge` : ''})` : '';
     this.result = { text: this.at === undefined ? `Bereit: ${res.t.length} Schritte${steps} in ${time}${trig}${hardware}${note}` : `Schritt ${this.at}: t = ${+res.t[this.at].toPrecision(6)} s`, kind: 'ok' };
     this.sim = res;
-    scripts.store(res.t, workspaceSignals(this.flat(), res));
+    const final = model.finalStateVar && res.finalState ? { name: model.finalStateVar, json: res.finalState } : undefined;
+    if (final && this.at === undefined) this.result.text += `, Endzustand bei t = ${+res.t[res.t.length - 1].toPrecision(6)} s in ${final.name}`;
+    if (model.initialStateVar && this.at === undefined) this.result.text += `, ab dem Zustand ${model.initialStateVar} (t = ${+res.t[0].toPrecision(6)} s)`;
+    scripts.store(res.t, workspaceSignals(this.flat(), res), final);
     if (this.at === undefined && !this.recording) this.archive(res);
     this.draw();
     if (render) this.editor.render();
@@ -1153,7 +1159,19 @@ export class ModelApp extends LitElement implements WorkspaceApp {
         }}><span class="ma-unit">s</span></label>
       <label title="Schaltzeitpunkte von Relais, Schalter, Sättigung und Dreipunktglied genau treffen: ode45 sucht den Nulldurchgang und beginnt dort einen neuen Schritt"><span>Nulldurchgänge</span>
         <input type="checkbox" class="ma-zc" .checked=${live(model.zeroCrossing !== false)} ?disabled=${!this.doc} @change=${(e: Event) => { model.zeroCrossing = (e.target as HTMLInputElement).checked ? undefined : false; this.commit(); }}></label>` : nothing}
+      ${hw ? nothing : html`${this.stateField('Endzustand', 'finalStateVar', 'xFinal', 'Endzustand nach dem Lauf als Variable in den Workspace legen (Zeit, Zustände und Speicher aller Blöcke, wie „Final states“ in Simulink). Leer: nicht speichern')}
+      ${this.stateField('Anfangszustand', 'initialStateVar', 'xInitial', 'Lauf beginnt mit dem Zustand aus dieser Workspace-Variable und rechnet von dessen Zeit bis zur Stoppzeit weiter. Schrittweite und Blöcke müssen gleich sein, Parameter dürfen sich ändern. Leer: Anfangswerte der Blöcke')}`}
     `;
+  }
+
+  /** Name einer Workspace-Variable für den End- oder Anfangszustand */
+  private stateField(label: string, key: 'finalStateVar' | 'initialStateVar', placeholder: string, title: string) {
+    return html`<label title=${title}><span>${label}</span>
+      <input class=${`ma-${key}`} spellcheck="false" .value=${this.field(model[key] ?? '')} placeholder=${placeholder} ?disabled=${!this.doc} @change=${(e: Event) => {
+        const inp = e.target as HTMLInputElement, v = inp.value.trim(), ok = !v || /^[\p{L}_][\p{L}\p{N}_]*$/u.test(v);
+        inp.classList.toggle('bad', !ok);
+        if (ok) { model[key] = v || undefined; this.commit(); }
+      }}></label>`;
   }
   /** Gruppe „Hardware“: Zielhardware (danach richten sich die Pins und der Weg der Verbindung), Ende der Läufe, Speicher */
   private renderBoard() {

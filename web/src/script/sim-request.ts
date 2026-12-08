@@ -13,7 +13,7 @@ export interface SimQuery {
   name?: string;
   model?: unknown;
   blocks: { block: string; param: string; value: ParamValue }[];
-  settings: { stopTime?: number | string; step?: number; solver?: string; relTol?: number; maxStep?: number };
+  settings: { stopTime?: number | string; step?: number; solver?: string; relTol?: number; maxStep?: number; saveFinalState?: boolean; initialState?: string };
   vars: string[];
 }
 
@@ -63,6 +63,8 @@ export function applyQuery(flat: Model, q: SimQuery): Model {
   }
   if (s.relTol !== undefined) m.relTol = s.relTol;
   if (s.maxStep !== undefined) m.maxStep = s.maxStep;
+  if (s.saveFinalState !== undefined) m.saveFinalState = s.saveFinalState;
+  if (s.initialState !== undefined) m.initialState = s.initialState;
   if (!(m.stopTime > 0) || !(m.step > 0)) throw new Error('StopTime und Step müssen größer als 0 sein');
   const formulas = expressionsOf(m);
   for (const v of q.vars) {

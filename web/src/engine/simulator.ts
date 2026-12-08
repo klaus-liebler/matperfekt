@@ -21,6 +21,8 @@ export interface SimResult {
   vectors?: Map<string, Widths>;
   /** ode45: Rechenschritte zwischen den Rasterpunkten */
   steps?: { accepted: number; rejected: number; minStep: number; zeroCrossings?: number };
+  /** Endzustand als JSON (SimState im Kern), wenn das Modell ihn speichern will */
+  finalState?: string;
 }
 export interface Widths { in: number[]; out: number[] }
 

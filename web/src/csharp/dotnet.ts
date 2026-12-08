@@ -22,6 +22,9 @@ export interface Interop {
   Assist(kind: string, source: string, position: number, blocks: boolean): string;
   Evaluate(expressions: string): string;
   SetSeries(name: string, t: number[], y: number[]): void;
+  /** Endzustand einer Simulation (SimState als JSON) als Variable; GetState: {"json"} oder {"error"} */
+  SetState(name: string, json: string): void;
+  GetState(name: string): string;
   /** Regler, Taster, Takt eines interaktiven Skripts (Api/Ui.cs). Antwort: leer oder Fehlermeldung */
   UiDispatch(json: string): string;
   /** Kennung der Skript-API und vorübersetzte Skripte (Tutorials, scripts/tutorial.mjs) */
@@ -174,11 +177,19 @@ export const evaluateCSharp = async (expressions: string[]) => evaluate(await wi
 export const syncEvaluator = async () => { const dn = await withRoslyn(); return (e: string[]) => evaluate(dn, e); };
 
 /** Signale aus der Simulation als Variablen speichern; host bekommt danach die Liste der Variablen. */
-export async function storeSeries(t: number[], series: Record<string, number[]>, host: ScriptHost) {
+export async function storeSeries(t: number[], series: Record<string, number[]>, host: ScriptHost, state?: { name: string; json: string }) {
   const dn = await withRoslyn();
   for (const [name, y] of Object.entries(series)) dn.SetSeries(name, t, y);
+  if (state) dn.SetState(state.name, state.json);
   scriptHost = host;
   try { dn.ReportVariables(); } finally { scriptHost = () => { throw new Error('Kein Skript aktiv'); }; }
+}
+
+/** Anfangszustand eines Modells: JSON des SimState in der Variablen name */
+export async function stateOf(name: string): Promise<string> {
+  const r = JSON.parse((await withRoslyn()).GetState(name)) as { json?: string; error?: string };
+  if (r.error !== undefined) throw new Error(r.error);
+  return r.json!;
 }
 
 /** Variablen des letzten Laufs für die Übergabe an MatPerfekt (ohne Roslyn, auch für vorübersetzte Skripte). */

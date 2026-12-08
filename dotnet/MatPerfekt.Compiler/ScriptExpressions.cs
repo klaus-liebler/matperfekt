@@ -92,10 +92,23 @@ public sealed partial class ScriptRunner
         return [.. list.Select(v => v.Name)];
     }
 
-    private void Assign(string name, object series)
+    private void Assign(string name, object value)
     {
-        variables[name] = new Variable("TimeSeries", "global::MatPerfekt.Scripting.TimeSeries", series);
+        var type = value.GetType().Name;
+        variables[name] = new Variable(type, $"global::MatPerfekt.Scripting.{type}", value);
         assigned?.Invoke(name);
+    }
+
+    /// <summary>Endzustand einer Simulation (SimState als JSON) als Variable speichern.</summary>
+    public void SetState(string name, string json) =>
+        Assign(name, Activator.CreateInstance(Api().Asm.GetType("MatPerfekt.Scripting.SimState")!, json)!);
+
+    /// <summary>JSON eines SimState aus dem Workspace (Anfangszustand eines Modells).</summary>
+    public string GetState(string name)
+    {
+        if (!variables.TryGetValue(name, out var v) || v.Value == null) throw new ArgumentException($"Anfangszustand: Variable {name} gibt es im Workspace nicht. Erst einen Lauf mit „Endzustand speichern“ rechnen.");
+        if (v.Value.GetType().FullName != "MatPerfekt.Scripting.SimState") throw new ArgumentException($"Anfangszustand: {name} ist kein Simulationszustand (SimState), sondern {v.Value.GetType().Name}");
+        return (string)v.Value.GetType().GetProperty("Json")!.GetValue(v.Value)!;
     }
 
     /// <summary>MATLAB-Schreibweisen in C#: Vektoren "[1 2*w0]", Potenz "w0^2". Und 1/2 ist 0.5.</summary>

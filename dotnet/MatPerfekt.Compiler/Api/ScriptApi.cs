@@ -342,6 +342,43 @@ namespace MatPerfekt.Scripting
         /// <summary>Alle Eingänge eines Scopes: r["Scope5"][0].</summary>
         public double[][] this[string scope] => Scopes.TryGetValue(scope, out var s) ? s : throw new KeyNotFoundException($"Kein Scope {scope}");
         public double[][] this[BlockRef scope] => this[scope.Id];
+        /// <summary>Endzustand des Laufs, wenn mit ("SaveFinalState", true) simuliert (sonst null): Sim(…, ("InitialState", r.FinalState)) rechnet dort weiter.</summary>
+        public SimState FinalState { get; internal set; }
+    }
+
+    /// <summary>
+    /// Zustand einer Simulation zu einer Zeit T (wie ein Operating Point in Simulink): Zeit, kontinuierliche Zustände und
+    /// Speicher aller Blöcke (Totzeiten, Verzögerungen, Zähler, Zustandsautomaten, eigene C#-Blöcke). Ein Lauf mit
+    /// ("InitialState", x) beginnt bei x.T und rechnet bis StopTime weiter; Schrittweite und Blöcke müssen gleich sein,
+    /// Parameter dürfen sich ändern.
+    /// </summary>
+    public sealed class SimState
+    {
+        /// <summary>Der Zustand als JSON (Format des Simulationskerns)</summary>
+        public string Json { get; }
+        public SimState(string json)
+        {
+            Json = json ?? throw new ArgumentNullException(nameof(json));
+            using var doc = JsonDocument.Parse(json);
+            var r = doc.RootElement;
+            if (r.ValueKind != JsonValueKind.Object || !r.TryGetProperty("t", out var t) || !r.TryGetProperty("blocks", out var b))
+                throw new ArgumentException("Kein Simulationszustand (JSON mit t und blocks erwartet)");
+            T = t.GetDouble();
+            X = r.TryGetProperty("x", out var x) ? x.EnumerateArray().Select(e => e.ValueKind == JsonValueKind.Number ? e.GetDouble() : double.NaN).ToArray() : Array.Empty<double>();
+            Blocks = b.EnumerateObject().Select(p => p.Name).ToArray();
+        }
+        /// <summary>Zeit des Zustands in s</summary>
+        public double T { get; }
+        /// <summary>Kontinuierliche Zustände aller Blöcke (Integratoren, Übertragungsfunktionen …)</summary>
+        public double[] X { get; }
+        /// <summary>Namen der Blöcke im Zustand</summary>
+        public string[] Blocks { get; }
+        /// <summary>Speichert den Zustand im Projekt; ohne Endung als name.simstate.json.</summary>
+        public void Save(string file) => Script.WriteStateFile(WithExt(file), Json);
+        /// <summary>Liest einen Zustand aus einer Datei im Projekt (name oder name.simstate.json).</summary>
+        public static SimState Load(string file) => new(Script.ReadStateFile(WithExt(file)));
+        private static string WithExt(string file) => file != null && !System.IO.Path.HasExtension(file) ? file + ".simstate.json" : file;
+        public override string ToString() => $"Simulationszustand bei t = {T.ToString("G6", CultureInfo.InvariantCulture)} s ({X.Length} Zustände, {Blocks.Length} Blöcke)";
     }
 
     public static partial class Script
@@ -520,7 +557,7 @@ namespace MatPerfekt.Scripting
             var t = Values(r.GetProperty("t"));
             var scopes = r.GetProperty("scopes").EnumerateObject().ToDictionary(s => s.Name, s => s.Value.EnumerateArray().Select(Values).ToArray());
             var series = r.TryGetProperty("out", out var o) ? o.EnumerateObject().ToDictionary(s => s.Name, s => new TimeSeries(t, Values(s.Value))) : new();
-            return new SimResult(t, scopes) { Out = series };
+            return new SimResult(t, scopes) { Out = series, FinalState = r.TryGetProperty("finalState", out var fs) && fs.ValueKind == JsonValueKind.String ? new SimState(fs.GetString()) : null };
         }
 
         /// <summary>
@@ -530,6 +567,7 @@ namespace MatPerfekt.Scripting
         ///   ("Regler.Kp", 3)   Blockparameter (Block.Parameter)
         ///   ("Kp", 3)          Workspace-Variable, die ein Parameter des Modells benutzt
         ///   ("StopTime", 20)   Einstellung: StopTime, Step, Solver, RelTol, MaxStep
+        ///   ("SaveFinalState", true)  Endzustand in r.FinalState; ("InitialState", x) rechnet ab dem Zustand x weiter
         /// Ergebnis: Zeit, Scopes (r["Scope"][1]) und To-Workspace-Signale (r.Out["y"]). Anders als Simulate legt Sim
         /// keine Variablen im Workspace an; so lässt es sich in Schleifen aufrufen.
         ///   foreach (var kp in new[] { 1.0, 2, 4 }) { var r = Sim("pid-regelkreis", ("Regler.Kp", kp)); Plot(r.T, r["Scope"][1], $"Kp = {kp}"); }
@@ -549,7 +587,10 @@ namespace MatPerfekt.Scripting
         /// <summary>Workspace-Variablen, die nur während einer Anfrage an den Simulator gelten (Sim, Linearize); liest ScriptRunner.Evaluate.</summary>
         internal static Dictionary<string, object> SimVariables;
 
-        private static readonly string[] SimSettings = { "StopTime", "Step", "Solver", "RelTol", "MaxStep" };
+        private static readonly string[] SimSettings = { "StopTime", "Step", "Solver", "RelTol", "MaxStep", "SaveFinalState", "InitialState" };
+
+        internal static void WriteStateFile(string file, string json) => WriteProjectFile(file, json, "SimState.Save");
+        internal static string ReadStateFile(string file) => ReadProjectFile(file, "SimState.Load").Text;
 
         internal static (string, object)[] Pairs(object parameters) => parameters switch
         {
@@ -589,7 +630,17 @@ namespace MatPerfekt.Scripting
                     if (SimSettings.FirstOrDefault(x => string.Equals(x, name, StringComparison.OrdinalIgnoreCase)) is { } setting)
                     {
                         var key = char.ToLowerInvariant(setting[0]) + setting.Substring(1);
-                        if (value is string text) w.WriteString(key, text);
+                        if (setting == "InitialState")
+                        {
+                            if (value is not SimState st) throw new ArgumentException("InitialState: einen SimState angeben (r.FinalState oder SimState.Load(\"datei.json\"))");
+                            w.WriteString(key, st.Json);
+                        }
+                        else if (setting == "SaveFinalState")
+                        {
+                            if (value is not bool on) throw new ArgumentException("SaveFinalState: true oder false");
+                            w.WriteBoolean(key, on);
+                        }
+                        else if (value is string text) w.WriteString(key, text);
                         else WriteValue(w, key, CheckParam(null, setting, value));
                     }
                 w.WriteEndObject();

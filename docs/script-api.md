@@ -87,6 +87,7 @@ CheckNear("bleibende Regelabweichung 1/(1+Kp)", 1 - DcGain(Feedback(Kp * G, 1)),
 | Variable im Blockparameter | `m["Gain1"]["K"] = "2*c1"` oder im Eigenschaftenfeld |
 | `out = sim(mdl)` | `var r = Simulate(CurrentModel());` |
 | `sim("mdl", "StopTime", "20")`, `Simulink.SimulationInput` mit `setBlockParameter`/`setVariable` | `var r = Sim("pid-regelkreis", ("Regler.Kp", 3), ("Kp", 2), ("StopTime", 20));` oder `Sim("tank", new { c2 = 0.3 })`. Modell aus dem Projekt (Name mit oder ohne Ordner und Endung; ein offenes Modell in seinem aktuellen Stand) oder aus dem Skript (`Sim(m, …)`). Parameter gelten nur für diesen Lauf: `"Block.Parameter"` (auch Maskenparameter eines Submodells, `"Strecke.K"`), Workspace-Variable, oder `StopTime`, `Step`, `Solver`, `RelTol`, `MaxStep`. Legt keine Variablen an, gut für Schleifen |
+| Endzustand speichern, Anfangszustand laden (`SaveFinalState`, `LoadInitialState` mit Operating Point) | `var a = Sim("pid-regelkreis", ("StopTime", 6), ("SaveFinalState", true));` liefert `a.FinalState` (`SimState`: Zeit `T`, Zustände `X`, Speicher aller Blöcke, auch Totzeiten, Verzögerungen, Zustandsautomaten und eigene C#-Blöcke). `Sim("pid-regelkreis", ("InitialState", a.FinalState))` rechnet ab `a.FinalState.T` bis zur Stoppzeit weiter, genau wie am Stück. Schrittweite und Blöcke müssen gleich sein, Parameter dürfen sich ändern. `x.Save("zustand")` / `SimState.Load("zustand")` (Datei `zustand.simstate.json` im Projekt). Im Modelleditor: Felder „Endzustand“ und „Anfangszustand“ unter den Einstellungen (Workspace-Variablen) |
 | `out.h` (To Workspace) | `r.Out["h"].T`, `r.Out["h"].Y`, ab dem nächsten Lauf auch `h.T`, `h.Y` |
 | Modell im Skript bauen | `var m = new Model(10, 0.01); var g = m.Add("PT1", new { K = 2, T = 0.5 }, "Strecke"); m.Connect(a, g);`, `m.Chain(a, b, c)`; Position mit `g.X`, `g.Y` (sonst automatisch) |
 | Outport-Logging (`yout`) | Ein Ausgang (Outport, Typ `SubOut`) im obersten Modell zeichnet sein Signal auf: nach dem Lauf als Variable mit dem Namen des Blocks im Workspace, bei `Sim`/`Simulate` in `r.Out["y"]`. Andere Zeichen als Buchstaben und Ziffern werden zu `_`. Auch bei Läufen auf dem Gerät |
@@ -204,6 +205,24 @@ foreach (var k in new[] { 1.0, 2, 4 })
 K = 1: y(5 s) = 1
 K = 2: y(5 s) = 2
 K = 4: y(5 s) = 4
+```
+
+```csharp test
+// Systemzustand speichern und laden: bis 6 s rechnen, Endzustand merken, dann mit anderem Kp weiterrechnen.
+// Ohne Änderung ergibt das genau den Lauf am Stück
+var ganz = Sim("pid-regelkreis");
+var a = Sim("pid-regelkreis", ("StopTime", 6), ("SaveFinalState", true));
+Print(a.FinalState);
+var b = Sim("pid-regelkreis", ("InitialState", a.FinalState));
+Print($"Weiter ab t = {Num(b.T[0])} s, Ende gleich: {b["Scope"][1][^1] == ganz["Scope"][1][^1]}");
+var c = Sim("pid-regelkreis", ("InitialState", a.FinalState), ("Regler.Kp", 1));
+Print($"Mit Kp = 1 ab 6 s: y(15 s) = {c["Scope"][1][^1]:F3}");
+```
+
+```text
+Simulationszustand bei t = 6 s (4 Zustände, 5 Blöcke)
+Weiter ab t = 6 s, Ende gleich: True
+Mit Kp = 1 ab 6 s: y(15 s) = 1.000
 ```
 
 ```csharp test

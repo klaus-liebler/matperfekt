@@ -48,6 +48,13 @@ export interface Model extends Diagram {
   untilStop?: boolean;
   /** Board für die Hardware-Blöcke (engine/boards.ts), fehlt: ESP32-S3. Gilt, solange kein Gerät verbunden ist */
   board?: string;
+  /** Endzustand nach dem Lauf als SimState in diese Workspace-Variable legen (wie „Final states“ in Simulink), fehlt: nicht speichern */
+  finalStateVar?: string;
+  /** Lauf beginnt mit dem Zustand aus dieser Workspace-Variable (SimState) und rechnet bis zur Stoppzeit weiter */
+  initialStateVar?: string;
+  /** Nur für den Kern, nicht in der Datei: Anfangszustand als JSON und ob der Endzustand gebraucht wird */
+  initialState?: string;
+  saveFinalState?: boolean;
 }
 export const BUFFER_S = 60;
 /** Wie viele Schritte ein Lauf höchstens behält: bei Stoppzeit inf die letzten buffer Sekunden, sonst alle */

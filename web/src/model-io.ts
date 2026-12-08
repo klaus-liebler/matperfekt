@@ -23,7 +23,7 @@ export function serialize(doc: Omit<ModelDocument, 'format' | 'version'>): strin
 }
 
 /** Stoppzeit inf: In JSON gibt es kein Infinity, dort steht "inf" */
-const keepInf = (k: string, v: unknown) => (k === 'stopTime' && v === Infinity ? 'inf' : v);
+const keepInf = (k: string, v: unknown) => (k === 'stopTime' && v === Infinity ? 'inf' : k === 'initialState' || k === 'saveFinalState' ? undefined : v);
 /** Modell als Text, etwa für Rückgängig, mit Stoppzeit inf */
 export const modelText = (m: Model) => JSON.stringify(m, keepInf);
 export const modelOf = (text: string): Model => JSON.parse(text, (k, v) => (k === 'stopTime' && v === 'inf' ? Infinity : v));
@@ -51,11 +51,13 @@ export function parse(text: string): ModelDocument {
   if (m.zeroCrossing !== undefined && typeof m.zeroCrossing !== 'boolean') throw new ModelFileError('„zeroCrossing“ muss true oder false sein.');
   if (m.untilStop !== undefined && typeof m.untilStop !== 'boolean') throw new ModelFileError('„untilStop“ muss true oder false sein.');
   if (m.board !== undefined && !isBoard(m.board)) throw new ModelFileError(`Board ${m.board} gibt es nicht (${Object.keys(BOARDS).join(', ')}).`);
+  for (const k of ['finalStateVar', 'initialStateVar'])
+    if (m[k] !== undefined && !(isStr(m[k]) && /^[\p{L}_][\p{L}\p{N}_]*$/u.test(m[k]))) throw new ModelFileError(`„${k}“ muss ein Variablenname sein.`);
   if (m.solver !== undefined && !(m.solver in SOLVERS)) throw new ModelFileError(`Solver ${m.solver} gibt es nicht (${Object.keys(SOLVERS).join(', ')}).`);
   return {
     format: FORMAT, version: d.version,
     name: isStr(d.name) ? d.name : 'Modell',
-    model: { stopTime: m.stopTime, step: m.step, ...(m.solver && { solver: m.solver }), ...(m.relTol !== undefined && { relTol: m.relTol }), ...(m.maxStep !== undefined && { maxStep: m.maxStep }), ...(m.zeroCrossing === false && { zeroCrossing: false }), ...(isNum(m.buffer) && m.buffer > 0 && { buffer: m.buffer }), ...(m.board && m.board !== DEFAULT_BOARD && { board: m.board }), ...(m.untilStop === false && { untilStop: false }), blocks: m.blocks, lines: m.lines, ...(m.shapes && { shapes: m.shapes }) },
+    model: { stopTime: m.stopTime, step: m.step, ...(m.solver && { solver: m.solver }), ...(m.relTol !== undefined && { relTol: m.relTol }), ...(m.maxStep !== undefined && { maxStep: m.maxStep }), ...(m.zeroCrossing === false && { zeroCrossing: false }), ...(isNum(m.buffer) && m.buffer > 0 && { buffer: m.buffer }), ...(m.board && m.board !== DEFAULT_BOARD && { board: m.board }), ...(m.untilStop === false && { untilStop: false }), ...(m.finalStateVar && { finalStateVar: m.finalStateVar }), ...(m.initialStateVar && { initialStateVar: m.initialStateVar }), blocks: m.blocks, lines: m.lines, ...(m.shapes && { shapes: m.shapes }) },
     csharp: isStr(d.csharp) ? d.csharp : '',
   };
 }

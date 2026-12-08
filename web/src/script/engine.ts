@@ -224,10 +224,25 @@ class ScriptEngine {
     }));
   }
 
-  /** Speichert Signale einer Simulation als Variablen. */
-  store(t: number[], series: Record<string, number[]>) {
-    // Nur Modelle mit To-Workspace-Blöcken liefern Signale; erst dann startet der Skript-Worker
-    if (Object.keys(series).length) this.getWorker().postMessage({ type: 'store', t, series, base: document.baseURI } satisfies ToWorker);
+  /** Speichert Signale einer Simulation als Variablen, dazu den Endzustand (SimState), wenn das Modell ihn will. */
+  store(t: number[], series: Record<string, number[]>, state?: { name: string; json: string }) {
+    // Nur Modelle mit To-Workspace-Blöcken oder Endzustand liefern etwas; erst dann startet der Skript-Worker
+    if (Object.keys(series).length || state) this.getWorker().postMessage({ type: 'store', t, series, base: document.baseURI, ...(state && { state }) } satisfies ToWorker);
+  }
+
+  /** JSON des Simulationszustands in der Workspace-Variablen name (Anfangszustand eines Modells) */
+  stateOf(name: string): Promise<string> {
+    const id = ++this.requests, worker = this.getWorker();
+    return new Promise((resolve, reject) => {
+      const answer = (e: MessageEvent<FromWorker>) => {
+        const m = e.data;
+        if (m.type !== 'state' || m.id !== id) return;
+        worker.removeEventListener('message', answer);
+        if (m.error !== undefined) reject(new Error(m.error)); else resolve(m.json!);
+      };
+      worker.addEventListener('message', answer);
+      worker.postMessage({ type: 'state-of', id, name, base: document.baseURI } satisfies ToWorker);
+    });
   }
 
   /** undefined: es läuft schon etwas. */

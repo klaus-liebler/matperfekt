@@ -5,7 +5,7 @@
 (globalThis as { dotnetSidecar?: boolean }).dotnetSidecar = true;
 
 import { advanceIn, linearizeIn, simulateIn, startIn, tuneIn } from '../engine/sim-core';
-import { conserveVariables, restoreVariables, dispatchUi, loadDotnet, assistCSharp, checkCSharpScript, compileCSharp, CS_PREFIX, evaluateCSharp, runCSharpScript, setDotnetBase, setLoadReporter, storeSeries, type LoadState, type CompileResult, syncEvaluator, type Assist, type AssistKind, type ScriptResult, type CompiledScript } from '../csharp/dotnet';
+import { conserveVariables, restoreVariables, stateOf, dispatchUi, loadDotnet, assistCSharp, checkCSharpScript, compileCSharp, CS_PREFIX, evaluateCSharp, runCSharpScript, setDotnetBase, setLoadReporter, storeSeries, type LoadState, type CompileResult, syncEvaluator, type Assist, type AssistKind, type ScriptResult, type CompiledScript } from '../csharp/dotnet';
 import { replaceBlocks } from '../engine/library';
 import type { Values } from '../engine/expressions';
 import type { Model } from '../engine/model';
@@ -19,7 +19,9 @@ export type ToWorker = { type: 'check'; id: number; source: string; base: string
   /** Blockparameter berechnen */
   | { type: 'evaluate'; id: number; expressions: string[]; base: string }
   /** Signale einer Simulation als Variablen speichern */
-  | { type: 'store'; t: number[]; series: Record<string, number[]>; base: string }
+  | { type: 'store'; t: number[]; series: Record<string, number[]>; base: string; state?: { name: string; json: string } }
+  /** Anfangszustand eines Modells aus einer Variablen (SimState) */
+  | { type: 'state-of'; id: number; name: string; base: string }
   /** C#-Blöcke übersetzen (Code-Editor); die Blöcke gelten danach auch für Skripte */
   | { type: 'compile'; id: number; source: string; base: string }
   /** Bedienung eines interaktiven Skripts (Ui.Dispatch): {"values": …, "press": …, "tick": dt} */
@@ -62,7 +64,9 @@ export type FromWorker =
   /** Antwort auf conserve: JSON (Api/WorkspaceTransfer.cs) oder Fehlermeldung */
   | { type: 'conserved'; id: number; json?: string; error?: string }
   /** Antwort auf restore: Namen der übernommenen Variablen */
-  | { type: 'restored'; id: number; names: string[]; error?: string };
+  | { type: 'restored'; id: number; names: string[]; error?: string }
+  /** Antwort auf state-of: JSON des Zustands oder Fehlermeldung */
+  | { type: 'state'; id: number; json?: string; error?: string };
 
 const post = (m: FromWorker) => (self as unknown as Worker).postMessage(m);
 setLoadReporter(state => post({ type: 'loading', state }));
@@ -125,8 +129,14 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
   }
   if (msg.type === 'store') {
     setDotnetBase(msg.base);
-    await storeSeries(msg.t, msg.series, (op, json) => { if (op === 'vars') post({ type: 'vars', vars: JSON.parse(json).vars }); return 'null'; })
+    await storeSeries(msg.t, msg.series, (op, json) => { if (op === 'vars') post({ type: 'vars', vars: JSON.parse(json).vars }); return 'null'; }, msg.state)
       .catch(err => post({ type: 'print', kind: 'error', text: `To Workspace: ${(err as Error).message}` }));
+    return;
+  }
+  if (msg.type === 'state-of') {
+    setDotnetBase(msg.base);
+    try { post({ type: 'state', id: msg.id, json: await stateOf(msg.name) }); }
+    catch (err) { post({ type: 'state', id: msg.id, error: (err as Error).message }); }
     return;
   }
   if (msg.type === 'conserve') {
