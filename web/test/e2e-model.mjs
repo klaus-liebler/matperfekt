@@ -305,6 +305,19 @@ try {
   const printed = await page.$$eval('.sa-out > div', e => e.slice(-2).map(x => x.textContent).join('|'));
   check(printed === '3 3|4', `Simulate() im Skript kennt die Variablen und liefert To Workspace (${printed})`);
   await until(() => Math.abs(window.mp.scope().s[0].at(-1) - 4) < 1e-9);
+  // Daten-Inspektor: die Läufe mit c1 = 1,5 und 2 überlagern und vergleichen
+  await page.click('.op-bar [data-tab=data]');
+  await page.waitForSelector('data-inspector .di-run');
+  const di = await page.evaluate(() => {
+    const runs = [...document.querySelectorAll('data-inspector .di-run')];
+    return { n: runs.length, checked: runs.filter(r => r.querySelector('input').checked).length, changes: runs[0].title, signals: document.querySelectorAll('data-inspector [data-signal]').length };
+  });
+  check(di.n >= 2 && di.checked === 2 && /Verstärkung\.K \d+(\.\d+)? → 4/.test(di.changes) && di.signals > 0, `Daten-Inspektor: Läufe mit geänderten Parametern (${JSON.stringify(di)})`);
+  await page.click('data-inspector input[name=di-mode] >> nth=1');
+  await page.waitForSelector('data-inspector [data-result]');
+  const verdict = (await page.textContent('data-inspector [data-result]')).replace(/\s+/g, ' ');
+  check(/außerhalb der Toleranz: größte Abweichung \d/.test(verdict) && (await page.$$('data-inspector canvas.di-plot')).length === 2, `Vergleich zweier Läufe mit Differenz (${verdict.trim()})`);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/daten-inspektor.png` });
   // Eingabezeile im Command Window ganz sichtbar, auch nach vielen Ausgaben, bei 125 % Skalierung und im kleinen Fenster
   const zoom = await browser.newContext({ deviceScaleFactor: 1.25, viewport: { width: 1200, height: 500 } }), z = await zoom.newPage();
   await z.addInitScript(() => { window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('Befehle', { create: true }); });

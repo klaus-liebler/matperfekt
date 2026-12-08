@@ -106,3 +106,22 @@ output-panel.open { height: min(34vh, 300px); }
 .fw-log { max-height: 160px; overflow: auto; font-size: 11px; background: var(--ui-color-bg-surface); padding: 6px; }
 .fw-dialog .ok { color: var(--ui-color-success, #15803d); }
 .fw-dialog .bad { color: var(--ui-color-danger, #b91c1c); }
+
+/* Daten-Inspektor (workspaces/data-inspector.ts) */
+data-inspector { display: block; height: 100%; }
+.di { display: grid; grid-template-columns: minmax(180px, 260px) minmax(140px, 220px) 1fr; height: 100%; min-height: 0; font-size: 13px; background: var(--ui-color-bg-surface); }
+.di-runs, .di-signals { overflow: auto; border-right: 1px solid var(--ui-color-border); padding: 4px 6px; }
+.di-head { display: flex; justify-content: space-between; align-items: center; margin: 2px 0 6px; }
+.di-run { display: grid; grid-template-columns: auto auto 1fr auto; gap: 6px; align-items: start; padding: 3px 0; border-bottom: 1px solid var(--ui-color-border-soft); }
+.di-run button { border: none; background: none; cursor: pointer; color: var(--ui-color-text-muted, #666); }
+.di-dot { width: 10px; height: 10px; border-radius: 50%; margin-top: 4px; }
+.di-changes { color: var(--ui-color-text-muted, #666); }
+.di-signals label { display: block; white-space: nowrap; padding: 2px 0; }
+.di-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 4px 8px; }
+.di-tools { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.di-tools input[type=number] { width: 70px; }
+.di-tools .di-csv { margin-left: auto; }
+.di-plot { flex: 1; width: 100%; min-height: 120px; }
+.di-ok { color: #15803d; margin: 4px 0; }
+.di-bad { color: #b91c1c; margin: 4px 0; }
+.di-empty { margin: 10px; }

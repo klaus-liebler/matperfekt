@@ -37,6 +37,7 @@ import { DEFAULT_STOP, HW_STOP, hasIo } from '../engine/hw-defaults';
 import { combine, rateColors, sampleTimes, type Rate } from '../engine/sample-times';
 import { SHAPES, shapeProps } from '../ui/shapes';
 import { scripts } from '../script/engine';
+import { runs, type RunSignal } from '../engine/runs';
 import { CS_PREFIX } from '../csharp/dotnet';
 import { csharp, model } from '../model-store';
 import { baseName, modelText, openFile, parse, parseStopTime, saveFile, showStopTime, usesCSharp } from '../model-io';
@@ -711,8 +712,23 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     this.result = { text: this.at === undefined ? `Bereit: ${res.t.length} Schritte${steps} in ${time}${trig}${hardware}${note}` : `Schritt ${this.at}: t = ${+res.t[this.at].toPrecision(6)} s`, kind: 'ok' };
     this.sim = res;
     scripts.store(res.t, workspaceSignals(this.flat(), res));
+    if (this.at === undefined && !this.recording) this.archive(res);
     this.draw();
     if (render) this.editor.render();
+  }
+
+  /** Lauf für den Daten-Inspektor ablegen: alle Scope-Kanäle und die Signale für den Workspace, dazu die Blockparameter */
+  private archive(res: SimResult) {
+    const flat = this.flat(), signals: RunSignal[] = [];
+    for (const id of res.scopes.keys()) {
+      const d = this.scopeData(id);
+      d.s.forEach((y, k) => signals.push({ name: `${id}: ${d.n[k]}`, t: d.t, y }));
+    }
+    for (const [name, y] of Object.entries(workspaceSignals(flat, res))) if (y.length === res.t.length) signals.push({ name, t: res.t, y });
+    if (!signals.length) return;
+    const params: Record<string, number> = {};
+    for (const b of flat.blocks) for (const [k, v] of Object.entries(numericParams(b, this.values))) if (typeof v === 'number') params[`${b.id}.${k}`] = v;
+    runs.add(this.doc?.name.replace(/\.mpm\.json$/, '') ?? 'Modell', signals, params, 1000);
   }
 
   private failed(e: Error, render: boolean) {

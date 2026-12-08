@@ -6,9 +6,11 @@ import type { Variable } from '../script/host';
 import { clearLog, logEntries, subscribeLog } from '../log';
 import { scripts } from '../script/engine';
 import './script-figures';
+import './data-inspector';
+import { runs } from '../engine/runs';
 
 type Line = { text: string; kind: 'out' | 'error' | 'info' };
-type Tab = 'out' | 'figs' | 'time' | 'log';
+type Tab = 'out' | 'figs' | 'data' | 'time' | 'log';
 const OPEN = 'matperfekt.outputOpen', HISTORY = 'matperfekt.history';
 
 /** Was das Panel zeigt; Skripte schreiben hier hinein. */
@@ -54,6 +56,7 @@ export class OutputPanel extends LitElement {
     output.show = tab => { this.tab = tab; this.setOpen(true); this.requestUpdate(); };
     subscribeLog(() => this.requestUpdate());
     scripts.subscribe(() => this.requestUpdate());
+    runs.subscribe(() => this.requestUpdate());
   }
 
   private setOpen(on: boolean) { this.open = on; localStorage.setItem(OPEN, on ? '1' : '0'); }
@@ -173,9 +176,9 @@ export class OutputPanel extends LitElement {
     const tab = (id: Tab, label: string) => html`<button role="tab" data-tab=${id} aria-selected=${this.open && this.tab === id}
       @click=${() => { this.setOpen(!(this.open && this.tab === id)); this.tab = id; }}>${label}</button>`;
     return html`<div class="op-bar" role="tablist">
-        ${tab('out', 'Command Window')}${tab('figs', scripts.figures.length ? `Diagramme (${scripts.figures.length})` : 'Diagramme')}${scripts.profile.length ? tab('time', 'Zeitprofil') : nothing}${tab('log', problems ? `Meldungen (${problems})` : 'Meldungen')}
+        ${tab('out', 'Command Window')}${tab('figs', scripts.figures.length ? `Diagramme (${scripts.figures.length})` : 'Diagramme')}${tab('data', runs.list.length ? `Daten-Inspektor (${runs.list.length})` : 'Daten-Inspektor')}${scripts.profile.length ? tab('time', 'Zeitprofil') : nothing}${tab('log', problems ? `Meldungen (${problems})` : 'Meldungen')}
         <button class="op-toggle" title=${this.open ? 'Einklappen' : 'Aufklappen'} @click=${() => this.setOpen(!this.open)}>${this.open ? '▾' : '▴'}</button>
       </div>
-      ${!this.open ? nothing : this.tab === 'out' ? this.renderOut() : this.tab === 'figs' ? html`<div class="op-body"><script-figures class="sa-figs"></script-figures></div>` : this.tab === 'time' ? this.renderProfile() : this.renderLog()}${this.renderDetail()}`;
+      ${!this.open ? nothing : this.tab === 'out' ? this.renderOut() : this.tab === 'figs' ? html`<div class="op-body"><script-figures class="sa-figs"></script-figures></div>` : this.tab === 'data' ? html`<div class="op-body"><data-inspector></data-inspector></div>` : this.tab === 'time' ? this.renderProfile() : this.renderLog()}${this.renderDetail()}`;
   }
 }
