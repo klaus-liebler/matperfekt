@@ -179,7 +179,8 @@ export class FirmwareDialog extends LitElement {
         <li>„Installieren“ und in der Auswahl „STM32 BOOTLOADER“ wählen.</li>
       </ol>` : nothing}
       <p class="hint">${os === 'win' ? html`Windows: Erscheint kein „STM32 BOOTLOADER“ in der Auswahl, fehlt der WinUSB-Treiber für den Bootloader (USB-ID 0483:DF11).
-          Einmalig einrichten: mit dem Treiberhelfer von MatPerfekt (kommt) oder mit Zadig (Gerät „STM32 BOOTLOADER“, Treiber „WinUSB“).`
+          Einmalig einrichten: <a href="tools/matperfekt-g431-treiber.exe" download>Treiberhelfer herunterladen</a> und starten (fragt nach Administratorrechten), dann das Board in den Bootloader schalten.
+          Ist der STM32CubeProgrammer installiert, ist WinUSB meist schon da.`
         : os === 'mac' ? 'macOS: Chrome spricht direkt mit dem Bootloader, kein Treiber nötig.'
         : html`Linux: Chrome braucht Zugriff auf den Bootloader (0483:DF11) und das Gerät (1209:0001), einmalig per udev-Regel (firmware/README.md).`}</p>
       <div class="fw-buttons"><button class="primary" ?disabled=${!this.shipped} @click=${() => this.flash()}>Installieren</button>

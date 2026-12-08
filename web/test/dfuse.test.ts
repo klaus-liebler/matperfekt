@@ -265,4 +265,13 @@ describe('DfuSe (STM32-ROM-Bootloader)', () => {
     alternates.splice(0, 1);
     await expect(webUsbDfu(device)).rejects.toThrow(/Kein DFU-Bereich.*1: @Option Bytes/);
   });
+
+  it('Treiberhelfer für Windows liegt bei und der Dialog verlinkt ihn', () => {
+    const exe = resolve(__dirname, '../public/tools/matperfekt-g431-treiber.exe');
+    expect(existsSync(exe)).toBe(true);
+    const bytes = readFileSync(exe);
+    expect(bytes.subarray(0, 2).toString('latin1')).toBe('MZ');                  // Windows-Programm
+    expect(bytes.includes(Buffer.from('requireAdministrator'))).toBe(true);       // fragt nach Administratorrechten
+    expect(readFileSync(resolve(__dirname, '../src/ui/firmware-dialog.ts'), 'utf8')).toContain('href="tools/matperfekt-g431-treiber.exe"');
+  });
 });

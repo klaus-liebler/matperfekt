@@ -98,8 +98,9 @@ Seiten löschen, ab 0x08000000 schreiben, zurücklesen, Firmware starten.
 
 - **Windows:** Die Firmware meldet WinUSB selbst an (Microsoft-OS-2.0-Deskriptor), dafür ist nichts zu tun. Der
   ROM-Bootloader dagegen hat keinen Treiber, den Chrome öffnen darf: Einmal WinUSB für 0483:DF11 installieren, mit dem
-  Treiberhelfer von MatPerfekt (kommt) oder bis dahin mit Zadig (Board im Bootloader anschließen, „STM32 BOOTLOADER“
-  wählen, Treiber „WinUSB“, „Install Driver“). Ohne das erscheint der Bootloader nicht in der Auswahl der App.
+  Treiberhelfer von MatPerfekt (Link im Dialog „Firmware installieren“, Quelltext `tools/g431-treiber`) oder mit Zadig.
+  Der STM32CubeProgrammer bringt WinUSB für 0483:DF11 meist schon mit (so am 8.12.2026 bei Klaus). Ohne das erscheint
+  der Bootloader nicht in der Auswahl der App.
 - **macOS:** nichts nötig, Chrome spricht Firmware und Bootloader direkt an.
 - **Linux:** udev-Regel für Firmware und Bootloader:
 

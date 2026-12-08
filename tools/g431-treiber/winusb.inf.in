@@ -1,0 +1,51 @@
+; #INF_FILENAME#
+; WinUSB für den USB-DFU-Bootloader des STM32 (MatPerfekt-G431-Treiberhelfer).
+; Aus libwdi/winusb.inf.in (Copyright (c) 2010-2023 Pete Batard, GNU LGPL), ohne Coinstaller:
+; WinUSB und KMDF sind ab Windows 8 im System, Include=winusb.inf genügt.
+[Strings]
+DeviceName = "#DEVICE_DESCRIPTION#"
+VendorName = "#DEVICE_MANUFACTURER#"
+SourceName = "#DEVICE_DESCRIPTION# Install Disk"
+DeviceID   = "#DEVICE_HARDWARE_ID#"
+DeviceGUID = "#DEVICE_INTERFACE_GUID#"
+
+[Version]
+Signature   = "$Windows NT$"
+Class       = "USBDevice"
+ClassGuid   = {88bae032-5a81-49f0-bc3d-a4ff138216d6}
+Provider    = "MatPerfekt (libwdi)"
+CatalogFile = #CAT_FILENAME#
+DriverVer   = #DRIVER_DATE#, 6.1.7600.16385
+
+[ClassInstall32]
+Addreg = WinUSBDeviceClassReg
+
+[WinUSBDeviceClassReg]
+HKR,,,0,"Universal Serial Bus devices"
+HKR,,Icon,,-20
+
+[Manufacturer]
+%VendorName% = libusbDevice_WinUSB,NTamd64,NTarm64
+
+[libusbDevice_WinUSB.NTamd64]
+%DeviceName% = USB_Install, USB\%DeviceID%
+
+[libusbDevice_WinUSB.NTarm64]
+%DeviceName% = USB_Install, USB\%DeviceID%
+
+[USB_Install]
+Include = winusb.inf
+Needs   = WINUSB.NT
+
+[USB_Install.Services]
+Include = winusb.inf
+Needs   = WINUSB.NT.Services
+
+[USB_Install.HW]
+AddReg = #USE_DEVICE_INTERFACE_GUID#
+
+[NoDeviceInterfaceGUID]
+; kein DeviceInterfaceGUID
+
+[AddDeviceInterfaceGUID]
+HKR,,DeviceInterfaceGUIDs,0x10000,%DeviceGUID%

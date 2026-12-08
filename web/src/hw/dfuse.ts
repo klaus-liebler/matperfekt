@@ -9,7 +9,7 @@
 // test/dfuse.test.ts (Nachbildung des Bootloaders).
 //
 // Windows bindet an den ROM-Bootloader keinen Treiber, den der Browser öffnen darf: einmal WinUSB für 0483:DF11
-// installieren (Zadig, später der Treiberhelfer von MatPerfekt). macOS braucht nichts, Linux eine udev-Regel
+// installieren (Treiberhelfer tools/g431-treiber, web/public/tools/matperfekt-g431-treiber.exe). macOS braucht nichts, Linux eine udev-Regel
 // (firmware/README.md).
 
 /** Anfragen von DFU 1.1 (Klasse, an das Interface) */

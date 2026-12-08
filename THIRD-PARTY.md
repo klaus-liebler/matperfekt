@@ -16,6 +16,16 @@
 | [ESP-IDF](https://github.com/espressif/esp-idf) mit [TinyUSB](https://github.com/hathach/tinyusb) (`espressif/esp_tinyusb`) | Firmware ESP32-S3 | Apache-2.0, MIT |
 | [ArduinoCore-avr](https://github.com/arduino/ArduinoCore-avr) über PlatformIO | Firmware Arduino Mega 2560 (`firmware/mega2560`) | LGPL-2.1-or-later |
 
+## Werkzeuge
+
+| Bibliothek | Wofür | Lizenz |
+|---|---|---|
+| [libwdi](https://github.com/pbatard/libwdi) 1.5.1, Copyright Pete Batard und andere | G431-Treiberhelfer (`tools/g431-treiber`, `web/public/tools/matperfekt-g431-treiber.exe`): WinUSB für den Bootloader 0483:DF11 | LGPL-3.0-or-later |
+
+libwdi ist statisch in den Treiberhelfer gelinkt und leicht geändert (WinUSB ohne WDK und ohne Microsoft-Coinstaller,
+`tools/g431-treiber/patch.ps1`, `winusb.inf.in`). Der Treiberhelfer selbst steht ebenfalls unter LGPL-3.0-or-later; der
+vollständige Quelltext liegt in `tools/g431-treiber`, `build.ps1` baut ihn mit den unveränderten libwdi-Quellen neu.
+
 Der Arduino-Kern wird statisch in die Mega-Firmware gelinkt. Die LGPL verlangt, dass man die Firmware mit einem geänderten
 Kern neu bauen kann: Der vollständige Quelltext der Firmware liegt in `firmware/mega2560` und baut mit `pio run`.
 
