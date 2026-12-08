@@ -74,6 +74,8 @@ export class DiagramEditor {
   problem: (b: BlockInstance) => string | undefined = () => undefined;
   /** Parameter mit ausgerechneten Ausdrücken */
   numeric: (b: BlockInstance) => Record<string, ParamValue> = b => b.params;
+  /** Pin, wie er auf dem Block steht (Board des Modells) */
+  pinTag?: (pin: number) => string;
   /** Bedienelemente im Block */
   /** Einfacher Klick auf einen Block (nicht der zweite eines Doppelklicks) */
   onBlockClick: (b: BlockInstance) => void = () => {};
@@ -288,7 +290,7 @@ export class DiagramEditor {
   insertIntoLine(b: BlockInstance): boolean {
     const bt = byType.get(b.type);
     if (!bt || this.model.lines.some(l => l.from.block === b.id || l.to.block === b.id)) return false;
-    const g = look(bt, b.params, this.numeric?.(b) ?? b.params, b.sub, b.ports, b.mask);
+    const g = look(bt, b.params, this.numeric?.(b) ?? b.params, b.sub, b.ports, b.mask, this.pinTag);
     // gedrehte, gespiegelte oder vergrößerte Blöcke nicht automatisch einfügen: ihre Ports liegen nicht links und rechts auf einer Höhe
     if (!g.ni || !g.no || g.ports || !frameOf(g, b).plain) return false;
     const x0 = snap(b.x), y0 = snap(b.y), x1 = x0 + g.w, y1 = y0 + g.h;
@@ -487,7 +489,7 @@ export class DiagramEditor {
   }
 
   render(keep?: (l: Line) => boolean) {
-    this.looks = new Map(this.model.blocks.map(b => [b.id, look(typeOf(b.type), b.params, this.numeric(b), b.sub, b.ports, b.mask)]));
+    this.looks = new Map(this.model.blocks.map(b => [b.id, look(typeOf(b.type), b.params, this.numeric(b), b.sub, b.ports, b.mask, this.pinTag)]));
     this.frames = new Map(this.model.blocks.map(b => [b.id, frameOf(this.looks.get(b.id)!, b)]));
     const wires = this.route(keep), root = el('g', {});
     const m = el('marker', { id: 'arr', viewBox: '0 0 8 8', refX: 8, refY: 4, markerWidth: 8, markerHeight: 8, markerUnits: 'userSpaceOnUse', orient: 'auto' }, el('defs', {}, root));

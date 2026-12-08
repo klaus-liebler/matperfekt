@@ -80,6 +80,16 @@ try {
         const s = await page.evaluate(() => ({ t0: window.mp.scope().t[0], t1: window.mp.scope().t.at(-1), status: document.querySelector('.shell-status').textContent }));
         check(Math.abs(s.t0 - 0.5) < 1e-9 && Math.abs(s.t1 - 4) < 1e-9 && /Trigger Start bei 1 s, Trigger Stop bei 4 s/.test(s.status), `Trigger: von ${s.t0} bis ${s.t1} s (${s.status.replace(/\s+/g, ' ')})`);
       }
+      if (path.includes('schwebekoerper-mega')) {
+        // Arduino Mega: Pins wie auf der Platine auf dem Block, im Eigenschaftenfenster mit Port und Timer
+        const tag = id => page.evaluate(i => document.querySelector(`#diagram [data-block="${i}"]`)?.textContent.replace(/\s+/g, ' ').trim(), id);
+        const [ai, pwm] = [await tag('Höhe'), await tag('Lüfter')];
+        await page.click('#diagram [data-block="Lüfter"] .body');
+        const sel = await page.waitForFunction(() => { const s = document.querySelector('.ma-props select.ma-pin'); return s && { text: s.selectedOptions[0]?.textContent, groups: [...s.querySelectorAll('optgroup')].map(g => g.label) }; }).then(h => h.jsonValue());
+        check(/AI A0/.test(ai) && /PWM D11/.test(pwm) && sel.text === 'D11 · PB5 · Timer 1, 490 Hz' && sel.groups.length === 6 && sel.groups.includes('Timer 0 · Standard 977 Hz, fest (gleiche Frequenz)'),
+          `Mega-Pins: Block „${ai}“, „${pwm}“; Auswahl ${sel.text}, ${sel.groups.length} Timer`);
+        await page.keyboard.press('Escape');
+      }
       if (path.includes('rgb-led')) {
         // Ohne Board zeigt der Block die Farbe am Ende: R, G, B aus den drei Sinus
         const led = await page.evaluate(() => { const c = document.querySelector('#diagram [data-block="LED"] .disp-lamp'); return { fill: c?.style.fill, title: c?.parentElement.querySelector('title')?.textContent }; });

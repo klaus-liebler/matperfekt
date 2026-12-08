@@ -2,7 +2,7 @@
 import { MtDevice } from '../hw/webusb';
 import { MtSerial } from '../hw/webserial';
 import type { MtLink, Transport } from '../hw/link';
-import { boardOf, type Board } from '../engine/boards';
+import { boardOf, pinChoices, type Board } from '../engine/boards';
 import { Cap } from '../engine/io';
 import { IoWatch, WATCH_MODES, type WatchMode } from './io-watch';
 import { encode, type DeviceMessage, type Info, type ParamDesc, type SignalDesc } from '../hw/protocol';
@@ -333,8 +333,11 @@ export class Monitor implements Hardware, DeviceLink {
         break;
       }
       case 'ioPins': {
-        this.io = m.caps;
-        try { this.watch.load(localStorage.getItem(this.watchKey), m.caps); } catch { this.watch.load(null, m.caps); }
+        // Standardfrequenzen der Timer (Arduino Mega) meldet die Firmware nicht: vom Board
+        const std = this.board?.caps.std;
+        const io: IoCaps = std ? { ...m.caps, std } : m.caps;
+        this.io = io;
+        try { this.watch.load(localStorage.getItem(this.watchKey), io); } catch { this.watch.load(null, io); }
         this.renderWatch(); this.renderPins(); this.startLoop(); this.onChange();
         break;
       }
@@ -459,7 +462,8 @@ export class Monitor implements Hardware, DeviceLink {
     // Pin und Modus wählen
     const pinSel = document.createElement('select'), modeSel = document.createElement('select');
     pinSel.className = 'watch-pin'; modeSel.className = 'watch-mode';
-    for (const p of io.pins) if (IoWatch.modes(io, p.pin).length) pinSel.append(Object.assign(document.createElement('option'), { value: String(p.pin), textContent: name(p.pin) }));
+    const long = this.board?.pinLabel ?? name;
+    for (const p of io.pins) if (IoWatch.modes(io, p.pin).length) pinSel.append(Object.assign(document.createElement('option'), { value: String(p.pin), textContent: long(p.pin) }));
     const fillModes = () => {
       modeSel.innerHTML = '';
       for (const m of IoWatch.modes(io, +pinSel.value)) modeSel.append(Object.assign(document.createElement('option'), { value: m, textContent: WATCH_MODES[m].label }));
@@ -494,6 +498,7 @@ export class Monitor implements Hardware, DeviceLink {
     const label = document.createElement('span');
     label.className = 'watch-label';
     label.textContent = `${name(w.pin)} ${WATCH_MODES[w.mode].label}`;
+    label.title = this.board?.pinLabel(w.pin) ?? '';
     const val = document.createElement('span');
     val.className = 'watch-value';
     val.textContent = IoWatch.text(w, this.vref);
@@ -506,8 +511,10 @@ export class Monitor implements Hardware, DeviceLink {
     if (edit && w.mode === 'pwm') {
       const range = Object.assign(document.createElement('input'), { type: 'range', min: '0', max: '4095', step: '1', value: String(w.value), title: 'Tastgrad' });
       range.oninput = () => { w.value = +range.value; val.textContent = IoWatch.text(w, this.vref); };
-      const hz = Object.assign(document.createElement('input'), { type: 'number', min: '1', max: String(this.io?.maxHz ?? 40000), value: String(w.freq), title: 'Frequenz in Hz' });
-      hz.onchange = () => { w.freq = Math.max(1, +hz.value || 1); this.saveWatch(); if (this.watching) void this.startWatch(); };
+      const std = !!this.io?.std;   // Arduino Mega: 0 = Arduino-Standard des Timers
+      const hz = Object.assign(document.createElement('input'), { type: 'number', min: std ? '0' : '1', max: String(this.io?.maxHz ?? 40000), value: String(w.freq),
+        title: std ? 'Frequenz in Hz, 0: Arduino-Standard (490 Hz, an D4/D13 977 Hz)' : 'Frequenz in Hz' });
+      hz.onchange = () => { w.freq = Math.max(std ? 0 : 1, Math.round(+hz.value) || (std ? 0 : 1)); this.saveWatch(); if (this.watching) void this.startWatch(); };
       row.append(range, hz);
     }
     if (edit) {
@@ -533,8 +540,11 @@ export class Monitor implements Hardware, DeviceLink {
     this.panel.querySelector('.pins')?.remove();
     if (!this.dev || !this.io) return;
     const name = this.board?.pinName ?? ((p: number) => String(p));
+    // PWM je Timer: Pins eines Timers teilen sich die Frequenz
+    const pwm = this.board ? pinChoices(this.board, Cap.PWM, this.io).filter(g => g.group.startsWith('Timer')) : [];
     const rows = ([['Analog ein', Cap.AI], ['PWM', Cap.PWM], ['Digital aus', Cap.DO], ['Digital ein', Cap.DI], ['Zähler', Cap.CNT], ['Encoder', Cap.ENC]] as const)
-      .map(([label, cap]) => [label, this.io!.pins.filter(p => p.caps & cap).map(p => name(p.pin))] as const)
+      .flatMap(([label, cap]): (readonly [string, string[]])[] => cap === Cap.PWM && pwm.length ? pwm.map(g => [`PWM ${g.group}`, g.pins.map(p => name(p.pin))] as const)
+        : [[label, this.io!.pins.filter(p => p.caps & cap).map(p => name(p.pin))] as const])
       .filter(([, list]) => list.length);
     const box = document.createElement('div');
     box.className = 'pins';

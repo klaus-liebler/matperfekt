@@ -46,7 +46,7 @@ describe('Modellbau-Servo', () => {
 
   it('feste Timer (Gruppen): ein Servo neben einem PWM-Ausgang derselben Gruppe ist ein Konflikt', () => {
     const caps: IoCaps = { timers: 4, channels: 8, minHz: 30, maxHz: 31000, pins: [{ pin: 11, caps: Cap.PWM | Cap.SERVO, group: 1 }, { pin: 12, caps: Cap.PWM | Cap.SERVO, group: 1 }] };
-    expect(ioProblems([pwm('P', 11, 25000), servo('S', { Pin: 12 })], caps).get('P')).toBe('Pin 11 (25000 Hz) und Pin 12 (S, Servo, 50 Hz) haben immer dieselbe Frequenz');
+    expect(ioProblems([pwm('P', 11, 25000), servo('S', { Pin: 12 })], caps).get('P')).toBe('Pin 11 (25000 Hz) und Pin 12 (S, Servo, 50 Hz) hängen an demselben Timer und haben immer dieselbe Frequenz');
   });
 
   it('Wert für den Ausgang: ganze Grad 0 … 180', () => {

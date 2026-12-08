@@ -39,11 +39,13 @@ export class IoWatch {
     return (Object.keys(WATCH_MODES) as WatchMode[]).filter(m => c & WATCH_MODES[m].cap);
   }
 
+  /** PWM-Frequenz neuer Einträge: 0 = Standard des Boards (Arduino Mega: wie analogWrite), sonst PWM_HZ */
+  static pwmHz(caps: IoCaps) { return caps.std ? 0 : PWM_HZ; }
   /** Fehlertext oder undefined */
   add(caps: IoCaps, pin: number, mode: WatchMode, name: (pin: number) => string = String): string | undefined {
     if (this.list.some(w => w.pin === pin)) return `${name(pin)} ist schon in der Liste`;
     if (!IoWatch.modes(caps, pin).includes(mode)) return `${name(pin)} kann nicht „${WATCH_MODES[mode].label}“`;
-    this.list.push({ pin, mode, value: 0, freq: mode === 'pwm' ? PWM_HZ : 0 });
+    this.list.push({ pin, mode, value: 0, freq: mode === 'pwm' ? IoWatch.pwmHz(caps) : 0 });
     this.clear();
     return undefined;
   }
@@ -84,7 +86,7 @@ export class IoWatch {
     this.list = [];
     try {
       for (const w of JSON.parse(text ?? '[]') as Watch[])
-        if (IoWatch.modes(caps, w.pin).includes(w.mode)) this.list.push({ pin: w.pin, mode: w.mode, value: 0, freq: w.freq || (w.mode === 'pwm' ? PWM_HZ : 0) });
+        if (IoWatch.modes(caps, w.pin).includes(w.mode)) this.list.push({ pin: w.pin, mode: w.mode, value: 0, freq: w.freq || (w.mode === 'pwm' ? IoWatch.pwmHz(caps) : 0) });
     } catch { /* kaputt: leer */ }
     this.clear();
   }

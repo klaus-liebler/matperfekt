@@ -292,10 +292,10 @@ function draw(bt: BlockType, p: (name: string) => ParamValue, h: number): { w: n
     case 'VariableValue': return { w: 160, art: '<g class="knob-art"><path d="M20 10H140M50 30H110"/><circle cx="60" cy="10" r="9"/></g>' };
     case 'PulseIn': return { w: 80, art: '<circle cx="22" cy="20" r="11"/><path d="M22 20L29 13"/>' + text(57, 24, '1/min', 'small') };
     case 'EncoderIn': return { w: 80, art: '<circle cx="22" cy="20" r="11"/><path d="M22 9V13M33 20H29M22 31V27M11 20H15M22 20L28 14"/>' + text(57, 24, 'ENC', 'small') };
-    case 'DigitalIn': case 'AnalogIn': return { w: 80, art: '<path d="M8 20H22M17 15L22 20L17 25M28 10H34V30H28"/>' + text(57, 24, `${bt.type === 'AnalogIn' ? 'AI' : 'DI'} ${cut(shown(p('Pin')), 3)}`) };
+    case 'DigitalIn': case 'AnalogIn': return { w: 80, art: '<path d="M8 20H22M17 15L22 20L17 25M28 10H34V30H28"/>' + text(57, 24, `${bt.type === 'AnalogIn' ? 'AI' : 'DI'} ${pinText(p('Pin'))}`) };
     // Servo: Gehäuse mit Hebel
-    case 'Servo': return { w: 80, art: text(26, 34, `S ${cut(shown(p('Pin')), 3)}`, 'small') + '<rect x="12" y="10" width="30" height="14" rx="2"/><circle cx="34" cy="17" r="3"/><path d="M34 17L56 9M60 20H74M69 15L74 20L69 25"/>' };
-    case 'DigitalOut': case 'PwmOut': return { w: 80, art: text(24, 24, `${bt.type === 'PwmOut' ? 'PWM' : 'DO'} ${cut(shown(p('Pin')), 3)}`, bt.type === 'PwmOut' ? 'small' : '') + '<path d="M54 10H48V30H54M60 20H74M69 15L74 20L69 25"/>' };
+    case 'Servo': return { w: 80, art: text(26, 34, `S ${pinText(p('Pin'))}`, 'small') + '<rect x="12" y="10" width="30" height="14" rx="2"/><circle cx="34" cy="17" r="3"/><path d="M34 17L56 9M60 20H74M69 15L74 20L69 25"/>' };
+    case 'DigitalOut': case 'PwmOut': return { w: 80, art: text(24, 24, `${bt.type === 'PwmOut' ? 'PWM' : 'DO'} ${pinText(p('Pin'))}`, bt.type === 'PwmOut' ? 'small' : '') + '<path d="M54 10H48V30H54M60 20H74M69 15L74 20L69 25"/>' };
     // CAN: Busleitung mit Abzweig, darunter der Name der Botschaft
     // Kennlinie messen: Treppe aus Stufen mit Messpunkten, darunter der Name
     case 'CharacteristicSweep': return { w: 100, art: '<path d="M20 26H32V20H44V15H56V12H68V10H80" stroke-dasharray="2 2"/><path d="M32 26C44 18 56 12 80 9"/>'
@@ -305,10 +305,16 @@ function draw(bt: BlockType, p: (name: string) => ParamValue, h: number): { w: n
   }
 }
 
+/** Pin auf dem Block (gesetzt von look für das Board des Modells) */
+let tagOf: (pin: number) => string = String;
+const pinText = (v: ParamValue) => cut(typeof v === 'number' && Number.isInteger(v) ? tagOf(v) : shown(v), 4);
+
 /** params: für die Beschriftung; numeric: ohne Ausdrücke, bestimmt die Zahl der Ports */
 /** ports: als Eingang herausgeführte Parameter, sie kommen unter die eigenen Eingänge und tragen ihren Namen */
 /** mask: Submodell mit Maske zeigt deren Text (Zeilen mit \n, {K} steht für den Wert des Maskenparameters K) statt der Portnamen */
-export function look(bt: BlockType, params: Record<string, ParamValue>, numeric = params, sub?: Diagram, ports?: string[], mask?: Mask): Look {
+/** pinTag: Pin, wie er auf dem Block steht (Board des Modells: D11, A0, PA6; ohne Angabe die Nummer) */
+export function look(bt: BlockType, params: Record<string, ParamValue>, numeric = params, sub?: Diagram, ports?: string[], mask?: Mask, pinTag?: (pin: number) => string): Look {
+  tagOf = pinTag ?? String;
   if (bt.type === 'Submodel') {
     const p = portsOf(sub), lines = mask?.text?.replace(/\{([\p{L}_][\p{L}\p{N}_]*)\}/gu, (all, n: string) => (n in params ? shown(params[n]) : all)).split('\n').map(s => cut(s, 30)).filter((s, i, all) => s || i < all.length - 1) ?? [];
     const [a, b] = [p.in, p.out].map(l => (mask ? [] : l.map(x => cut(x.id, 14))));

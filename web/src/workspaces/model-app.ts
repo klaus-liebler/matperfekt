@@ -12,8 +12,8 @@ import { setAppRibbon } from '@klaus-liebler/ui-shell/shell/ribbon.ts';
 import { library, byType, onLibraryChange, MB_COLORS } from '../engine/library';
 import { expressionsOf, numericParams, problemOf, withValues, workspaceSignals, type Values } from '../engine/expressions';
 import { BUFFER_S, SOLVERS, type BlockInstance, type Diagram, type Line, type Shape, type ShapeType, type Solver } from '../engine/model';
-import { ioPins, ioProblems, isIo, SERVO_PIN, type Recording } from '../engine/io';
-import { BOARDS, boardOf, DEFAULT_BOARD, type Board, type BoardId } from '../engine/boards';
+import { ioCap, ioPins, ioProblems, isIo, SERVO_PIN, type Recording } from '../engine/io';
+import { BOARDS, boardOf, DEFAULT_BOARD, pinChoices, type Board, type BoardId } from '../engine/boards';
 import { keyName, knobOf, knobProblem, limit, stepped } from '../engine/knob';
 import { DeviceRun } from '../engine/device-run';
 import { Realtime, type LiveRun } from '../engine/realtime';
@@ -174,6 +174,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
       knobWidget(g, this.knob(b), this.knobValue(b), (v, done) => this.turn(b, v, done));
     };
     this.editor.numeric = b => numericParams(this.unmasked(b), this.values);
+    this.editor.pinTag = pin => this.board().pinTag(pin);
     this.editor.rate = b => (this.rates ? this.rateOf(this.key(b)) : undefined);
     this.editor.lineRate = l => {
       if (!this.rates) return undefined;
@@ -538,7 +539,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   /** Board, für das die Hardware-Blöcke gelten: das verbundene Gerät, sonst das im Modell eingestellte */
   private board(): Board { return connectedDevice()?.board ?? boardOf(model.board); }
   /** Pins und PWM-Frequenzen, die nicht zum Gerät passen. Ohne Gerät gilt das Board des Modells. */
-  private ioProblems() { return ioProblems(this.flat().blocks.map(b => ({ ...b, params: numericParams(b, this.values) })), connectedDevice()?.io ?? this.board().caps); }
+  private ioProblems() { return ioProblems(this.flat().blocks.map(b => ({ ...b, params: numericParams(b, this.values) })), connectedDevice()?.io ?? this.board().caps, this.board().pinName); }
 
   private starting = false;
   private async startLive() {
@@ -555,7 +556,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
       if (hw) {
         if (problem) throw new Error(`${problem[0]}: ${problem[1]}`);
         this.starting = true;
-        try { await hw.configure(ioPins(m.blocks)); } finally { this.starting = false; }
+        try { await hw.configure(ioPins(m.blocks, hw.io ?? this.board().caps)); } finally { this.starting = false; }
         if (doc !== this.doc || document.hidden) { hw.release(); return; }
       }
       live = new Realtime(m, hw, () => performance.now(), where, this.blocksSource(m));
@@ -1070,6 +1071,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
         t.setRangeText('    ', a, t.selectionEnd, 'end');
       }}
       @change=${(e: Event) => { this.setParam(b, d.name, (e.target as HTMLTextAreaElement).value || d.default); this.requestUpdate(); }}></textarea>`;
+    if (isIo(b.type) && /^Pin[AB]?$/.test(d.name) && typeof cur === 'number') return this.pinSelect(b, d, cur);
     const error = typeof cur === 'string' && !isText ? this.values.get(cur)?.error : undefined;
     const value = typeof cur === 'string' ? cur : formatVector(Array.isArray(cur) ? cur : [cur]);
     return html`<input type="text" spellcheck="false" class="ma-param ${error ? 'bad' : ''}" .value=${this.field(value)} title=${d.help ?? (vector ? 'Zahlen mit Leerzeichen getrennt oder Ausdruck' : 'Zahl oder Ausdruck mit Variablen aus dem Workspace')}
@@ -1079,6 +1081,15 @@ export class ModelApp extends LitElement implements WorkspaceApp {
         this.setParam(b, d.name, !s ? d.default : isText ? s : vector ? parseVector(s) ?? s : Number.isFinite(n) ? n : s);
         this.requestUpdate();
       }}>${error ? html`<small class="ma-error">${error}</small>` : ''}`;
+  }
+
+  /** Pin eines Hardware-Blocks: nur Pins, die das können, gruppiert (PWM nach Timer); Name auf der Platine, Port, Funktion */
+  private pinSelect(b: BlockInstance, d: ParamDef, cur: number) {
+    const board = this.board(), groups = pinChoices(board, ioCap(b.type), connectedDevice()?.io ?? board.caps);
+    const known = groups.some(g => g.pins.some(p => p.pin === cur));
+    return html`<select class="ma-param ma-pin" title=${d.help ?? `Pins von ${board.name}`} @change=${(e: Event) => { this.setParam(b, d.name, +(e.target as HTMLSelectElement).value); this.requestUpdate(); }}>
+      ${known ? nothing : html`<option value=${cur} selected>${board.pinLabel(cur)} (geht hier nicht)</option>`}
+      ${groups.map(g => html`<optgroup label=${g.group}>${g.pins.map(p => html`<option value=${p.pin} ?selected=${p.pin === cur}>${p.label}</option>`)}</optgroup>`)}</select>`;
   }
 
   /** Eine Zeile im Panel: Beschriftung, Eingabe, Markierung für Tune. Hinweise stehen im Tooltip. */
@@ -1138,7 +1149,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
         if (error) { inp.setCustomValidity(error); inp.reportValidity(); }
       }}>`;
     if (!bt) return html`${this.renderHead(nothing, name, b.type)}<div class="ma-props-scroll"><p class="hint">Blocktyp fehlt. C#-Code neu kompilieren.</p></div>`;
-    const g = look(bt, b.params, numericParams(b, this.values), b.sub, b.ports, b.mask);
+    const g = look(bt, b.params, numericParams(b, this.values), b.sub, b.ports, b.mask, this.editor.pinTag);
     const icon = html`<svg class="ma-icon blk ${b.type.startsWith(CS_PREFIX) ? 'cs' : ''}" viewBox="-1 -1 ${g.w + 2} ${g.h + 2}" aria-hidden="true">${unsafeSVG(g.svg)}</svg>`;
     const pin = isIo(b.type) ? this.ioProblems().get(this.key(b)) : undefined, note = isIo(b.type) && !pin ? this.board().pinNote(Number(numericParams(b, this.values).Pin ?? (b.type === 'RgbLed' ? 48 : b.type === 'Servo' ? SERVO_PIN : 1))) : undefined;
     const shown = bt.params.filter(p => !p.when || p.when(resolve(bt, numericParams(b, this.values)).p));

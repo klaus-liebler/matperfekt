@@ -534,8 +534,9 @@ export const library: BlockType[] = [
       { name: 'PulseJeUmdrehung', default: 1, help: 'Pulse des Gebers je Umdrehung' },
       { ...TEST, help: 'Drehzahl in 1/min, wenn kein Gerät mitläuft' }] },
   { type: 'PwmOut', category: 'Hardware', label: 'PWM-Ausgang', inputs: 1, outputs: 0, directFeedthrough: true, record: true,
-    range: 'Eingang 0 … 4095 (12 Bit): 0 aus, 4095 dauernd an; gerundet, außerhalb begrenzt',
-    params: [{ name: 'Pin', default: 1, help: 'Eingang 0 bis 4095, 4095 ist dauernd an' }, { name: 'Frequenz', default: PWM_HZ, help: 'In Hz. Je nach Gerät teilen sich mehrere Ausgänge eine Frequenz' }] },
+    range: 'Eingang 0 … 4095 (12 Bit): 0 aus, 4095 dauernd an; gerundet, außerhalb begrenzt. Arduino Mega mit Standardfrequenz: auf 8 Bit (0 … 255) gerundet wie analogWrite',
+    params: [{ name: 'Pin', default: 1, help: 'Eingang 0 bis 4095, 4095 ist dauernd an' },
+      { name: 'Frequenz', default: 0, help: `In Hz. 0: Standard des Boards (Arduino Mega: wie analogWrite, 490 Hz, an D4 und D13 977 Hz; sonst ${PWM_HZ} Hz). Je nach Gerät teilen sich mehrere Ausgänge eine Frequenz` }] },
   // Modellbau-Servo: Puls alle 20 ms, Breite linear zwischen MinPuls (0°) und MaxPuls (180°)
   { type: 'Servo', category: 'Hardware', label: 'Modellbau-Servo', inputs: 1, outputs: 0, directFeedthrough: true, record: true,
     range: r => `0 … 180° → ${ms(r.p.MinPuls)} … ${ms(r.p.MaxPuls)} ms, alle 20 ms (50 Hz); auf ganze Grad gerundet, begrenzt`,

@@ -1,0 +1,14 @@
+{
+  "chip": "ATmega2560",
+  "version": "2026.12.8",
+  "id": "267ba2a3",
+  "firmware": "2026.12.8 267ba2a3",
+  "files": [
+    {
+      "offset": 0,
+      "name": "firmware.hex",
+      "size": 42588,
+      "md5": "5ab6ee8b20760307647f967c75275307"
+    }
+  ]
+}

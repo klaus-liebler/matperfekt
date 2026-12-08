@@ -24,8 +24,8 @@ describe('Board-Profile', () => {
       expect(!!(caps.caps & Cap.CNT), `Pin ${p.pin} Pulszähler`).toBe(p.cnt);
     }
     expect(Object.values(MEGA_PWM).flat().sort((a, b) => a - b)).toEqual(fw.filter(p => p.pwm !== 255).map(p => p.pin));
-    expect(io).toMatch(/4, 11, 1, 40000,/);   // Timer, Kanäle, Frequenzen wie MEGA2560
-    expect([MEGA2560.timers, MEGA2560.channels, MEGA2560.minHz, MEGA2560.maxHz]).toEqual([4, 11, 1, 40000]);
+    expect(io).toMatch(/6, 15, 1, 40000,/);   // Timer, Kanäle, Frequenzen wie MEGA2560
+    expect([MEGA2560.timers, MEGA2560.channels, MEGA2560.minHz, MEGA2560.maxHz]).toEqual([6, 15, 1, 40000]);
     expect(io).toMatch(new RegExp(`#define MAX_SERVOS ${MAX_TIMER_SERVOS}`));
   });
 
@@ -40,14 +40,24 @@ describe('Board-Profile', () => {
     expect(ioProblems(ok, MEGA2560).size).toBe(0);
     const p = ioProblems([blk('L', 'PwmOut', { Pin: 44, Frequenz: 25000 }), blk('S', 'Servo', { Pin: 9 })], MEGA2560);
     expect(p.get('L')).toBe('Pin 44 hängt am Timer der Servos: als PWM-Ausgang nicht zusammen mit Servos nutzbar (PWM-Pins dieses Timers: 44, 45, 46)');
+    // mit den Namen der Platine
+    expect(ioProblems([blk('L', 'PwmOut', { Pin: 44 }), blk('S', 'Servo', { Pin: 9 })], MEGA2560, BOARDS.mega2560.pinName).get('L'))
+      .toBe('D44 hängt am Timer der Servos: als PWM-Ausgang nicht zusammen mit Servos nutzbar (PWM-Pins dieses Timers: D44, D45, D46)');
     expect(p.get('S')).toContain('Pin 44 hängt am Timer der Servos');
     // zwei Frequenzen auf einem Timer
     expect(ioProblems([blk('A', 'PwmOut', { Pin: 2, Frequenz: 1000 }), blk('B', 'PwmOut', { Pin: 3, Frequenz: 25000 })], MEGA2560).get('A'))
-      .toBe('Pin 2 (1000 Hz) und Pin 3 (B, 25000 Hz) haben immer dieselbe Frequenz');
+      .toBe('Pin 2 (1000 Hz) und Pin 3 (B, 25000 Hz) hängen an Timer 3 und haben immer dieselbe Frequenz');
+    // Standard und eigene Frequenz auf einem Timer
+    expect(ioProblems([blk('A', 'PwmOut', { Pin: 11 }), blk('B', 'PwmOut', { Pin: 12, Frequenz: 1000 })], MEGA2560, BOARDS.mega2560.pinName).get('A'))
+      .toBe('D11 (Standard, 490 Hz) und D12 (B, 1000 Hz) hängen an Timer 1 und haben immer dieselbe Frequenz');
   });
 
   it('Mega: Pins ohne PWM, ohne Analog, Pin 0/1 und zu viele Servos werden gemeldet', () => {
-    expect(ioProblems([blk('L', 'PwmOut', { Pin: 9, Frequenz: 1000 })], MEGA2560).get('L')).toMatch(/^Pin 9 geht nicht als PWM-Ausgang\. Möglich: 2, 3, 5, 6, 7, 8, 11, 12, 44, 45, 46/);
+    expect(ioProblems([blk('L', 'PwmOut', { Pin: 14 })], MEGA2560).get('L')).toBe('Pin 14 geht nicht als PWM-Ausgang. Möglich: 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 44, 45, 46');
+    // Timer 0 und 2 nur mit Standardfrequenz
+    expect(ioProblems([blk('L', 'PwmOut', { Pin: 9, Frequenz: 1000 })], MEGA2560, BOARDS.mega2560.pinName).get('L'))
+      .toBe('D9 hängt an Timer 2: nur die Standardfrequenz 490 Hz (Frequenz 0). Eigene Frequenz an D2, D3, D5, D6, D7, D8, D11, D12, D44, D45, D46');
+    expect(ioProblems([blk('L', 'PwmOut', { Pin: 9 }), blk('M', 'PwmOut', { Pin: 13 })], MEGA2560).size).toBe(0);
     expect(ioProblems([blk('H', 'AnalogIn', { Pin: 1 })], MEGA2560).get('H')).toMatch(/^Pin 1 geht nicht als analoger Eingang\. Möglich: 54, 55/);
     expect(ioProblems([blk('T', 'DigitalIn', { Pin: 0 })], MEGA2560).get('T')).toMatch(/^Pin 0 geht nicht/);
     const servos = Array.from({ length: 9 }, (_, i) => blk('S' + i, 'Servo', { Pin: 22 + i }));

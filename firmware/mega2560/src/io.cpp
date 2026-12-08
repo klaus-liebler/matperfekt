@@ -1,9 +1,11 @@
 // Ein- und Ausgänge des Arduino Mega 2560 (Gegenstück: MEGA2560 in web/src/engine/boards.ts).
 // - digital: D2…D53 und A0…A15 (= Pin 54…69); D0/D1 sind die serielle Verbindung zum Browser
 // - analog: A0…A15, 10 Bit, auf 0…4095 hochgerechnet (v·4 + v/256), damit Modelle auf jedem Board gleich rechnen
-// - PWM: die 16-Bit-Timer 1, 3, 4, 5 in phasenkorrekter PWM mit TOP = ICR, also jede Frequenz von 1 Hz bis 40 kHz
-//   (25 kHz für PC-Lüfter: TOP 320, gut 8 Bit Auflösung). Pins eines Timers haben dieselbe Frequenz (PWM-Gruppe = Timer).
-//   Timer 0 (millis/micros) und Timer 2 bleiben unberührt.
+// - PWM wie analogWrite des Arduino-Kerns (Frequenz 0 = Arduino-Standard): Timer 0 (D4, D13) Fast-PWM 976,6 Hz,
+//   Timer 1 (D11, D12), 2 (D9, D10), 3 (D2, D3, D5), 4 (D6, D7, D8), 5 (D44…D46) phasenkorrekt 490,2 Hz, je 8 Bit, Teiler 64.
+//   Der Wert 0…4095 wird auf 0…255 gerundet; 0 ist dauernd LOW, 255 dauernd HIGH (wie analogWrite).
+//   Andere Frequenz (1 Hz…40 kHz, z. B. 25 kHz für PC-Lüfter): nur die 16-Bit-Timer 1, 3, 4, 5, phasenkorrekt mit TOP = ICR.
+//   Pins eines Timers haben dieselbe Frequenz (PWM-Gruppe = Timer). Timer 0 (millis/micros) und 2 bleiben beim Standard.
 // - Servo: an jedem digitalen Pin, bis 8 Stück, Pulse nacheinander aus Timer 5 (wie die Arduino-Servo-Bibliothek).
 //   Mit Servos gehen 44…46 nicht als PWM.
 // - Pulszähler (Drehzahl): D2, D3, D18…D21 über die externen Interrupts, steigende Flanke, Pull-up an
@@ -23,8 +25,8 @@
 #define MAX_SERVOS 8
 
 static const mt_pin_t pins[] = {
-    PWM_CNT(2, 3), PWM_CNT(3, 3), D(4), PWM_PIN(5, 3), PWM_PIN(6, 4), PWM_PIN(7, 4), PWM_PIN(8, 4), D(9), D(10),
-    PWM_PIN(11, 1), PWM_PIN(12, 1), D(13), D(14), D(15), D(16), D(17), D_CNT(18), D_CNT(19), D_CNT(20), D_CNT(21),
+    PWM_CNT(2, 3), PWM_CNT(3, 3), PWM_PIN(4, 0), PWM_PIN(5, 3), PWM_PIN(6, 4), PWM_PIN(7, 4), PWM_PIN(8, 4), PWM_PIN(9, 2), PWM_PIN(10, 2),
+    PWM_PIN(11, 1), PWM_PIN(12, 1), PWM_PIN(13, 0), D(14), D(15), D(16), D(17), D_CNT(18), D_CNT(19), D_CNT(20), D_CNT(21),
     D(22), D(23), D(24), D(25), D(26), D(27), D(28), D(29), D(30), D(31), D(32), D(33), D(34), D(35), D(36), D(37),
     D(38), D(39), D(40), D(41), D(42), D(43), PWM_PIN(44, 5), PWM_PIN(45, 5), PWM_PIN(46, 5), D(47), D(48), D(49),
     D(50), D(51), D(52), D(53),
@@ -34,6 +36,9 @@ static const mt_pin_t *find(uint8_t pin) {
     for (uint8_t i = 0; i < sizeof pins / sizeof pins[0]; i++) if (pins[i].pin == pin) return &pins[i];
     return NULL;
 }
+
+/** PWM-Wert 0…4095 auf 8 Bit für analogWrite: gerundet, 0 → 0, 4095 → 255 (pwm8 in web/src/engine/boards.ts) */
+static uint8_t mt_pwm8(uint16_t v) { return (uint8_t)(((uint32_t)(v > 4095 ? 4095 : v) * 255 + 2047) / 4095); }
 
 // ---- PWM über die 16-Bit-Timer ---------------------------------------------------
 struct timer16 { uint8_t n; volatile uint8_t *tccra, *tccrb; volatile uint16_t *icr, *ocr[3]; };
@@ -55,14 +60,24 @@ static const timer16 *timer_of(uint8_t group) {
     for (uint8_t i = 0; i < 4; i++) if (timers[i].n == group) return &timers[i];
     return NULL;
 }
-static uint32_t timer_freq[6];   // eingestellte Frequenz je Timer, 0: frei
+#define STD_HZ 0xFFFFFFFFul   // Timer läuft wie nach init() des Arduino-Kerns (analogWrite)
+static uint32_t timer_freq[6];   // eingestellte Frequenz je Timer, 0: frei, STD_HZ: Arduino-Standard
 static uint16_t timer_top[6];
 
-/** Phasenkorrekte PWM, TOP = ICR (Modus 10): f = 16 MHz / (2 · Teiler · TOP) */
-static const char *pwm_timer(const timer16 *t, uint32_t hz) {
+/** Timer für PWM einrichten. hz 0: Arduino-Standard (wie init() in wiring.c: Teiler 64, 8 Bit; Timer 0 Fast-PWM,
+ *  die anderen phasenkorrekt). Sonst nur 16-Bit-Timer: phasenkorrekt, TOP = ICR (Modus 10), f = 16 MHz / (2 · Teiler · TOP) */
+static const char *pwm_timer(uint8_t n, uint32_t hz) {
     static const uint16_t div[] = {1, 8, 64, 256, 1024};
     static const uint8_t cs[] = {1, 2, 3, 4, 5};
-    if (timer_freq[t->n]) return timer_freq[t->n] == hz ? NULL : "Pins desselben Timers brauchen dieselbe PWM-Frequenz";
+    uint32_t want = hz ? hz : STD_HZ;
+    if (timer_freq[n]) return timer_freq[n] == want ? NULL : "Pins desselben Timers brauchen dieselbe PWM-Frequenz";
+    const timer16 *t = timer_of(n);
+    if (!hz) {
+        if (t) { *t->tccra = _BV(WGM10); *t->tccrb = _BV(CS11) | _BV(CS10); }   // Timer 0 und 2 sind seit init() so
+        timer_freq[n] = STD_HZ;
+        return NULL;
+    }
+    if (!t) return "Timer 0 und 2 (D4, D13, D9, D10): nur Arduino-Standard (Frequenz 0)";
     if (hz < 1 || hz > 40000) return "PWM-Frequenz muss zwischen 1 und 40000 Hz liegen";
     for (uint8_t k = 0; k < 5; k++) {
         uint32_t top = F_CPU / (2ul * div[k] * hz);
@@ -77,8 +92,7 @@ static const char *pwm_timer(const timer16 *t, uint32_t hz) {
 }
 static void timer_stop(uint8_t n) {
     const timer16 *t = timer_of(n);
-    if (!t) return;
-    *t->tccra = 0; *t->tccrb = 0;
+    if (t) { *t->tccra = 0; *t->tccrb = 0; }   // Timer 0 und 2 laufen weiter (millis); ihre Pins schaltet digitalWrite ab
     timer_freq[n] = 0;
 }
 
@@ -123,7 +137,7 @@ static uint8_t n_conf, slot[MT_MAX_IO];   // slot: Servo-Nummer bzw. Kanal des T
 
 static void release(void) {
     servo_stop();
-    for (uint8_t n = 1; n <= 5; n++) timer_stop(n);
+    for (uint8_t n = 0; n <= 5; n++) timer_stop(n);
     for (uint8_t i = 0; i < n_conf; i++) {
         if (conf[i].mode == MT_IO_COUNT) detachInterrupt(slot[i]);
         digitalWrite(conf[i].pin, LOW); pinMode(conf[i].pin, INPUT);
@@ -150,8 +164,9 @@ static const char *setup_pins(const mt_io_t *list, uint8_t n) {
         case MT_IO_AI: pinMode(pin, INPUT); break;
         case MT_IO_PWM: {
             if (servos && p->pwm_group == SERVO_TIMER) return "Pins 44, 45, 46 hängen an Timer 5: mit Servos nicht als PWM-Ausgang";
-            const char *e = pwm_timer(timer_of(p->pwm_group), list[i].freq_hz);
+            const char *e = pwm_timer(p->pwm_group, list[i].freq_hz);
             if (e) return e;
+            if (timer_freq[p->pwm_group] == STD_HZ) { pinMode(pin, OUTPUT); digitalWrite(pin, LOW); break; }   // analogWrite stellt den Rest ein
             slot[i] = channel_of(pin);
             *timer_of(p->pwm_group)->ocr[slot[i]] = 0;
             *timer_of(p->pwm_group)->tccra |= _BV(COM1A1) >> (2 * slot[i]);   // nicht invertierend
@@ -211,6 +226,7 @@ static void write_pin(uint8_t i, uint16_t v) {
     }
     if (c->mode != MT_IO_PWM) return;
     uint8_t g = find(c->pin)->pwm_group;
+    if (timer_freq[g] == STD_HZ) { analogWrite(c->pin, mt_pwm8(v)); return; }   // 0: LOW, 255: HIGH wie beim Arduino
     *timer_of(g)->ocr[slot[i]] = (uint16_t)((uint32_t)v * timer_top[g] / 4095);   // 4095: TOP = dauernd an
 }
 
@@ -268,7 +284,7 @@ static const uint16_t *captured(bool end, uint32_t *samples) {
 
 extern const mt_io_driver_t io_driver = {
     pins, sizeof pins / sizeof pins[0],
-    4, 11, 1, 40000,
+    6, 15, 1, 40000,
     configure, read_pin, write_pin, capture, captured,
     SERVO_TIMER,
 };
