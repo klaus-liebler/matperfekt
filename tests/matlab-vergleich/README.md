@@ -1,6 +1,6 @@
 # MatPerfekt gegen MATLAB
 
-`matlab_vergleich.m` rechnet 420 Aufgaben quer durch die Skript-API in MATLAB und schreibt die Ergebnisse nach
+`matlab_vergleich.m` rechnet 448 Aufgaben quer durch die Skript-API in MATLAB und schreibt die Ergebnisse nach
 `matlab_ergebnisse.json`. `dotnet/MatPerfekt.Tests/MatlabVergleichTests.cs` rechnet dieselben Aufgaben (gleiche Kennungen)
 in MatPerfekt und vergleicht mit Toleranzen.
 
@@ -90,3 +90,12 @@ Ergebnis: 412 gleich, 8 nur Info, keine Abweichung.
   obwohl sie nur auf 1e-4 genau abbrechen.
 - **integral**: Gauß-Kronrod 7-15 wie MATLAB, aber eigene Unterteilung; Abweichung höchstens 7e-11 (auch über ±∞ und mit
   der Singularität 1/√x am Rand).
+
+## Fünfter Lauf (8.12.2026, 448 Aufgaben)
+
+Neu: Statistik (histcounts mit automatischer Einteilung, ganzen Zahlen, fast konstanten Daten, nbins, Kanten, BinWidth und
+Normierungen; cov, corrcoef, prctile, quantile, mode). Ergebnis: 440 gleich, 8 nur Info, keine Abweichung.
+
+- **histcounts** wählt die Kanten wie MATLABs binpicker (Breite 1, 2, 3, 5 · 10^k, bei nbins auf die nächste Stelle
+  aufgerundet); Kanten und Zählungen stimmen genau, auch an den Klassengrenzen.
+- **prctile/quantile** nach MATLABs Regel (Stützstellen bei (i − 0,5)/n, außen Minimum und Maximum).

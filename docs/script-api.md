@@ -358,6 +358,11 @@ Print(K);
 | `fminsearch(f,x0)`, `optimset("TolX",…,"TolFun",…)` | `Fminsearch(x => …, [x1, x2])` bzw. mit einer Variablen `Fminsearch(x => …, x0)`; `tolX:`, `tolFun:` (Vorgabe 1e-4), `maxIter:`, `maxFunEvals:` (200·n). Nelder-Mead mit denselben Schritten wie MATLAB |
 | `integral(f,a,b)`, `integral(f,0,Inf)` | `Integral(f, a, b)`, Grenzen auch `double.PositiveInfinity`/`NegativeInfinity`; `absTol:`, `relTol:` (1e-10, 1e-6). Adaptives Gauß-Kronrod 7-15 |
 | `mean`, `median`, `std`, `var` | `Mean(x)`, `Median(x)`, `Std(x)`, `Var(x)`; Matrix spaltenweise: `Std(A)`, `Std(A, 0, 2)` je Zeile, `Var(A, 1)` geteilt durch n, `Std(A, [1, 1, 0.5])` gewichtet, `Std(A, "omitnan")` ohne NaN |
+| `rand`, `randn`, `randi`, `rng(seed)` | `Rand()`, `Rand(n)`, `Rand(m, n)`, `Randn(…)` (normalverteilt), `Randi(max, n)`, `Randi(min, max, n)`, `Rng(42)` für eine feste Folge, `Rng("shuffle")`. Die Zahlenfolge ist eine andere als in MATLAB |
+| `[N,edges] = histcounts(x)`, `histcounts(x,nbins)`, `histcounts(x,edges)`, `…,'BinWidth',w`, `…,'Normalization','pdf'` | `var (n, edges) = Histcounts(x)`, `Histcounts(x, 20)`, `Histcounts(x, [0, 1, 2, 5])`, `HistcountsWidth(x, 0.5)`, `Histcounts(x, 20, "pdf")`. Klassen wie MATLAB (Breite nach Scott auf 1, 2, 3, 5 · 10^k gerundet, ganze Zahlen je eine Klasse); Normierung `count`, `probability`, `percentage`, `countdensity`, `pdf`, `cumcount`, `cdf` |
+| `histogram(x)`, `histogram(x,nbins)` | `Histogram(x)`, `Histogram(x, 20, "Name", normalization: "pdf")`, `Histogram(x, edges)`: Balken von Kante zu Kante im aktuellen Diagramm, gibt die Zählung zurück |
+| `cov(x)`, `cov(x,y)`, `cov(A)`, `corrcoef(x,y)`, `corrcoef(A)` | `Cov(x)`, `Cov(x, y)` (2×2), `Cov(A)` (Spalten sind Variablen), `Cov(x, y, 1)` geteilt durch n; `Corrcoef(x, y)`, `Corrcoef(A)` |
+| `prctile(x,p)`, `quantile(x,p)`, `mode(x)` | `Prctile(x, [25, 50, 75])`, `Quantile(x, 0.9)` (Regel wie MATLAB: Stützstellen bei (i − 0,5)/n), `Mode(x)` (bei Gleichstand der kleinste) |
 | `fft(x)`, `fft(x,n)`, `ifft(X)`, `abs(fft(x))`, `angle(X)` | `Fft(x)`, `Fft(x, n)`, `Ifft(X)`, `Abs(Fft(x))`, `Angle(X)` |
 | `y = filter(b,a,x)`, `[y,zf] = filter(b,a,x,zi)` | `Filter(b, a, x)`, `Filter(b, a, x, zi, out var zf)` (Direktform II transponiert wie MATLAB, b und a in Potenzen von z⁻¹) |
 | `[r,lags] = xcorr(x,y,maxlag,scale)` | `var r = Xcorr(x, y, maxlag, "coeff");` mit `r.R`, `r.Lags`; ohne y Autokorrelation; scale `"none"`, `"biased"`, `"unbiased"`, `"normalized"`/`"coeff"` |
@@ -460,6 +465,29 @@ Print($"Kp = {Num(k[0])}, Ki = {Num(k[1])}, ISE = {Num(Ise(k))}");
 
 ```text
 Kp = 2.7504, Ki = 0.49982, ISE = 1.3333
+```
+
+```csharp test
+// Histogramm normalverteilter Messwerte mit Dichte darüber, Kennwerte der Stichprobe
+Rng(1);
+var x = Randn(2000).Map(v => 5 + 0.2 * v);
+var h = Histogram(x, 30, "Messung", normalization: "pdf");
+var u = Linspace(4.2, 5.8, 161);
+Plot(u, u.Map(v => Exp(-Math.Pow((v - 5) / 0.2, 2) / 2) / (0.2 * Sqrt(2 * PI))), "Normalverteilung");
+Print($"{h.N.Length} Klassen, Breite {Num(h.BinWidth[0])}");
+// feste Daten: Klassen und Kennwerte wie in MATLAB
+var (n, edges) = Histcounts([1, 2, 2, 3, 3, 3, 4, 9]);
+Print(n); Print(edges);
+Print(Prctile([1, 2, 3, 4], [25, 50, 75]));
+Print(Corrcoef([1, 2, 3, 4], [2, 4, 5, 9])[0, 1]);
+```
+
+```text
+30 Klassen, Breite 0.046
+[1 2 3 1 0 0 0 0 1]
+[0.5 1.5 2.5 3.5 4.5 5.5 6.5 7.5 8.5 9.5]
+[1.5 2.5 3.5]
+0.96476
 ```
 
 ```csharp test

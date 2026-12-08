@@ -5,7 +5,7 @@ Quelle: `octave_ergebnisse.json`, Octave 8.4.0, control 4.0.1, gerechnet 2026-12
 - **Abweichung**: 7
 - gleich: 197
 - dort nicht gerechnet: 22
-- fehlt in der Datei: 194
+- fehlt in der Datei: 222
 
 | Kennung | Ergebnis | Abweichung | Toleranz | Hinweis |
 |---|---|---|---|---|
@@ -429,3 +429,31 @@ Quelle: `octave_ergebnisse.json`, Octave 8.4.0, control 4.0.1, gerechnet 2026-12
 | `ssw.minreal.num` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
 | `ssw.minreal.ordnung` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
 | `ssw.ss2ss` | fehlt in der Datei |  | 1E-12 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `stat.corrcoef` | fehlt in der Datei |  | 1E-12 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `stat.corrcoef.matrix` | fehlt in der Datei |  | 1E-12 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `stat.cov.matrix` | fehlt in der Datei |  | 1E-12 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `stat.cov.x` | fehlt in der Datei |  | 1E-12 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `stat.cov.xy` | fehlt in der Datei |  | 1E-12 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `stat.cov.xy.w1` | fehlt in der Datei |  | 1E-12 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `stat.hist.auto.edges` | fehlt in der Datei |  | 1E-12 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `stat.hist.auto.n` | fehlt in der Datei |  | 0 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `stat.hist.breite.edges` | fehlt in der Datei |  | 1E-12 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `stat.hist.breite.n` | fehlt in der Datei |  | 0 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `stat.hist.cdf` | fehlt in der Datei |  | 1E-12 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `stat.hist.eng.edges` | fehlt in der Datei |  | 1E-12 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `stat.hist.eng.n` | fehlt in der Datei |  | 0 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `stat.hist.int.edges` | fehlt in der Datei |  | 0 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `stat.hist.int.n` | fehlt in der Datei |  | 0 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `stat.hist.kanten` | fehlt in der Datei |  | 0 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `stat.hist.konst.edges` | fehlt in der Datei |  | 1E-12 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `stat.hist.n25.edges` | fehlt in der Datei |  | 1E-12 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `stat.hist.n25.n` | fehlt in der Datei |  | 0 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `stat.hist.n7.edges` | fehlt in der Datei |  | 1E-12 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `stat.hist.n7.n` | fehlt in der Datei |  | 0 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `stat.hist.pdf` | fehlt in der Datei |  | 1E-12 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `stat.hist.probability` | fehlt in der Datei |  | 1E-12 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `stat.mode` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `stat.mode.gleich` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `stat.prctile` | fehlt in der Datei |  | 1E-12 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `stat.prctile.klein` | fehlt in der Datei |  | 1E-12 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `stat.quantile` | fehlt in der Datei |  | 1E-12 | in der Datei nicht vorhanden (m-File neu laufen lassen) |

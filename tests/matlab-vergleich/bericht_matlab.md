@@ -1,9 +1,9 @@
 # Vergleich MatPerfekt gegen MATLAB
 
-Quelle: `matlab_ergebnisse.json`, MATLAB 25.2.0.3150157 (R2025b) Update 4, Control System Toolbox 25.2, gerechnet 2026-12-08 11:59:30. Erzeugt von `MatlabVergleichTests.Bericht`.
+Quelle: `matlab_ergebnisse.json`, MATLAB 25.2.0.3150157 (R2025b) Update 4, Control System Toolbox 25.2, gerechnet 2026-12-08 12:21:21. Erzeugt von `MatlabVergleichTests.Bericht`.
 
 - nur Info: 8
-- gleich: 412
+- gleich: 440
 
 | Kennung | Ergebnis | Abweichung | Toleranz | Hinweis |
 |---|---|---|---|---|
@@ -360,11 +360,39 @@ Quelle: `matlab_ergebnisse.json`, MATLAB 25.2.0.3150157 (R2025b) Update 4, Contr
 | `ssw.minreal.num` | gleich | 2.22e-16 | 1E-09 |  |
 | `ssw.minreal.ordnung` | gleich | 0e+0 | 1E-09 |  |
 | `ssw.ss2ss` | gleich | 0e+0 | 1E-12 |  |
+| `stat.corrcoef` | gleich | 1.11e-16 | 1E-12 |  |
+| `stat.corrcoef.matrix` | gleich | 1.11e-16 | 1E-12 |  |
+| `stat.cov.matrix` | gleich | 0e+0 | 1E-12 |  |
+| `stat.cov.x` | gleich | 7.03e-16 | 1E-12 |  |
+| `stat.cov.xy` | gleich | 0e+0 | 1E-12 |  |
+| `stat.cov.xy.w1` | gleich | 2.12e-16 | 1E-12 |  |
+| `stat.hist.auto.edges` | gleich | 0e+0 | 1E-12 |  |
+| `stat.hist.auto.n` | gleich | 0e+0 | 0 |  |
+| `stat.hist.breite.edges` | gleich | 0e+0 | 1E-12 |  |
+| `stat.hist.breite.n` | gleich | 0e+0 | 0 |  |
+| `stat.hist.cdf` | gleich | 1.11e-16 | 1E-12 |  |
+| `stat.hist.eng.edges` | gleich | 0e+0 | 1E-12 |  |
+| `stat.hist.eng.n` | gleich | 0e+0 | 0 |  |
+| `stat.hist.int.edges` | gleich | 0e+0 | 0 |  |
+| `stat.hist.int.n` | gleich | 0e+0 | 0 |  |
+| `stat.hist.kanten` | gleich | 0e+0 | 0 |  |
+| `stat.hist.konst.edges` | gleich | 0e+0 | 1E-12 |  |
+| `stat.hist.n25.edges` | gleich | 0e+0 | 1E-12 |  |
+| `stat.hist.n25.n` | gleich | 0e+0 | 0 |  |
+| `stat.hist.n7.edges` | gleich | 0e+0 | 1E-12 |  |
+| `stat.hist.n7.n` | gleich | 0e+0 | 0 |  |
+| `stat.hist.pdf` | gleich | 0e+0 | 1E-12 |  |
+| `stat.hist.probability` | gleich | 0e+0 | 1E-12 |  |
 | `stat.mean` | gleich | 0e+0 | 1E-09 |  |
 | `stat.mean.2` | gleich | 0e+0 | 1E-09 |  |
 | `stat.median` | gleich | 0e+0 | 1E-09 |  |
 | `stat.median.2` | gleich | 0e+0 | 1E-09 |  |
 | `stat.median.omitnan` | gleich | 0e+0 | 1E-09 |  |
+| `stat.mode` | gleich | 0e+0 | 1E-09 |  |
+| `stat.mode.gleich` | gleich | 0e+0 | 1E-09 |  |
+| `stat.prctile` | gleich | 0e+0 | 1E-12 |  |
+| `stat.prctile.klein` | gleich | 1.23e-16 | 1E-12 |  |
+| `stat.quantile` | gleich | 0e+0 | 1E-12 |  |
 | `stat.std` | gleich | 0e+0 | 1E-09 |  |
 | `stat.std.1` | gleich | 0e+0 | 1E-09 |  |
 | `stat.std.dim2` | gleich | 0e+0 | 1E-09 |  |

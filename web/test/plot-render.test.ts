@@ -158,3 +158,29 @@ describe('Scope mit einer Achse je Eingang', () => {
     expect(out).toContain(DARK_SERIES[2]);
   });
 });
+
+describe('Histogramm', () => {
+  it('Balken von Kante zu Kante, halb durchsichtig mit Rand, x-Achse über alle Kanten, y ab 0', () => {
+    const g = new SvgContext();
+    const p = drawPlotOn(g, 400, 300, [{ x: [1, 2, 4, 5], y: [3, 1, 2, NaN], label: 'n', style: 'hist', color: '#0000ff' }])!;
+    const s = g.toString(400, 300);
+    expect(count(s, /<rect [^>]*fill="rgba\(0,0,255,0.6\)"/g)).toBe(4);   // drei Balken und das Zeichen in der Legende
+    expect(count(s, /<path d="M[\d.]+ [\d.]+h[\d.]+v[\d.]+h-[\d.]+Z" fill="none" stroke="#334"/g)).toBe(3);
+    // die breite Klasse 2…4 ist doppelt so breit wie 1…2
+    const widths = [...s.matchAll(/<rect x="[\d.]+" y="[\d.]+" width="([\d.]+)"[^>]*rgba\(0,0,255/g)].map(m => Number(m[1]));
+    expect(widths[1] / widths[0]).toBeCloseTo(2, 2);
+    expect(p.xlim[0]).toBeLessThanOrEqual(1);
+    expect(p.xlim[1]).toBeGreaterThanOrEqual(5);
+    expect(p.ylim[0]).toBe(0);
+  });
+
+  it('Histogram aus dem Skript: Kanten und Zählung als Linie mit Stil hist', async () => {
+    const io: HostIO = { simulate: m => simulateIn(dn, m), print: () => {}, show: () => {}, current: () => ({ blocks: [], lines: [] }) as never, files: {}, writeFile: () => {} };
+    const { host, figures } = createScriptHost(io);
+    const r = await runCSharpScript('Histogram(new[] { 1.0, 2, 2, 3, 3, 3 }, 0, "Würfe");', host);
+    expect(r.success, r.error ?? '').toBe(true);
+    const s = figures[0].axes[0].series[0];
+    expect(s).toMatchObject({ x: [0.5, 1.5, 2.5, 3.5], label: 'Würfe', style: 'hist' });
+    expect(s.y.slice(0, 3)).toEqual([1, 2, 3]);
+  }, 60_000);
+});

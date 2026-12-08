@@ -166,6 +166,8 @@ export function drawPlotOn(g: Ctx2D, w: number, h: number, input: PlotSeries[], 
       grow(r, v); grow(xr, xv);
       if (s.style === 'errorbar') { grow(r, v - (s.neg?.[i] ?? 0)); grow(r, v + (s.pos?.[i] ?? 0)); }
     }
+    // Histogramm: x sind die Kanten (eine mehr als Werte), Balken von Kante zu Kante
+    if (s.style === 'hist') { grow(r, 0); for (let i = 0; i < s.x.length; i++) if (Number.isFinite(s.x[i])) grow(xr, s.x[i]); }
     if (s.style === 'bar') {
       grow(r, 0);
       const xs = Array.from(s.x).filter(Number.isFinite).sort((a, b) => a - b);
@@ -212,7 +214,7 @@ export function drawPlotOn(g: Ctx2D, w: number, h: number, input: PlotSeries[], 
   if (series.some(s => s.style === 'x' || s.style === 'o') || opts.points?.length || opts.handles?.length) { const px = (x1 - x0) * 0.08; x0 -= px; x1 += px; }
   // Balken stehen auf der Null
   const onZero = (r: [number, number], data: Range, which: 'left' | 'right'): [number, number] =>
-    series.some(s => s.style === 'bar' && (s.axis ?? 'left') === which) ? [data.lo === 0 ? 0 : r[0], data.hi === 0 ? 0 : r[1]] : r;
+    series.some(s => (s.style === 'bar' || s.style === 'hist') && (s.axis ?? 'left') === which) ? [data.lo === 0 ? 0 : r[0], data.hi === 0 ? 0 : r[1]] : r;
   [lo, hi] = onZero([lo, hi], yr, 'left'); if (right) [lo2, hi2] = onZero([lo2, hi2], yr2, 'right');
   lo = fix(opts.ylim?.[0], lo); hi = fix(opts.ylim?.[1], hi); x0 = fix(opts.xlim?.[0], x0); x1 = fix(opts.xlim?.[1], x1);
   lo2 = fix(opts.ylim2?.[0], lo2); hi2 = fix(opts.ylim2?.[1], hi2);
@@ -323,6 +325,19 @@ export function drawPlotOn(g: Ctx2D, w: number, h: number, input: PlotSeries[], 
   series.forEach((s, k) => {
     const Ys = s.axis === 'right' ? Y2 : Y;
     g.strokeStyle = g.fillStyle = color(s, k); g.lineWidth = s.width ?? 2; g.beginPath();
+    if (s.style === 'hist') {
+      // wie MATLABs histogram: Fläche mit Deckkraft 0,6, dunkle Kanten
+      const base = Ys(Math.min(Math.max(0, s.axis === 'right' ? lo2 : lo), s.axis === 'right' ? hi2 : hi));
+      g.fillStyle = withAlpha(color(s, k), 0.6); g.strokeStyle = opts.dark ? '#e5e7eb' : '#334'; g.lineWidth = 0.8;
+      for (let i = 0; i + 1 < s.x.length; i++) {
+        const yv = s.y[i], xa = X(s.x[i]), xb = X(s.x[i + 1]);
+        if (!Number.isFinite(yv) || !Number.isFinite(xa) || !Number.isFinite(xb)) continue;
+        const py = Ys(yv), top = Math.min(py, base), hgt = Math.abs(base - py);
+        g.fillRect(xa, top, xb - xa, hgt);
+        g.beginPath(); g.rect(xa, top, xb - xa, hgt); g.stroke();
+      }
+      return;
+    }
     if (s.style === 'bar') {
       const n = bars.length, j = bars.indexOf(s), bw = barWidth / n, base = Ys(Math.min(Math.max(0, s.axis === 'right' ? lo2 : lo), s.axis === 'right' ? hi2 : hi));
       for (let i = 0; i < s.y.length; i++) {
@@ -413,6 +428,7 @@ export function drawPlotOn(g: Ctx2D, w: number, h: number, input: PlotSeries[], 
       g.strokeStyle = g.fillStyle = s.color; g.lineWidth = 2; g.beginPath();
       if (s.point) marker(ex + 8, y - 4, s.point.marker, 4);
       else if (s.style === 'bar') g.fillRect(ex + 2, y - 9, 12, 10);
+      else if (s.style === 'hist') { g.fillStyle = withAlpha(s.color, 0.6); g.fillRect(ex + 2, y - 9, 12, 10); }
       else {
         if (s.style === 'x') { g.moveTo(ex + 4, y - 8); g.lineTo(ex + 12, y); g.moveTo(ex + 4, y); g.lineTo(ex + 12, y - 8); }
         else if (s.style === 'o') g.arc(ex + 8, y - 4, 4, 0, 2 * Math.PI);

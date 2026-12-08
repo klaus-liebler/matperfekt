@@ -543,6 +543,40 @@ R = t(R, 'num.spline.eingespannt', @() spline(0:4, [1 0 1 0 1 0 -1], [0.3 1.5 2.
 R = t(R, 'num.spline.drei', @() spline([0 1 3], [1 2 0], [0.5 2 4]));
 R = t(R, 'num.interp1.spline', @() interp1(1:5, [1 4 2 5 3], [0.5 1.5 2.7 4.2 5.5], 'spline'));
 
+%% ---------------- Statistik ----------------
+StA = sin(1.3 * (1:200)) .* (1:200).^0.3;
+StB = mod((1:60).^2, 13);
+StC = 3 + 0.01 * cos(1:40);
+StY = 0.7 * StA + cos(0.9 * (1:200));
+R = t(R, 'stat.hist.auto.n', @() histcounts(StA));
+R = t(R, 'stat.hist.auto.edges', @() nth(2, 2, @histcounts, StA));
+R = t(R, 'stat.hist.int.edges', @() nth(2, 2, @histcounts, StB));
+R = t(R, 'stat.hist.int.n', @() histcounts(StB));
+R = t(R, 'stat.hist.eng.edges', @() nth(2, 2, @histcounts, StC));
+R = t(R, 'stat.hist.eng.n', @() histcounts(StC));
+R = t(R, 'stat.hist.konst.edges', @() nth(2, 2, @histcounts, [0.5 0.5 0.5], 4));
+R = t(R, 'stat.hist.n7.edges', @() nth(2, 2, @histcounts, StA, 7));
+R = t(R, 'stat.hist.n7.n', @() histcounts(StA, 7));
+R = t(R, 'stat.hist.n25.edges', @() nth(2, 2, @histcounts, StA, 25));
+R = t(R, 'stat.hist.n25.n', @() histcounts(StA, 25));
+R = t(R, 'stat.hist.kanten', @() histcounts(StA, [-3 -1 0 0.5 4]));
+R = t(R, 'stat.hist.breite.edges', @() nth(2, 2, @histcounts, StA, 'BinWidth', 0.75));
+R = t(R, 'stat.hist.breite.n', @() histcounts(StA, 'BinWidth', 0.75));
+R = t(R, 'stat.hist.pdf', @() histcounts(StA, 7, 'Normalization', 'pdf'));
+R = t(R, 'stat.hist.cdf', @() histcounts(StA, 7, 'Normalization', 'cdf'));
+R = t(R, 'stat.hist.probability', @() histcounts(StB, 'Normalization', 'probability'));
+R = t(R, 'stat.cov.x', @() cov(StA));
+R = t(R, 'stat.cov.xy', @() reshape(cov(StA, StY), 1, []));
+R = t(R, 'stat.cov.xy.w1', @() reshape(cov(StA, StY, 1), 1, []));
+R = t(R, 'stat.cov.matrix', @() reshape(cov(magic(4)), 1, []));
+R = t(R, 'stat.corrcoef', @() reshape(corrcoef(StA, StY), 1, []));
+R = t(R, 'stat.corrcoef.matrix', @() reshape(corrcoef([1 2 4; 2 1 3; 3 5 1; 4 3 2; 5 6 6]), 1, []));
+R = t(R, 'stat.prctile', @() prctile(StA, [0 5 25 50 75 99 100]));
+R = t(R, 'stat.prctile.klein', @() prctile([4 1 3], [10 30 50 70 90]));
+R = t(R, 'stat.quantile', @() quantile(StB, [0.1 0.5 0.9]));
+R = t(R, 'stat.mode', @() mode(StB));
+R = t(R, 'stat.mode.gleich', @() mode([3 1 3 1 2]));
+
 schreiben(datei, R);
 fprintf('%d Aufgaben, %d mit Fehler, geschrieben nach %s\n', size(R, 1), sum(~cellfun(@isempty, R(:, 3))), datei);
 end
