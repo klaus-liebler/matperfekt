@@ -59,6 +59,15 @@ schwarz-weiß gedruckt lesbar.
 | | `interpreter` | `tex`, `latex`, `none` für Skript-Beschriftungen ohne eigene Angabe | `TickLabelInterpreter`, `Interpreter` |
 | `legend` | `show`, `location` (`ne nw se sw`), `box` (Hintergrund), `frame` (Rahmenfarbe) | | `legend` `Location`, `Box`, Excel „Legende“ |
 | `show` | `title`, `labels`, `tickLabels` | sichtbare Elemente | Excel „Diagrammelemente“ (+) |
+| `annotations` | `color`, `lineStyle`, `tangentStyle`, `lineWidth` | Zeichenwerkzeuge (Gerade, Waagrechte, Senkrechte, Tangente) und ihre Schnittpunkte mit Kurven; Vorgabe Textfarbe des Stils, durchgezogen bzw. gestrichelt, 1,5 px | Excel „Trendlinie formatieren“, MATLAB `xline`/`yline` |
+| | `marker`, `text`, `fontSize`, `labelBackground`, `labelAlpha` | Schnittpunkt zweier Linien; Beschriftungen (Schrift aus `font.family`) und ihr Kästchen (Vorgabe Hintergrund, Deckkraft 0,85) | MATLAB `Label`/`LabelColor` |
+
+**Zeichenwerkzeuge:** Was als Inhalt im Diagramm steht und mit exportiert wird (Linien, Schnittpunkte, Beschriftungen, der Abstand Δ auf
+der Tangente), nimmt `annotations` an. Fehlt die Gruppe, kommen die Farben aus `colors.text` und dem Hintergrund des Stils, kein
+Violett. Ohne Stil bleibt alles wie bisher. Griffe, Auswahl und das Fensterband der Tangente sind Bedienhilfe: Sie bleiben farbig und
+stehen nur am Bildschirm, nie im PNG/SVG. Die Messwerkzeuge (Messlinien, Statistik) übernehmen den Stil nicht. Beschriftungen
+weichen einander aus: erst senkrecht versetzt, dann auf die andere Seite des Punkts, dann seitlich weiter weg; ein verschobenes
+Kästchen bekommt eine kurze Führungslinie zum Punkt.
 
 Das JSON-Schema steht in `web/src/ui/plot-style.ts` (`PLOT_STYLE_SCHEMA`). Dieselbe Prüfung (`checkStyle`) gilt im Editor,
 im Dialog und bei `Plotstyle`. Unbekannte Angaben sind Fehler, damit Tippfehler wie `"achsen"` auffallen.

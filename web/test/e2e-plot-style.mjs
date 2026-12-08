@@ -97,6 +97,22 @@ try {
   const svg2 = await download(() => page.locator('script-figures .sa-fig-tools').first().locator('button:text-is("SVG")').click());
   const strokes = [...svg2.text.matchAll(/stroke="#000000"[^>]*stroke-dasharray="([^"]+)"/g)].map(m => m[1]);
   check(figStyle === 'stile/bericht.mpstyle.json' && strokes.length >= 1, `Skript-Diagramm im Stil ${figStyle}: schwarze Linien, gestrichelt (${strokes[0] ?? 'keine'})`);
+  // Zeichenwerkzeuge im Stil „bericht“: Tangente, Waagrechte, Senkrechte dicht an zwei Kurven (Schnittpunkte nah beieinander)
+  await page.evaluate(() => {
+    const f = document.querySelector('script-figures');
+    f.drawings.set(f.key(window.mp.figures()[0]), [[{ kind: 'tangent', series: 1, at: 0.5, from: 0.3, to: 0.7 }, { kind: 'hline', y: 1 }, { kind: 'vline', x: 0.12 }]]);
+    f.requestUpdate();
+  });
+  await page.waitForTimeout(300);
+  const svg3 = await download(() => page.locator('script-figures .sa-fig-tools').first().locator('button:text-is("SVG")').click());
+  const violet = /#c026d3|192,38,211|#f472b6|244,114,182|#ea580c/i.test(svg3.text);
+  // Kästchen hinter den Beschriftungen (weiß, Deckkraft 0,9 im Stil „bericht“) dürfen sich nicht überlappen
+  const halos = [...svg3.text.matchAll(/<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.]+)" height="([\d.]+)" fill="rgba\(255,255,255,0.9\)"/g)].map(m => m.slice(1, 5).map(Number));
+  const overlap = halos.some((a, i) => halos.some((b, j) => j > i && a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]));
+  const dashed = /stroke="#000000"[^>]*stroke-dasharray/.test(svg3.text);
+  if (process.env.DEBUG_SVG) (await import('node:fs')).writeFileSync(process.env.DEBUG_SVG, svg3.text);
+  check(!violet && halos.length >= 4 && !overlap && dashed && svg3.text.includes('Steigung'),
+    `Zeichnungen im Stil „bericht“: Export ohne Violett und ohne Griffe, Tangente schwarz gestrichelt, ${halos.length} Beschriftungen ohne Überlappung`);
   // Im Plotfenster umgestellt: „Standard“ hebt den Stil des Skripts auf
   await page.locator('script-figures .sa-fig-tools').first().locator('button:text-is("Stil")').click();
   await page.click('dialog.style-dialog li:has-text("Standard")');

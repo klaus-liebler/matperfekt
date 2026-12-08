@@ -33,5 +33,11 @@
   },
   "legend": {
     "location": "se"
+  },
+  "annotations": {
+    "color": "#c00000",
+    "lineWidth": 2.5,
+    "tangentStyle": "--",
+    "fontSize": 15
   }
 }

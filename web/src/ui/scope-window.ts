@@ -100,7 +100,7 @@ export class ScopeWindow extends LitElement {
     this.plot = plots.find(p => p);
     this.axesCount = plots.length;
     const dark = resolveStyle(this.plotStyle, this.dark).dark;
-    this.drawAxes.forEach(a => this.tools.paint(g, a.index, a.plotted, a.curves, { dark, xUnit: this.xUnit }));
+    this.drawAxes.forEach(a => this.tools.paint(g, a.index, a.plotted, a.curves, { dark, xUnit: this.xUnit, style: this.plotStyle }));
   }
 
   /** Diagramm in einen Zeichenkontext (Bildschirm hell oder dunkel nach Wahl, Export hell, außer der Stil sagt anderes); merkt die Achsen für die Zeichenwerkzeuge */
@@ -122,7 +122,7 @@ export class ScopeWindow extends LitElement {
     const c = this.canvas, w = c?.clientWidth || this.pos.w, h = c?.clientHeight || this.pos.h, keep = this.drawAxes;
     const done = saveImage(kind, this.name, w, h, g => {
       this.paint(g, w, h, false);
-      this.drawAxes.forEach(a => paintDrawings(g, a.plotted, this.pos.drawings?.[a.index] ?? [], a.curves, { xUnit: this.xUnit }));
+      this.drawAxes.forEach(a => paintDrawings(g, a.plotted, this.pos.drawings?.[a.index] ?? [], a.curves, { xUnit: this.xUnit, style: this.plotStyle }));
     });
     this.drawAxes = keep;
     return done;

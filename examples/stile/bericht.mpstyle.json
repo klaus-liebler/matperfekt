@@ -43,5 +43,15 @@
     "location": "ne",
     "box": true,
     "frame": "#000000"
+  },
+  "annotations": {
+    "color": "#000000",
+    "lineStyle": "-",
+    "tangentStyle": "--",
+    "lineWidth": 1,
+    "marker": "#000000",
+    "text": "#000000",
+    "labelBackground": "#ffffff",
+    "labelAlpha": 0.9
   }
 }

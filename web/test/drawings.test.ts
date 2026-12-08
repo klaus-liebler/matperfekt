@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { crossings, curveCrossings, defaultTangentWindow, findInflection, fitWindow, handlesOf, infiniteLines, intersect, maxTangentWindow, paintDrawings, slopeAt, tangentLine, validDrawings, type Drawing } from '../src/ui/drawings';
 import { drawPlotOn } from '../src/ui/scope';
 import { SvgContext } from '../src/ui/svg-context';
+import { EXAMPLE_STYLES, resolveAnnotations, type PlotStyle } from '../src/ui/plot-style';
 
 /** PT2 mit zwei gleichen Zeitkonstanten T, Sprung der Höhe 1 bei tS, Verstärkung K; gleichverteiltes Rauschen ±noise (fester Startwert) */
 function pt2(K: number, T: number, tS: number, noise: number) {
@@ -140,5 +141,54 @@ describe('Zeichnungen: Wendetangente und Schnittpunkte', () => {
     expect(validDrawings([[{ kind: 'line', a: { x: 0, y: 1 }, b: { x: 2, y: 3 } }], [], [{ kind: 'tangent', series: 1, at: 1, from: 0.5, to: 1.5 }]])).toBe(true);
     for (const bad of [[{ kind: 'kreis' }], [[{ kind: 'line', a: { x: 0 }, b: { x: 1, y: 1 } }]], [[{ kind: 'tangent', series: -1, at: 0, from: 0, to: 1 }]], 'x'])
       expect(validDrawings(bad)).toBe(false);
+  });
+});
+
+// Zeichenwerkzeuge im Plot-Stil: Linien, Schnittpunkte und Beschriftungen nehmen den Stil an (sie stehen im Export),
+// Griffe und Fensterband bleiben farbig und erscheinen nur am Bildschirm. Beschriftungen weichen einander aus.
+describe('Zeichnungen im Plot-Stil', () => {
+  const K = 2, T = 1;
+  const VIOLET = /#c026d3|192,38,211|#f472b6|244,114,182/i;
+  const bericht = EXAMPLE_STYLES.find(e => e.name === 'bericht')!.style;
+  const exported = (style: PlotStyle | null, handles = false) => {
+    const c = pt2(K, T, 1, 0), r = construct(c, 0.05), g = new SvgContext();
+    const p = drawPlotOn(g, 640, 300, [{ x: c.x, y: c.y, label: 'y' }], { xUnit: ' s', style })!;
+    paintDrawings(g, p, r.drawings, [c], { xUnit: ' s', style, handles, selected: handles ? -1 : undefined });
+    return g.toString(640, 300);
+  };
+
+  it('ohne Stil wie bisher: Violett, Tangente gestrichelt 7/4', () => {
+    const a = resolveAnnotations(null);
+    expect([a.ink, a.text, a.tangentDash, a.font]).toEqual(['#c026d3', '#1e293b', [7, 4], '11px system-ui']);
+    expect(resolveAnnotations(null, true).ink).toBe('#f472b6');
+    expect(exported(null)).toMatch(VIOLET);
+  });
+
+  it('Stil ohne Angaben zu Zeichnungen: Farben aus dem Text des Stils, kein Violett', () => {
+    const a = resolveAnnotations({ colors: { text: '#123456' } });
+    expect([a.ink, a.text, a.marker]).toEqual(['#123456', '#123456', '#123456']);
+    expect(a.control).toBe('#c026d3'); // Griffe bleiben farbig
+  });
+
+  it('Stil „bericht“: Export schwarz, ohne Violett, ohne Griffe und Fensterband', () => {
+    const a = resolveAnnotations(bericht);
+    expect([a.ink, a.lineDash, a.tangentDash]).toEqual(['#000000', [], [6, 4]]);
+    const svg = exported(bericht);
+    expect(svg).not.toMatch(VIOLET);
+    expect(svg).toContain('Δ = 2,718 s');
+    // am Bildschirm (mit Griffen) sind Bedienhilfen farbig
+    expect(exported(bericht, true)).toMatch(VIOLET);
+  });
+
+  it('dicht beieinander liegende Schnittpunkte: Beschriftungen überlappen nicht', () => {
+    // zwei fast gleiche Kurven, eine Senkrechte schneidet beide 3 px auseinander
+    const x = Array.from({ length: 101 }, (_, i) => i / 10), c1 = { x, y: x.map(v => v / 10) }, c2 = { x, y: x.map(v => v / 10 + 0.012) };
+    const g = new SvgContext(), p = drawPlotOn(g, 640, 300, [{ ...c1, label: 'a' }, { ...c2, label: 'b' }], { xUnit: ' s' })!;
+    const boxes = paintDrawings(g, p, [{ kind: 'vline', x: 5 }, { kind: 'hline', y: 0.5 }], [c1, c2], { xUnit: ' s' });
+    expect(boxes.length).toBeGreaterThanOrEqual(4);
+    for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i], b = boxes[j];
+      expect(a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h, `${a.text} überlappt ${b.text}`).toBe(false);
+    }
   });
 });

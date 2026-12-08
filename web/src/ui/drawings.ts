@@ -6,6 +6,7 @@
 // die Ersatztotzeit T_E und die Ausgleichszeit T_B.
 import { SERIES } from '@klaus-liebler/ui-shell/ui/colors.ts';
 import { DARK_SERIES, type Ctx2D, type GuideLine, type Plotted } from './scope';
+import { resolveAnnotations, type PlotStyle } from './plot-style';
 
 export interface Pt { x: number; y: number }
 /** Gerade durch zwei Punkte; Waagrechte bei y; Senkrechte bei x; Tangente an Linie series des Teilbilds bei at, Ausgleich über [from, to] */
@@ -250,32 +251,61 @@ export const edgeHandleY = (p: Plotted) => p.y(p.area.y + 9);
 
 export interface PaintOptions {
   dark?: boolean; xUnit?: string;
-  /** ausgewählte Zeichnung (Index), Griffe zeigen (Bildschirm, nicht beim Export) */
+  /** ausgewählte Zeichnung (Index), Griffe und Fensterband zeigen (Bildschirm, nicht beim Export) */
   selected?: number; handles?: boolean;
   guides?: GuideLine[];
+  /** Plot-Stil: Linien, Schnittpunkte und Beschriftungen in seinen Farben (annotations), sonst Violett wie bisher */
+  style?: PlotStyle | null;
 }
 
-/** Zeichnungen, Schnittpunkte und Beschriftungen in ein mit drawPlotOn gezeichnetes Teilbild */
-export function paintDrawings(g: Ctx2D, p: Plotted, drawings: Drawing[], curves: Curve[], o: PaintOptions = {}) {
-  if (!drawings.length || p.log) return;
-  const { x: L, y: T, w: W, h: H } = p.area, unit = o.xUnit ?? '';
-  const ink = o.dark ? '#f472b6' : '#c026d3', sel = o.dark ? '#fde047' : '#ea580c', text = o.dark ? '#f1f5f9' : '#1e293b', halo = o.dark ? 'rgba(17,21,28,0.85)' : 'rgba(255,255,255,0.85)';
+/** Kästchen einer Beschriftung in Pixeln */
+export interface LabelBox { x: number; y: number; w: number; h: number; text: string }
+
+const overlaps = (a: LabelBox, b: LabelBox) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+/**
+ * Zeichnungen, Schnittpunkte und Beschriftungen in ein mit drawPlotOn gezeichnetes Teilbild. Beschriftungen weichen einander
+ * aus (erst senkrecht versetzt, dann auf die andere Seite des Punkts, mit kurzer Führungslinie). Gibt die Kästchen zurück.
+ */
+export function paintDrawings(g: Ctx2D, p: Plotted, drawings: Drawing[], curves: Curve[], o: PaintOptions = {}): LabelBox[] {
+  const boxes: LabelBox[] = [];
+  if (!drawings.length || p.log) return boxes;
+  const { x: L, y: T, w: W, h: H } = p.area, unit = o.xUnit ?? '', a = resolveAnnotations(o.style, o.dark);
+  const screen = !!o.handles, inkOf = (i: number) => (screen && i === o.selected ? a.selected : a.ink);
   const lines = infiniteLines(drawings, curves, o.guides);
   // Farbe und Name der Kurve unter einer Tangente (nur nötig, wenn das Teilbild mehrere Kurven hat)
   const palette = o.dark ? DARK_SERIES : (SERIES as readonly string[]), many = curves.length > 1;
   const curveColor = (k: number) => curves[k]?.color ?? palette[k % palette.length];
   const curveName = (k: number) => (many ? `${curves[k]?.label || `Kurve ${k + 1}`}: ` : '');
   g.save(); g.beginPath(); g.rect(L, T, W, H); g.clip();
-  g.font = '11px system-ui';
-  const label = (s: string, x: number, y: number, color = text) => {
+  g.font = a.font;
+  const lh = Math.round(a.size * 1.2) + 1;
+  /** Beschriftung bei (x, y) (Grundlinie); anchor: Punkt, zu dem sie gehört (Ausweichen auf die andere Seite, Führungslinie) */
+  const label = (s: string, x: number, y: number, color = a.text, anchor?: { x: number; y: number }) => {
     const w = g.measureText(s).width;
-    x = Math.min(Math.max(x, L + 2), L + W - w - 2); y = Math.min(Math.max(y, T + 12), T + H - 3);
-    g.fillStyle = halo; g.fillRect(x - 2, y - 10, w + 4, 13); g.fillStyle = color; g.fillText(s, x, y);
+    const fit = (cx: number, cy: number): LabelBox => {
+      const bx = Math.min(Math.max(cx, L + 2), L + W - w - 2), by = Math.min(Math.max(cy, T + a.size + 1), T + H - 3);
+      return { x: bx - 2, y: by - a.size + 1, w: w + 4, h: lh, text: s };
+    };
+    // Reihenfolge: an Ort und Stelle, senkrecht versetzt (nah zuerst), auf der anderen Seite des Punkts, dann seitlich weiter weg
+    const left = anchor ? 2 * anchor.x - x - w : x, steps = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 8, -8, 10, -10];
+    const tries = [...steps.map(k => fit(x, y + k * lh)), ...steps.map(k => fit(left, y + k * lh)), ...[1, 2, 3].flatMap(k => steps.slice(0, 7).map(j => fit(x + k * (w + 12), y + j * lh)))];
+    // Fläche, um die sich ein Kästchen mit den schon gesetzten überdeckt (passt nichts frei: am wenigsten überdeckt)
+    const cover = (b: LabelBox) => boxes.reduce((sum, q) => sum + Math.max(0, Math.min(b.x + b.w, q.x + q.w) - Math.max(b.x, q.x)) * Math.max(0, Math.min(b.y + b.h, q.y + q.h) - Math.max(b.y, q.y)), 0);
+    const box = tries.find(b => !boxes.some(q => overlaps(b, q))) ?? tries.reduce((best, b) => (cover(b) < cover(best) ? b : best));
+    const first = tries[0];
+    if (anchor && (box.y !== first.y || box.x !== first.x)) {
+      // Führungslinie vom Punkt zur nächsten Ecke des Kästchens
+      const ex = Math.min(Math.max(anchor.x, box.x), box.x + box.w), ey = Math.min(Math.max(anchor.y, box.y), box.y + box.h);
+      g.strokeStyle = color; g.lineWidth = 0.75; g.setLineDash([]); g.beginPath(); g.moveTo(anchor.x, anchor.y); g.lineTo(ex, ey); g.stroke();
+    }
+    boxes.push(box);
+    g.fillStyle = a.halo; g.fillRect(box.x, box.y, box.w, box.h); g.fillStyle = color; g.fillText(s, box.x + 2, box.y + a.size - 1);
   };
   for (const l of lines) {
     if (l.source < 0) continue;
     const big = 4 * (W + H);
-    g.strokeStyle = l.source === o.selected ? sel : ink; g.lineWidth = 1.5; g.setLineDash(drawings[l.source].kind === 'tangent' ? [7, 4] : []);
+    g.strokeStyle = inkOf(l.source); g.lineWidth = a.width; g.setLineDash(drawings[l.source].kind === 'tangent' ? a.tangentDash : a.lineDash);
     g.beginPath();
     if (l.vertical) { const x = p.px(l.x0); g.moveTo(x, T); g.lineTo(x, T + H); }
     else {
@@ -285,58 +315,63 @@ export function paintDrawings(g: Ctx2D, p: Plotted, drawings: Drawing[], curves:
     }
     g.stroke(); g.setLineDash([]);
   }
-  // Tangenten: Ausgleichsfenster als blasses Band über die ganze Höhe, auf der Tangente dick; Steigung und Fenster als Text
+  // Tangenten: Ausgleichsfenster (Bedienhilfe, nur am Bildschirm) als blasses Band, auf der Tangente dick; Steigung und Fenster als Text
+  const tangentText: { s: string; x: number; y: number; m: { x: number; y: number } }[] = [];
   drawings.forEach((d, i) => {
     if (d.kind !== 'tangent') return;
     const c = curves[d.series], t = c && tangentLine(d, c);
     if (!t) return;
-    const on = (x: number) => [p.px(x), p.py(t.y + t.slope * (x - t.x))] as const, a = on(d.from), b = on(d.to);
-    g.fillStyle = i === o.selected ? (o.dark ? 'rgba(253,224,71,0.12)' : 'rgba(234,88,12,0.08)') : (o.dark ? 'rgba(244,114,182,0.12)' : 'rgba(192,38,211,0.08)');
-    g.fillRect(Math.min(a[0], b[0]), T, Math.abs(b[0] - a[0]), H);
-    g.strokeStyle = i === o.selected ? sel : ink; g.lineWidth = 4; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
+    const on = (x: number) => [p.px(x), p.py(t.y + t.slope * (x - t.x))] as const, lo = on(d.from), hi = on(d.to);
+    if (screen) {
+      g.fillStyle = i === o.selected ? a.bandSelected : a.band;
+      g.fillRect(Math.min(lo[0], hi[0]), T, Math.abs(hi[0] - lo[0]), H);
+      g.strokeStyle = i === o.selected ? a.selected : a.control; g.lineWidth = 4; g.beginPath(); g.moveTo(lo[0], lo[1]); g.lineTo(hi[0], hi[1]); g.stroke();
+    }
     const m = on(d.at);
-    label(`${curveName(d.series)}Steigung ${fmt(t.slope)}${unit ? '/s' : ''} bei ${fmt(d.at)}${unit} (Fenster ${fmt(Math.abs(d.to - d.from))}${unit})`, Math.max(a[0], b[0]) + 8, m[1] + 16);
+    tangentText.push({ s: `${curveName(d.series)}Steigung ${fmt(t.slope)}${unit ? '/s' : ''} bei ${fmt(d.at)}${unit} (Fenster ${fmt(Math.abs(d.to - d.from))}${unit})`, x: Math.max(lo[0], hi[0]) + 8, y: m[1] + 16, m: { x: m[0], y: m[1] } });
   });
   // Waagrechte und Senkrechte: Wert an der Linie, Schnittpunkte mit den Kurven (höchstens fünf je Kurve) mit Koordinaten
   const curveCross: Pt[] = [];
   drawings.forEach((d, i) => {
     if (d.kind !== 'hline' && d.kind !== 'vline') return;
-    const color = i === o.selected ? sel : ink;
-    if (d.kind === 'hline') label(`y = ${fmt(d.y)}`, L + 4, p.py(d.y) - 4, color);
-    else label(`${unit ? 't' : 'x'} = ${fmt(d.x)}${unit}`, p.px(d.x) + 4, T + 12, color);
+    if (d.kind === 'hline') label(`y = ${fmt(d.y)}`, L + 4, p.py(d.y) - 4, inkOf(i));
+    else label(`${unit ? 't' : 'x'} = ${fmt(d.x)}${unit}`, p.px(d.x) + 4, T + 12, inkOf(i));
     curves.forEach(c => curveCross.push(...curveCrossings(d, c).slice(0, 5)));
   });
-  for (const q of curveCross) {
-    const x = p.px(q.x), y = p.py(q.y);
-    if (x < L || x > L + W || y < T || y > T + H) continue;
-    g.fillStyle = ink; g.strokeStyle = halo; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 4, 0, 2 * Math.PI); g.fill(); g.stroke();
-    label(`(${fmt(q.x)}${unit} | ${fmt(q.y)})`, x + 7, y + 14);
-  }
+  const dot = (x: number, y: number, fill: string) => { g.fillStyle = fill; g.strokeStyle = a.halo; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 4, 0, 2 * Math.PI); g.fill(); g.stroke(); };
+  const inside = (x: number, y: number) => x >= L && x <= L + W && y >= T && y <= T + H;
+  const shownCross = curveCross.filter(q => inside(p.px(q.x), p.py(q.y)));
+  const cross = crossings(lines).filter(q => inside(p.px(q.x), p.py(q.y)));
+  // erst alle Punkte, dann die Beschriftungen (die weichen einander aus, aber nicht den Punkten)
+  for (const q of shownCross) dot(p.px(q.x), p.py(q.y), a.ink);
+  for (const q of cross) dot(p.px(q.x), p.py(q.y), a.marker);
+  for (const q of shownCross) { const x = p.px(q.x), y = p.py(q.y); label(`(${fmt(q.x)}${unit} | ${fmt(q.y)})`, x + 7, y + 14, a.text, { x, y }); }
   // Schnittpunkte mit Koordinaten; auf einer Tangente zusätzlich der Abstand in x zwischen ihren Schnittpunkten (T_B)
-  const cross = crossings(lines).filter(q => { const x = p.px(q.x), y = p.py(q.y); return x >= L && x <= L + W && y >= T && y <= T + H; });
   for (const q of cross) {
     const x = p.px(q.x), y = p.py(q.y);
-    g.fillStyle = text; g.strokeStyle = halo; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 4, 0, 2 * Math.PI); g.fill(); g.stroke();
     // Rest unter einem Tausendstel des Achsbereichs ist Rundung (Gerade von Hand bei 0): als 0 zeigen
     const zero = (v: number, span: number) => (Math.abs(v) < Math.abs(span) * 1e-3 ? 0 : v);
-    label(`(${fmt(zero(q.x, p.xlim[1] - p.xlim[0]))}${unit} | ${fmt(zero(q.y, p.ylim[1] - p.ylim[0]))})`, x + 7, y - 6);
+    label(`(${fmt(zero(q.x, p.xlim[1] - p.xlim[0]))}${unit} | ${fmt(zero(q.y, p.ylim[1] - p.ylim[0]))})`, x + 7, y - 6, a.text, { x, y });
   }
+  for (const t of tangentText) label(t.s, t.x, t.y, a.text, t.m);
   drawings.forEach((d, i) => {
     if (d.kind !== 'tangent') return;
-    const xs = cross.filter(q => q.a === i || q.b === i).map(q => q.x).sort((a, b) => a - b);
+    const xs = cross.filter(q => q.a === i || q.b === i).map(q => q.x).sort((u, v) => u - v);
     if (xs.length < 2) return;
     const lo = xs[0], hi = xs[xs.length - 1], y = Math.min(T + H - 4, Math.max(...cross.filter(q => q.a === i || q.b === i).map(q => p.py(q.y))) + 18);
-    g.strokeStyle = g.fillStyle = i === o.selected ? sel : ink; g.lineWidth = 1; g.beginPath(); g.moveTo(p.px(lo), y - 4); g.lineTo(p.px(hi), y - 4); g.stroke();
-    label(`Δ = ${fmt(hi - lo)}${unit}`, (p.px(lo) + p.px(hi)) / 2 - 24, y + 9, i === o.selected ? sel : ink);
+    g.strokeStyle = g.fillStyle = inkOf(i); g.lineWidth = 1; g.beginPath(); g.moveTo(p.px(lo), y - 4); g.lineTo(p.px(hi), y - 4); g.stroke();
+    label(`Δ = ${fmt(hi - lo)}${unit}`, (p.px(lo) + p.px(hi)) / 2 - 24, y + 9, inkOf(i));
   });
-  if (o.handles) drawings.forEach((d, i) => {
+  // Griffe: Bedienhilfe, immer farbig, nur am Bildschirm
+  if (screen) drawings.forEach((d, i) => {
+    const ctl = i === o.selected ? a.selected : a.control;
     handlesOf(d, curves, edgeHandleY(p), p).forEach((h, k) => {
       const x = p.px(h.x), y = p.py(h.y);
-      g.fillStyle = i === o.selected ? sel : ink; g.strokeStyle = o.dark ? '#111' : 'white'; g.lineWidth = 1.5; g.beginPath();
+      g.fillStyle = ctl; g.strokeStyle = a.handleStroke; g.lineWidth = 1.5; g.beginPath();
       // Tangente: runder Griff im Berührpunkt, Fensterränder als schmale Leisten oben am Band
       // Berührpunkt bei mehreren Kurven in der Farbe seiner Kurve, mit Ring in der Farbe der Zeichnung
       if (d.kind === 'tangent') {
-        if (k === 0) { g.arc(x, y, 6, 0, 2 * Math.PI); if (many) { g.fillStyle = curveColor(d.series); g.strokeStyle = i === o.selected ? sel : ink; g.lineWidth = 2.5; } }
+        if (k === 0) { g.arc(x, y, 6, 0, 2 * Math.PI); if (many) { g.fillStyle = curveColor(d.series); g.strokeStyle = ctl; g.lineWidth = 2.5; } }
         else g.rect(x - 2.5, y - 8, 5, 16);
       }
       else g.rect(x - 4.5, y - 4.5, 9, 9);
@@ -344,6 +379,7 @@ export function paintDrawings(g: Ctx2D, p: Plotted, drawings: Drawing[], curves:
     });
   });
   g.restore();
+  return boxes;
 }
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);

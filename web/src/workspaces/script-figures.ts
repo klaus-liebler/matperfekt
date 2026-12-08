@@ -132,7 +132,7 @@ export class ScriptFigures extends LitElement {
       const a = scripts.figures[i]?.axes[k];
       if (!a) return;
       const p = drawPlot(c, seriesOf(a), axesOptions(a, { cursors: this.cursors.get(a), style: this.styleOf(scripts.figures[i]) }));
-      if (p) { this.plotted.set(a, p); this.toolsOf(scripts.figures[i]).paint(c.getContext('2d')!, k, p, seriesOf(a), { guides: a.lines, xUnit: isTime(a.xlabel) ? ' s' : '' }); }
+      if (p) { this.plotted.set(a, p); this.toolsOf(scripts.figures[i]).paint(c.getContext('2d')!, k, p, seriesOf(a), { guides: a.lines, xUnit: isTime(a.xlabel) ? ' s' : '', style: this.styleOf(scripts.figures[i]) }); }
     }));
   }
 
@@ -144,7 +144,7 @@ export class ScriptFigures extends LitElement {
     const cell = canvases.length ? canvases[0].clientHeight / (f.axes[0]?.rowSpan ?? 1) : 300;
     const d = this.drawings.get(this.key(f)) ?? [], style = this.styleOf(f);
     return saveImage(kind, f.title || f.axes[0]?.title || '', width, figureTop(f, style) + cell * f.rows,
-      g => paintFigure(g, f, width, cell, (k, p, a) => paintDrawings(g, p, d[k] ?? [], seriesOf(a), { guides: a.lines, xUnit: isTime(a.xlabel) ? ' s' : '' }), style));
+      g => paintFigure(g, f, width, cell, (k, p, a) => paintDrawings(g, p, d[k] ?? [], seriesOf(a), { guides: a.lines, xUnit: isTime(a.xlabel) ? ' s' : '', style }), style));
   }
 
   /** Messlinien an oder aus; neu gesetzt bei einem und zwei Dritteln des sichtbaren Bereichs (bei log. Achse geometrisch) */

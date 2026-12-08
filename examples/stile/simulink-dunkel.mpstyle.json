@@ -30,5 +30,13 @@
   },
   "legend": {
     "frame": "#7f7f7f"
+  },
+  "annotations": {
+    "color": "#ffffff",
+    "tangentStyle": "--",
+    "marker": "#ffff00",
+    "text": "#e6e6e6",
+    "labelBackground": "#000000",
+    "labelAlpha": 0.75
   }
 }

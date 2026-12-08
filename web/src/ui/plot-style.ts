@@ -72,6 +72,25 @@ export interface PlotStyle {
   };
   /** Sichtbare Elemente */
   show?: { title?: boolean; labels?: boolean; tickLabels?: boolean };
+  /**
+   * Zeichen- und Messwerkzeuge, soweit sie Inhalt des Diagramms sind und im Export stehen (Gerade, Waagrechte, Senkrechte,
+   * Tangente, Schnittpunkte, Beschriftungen). Griffe und Fensterband sind Bedienhilfe: farbig, nur am Bildschirm.
+   * Fehlt etwas, kommt es aus Text- und Hintergrundfarbe des Stils.
+   */
+  annotations?: {
+    /** Linien und Schnittpunkte mit den Kurven */
+    color?: string;
+    /** Linienart von Geraden, Waagrechten und Senkrechten (Vorgabe durchgezogen); von Tangenten (Vorgabe gestrichelt) */
+    lineStyle?: LineStyle; tangentStyle?: LineStyle;
+    /** Linienbreite in px (Vorgabe 1.5) */
+    lineWidth?: number;
+    /** Schnittpunkte zweier Linien (Vorgabe Textfarbe) */
+    marker?: string;
+    /** Beschriftungen: Farbe, Schriftgröße in px (Familie aus font.family) */
+    text?: string; fontSize?: number;
+    /** Kästchen hinter den Beschriftungen (Vorgabe Hintergrundfarbe) und seine Deckkraft 0…1 (Vorgabe 0.85) */
+    labelBackground?: string; labelAlpha?: number;
+  };
 }
 
 /** Linienfarben auf dunklem Grund (Scope-Fenster) */
@@ -115,6 +134,36 @@ export function resolveStyle(style?: PlotStyle | null, dark = false): Theme {
     titleWeight: f.titleBold === false ? '' : '600', interpreter: f.interpreter,
     legendShow: lg.show, legendLocation: lg.location, legendBox: lg.box ?? true, legendFrame: lg.frame,
     showTitle: sh.title ?? true, showLabels: sh.labels ?? true, showTickLabels: sh.tickLabels ?? true,
+  };
+}
+
+/** Farben und Linien der Zeichenwerkzeuge: Inhalt (ink, text, marker, halo, Linien, Schrift) und Bedienhilfe (control, selected, band) */
+export interface AnnotationTheme {
+  ink: string; text: string; marker: string; halo: string;
+  width: number; lineDash: number[]; tangentDash: number[]; font: string; size: number;
+  /** Griffe, Fensterband und Auswahl: immer farbig (Violett bzw. Pink, Auswahl orange bzw. gelb), nur am Bildschirm */
+  control: string; selected: string; band: string; bandSelected: string; handleStroke: string;
+}
+
+/** Zeichenwerkzeuge im Stil; ohne Stil wie bisher */
+export function resolveAnnotations(style?: PlotStyle | null, dark = false): AnnotationTheme {
+  const t = resolveStyle(style, dark);
+  const controls = {
+    control: t.dark ? '#f472b6' : '#c026d3', selected: t.dark ? '#fde047' : '#ea580c',
+    band: t.dark ? 'rgba(244,114,182,0.12)' : 'rgba(192,38,211,0.08)', bandSelected: t.dark ? 'rgba(253,224,71,0.12)' : 'rgba(234,88,12,0.08)',
+    handleStroke: t.dark ? '#111' : 'white',
+  };
+  if (!style) {
+    const text = t.dark ? '#f1f5f9' : '#1e293b';
+    return { ...controls, ink: controls.control, text, marker: text, halo: t.dark ? 'rgba(17,21,28,0.85)' : 'rgba(255,255,255,0.85)',
+      width: 1.5, lineDash: [], tangentDash: [7, 4], font: '11px system-ui', size: 11 };
+  }
+  const a = style.annotations ?? {}, width = a.lineWidth ?? 1.5, size = a.fontSize ?? Math.max(9, t.size), text = a.text ?? t.text;
+  const back = a.labelBackground ?? t.background ?? (t.dark ? DARK_BACKGROUND : '#ffffff');
+  return {
+    ...controls, ink: a.color ?? t.text, text, marker: a.marker ?? text, halo: withAlpha(back, a.labelAlpha ?? 0.85),
+    width, lineDash: dashOf(a.lineStyle ?? '-', width) ?? [], tangentDash: dashOf(a.tangentStyle ?? '--', width) ?? [7, 4],
+    font: `${size}px ${t.family}`, size,
   };
 }
 
@@ -212,6 +261,10 @@ export const PLOT_STYLE_SCHEMA = {
     }),
     legend: obj('Legende', { show: { type: 'boolean' }, location: { enum: ['ne', 'nw', 'se', 'sw'] }, box: { type: 'boolean' }, frame: COLOR }),
     show: obj('Sichtbare Elemente', { title: { type: 'boolean' }, labels: { type: 'boolean' }, tickLabels: { type: 'boolean' } }),
+    annotations: obj('Zeichen- und Messwerkzeuge im Diagramm und Export (Griffe bleiben farbig)', {
+      color: COLOR, lineStyle: LINE, tangentStyle: LINE, lineWidth: num(0.25, 8, 'px'), marker: COLOR, text: COLOR,
+      fontSize: num(6, 40, 'px'), labelBackground: COLOR, labelAlpha: num(0, 1, 'Deckkraft des Kästchens hinter Beschriftungen'),
+    }),
   }),
 } as const;
 
@@ -276,6 +329,7 @@ export const EXAMPLE_STYLES: { name: string; style: PlotStyle }[] = [
     axes: { box: true, tickDir: 'in', tickLength: 5, minorTicks: true, grid: true, gridStyle: ':', gridAlpha: 0.35, minorGrid: false },
     font: { family: 'Arial, Helvetica, sans-serif', size: 10, titleSize: 11 },
     legend: { location: 'ne', box: true, frame: '#000000' },
+    annotations: { color: '#000000', lineStyle: '-', tangentStyle: '--', lineWidth: 1, marker: '#000000', text: '#000000', labelBackground: '#ffffff', labelAlpha: 0.9 },
   } },
   { name: 'praesentation', style: {
     name: 'Präsentation (groß)',
@@ -286,6 +340,7 @@ export const EXAMPLE_STYLES: { name: string; style: PlotStyle }[] = [
     axes: { grid: true, gridWidth: 1.5, tickDir: 'out', tickLength: 6, box: false, lineWidth: 1.5 },
     font: { size: 16, titleSize: 20, labelSize: 17, legendSize: 16 },
     legend: { location: 'se' },
+    annotations: { color: '#c00000', lineWidth: 2.5, tangentStyle: '--', fontSize: 15 },
   } },
   { name: 'simulink-dunkel', style: {
     name: 'Simulink-dunkel',
@@ -295,6 +350,7 @@ export const EXAMPLE_STYLES: { name: string; style: PlotStyle }[] = [
     lines: { width: 1.5 },
     axes: { box: true, grid: true, gridStyle: ':', tickDir: 'in' },
     legend: { frame: '#7f7f7f' },
+    annotations: { color: '#ffffff', tangentStyle: '--', marker: '#ffff00', text: '#e6e6e6', labelBackground: '#000000', labelAlpha: 0.75 },
   } },
 ];
 

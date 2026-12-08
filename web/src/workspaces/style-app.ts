@@ -8,8 +8,14 @@ import { setAppRibbon } from '@klaus-liebler/ui-shell/shell/ribbon.ts';
 import { loadMonaco, type Monaco } from '../editor/monaco';
 import { documents, type TextDoc } from '../project/documents';
 import { project } from '../project/project';
-import { checkStyle, previewSeries, resolveStyle, setPath, styleText, type PlotStyle } from '../ui/plot-style';
+import { checkStyle, previewSeries, resolveAnnotations, resolveStyle, setPath, styleText, type PlotStyle } from '../ui/plot-style';
 import { drawPlot } from '../ui/scope';
+import { paintDrawings, type Drawing } from '../ui/drawings';
+
+/** Vorschau der Zeichenwerkzeuge: Tangente an PT1 mit T_B zwischen 0 und 1, Senkrechte mit Schnittpunkten (wie im Export, ohne Griffe) */
+const PREVIEW_DRAWINGS: Drawing[] = [
+  { kind: 'tangent', series: 3, at: 0.4, from: 0.3, to: 0.5 }, { kind: 'hline', y: 0 }, { kind: 'hline', y: 1 }, { kind: 'vline', x: 4.5 },
+];
 
 type FieldKind = 'text' | 'number' | 'color' | 'bool' | 'select' | 'list' | 'colors';
 interface Field { path: string; label: string; kind: FieldKind; options?: [string, string][]; min?: number; max?: number; step?: number; title?: string }
@@ -66,6 +72,17 @@ export const STYLE_FORM: { group: string; fields: Field[] }[] = [
     { path: 'legend.location', label: 'Ecke', kind: 'select', options: [['ne', 'rechts oben'], ['nw', 'links oben'], ['se', 'rechts unten'], ['sw', 'links unten']] },
     { path: 'legend.box', label: 'Hintergrund', kind: 'bool' },
     { path: 'legend.frame', label: 'Rahmenfarbe', kind: 'color' },
+  ] },
+  { group: 'Zeichenwerkzeuge', fields: [
+    { path: 'annotations.color', label: 'Linien', kind: 'color', title: 'Gerade, Tangente, Waagrechte, Senkrechte und ihre Schnittpunkte mit den Kurven (Griffe bleiben farbig)' },
+    { path: 'annotations.lineStyle', label: 'Linienart', kind: 'select', options: LINES, title: 'Gerade, Waagrechte, Senkrechte' },
+    { path: 'annotations.tangentStyle', label: 'Tangente', kind: 'select', options: LINES },
+    { path: 'annotations.lineWidth', label: 'Breite', kind: 'number', min: 0.25, max: 8, step: 0.25 },
+    { path: 'annotations.marker', label: 'Schnittpunkte', kind: 'color', title: 'Schnittpunkt zweier Linien' },
+    { path: 'annotations.text', label: 'Beschriftung', kind: 'color' },
+    { path: 'annotations.fontSize', label: 'Schriftgröße', kind: 'number', min: 6, max: 40, step: 1 },
+    { path: 'annotations.labelBackground', label: 'Kästchen', kind: 'color', title: 'Hintergrund der Beschriftungen' },
+    { path: 'annotations.labelAlpha', label: 'Deckkraft', kind: 'number', min: 0, max: 1, step: 0.05, title: 'Deckkraft des Kästchens hinter den Beschriftungen' },
   ] },
   { group: 'Sichtbar', fields: [
     { path: 'show.title', label: 'Titel', kind: 'bool' },
@@ -167,7 +184,9 @@ export class StyleApp extends LitElement implements WorkspaceApp {
     if (!c || !c.clientWidth) return;
     const { style } = this.parsed, theme = resolveStyle(style, this.previewDark);
     c.style.background = theme.background ?? (theme.dark ? '#11151c' : '#ffffff');
-    drawPlot(c, previewSeries(), { title: style.name || 'Sprungantworten', xlabel: 'Zeit t in s', ylabel: 'Ausgang y', xUnit: '', dark: this.previewDark, style });
+    const series = previewSeries();
+    const p = drawPlot(c, series, { title: style.name || 'Sprungantworten', xlabel: 'Zeit t in s', ylabel: 'Ausgang y', xUnit: '', dark: this.previewDark, style });
+    if (p) paintDrawings(c.getContext('2d')!, p, PREVIEW_DRAWINGS, series, { dark: this.previewDark, style, xUnit: ' s' });
   }
 
   private field(f: Field, style: PlotStyle): TemplateResult {
@@ -186,7 +205,9 @@ export class StyleApp extends LitElement implements WorkspaceApp {
         @change=${(e: Event) => { const s = (e.target as HTMLInputElement).value.split(/[,;\s]+/).map(x => x.trim()).filter(Boolean); set(s.length ? s : undefined); }}>`; break;
       case 'color': {
         const key = { 'colors.background': 'background', 'colors.plotArea': 'plotArea', 'colors.text': 'text', 'colors.axis': 'label', 'colors.grid': 'grid', 'colors.minorGrid': 'fine', 'colors.legend': 'legend' }[f.path];
-        const shown = typeof v === 'string' ? v : String((key && theme[key]) ?? '');
+        const ann = resolveAnnotations(style, this.previewDark) as unknown as Record<string, unknown>;
+        const annKey = { 'annotations.color': 'ink', 'annotations.marker': 'marker', 'annotations.text': 'text' }[f.path];
+        const shown = typeof v === 'string' ? v : String((key && theme[key]) ?? (annKey && ann[annKey]) ?? '');
         input = html`<span class="sy-color"><input type="color" .value=${/^#[0-9a-f]{6}$/i.test(shown) ? shown : '#000000'} @input=${(e: Event) => set((e.target as HTMLInputElement).value)} title="Farbe wählen">
           <input id=${id} type="text" .value=${typeof v === 'string' ? v : ''} placeholder=${shown || 'Standard'} @change=${(e: Event) => set((e.target as HTMLInputElement).value.trim() || undefined)}>
           ${v !== undefined ? html`<button class="sy-x" title="Angabe entfernen (Standard)" @click=${() => set(undefined)}>✕</button>` : inherit('Standard')}</span>`;
