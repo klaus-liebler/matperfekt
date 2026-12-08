@@ -98,7 +98,7 @@ public class StateSpaceToolsTests
         SameTf(g, b.Sys, 1e-8);
         Assert.Equal(b.G, Hsvd(g));
         // Reduktion auf 2 Zustände: Fehler im Frequenzgang höchstens 2·(Summe der weggelassenen Hankel-Singulärwerte), hier bei ω → 0 fast erreicht
-        var r = Balred(g, 2);
+        var r = Balred(g, 2, "truncate");
         Assert.Equal(2, r.Order);
         foreach (var w in Logspace(-2, 2, 50))
         {
@@ -107,6 +107,8 @@ public class StateSpaceToolsTests
             double err = Complex.Abs(Poly.Eval(a.Num, x) / Poly.Eval(a.Den, x) - Poly.Eval(c.Num, x) / Poly.Eval(c.Den, x));
             Assert.True(err <= 2 * b.G[2] * (1 + 1e-6), $"Fehler {err} bei ω = {w}, D = {r.D[0, 0]}");
         }
+        // Vorgabe wie MATLAB: matchdc, die statische Verstärkung bleibt genau
+        Assert.Equal(DcGain(g), DcGain(Balred(g, 1)), 12);
         Assert.Contains("Minreal", Assert.Throws<ArgumentException>(() => Balreal(new Ss(Matrix.Diag(-1, -2), M([1], [0]), M([1, 1]), M([0])))).Message);
     }
 

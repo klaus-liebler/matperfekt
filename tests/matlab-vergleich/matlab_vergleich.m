@@ -426,6 +426,47 @@ R = t(R, 'est.lsim.mimo', @() auswahl(lsim(ss([0.9 0.1; 0 0.8], [1 0; 0 1], [1 0
 R = t(R, 'est.ekf.jacobi', @() filterLauf('ekf', true));
 R = t(R, 'est.ekf.numerisch', @() filterLauf('ekf', false));
 R = t(R, 'est.ukf', @() filterLauf('ukf', false));
+%% ---------------- Zustandsraum-Werkzeuge und Diskretisierung ----------------
+% Realisierungen sind nicht eindeutig: Modalform über die sortierten Einträge von A (Blöcke [σ ω; −ω σ] in beliebiger
+% Reihenfolge) und die Übertragungsfunktion, balreal über die Hankel-Singulärwerte und die Diagonale der Gramschen
+Pz = ss([0 1; -2 -3], [0; 1], [1 0], 0);
+Sm = ss([0 1 0; 0 0 1; -6 -8 -5], [0; 0; 1], [3 1 0], 0);
+Snm = ss(diag([-1 -2 -3]), [1; 0; 1], [1 1 0], 0);
+Gz = tf([1 3], conv(conv([1 1], [1 2]), [1 4]));
+Sd = ss([0 1; -1 -0.4], [0; 1], [1 0], 0);
+Gw = tf(1, [1 2 1]);
+R = t(R, 'ssw.ss2ss', @() ssAlle(ss2ss(Pz, [1 1; 0 2])));
+R = t(R, 'ssw.canon.modal.a', @() sort(reshape(ssdata(canon(Sm, 'modal')), 1, [])));
+R = t(R, 'ssw.canon.modal.num', @() tfnum(canon(Sm, 'modal')));
+R = t(R, 'ssw.canon.modal.den', @() tfden(canon(Sm, 'modal')));
+R = t(R, 'ssw.canon.companion', @() ssAlle(canon(Sm, 'companion')));
+R = t(R, 'ssw.minreal.ordnung', @() order(minreal(Snm)));
+R = t(R, 'ssw.minreal.num', @() tfnum(minreal(Snm)));
+R = t(R, 'ssw.minreal.den', @() tfden(minreal(Snm)));
+R = t(R, 'ssw.balreal.g', @() nth(2, 2, @balreal, ss(Gz))');
+R = t(R, 'ssw.balreal.wc', @() diag(gram(balreal(ss(Gz)), 'c'))');
+R = t(R, 'ssw.balreal.wo', @() diag(gram(balreal(ss(Gz)), 'o'))');
+R = t(R, 'ssw.hsvd', @() hsvd(Gz)');
+R = t(R, 'ssw.balred.matchdc.num', @() tfnum(balred(Gz, 2)));
+R = t(R, 'ssw.balred.matchdc.den', @() tfden(balred(Gz, 2)));
+R = t(R, 'ssw.balred.truncate.num', @() tfnum(balred(Gz, 2, balredOptions('StateElimMethod', 'Truncate'))));
+R = t(R, 'ssw.balred.truncate.den', @() tfden(balred(Gz, 2, balredOptions('StateElimMethod', 'Truncate'))));
+R = t(R, 'ssw.initial.kont', @() auswahl(initial(Sd, [1; 0], (0:0.1:10)'), [1 2 11 51 101]));
+R = t(R, 'ssw.initial.disk', @() auswahl(initial(c2d(Sd, 0.5), [1; -1], (0:0.5:10)'), [1 2 5 21]));
+R = t(R, 'c2d.foh.num', @() tfnum(c2d(Gw, 0.1, 'foh')));
+R = t(R, 'c2d.foh.den', @() tfden(c2d(Gw, 0.1, 'foh')));
+R = t(R, 'c2d.foh.ss.num', @() tfnum(c2d(Pz, 0.2, 'foh')));
+R = t(R, 'c2d.foh.ss.den', @() tfden(c2d(Pz, 0.2, 'foh')));
+R = t(R, 'c2d.matched.num', @() tfnum(c2d(Gz, 0.1, 'matched')));
+R = t(R, 'c2d.matched.den', @() tfden(c2d(Gz, 0.1, 'matched')));
+R = t(R, 'c2d.matched.int.num', @() tfnum(c2d(tf(1, [1 1 0]), 0.1, 'matched')));
+R = t(R, 'c2d.matched.int.den', @() tfden(c2d(tf(1, [1 1 0]), 0.1, 'matched')));
+R = t(R, 'c2d.prewarp.num', @() tfnum(c2d(Gw, 0.1, c2dOptions('Method', 'tustin', 'PrewarpFrequency', 5))));
+R = t(R, 'c2d.prewarp.den', @() tfden(c2d(Gw, 0.1, c2dOptions('Method', 'tustin', 'PrewarpFrequency', 5))));
+R = t(R, 'd2d.zoh.num', @() tfnum(d2d(c2d(Gw, 0.1), 0.2)));
+R = t(R, 'd2d.zoh.den', @() tfden(d2d(c2d(Gw, 0.1), 0.2)));
+R = t(R, 'd2d.tustin.num', @() tfnum(d2d(c2d(Gw, 0.1, 'tustin'), 0.05, 'tustin')));
+R = t(R, 'd2d.tustin.den', @() tfden(d2d(c2d(Gw, 0.1, 'tustin'), 0.05, 'tustin')));
 %% ---------------- Quadratische Programme (Optimization Toolbox) ----------------
 if exist('quadprog', 'file')
     qo = optimoptions('quadprog', 'Display', 'off', 'OptimalityTolerance', 1e-12, 'ConstraintTolerance', 1e-12, 'StepTolerance', 1e-14);

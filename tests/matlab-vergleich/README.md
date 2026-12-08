@@ -66,3 +66,15 @@ Ergebnis: 274 gleich, 6 nur Info, keine Abweichung. ode23 trifft sogar MATLABs S
 - **ode15s** (Info): Robertson mit Standardtoleranz braucht in MatPerfekt 269 Ausgabepunkte, in MATLAB 51; die Lösung stimmt. MATLABs ode15s wählt größere Schritte.
 - **ode23s** (Info): 23 statt 22 Punkte.
 - nichols und sigma sind nur Darstellungen des Frequenzgangs (bode/freqresp sind geprüft) und haben keine eigene Aufgabe.
+
+## Dritter Lauf (8.12.2026, 377 Aufgaben)
+
+Neu (seit dem zweiten Lauf auch Systemidentifikation, Schätzung und quadprog): Zustandsraum-Werkzeuge (ss2ss, canon modal und
+companion, minreal für ss, balreal, hsvd, balred matchdc und truncate, initial) und c2d mit foh, matched, prewarp sowie d2d.
+Ergebnis: 369 gleich, 8 nur Info, keine Abweichung.
+
+- **c2d matched mit Integrator**: MATLAB gleicht die Verstärkung bei s = 0 ab und rechnet Pole bei s = 0 als (z − 1)/T heraus;
+  MatPerfekt hat das übernommen (vorher Abgleich bei einer kleinen Frequenz, 2e-8 daneben).
+- **balred**: Vorgabe ist wie in MATLAB `matchdc` (statische Verstärkung bleibt), `"truncate"` schneidet ab.
+- canon und balreal sind nur bis auf Basis und Vorzeichen eindeutig; verglichen werden die sortierten Einträge von A, die
+  Übertragungsfunktion, die Hankel-Singulärwerte und die Diagonalen der Gramschen.

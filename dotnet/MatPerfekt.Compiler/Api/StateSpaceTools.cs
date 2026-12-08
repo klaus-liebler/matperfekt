@@ -6,7 +6,7 @@
 //  - Balreal: Laub (1987): Wc = Rcᵀ·Rc, Wo = Roᵀ·Ro, Ro·Rcᵀ = U·Σ·Vᵀ, T = Σ^(−1/2)·Uᵀ·Ro, T⁻¹ = Rcᵀ·V·Σ^(−1/2).
 //  - foh: e^(F·T) mit F = [A B 0; 0 0 I/T; 0 0 0] (Franklin/Powell), Bd = Γ1 + Φ·Γ2 − Γ2, Dd = D + C·Γ2.
 //  - matched: Pole und endliche Nullstellen nach z = e^(sT), Nullstellen im Unendlichen bis auf eine nach z = −1,
-//    Verstärkung bei s = 0 (bei Polen oder Nullstellen dort bei einer kleinen Frequenz) gleich.
+//    Verstärkung bei s = 0 gleich; Pole und Nullstellen bei s = 0 zählen dabei als (z − 1)/T.
 #nullable disable
 using System;
 using System.Collections.Generic;
@@ -168,15 +168,35 @@ namespace MatPerfekt.Scripting
             return new BalrealResult(b, g, t, ti);
         }
 
-        /// <summary>Modellreduktion (wie balred, Abschneiden): behält die order Zustände mit den größten Hankel-Singulärwerten.</summary>
-        public static Ss Balred(Lti sys, int order)
+        /// <summary>
+        /// Modellreduktion (wie balred): behält die order Zustände mit den größten Hankel-Singulärwerten. method "matchdc"
+        /// (Vorgabe wie MATLAB: die weggelassenen Zustände als eingeschwungen, gleiche statische Verstärkung) oder "truncate" (abschneiden).
+        /// </summary>
+        public static Ss Balred(Lti sys, int order, string method = "matchdc")
         {
             var r = Balreal(sys);
-            int n = r.Sys.Order;
-            if (order < 0 || order > n) throw new ArgumentException($"Balred: Ordnung {order} geht nicht (0 bis {n})");
             var s = r.Sys;
-            return new Ss(s.A.Sub(0, 0, order, order), s.B.Sub(0, 0, order, s.Nu), s.C.Sub(0, 0, s.Ny, order), s.D, s.Ts)
-                { Name = s.Name, InputDelay = s.InputDelay, InputName = s.InputName, OutputName = s.OutputName };
+            int n = s.Order, k = n - order, nu = s.Nu, ny = s.Ny;
+            if (order < 0 || order > n) throw new ArgumentException($"Balred: Ordnung {order} geht nicht (0 bis {n})");
+            Matrix a11 = s.A.Sub(0, 0, order, order), b1 = s.B.Sub(0, 0, order, nu), c1 = s.C.Sub(0, 0, ny, order);
+            Ss red;
+            switch ((method ?? "matchdc").ToLowerInvariant())
+            {
+                case "truncate": red = new Ss(a11, b1, c1, s.D, s.Ts); break;
+                case "matchdc":
+                {
+                    if (k == 0) { red = s; break; }
+                    Matrix a12 = s.A.Sub(0, order, order, k), a21 = s.A.Sub(order, 0, k, order), a22 = s.A.Sub(order, order, k, k);
+                    Matrix b2 = s.B.Sub(order, 0, k, nu), c2 = s.C.Sub(0, order, ny, k);
+                    // eingeschwungen: zeitkontinuierlich x2' = 0, zeitdiskret x2[k+1] = x2[k]
+                    var m = s.IsDiscrete ? Matrix.Eye(k) - a22 : -a22;
+                    Matrix ia21 = m.Solve(a21), ib2 = m.Solve(b2);
+                    red = new Ss(a11 + a12 * ia21, b1 + a12 * ib2, c1 + c2 * ia21, s.D + c2 * ib2, s.Ts);
+                    break;
+                }
+                default: throw new ArgumentException($"Balred: Verfahren \"{method}\" gibt es nicht (\"matchdc\" oder \"truncate\")");
+            }
+            return new Ss(red.A, red.B, red.C, red.D, s.Ts) { Name = s.Name, InputDelay = s.InputDelay, InputName = s.InputName, OutputName = s.OutputName };
         }
 
         /// <summary>Antwort auf den Anfangszustand x0 ohne Eingang (wie initial), ohne Diagramm.</summary>
@@ -185,6 +205,14 @@ namespace MatPerfekt.Scripting
             var s = sys as Ss ?? throw new ArgumentException("Initial: braucht ein Zustandsmodell (Ss), bei einer Übertragungsfunktion sind die Zustände nicht festgelegt");
             if (x0.Length != s.Order) throw new ArgumentException($"Initial: x0 braucht {s.Order} Werte, nicht {x0.Length}");
             var t = DefaultTime(s, tFinal);
+            return new Response(t, Run(s, t, new double[t.Length], Matrix.Column(x0)));
+        }
+
+        /// <summary>Antwort auf den Anfangszustand x0 zu den Zeiten t (gleichmäßig, ab 0), ohne Diagramm.</summary>
+        public static Response InitialResponse(Lti sys, double[] x0, double[] t)
+        {
+            var s = sys as Ss ?? throw new ArgumentException("Initial: braucht ein Zustandsmodell (Ss), bei einer Übertragungsfunktion sind die Zustände nicht festgelegt");
+            if (x0.Length != s.Order) throw new ArgumentException($"Initial: x0 braucht {s.Order} Werte, nicht {x0.Length}");
             return new Response(t, Run(s, t, new double[t.Length], Matrix.Column(x0)));
         }
 
@@ -227,11 +255,14 @@ namespace MatPerfekt.Scripting
             var zz = zs.Select(z => Complex.Exp(z * ts)).Concat(Enumerable.Repeat(new Complex(-1, 0), Math.Max(0, excess - 1))).ToArray();
             var pz = ps.Select(p => Complex.Exp(p * ts)).ToArray();
             double[] num = Poly.FromRoots(zz), den = Poly.FromRoots(pz);
-            // Verstärkung bei s = 0 ↔ z = 1; liegt dort ein Pol oder eine Nullstelle, bei ω = 0,01/T
-            bool atZero = zs.Concat(ps).Any(r => Complex.Abs(r) < 1e-12);
-            Complex sv = atZero ? new Complex(0, 0.01 / ts) : 0, zv = Complex.Exp(sv * ts);
-            double k = Complex.Abs(Poly.Eval(g.Num, sv) / Poly.Eval(g.Den, sv)) / Complex.Abs(Poly.Eval(num, zv) / Poly.Eval(den, zv));
-            if ((Poly.Eval(g.Num, sv) / Poly.Eval(g.Den, sv) / (Poly.Eval(num, zv) / Poly.Eval(den, zv))).Real < 0) k = -k;
+            // Verstärkung bei s = 0 ↔ z = 1 (wie MATLAB). Pole oder Nullstellen bei s = 0 (z = 1) fallen dabei heraus,
+            // je einer gegen s ↔ (z − 1)/T gerechnet: verglichen werden G·s^m und Gd·((z − 1)/T)^m
+            static bool AtZero(Complex r) => Complex.Abs(r) < 1e-12;
+            double[] cn = Poly.FromRoots(zs.Where(r => !AtZero(r))), cd = Poly.FromRoots(ps.Where(r => !AtZero(r)));
+            double[] dn = Poly.FromRoots(zz.Where(r => !AtZero(r - 1))), dd = Poly.FromRoots(pz.Where(r => !AtZero(r - 1)));
+            int m = ps.Count(AtZero) - zs.Count(AtZero);
+            double gc = g.Num.First(v => v != 0) / g.Den.First(v => v != 0) * Poly.Eval(cn, 0.0) / Poly.Eval(cd, 0.0);
+            double k = gc * Math.Pow(ts, m) * Poly.Eval(dd, 1.0) / Poly.Eval(dn, 1.0);
             return new Tf(Poly.Scale(num, k), den, ts);
         }
     }

@@ -1,9 +1,9 @@
 # Vergleich MatPerfekt gegen MATLAB
 
-Quelle: `matlab_ergebnisse.json`, MATLAB 25.2.0.3150157 (R2025b) Update 4, Control System Toolbox 25.2, gerechnet 2026-12-08 09:41:10. Erzeugt von `MatlabVergleichTests.Bericht`.
+Quelle: `matlab_ergebnisse.json`, MATLAB 25.2.0.3150157 (R2025b) Update 4, Control System Toolbox 25.2, gerechnet 2026-12-08 11:05:49. Erzeugt von `MatlabVergleichTests.Bericht`.
 
 - nur Info: 8
-- gleich: 337
+- gleich: 369
 
 | Kennung | Ergebnis | Abweichung | Toleranz | Hinweis |
 |---|---|---|---|---|
@@ -50,7 +50,17 @@ Quelle: `matlab_ergebnisse.json`, MATLAB 25.2.0.3150157 (R2025b) Update 4, Contr
 | `bode.g4.phase` | gleich | 2.7e-16 | 1E-08 |  |
 | `bode.totzeit.betrag` | gleich | 2.26e-16 | 1E-09 |  |
 | `bode.totzeit.phase` | gleich | 1.24e-15 | 1E-08 |  |
+| `c2d.foh.den` | gleich | 2.22e-16 | 1E-09 |  |
+| `c2d.foh.num` | gleich | 7.63e-17 | 1E-09 |  |
+| `c2d.foh.ss.den` | gleich | 1.49e-16 | 1E-09 |  |
+| `c2d.foh.ss.num` | gleich | 9.71e-17 | 1E-09 |  |
+| `c2d.matched.den` | gleich | 2.34e-16 | 1E-09 |  |
+| `c2d.matched.int.den` | gleich | 0e+0 | 1E-09 |  |
+| `c2d.matched.int.num` | gleich | 0e+0 | 1E-09 |  |
+| `c2d.matched.num` | gleich | 6.42e-17 | 1E-09 |  |
 | `c2d.pole` | gleich | 7.79e-16 | 1E-09 |  |
+| `c2d.prewarp.den` | gleich | 2.22e-16 | 1E-09 |  |
+| `c2d.prewarp.num` | gleich | 8.67e-19 | 1E-09 |  |
 | `c2d.ss.den` | gleich | 1.11e-16 | 1E-09 |  |
 | `c2d.ss.num` | gleich | 1.46e-16 | 1E-09 |  |
 | `c2d.tustin.den` | gleich | 3.33e-16 | 1E-09 |  |
@@ -59,6 +69,10 @@ Quelle: `matlab_ergebnisse.json`, MATLAB 25.2.0.3150157 (R2025b) Update 4, Contr
 | `c2d.zoh.g2.den` | gleich | 1.11e-15 | 1E-09 |  |
 | `c2d.zoh.g2.num` | gleich | 7.08e-16 | 1E-09 |  |
 | `c2d.zoh.num` | gleich | 1.6e-16 | 1E-09 |  |
+| `d2d.tustin.den` | gleich | 0e+0 | 1E-08 |  |
+| `d2d.tustin.num` | gleich | 8.67e-19 | 1E-08 |  |
+| `d2d.zoh.den` | gleich | 2.11e-15 | 1E-08 |  |
+| `d2d.zoh.num` | gleich | 5.34e-16 | 1E-08 |  |
 | `est.ekf.jacobi` | gleich | 1.11e-16 | 1E-10 |  |
 | `est.ekf.numerisch` | gleich | 9.87e-10 | 1E-06 |  |
 | `est.estim.disk` | gleich | 0e+0 | 1E-12 |  |
@@ -285,6 +299,24 @@ Quelle: `matlab_ergebnisse.json`, MATLAB 25.2.0.3150157 (R2025b) Update 4, Contr
 | `sig.butter.3.06.high` | gleich | 1.39e-17 | 1E-09 |  |
 | `sig.butter.4.03` | gleich | 1.74e-15 | 1E-09 |  |
 | `sig.filtfilt` | gleich | 0e+0 | 1E-09 |  |
+| `ssw.balreal.g` | gleich | 2.54e-15 | 1E-08 |  |
+| `ssw.balreal.wc` | gleich | 2.54e-15 | 1E-08 |  |
+| `ssw.balreal.wo` | gleich | 2.54e-15 | 1E-08 |  |
+| `ssw.balred.matchdc.den` | gleich | 2.45e-15 | 1E-07 |  |
+| `ssw.balred.matchdc.num` | gleich | 1.78e-15 | 1E-07 |  |
+| `ssw.balred.truncate.den` | gleich | 1.97e-15 | 1E-07 |  |
+| `ssw.balred.truncate.num` | gleich | 1.78e-15 | 1E-07 |  |
+| `ssw.canon.companion` | gleich | 1.11e-15 | 1E-09 |  |
+| `ssw.canon.modal.a` | gleich | 3.89e-15 | 1E-09 |  |
+| `ssw.canon.modal.den` | gleich | 3.33e-15 | 1E-09 |  |
+| `ssw.canon.modal.num` | gleich | 4.88e-15 | 1E-09 |  |
+| `ssw.hsvd` | gleich | 2.54e-15 | 1E-08 |  |
+| `ssw.initial.disk` | gleich | 3.19e-16 | 1E-09 |  |
+| `ssw.initial.kont` | gleich | 8.41e-17 | 1E-09 |  |
+| `ssw.minreal.den` | gleich | 0e+0 | 1E-09 |  |
+| `ssw.minreal.num` | gleich | 2.22e-16 | 1E-09 |  |
+| `ssw.minreal.ordnung` | gleich | 0e+0 | 1E-09 |  |
+| `ssw.ss2ss` | gleich | 0e+0 | 1E-12 |  |
 | `stat.mean` | gleich | 0e+0 | 1E-09 |  |
 | `stat.mean.2` | gleich | 0e+0 | 1E-09 |  |
 | `stat.median` | gleich | 0e+0 | 1E-09 |  |

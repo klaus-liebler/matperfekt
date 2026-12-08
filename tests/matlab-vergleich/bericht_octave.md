@@ -5,7 +5,7 @@ Quelle: `octave_ergebnisse.json`, Octave 8.4.0, control 4.0.1, gerechnet 2026-12
 - **Abweichung**: 7
 - gleich: 197
 - dort nicht gerechnet: 22
-- fehlt in der Datei: 119
+- fehlt in der Datei: 151
 
 | Kennung | Ergebnis | Abweichung | Toleranz | Hinweis |
 |---|---|---|---|---|
@@ -265,6 +265,20 @@ Quelle: `octave_ergebnisse.json`, Octave 8.4.0, control 4.0.1, gerechnet 2026-12
 | `bandwidth.g3` | fehlt in der Datei |  | 1E-06 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
 | `bandwidth.integrator` | fehlt in der Datei |  | 1E-06 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
 | `bandwidth.pt1` | fehlt in der Datei |  | 1E-06 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `c2d.foh.den` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `c2d.foh.num` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `c2d.foh.ss.den` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `c2d.foh.ss.num` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `c2d.matched.den` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `c2d.matched.int.den` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `c2d.matched.int.num` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `c2d.matched.num` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `c2d.prewarp.den` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `c2d.prewarp.num` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `d2d.tustin.den` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `d2d.tustin.num` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `d2d.zoh.den` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `d2d.zoh.num` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
 | `est.ekf.jacobi` | fehlt in der Datei |  | 1E-10 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
 | `est.ekf.numerisch` | fehlt in der Datei |  | 1E-06 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
 | `est.estim.disk` | fehlt in der Datei |  | 1E-12 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
@@ -354,3 +368,21 @@ Quelle: `octave_ergebnisse.json`, Octave 8.4.0, control 4.0.1, gerechnet 2026-12
 | `sig.butter.3.06.high` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
 | `sig.butter.4.03` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
 | `sig.filtfilt` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `ssw.balreal.g` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `ssw.balreal.wc` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `ssw.balreal.wo` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `ssw.balred.matchdc.den` | fehlt in der Datei |  | 1E-07 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `ssw.balred.matchdc.num` | fehlt in der Datei |  | 1E-07 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `ssw.balred.truncate.den` | fehlt in der Datei |  | 1E-07 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `ssw.balred.truncate.num` | fehlt in der Datei |  | 1E-07 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `ssw.canon.companion` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `ssw.canon.modal.a` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `ssw.canon.modal.den` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `ssw.canon.modal.num` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `ssw.hsvd` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `ssw.initial.disk` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `ssw.initial.kont` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `ssw.minreal.den` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `ssw.minreal.num` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `ssw.minreal.ordnung` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `ssw.ss2ss` | fehlt in der Datei |  | 1E-12 | in der Datei nicht vorhanden (m-File neu laufen lassen) |

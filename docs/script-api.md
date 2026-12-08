@@ -412,7 +412,7 @@ Print(Num(Math.Round(y[y.Rows - 1, 0], 3)));
 | `tf(num,den)`, `tf(num,den,Ts)`, `zpk(z,p,k)`, `ss(A,B,C,D)` | `Tf(num, den)`, `Tf(num, den, Ts)`, `Zpk(z, p, k)`, `Ss(A, B, C, D)` |
 | `tf(sys)`, `ss(sys)`, `minreal(G)` | `Tf(sys)`, `Ss(sys)`, `Minreal(G)` (Zustandsmodell: entfernt nicht steuerbare und nicht beobachtbare Zustände, bleibt `Ss`) |
 | `ss2ss(sys,T)`, `canon(sys,'modal')`, `canon(sys,'companion')` | `Ss2ss(sys, T)` (z = T·x), `Canon(sys, "modal")` (komplexe Pole als Block [σ ω; −ω σ]), `Canon(sys, "companion")`; Transformation mit `Canon(sys, "modal", out var T)` |
-| `[sysb,g] = balreal(sys)`, `hsvd(sys)`, `balred(sys,r)` | `var b = Balreal(sys);` mit `b.Sys`, `b.G` (Hankel-Singulärwerte), `b.T`, `b.Ti`; `Hsvd(sys)`, `Balred(sys, r)` (balanciertes Abschneiden) |
+| `[sysb,g] = balreal(sys)`, `hsvd(sys)`, `balred(sys,r)` | `var b = Balreal(sys);` mit `b.Sys`, `b.G` (Hankel-Singulärwerte), `b.T`, `b.Ti`; `Hsvd(sys)`, `Balred(sys, r)` (wie MATLAB mit gleicher statischer Verstärkung, `Balred(sys, r, "truncate")` schneidet ab) |
 | `initial(sys,x0)` | `Initial(sys, x0)` zeichnet die Antwort auf den Anfangszustand, `InitialResponse(sys, x0, tFinal)` rechnet nur |
 | `series`, `parallel`, `feedback(G,H)` | `Series(a, b)` bzw. `a * b`, `Parallel(a, b)` bzw. `a + b`, `Feedback(G, H)` |
 | `pole`, `zero`, `dcgain`, `damp`, `isstable` | `Pole(G)`, `Zero(G)`, `DcGain(G)`, `Damp(G)`, `IsStable(G)` |
@@ -480,7 +480,7 @@ var G = (s + 3) / ((s + 1) * (s + 2) * (s + 4));
 Print(Canon(Ss(G), "modal").A);
 Print(Hsvd(G));
 var r = Balred(G, 2);
-Print($"Ordnung {r.Order}, DcGain {Num(DcGain(r))} statt {Num(DcGain(G))}");
+Print($"Ordnung {r.Order}, DcGain {Num(DcGain(r))} wie G (abgeschnitten: {Num(DcGain(Balred(G, 2, "truncate")))})");
 var nichtMinimal = Ss(Matrix.Diag(-1, -2), Matrix.Column(1, 0), Matrix.Row(1, 1), Matrix.Zeros(1, 1));
 Print(Minreal(nichtMinimal).Order);
 Print(C2d(1 / (s * s + 2 * s + 1), 0.1, "foh"));
@@ -491,7 +491,7 @@ Print(C2d(1 / (s * s + 2 * s + 1), 0.1, "foh"));
    0  -2   0
    0   0  -1
 [0.21884 0.030765 0.00057304]
-Ordnung 2, DcGain 0.37615 statt 0.375
+Ordnung 2, DcGain 0.375 wie G (abgeschnitten: 0.37615)
 1
   0.0015858 z^2 + 0.0060353 z + 0.0014349
   ---------------------------------------
