@@ -64,6 +64,15 @@ internal static class PhysicalLibrary
         ["SingleActingCylinder"] = () => new HydraulicCylinder(doubleActing: false),
         ["HydraulicPump"] = () => new HydraulicMachine(motor: false),
         ["HydraulicMotor"] = () => new HydraulicMachine(motor: true),
+        // Antriebsstrang (Driveline.cs)
+        ["Clutch"] = () => new Clutch(),
+        ["Brake"] = () => new Brake(),
+        ["Gearbox"] = () => new Gearbox(),
+        ["Differential"] = () => new Differential(),
+        ["Tire"] = () => new Tire(),
+        ["VehicleBody"] = () => new VehicleBody(),
+        ["Engine"] = () => new Engine(),
+        ["ElectricMotor"] = () => new ElectricMotor(),
         // Wandler und Verbinder
         ["DCMotor"] = () => new DcMotor(),
         ["WheelAxle"] = () => new WheelAxle(),

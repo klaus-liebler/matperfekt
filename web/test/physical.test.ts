@@ -15,7 +15,7 @@ describe('Physikalische Blöcke', () => {
   const phys = library.filter(b => b.physical && ![...b.physical.left, ...b.physical.right].includes('fr')); // Mehrkörper: test/multibody.test.ts
 
   it('stehen in der Bibliothek mit Domänen an den richtigen Ports', () => {
-    expect(phys.length).toBe(52); // 34 Elektrik/Mechanik/Wandler, 18 Hydraulik
+    expect(phys.length).toBe(60); // 34 Elektrik/Mechanik/Wandler, 18 Hydraulik, 8 Antriebsstrang
     const bt = byType.get('DCMotor')!, r = resolve(bt, {});
     expect([inputsOf(bt, r), outputsOf(bt, r)]).toEqual([2, 2]);
     expect([physicalPort(bt, r, 0, false), physicalPort(bt, r, 1, true)]).toEqual(['el', 'rot']);

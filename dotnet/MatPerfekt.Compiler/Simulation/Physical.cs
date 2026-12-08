@@ -85,7 +85,7 @@ internal sealed class NetworkBlock : SimBlock
     private double t0, t1, tTrial = double.NaN;
     private int committed;
 
-    public NetworkBlock(PhysComponent[] comps, int[][] nodes, int nodeCount, bool inLoop)
+    public NetworkBlock(PhysComponent[] comps, int[][] nodes, int nodeCount, bool[] loopOut)
     {
         this.comps = comps; this.nodes = nodes;
         off = new int[comps.Length]; inOff = new int[comps.Length]; outOff = new int[comps.Length];
@@ -110,29 +110,40 @@ internal sealed class NetworkBlock : SimBlock
         }
         // Ohne Rückführung von den Sensoren zu den Quellen rechnet das Netz immer mit den aktuellen Eingängen (genau);
         // in einem Regelkreis nur, wenn ein Sensor sofort vom Eingang abhängt (sonst wären es algebraische Schleifen)
-        feedthrough = ni > 0 && no > 0 && (!inLoop || Probe());
+        feedthrough = ni > 0 && no > 0 && (!loopOut.Any(x => x) || Probe(loopOut));
     }
 
     public override int Inputs(Resolved r) => ni;
     public override int Outputs(Resolved r) => no;
     public override bool Feedthrough(Resolved r) => feedthrough;
 
-    /// <summary>Hängt ein Ausgang sofort (ohne Zustand dazwischen) von einem Eingang ab?</summary>
-    private bool Probe()
+    /// <summary>
+    /// Hängt ein Ausgang sofort (ohne Zustand dazwischen) von einem Eingang ab? Geprüft mit einem sehr kurzen Schritt bei zwei
+    /// Schrittweiten: Über einen Zustand (Drehzahl hinter einer Trägheit) schrumpft die Änderung mit der Schrittweite, bei
+    /// Durchgriff (Spannungsteiler) bleibt sie gleich. Eine Schranke allein hielt große Momente an kleinen Trägheiten für Durchgriff
+    /// </summary>
+    private bool Probe(bool[] which)
     {
-        var u = new double[ni];
-        var y = (double[])init.Clone();
-        Solve(0, y, init, init, 1e-9, 0, u, true);
-        var baseOut = (double[])ev.Out.Clone();
-        foreach (var du in new[] { 1e-3, 1.0 })
-            for (int k = 0; k < ni; k++)
-            {
-                Array.Clear(u); u[k] = du;
-                var yy = (double[])y.Clone();
-                Solve(0, yy, init, init, 1e-9, 0, u, true);
-                for (int o = 0; o < no; o++)
-                    if (Math.Abs(ev.Out[o] - baseOut[o]) > 1e-9 * (1 + Math.Abs(baseOut[o]))) return true;
-            }
+        double[] Change(double dt)
+        {
+            var u = new double[ni];
+            var y = (double[])init.Clone();
+            Solve(0, y, init, init, dt, 0, u, true);
+            var baseOut = (double[])ev.Out.Clone();
+            var most = new double[no];
+            foreach (var du in new[] { 1e-3, 1.0 })
+                for (int k = 0; k < ni; k++)
+                {
+                    Array.Clear(u); u[k] = du;
+                    var yy = (double[])y.Clone();
+                    Solve(0, yy, init, init, dt, 0, u, true);
+                    for (int o = 0; o < no; o++) most[o] = Math.Max(most[o], Math.Abs(ev.Out[o] - baseOut[o]) / (1 + Math.Abs(baseOut[o])));
+                }
+            return most;
+        }
+        var a = Change(1e-6);
+        var b = Change(1e-9);
+        for (int o = 0; o < no; o++) if (which[o] && b[o] > 1e-9 && b[o] > 0.1 * a[o]) return true;
         return false;
     }
 
@@ -141,8 +152,9 @@ internal sealed class NetworkBlock : SimBlock
         y0 = (double[])init.Clone();
         // Vor dem ersten Hauptschritt sind die Eingänge noch nicht berechnet
         uHeld = c.U.Select(v => double.IsFinite(v) ? v : 0).ToArray();
-        // Konsistente Anfangswerte: sehr kurzer Schritt Euler rückwärts aus den Anfangswerten der Zustände
-        Solve(c.T, y0, init, init, 1e-9 * Math.Max(c.H, 1e-6), 0, uHeld, true);
+        // Konsistente Anfangswerte: sehr kurzer Schritt Euler rückwärts aus den Anfangswerten der Zustände (10⁻⁶·h: kurz genug,
+        // dass nichts geschieht außer den Sprüngen, lang genug, dass Stoßmomente wie J/dt die Matrix nicht numerisch singulär machen)
+        Solve(c.T, y0, init, init, 1e-6 * Math.Max(c.H, 1e-6), 0, uHeld, true);
         y1 = (double[])y0.Clone();
         t0 = t1 = c.T;
         committed = 0;
@@ -157,7 +169,7 @@ internal sealed class NetworkBlock : SimBlock
         if (c.T == tTrial && Same(u, uTrial)) return;
         var dt = c.T - t0;
         var y = (double[])y0.Clone();
-        if (dt <= 0) { Solve(c.T, y, y0, y0, 1e-9 * Math.Max(c.H, 1e-6), 0, u, true); }
+        if (dt <= 0) { Solve(c.T, y, y0, y0, 1e-6 * Math.Max(c.H, 1e-6), 0, u, true); }
         else if (committed == 0) Solve(c.T, y, y0, y0, dt, 0, u, true);
         else Solve(c.T, y, y0, y1, dt, t0 - t1, u, false);
         yTrial = y; tTrial = c.T; uTrial = (double[])u.Clone(); outTrial = (double[])ev.Out.Clone();
@@ -185,13 +197,13 @@ internal sealed class NetworkBlock : SimBlock
     }
 
     // ---- Newton-Verfahren mit BDF ------------------------------------------------------------------------------------
-    private double[] r = [], rp = [], dy = [], jac = [];
+    private double[] r = [], rp = [], dy = [], jac = [], rowScale = [], colScale = [], yKeep = [];
     private int[] piv = [];
 
     /// <summary>Löst das Netz bei t; y: Startwert und Ergebnis. euler: Euler rückwärts aus yPrev, sonst BDF2 mit yPrev, yPrev2</summary>
     private void Solve(double t, double[] y, double[] yPrev, double[] yPrev2, double dt, double dtPrev, double[] u, bool euler)
     {
-        if (r.Length != n) { r = new double[n]; rp = new double[n]; dy = new double[n]; jac = new double[n * n]; piv = new int[n]; }
+        if (r.Length != n) { r = new double[n]; rp = new double[n]; dy = new double[n]; jac = new double[n * n]; piv = new int[n]; rowScale = new double[n]; colScale = new double[n]; yKeep = new double[n]; }
         // dz = a·y + b (nur für Zustände)
         double a; var b = new double[n];
         if (euler) { a = 1 / dt; for (int i = 0; i < n; i++) b[i] = -yPrev[i] / dt; }
@@ -204,38 +216,74 @@ internal sealed class NetworkBlock : SimBlock
         ev.U = u; ev.T = t;
         if (ev.Out.Length != no) ev.Out = new double[no];
         if (n == 0) { Residual(y, a, b, r); return; }
-        for (int it = 0; it < 60; it++)
+        // Erst das reine Newton-Verfahren (schnell, an Knicken wie Anschlägen robust); konvergiert es nicht, noch einmal vom selben
+        // Startwert gedämpft (Liniensuche): steile, glatte Kennlinien (Kupplung beim Haften, Reifen) springen sonst hin und her
+        var start = (double[])y.Clone();
+        for (int pass = 0; pass < 2; pass++)
         {
-            Residual(y, a, b, r);
-            // Jacobi-Matrix numerisch
-            for (int j = 0; j < n; j++)
+            if (pass == 1) Array.Copy(start, y, n);
+            for (int it = 0; it < 60; it++)
             {
-                var keep = y[j];
-                var hstep = 1e-7 * Math.Max(1, Math.Abs(keep));
-                y[j] = keep + hstep;
-                Residual(y, a, b, rp);
-                y[j] = keep;
-                for (int i = 0; i < n; i++) jac[i * n + j] = (rp[i] - r[i]) / hstep;
+                Residual(y, a, b, r);
+                // Jacobi-Matrix numerisch
+                for (int j = 0; j < n; j++)
+                {
+                    var keep = y[j];
+                    var hstep = 1e-7 * Math.Max(1, Math.Abs(keep));
+                    y[j] = keep + hstep;
+                    Residual(y, a, b, rp);
+                    y[j] = keep;
+                    for (int i = 0; i < n; i++) jac[i * n + j] = (rp[i] - r[i]) / hstep;
+                }
+                Residual(y, a, b, r);
+                // Zeilen auf 1 skalieren: Gleichungen mit L/dt und mit Leitwerten liegen sonst viele Zehnerpotenzen auseinander
+                for (int i = 0; i < n; i++)
+                {
+                    double m = 0;
+                    for (int j = 0; j < n; j++) m = Math.Max(m, Math.Abs(jac[i * n + j]));
+                    rowScale[i] = m > 0 && double.IsFinite(m) ? m : 1;
+                    for (int j = 0; j < n; j++) jac[i * n + j] /= rowScale[i];
+                    r[i] /= rowScale[i];
+                }
+                // Spalten ebenso: Unbekannte wie das Moment im Differential stehen neben J/dt (im Ausgleichsschritt bei t = 0 bis 1e13)
+                // sonst unter der Schwelle für singulär
+                for (int j = 0; j < n; j++)
+                {
+                    double m = 0;
+                    for (int i = 0; i < n; i++) m = Math.Max(m, Math.Abs(jac[i * n + j]));
+                    colScale[j] = m > 0 && double.IsFinite(m) ? m : 1;
+                    for (int i = 0; i < n; i++) jac[i * n + j] /= colScale[j];
+                }
+                if (!Lu())
+                    throw new Exception($"Das physikalische Netz ist nicht eindeutig lösbar (t = {Fmt(t)}). Fehlt eine Referenz (elektrische Masse, mechanische Referenz) oder sind zwei Quellen parallel bzw. Stromquellen in Reihe?");
+                for (int i = 0; i < n; i++) dy[i] = -r[i];
+                Back(dy);
+                for (int j = 0; j < n; j++) dy[j] /= colScale[j];
+                // gedämpft: Schritt halbieren, solange das (skalierte) Residuum nicht kleiner wird
+                double norm0 = Norm(r), lambda = 1;
+                Array.Copy(y, yKeep, n);
+                for (int i = 0; i < n; i++) y[i] = yKeep[i] + dy[i];
+                while (pass == 1)
+                {
+                    for (int i = 0; i < n; i++) y[i] = yKeep[i] + lambda * dy[i];
+                    Residual(y, a, b, rp);
+                    for (int i = 0; i < n; i++) rp[i] /= rowScale[i];
+                    var norm = Norm(rp);
+                    if (norm <= (1 - 1e-4 * lambda) * norm0 || !double.IsFinite(norm0)) break;
+                    lambda /= 2;
+                    // Kein kürzerer Schritt verkleinert das Residuum (Knick in der Kennlinie, etwa am Anschlag): voller Schritt wie ohne Dämpfung
+                    if (lambda < 1.0 / 256) { lambda = 1; for (int i = 0; i < n; i++) y[i] = yKeep[i] + dy[i]; break; }
+                }
+                double step = 0, size = 0;
+                for (int i = 0; i < n; i++) { step = Math.Max(step, Math.Abs(lambda * dy[i]) / (1 + Math.Abs(y[i]))); size = Math.Max(size, Math.Abs(y[i])); }
+                if (!double.IsFinite(size)) break;
+                if (step < 1e-10) { Residual(y, a, b, r); return; }
             }
-            Residual(y, a, b, r);
-            // Zeilen auf 1 skalieren: Gleichungen mit L/dt und mit Leitwerten liegen sonst viele Zehnerpotenzen auseinander
-            for (int i = 0; i < n; i++)
-            {
-                double m = 0;
-                for (int j = 0; j < n; j++) m = Math.Max(m, Math.Abs(jac[i * n + j]));
-                if (m > 0 && double.IsFinite(m)) { for (int j = 0; j < n; j++) jac[i * n + j] /= m; r[i] /= m; }
-            }
-            if (!Lu())
-                throw new Exception($"Das physikalische Netz ist nicht eindeutig lösbar (t = {Fmt(t)}). Fehlt eine Referenz (elektrische Masse, mechanische Referenz) oder sind zwei Quellen parallel bzw. Stromquellen in Reihe?");
-            for (int i = 0; i < n; i++) dy[i] = -r[i];
-            Back(dy);
-            double step = 0, size = 0;
-            for (int i = 0; i < n; i++) { y[i] += dy[i]; step = Math.Max(step, Math.Abs(dy[i]) / (1 + Math.Abs(y[i]))); size = Math.Max(size, Math.Abs(y[i])); }
-            if (!double.IsFinite(size)) break;
-            if (step < 1e-10) { Residual(y, a, b, r); return; }
         }
         throw new Exception($"Das physikalische Netz konvergiert nicht (t = {Fmt(t)}): Parameter prüfen, Schrittweite verkleinern");
     }
+
+    private static double Norm(double[] v) { double s = 0; foreach (var x in v) s += x * x; return Math.Sqrt(s); }
 
     private static string Fmt(double t) => t.ToString("G6", CultureInfo.InvariantCulture);
 
@@ -387,7 +435,7 @@ internal sealed class NetworkBlock : SimBlock
                 for (int k = 0; k < c.SignalOut; k++) remapOut[(c.Id, k)] = new SimEnd { Block = id, Port = iout++ };
             }
             var nodeCount = index.Count;
-            var loop = InLoop(id, lines, remapIn, remapOut, list, model.Blocks, create);
+            var loop = InLoop(id, lines, remapIn, remapOut, list, model.Blocks, create, iout);
             NetworkBlock first;
             try { first = new NetworkBlock(list, nodesOf, nodeCount, loop); }
             catch (SimulationException) { throw; }
@@ -415,8 +463,8 @@ internal sealed class NetworkBlock : SimBlock
     }
 
     /// <summary>Führt ein Signalweg aus Blöcken mit Durchgriff von einem Sensor des Netzes zurück zu einer seiner Quellen?</summary>
-    private static bool InLoop(string id, List<SimLine> lines, Dictionary<(string, int), SimEnd> remapIn, Dictionary<(string, int), SimEnd> remapOut,
-        PhysComponent[] list, SimBlockInstance[] blocks, Func<string, SimBlock?> create)
+    private static bool[] InLoop(string id, List<SimLine> lines, Dictionary<(string, int), SimEnd> remapIn, Dictionary<(string, int), SimEnd> remapOut,
+        PhysComponent[] list, SimBlockInstance[] blocks, Func<string, SimBlock?> create, int no)
     {
         var mine = list.Select(c => c.Id).ToHashSet();
         string Of(SimEnd e, bool from)
@@ -436,19 +484,23 @@ internal sealed class NetworkBlock : SimBlock
             return ft[b] = v;
         }
         var edges = lines.GroupBy(l => Of(l.From, true)).ToDictionary(g => g.Key, g => g.Select(l => Of(l.To, false)).ToList());
-        var seen = new HashSet<string>();
-        var todo = new Stack<string>([id]);
-        while (todo.Count > 0)
+        // je Ausgang des Netzes: führt von ihm ein Weg über Blöcke mit Durchgriff zurück zu einem Eingang?
+        var loop = new bool[no];
+        for (int o = 0; o < no; o++)
         {
-            var b = todo.Pop();
-            if (!edges.TryGetValue(b, out var next)) continue;
-            foreach (var t in next)
+            var seen = new HashSet<string>();
+            var todo = new Stack<string>();
+            foreach (var l in lines)
+                if (mine.Contains(l.From.Block) && remapOut.TryGetValue((l.From.Block, l.From.Port), out var e) && e.Port == o) todo.Push(Of(l.To, false));
+            while (todo.Count > 0 && !loop[o])
             {
-                if (t == id) return true;
-                if (seen.Add(t) && Ft(t)) todo.Push(t);
+                var b = todo.Pop();
+                if (b == id) { loop[o] = true; break; }
+                if (!seen.Add(b) || !Ft(b) || !edges.TryGetValue(b, out var next)) continue;
+                foreach (var t in next) todo.Push(t);
             }
         }
-        return false;
+        return loop;
     }
 
     private static string Name(Domain d) => d switch

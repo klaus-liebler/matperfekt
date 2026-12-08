@@ -92,11 +92,11 @@ Automatisierungstechnik im Bachelor. **Im Browser:** ob und wie es ohne Server g
 | SimEvents | nicht geplant | – | gering | – |
 | Simscape | Roadmap | Phase 8 (8.12.2026): akausaler Kern (DAE, Index-Reduktion, BDF); bis dahin kausale Streckenblöcke (DC-Motor, Feder-Masse-Dämpfer, Wärmestrecke), Tank/Füllstand als Beispiel | hoch (Landmaschinen, Formula Student) | ja |
 | Simscape Battery | nicht geplant | – | gering | – |
-| Simscape Driveline | Roadmap | Phase 8, Domäne Antriebsstrang (Getriebe, Kupplung, Reifen, Differential, Motorkennfeld) | hoch (Landmaschinen, Formula Student) | ja |
+| Simscape Driveline | teilweise | seit 8.12.2026: Kupplung, Bremse, Schaltgetriebe, Differential, Reifen (Magic Formula), Fahrzeug längs, Verbrennungs- und Elektromotor (`docs/physik.md`) | hoch (Landmaschinen, Formula Student) | ja |
 | Simscape Electrical | Roadmap | Phase 8, Grundlagen Elektrik; bis dahin kausale Streckenblöcke (DC-Motor) | mittel | ja |
 | Simscape Electronics (Transitioned) | nicht geplant | – | gering | – |
-| Simscape Fluids | teilweise | Füllstand-/Tankstrecke als Beispielmodell mit Kennlinienglied; Hydraulik (Pumpe, Ventile, Zylinder) in Phase 8 | hoch (Landmaschinen) | ja |
-| Simscape Multibody | Roadmap | Phase 8, Mehrkörper 3D (erste Domäne nach den Grundlagen) | hoch (Landmaschinen, Formula Student) | aufwendig |
+| Simscape Fluids | teilweise | seit 8.12.2026 Hydraulik (isotherm): Pumpe, Motor, Blenden, Leitung, Volumen, DBV, Rückschlag- und 4/3-Wegeventil, Zylinder (`docs/physik.md`); Füllstand-/Tankstrecke als Beispielmodell | hoch (Landmaschinen) | ja |
+| Simscape Multibody | teilweise | seit 8.12.2026: Baumstrukturen mit Dreh- und Schubgelenken, Körper, Sensoren, 3D-Ansicht; noch keine geschlossenen Ketten, kein CAD-Import | hoch (Landmaschinen, Formula Student) | aufwendig |
 | Simulink 3D Animation | teilweise | 2D-Animationsfläche (`Scene`, Tutorials); 3D-Grafik P3 | gering | ja (Canvas) |
 | Simulink Check | nicht geplant | – | gering | – |
 | Simulink Code Inspector | nicht geplant | – | gering | – |

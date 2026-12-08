@@ -1,0 +1,359 @@
+{
+  "format": "matperfekt-model",
+  "version": 1,
+  "name": "Formula Student: Beschleunigung 75 m",
+  "model": {
+    "stopTime": 5,
+    "step": 0.001,
+    "solver": "rk4",
+    "blocks": [
+      {
+        "id": "Sollmoment",
+        "type": "Constant",
+        "x": 20,
+        "y": 40,
+        "params": {
+          "Wert": 120
+        }
+      },
+      {
+        "id": "Motor",
+        "type": "ElectricMotor",
+        "x": 140,
+        "y": 40,
+        "params": {
+          "Maximalmoment": 230,
+          "Maximalleistung": 80,
+          "Wirkungsgrad": 0.92,
+          "J": 0.02
+        }
+      },
+      {
+        "id": "Welle",
+        "type": "PhysicalNode",
+        "x": 260,
+        "y": 50,
+        "params": {}
+      },
+      {
+        "id": "Achse",
+        "type": "Differential",
+        "x": 340,
+        "y": 50,
+        "params": {
+          "Uebersetzung": 4
+        }
+      },
+      {
+        "id": "NabeL",
+        "type": "PhysicalNode",
+        "x": 460,
+        "y": 20,
+        "params": {}
+      },
+      {
+        "id": "RadL",
+        "type": "Inertia",
+        "x": 460,
+        "y": -60,
+        "params": {
+          "J": 0.3
+        }
+      },
+      {
+        "id": "ReifenL",
+        "type": "Tire",
+        "x": 560,
+        "y": 20,
+        "params": {
+          "Radius": 0.23,
+          "Radlast": 825,
+          "D": 1.5,
+          "B": 12,
+          "C": 1.9,
+          "E": 0.97
+        }
+      },
+      {
+        "id": "NabeR",
+        "type": "PhysicalNode",
+        "x": 460,
+        "y": 120,
+        "params": {}
+      },
+      {
+        "id": "RadR",
+        "type": "Inertia",
+        "x": 460,
+        "y": 200,
+        "params": {
+          "J": 0.3
+        }
+      },
+      {
+        "id": "ReifenR",
+        "type": "Tire",
+        "x": 560,
+        "y": 120,
+        "params": {
+          "Radius": 0.23,
+          "Radlast": 825,
+          "D": 1.5,
+          "B": 12,
+          "C": 1.9,
+          "E": 0.97
+        }
+      },
+      {
+        "id": "Fzg",
+        "type": "PhysicalNode",
+        "x": 680,
+        "y": 70,
+        "params": {}
+      },
+      {
+        "id": "Rennwagen",
+        "type": "VehicleBody",
+        "x": 780,
+        "y": 70,
+        "params": {
+          "Masse": 280,
+          "cwA": 1.2,
+          "Rollwiderstand": 0.015
+        }
+      },
+      {
+        "id": "Strecke",
+        "type": "TranslationalMotionSensor",
+        "x": 780,
+        "y": 180,
+        "params": {}
+      },
+      {
+        "id": "Boden",
+        "type": "PhysicalNode",
+        "x": 700,
+        "y": 240,
+        "params": {}
+      },
+      {
+        "id": "Fahrbahn",
+        "type": "TranslationalReference",
+        "x": 700,
+        "y": 300,
+        "params": {}
+      },
+      {
+        "id": "kmh",
+        "type": "Gain",
+        "x": 920,
+        "y": 170,
+        "params": {
+          "K": 3.6
+        }
+      },
+      {
+        "id": "Verlauf",
+        "type": "Scope",
+        "x": 1040,
+        "y": 150,
+        "params": {
+          "Eingaenge": 3,
+          "Achsen": 1
+        }
+      }
+    ],
+    "lines": [
+      {
+        "from": {
+          "block": "Sollmoment",
+          "port": 0
+        },
+        "to": {
+          "block": "Motor",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Welle",
+          "port": 0
+        },
+        "to": {
+          "block": "Motor",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Welle",
+          "port": 0
+        },
+        "to": {
+          "block": "Achse",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Achse",
+          "port": 0
+        },
+        "to": {
+          "block": "NabeL",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "NabeL",
+          "port": 0
+        },
+        "to": {
+          "block": "RadL",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "NabeL",
+          "port": 0
+        },
+        "to": {
+          "block": "ReifenL",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Achse",
+          "port": 1
+        },
+        "to": {
+          "block": "NabeR",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "NabeR",
+          "port": 0
+        },
+        "to": {
+          "block": "RadR",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "NabeR",
+          "port": 0
+        },
+        "to": {
+          "block": "ReifenR",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "ReifenL",
+          "port": 0
+        },
+        "to": {
+          "block": "Fzg",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "ReifenR",
+          "port": 0
+        },
+        "to": {
+          "block": "Fzg",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Fzg",
+          "port": 0
+        },
+        "to": {
+          "block": "Rennwagen",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Boden",
+          "port": 0
+        },
+        "to": {
+          "block": "Fahrbahn",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Boden",
+          "port": 0
+        },
+        "to": {
+          "block": "Strecke",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Strecke",
+          "port": 2
+        },
+        "to": {
+          "block": "Fzg",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Strecke",
+          "port": 0
+        },
+        "to": {
+          "block": "kmh",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "kmh",
+          "port": 0
+        },
+        "to": {
+          "block": "Verlauf",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Strecke",
+          "port": 1
+        },
+        "to": {
+          "block": "Verlauf",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Motor",
+          "port": 0
+        },
+        "to": {
+          "block": "Verlauf",
+          "port": 2
+        }
+      }
+    ]
+  }
+}

@@ -146,7 +146,7 @@ if e is P and de is P then u is PB`;
 /** Physikalischer Block: Signaleingänge zuerst, dann die linken Anschlüsse; Signalausgänge zuerst, dann die rechten */
 const phys = (type: string, category: string, label: string, left: Domain[], right: Domain[], params: ParamDef[], signalIn = 0, signalOut = 0): BlockType =>
   ({ type, category, label, inputs: signalIn + left.length, outputs: signalOut + right.length, directFeedthrough: false, physical: { left, right }, params });
-const MB = 'Physik: Mehrkörper', HY = 'Physik: Hydraulik';
+const MB = 'Physik: Mehrkörper', HY = 'Physik: Hydraulik', DL = 'Physik: Antriebsstrang';
 /** Farben der Körper in der 3D-Ansicht (ui/mechanics-view.ts) */
 export const MB_COLORS: [string, string][] = [['Grau', '#94a3b8'], ['Blau', '#3b82f6'], ['Rot', '#ef4444'], ['Grün', '#22c55e'], ['Gelb', '#eab308'], ['Orange', '#f97316']];
 /** Blende: Q = Cd·A·√(2Δp/ρ), unter dem Übergangsdruck linear */
@@ -619,6 +619,29 @@ export const library: BlockType[] = [
   phys('SingleActingCylinder', HY, 'Zylinder (einfachwirkend)', ['hy'], ['tr', 'tr'], HY_CYLINDER),
   phys('HydraulicPump', HY, 'Konstantpumpe', ['rot', 'hy'], ['hy'], HY_MACHINE('links Welle (gegen die Referenz) und Saugseite, rechts Druckseite')),
   phys('HydraulicMotor', HY, 'Konstantmotor', ['hy'], ['hy', 'rot'], HY_MACHINE('links Zulauf A, rechts Ablauf B und Welle')),
+  // ---- Antriebsstrang (dotnet/MatPerfekt.Compiler/Simulation/Driveline.cs) ----------------------------------------------------
+  phys('Clutch', DL, 'Kupplung', ['rot'], ['rot'], [{ name: 'Moment', default: 200, help: 'übertragbares Moment in N·m bei Eingang 1 (Anpressung 0 bis 1)' },
+    { name: 'Schwelle', default: 0.01, help: 'Schlupfdrehzahl in rad/s, unter der das Reibmoment weich durch null geht (tanh)' },
+    { name: 'Schleppverlust', default: 0, help: 'viskos in N·m·s/rad, auch ausgekuppelt' }], 1),
+  phys('Brake', DL, 'Bremse', ['rot'], [], [{ name: 'Moment', default: 1000, help: 'Bremsmoment in N·m bei Eingang 1 (0 bis 1), gegen das Gehäuse' },
+    { name: 'Schwelle', default: 0.01, help: 'Drehzahl in rad/s, unter der das Moment weich durch null geht' }], 1),
+  phys('Gearbox', DL, 'Schaltgetriebe', ['rot'], ['rot'], [{ name: 'Uebersetzungen', default: [3.5, 2, 1.4, 1], help: 'i = ω links / ω rechts je Gang; Eingang: Gang 1, 2, … (0: Leerlauf)' },
+    { name: 'Wirkungsgrad', default: 1, help: '0 bis 1' }, { name: 'J', default: 0.01, help: 'Trägheit der Eingangswelle in kg·m² (im Leerlauf bei offener Kupplung)' }], 1),
+  phys('Differential', DL, 'Differential', ['rot'], ['rot', 'rot'], [{ name: 'Uebersetzung', default: 3.5, help: 'Achsübersetzung n: ω links = n·(ω Rad links + ω Rad rechts)/2, jedes Rad bekommt n·M/2 (offen)' }]),
+  phys('Tire', DL, 'Reifen (Magic Formula)', ['rot'], ['tr'], [{ name: 'Radius', default: 0.3, help: 'dynamischer Radius in m. Links die Radnabe, rechts das Fahrzeug' },
+    { name: 'Radlast', default: 3000, help: 'F_z in N' }, { name: 'B', default: 10, help: 'Steifigkeitsfaktor (trockener Asphalt 10)' }, { name: 'C', default: 1.9, help: 'Formfaktor' },
+    { name: 'D', default: 1, help: 'Reibwert μ (Asphalt trocken 1, nass 0,7, Acker 0,5)' }, { name: 'E', default: 0.97, help: 'Krümmungsfaktor' },
+    { name: 'vmin', default: 0.5, help: 'Geschwindigkeit in m/s, unter der der Schlupf auf diese bezogen wird (Anfahren)' }]),
+  phys('VehicleBody', DL, 'Fahrzeug (längs)', ['tr'], [], [{ name: 'Masse', default: 1200, help: 'in kg' }, { name: 'cwA', default: 0.7, help: 'Luftwiderstand c_w·A in m²' },
+    { name: 'Rollwiderstand', default: 0.012, help: 'Beiwert f_R' }, { name: 'Steigung', default: 0, help: 'in %' }, { name: 'Luftdichte', default: 1.2, help: 'in kg/m³' },
+    { name: 'v0', default: 0, help: 'Geschwindigkeit bei t = 0 in m/s' }]),
+  phys('Engine', DL, 'Verbrennungsmotor', ['rot'], [], [{ name: 'Drehzahlen', default: [800, 1200, 1600, 2000, 2400], help: 'Stützpunkte der Volllastkurve in 1/min. Eingang Fahrpedal 0 bis 1; Ausgänge Drehzahl in 1/min und Leistung in kW' },
+    { name: 'Volllastmoment', default: [350, 450, 480, 450, 380], help: 'Moment bei Volllast in N·m an den Stützpunkten' },
+    { name: 'Schleppmoment', default: 40, help: 'in N·m bei der höchsten Drehzahl, linear darunter' }, { name: 'J', default: 0.5, help: 'Trägheit in kg·m²' },
+    { name: 'Abwuergedrehzahl', default: 500, help: 'darunter kein Moment, in 1/min' }, { name: 'n0', default: 800, help: 'Drehzahl bei t = 0 in 1/min' }], 1, 2),
+  phys('ElectricMotor', DL, 'Elektromotor', ['rot'], [], [{ name: 'Maximalmoment', default: 200, help: 'in N·m. Eingang Sollmoment in N·m, Ausgang elektrische Leistung in kW' },
+    { name: 'Maximalleistung', default: 80, help: 'in kW: über der Eckdrehzahl M ≤ P/ω' }, { name: 'Wirkungsgrad', default: 0.9, help: '0 bis 1' },
+    { name: 'J', default: 0.02, help: 'Trägheit in kg·m²' }, { name: 'w0', default: 0, help: 'Drehzahl bei t = 0 in rad/s' }], 1, 1),
   // ---- Mehrkörper 3D (dotnet/MatPerfekt.Compiler/Simulation/Multibody.cs): Rahmen-Anschlüsse, je Welt ein Baum -------------
   phys('MbWorld', MB, 'Welt', [], ['fr'], [{ name: 'Schwerkraft', default: [0, 0, -9.81], help: 'Erdbeschleunigung in m/s² als [x y z] in Weltkoordinaten (z nach oben)' }]),
   phys('MbTransform', MB, 'Starre Verschiebung', ['fr'], ['fr'], [{ name: 'Verschiebung', default: [0, 0, 0], help: 'Lage des Folgerahmens (rechts) im Basisrahmen (links) in m, [x y z]' },

@@ -3,14 +3,15 @@
 Netze aus Bauteilen statt Signalflusspläne. Die Bauteile werden mit ihren Anschlüssen verbunden und nicht
 mit Signalen, wie bei Simscape. Der Kern stellt die Gleichungen selbst auf: An jedem Knoten summieren sich die Flüsse zu null.
 Es gibt Elektrik, Mechanik rotatorisch und translatorisch, die Wandler zwischen den Domänen und Mehrkörpersysteme in 3D
-(wie Simscape Multibody, Abschnitt [Mehrkörper](#mehrkörper-3d)) und Hydraulik ([Abschnitt](#hydraulik)). Der Antriebsstrang
-folgt (Roadmap, Phase 8).
+(wie Simscape Multibody, Abschnitt [Mehrkörper](#mehrkörper-3d)) und Hydraulik ([Abschnitt](#hydraulik)) und der
+Antriebsstrang eines Fahrzeugs ([Abschnitt](#antriebsstrang)).
 
 - Code: `dotnet/MatPerfekt.Compiler/Simulation/Physical.cs` (Netz, Löser), `PhysicalLibrary.cs` (Bauteile)
 - Tests: `PhysicalTests.cs` (gegen analytische Lösungen und gleiche Systeme aus kausalen Blöcken), `web/test/physical.test.ts`
 - Bibliothek: „Physik: Elektrik“, „Physik: Mechanik rotatorisch“, „Physik: Mechanik translatorisch“, „Physik: Wandler“,
   „Physik: Hydraulik“ (Code `Hydraulics.cs`, Tests `HydraulicsTests.cs` und `web/test/hydraulics.test.ts`),
-  „Physik: Mehrkörper“ (Code `Multibody.cs`, Tests `MultibodyTests.cs` und `web/test/multibody.test.ts`)
+  „Physik: Mehrkörper“ (Code `Multibody.cs`, Tests `MultibodyTests.cs` und `web/test/multibody.test.ts`),
+  „Physik: Antriebsstrang“ (Code `Driveline.cs`, Tests `DrivelineTests.cs` und `web/test/driveline.test.ts`)
 
 Die Beispiele hier laufen als Test (`npm run test:docs`).
 
@@ -243,4 +244,60 @@ Plot(r.Out["p"].T, r.Out["p"].Y, "p in bar");
 ```text
 nach 2 s: x = 0.200 m, p = 10.00 bar
 am Ende: x = 0.3001 m, p = 50.40 bar (50 + 2·12/60 = 50,4)
+```
+
+## Antriebsstrang
+
+Längsdynamik eines Fahrzeugs wie die Simscape-Bibliothek „Driveline“, in der rotatorischen und translatorischen Mechanik
+(Anschlüsse grün und braun). Steuergrößen sind Signale: Kupplungspedal, Bremse, Gang, Fahrpedal, Sollmoment.
+
+| Simscape Driveline | MatPerfekt | Kennlinie |
+|---|---|---|
+| Disk Friction Clutch | Kupplung (Eingang Anpressung 0…1) | M = u·M_max·tanh(Δω/ω_s): Schleifen und Haften ohne Umschalten |
+| Double-Shoe Brake, Disc Brake | Bremse (Eingang 0…1) | gegen das Gehäuse, wie die Kupplung gegen eine stehende Welle |
+| Simple Transmission, Gear-Selectable Transmission | Schaltgetriebe (Eingang Gang, 0 Leerlauf) | ω_ein = i·ω_aus, Wirkungsgrad η in Zugrichtung |
+| Differential (offen) | Differential | ω_ein = n·(ω_L + ω_R)/2, jedes Rad n·M/2 |
+| Tire (Magic Formula) | Reifen | F = F_z·D·sin(C·atan(Bκ − E(Bκ − atan Bκ))), κ = (ωr − v)/max(\|v\|, v_min) |
+| Vehicle Body (längs) | Fahrzeug | m·dv/dt = F − f_R·m·g·cos α − m·g·sin α − ½ρ·c_wA·v\|v\| |
+| Generic Engine | Verbrennungsmotor (Eingang Fahrpedal 0…1) | Volllastkurve über der Drehzahl, Schleppmoment, Abwürgen; Ausgänge n in 1/min, P in kW |
+| Motor & Drive (System Level) | Elektromotor (Eingang Sollmoment) | begrenzt auf ±M_max und ±P_max/\|ω\|; Ausgang elektrische Leistung in kW |
+
+- Motoren, Rad und Fahrzeug haben nur einen Anschluss (links) und beziehen sich von selbst auf die Referenz wie Trägheit
+  und Masse. Rad: eine **Trägheit** an der Radnabe, dazu der Reifen zwischen Nabe und Fahrzeug.
+- Kupplung und Schaltgetriebe vor dem ersten Hauptschritt: Die Eingänge sind noch 0, die Kupplung also offen, der Gang
+  Leerlauf. Die Eingangswelle des Getriebes hat darum eine kleine Trägheit J, sonst wäre die Welle unbestimmt.
+- Drehzahlregler um den Motor (Drehzahl → Regler → Fahrpedal) sind keine algebraische Schleife: Die Drehzahl folgt aus dem
+  Zustand. Dass die Leistung sofort vom Pedal abhängt, stört nicht, solange sie nicht zurückgeführt wird. Der Kern prüft
+  den Durchgriff je Ausgang des Netzes, der zurückgeführt wird.
+- Beispiele: `examples/modelle/formula-student-beschleunigung.mpm.json` (E-Motor, Differential, zwei Reifen, 0–100 km/h
+  und 75 m) und `examples/modelle/traktor-anfahren.mpm.json` (Diesel mit P-Drehzahlregler, Kupplungspedal, Schaltgetriebe,
+  Grubber als Coulomb-Reibung).
+
+Ein Elektromotor treibt mit 100 N·m ein Rad (r = 0,3 m, J = 1 kg·m², Läufer 0,05 kg·m²) an einem Fahrzeug von 300 kg
+ohne Roll- und Luftwiderstand. Bei gleichbleibendem Schlupf ist a = (M/r)/(m + J/r²) = 333,3/311,67 = 1,0695 m/s²,
+nach 5 s also v = 5,35 m/s. Der Schlupf κ = (ωr − v)/v stellt sich so ein, dass der Reifen die Kraft m·a = 321 N überträgt.
+
+```csharp test
+var m = new Model(5, 1e-3);
+var soll = m.Add("Constant", new { Wert = 100 }, "Sollmoment");
+var motor = m.Add("ElectricMotor", new { Maximalmoment = 200, Maximalleistung = 50, J = 0.05 }, "Motor");
+var nabe = m.Add("PhysicalNode", null, "Nabe");
+var rad = m.Add("Inertia", new { J = 1 }, "Rad");
+var reifen = m.Add("Tire", new { Radius = 0.3, Radlast = 3000 }, "Reifen");
+var fzg = m.Add("PhysicalNode", null, "Fzg");
+var wagen = m.Add("VehicleBody", new { Masse = 300, cwA = 0, Rollwiderstand = 0 }, "Wagen");
+var boden = m.Add("PhysicalNode", null, "Boden");
+var fest = m.Add("TranslationalReference", null, "Fahrbahn");
+var fahrt = m.Add("TranslationalMotionSensor", null, "Fahrt");
+var v = m.Add("SubOut", null, "v");
+m.Connect(soll, motor).Connect(nabe, motor.In(1)).Connect(nabe, rad).Connect(nabe, reifen)
+ .Connect(reifen, fzg).Connect(fzg, wagen)
+ .Connect(boden, fest).Connect(boden, fahrt).Connect(fahrt.Out(2), fzg).Connect(fahrt, v);
+var r = Sim(m);
+Print($"v nach 5 s: {r.Out["v"].Y[^1]:F3} m/s (von Hand 5,35)");
+Plot(r.Out["v"].T, r.Out["v"].Y, "v in m/s");
+```
+
+```text
+v nach 5 s: 5.346 m/s (von Hand 5,35)
 ```

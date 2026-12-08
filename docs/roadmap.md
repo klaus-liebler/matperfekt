@@ -344,7 +344,7 @@ Dazu 34 Bauteile in `PhysicalLibrary.cs`:
 Editor: quadratische Anschlüsse in der Farbe der Domäne, Leitungen ohne Pfeil, mehrere Leitungen je Anschluss. Im Skript gilt `Model.Connect` auch für Anschlüsse.
 Doku `docs/physik.md`, Beispiel `modelle/motor-drehzahl-physik`. Tests: `PhysicalTests` (14, gegen analytische Lösungen und kausale Blöcke) und `web/test/physical.test.ts`.
 Eine Index-Reduktion nach Pantelides war nicht nötig: BDF löst die vorkommenden Index-2-Kopplungen (starr verbundene Massen) direkt.
-Offen: Antriebsstrang (Schritt 4), Tune physikalischer Parameter, Sensorwerte im Diagramm beim Schrittbetrieb, Lauf auf dem Gerät.
+Offen: Tune physikalischer Parameter, Sensorwerte im Diagramm beim Schrittbetrieb, Lauf auf dem Gerät.
 
 **Erledigt 8.12.2026 (Domänen-Schritt 2, Mehrkörper 3D):** `Simulation/Multibody.cs`. Rahmen-Anschlüsse (Domäne `fr`, violett);
 vor dem Lauf wird je Welt der Baum aus Verschiebungen und Gelenken zu einem Block mit den Zuständen q, q̇ der Gelenke
@@ -366,6 +366,19 @@ Rückschlagventil, Druckaufbau bis zum DBV, Zylinder mit Last und Anschlag, Wege
 falsche Domäne) und `web/test/hydraulics.test.ts`. Dabei behoben: Rechtecke in Blocksymbolen waren schwarz gefüllt
 (Widerstand, Masse, Trägheit, Sensoren).
 Noch nicht: Verstellpumpe, Proportional-/Servoventil mit Dynamik, Speicher, Temperatur, Kavitation.
+
+**Erledigt 8.12.2026 (Domänen-Schritt 4, Antriebsstrang):** `Simulation/Driveline.cs` in den Domänen rotatorisch und translatorisch.
+8 Bauteile: Kupplung (tanh-Reibung, Schleifen und Haften ohne Umschalten), Bremse, Schaltgetriebe (Gang als Signal, Leerlauf,
+Wirkungsgrad), offenes Differential, Reifen (Magic Formula, Schlupf mit v_min beim Anfahren), Fahrzeug längs (Roll-, Luftwiderstand,
+Steigung), Verbrennungsmotor (Volllastkurve, Schleppmoment, Abwürgen; Ausgänge Drehzahl und Leistung), Elektromotor (Moment- und
+Leistungsgrenze). Doku `docs/physik.md` (Abschnitt Antriebsstrang mit laufendem Beispiel), Beispiele `modelle/formula-student-beschleunigung`
+und `modelle/traktor-anfahren`. Tests: `DrivelineTests` (10: Kupplung schleift und haftet, Bremse, Gänge und Leerlauf, Differential,
+Magic Formula, Ausrollen und Hang, Motorkennlinie, E-Motor-Grenzen, offene Kupplung vor dem ersten Schritt, Drehzahlregler)
+und `web/test/driveline.test.ts` (3).
+Netzlöser dabei robuster gemacht (Refactoring, nötig für Kupplung und Reifen): gedämpftes Newton-Verfahren mit Liniensuche als zweiter Versuch (reines Newton zuerst, am Anschlag des Zylinders robuster),
+Spalten- und Zeilenskalierung der Jacobi-Matrix, Ausgleichsschritt 10⁻⁶·h statt 10⁻⁹·h, Durchgriff je zurückgeführtem Ausgang
+statt je Netz (Drehzahlregler um den Motor ist keine algebraische Schleife mehr).
+Noch nicht: Wandler (Drehmomentwandler), Lastschaltgetriebe mit Überschneidung, Sperrdifferential, Querdynamik, Kennfelder über zwei Größen.
 
 ### CAN
 

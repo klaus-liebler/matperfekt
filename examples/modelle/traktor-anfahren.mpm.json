@@ -1,0 +1,576 @@
+{
+  "format": "matperfekt-model",
+  "version": 1,
+  "name": "Traktor fährt mit Grubber an",
+  "model": {
+    "stopTime": 15,
+    "step": 0.001,
+    "solver": "rk4",
+    "blocks": [
+      {
+        "id": "Diesel",
+        "type": "Engine",
+        "x": 140,
+        "y": 30,
+        "params": {
+          "Drehzahlen": [
+            800,
+            1200,
+            1600,
+            2000,
+            2400
+          ],
+          "Volllastmoment": [
+            350,
+            450,
+            480,
+            450,
+            380
+          ],
+          "Schleppmoment": 40,
+          "J": 1.5,
+          "n0": 1000
+        }
+      },
+      {
+        "id": "Welle",
+        "type": "PhysicalNode",
+        "x": 260,
+        "y": 60,
+        "params": {}
+      },
+      {
+        "id": "Zeit",
+        "type": "Clock",
+        "x": 20,
+        "y": -80,
+        "params": {}
+      },
+      {
+        "id": "Pedal",
+        "type": "Lookup",
+        "x": 120,
+        "y": -80,
+        "params": {
+          "X": [
+            0,
+            1,
+            5
+          ],
+          "Y": [
+            0,
+            0,
+            1
+          ]
+        }
+      },
+      {
+        "id": "Kupplung",
+        "type": "Clutch",
+        "x": 340,
+        "y": 40,
+        "params": {
+          "Moment": 600
+        }
+      },
+      {
+        "id": "Getriebe",
+        "type": "Gearbox",
+        "x": 460,
+        "y": 40,
+        "params": {
+          "Uebersetzungen": [
+            8,
+            4,
+            2.5
+          ],
+          "Wirkungsgrad": 0.95
+        }
+      },
+      {
+        "id": "Gang",
+        "type": "Constant",
+        "x": 340,
+        "y": -60,
+        "params": {
+          "Wert": 2
+        }
+      },
+      {
+        "id": "Hinterachse",
+        "type": "Differential",
+        "x": 580,
+        "y": 50,
+        "params": {
+          "Uebersetzung": 10
+        }
+      },
+      {
+        "id": "NabeL",
+        "type": "PhysicalNode",
+        "x": 700,
+        "y": 20,
+        "params": {}
+      },
+      {
+        "id": "RadL",
+        "type": "Inertia",
+        "x": 700,
+        "y": -60,
+        "params": {
+          "J": 40
+        }
+      },
+      {
+        "id": "ReifenL",
+        "type": "Tire",
+        "x": 800,
+        "y": 20,
+        "params": {
+          "Radius": 0.8,
+          "Radlast": 25000,
+          "D": 0.6,
+          "B": 8,
+          "C": 1.6,
+          "E": 0.9
+        }
+      },
+      {
+        "id": "NabeR",
+        "type": "PhysicalNode",
+        "x": 700,
+        "y": 120,
+        "params": {}
+      },
+      {
+        "id": "RadR",
+        "type": "Inertia",
+        "x": 700,
+        "y": 200,
+        "params": {
+          "J": 40
+        }
+      },
+      {
+        "id": "ReifenR",
+        "type": "Tire",
+        "x": 800,
+        "y": 120,
+        "params": {
+          "Radius": 0.8,
+          "Radlast": 25000,
+          "D": 0.6,
+          "B": 8,
+          "C": 1.6,
+          "E": 0.9
+        }
+      },
+      {
+        "id": "Fzg",
+        "type": "PhysicalNode",
+        "x": 920,
+        "y": 70,
+        "params": {}
+      },
+      {
+        "id": "Traktor",
+        "type": "VehicleBody",
+        "x": 1020,
+        "y": 70,
+        "params": {
+          "Masse": 7000,
+          "cwA": 5,
+          "Rollwiderstand": 0.08
+        }
+      },
+      {
+        "id": "Fahrt",
+        "type": "TranslationalMotionSensor",
+        "x": 1020,
+        "y": 180,
+        "params": {}
+      },
+      {
+        "id": "Boden",
+        "type": "PhysicalNode",
+        "x": 940,
+        "y": 240,
+        "params": {}
+      },
+      {
+        "id": "Acker",
+        "type": "TranslationalReference",
+        "x": 940,
+        "y": 300,
+        "params": {}
+      },
+      {
+        "id": "kmh",
+        "type": "Gain",
+        "x": 1160,
+        "y": 170,
+        "params": {
+          "K": 3.6
+        }
+      },
+      {
+        "id": "Verlauf",
+        "type": "Scope",
+        "x": 1280,
+        "y": 40,
+        "params": {
+          "Eingaenge": 3,
+          "Achsen": 1
+        }
+      },
+      {
+        "id": "Nsoll",
+        "type": "Constant",
+        "x": -220,
+        "y": 0,
+        "params": {
+          "Wert": 2000
+        }
+      },
+      {
+        "id": "Abweichung",
+        "type": "Sum",
+        "x": -120,
+        "y": 10,
+        "params": {}
+      },
+      {
+        "id": "Regler",
+        "type": "Gain",
+        "x": -40,
+        "y": 10,
+        "params": {
+          "K": 0.01
+        }
+      },
+      {
+        "id": "Fahrpedal",
+        "type": "Saturation",
+        "x": 40,
+        "y": 10,
+        "params": {
+          "Max": 1,
+          "Min": 0
+        }
+      },
+      {
+        "id": "Grubber",
+        "type": "TranslationalFriction",
+        "x": 1020,
+        "y": -60,
+        "params": {
+          "Coulomb": 10000,
+          "Viskos": 0,
+          "Schwelle": 0.01
+        }
+      }
+    ],
+    "lines": [
+      {
+        "from": {
+          "block": "Welle",
+          "port": 0
+        },
+        "to": {
+          "block": "Diesel",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Welle",
+          "port": 0
+        },
+        "to": {
+          "block": "Kupplung",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Zeit",
+          "port": 0
+        },
+        "to": {
+          "block": "Pedal",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Pedal",
+          "port": 0
+        },
+        "to": {
+          "block": "Kupplung",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Kupplung",
+          "port": 0
+        },
+        "to": {
+          "block": "Getriebe",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Gang",
+          "port": 0
+        },
+        "to": {
+          "block": "Getriebe",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Getriebe",
+          "port": 0
+        },
+        "to": {
+          "block": "Hinterachse",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Hinterachse",
+          "port": 0
+        },
+        "to": {
+          "block": "NabeL",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "NabeL",
+          "port": 0
+        },
+        "to": {
+          "block": "RadL",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "NabeL",
+          "port": 0
+        },
+        "to": {
+          "block": "ReifenL",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Hinterachse",
+          "port": 1
+        },
+        "to": {
+          "block": "NabeR",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "NabeR",
+          "port": 0
+        },
+        "to": {
+          "block": "RadR",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "NabeR",
+          "port": 0
+        },
+        "to": {
+          "block": "ReifenR",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "ReifenL",
+          "port": 0
+        },
+        "to": {
+          "block": "Fzg",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "ReifenR",
+          "port": 0
+        },
+        "to": {
+          "block": "Fzg",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Fzg",
+          "port": 0
+        },
+        "to": {
+          "block": "Traktor",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Boden",
+          "port": 0
+        },
+        "to": {
+          "block": "Acker",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Boden",
+          "port": 0
+        },
+        "to": {
+          "block": "Fahrt",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Fahrt",
+          "port": 2
+        },
+        "to": {
+          "block": "Fzg",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Diesel",
+          "port": 0
+        },
+        "to": {
+          "block": "Verlauf",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Fahrt",
+          "port": 0
+        },
+        "to": {
+          "block": "kmh",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "kmh",
+          "port": 0
+        },
+        "to": {
+          "block": "Verlauf",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Pedal",
+          "port": 0
+        },
+        "to": {
+          "block": "Verlauf",
+          "port": 2
+        }
+      },
+      {
+        "from": {
+          "block": "Nsoll",
+          "port": 0
+        },
+        "to": {
+          "block": "Abweichung",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Diesel",
+          "port": 0
+        },
+        "to": {
+          "block": "Abweichung",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Abweichung",
+          "port": 0
+        },
+        "to": {
+          "block": "Regler",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Regler",
+          "port": 0
+        },
+        "to": {
+          "block": "Fahrpedal",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Fahrpedal",
+          "port": 0
+        },
+        "to": {
+          "block": "Diesel",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Fzg",
+          "port": 0
+        },
+        "to": {
+          "block": "Grubber",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Grubber",
+          "port": 0
+        },
+        "to": {
+          "block": "Boden",
+          "port": 0
+        }
+      }
+    ]
+  }
+}

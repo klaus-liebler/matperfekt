@@ -112,6 +112,12 @@ const PHYS_ART: Record<string, (p: (name: string) => ParamValue) => string> = {
   WheelAxle: () => '<circle cx="30" cy="18" r="11"/><circle cx="30" cy="18" r="2"/><path d="M14 31H46"/>',
   DCMotor: () => '<circle cx="30" cy="20" r="12"/>' + text(30, 25, 'M') + text(8, 14, '+', 'small') + text(8, 34, '−', 'small'),
   PhysicalNode: () => '<path d="M2 20H58"/><circle cx="30" cy="20" r="3" class="fill"/>',
+  Clutch: () => '<path d="M2 20H24M36 20H58M24 10V30M36 10V30M27 10V30M33 10V30"/>',
+  Brake: () => '<path d="M2 20H22M22 10V30M28 10V30"/><rect x="30" y="12" width="10" height="16"/><path d="M40 20H48M48 12V28M48 14L54 10M48 22L54 18M48 28L54 24"/>',
+  Gearbox: () => '<path d="M2 20H14M46 20H58"/><rect x="14" y="8" width="32" height="24"/><path d="M22 12V28M30 16V28M38 20V28"/>',
+  Tire: p => '<circle cx="24" cy="20" r="12"/><circle cx="24" cy="20" r="5"/><path d="M8 33H58M2 20H12"/>' + text(46, 18, `r ${shown(p('Radius'))}`, 'small'),
+  VehicleBody: p => '<path d="M2 20H8M8 26V18L16 18L22 11H38L46 18H54V26Z"/><circle cx="18" cy="27" r="4"/><circle cx="44" cy="27" r="4"/>' + text(31, 39, `${shown(p('Masse'))} kg`, 'small'),
+  ElectricMotor: () => '<circle cx="30" cy="20" r="12"/>' + text(30, 25, 'M') + '<path d="M2 20H18M24 10L36 30" class="axes"/>',
   HydraulicReference: () => '<path d="M2 10H30V26M20 18V30H40V18"/>',
   HydraulicPressureSource: p => lead + '<circle cx="30" cy="20" r="11"/>' + text(30, 24, 'p') + text(30, 39, `${shown(p('p'))} bar`, 'small'),
   ControlledPressureSource: () => lead + '<path d="M30 9L41 20L30 31L19 20Z"/>' + text(30, 24, 'p', 'small'),
@@ -154,6 +160,8 @@ const MB_ART: Record<string, (p: (name: string) => ParamValue, h: number) => { w
   // Hydraulik nach DIN ISO 1219 vereinfacht: drei Schaltstellungen, Zylinder mit Stange
   DirectionalValve43: (_p, h) => ({ w: 80, art: mbPins(['u', 'P', 'T'], ['A', 'B'], h, 80)
     + '<path d="M16 10H64V30H16ZM32 10V30M48 10V30"/><path d="M20 28L28 12M26 13L28 12L28 15M28 28L20 12M20 15L20 12L22 13M38 12V18M36 18H42M42 12V18M52 12L60 28M60 25L60 28L58 27M60 12L52 28M52 25L52 28L54 27"/>' }),
+  Differential: (_p, h) => ({ w: 60, art: mbPins([''], ['l', 'r'], h, 60) + '<circle cx="28" cy="20" r="10"/><path d="M2 20H18M28 10V30M38 10H50M38 30H50"/>' }),
+  Engine: (_p, h) => ({ w: 60, art: mbPins(['u', ''], ['n', 'P'], h, 60) + '<rect x="16" y="12" width="22" height="16"/><path d="M20 12V7H34V12M38 16H42V24H38"/>' }),
   DoubleActingCylinder: (_p, h) => ({ w: 60, art: mbPins(['A', 'B'], ['', ''], h, 60) + '<rect x="14" y="10" width="28" height="20"/><path d="M26 10V30M26 20H54"/>' }),
   SingleActingCylinder: (_p, h) => ({ w: 60, art: mbPins(['A'], ['', ''], h, 60) + '<rect x="14" y="10" width="28" height="20"/><path d="M26 10V30M26 20H54M30 13L33 27L36 13L39 27"/>' }),
 };
