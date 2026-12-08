@@ -1151,7 +1151,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     if (!bt) return html`${this.renderHead(nothing, name, b.type)}<div class="ma-props-scroll"><p class="hint">Blocktyp fehlt. C#-Code neu kompilieren.</p></div>`;
     const g = look(bt, b.params, numericParams(b, this.values), b.sub, b.ports, b.mask, this.editor.pinTag);
     const icon = html`<svg class="ma-icon blk ${b.type.startsWith(CS_PREFIX) ? 'cs' : ''}" viewBox="-1 -1 ${g.w + 2} ${g.h + 2}" aria-hidden="true">${unsafeSVG(g.svg)}</svg>`;
-    const pin = isIo(b.type) ? this.ioProblems().get(this.key(b)) : undefined, note = isIo(b.type) && !pin ? this.board().pinNote(Number(numericParams(b, this.values).Pin ?? (b.type === 'RgbLed' ? 48 : b.type === 'Servo' ? SERVO_PIN : 1))) : undefined;
+    const pin = isIo(b.type) ? this.ioProblems().get(this.key(b)) : undefined, note = isIo(b.type) && !pin ? this.board().pinNote(Number(numericParams(b, this.values).Pin ?? (b.type === 'RgbLed' ? 48 : b.type === 'Servo' ? SERVO_PIN : 1)), ioCap(b.type)) : undefined;
     const shown = bt.params.filter(p => !p.when || p.when(resolve(bt, numericParams(b, this.values)).p));
     const rows = (list: ParamDef[]) => list.map(p => this.row(p.name, p.tunable ? this.tunableInput(b, bt, p) : this.paramInput(b, p), p.help, p.tunable && !b.ports?.includes(p.name), unitOf(p)));
     const fixed = shown.filter(p => !p.tunable), tunable = shown.filter(p => p.tunable);

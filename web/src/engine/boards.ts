@@ -19,8 +19,8 @@ export interface Board {
   captureRate: (rate: number, pins: number) => string | undefined;
   /** Rechnet Modelle auf dem Gerät (Auf Gerät) */
   models: boolean;
-  /** Hinweis zu einem Pin mit Sonderrolle (kein Fehler) */
-  pinNote: (pin: number) => string | undefined;
+  /** Hinweis zu einem Pin mit Sonderrolle (kein Fehler); cap: Funktion des Blocks (ohne: alle) */
+  pinNote: (pin: number, cap?: number) => string | undefined;
   /** Name des Pins auf der Platine (kurz, so steht er auf dem Block): D11, A0, PA6; beim ESP32-S3 GPIO 4 */
   pinName: (pin: number) => string;
   /** Kurz für den Block: Name auf der Platine, beim ESP32-S3 die GPIO-Nummer */
@@ -101,13 +101,14 @@ const megaLabel = (pin: number) => {
   const t = megaTimer(pin), port = MEGA_PORT[pin];
   return [megaName(pin), port, t === undefined ? '' : `Timer ${t}, ${hzText(MEGA_STD_HZ[t])}`].filter(Boolean).join(' · ') || `Pin ${pin}`;
 };
-const megaNote = (pin: number): string | undefined => {
-  const t = megaTimer(pin), others = t === undefined ? [] : MEGA_PWM[t].filter(q => q !== pin).map(megaName);
+const megaNote = (pin: number, cap?: number): string | undefined => {
+  const t = cap === undefined || cap === Cap.PWM ? megaTimer(pin) : undefined, others = t === undefined ? [] : MEGA_PWM[t].filter(q => q !== pin).map(megaName);
   const pwm = t === undefined ? undefined : `PWM an Timer ${t}: Arduino-Standard ${hzText(MEGA_STD_HZ[t])}`
     + (t === 0 ? ' (Fast-PWM; Timer 0 zählt auch millis(), Frequenz fest)' : t === 2 ? ' (8-Bit-Timer, Frequenz fest)' : ', eigene Frequenz 1 Hz … 40 kHz möglich')
     + `. Teilt die Frequenz mit ${others.join(', ')}`;
   const role = pin >= 54 && pin <= 69 ? `${megaName(pin)} ist Pin ${pin} (${MEGA_PORT[pin]}): analoger Eingang mit 10 Bit, Referenz AVcc (5 V), im Modell auf 0 … 4095 hochgerechnet (Schritte von 4)`
     : pin === 13 ? 'An D13 sitzt die LED „L“ der Platine'
+    : cap === Cap.SERVO ? `Servo an ${megaName(pin)}: Pulse 50 Hz aus Timer 5 (wie die Arduino-Servo-Bibliothek); D44, D45, D46 gehen dann nicht als PWM`
     : t === MEGA_SERVO_TIMER ? `${megaName(pin)} hängt an Timer 5: mit Servos im Modell geht er nicht als PWM-Ausgang`
     : pin === 20 || pin === 21 ? `${megaName(pin)} ist auch I²C (${pin === 20 ? 'SDA' : 'SCL'}) und hat auf der Platine Pull-ups` : undefined;
   return [role, pwm].filter(Boolean).join('. ') || undefined;
@@ -168,7 +169,14 @@ export function pinChoices(board: Board, cap: number, caps: IoCaps = board.caps)
     if (board.firmware === 'stm32g431') return `Port ${stmPinName(p.pin)[1]}`;
     return 'GPIO';
   };
-  for (const p of able) { const h = head(p); out.set(h, [...(out.get(h) ?? []), { pin: p.pin, label: board.pinLabel(p.pin) }]); }
+  // Timer und PWM-Frequenz nur in der PWM-Auswahl: Servos kommen beim Mega aus Timer 5 (Pulse per ISR, 50 Hz), jeder Pin geht
+  const label = (pin: number, group: number) => {
+    const l = board.pinLabel(pin);
+    if (cap === Cap.PWM) return group === caps.servoGroup ? `${l} (nicht mit Servos)` : l;
+    const base = l.replace(/ · Timer \d+(, \d+ Hz)?$/, '');
+    return cap === Cap.SERVO ? `${base} · Servo 50 Hz${caps.servoGroup !== undefined ? ` (Timer ${caps.servoGroup})` : ''}` : base;
+  };
+  for (const p of able) { const h = head(p); out.set(h, [...(out.get(h) ?? []), { pin: p.pin, label: label(p.pin, p.group) }]); }
   return [...out].map(([group, pins]) => ({ group, pins }));
 }
 

@@ -28,6 +28,8 @@ describe('Arduino Mega: Pinnamen', () => {
   it('Hinweis zum Pin: analoger Eingang mit 10 Bit, PWM-Pins mit Standardfrequenz und Partnern am Timer', () => {
     expect(mega.pinNote(54)).toContain('A0 ist Pin 54 (PF0): analoger Eingang mit 10 Bit');
     expect(mega.pinNote(11)).toBe('PWM an Timer 1: Arduino-Standard 490 Hz, eigene Frequenz 1 Hz … 40 kHz möglich. Teilt die Frequenz mit D12');
+    expect(mega.pinNote(9, Cap.SERVO)).toMatch(/^Servo an D9: Pulse 50 Hz aus Timer 5/);
+    expect(mega.pinNote(9, Cap.SERVO)).not.toContain('490');
     expect(mega.pinNote(4)).toContain('Timer 0 zählt auch millis(), Frequenz fest');
     expect(mega.pinNote(13)).toMatch(/^An D13 sitzt die LED „L“ der Platine\. PWM an Timer 0/);
   });
@@ -38,6 +40,12 @@ describe('Arduino Mega: Pinnamen', () => {
       'Timer 3 · Standard 490 Hz (gleiche Frequenz)', 'Timer 0 · Standard 977 Hz, fest (gleiche Frequenz)', 'Timer 4 · Standard 490 Hz (gleiche Frequenz)',
       'Timer 2 · Standard 490 Hz, fest (gleiche Frequenz)', 'Timer 1 · Standard 490 Hz (gleiche Frequenz)', 'Timer 5 · Standard 490 Hz (gleiche Frequenz)']);
     expect(pwm.find(g => g.group.startsWith('Timer 1'))!.pins).toEqual([{ pin: 11, label: 'D11 · PB5 · Timer 1, 490 Hz' }, { pin: 12, label: 'D12 · PB6 · Timer 1, 490 Hz' }]);
+    expect(pwm.find(g => g.group.startsWith('Timer 5'))!.pins[0].label).toBe('D44 · PL5 · Timer 5, 490 Hz (nicht mit Servos)');
+    // Servo: Pulse aus Timer 5 an jedem Pin, keine PWM-Frequenz in der Auswahl
+    const servo = pinChoices(mega, Cap.SERVO).flatMap(g => g.pins);
+    expect(servo.find(p => p.pin === 9)!.label).toBe('D9 · PH6 · Servo 50 Hz (Timer 5)');
+    expect(servo.find(p => p.pin === 54)!.label).toBe('A0 · PF0 · Servo 50 Hz (Timer 5)');
+    expect(pinChoices(mega, Cap.DO).flatMap(g => g.pins).find(p => p.pin === 11)!.label).toBe('D11 · PB5');
     const ai = pinChoices(mega, Cap.AI);
     expect(ai).toHaveLength(1);
     expect(ai[0].pins.map(p => p.label).slice(0, 2)).toEqual(['A0 · PF0', 'A1 · PF1']);
