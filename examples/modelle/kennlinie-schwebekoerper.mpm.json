@@ -45,7 +45,7 @@
         "x": 400,
         "y": 100,
         "params": {
-          "Pin": 11
+          "Pin": 5
         }
       },
       {
@@ -111,7 +111,7 @@
         "h": 40,
         "color": "#334155",
         "size": 13,
-        "text": "Kennlinie Schwebekörper: Lüfter-PWM (D11) → Höhe (A0).\nHardware ▸ Verbinden, Doppelklick auf „Kennlinie“, Start."
+        "text": "Kennlinie Schwebekörper: Lüfter-PWM (D5) → Höhe (A0).\nHardware ▸ Verbinden, Doppelklick auf „Kennlinie“, Start."
       }
     ]
   },

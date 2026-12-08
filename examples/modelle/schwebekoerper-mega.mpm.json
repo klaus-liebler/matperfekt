@@ -10,7 +10,7 @@
         "id": "Sollwert",
         "type": "VariableValue",
         "x": 30,
-        "y": 70,
+        "y": 80,
         "params": {
           "Startwert": 50,
           "Min": 0,
@@ -34,17 +34,17 @@
         }
       },
       {
-        "id": "Regelabweichung",
+        "id": "Diff",
         "type": "SumRound",
         "x": 350,
-        "y": 80,
+        "y": 90,
         "params": {}
       },
       {
         "id": "PI-Regler",
         "type": "PID",
         "x": 470,
-        "y": 80,
+        "y": 90,
         "params": {
           "Struktur": 1,
           "Kp": 40,
@@ -62,7 +62,7 @@
         "x": 680,
         "y": 80,
         "params": {
-          "Pin": 11
+          "Pin": 5
         }
       },
       {
@@ -172,7 +172,7 @@
           "port": 0
         },
         "to": {
-          "block": "Regelabweichung",
+          "block": "Diff",
           "port": 0
         },
         "name": "w"
@@ -183,14 +183,14 @@
           "port": 0
         },
         "to": {
-          "block": "Regelabweichung",
+          "block": "Diff",
           "port": 1
         },
         "name": "h"
       },
       {
         "from": {
-          "block": "Regelabweichung",
+          "block": "Diff",
           "port": 0
         },
         "to": {
@@ -388,7 +388,7 @@
         "y": -34,
         "w": 0,
         "h": 0,
-        "text": "Anschluss: Lüfter-PWM (4-Pin-Lüfter, blaue Ader) an D11 (PB5, Timer 1, Arduino-Standard 490 Hz) · Servo-Signal an D9 · Höhensensor an A0 (PF0) · Lüfter 12 V und Servo 5 V extern, GND gemeinsam",
+        "text": "Anschluss: Lüfter-PWM (4-Pin-Lüfter, blaue Ader) an D5 (PE3, Timer 3, Arduino-Standard 490 Hz; Pins wie DFRS_Strecke_21b_red.slx) · Servo-Signal an D9 · Höhensensor an A0 (PF0) · Lüfter 12 V und Servo 5 V extern, GND gemeinsam",
         "size": 12,
         "color": "#475569"
       },

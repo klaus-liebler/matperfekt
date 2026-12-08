@@ -86,7 +86,7 @@ try {
         const [ai, pwm] = [await tag('Höhe'), await tag('Lüfter')];
         await page.click('#diagram [data-block="Lüfter"] .body');
         const sel = await page.waitForFunction(() => { const s = document.querySelector('.ma-props select.ma-pin'); return s && { text: s.selectedOptions[0]?.textContent, groups: [...s.querySelectorAll('optgroup')].map(g => g.label) }; }).then(h => h.jsonValue());
-        check(/AI A0/.test(ai) && /PWM D11/.test(pwm) && sel.text === 'D11 · PB5 · Timer 1, 490 Hz' && sel.groups.length === 6 && sel.groups.includes('Timer 0 · Standard 977 Hz, fest (gleiche Frequenz)'),
+        check(/AI A0/.test(ai) && /PWM D5/.test(pwm) && sel.text === 'D5 · PE3 · Timer 3, 490 Hz' && sel.groups.length === 6 && sel.groups.includes('Timer 0 · Standard 977 Hz, fest (gleiche Frequenz)'),
           `Mega-Pins: Block „${ai}“, „${pwm}“; Auswahl ${sel.text}, ${sel.groups.length} Timer`);
         await page.keyboard.press('Escape');
       }

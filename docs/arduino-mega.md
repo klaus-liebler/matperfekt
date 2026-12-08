@@ -71,14 +71,15 @@ Klappe: Die Mechanik hat nicht immer eine genaue Nullstellung. In beiden Schwebe
 (Schieber, −30 … +90°, Start 0) einen festen Winkel vor dem Servo; einmal am Aufbau einstellen, dann Modell speichern.
 
 
-Beispiel `modelle/schwebekoerper-mega`: PI-Regler im Browser, Höhe in Prozent, Störklappe von Hand.
+Beispiel `modelle/schwebekoerper-mega`: PI-Regler im Browser, Höhe in Prozent, Störklappe von Hand. Pins wie an der
+DFRS-Strecke (`DFRS_Strecke_21b_red.slx`, unten): Lüfter D5, Höhe A0, Klappe D9.
 
 ```text
                     Arduino Mega 2560
                  +---------------------+
  Höhensensor --->| A0 (PF0)            |   Sensor 0 … 5 V, Versorgung 5 V vom Mega
  (Analogausgang) |                     |
-                 | D11 (PB5, Timer 1) >|---> PWM-Eingang des 4-Pin-Lüfters (blaue Ader), 490 Hz
+                 | D5 (PE3, Timer 3) ->|---> PWM-Eingang des 4-Pin-Lüfters (blaue Ader), 490 Hz
                  | D9  ----------------|---> Signal des Servos (gelb/weiß)
                  | GND ----------------|---+--- GND Lüfter-Netzteil (12 V)
                  +---------------------+   +--- GND Servo-Versorgung (5 V, mind. 1 A)
@@ -89,7 +90,7 @@ Beispiel `modelle/schwebekoerper-mega`: PI-Regler im Browser, Höhe in Prozent, 
 - Servo aus eigener 5-V-Quelle (zieht beim Anlaufen über 500 mA, der USB-Anschluss bricht sonst ein). GND gemeinsam.
 - PWM wie beim Arduino mit 490 Hz. Die Spezifikation für 4-Pin-Lüfter nennt 21 … 28 kHz; viele Lüfter regeln auch mit
   490 Hz, manche pfeifen dabei oder laufen unten nicht sauber. Dann am Block „Lüfter“ die Frequenz auf 25000 stellen
-  (geht an D11, Timer 1).
+  (geht an D5, Timer 3; D2 und D3 laufen dann mit derselben Frequenz).
 - Lüfter mit 3-Pin-Anschluss: über einen Logic-Level-MOSFET schalten; 490 Hz passt.
 
 Der Servo-Block nimmt den Winkel 0 … 180° (im Beispiel 0 … 90° am Schieberegler „Klappe“) und macht daraus Pulse von
