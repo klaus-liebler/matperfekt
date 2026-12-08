@@ -7,6 +7,7 @@ import { closeProject, deleteFile, guarded, newFile, openProjectFile, renameFile
 import { fileName, kindOf, type FileKind } from './files';
 import { project } from './project';
 import { folderButtons } from './start-page';
+import { importMFiles, isMFile, pickAndImportM } from './m-import';
 import './project-explorer.css';
 
 interface Folder { folders: Map<string, Folder>; files: string[] }
@@ -43,7 +44,28 @@ export class ProjectExplorer extends LitElement {
   private unsubscribe?: () => void;
 
   protected createRenderRoot() { return this; }
-  connectedCallback() { super.connectedCallback(); this.unsubscribe = project.subscribe(() => this.requestUpdate()); }
+  connectedCallback() {
+    super.connectedCallback();
+    this.unsubscribe = project.subscribe(() => this.requestUpdate());
+    // .m-Dateien auf die Dateiliste ziehen: nach C# übersetzen
+    this.addEventListener('dragover', this.onDragOver);
+    this.addEventListener('dragleave', this.onDragLeave);
+    this.addEventListener('drop', this.onDrop);
+  }
+  private onDragOver = (e: DragEvent) => {
+    if (!e.dataTransfer?.types.includes('Files')) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+    this.classList.add('pe-drop');
+  };
+  private onDragLeave = () => this.classList.remove('pe-drop');
+  private onDrop = (e: DragEvent) => {
+    this.classList.remove('pe-drop');
+    const files = [...e.dataTransfer?.files ?? []].filter(isMFile);
+    if (!files.length) return;
+    e.preventDefault();
+    void guarded('.m-Import', () => importMFiles(files).then(() => {}));
+  };
   disconnectedCallback() { super.disconnectedCallback(); this.unsubscribe?.(); }
 
   private toggle() { toggleExplorer(); }
@@ -105,6 +127,7 @@ export class ProjectExplorer extends LitElement {
       <div class="pe-tools">
         <button title="Neue Datei" @click=${() => void guarded('Datei anlegen', newFile)}>${icon('add', 18)}</button>
         <button title="Aktualisieren" @click=${() => void guarded('Aktualisieren', () => project.refresh())}>${icon('refresh', 18)}</button>
+        <button class="pe-mimport" title=".m-Datei importieren: MATLAB-Skript nach C# übertragen (auch per Drag &amp; Drop auf die Liste)" @click=${() => void guarded('.m-Import', () => pickAndImportM().then(() => {}))}>${icon('import', 18)}</button>
         ${project.kind === 'folder' ? html`<button class="pe-close" @click=${() => void guarded('Ordner schließen', closeProject)}>Ordner schließen</button>` : nothing}
       </div>
       ${this.renderPath()}

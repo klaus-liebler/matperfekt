@@ -1,0 +1,2 @@
+Amplitudenreserve 1.58 dB, Phasenreserve 3.9 Grad
+Phasenreserve zu klein

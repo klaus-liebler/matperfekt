@@ -9,6 +9,7 @@ import { documents } from '../project/documents';
 import { model } from '../model-store';
 import { scripts } from '../script/engine';
 import { output } from './output-panel';
+import { pickAndImportM } from '../project/m-import';
 import type { DiagramEditor } from '../ui/diagram';
 
 export interface MatApp {
@@ -124,10 +125,10 @@ export const APPS: MatApp[] = [
     },
   },
   {
-    id: 'm-import', title: '.m-Import', group: 'Import', available: false,
-    description: 'MATLAB-Skripte (.m) nach C# übertragen',
+    id: 'm-import', title: '.m-Import', group: 'Import', available: true,
+    description: 'MATLAB-Skripte (.m) nach C# übertragen: je Datei ein Skript daneben, unsichere Stellen als #warning, nicht übersetzte als #error',
     icon: `<path d="M7 3h12l6 6v20H7z" fill="#fff" stroke="${SD}" stroke-width="1.5"/><path d="M19 3v6h6" fill="none" stroke="${SD}" stroke-width="1.5"/><text x="16" y="21" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" font-weight="700" fill="${OD}">.m</text><path d="M9 26h10" stroke="${G}" stroke-width="2.5"/><path d="M18 23l4 3-4 3z" fill="${GD}"/>`,
-    start() {},
+    async start() { await pickAndImportM(); },
   },
 ];
 

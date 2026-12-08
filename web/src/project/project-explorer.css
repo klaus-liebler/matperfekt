@@ -49,4 +49,5 @@ start-page > div { max-width: 420px; padding: 24px; text-align: center; }
 .sp-main, .sp-recent { display: block; width: 100%; margin: 8px 0; padding: 8px 12px; cursor: pointer; font: inherit; border-radius: var(--ui-radius-sm); border: 1px solid var(--ui-color-border-input); background: var(--ui-color-bg-surface); color: inherit; }
 .sp-main, project-explorer .sp-main { border: 1px solid var(--ui-color-accent); font-weight: 600; }
 .sp-main:hover, .sp-recent:hover { background: var(--ui-color-accent-soft); }
-
+/* .m-Dateien darüberziehen */
+project-explorer.pe-drop { outline: 2px dashed var(--accent, #3b82f6); outline-offset: -4px; }

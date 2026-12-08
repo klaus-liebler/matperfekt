@@ -97,6 +97,10 @@ namespace MatPerfekt.Wasm
         /// <summary>Gegenstück: Variablen in den Workspace legen. Antwort: ihre Namen als JSON.</summary>
         [JSExport] public static string RestoreVariables(string json) => JsonSerializer.Serialize(Runner.Restore(json), Json.Default.StringArray);
 
+        /// <summary>.m-Import: MATLAB-Skript nach C# übersetzen (ohne Roslyn). Antwort: {code, notes: [{line, severity, message}]}</summary>
+        [JSExport] public static string ImportM(string source, string fileName) =>
+            JsonSerializer.Serialize(MatPerfekt.Compiler.MImport.MTranslator.Translate(source, fileName), Json.Default.MImportResult);
+
         // ---- Simulationskern (Simulation/*.cs), läuft im Worker web/src/engine/sim-worker.ts ----
         private static Simulator? session;
         private static double[] simData = [];
@@ -169,5 +173,6 @@ namespace MatPerfekt.Wasm
     [JsonSerializable(typeof(SimModel))]
     [JsonSerializable(typeof(LinSpec))]
     [JsonSerializable(typeof(LinResult))]
+    [JsonSerializable(typeof(MatPerfekt.Compiler.MImport.MImportResult))]
     internal partial class Json : JsonSerializerContext { }
 }

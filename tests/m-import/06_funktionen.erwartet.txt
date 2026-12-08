@@ -1,0 +1,2 @@
+Endwert 0.96, 63-%-Zeit 1.00 s
+Modell: PT1

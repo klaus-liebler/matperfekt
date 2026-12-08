@@ -122,8 +122,12 @@ ungespeichert, Strg+S speichert. Nach dem Neuladen sind die Tabs wieder da, soba
   danach halten, wiederholen oder 0. Läuft auch auf dem Gerät.
 - **Apps** (Ribbon-Reiter „Apps“, wie in MATLAB): PID Tuner und SISO-Tool fragen nach der Strecke (Tf/Ss-Variable im
   Workspace oder Reglerblock des offenen Modells) und starten `PidTuner(…)`/`SisoTool(…)` im Versuchsbereich;
-  „Regelungstechnik-Labor“ öffnet das Tutorial in einem neuen Tab. Systemidentifikation, Signal Editor und .m-Import
-  stehen deaktiviert da (folgt). Neue Apps sind ein Eintrag in `web/src/workspaces/apps.ts`.
+  „Regelungstechnik-Labor“ öffnet das Tutorial in einem neuen Tab; „Signal Editor“ wählt oder fügt einen Block
+  „Signalverlauf“ ein; „.m-Import“ übersetzt MATLAB-Skripte. Systemidentifikation steht deaktiviert da (folgt).
+  Neue Apps sind ein Eintrag in `web/src/workspaces/apps.ts`.
+- **.m-Import** (MATLAB → C#, [docs/m-import.md](docs/m-import.md)): Knopf im Projekt-Explorer, Drag & Drop von `.m`-Dateien
+  auf die Dateiliste oder Apps ▸ .m-Import. Je Datei entsteht `<name>.cs`; unsichere Stellen als `#warning` (Compilerwarnung),
+  nicht übersetzbare als `#error` mit dem MATLAB-Text als Kommentar (das Skript kompiliert dann absichtlich nicht).
 - **Tutorial → MatPerfekt**: „Workspace konservieren und zurück zu MatPerfekt“ im Tutorial übernimmt Skript und
   Variablen des Versuchs (docs/tutorial.md).
 - **Platz für große Modelle**: Dateiliste und Blockbibliothek lassen sich mit ◂ im Kopf, im Ribbon (Simulation ▸ Ansicht:

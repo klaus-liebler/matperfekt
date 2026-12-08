@@ -128,6 +128,15 @@ das man danach weiterbearbeitet. Prio **P2**, Aufwand **L**, sinnvoll erst nach 
   Funktionen ohne Gegenstück in der API. Diese Stellen werden als `// TODO (MATLAB): …` mit der Originalzeile ausgegeben, sodass der Code
   trotzdem kompiliert oder die Fehlermeldung direkt auf die Stelle zeigt.
 - **Tests:** Beispielskripte aus der Control-Toolbox-Doku konvertieren, ausführen und mit den bekannten Ergebnissen vergleichen.
+- **Erledigt 8.12.2026** (`dotnet/MatPerfekt.Compiler/MImport`, Doku [m-import.md](m-import.md)): Lexer, Parser mit Fehlererholung,
+  Übersetzer mit Typableitung (Zahl, `double[]`, `Matrix`, `Tf`, `Ss`, Text, Ergebnisobjekte), lokale Funktionen mit Tupel-Rückgabe,
+  anonyme Funktionen, Mehrfachzuweisung (`step`, `bode`, `margin`, `size`, `max`, `lqr`, `tfdata`). Abweichend vom Plan statt
+  `// TODO`: unsichere Stellen `#warning`, nicht übersetzbare `#error` mit dem Original als Kommentar (Klaus 7.12.2026), Folgezeilen
+  einer nicht übersetzten Variable ebenfalls `#error`. Laufzeithilfen für MATLAB-Semantik in `Api/Matlab.cs` (elementweise
+  Rechnung auf `double[]`, `Mod`/`Rem`, `SetAt` mit Wachsen, `Cat`, `Fprintf`/`Sprintf` mit Formatwiederholung, `Scalar`).
+  Import über Projekt-Explorer (Knopf, Drag & Drop) und Apps ▸ .m-Import. Tests: `MImportTests` (Übersetzen, Kompilieren,
+  Ausführen, 10 nicht übersetzbare Fälle, Doku-Beispiele), Korpus `tests/m-import` (6 Lehrskripte mit nachgerechneter Ausgabe),
+  `e2e-apps.mjs`. Offen: Ansicht nebeneinander (.m links, C# rechts), Strukturen mit festen Feldern, implizite Erweiterung.
 
 ## Phase 5: Blockbibliothek ausbauen (P1/P2)
 

@@ -32,6 +32,8 @@ export interface Interop {
   ConserveVariables(): string;
   /** Gegenstück: Variablen in den Workspace legen; Antwort: ihre Namen als JSON */
   RestoreVariables(json: string): string;
+  /** .m-Import (MImport/MTranslator.cs): MATLAB-Skript → C#; Antwort MImportResult als JSON */
+  ImportM(source: string, fileName: string): string;
   // Simulationskern (dotnet/MatPerfekt.Compiler/Simulation), benutzt von engine/sim-worker.ts
   Simulate(model: string, probe: number, recording: string): string;
   SimData(): number[];
@@ -179,6 +181,10 @@ export async function storeSeries(t: number[], series: Record<string, number[]>,
 
 /** Variablen des letzten Laufs für die Übergabe an MatPerfekt (ohne Roslyn, auch für vorübersetzte Skripte). */
 export const conserveVariables = async () => (await loadDotnet()).ConserveVariables();
+export interface MNote { line: number; severity: 'warning' | 'error'; message: string }
+export interface MImportResult { code: string; notes: MNote[] }
+/** MATLAB-Skript nach C# übersetzen; braucht nur die .NET-Laufzeit, nicht Roslyn */
+export const importM = async (source: string, fileName: string) => JSON.parse((await loadDotnet()).ImportM(source, fileName)) as MImportResult;
 
 /** Variablen aus einer Übergabe in den Workspace legen und die Workspace-Anzeige melden. Antwort: ihre Namen. */
 export async function restoreVariables(json: string, host: ScriptHost): Promise<string[]> {

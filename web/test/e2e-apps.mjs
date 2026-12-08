@@ -1,6 +1,6 @@
 // Ribbon-Reiter „Apps“ im echten Browser: Symbole, deaktivierte Apps mit „folgt“, PID Tuner für eine Workspace-Variable,
 // SISO-Tool für den PID-Block eines offenen Modells, Signal Editor (Block „Signalverlauf“ einfügen/wählen),
-// Regelungstechnik-Labor in neuem Tab.
+// .m-Import (Dateiauswahl, Skript entsteht im Projekt), Regelungstechnik-Labor in neuem Tab.
 // Voraussetzung: npm run build:dotnet && npm run build. Mit --dev gegen den Vite-Entwicklungsserver (ohne Build).
 import { launch } from './browser.mjs';
 import { createServer, preview } from 'vite';
@@ -23,8 +23,8 @@ try {
   await page.click('start-page .sp-main');
   await page.waitForSelector('.pe-root');
   await tab('Apps').click();
-  for (const name of ['PID Tuner', 'SISO-Tool', 'Signal Editor', 'Regelungstechnik-Labor']) check(await cmd(name).isEnabled(), `${name} bereit`);
-  for (const name of ['System­identifikation', '.m-Import']) {
+  for (const name of ['PID Tuner', 'SISO-Tool', 'Signal Editor', '.m-Import', 'Regelungstechnik-Labor']) check(await cmd(name).isEnabled(), `${name} bereit`);
+  for (const name of ['System­identifikation']) {
     const c = cmd(name);
     check(await c.isDisabled() && (await c.getAttribute('title')).includes('folgt'), `${name.replace('\u00ad', '')} deaktiviert, Tooltip „folgt“`);
   }
@@ -99,6 +99,27 @@ try {
   await page.waitForFunction(() => document.querySelector('.ma-props.open svg.ma-signal'), null, { timeout: 10_000 });
   const count = await page.evaluate(() => document.querySelector('model-app').editor.model.blocks.filter(b => b.type === 'SignalEditor').length);
   check(count === 1, 'vorhandenen Signalverlauf gewählt, kein zweiter Block');
+
+  // .m-Import: Datei wählen, daneben entsteht pt1.cs mit #warning für die unsichere Stelle
+  await tab('Apps').click();
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), cmd('.m-Import').click()]);
+  await chooser.setFiles({ name: 'pt1.m', mimeType: 'text/plain', buffer: Buffer.from("G = tf(2, [0.5 1]);\nx = [1 2 3]';\nstep(G); grid on\n") });
+  await page.waitForFunction(() => window.mp.documents.front?.file?.endsWith('pt1.cs'), null, { timeout: 120_000 });
+  const code = await page.evaluate(() => window.mp.source());
+  const out = await page.evaluate(() => window.mp.output().lines.filter(l => l.startsWith('.m-Import')));
+  check(out.some(l => l.includes('pt1.m → pt1.cs') && l.includes('1 Hinweis')), `.m-Import legt pt1.cs an (${out.join(' | ')})`);
+  check(code.includes('Tf G = Tf(') && code.includes('#warning MATLAB-Import, Zeile 2'), 'übersetztes Skript mit #warning');
+  // Drag & Drop auf den Projekt-Explorer; der Name ist vergeben, also pt1 2.cs, und rand wird zu #error
+  await page.evaluate(() => {
+    const dt = new DataTransfer();
+    dt.items.add(new File(["x = rand(3);\ndisp(x)\n"], 'pt1.m', { type: 'text/plain' }));
+    const pe = document.querySelector('project-explorer');
+    pe.dispatchEvent(new DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true }));
+    pe.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+  });
+  await page.waitForFunction(() => window.mp.documents.front?.file?.endsWith('pt1 2.cs'), null, { timeout: 60_000 });
+  const dropped = await page.evaluate(() => window.mp.source());
+  check(dropped.includes('#error MATLAB-Import, Zeile 1') && dropped.includes('// MATLAB: x = rand(3);'), 'Drag & Drop: pt1 2.cs mit #error und Original');
 
   // Labor in neuem Tab
   await tab('Apps').click();
