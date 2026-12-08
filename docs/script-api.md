@@ -916,6 +916,8 @@ Höhe 4: 157 Punkte, Radius 1.9996
 - **Wendepunkt**: legt die gewählte Tangente an die Stelle größter Steigung ihrer Kurve (Fensterbreite bleibt). Ohne gewählte Tangente legt er eine neue Wendetangente: bei nur einer Kurve sofort, bei mehreren Kurven bleibt der Knopf gedrückt, bis man die gewünschte Kurve anklickt.
 - **Mehrere Kurven**: Eine neue Tangente liegt auf der Kurve, die dem Klick am nächsten ist. **Tab** (oder der Knopf **Kurve ⇄**) setzt die gewählte Tangente auf die nächste Kurve, Umschalt+Tab auf die vorige; Berührstelle und Fenster bleiben, danach gibt **Wendepunkt** den Wendepunkt dieser Kurve. Der runde Griff hat die Farbe seiner Kurve, die Beschriftung beginnt mit ihrem Namen („langsam: Steigung …“).
 - **Schnittpunkte** aller Geraden und Tangenten (auch mit Hilfslinien aus dem Skript) stehen mit Koordinaten im Bild; auf einer Tangente zusätzlich der Abstand Δ zwischen ihren Schnittpunkten.
+- **Abdocken** (Skript-Diagramm): eigenes Browserfenster, etwa für den zweiten Bildschirm, mit denselben Werkzeugen und Zeichnungen; es zeigt bei jedem Skriptlauf das neue Diagramm dieser Nummer. **Andocken** (oder Fenster schließen) bringt es zurück neben das Skript.
+- **Dunkel** (Scope-Fenster): dunkle Darstellung wie in Simulink statt hell wie die übrige Oberfläche; gilt für alle Scope-Fenster und bleibt gemerkt. PNG und SVG sind immer hell (für Berichte).
 - Jeder Knopf hat ein Symbol; der Tooltip nennt Name und Bedienung. Wird das Fenster schmal, zeigt die Leiste nur noch die Symbole.
 - **Löschen** (Entf), **↶** (Strg+Z), Esc beendet das Werkzeug. **PNG** und **SVG** speichern das Bild mit den Zeichnungen, beim Scope hell auf weißem Grund.
 

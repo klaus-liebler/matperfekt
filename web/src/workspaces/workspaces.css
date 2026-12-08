@@ -102,6 +102,10 @@ output-panel.open { height: min(34vh, 300px); }
 .sa-fig-tools { container-type: inline-size; }
 .sa-fig-tool.has-icon .ti { width: 12px; height: 12px; }
 @container (max-width: 640px) { .sa-fig-tool.has-icon { font-size: 0; gap: 0; padding: 1px 3px; } }
+/* Abgedocktes Diagramm: füllt das eigene Fenster */
+.sa-popup { display: block; height: 100vh; overflow: auto; padding: 6px 8px; box-sizing: border-box; background: var(--ui-color-bg-surface, #fff); }
+.sa-popup .sa-fig { height: calc(100vh - 44px) !important; }
+.sa-fig-away button { margin-left: 6px; }
 /* Versuchsbereich (experiment/area.ts) über den Diagrammen: Interact, Live, Linienschreiber, Flächen */
 .sa-exp { margin-bottom: 6px; }
 .sa-exp:empty, .sa-exp:has(> .exp[hidden]) { display: none; }

@@ -187,6 +187,16 @@ scope-window { container-type: inline-size; }
 :is(scope-window, mechanics-window) footer { padding: 3px 10px; border-top: 1px solid #3b4252; color: #aeb6c4; }
 mechanics-window .mw-time { flex: 1; min-width: 80px; } mechanics-window .mw-t { min-width: 90px; font-variant-numeric: tabular-nums; } mechanics-window canvas { cursor: grab; }
 .sw-grip { position: absolute; right: 0; bottom: 0; width: 16px; height: 16px; cursor: nwse-resize; background: linear-gradient(135deg, transparent 55%, #94a3b8 55%, #94a3b8 62%, transparent 62%, transparent 75%, #94a3b8 75%, #94a3b8 82%, transparent 82%); }
+/* Scope hell (Vorgabe, wie die übrige Oberfläche); dunkel mit dem Knopf „Dunkel“ (Klasse sw-dark, Wahl in localStorage) */
+scope-window:not(.sw-dark) { border-color: var(--ui-color-border); background: var(--ui-color-bg-surface); color: var(--ui-color-text-primary, #1f2937); box-shadow: 0 8px 28px #0002; }
+scope-window:not(.sw-dark) header { background: var(--ui-color-bg-subtle, #eef1f5); }
+scope-window:not(.sw-dark) button:hover:not(:disabled), scope-window:not(.sw-dark) button.on { background: var(--ui-color-accent-soft, #dbeafe); }
+scope-window:not(.sw-dark) nav, scope-window:not(.sw-dark) .sw-axes { border-bottom-color: var(--ui-color-border-soft, #e5e7eb); }
+scope-window:not(.sw-dark) nav i { background: var(--ui-color-border, #cbd5e1); }
+scope-window:not(.sw-dark) :is(.sw-axes input, .sw-span select) { border-color: var(--ui-color-border-input, #cbd5e1); background: #fff; }
+scope-window:not(.sw-dark) .sw-plot { background: #fff; }
+scope-window:not(.sw-dark) footer { border-top-color: var(--ui-color-border-soft, #e5e7eb); color: var(--ui-color-text-muted); }
+scope-window:not(.sw-dark) .sw-measure th { color: var(--ui-color-text-muted); }
 
 .ma-out { font-variant-numeric: tabular-nums; padding: 2px 4px; color: var(--ui-color-text-muted); }
 .ma-ptn { margin-top: 6px; }

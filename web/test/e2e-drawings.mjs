@@ -140,6 +140,16 @@ try {
     `Breites Fenster: Symbol + Text; schmal (520 px): nur Symbol (${narrow[2].toFixed(0)} px), Tooltip „${narrow[1].slice(0, 40)}…“, Leiste ${navH.toFixed(0)} px hoch`);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/zeichnen-schmal.png` });
   await page.evaluate(() => { const w = document.querySelector('scope-window'); w.change({ w: 760 }); });
+  await page.waitForTimeout(200);
+  // Hell ist die Vorgabe (wie die übrige Oberfläche); „Dunkel“ schaltet um und bleibt gemerkt, Export bleibt hell
+  const look = () => sw.evaluate(w => [w.classList.contains('sw-dark'), getComputedStyle(w.querySelector('.sw-plot')).backgroundColor, localStorage.getItem('matperfekt.scopeDark')]);
+  const light = await look();
+  await sw.locator('button:text-is("Dunkel")').click();
+  const darkNow = await look();
+  const svgDark = await download(() => sw.locator('button:text-is("SVG")').click());
+  await sw.locator('button:text-is("Dunkel")').click();
+  check(!light[0] && light[1] === 'rgb(255, 255, 255)' && darkNow[0] && darkNow[1] !== 'rgb(255, 255, 255)' && darkNow[2] === '1' && !svgDark.text.includes('#11151c') && (await look())[2] === '0',
+    `Scope hell als Vorgabe (${light[1]}), „Dunkel“ schaltet um (${darkNow[1]}) und wird gemerkt, SVG-Export bleibt hell`);
 
   // Skript-Bild: dieselbe Leiste, verrauschte Messung
   await page.dblclick('.pe-file[data-file="messung.cs"] .pe-name');
@@ -185,6 +195,18 @@ try {
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/zeichnen-zwei-kurven.png` });
   const svg3 = await download(() => tools2.locator('button:text-is("SVG")').click());
   check(t2?.series === 1 && /langsam: Steigung/.test(svg3.text), 'Knopf „Kurve ⇄“ wechselt zurück, Beschriftung nennt die Kurve („langsam: Steigung …“)');
+
+  // Skript-Diagramm abdocken: eigenes Fenster mit denselben Werkzeugen, läuft beim nächsten Skriptlauf mit, Andocken bringt es zurück
+  const [popup] = await Promise.all([page.waitForEvent('popup'), tools2.locator('button:text-is("Abdocken")').click()]);
+  await popup.waitForSelector('script-figures canvas[data-axis]');
+  const away = await page.locator('script-figures .sa-fig-away').count();
+  const popTools = await popup.locator('.sa-fig-tools button').allTextContents();
+  await page.evaluate(() => window.mp.runScript(['var t = Linspace(0, 15, 1501);', 'Plot(t, t.Select(x => 1 - Math.Exp(-x)).ToArray(), "PT1");', 'Title("Zwei");'].join('\n')));
+  const live = await popup.waitForFunction(() => document.querySelector('script-figures').querySelectorAll('canvas[data-axis]').length === 1 && window.opener.mp.figures()[0].axes[0].series.length === 1, null, { timeout: 10000 }).then(() => true, () => false);
+  await Promise.all([popup.waitForEvent('close'), popup.locator('button:text-is("Andocken")').click()]);
+  await page.waitForFunction(() => !document.querySelector('script-figures .sa-fig-away') && document.querySelector('script-figures .sa-fig canvas[data-axis]'));
+  check(away === 1 && popTools.includes('Tangente') && popTools.includes('Andocken') && live,
+    `Skript-Diagramm abgedockt: eigenes Fenster mit Werkzeugen (${popTools.length} Knöpfe), neuer Lauf erscheint dort, „Andocken“ bringt es zurück`);
 
   // 3D-Bild: Ziehen mit der Maus dreht (Azimut waagrecht, Elevation senkrecht) und zeichnet neu
   const ran3 = await page.evaluate(() => window.mp.runScript(['var (X, Y) = Meshgrid(Linspace(-2, 2, 21));',

@@ -6,7 +6,7 @@
 // Darüber steht der Versuchsbereich (experiment/area.ts, wie in den Tutorials): Bedienelemente, Messwerte, Linienschreiber,
 // Animationsflächen von Skripten mit Interact oder Live; Griffe (Handle) lassen sich in den Diagrammen ziehen.
 import { LitElement, html, nothing } from 'lit';
-import { customElement, queryAll } from 'lit/decorators.js';
+import { customElement, property, queryAll } from 'lit/decorators.js';
 import { SERIES } from '@klaus-liebler/ui-shell/ui/colors.ts';
 import { scripts } from '../script/engine';
 import type { Axes, Figure } from '../script/host';
@@ -18,10 +18,17 @@ import { DrawTools } from '../ui/draw-tools';
 import { paintDrawings, type Drawing } from '../ui/drawings';
 import { saveImage } from '../ui/export-image';
 import { ExperimentArea } from '../experiment/area';
+import { toolIcon } from '../ui/tool-icons';
 
 
 /** Beschriftung der x-Achse nach Zeit in Sekunden? Dann zeigt die Tabelle auch 1/Δt. */
 const isTime = (xlabel: string) => /^\s*(t|zeit|time)\b|\(s\)|\bin s\b|\[s\]/i.test(xlabel);
+
+/** Zeichnungen je Diagramm, gemeinsam für alle Ansichten (neben dem Skript, Panel unten, abgedocktes Fenster) */
+const sharedDrawings = new Map<string, Drawing[][]>();
+/** Abgedockte Diagramme (Nummer → Browserfenster) */
+const undocked = new Map<number, Window>();
+const refreshAll = () => document.querySelectorAll<ScriptFigures>('script-figures').forEach(e => e.requestUpdate());
 
 @customElement('script-figures')
 export class ScriptFigures extends LitElement {
@@ -33,7 +40,9 @@ export class ScriptFigures extends LitElement {
   private cursors = new WeakMap<Axes, [number, number]>();
   private plotted = new WeakMap<Axes, Plotted>();
   /** Zeichnungen je Diagramm (Nummer und Titel), je Teilbild */
-  private drawings = new Map<string, Drawing[][]>();
+  private drawings = sharedDrawings;
+  /** Nur dieses Diagramm zeigen (abgedocktes Fenster); −1: alle, die nicht abgedockt sind */
+  @property({ type: Number }) only = -1;
   private tools = new WeakMap<Figure, DrawTools>();
   /** Zeichnungen gehören zu Diagrammnummer, Bildtitel und den Titeln der Teilbilder (ein anderes Skript mit gleicher Nummer erbt sie nicht) */
   private key(f: Figure) { return `${scripts.figures.indexOf(f)}|${f.title}|${f.axes.map(a => a.title).join('|')}`; }
@@ -63,7 +72,7 @@ export class ScriptFigures extends LitElement {
     super.connectedCallback();
     this.unsubscribe = scripts.subscribe(() => this.requestUpdate());
     this.ro.observe(this);
-    this.exp ??= new ExperimentArea(scripts.ui, { figures: false, compact: true });
+    if (this.only < 0) this.exp ??= new ExperimentArea(scripts.ui, { figures: false, compact: true });
   }
   disconnectedCallback() { super.disconnectedCallback(); this.unsubscribe?.(); this.ro.disconnect(); this.exp?.stop(); }
   protected updated() {
@@ -74,7 +83,8 @@ export class ScriptFigures extends LitElement {
   }
 
   private draw() {
-    this.figEls?.forEach((el, i) => {
+    this.figEls?.forEach(el => {
+      const i = Number(el.dataset.fig);
       // Überschrift mit Formeln (Sgtitle(…, "latex")) auf einer eigenen Canvas
       const tc = el.querySelector<HTMLCanvasElement>('canvas.sa-fig-title'), f = scripts.figures[i];
       if (tc && f) {
@@ -85,13 +95,16 @@ export class ScriptFigures extends LitElement {
         const b = richBox(g, f.title, f.interpreter); b.draw(g, 2, Math.max(17, Math.ceil(b.a + 6)));
       }
     });
-    this.figEls?.forEach((el, i) => el.querySelectorAll<HTMLCanvasElement>('canvas[data-axis]').forEach((c, k) => {
+    this.figEls?.forEach(el => el.querySelectorAll<HTMLCanvasElement>('canvas[data-axis]').forEach((c, k) => {
+      const i = Number(el.dataset.fig);
       const a = scripts.figures[i]?.axes[k];
       if (!a) return;
       const p = drawPlot(c, seriesOf(a), axesOptions(a, { cursors: this.cursors.get(a) }));
       if (p) { this.plotted.set(a, p); this.toolsOf(scripts.figures[i]).paint(c.getContext('2d')!, k, p, seriesOf(a), { guides: a.lines, xUnit: isTime(a.xlabel) ? ' s' : '' }); }
     }));
   }
+
+  private figEl(i: number) { return [...(this.figEls ?? [])].find(e => Number(e.dataset.fig) === i); }
 
   /** Figure als Datei: Größe wie auf dem Bildschirm, mit Zeichnungen (ohne Griffe), PNG in doppelter Pixeldichte */
   private save(f: Figure, kind: 'png' | 'svg', el: HTMLElement) {
@@ -179,14 +192,43 @@ export class ScriptFigures extends LitElement {
     })}</div>`;
   }
 
+  /** Diagramm Nummer i in einem eigenen Browserfenster zeigen (zweiter Bildschirm); es läuft bei jedem Skriptlauf mit */
+  undock(i: number) {
+    const f = scripts.figures[i], el = this.figEls ? [...this.figEls].find(e => Number(e.dataset.fig) === i) : undefined;
+    const r = el?.getBoundingClientRect(), p = window.open('', '', `popup,width=${Math.round(Math.max(480, r?.width ?? 640))},height=${Math.round(Math.max(360, (r?.height ?? 360) + 60))}`);
+    if (!p || !f) return;
+    p.document.title = f.title || f.axes[0]?.title || `Diagramm ${i + 1}`;
+    for (const s of document.querySelectorAll('style, link[rel=stylesheet]')) {
+      const copy = p.document.importNode(s, true);
+      if (s instanceof HTMLLinkElement) copy.setAttribute('href', s.href);
+      p.document.head.append(copy);
+    }
+    p.document.body.style.margin = '0';
+    const fig = document.createElement('script-figures') as ScriptFigures;
+    fig.only = i; fig.className = 'sa-figs sa-popup';
+    p.document.body.append(fig);
+    undocked.set(i, p);
+    p.addEventListener('resize', () => fig.requestUpdate());
+    // Fenster zu (auch über „Andocken“): Diagramm wieder hier
+    p.addEventListener('pagehide', () => { if (undocked.get(i) === p) undocked.delete(i); fig.remove(); refreshAll(); });
+    window.addEventListener('pagehide', () => p.close(), { once: true });
+    refreshAll();
+  }
+
   render() {
-    return html`<div class="sa-exp"></div>${scripts.figures.length || scripts.ui.visible ? nothing : html`<p class="hint">Diagramme aus Skripten und Befehlen erscheinen hier.</p>`}${scripts.figures.map(f => html`
+    const list = scripts.figures.map((f, i) => ({ f, i })).filter(({ i }) => (this.only >= 0 ? i === this.only : true));
+    if (this.only >= 0 && !list.length) return html`<p class="hint">Diagramm ${this.only + 1} gibt es nach diesem Lauf nicht mehr.</p>`;
+    const dockButton = (i: number) => html`<button class="sa-fig-tool has-icon" title=${this.only >= 0 ? 'Andocken: Fenster schließen, das Diagramm steht wieder neben dem Skript' : 'Abdocken: eigenes Browserfenster, etwa für den zweiten Bildschirm; läuft bei jedem Skriptlauf mit'}
+      @click=${() => (this.only >= 0 ? this.ownerDocument.defaultView?.close() : this.undock(i))}>${toolIcon(this.only >= 0 ? 'Andocken' : 'Abdocken')}${this.only >= 0 ? 'Andocken' : 'Abdocken'}</button>`;
+    return html`${this.only >= 0 ? nothing : html`<div class="sa-exp"></div>`}${scripts.figures.length || scripts.ui.visible ? nothing : html`<p class="hint">Diagramme aus Skripten und Befehlen erscheinen hier.</p>`}${list.map(({ f, i }) => this.only < 0 && undocked.has(i) ? html`
+      <p class="hint sa-fig-away">Diagramm ${i + 1}${f.title ? ` „${f.title}“` : ''} ist in einem eigenen Fenster. <button class="sa-fig-tool" @click=${() => undocked.get(i)?.close()}>Andocken</button></p>` : html`
       <div class="sa-fig-tools">
-          <button class=${`sa-fig-tool${this.measuring.has(f) ? ' on' : ''}`} title="Zwei Messlinien zum Ziehen, mit Werten und Statistik dazwischen" @click=${() => this.measure(f)}>Messen</button>
-          ${this.toolsOf(f).toolbar('sa-fig-tool', () => this.figEls[scripts.figures.indexOf(f)]?.querySelector<HTMLCanvasElement>('canvas[data-axis]') ?? undefined,
-            kind => this.save(f, kind, this.figEls[scripts.figures.indexOf(f)]))}
+          <button class=${`sa-fig-tool has-icon${this.measuring.has(f) ? ' on' : ''}`} title="Messen: zwei Messlinien zum Ziehen, mit Werten und Statistik dazwischen" @click=${() => this.measure(f)}>${toolIcon('Messen')}Messen</button>
+          ${this.toolsOf(f).toolbar('sa-fig-tool', () => this.figEl(i)?.querySelector<HTMLCanvasElement>('canvas[data-axis]') ?? undefined,
+            kind => { const el = this.figEl(i); if (el) void this.save(f, kind, el); })}
+          ${dockButton(i)}
         </div>
-      <div class="sa-fig" style=${`grid-template-rows: ${f.title ? 'auto ' : ''}repeat(${f.rows}, minmax(0, 1fr)); grid-template-columns: repeat(${f.cols}, minmax(0, 1fr)); height: ${figureTop(f) + Math.max(260, Math.min(4, f.rows) * 210)}px`}>
+      <div class="sa-fig" data-fig=${i} style=${`grid-template-rows: ${f.title ? 'auto ' : ''}repeat(${f.rows}, minmax(0, 1fr)); grid-template-columns: repeat(${f.cols}, minmax(0, 1fr)); height: ${figureTop(f) + Math.max(260, Math.min(4, f.rows) * 210)}px`}>
         ${!f.title ? nothing : isPlain(f.title, f.interpreter) ? html`<h4 style="grid-column: 1 / -1">${f.title}</h4>`
           : html`<canvas class="sa-fig-title" style=${`grid-column: 1 / -1; width: 100%; height: ${figureTop(f)}px`}></canvas>`}
         ${f.axes.map((a, k) => html`<canvas tabindex="0" data-axis=${k} class=${this.measuring.has(f) ? 'measure' : ''} style=${`grid-row: ${a.row + 1 + (f.title ? 1 : 0)} / span ${a.rowSpan}; grid-column: ${a.col + 1} / span ${a.colSpan}`}

@@ -29,6 +29,9 @@ export function spanWindow(t: readonly number[], span: number): { lo: number; hi
 /** group: Achse je Linie (Scope mit einer Achse je Eingang), sonst alle in einem Diagramm */
 export interface ScopeData { t: number[]; s: number[][]; n: string[]; group?: number[] }
 
+/** Dunkles Scope (Simulink-Optik) statt hell wie die übrige Oberfläche; gilt für alle Scope-Fenster und bleibt gemerkt */
+const DARK_KEY = 'matperfekt.scopeDark';
+
 @customElement('scope-window')
 export class ScopeWindow extends LitElement {
   @property({ attribute: false }) data: ScopeData = { t: [], s: [], n: [] };
@@ -50,6 +53,7 @@ export class ScopeWindow extends LitElement {
   /** Position oder Achsen geändert */
   onState: (s: ScopeWindowState) => void = () => {};
   @state() private size: 'normal' | 'min' | 'max' = 'normal';
+  @state() dark = localStorage.getItem(DARK_KEY) === '1';
   @state() private axes = false;
   @state() private cursors?: [number, number];
   @query('canvas') private canvas?: HTMLCanvasElement;
@@ -87,13 +91,14 @@ export class ScopeWindow extends LitElement {
     const plots = this.paint(g, w, h, true);
     this.plot = plots.find(p => p);
     this.axesCount = plots.length;
-    this.drawAxes.forEach(a => this.tools.paint(g, a.index, a.plotted, a.curves, { dark: true, xUnit: this.xUnit }));
+    this.drawAxes.forEach(a => this.tools.paint(g, a.index, a.plotted, a.curves, { dark: this.dark, xUnit: this.xUnit }));
   }
 
-  /** Diagramm in einen Zeichenkontext (Bildschirm dunkel, Export hell); merkt die Achsen für die Zeichenwerkzeuge */
-  private paint(g: Ctx2D, w: number, h: number, dark: boolean) {
+  /** Diagramm in einen Zeichenkontext (Bildschirm hell oder dunkel nach Wahl, Export immer hell); merkt die Achsen für die Zeichenwerkzeuge */
+  private paint(g: Ctx2D, w: number, h: number, screen: boolean) {
+    const dark = screen && this.dark;
     const { group } = this.data, { ylim } = this.pos, { t, s, n, xlim } = this.visible(), series = s.map((y, k) => ({ x: t, y, label: n[k] }));
-    const opts: PlotOptions = { xUnit: this.xUnit, title: n.length === 1 && !this.xy ? n[0] : undefined, xlim, ylim, dark, cursors: dark ? this.cursors : undefined, ...this.xy };
+    const opts: PlotOptions = { xUnit: this.xUnit, title: n.length === 1 && !this.xy ? n[0] : undefined, xlim, ylim, dark, cursors: screen ? this.cursors : undefined, ...this.xy };
     // Eine Achse je Eingang: untereinander, die Zeitachse ist überall gleich (Messlinien und Zoom wie sonst)
     const stacked = !!group && new Set(group).size > 1, axes = stacked ? [...new Set(group)].sort((a, b) => a - b) : [0];
     const plots = stacked ? drawStackedOn(g, w, h, series, group!, opts) : [drawPlotOn(g, w, h, series, opts)];
@@ -119,6 +124,12 @@ export class ScopeWindow extends LitElement {
     const d = this.data, win = this.pos.xlim ? undefined : spanWindow(d.t, this.span);
     if (!win) return { ...d, xlim: this.pos.xlim };
     return { ...d, t: d.t.slice(win.i0), s: d.s.map(y => y.slice(win.i0)), xlim: [win.lo, win.hi] };
+  }
+
+  /** Hell/dunkel für alle offenen Scope-Fenster umschalten und merken */
+  private setDark(on: boolean) {
+    localStorage.setItem(DARK_KEY, on ? '1' : '0');
+    for (const w of [this, ...document.querySelectorAll<ScopeWindow>('scope-window')]) w.dark = on;
   }
 
   private change(s: Partial<ScopeWindowState>) { this.pos = { ...this.pos, ...s }; this.onState(this.pos); }
@@ -196,10 +207,12 @@ export class ScopeWindow extends LitElement {
   private renderMeasure() {
     if (!this.cursors) return nothing;
     const { t, s, n } = this.visible();
-    return measureTable(s.map((y, k) => ({ label: n[k], x: t, y, color: DARK_SERIES[k % DARK_SERIES.length] })), this.cursors, { unit: this.xUnit, time: this.xUnit === ' s' });
+    const palette: readonly string[] = this.dark ? DARK_SERIES : SERIES;
+    return measureTable(s.map((y, k) => ({ label: n[k], x: t, y, color: palette[k % palette.length] })), this.cursors, { unit: this.xUnit, time: this.xUnit === ' s' });
   }
 
   render() {
+    this.classList.toggle('sw-dark', this.dark);
     const { x, y, w, h } = this.pos, full = !!this.popup || this.size === 'max';
     Object.assign(this.style, full ? { left: '0', top: '0', width: '100%', height: this.popup ? '100vh' : '100%' }
       : { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: this.size === 'min' ? 'auto' : `${h}px` });
@@ -231,6 +244,7 @@ export class ScopeWindow extends LitElement {
               ${[...new Set([...SPANS, this.span])].sort((a, b) => a - b).map(v => html`<option value=${v} ?selected=${v === this.span}>${v ? `${v} s` : 'alles'}</option>`)}
             </select></label>` : nothing}
           <i></i>
+          ${b('Dunkel', 'Dunkles Scope wie in Simulink (Export bleibt hell); gilt für alle Scope-Fenster', () => this.setDark(!this.dark), this.dark)}
           ${this.popup ? b('Andocken', 'Zurück in den Editor', () => this.popup!.close()) : b('Abdocken', 'Eigenes Browserfenster, etwa für den zweiten Bildschirm', () => this.undock())}
         </nav>
         ${this.axes ? html`<div class="sw-axes">${this.limit('xlim', 0, 't von')}${this.limit('xlim', 1, 'bis')}${this.limit('ylim', 0, 'y von')}${this.limit('ylim', 1, 'bis')}</div>` : nothing}
