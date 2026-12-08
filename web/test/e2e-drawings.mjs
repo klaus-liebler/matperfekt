@@ -32,6 +32,18 @@ const model = {
   csharp: '',
 };
 
+/** Knöpfe, die nicht ganz sichtbar sind (außerhalb des Fensters oder überdeckt: Mitte, oberer und unterer Rand), und ob alle Symbole ganz im Knopf liegen */
+const covered = (p, sel) => p.evaluate(sel => {
+  const all = [...document.querySelectorAll(sel)].filter(b => b.offsetParent);
+  const bad = all.filter(b => {
+    const r = b.getBoundingClientRect(), mine = (x, y) => b.contains(document.elementFromPoint(x, y));
+    return r.width < 8 || r.height < 12 || r.top < 0 || r.left < 0 || r.right > innerWidth || r.bottom > innerHeight
+      || !mine(r.left + r.width / 2, r.top + r.height / 2) || !mine(r.left + r.width / 2, r.top + 1) || !mine(r.left + r.width / 2, r.bottom - 1);
+  }).map(b => b.textContent.trim() || b.title);
+  const icons = all.every(b => [...b.querySelectorAll('.ti')].every(i => { const r = i.getBoundingClientRect(), q = b.getBoundingClientRect(); return r.height >= 10 && r.top >= q.top && r.bottom <= q.bottom; }));
+  return [bad, icons && all.length > 0];
+}, sel);
+
 try {
   await page.addInitScript(() => { window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('Zeichnen', { create: true }); });
   await page.goto('http://localhost:4179/');
@@ -151,6 +163,15 @@ try {
   check(!light[0] && light[1] === 'rgb(255, 255, 255)' && darkNow[0] && darkNow[1] !== 'rgb(255, 255, 255)' && darkNow[2] === '1' && !svgDark.text.includes('#11151c') && (await look())[2] === '0',
     `Scope hell als Vorgabe (${light[1]}), „Dunkel“ schaltet um (${darkNow[1]}) und wird gemerkt, SVG-Export bleibt hell`);
 
+  // Scope abdocken: auch im eigenen Fenster ist die Leiste ganz sichtbar
+  const [swPop] = await Promise.all([page.waitForEvent('popup'), sw.locator('button:text-is("Abdocken")').click()]);
+  await swPop.waitForSelector('scope-window canvas');
+  const [hiddenSw, iconsSw] = await covered(swPop, 'scope-window nav button');
+  if (process.env.SHOTS) await swPop.screenshot({ path: `${process.env.SHOTS}/scope-abgedockt.png` });
+  await Promise.all([swPop.waitForEvent('close'), swPop.locator('button:text-is("Andocken")').click()]);
+  await page.waitForSelector('scope-window canvas');
+  check(!hiddenSw.length && iconsSw, `Scope abgedockt: alle Knöpfe und Symbole ganz sichtbar${hiddenSw.length ? ` – verdeckt: ${hiddenSw.join(', ')}` : ''}, „Andocken“ holt es zurück`);
+
   // Skript-Bild: dieselbe Leiste, verrauschte Messung
   await page.dblclick('.pe-file[data-file="messung.cs"] .pe-name');
   await page.waitForFunction(() => document.querySelector('.dt.active > span')?.textContent === 'messung.cs');
@@ -196,11 +217,17 @@ try {
   const svg3 = await download(() => tools2.locator('button:text-is("SVG")').click());
   check(t2?.series === 1 && /langsam: Steigung/.test(svg3.text), 'Knopf „Kurve ⇄“ wechselt zurück, Beschriftung nennt die Kurve („langsam: Steigung …“)');
 
+  const [hiddenDocked, iconsDocked] = await covered(page, 'script-figures .sa-fig-tools button');
+  check(!hiddenDocked.length && iconsDocked, `Skript-Diagramm neben dem Skript: alle Knöpfe und Symbole ganz sichtbar${hiddenDocked.length ? ` – verdeckt: ${hiddenDocked.join(', ')}` : ''}`);
+
   // Skript-Diagramm abdocken: eigenes Fenster mit denselben Werkzeugen, läuft beim nächsten Skriptlauf mit, Andocken bringt es zurück
   const [popup] = await Promise.all([page.waitForEvent('popup'), tools2.locator('button:text-is("Abdocken")').click()]);
   await popup.waitForSelector('script-figures canvas[data-axis]');
   const away = await page.locator('script-figures .sa-fig-away').count();
   const popTools = await popup.locator('.sa-fig-tools button').allTextContents();
+  const [hidden, iconsOk] = await covered(popup, '.sa-fig-tools button');
+  if (process.env.SHOTS) await popup.screenshot({ path: `${process.env.SHOTS}/zeichnen-abgedockt.png` });
+  check(!hidden.length && iconsOk, `Abgedocktes Fenster: alle ${popTools.length} Knöpfe und Symbole ganz sichtbar${hidden.length ? ` – verdeckt: ${hidden.join(', ')}` : ''}${iconsOk ? '' : ' – Symbole abgeschnitten'}`);
   await page.evaluate(() => window.mp.runScript(['var t = Linspace(0, 15, 1501);', 'Plot(t, t.Select(x => 1 - Math.Exp(-x)).ToArray(), "PT1");', 'Title("Zwei");'].join('\n')));
   const live = await popup.waitForFunction(() => document.querySelector('script-figures').querySelectorAll('canvas[data-axis]').length === 1 && window.opener.mp.figures()[0].axes[0].series.length === 1, null, { timeout: 10000 }).then(() => true, () => false);
   await Promise.all([popup.waitForEvent('close'), popup.locator('button:text-is("Andocken")').click()]);
