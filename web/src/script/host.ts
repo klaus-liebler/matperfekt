@@ -269,7 +269,20 @@ export function createScriptHost(io: HostIO, figures: Figure[] = []): { host: Sc
       case 'pause': io.pause?.((JSON.parse(json) as { seconds: number }).seconds); return 'null';
       case 'handle': { const a = currentAxes(); (a.handles ??= []).push(JSON.parse(json)); return 'null'; }
       case 'labels': {
-        const l = JSON.parse(json) as Partial<Pick<Axes, 'title' | 'xlabel' | 'ylabel' | 'xlim' | 'ylim' | 'xscale' | 'equal' | 'grid'>>, a = currentAxes();
+        const l = JSON.parse(json) as Partial<Pick<Axes, 'title' | 'xlabel' | 'ylabel' | 'xlim' | 'ylim' | 'xscale' | 'equal' | 'grid'>> & { tight?: boolean }, a = currentAxes();
+        if (l.tight) {
+          // axis tight: Grenzen genau an den Daten der gewählten Seite
+          delete l.tight;
+          const side = a.series.filter(s => (s.axis ?? 'left') === (a.yaxis ?? 'left'));
+          const range = (v: number[]) => {
+            let lo = Infinity, hi = -Infinity;
+            for (const e of v) if (Number.isFinite(e)) { lo = Math.min(lo, e); hi = Math.max(hi, e); }
+            return lo <= hi ? [lo, hi] as [number, number] : undefined;
+          };
+          const x = range(side.flatMap(s => s.x)), y = range(side.flatMap(s => s.y));
+          if (x) l.xlim = x;
+          if (y) l.ylim = y;
+        }
         // YLabel und y-Grenzen gelten für die Seite, die Yyaxis gewählt hat
         if (a.yaxis === 'right') {
           if (l.ylabel !== undefined) { a.ylabel2 = l.ylabel; delete l.ylabel; }

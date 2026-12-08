@@ -256,6 +256,41 @@ public class ScriptRunnerTests
         Assert.Equal(expected, Session(inputs));
     }
 
+    [Theory] // Befehlsform wie in MATLAB: Wörter nach dem Befehl sind Texte
+    [InlineData("hold on", "hold", """{"on":true}""")]
+    [InlineData("hold off;", "hold", """{"on":false}""")]
+    [InlineData("hold", "hold", """{"on":true}""")]
+    [InlineData("grid off", "labels", """{"grid":false}""")]
+    [InlineData("axis tight", "labels", """{"tight":true}""")]
+    [InlineData("axis equal", "labels", """{"equal":true}""")]
+    [InlineData("legend off", "legend", """{"show":false}""")]
+    [InlineData("yyaxis right", "yyaxis", """{"side":"right"}""")]
+    [InlineData("xlabel Zeit", "labels", """{"xlabel":"Zeit"}""")]
+    [InlineData("figure", "figure", null)]
+    public void CommandSyntax(string command, string op, string? json)
+    {
+        var (runner, host) = (new ScriptRunner(), new FakeHost());
+        var r = runner.Command(command, host.Call);
+        Assert.True(r.Success, r.Error + string.Join("\n", r.Diagnostics.Select(d => d.Message)));
+        var call = host.Calls.Last(c => c.Op == op);
+        if (json != null) Assert.Equal(json, call.Json);
+    }
+
+    [Fact]
+    public void FormatLongShort()
+    {
+        try
+        {
+            Assert.Equal("ans = 3.1416|ans = 3.14159265358979|ans = 3.1416", Session("PI", "format long", "PI", "format short", "PI"));
+            Assert.Equal("ans = 0.33333333333333", Session("format long", "1.0 / 3").Replace("0.333333333333333", "0.33333333333333"));
+        }
+        finally { Session("format short"); }
+    }
+
+    [Fact] // eine Variable gleichen Namens geht vor, dann ist es ein Ausdruck
+    public void CommandSyntaxNotForVariables() =>
+        Assert.Equal("grid = 2|ans = 1", Session("grid = 2", "grid - 1"));
+
     [Fact]
     public void MatrixProductIsNoPointerDeclaration()
     {

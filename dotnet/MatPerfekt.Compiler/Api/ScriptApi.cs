@@ -407,8 +407,20 @@ namespace MatPerfekt.Scripting
             if (double.IsPositiveInfinity(d)) return "Inf";
             if (double.IsNegativeInfinity(d)) return "-Inf";
             if (d == 0) return "0";
-            return d.ToString("G5", CultureInfo.InvariantCulture);
+            return d.ToString(numberFormat, CultureInfo.InvariantCulture);
         }
+
+        private static string numberFormat = "G5";
+        /// <summary>
+        /// Zahlenformat der Ausgabe wie format in MATLAB: "short" (5 Stellen, Vorgabe) oder "long" (15 Stellen); "shortG"/"longG"
+        /// gehen auch. Gilt bis zum nächsten Aufruf, auch für spätere Befehle.
+        /// </summary>
+        public static void NumberFormat(string style = "short") => numberFormat = style?.ToLowerInvariant() switch
+        {
+            "short" or "shortg" or "" or null => "G5",
+            "long" or "longg" => "G15",
+            _ => throw new ArgumentException($"NumberFormat: \"{style}\" gibt es nicht (short, long)"),
+        };
 
         public static string Num(Complex z)
         {
@@ -656,6 +668,22 @@ namespace MatPerfekt.Scripting
         public static void Title(string text) => Ask("labels", w => w.WriteString("title", text ?? ""));
         public static void XLabel(string text) => Ask("labels", w => w.WriteString("xlabel", text ?? ""));
         public static void YLabel(string text) => Ask("labels", w => w.WriteString("ylabel", text ?? ""));
+
+        /// <summary>
+        /// Achsen wie axis('tight') usw.: "tight" (Grenzen genau an den Daten), "auto" (wieder automatisch), "equal" (gleicher
+        /// Maßstab), "normal" (Maßstab wieder frei)
+        /// </summary>
+        public static void Axis(string mode)
+        {
+            switch (mode?.ToLowerInvariant())
+            {
+                case "tight": Ask("labels", w => w.WriteBoolean("tight", true)); break;
+                case "auto": Axis(double.NaN, double.NaN, double.NaN, double.NaN); break;
+                case "equal": Ask("labels", w => w.WriteBoolean("equal", true)); break;
+                case "normal": Ask("labels", w => w.WriteBoolean("equal", false)); break;
+                default: throw new ArgumentException($"Axis: \"{mode}\" gibt es nicht (tight, auto, equal, normal)");
+            }
+        }
 
         /// <summary>Wertebereich der Achsen; double.NaN lässt eine Grenze automatisch.</summary>
         public static void Axis(double xmin, double xmax, double ymin = double.NaN, double ymax = double.NaN) =>

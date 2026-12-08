@@ -689,12 +689,28 @@ namespace MatPerfekt.Scripting
             // feines Zeitraster, damit Kennwerte genau werden
             var coarse = DefaultTime(sys, 0);
             double tEnd = coarse[^1];
-            var t = sys.IsDiscrete ? coarse : Linspace(0, tEnd, 20001);
+            if (sys.IsDiscrete) return StepInfo(StepResponse(sys, coarse).Y, coarse, DcGain(sys), settlingThreshold, discrete: true);
+            var t = Linspace(0, tEnd, 20001);
             var y = StepResponse(sys, t).Y;
-            return StepInfo(y, t, DcGain(sys), settlingThreshold);
+            // Langer Horizont (langsamer Pol) bei früher Spitze: Anfang noch einmal fein rechnen und beide Raster mischen.
+            // Die Werte sind exakt (Halteglied, Sprung konstant), also passen beide Raster zusammen.
+            double yFinal = DcGain(sys), y0 = y[0], dy = yFinal - y0;
+            int iPeak = 0; for (int i = 1; i < y.Length; i++) if ((y[i] - y[iPeak]) * Math.Sign(dy == 0 ? 1 : dy) > 0) iPeak = i;
+            int i90 = Array.FindIndex(y, v => (v - (y0 + 0.9 * dy)) * Math.Sign(dy) >= 0);
+            double tA = 4 * Math.Max(t[Math.Min(iPeak + 1, t.Length - 1)], i90 < 0 ? 0 : t[Math.Min(i90 + 1, t.Length - 1)]);
+            if (tA > 0 && tA < tEnd / 20)
+            {
+                var t2 = Linspace(0, tA, 20001);
+                var y2 = StepResponse(sys, t2).Y;
+                var merged = t2.Select((v, i) => (v, y2[i])).Concat(t.Select((v, i) => (v, y[i])).Where(p => p.v > tA))
+                    .OrderBy(p => p.v).ToArray();
+                t = merged.Select(p => p.v).ToArray(); y = merged.Select(p => p.Item2).ToArray();
+            }
+            return StepInfo(y, t, yFinal, settlingThreshold);
         }
 
-        public static StepInfoResult StepInfo(double[] y, double[] t, double yFinal, double settlingThreshold = 0.02)
+        /// <param name="discrete">zeitdiskret: Einschwingzeit am Abtastzeitpunkt, nicht zwischen den Abtastwerten interpoliert (wie MATLAB)</param>
+        public static StepInfoResult StepInfo(double[] y, double[] t, double yFinal, double settlingThreshold = 0.02, bool discrete = false)
         {
             double y0 = y[0], dy = yFinal - y0;
             double Cross(double level)
@@ -710,7 +726,7 @@ namespace MatPerfekt.Scripting
             for (int i = y.Length - 1; i >= 0; i--)
                 if (Math.Abs(y[i] - yFinal) > tol)
                 {
-                    settle = i == y.Length - 1 ? double.NaN
+                    settle = i == y.Length - 1 ? double.NaN : discrete ? t[i + 1]
                         : t[i] + (t[i + 1] - t[i]) * (Math.Abs(y[i] - yFinal) - tol) / (Math.Abs(y[i] - yFinal) - Math.Abs(y[i + 1] - yFinal));
                     break;
                 }

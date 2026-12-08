@@ -12,6 +12,8 @@ Skripte und Befehle teilen sich die Variablen, sie bleiben nach dem Lauf erhalte
 |---|---|
 | `x = 3`, `x*2` im Command Window | ebenso; ohne `;` erscheint das Ergebnis (`ans = 6`) |
 | `clear`, `clear x`, `who`, `whos`, `clc`, `close all` | ebenso, nur im Command Window |
+| Befehlsform `hold on`, `grid off`, `axis tight`, `legend off`, `xlabel Zeit`, `format long` | im Command Window ebenso: die Wörter nach dem Befehl werden Texte, `hold on` ist `Hold("on")`. Gilt für jede Funktion der Skript-API mit Text-Parametern (Groß-/Kleinschreibung egal), nicht wenn das erste Wort eine Variable ist. In Skripten die Funktionsform schreiben |
+| `format long`, `format short` | `NumberFormat("long")` (15 Stellen), `NumberFormat("short")` (5 Stellen, Vorgabe); gilt bis zum nächsten Aufruf |
 | `%%` trennt Abschnitte | `//%%` trennt Abschnitte, Strg+Enter führt den aktuellen aus |
 
 Klassen und lokale Funktionen gelten nur im Skript oder Abschnitt, in dem sie stehen. Für andere Abschnitte eine Variable nehmen: `Func<double, double> f = x => x * x;`.
@@ -582,6 +584,7 @@ Funktionen ohne `Response` im Namen zeichnen in das aktuelle Diagramm und geben 
 | `linearSystemAnalyzer(G1,G2)`, `ltiview` | `LinearSystemAnalyzer(G1, G2)` neben dem Skript: bis zu vier Felder, Diagrammart je Feld umstellbar (`AnalyzerPlots`: Sprung, Impuls, Bode-Betrag, Bode-Phase, Nyquist, Nichols, Pol-Nullstellen), Systeme per Schalter ein- und ausblenden, Kennwerte (Anstiegszeit, Ausregelzeit, Überschwingen, Endwert, Reserven) darunter. Startfelder: `LinearSystemAnalyzer(["Sprungantwort", "Nyquist"], G1, G2)`. Nur Systeme mit einem Ein- und Ausgang (Kanal mit `sys[i, j]`). Beispiel `skripte/17-systemanalysator` |
 | `figure`, `subplot(m,n,p)`, `plot`, `semilogx` | `Figure()`, `Subplot(m, n, p)`, `Plot(x, y, "Name")`, `Semilogx(x, y)` |
 | `title`, `xlabel`, `ylabel`, `axis` | `Title`, `XLabel`, `YLabel`, `Axis(xmin, xmax, ymin, ymax)` |
+| `axis tight`, `axis auto`, `axis equal`, `axis normal` | `Axis("tight")` (Grenzen genau an den Daten), `Axis("auto")`, `Axis("equal")` oder `AxisEqual()`, `Axis("normal")` |
 | `stairs`, `plot(x,y,'x')` | `Plot(x, y, "Name", "stairs")`, `Plot(x, y, "Name", "x")` |
 | `hold on`, `hold off` | `Hold()`, `Hold(false)` oder `Hold("off")`: der nächste Plot ersetzt die Linien (Beschriftungen bleiben). **Anders als in MATLAB** ergänzt `Plot` ohne `Hold` (wie hold on) |
 | `legend('a','b')`, `legend off`, `legend('Location','northwest')` | `Legend("a", "b")` benennt die Linien der Reihe nach, `Legend("off")`, `Legend(true, "nw")` (Ecken ne, nw, se, sw) |
