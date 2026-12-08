@@ -180,7 +180,7 @@ Quelle: `matlab_ergebnisse.json`, MATLAB 25.2.0.3150157 (R2025b) Update 4, Contr
 | `poly.conv` | gleich | 0e+0 | 1E-09 |  |
 | `poly.poly.a3` | gleich | 2.59e-15 | 1E-09 |  |
 | `poly.poly.wurzeln` | gleich | 0e+0 | 1E-09 |  |
-| `poly.polyfit` | gleich | 3.33e-16 | 1E-09 |  |
+| `poly.polyfit` | gleich | 6.66e-16 | 1E-09 |  |
 | `poly.polyval` | gleich | 0e+0 | 1E-09 |  |
 | `poly.roots.3` | gleich | 1.22e-15 | 1E-09 |  |
 | `poly.roots.komplex` | gleich | 5.39e-16 | 1E-09 |  |

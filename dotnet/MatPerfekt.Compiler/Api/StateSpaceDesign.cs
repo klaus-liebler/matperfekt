@@ -28,7 +28,9 @@ namespace MatPerfekt.Scripting
             if (p.Length != n) throw new ArgumentException($"Place: {n} Pole nötig, {p.Length} angegeben");
             var pairs = PairPoles(p);
             if (Rank(b) < m) throw new ArgumentException("Place: B hat nicht vollen Spaltenrang");
-            if (Rank(Ctrb(a, b)) < n) throw new ArgumentException("Place: (A, B) ist nicht steuerbar");
+            // PBH-Test statt Rang der Steuerbarkeitsmatrix: bei steifen Systemen (Zeitkonstanten über
+            // viele Größenordnungen) ist Ctrb numerisch singulär, obwohl (A, B) steuerbar ist
+            if (!PbhSteuerbar(a, b)) throw new ArgumentException("Place: (A, B) ist nicht steuerbar");
             foreach (var g in p.GroupBy(z => z, new NearComplex()))
                 if (g.Count() > m) throw new ArgumentException($"Place: Pol {Num(g.Key)} kommt {g.Count()}-mal vor, höchstens {m}-mal möglich (Spalten von B)");
 
@@ -100,6 +102,23 @@ namespace MatPerfekt.Scripting
         }
 
         public static Matrix Place(Matrix a, Matrix b, double[] poles) => Place(a, b, poles.Select(v => new Complex(v, 0)));
+
+        /// <summary>Popov-Belevitch-Hautus: rank [A − λI, B] = n für jeden Eigenwert λ von A</summary>
+        internal static bool PbhSteuerbar(Matrix a, Matrix b)
+        {
+            int n = a.Rows;
+            var A = CMatrix.Build.DenseOfArray(ToComplex(a.ToMathNet().ToArray()));
+            var B = CMatrix.Build.DenseOfArray(ToComplex(b.ToMathNet().ToArray()));
+            double scale = Math.Max(A.L2Norm(), B.L2Norm());
+            if (scale == 0) return n == 0;
+            foreach (var lam in a.Eig())
+            {
+                var M = (A - lam * CMatrix.Build.DenseIdentity(n)).Append(B);
+                var sv = M.Svd(false).S;
+                if (sv[n - 1].Magnitude <= 1e-12 * n * scale) return false;
+            }
+            return true;
+        }
 
         /// <summary>Reeller Vektor aus einem komplexen: Real- oder Imaginärteil, was größer ist</summary>
         private static CVector Realize(CVector x)

@@ -291,7 +291,8 @@ public partial class BeispielkatalogTests
         /// <summary>Durchlaufträger L = 15, Lager 0/7.5/15, w = −10: [Ra Rb Rc c1 c2] aus EI·y = Ra x³/6 + Rb⟨x−7.5⟩³/6 + w x⁴/24 + c1 x + c2</summary>
         public static double[] Balken()
         {
-            var A = M($"1 1 1 0 0; 0 7.5 15 0 0; 0 0 0 0 1; {7.5 * 7.5 * 7.5 / 6} 0 0 7.5 1; {15.0 * 15 * 15 / 6} {7.5 * 7.5 * 7.5 / 6} 0 15 1");
+            // Zahlen ohne Kultur formatieren: mit deutscher Einstellung würde aus 70.3125 sonst "70,3125" (zwei Werte)
+            var A = M(FormattableString.Invariant($"1 1 1 0 0; 0 7.5 15 0 0; 0 0 0 0 1; {7.5 * 7.5 * 7.5 / 6} 0 0 7.5 1; {15.0 * 15 * 15 / 6} {7.5 * 7.5 * 7.5 / 6} 0 15 1"));
             var b = Col(150, 10 * 15 * 7.5, 0, 10 * Math.Pow(7.5, 4) / 24, 10 * Math.Pow(15, 4) / 24);
             var x = Solve(A, b);
             return Enumerable.Range(0, 5).Select(i => x[i, 0]).ToArray();

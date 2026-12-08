@@ -132,7 +132,7 @@ Quelle: `octave_ergebnisse.json`, Octave 8.4.0, control 4.0.1, gerechnet 2026-12
 | `poly.conv` | gleich | 0e+0 | 1E-09 |  |
 | `poly.poly.a3` | gleich | 2.59e-15 | 1E-09 |  |
 | `poly.poly.wurzeln` | gleich | 0e+0 | 1E-09 |  |
-| `poly.polyfit` | gleich | 1.78e-15 | 1E-09 |  |
+| `poly.polyfit` | gleich | 1.33e-15 | 1E-09 |  |
 | `poly.polyval` | gleich | 0e+0 | 1E-09 |  |
 | `poly.roots.3` | gleich | 1.22e-15 | 1E-09 |  |
 | `poly.roots.komplex` | gleich | 5.39e-16 | 1E-09 |  |

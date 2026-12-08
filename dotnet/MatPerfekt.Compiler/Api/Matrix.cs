@@ -588,11 +588,55 @@ namespace MatPerfekt.Scripting
         public static double[] Fit(double[] x, double[] y, int n)
         {
             if (x.Length != y.Length) throw new ArgumentException("Polyfit: x und y verschieden lang");
-            var v = new Matrix(x.Length, n + 1);
-            for (int i = 0; i < x.Length; i++) for (int j = 0; j <= n; j++) v[i, j] = Math.Pow(x[i], n - j);
-            // Kleinste Quadrate über Householder-QR (wie MATLAB/numpy), nicht über die Normalgleichungen
-            var c = v.Solve(Matrix.Column(y));
-            return c.ToArray();
+            if (n < 0) throw new ArgumentException("Polyfit: Grad muss ≥ 0 sein");
+            int m = x.Length, k = n + 1;
+            var v = new double[m, k];
+            for (int i = 0; i < m; i++) for (int j = 0; j < k; j++) v[i, j] = Math.Pow(x[i], n - j);
+            return LeastSquaresQr(v, (double[])y.Clone());
+        }
+
+        /// <summary>Kleinste Quadrate über Householder-QR mit Spaltenskalierung und ohne Rangschnitt (wie MATLAB polyfit).
+        /// Ein Rangschnitt würde bei schlecht konditionierten Vandermonde-Matrizen (NIST Filip, cond ≈ 1e15)
+        /// eine andere Lösung wählen; die Skalierung gleicht die Spalten x^n … x^0 an. a und b werden überschrieben.</summary>
+        internal static double[] LeastSquaresQr(double[,] a, double[] b)
+        {
+            int m = a.GetLength(0), k = a.GetLength(1);
+            var scale = new double[k];
+            for (int j = 0; j < k; j++)
+            {
+                double s = 0; for (int i = 0; i < m; i++) s += a[i, j] * a[i, j];
+                scale[j] = s > 0 ? Math.Sqrt(s) : 1;
+                for (int i = 0; i < m; i++) a[i, j] /= scale[j];
+            }
+            int steps = Math.Min(m, k);
+            var diag = new double[steps];
+            for (int j = 0; j < steps; j++)
+            {
+                double norm = 0; for (int i = j; i < m; i++) norm += a[i, j] * a[i, j];
+                norm = Math.Sqrt(norm);
+                if (norm == 0) continue;
+                double alpha = a[j, j] > 0 ? -norm : norm;
+                // Householder-Vektor v = a(j:m, j) − alpha·e1, abgelegt in a(j:m, j)
+                a[j, j] -= alpha;
+                double vv = 0; for (int i = j; i < m; i++) vv += a[i, j] * a[i, j];
+                for (int c = j + 1; c < k; c++)
+                {
+                    double d = 0; for (int i = j; i < m; i++) d += a[i, j] * a[i, c];
+                    d = 2 * d / vv; for (int i = j; i < m; i++) a[i, c] -= d * a[i, j];
+                }
+                double e = 0; for (int i = j; i < m; i++) e += a[i, j] * b[i];
+                e = 2 * e / vv; for (int i = j; i < m; i++) b[i] -= e * a[i, j];
+                diag[j] = alpha;
+            }
+            var r = new double[k];
+            for (int j = steps - 1; j >= 0; j--)
+            {
+                if (diag[j] == 0) continue;
+                double s = b[j]; for (int c = j + 1; c < steps; c++) s -= a[j, c] * r[c];
+                r[j] = s / diag[j];
+            }
+            for (int j = 0; j < k; j++) r[j] /= scale[j];
+            return r;
         }
     }
 }

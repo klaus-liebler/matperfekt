@@ -3,8 +3,8 @@
 Erzeugt von `BeispielkatalogTests.Bericht`. Ohne MATLAB-Ergebnisse.
 
 - Fälle: 462, davon mit Sollwert der Quelle: 460
-- gegen Quelle nur Info: 13
-- gegen Quelle gleich: 447
+- gegen Quelle nur Info: 7
+- gegen Quelle gleich: 453
 
 | Kennung | Quelle | gegen Quelle | gegen MATLAB | Hinweis |
 |---|---|---|---|---|
@@ -242,8 +242,8 @@ Erzeugt von `BeispielkatalogTests.Bericht`. Ohne MATLAB-Ergebnisse.
 | `rt.ctm.cruise.pi.stepinfo` | [ece.ualberta.ca](https://www.ece.ualberta.ca/~tchen/ctm/examples/cruise/ccPID.html) | gleich (nachgerechnet) | – |  |
 | `rt.ctm.cruise.ss.k` | [ece.ualberta.ca](https://www.ece.ualberta.ca/~tchen/ctm/examples/cruise/ccSS.html) | gleich (nachgerechnet) | – |  |
 | `rt.ctm.cruise.ss.nbar` | [ece.ualberta.ca](https://www.ece.ualberta.ca/~tchen/ctm/examples/cruise/ccSS.html) | gleich (nachgerechnet) | – |  |
-| `rt.ctm.digital.c2d.F` | [ece.ualberta.ca](https://www.ece.ualberta.ca/~tchen/ctm/digital/digital.html) | nur Info | – | zu weit weg; erwartet 2×2 [0.999, -0.1903, 0.0095, 0.9039], erhalten 2×2 [1.9029, 1, -0.90484, 0] |
-| `rt.ctm.digital.c2d.G` | [ece.ualberta.ca](https://www.ece.ualberta.ca/~tchen/ctm/digital/digital.html) | nur Info | – | zu weit weg; erwartet 2×1 [0, 0.0095], erhalten 2×1 [1, 0] |
+| `rt.ctm.digital.c2d.F` | [ece.ualberta.ca](https://www.ece.ualberta.ca/~tchen/ctm/digital/digital.html) | gleich | – |  |
+| `rt.ctm.digital.c2d.G` | [ece.ualberta.ca](https://www.ece.ualberta.ca/~tchen/ctm/digital/digital.html) | gleich | – |  |
 | `rt.ctm.digital.c2d.den` | [ece.ualberta.ca](https://www.ece.ualberta.ca/~tchen/ctm/digital/digital.html) | gleich | – |  |
 | `rt.ctm.digital.c2d.num` | [ece.ualberta.ca](https://www.ece.ualberta.ca/~tchen/ctm/digital/digital.html) | gleich | – |  |
 | `rt.ctm.digital.damp` | [ece.ualberta.ca](https://www.ece.ualberta.ca/~tchen/ctm/digital/digital.html) | gleich | – |  |
@@ -270,7 +270,7 @@ Erzeugt von `BeispielkatalogTests.Bericht`. Ohne MATLAB-Ergebnisse.
 | `rt.ctm.motor.ss.k` | [ece.ualberta.ca](https://www.ece.ualberta.ca/~tchen/ctm/examples/motor/ss2.html) | gleich (nachgerechnet) | – |  |
 | `rt.ctm.motor2.c2d.den` | [ece.ualberta.ca](https://www.ece.ualberta.ca/~tchen/ctm/examples/motor2/digital.html) | gleich | – |  |
 | `rt.ctm.motor2.c2d.num` | [ece.ualberta.ca](https://www.ece.ualberta.ca/~tchen/ctm/examples/motor2/digital.html) | gleich | – |  |
-| `rt.ctm.motor2.ss.k` | [ece.ualberta.ca](https://www.ece.ualberta.ca/~tchen/ctm/examples/motor2/ss2.html) | nur Info (nachgerechnet) | – | zu weit weg; erwartet 1×3 [0.0012961, -0.027381, -3.9989], erhalten 1×3 [NaN, NaN, NaN] |
+| `rt.ctm.motor2.ss.k` | [ece.ualberta.ca](https://www.ece.ualberta.ca/~tchen/ctm/examples/motor2/ss2.html) | gleich (nachgerechnet) | – |  |
 | `rt.ctm.pend.beobachter` | [ece.ualberta.ca](https://www.ece.ualberta.ca/~tchen/ctm/examples/pend/invSS.html) | gleich (nachgerechnet) | – |  |
 | `rt.ctm.pend.eig` | [ece.ualberta.ca](https://www.ece.ualberta.ca/~tchen/ctm/examples/pend/invSS.html) | gleich | – |  |
 | `rt.ctm.pend.lqr1` | [ece.ualberta.ca](https://www.ece.ualberta.ca/~tchen/ctm/examples/pend/invSS.html) | gleich | – |  |
@@ -367,8 +367,8 @@ Erzeugt von `BeispielkatalogTests.Bericht`. Ohne MATLAB-Ergebnisse.
 | `rt.tuwien.obsv.rang` | [acin.tuwien.ac.at](https://www.acin.tuwien.ac.at/file/teaching/bachelor/automatisierung/klausuren/201106_Loesungen.pdf) | gleich | – |  |
 | `rt.tuwien.place.k` | [acin.tuwien.ac.at](https://www.acin.tuwien.ac.at/file/teaching/bachelor/automatisierung/klausuren/201106_Loesungen.pdf) | gleich | – |  |
 | `rt.tuwien.ue2.charpoly` | [acin.tuwien.ac.at](https://www.acin.tuwien.ac.at/file/teaching/bachelor/fachvertiefung/Uebung/SS22/FachvertiefungUE2_Systemanalyse_mit_MatlabSimulink.pdf) | gleich (nachgerechnet) | – |  |
-| `rt.tuwien.ue2.gamma` | [acin.tuwien.ac.at](https://www.acin.tuwien.ac.at/file/teaching/bachelor/fachvertiefung/Uebung/SS22/FachvertiefungUE2_Systemanalyse_mit_MatlabSimulink.pdf) | nur Info (nachgerechnet) | – | zu weit weg; erwartet 2×1 [0.0902, 0.30327], erhalten 2×1 [1, 0] |
-| `rt.tuwien.ue2.phi` | [acin.tuwien.ac.at](https://www.acin.tuwien.ac.at/file/teaching/bachelor/fachvertiefung/Uebung/SS22/FachvertiefungUE2_Systemanalyse_mit_MatlabSimulink.pdf) | nur Info (nachgerechnet) | – | zu weit weg; erwartet 2×2 [0.9098, -0.30327, 0.30327, 0.30327], erhalten 2×2 [1.2131, 1, -0.36788, 0] |
+| `rt.tuwien.ue2.gamma` | [acin.tuwien.ac.at](https://www.acin.tuwien.ac.at/file/teaching/bachelor/fachvertiefung/Uebung/SS22/FachvertiefungUE2_Systemanalyse_mit_MatlabSimulink.pdf) | gleich (nachgerechnet) | – |  |
+| `rt.tuwien.ue2.phi` | [acin.tuwien.ac.at](https://www.acin.tuwien.ac.at/file/teaching/bachelor/fachvertiefung/Uebung/SS22/FachvertiefungUE2_Systemanalyse_mit_MatlabSimulink.pdf) | gleich (nachgerechnet) | – |  |
 | `rt.tuwien.ue2.stepinfo` | [acin.tuwien.ac.at](https://www.acin.tuwien.ac.at/file/teaching/bachelor/fachvertiefung/Uebung/SS22/FachvertiefungUE2_Systemanalyse_mit_MatlabSimulink.pdf) | gleich (nachgerechnet) | – |  |
 | `rt.uvic.lag.komp.marge` | [ece.uvic.ca](https://www.ece.uvic.ca/~panagath/ELEC360/compensat/lag_c.out) | gleich | – |  |
 | `rt.uvic.lag.komp.pole` | [ece.uvic.ca](https://www.ece.uvic.ca/~panagath/ELEC360/compensat/lag_c.out) | gleich | – |  |
@@ -424,7 +424,7 @@ Erzeugt von `BeispielkatalogTests.Bericht`. Ohne MATLAB-Ergebnisse.
 | `sig.movmean.discard` | [mathworks.com](https://www.mathworks.com/help/matlab/ref/movmean.html) | gleich | – |  |
 | `sig.movmean.nachlaufend` | [mathworks.com](https://www.mathworks.com/help/matlab/ref/movmean.html) | gleich | – |  |
 | `sig.movmean.zentriert` | [mathworks.com](https://www.mathworks.com/help/matlab/ref/movmean.html) | gleich | – |  |
-| `sig.nist.filip.b` | [itl.nist.gov](https://itl.nist.gov/div898/strd/lls/data/LINKS/v-Filip.shtml) | nur Info | – | zu weit weg; erwartet 1×11 [-4.0296E-05, -0.0024678, -0.067019, -1.0622, -10.875, -75.124, -354.48, -1128, …], erhalten 1×11 [2.8639E-06, 0.00012468, 0.0022362, 0.020799, 0.098981, 0.13574, -0.88115, -4.5334, …] |
+| `sig.nist.filip.b` | [itl.nist.gov](https://itl.nist.gov/div898/strd/lls/data/LINKS/v-Filip.shtml) | gleich | – |  |
 | `sig.nist.longley.b` | [itl.nist.gov](https://itl.nist.gov/div898/strd/lls/data/LINKS/v-Longley.shtml) | gleich | – |  |
 | `sig.nist.longley.sd` | [itl.nist.gov](https://itl.nist.gov/div898/strd/lls/data/LINKS/v-Longley.shtml) | gleich | – |  |
 | `sig.nist.michelson.mittel` | [itl.nist.gov](https://itl.nist.gov/div898/strd/univ/certvalues/michelso.html) | gleich | – |  |

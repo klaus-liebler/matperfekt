@@ -445,7 +445,7 @@ namespace MatPerfekt.Scripting
                     var s = sys.ToSs();
                     var (ad, bd) = Discretize(s.A, s.B, ts);
                     var d = new Ss(ad, bd, s.C, s.D, ts);
-                    result = sys is Ss ? d : d.ToTf();
+                    result = sys is Ss ? (Lti)d : d.ToTf(); // (Lti): sonst wäre der Typ Tf (Ss wandelt sich implizit in Tf)
                     break;
                 }
                 case "tustin":
@@ -470,7 +470,7 @@ namespace MatPerfekt.Scripting
                     var num = Map(g.Num); var den = Map(g.Den);
                     double a0 = den[0];
                     var t = new Tf(Poly.Scale(num, 1 / a0), Poly.Scale(den, 1 / a0), ts);
-                    result = sys is Ss ? t.ToSs() : t;
+                    result = sys is Ss ? (Lti)t.ToSs() : t;
                     break;
                 }
                 default: throw new ArgumentException($"C2d: Verfahren \"{method}\" unbekannt (\"zoh\" oder \"tustin\")");
