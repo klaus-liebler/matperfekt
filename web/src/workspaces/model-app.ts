@@ -446,6 +446,8 @@ export class ModelApp extends LitElement implements WorkspaceApp {
         { label: 'Bearbeiten', commands: [
           { id: 'undo', label: 'Rückgängig', icon: 'left', size: 'small', disabled: !d?.history.canUndo, title: 'Rückgängig (Strg+Z)', run: () => this.undo() },
           { id: 'redo', label: 'Wiederholen', icon: 'right', size: 'small', disabled: !d?.history.canRedo, title: 'Wiederholen (Strg+Y)', run: () => this.redo() },
+          { id: 'rotate', label: 'Drehen', icon: 'reset', size: 'small', disabled: !sel, title: 'Markierte Blöcke um 90° im Uhrzeigersinn drehen (Strg+R, dagegen: Strg+Umschalt+R)', run: () => this.editor.rotateSelected() },
+          { id: 'flip', label: 'Spiegeln', icon: 'cycle', size: 'small', disabled: !sel, title: 'Markierte Blöcke spiegeln: Eingänge und Ausgänge tauschen die Seite (Strg+I)', run: () => this.editor.flipSelected() },
           { id: 'delete', label: 'Löschen', icon: 'clear', disabled: !sel, title: 'Markierte Blöcke, Leitungen und Grafik löschen (Entf)', run: () => this.editor.deleteSelected() },
         ] },
         { label: 'Modell', commands: [

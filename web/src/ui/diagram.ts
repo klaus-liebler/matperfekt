@@ -8,6 +8,7 @@ import { copySelection, deleteSelection, emptySelection, moveSelection, paste, r
 import { portsOf } from '../engine/submodel';
 import { look, portY, type Look } from './symbols';
 import { wrapText } from './wrap-text';
+import { clampSize, frameOf, rotated, type Frame } from './block-frame';
 
 const NS = 'http://www.w3.org/2000/svg';
 const el = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number>, parent?: Element) => {
@@ -80,6 +81,8 @@ export class DiagramEditor {
   private view = { x: 20, y: 20, k: 1 };
   private fitting = false;
   private looks = new Map<string, Look>();
+  /** Lage je Block (Größe, Drehung, Spiegeln), aus looks und BlockInstance */
+  private frames = new Map<string, Frame>();
   private paths: Pt[][] = [];
   private layout = '';
 
@@ -130,7 +133,7 @@ export class DiagramEditor {
     this.fitting = !w || !h; // noch nicht sichtbar: nachholen
     if (this.fitting) return;
     this.render();
-    const pts = [...this.paths.flat(), ...this.model.blocks.flatMap(b => { const g = this.looks.get(b.id)!; return [[snap(b.x), snap(b.y)], [snap(b.x) + g.w, snap(b.y) + g.h + 18]] as Pt[]; }),
+    const pts = [...this.paths.flat(), ...this.model.blocks.flatMap(b => { const g = this.frames.get(b.id)!; return [[snap(b.x), snap(b.y)], [snap(b.x) + g.w, snap(b.y) + g.h + 18]] as Pt[]; }),
       ...(this.model.shapes ?? []).flatMap(s => { const b = bounds(s); return [[b.x, b.y], [b.x + b.w, b.y + b.h]] as Pt[]; })];
     if (pts.length) {
       const [xs, ys] = [pts.map(p => p[0]), pts.map(p => p[1])], x0 = Math.min(...xs), y0 = Math.min(...ys), bw = Math.max(...xs) - x0, bh = Math.max(...ys) - y0;
@@ -178,7 +181,8 @@ export class DiagramEditor {
     const bt = byType.get(b.type);
     if (!bt || this.model.lines.some(l => l.from.block === b.id || l.to.block === b.id)) return false;
     const g = look(bt, b.params, this.numeric?.(b) ?? b.params, b.sub, b.ports, b.mask);
-    if (!g.ni || !g.no) return false;
+    // gedrehte, gespiegelte oder vergrößerte Blöcke nicht automatisch einfügen: ihre Ports liegen nicht links und rechts auf einer Höhe
+    if (!g.ni || !g.no || !frameOf(g, b).plain) return false;
     const x0 = snap(b.x), y0 = snap(b.y), x1 = x0 + g.w, y1 = y0 + g.h;
     for (const [i, path] of this.paths.entries()) {
       const l = this.model.lines[i];
@@ -261,6 +265,12 @@ export class DiagramEditor {
     if ((e.key === 'Delete' || e.key === 'Backspace') && this.count) { e.preventDefault(); this.deleteSelected(); return; }
     const arrow = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
     if (arrow && !(e.ctrlKey || e.metaKey || e.altKey) && (this.sel.blocks.size || this.sel.shapes.size)) { e.preventDefault(); const k = GRID * (e.shiftKey ? 5 : 1); this.nudge(arrow[0] * k, arrow[1] * k); return; }
+    // Strg+R dreht im Uhrzeigersinn, Strg+Umschalt+R dagegen, Strg+I spiegelt (wie Simulink)
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && this.sel.blocks.size && (e.code === 'KeyR' || (e.code === 'KeyI' && !e.shiftKey))) {
+      e.preventDefault();
+      if (e.code === 'KeyR') this.rotateSelected(!e.shiftKey); else this.flipSelected();
+      return;
+    }
     if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
     const run = { a: () => this.selectAll(), c: () => this.copy(), x: () => { this.copy(); this.deleteSelected(); }, v: () => this.paste(), d: () => this.duplicate() }[e.key.toLowerCase()];
     if (run) { e.preventDefault(); run(); }
@@ -332,8 +342,16 @@ export class DiagramEditor {
 
   // ---- Zeichnen -----------------------------------------------------------------------------------
   private port(end: Line['to'], out: boolean): Pt | undefined {
-    const b = this.model.blocks.find(b => b.id === end.block), g = this.looks.get(end.block);
-    return b && g && [snap(b.x) + (out ? g.w : 0), snap(b.y) + portY(out ? g.no : g.ni, end.port, g.h)];
+    const b = this.model.blocks.find(b => b.id === end.block), f = this.frames.get(end.block);
+    if (!b || !f) return undefined;
+    const q = f.port(out, end.port);
+    return [snap(b.x) + q.x, snap(b.y) + q.y];
+  }
+
+  /** Richtung aus einem Port heraus (ungedreht: Ausgang [1, 0], Eingang [−1, 0]) */
+  private portDir(end: Line['to'], out: boolean): Pt {
+    const q = this.frames.get(end.block)?.port(out, end.port);
+    return q ? [q.dx, q.dy] : [out ? 1 : -1, 0];
   }
 
   /** Domäne eines physikalischen Anschlusses (out: rechts), sonst undefined */
@@ -346,9 +364,9 @@ export class DiagramEditor {
   private route(keep?: (l: Line) => boolean) {
     const wires = this.model.lines.map((l): Wire | undefined => {
       const from = this.port(l.from, true), to = this.port(l.to, false);
-      return from && to && { net: netOf(l), from, to, route: l.route };
+      return from && to && { net: netOf(l), from, to, route: l.route, fromDir: this.portDir(l.from, true), toDir: this.portDir(l.to, false) };
     });
-    const rects = this.model.blocks.map(b => { const g = this.looks.get(b.id)!; return { x: snap(b.x), y: snap(b.y), w: g.w, h: g.h }; });
+    const rects = this.model.blocks.map(b => { const g = this.frames.get(b.id)!; return { x: snap(b.x), y: snap(b.y), w: g.w, h: g.h }; });
     const layout = JSON.stringify([wires, rects]);
     if (layout !== this.layout) {
       const some = wires.map((w, i) => ({ w, i })).filter((x): x is { w: Wire; i: number } => !!x.w);
@@ -362,6 +380,7 @@ export class DiagramEditor {
 
   render(keep?: (l: Line) => boolean) {
     this.looks = new Map(this.model.blocks.map(b => [b.id, look(typeOf(b.type), b.params, this.numeric(b), b.sub, b.ports, b.mask)]));
+    this.frames = new Map(this.model.blocks.map(b => [b.id, frameOf(this.looks.get(b.id)!, b)]));
     const wires = this.route(keep), root = el('g', {});
     const m = el('marker', { id: 'arr', viewBox: '0 0 8 8', refX: 8, refY: 4, markerWidth: 8, markerHeight: 8, markerUnits: 'userSpaceOnUse', orient: 'auto' }, el('defs', {}, root));
     el('path', { d: 'M0,0.5 L8,4 L0,7.5 z' }, m);
@@ -401,19 +420,33 @@ export class DiagramEditor {
     for (const [x, y] of junctions(used.map(u => u.w), used.map(u => u.p))) el('circle', { cx: x, cy: y, r: 2.5, class: 'dot' }, root);
 
     for (const b of this.model.blocks) {
-      const { ni, no, w, h, svg } = this.looks.get(b.id)!, problem = this.problem(b);
+      const { ni, no, svg } = this.looks.get(b.id)!, f = this.frames.get(b.id)!, { w, h } = f, problem = this.problem(b);
       const rate = this.rate(b);
-      const g = el('g', { class: 'blk' + isSel('block', b.id) + (b.type.startsWith('cs:') ? ' cs' : '') + (problem ? ' bad' : '') + (rate ? ` ${rate}` : ''), transform: `translate(${snap(b.x)},${snap(b.y)})`, 'data-block': b.id }, root);
-      g.innerHTML = svg;
-      this.widget(b, g);
+      const g = el('g', { class: 'blk' + isSel('block', b.id) + (b.type.startsWith('cs:') ? ' cs' : '') + (problem ? ' bad' : '') + (rate ? ` ${rate}` : '') + (f.plain ? '' : ' placed'), transform: `translate(${snap(b.x)},${snap(b.y)})`, 'data-block': b.id }, root);
+      if (f.plain) { g.innerHTML = svg; this.widget(b, g); }
+      else {
+        // Symbol ungedreht in natürlicher Größe zeichnen, dann strecken, spiegeln und drehen; Schrift bleibt lesbar
+        const [a, bb, c, d, e, ff] = f.m, inner = el('g', { transform: `matrix(${a},${bb},${c},${d},${e},${ff}) scale(${f.sx},${f.sy})`, class: 'art-frame' }, g);
+        inner.innerHTML = svg;
+        this.widget(b, inner);
+        for (const t of inner.querySelectorAll('text')) {
+          const tx = Number(t.getAttribute('x') ?? 0), ty = Number(t.getAttribute('y') ?? 0);
+          // Umkehrung der linearen Abbildung um den Ankerpunkt der Schrift (Drehung und Spiegelung sind orthogonal: transponiert)
+          t.setAttribute('transform', `translate(${tx},${ty}) matrix(${a},${c},${bb},${d},0,0) scale(${1 / f.sx},${1 / f.sy}) translate(${-tx},${-ty})`);
+        }
+      }
       if (problem) el('title', {}, g).textContent = problem;
-      const name = el('text', { x: w / 2, y: h + 13, 'text-anchor': 'middle', class: 'lbl' }, g);
+      // Senkrecht gedreht (Ports oben und unten): Name rechts neben den Block, sonst liefe die Leitung durch ihn
+      const side = b.rot === 90 || b.rot === 270, lx = side ? w + 8 : w / 2;
+      const name = el('text', { x: lx, y: side ? h / 2 + 4 : h + 13, 'text-anchor': side ? 'start' : 'middle', class: 'lbl' }, g);
       // Lange Namen unter dem Block umbrechen (an _, Binnenmajuskeln oder nach Silben), damit sie nicht in Nachbarn laufen
-      wrapText(b.id, Math.max(w + 30, 70), labelWidth).forEach((l, i) => { el('tspan', { x: w / 2, dy: i ? '1.15em' : 0 }, name).textContent = l; });
+      wrapText(b.id, Math.max(w + 30, 70), labelWidth).forEach((l, i) => { el('tspan', { x: lx, dy: i ? '1.15em' : 0 }, name).textContent = l; });
       name.addEventListener('mousedown', e => { if (e.detail === 2) { e.stopPropagation(); e.preventDefault(); this.editName(b, name); } });
       g.addEventListener('mousedown', e => this.dragBlock(e, b));
       const port = (out: boolean, i: number) => {
-        const x = out ? w : 0, y = portY(out ? no : ni, i, h), end = { block: b.id, port: i };
+        const q = f.port(out, i), x = q.x, y = q.y, end = { block: b.id, port: i };
+        // Pfeilspitze zeigt in Signalrichtung: am Ausgang nach außen, am Eingang nach innen
+        const turn = (Math.atan2(out ? q.dy : -q.dy, out ? q.dx : -q.dx) * 180) / Math.PI;
         const dom = this.domain(end, out);
         if (dom) {
           // physikalischer Anschluss: Quadrat in der Farbe der Domäne
@@ -426,7 +459,7 @@ export class DiagramEditor {
         // Offener Eingang (außer am Scope): rechnet mit 0, meist ein Versehen. Darum orange und mit Hinweis
         if (!this.model.lines.some(l => sameEnd(out ? l.from : l.to, end))) {
           const warn = !out && b.type !== 'Scope';
-          const a = el('path', { class: warn ? 'open warn' : 'open', d: out ? `M${x + 1},${y - 4} l5,4 l-5,4` : `M${x - 6},${y - 4} l5,4 l-5,4` }, g);
+          const a = el('path', { class: warn ? 'open warn' : 'open', d: out ? `M${x + 1},${y - 4} l5,4 l-5,4` : `M${x - 6},${y - 4} l5,4 l-5,4`, ...(turn ? { transform: `rotate(${turn},${x},${y})` } : {}) }, g);
           if (warn) el('title', {}, a).textContent = `Eingang ${i + 1} ist nicht verbunden und rechnet mit 0`;
         }
         const c = el('circle', { cx: x, cy: y, r: 7, class: 'port', [out ? 'data-out' : 'data-in']: `${b.id}:${i}` }, g);
@@ -434,6 +467,12 @@ export class DiagramEditor {
       };
       for (let i = 0; i < ni; i++) port(false, i);
       for (let i = 0; i < no; i++) port(true, i);
+      // einzeln markiert: Griffe an den Ecken zum Vergrößern
+      if (isSel('block', b.id) && single) for (const [hx, hy] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) {
+        const c = el('rect', { x: hx * w - 4, y: hy * h - 4, width: 8, height: 8, class: `handle size ${hx === hy ? 'nwse' : 'nesw'}` }, g);
+        el('title', {}, c).textContent = 'Größe ändern (ziehen); Strg+R dreht, Strg+I spiegelt';
+        c.addEventListener('mousedown', ev => this.resizeBlock(ev, b, hx, hy));
+      }
     }
 
     // Signalname einmal je Signal, am längsten waagerechten Stück
@@ -516,6 +555,47 @@ export class DiagramEditor {
     }, () => { if (b.x !== ox || b.y !== oy) { this.insertIntoLine(b); this.render(); this.onChange(); } });
   }
 
+  /** Markierte Blöcke um 90° drehen (cw: im Uhrzeigersinn), jeder um seine Mitte */
+  rotateSelected(cw = true) { this.turnSelected(b => { const r = rotated(b.rot, cw); if (r) b.rot = r; else delete b.rot; }); }
+  /** Markierte Blöcke spiegeln (Eingänge rechts, Ausgänge links), jeder um seine Mitte */
+  flipSelected() { this.turnSelected(b => { if (b.flip) delete b.flip; else b.flip = true; }); }
+  private turnSelected(change: (b: BlockInstance) => void) {
+    const list = this.model.blocks.filter(b => this.sel.blocks.has(b.id));
+    if (!list.length) return;
+    for (const b of list) {
+      const g = this.looks.get(b.id), before = g && frameOf(g, b);
+      if (!g || !before) continue;
+      change(b);
+      const after = frameOf(g, b);
+      b.x = snap(snap(b.x) + (before.w - after.w) / 2); b.y = snap(snap(b.y) + (before.h - after.h) / 2);
+    }
+    // Leitungen an den gedrehten Blöcken neu suchen (ein von Hand verlegter Verlauf passt nicht mehr)
+    for (const l of this.model.lines) if (l.route && (this.sel.blocks.has(l.from.block) || this.sel.blocks.has(l.to.block))) delete l.route;
+    this.render();
+    this.onChange();
+  }
+
+  /** Block an einer Ecke (hx, hy: 0 links/oben, 1 rechts/unten) größer oder kleiner ziehen; die gegenüberliegende Ecke bleibt */
+  private resizeBlock(e: MouseEvent, b: BlockInstance, hx: 0 | 1, hy: 0 | 1) {
+    if (e.button) return;
+    e.stopPropagation(); e.preventDefault();
+    const g = this.looks.get(b.id)!, f0 = frameOf(g, b), x0 = snap(b.x), y0 = snap(b.y), s = this.pt(e);
+    const turned = b.rot === 90 || b.rot === 270, before = JSON.stringify([b.size, b.x, b.y]);
+    drag(ev => {
+      const p = this.pt(ev), dw = (p.x - s.x) * (hx ? 1 : -1), dh = (p.y - s.y) * (hy ? 1 : -1);
+      // Box im Diagramm → Größe des ungedrehten Blocks
+      const [bw, bh] = [f0.w + dw, f0.h + dh], size = clampSize(g, turned ? bh : bw, turned ? bw : bh);
+      if (size) b.size = size; else delete b.size;
+      const f = frameOf(g, b);
+      b.x = hx ? x0 : x0 + f0.w - f.w; b.y = hy ? y0 : y0 + f0.h - f.h;
+      this.render(l => l.from.block !== b.id && l.to.block !== b.id);
+    }, () => {
+      if (JSON.stringify([b.size, b.x, b.y]) === before) return;
+      for (const l of this.model.lines) if (l.route && (l.from.block === b.id || l.to.block === b.id)) delete l.route;
+      this.render(); this.onChange();
+    });
+  }
+
   /** Alles Markierte gemeinsam ziehen. Leitungen zu Blöcken außerhalb sucht der Router neu, innere behalten ihren Verlauf. */
   private dragGroup(e: MouseEvent) {
     const s0 = this.pt(e), start = snapshot(this.model, this.sel);
@@ -541,7 +621,7 @@ export class DiagramEditor {
     }, () => {
       box.remove();
       if (!r || (r.w * this.view.k < 4 && r.h * this.view.k < 4)) { if (!add && this.count) this.select(null); return; }
-      const hit = selectInRect(this.model, r, b => { const g = this.looks.get(b.id)!; return { x: snap(b.x), y: snap(b.y), w: g.w, h: g.h }; }, this.paths, s => bounds(s));
+      const hit = selectInRect(this.model, r, b => { const g = this.frames.get(b.id)!; return { x: snap(b.x), y: snap(b.y), w: g.w, h: g.h }; }, this.paths, s => bounds(s));
       this.setSelection(union(base, hit));
     });
   }

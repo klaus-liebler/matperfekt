@@ -106,6 +106,9 @@ model-app.no-palette { grid-template-columns: 26px minmax(0, 1fr); }
 #diagram path.grab { fill: none; pointer-events: stroke; }
 #diagram .shape.sel path:not(.grab), #diagram .shape.sel rect:not(.grab, .handle) { filter: drop-shadow(0 0 2px var(--ui-color-accent)); }
 #diagram .handle { fill: #fff; stroke: var(--ui-color-accent); stroke-width: 1.5; cursor: nwse-resize; }
+#diagram .handle.size.nesw { cursor: nesw-resize; }
+/* gestreckte, gedrehte oder gespiegelte Blöcke (ui/block-frame.ts): Linien behalten ihre Stärke */
+.blk.placed .art-frame * { vector-effect: non-scaling-stroke; }
 #diagram .frame { fill: none; stroke: var(--ui-color-accent); stroke-dasharray: 3; pointer-events: none; }
 .ma-item svg.ma-shape { fill: none; stroke: #1f2937; stroke-width: 3; }
 .ma-text { resize: vertical; font: inherit; width: 100%; box-sizing: border-box; }

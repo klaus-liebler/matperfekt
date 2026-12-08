@@ -1,6 +1,7 @@
 // Rechtwinklige Signalleitungen: Wegsuche (A*) auf einem 10-px-Raster um die Blöcke herum.
 // Knicke, Kreuzungen und das Überdecken fremder Leitungen kosten extra. Abzweige derselben Quelle teilen sich den Weg.
-// Alle Koordinaten (Ports, Blöcke, Leitungen) liegen auf dem Raster. Eine Leitung beginnt und endet waagerecht nach rechts.
+// Alle Koordinaten (Ports, Blöcke, Leitungen) liegen auf dem Raster. Eine Leitung beginnt und endet in Richtung des Ports
+// (ungedrehte Blöcke: waagerecht nach rechts), gedrehte Blöcke haben Ports auch oben, unten und links.
 export const GRID = 10;
 export type Pt = readonly [number, number];
 export interface Rect { x: number; y: number; w: number; h: number }
@@ -10,7 +11,12 @@ export interface Wire {
   from: Pt; to: Pt;
   /** Von Hand verlegt: abwechselnd x der senkrechten und y der waagerechten Stücke zwischen den Enden */
   route?: number[];
+  /** Richtung aus dem Port heraus (Ausgang, Vorgabe [1, 0]) und aus dem Eingang heraus (Vorgabe [-1, 0]) */
+  fromDir?: Pt; toDir?: Pt;
 }
+
+/** Beginnt die Leitung nach rechts und endet von links (ungedrehte Blöcke)? Nur dann gilt ein von Hand verlegter Verlauf */
+export const plainWire = (w: Wire) => (!w.fromDir || (w.fromDir[0] === 1 && w.fromDir[1] === 0)) && (!w.toDir || (w.toDir[0] === -1 && w.toDir[1] === 0));
 
 const CELL = 10, OWN = 8, NEAR = 4, BEND = 60, CROSS = 120, TOUCH = 400, OVERLAP = 600, LABEL = 60, BLOCK = 3000;
 // Belegung je Rasterpunkt: Kante nach rechts/unten, eigenes oder fremdes Signal
@@ -29,8 +35,9 @@ export function simplify(pts: readonly Pt[]): Pt[] {
 }
 
 /** Verlauf einer von Hand verlegten Leitung; undefined, wenn er zwischen den Enden nicht mehr möglich ist. */
-export function manualPath({ from, to, route }: Wire): Pt[] | undefined {
-  if (!route?.length) return;
+export function manualPath(wire: Wire): Pt[] | undefined {
+  const { from, to, route } = wire;
+  if (!route?.length || !plainWire(wire)) return;
   const r = [...route], last = r.length - 1;
   r[0] = Math.max(r[0], from[0] + GRID);
   r[last] = Math.min(r[last], to[0] - GRID);
@@ -99,8 +106,11 @@ export function routeAll(wires: readonly Wire[], blocks: readonly Rect[], keep: 
 
   const occ = new Uint8Array(size), dist = new Float64Array(size * 2), prev = new Int32Array(size * 2);
   const search = (k: number): Pt[] => {
-    const { from, to, net } = wires[k];
-    if (from[1] === to[1] && to[0] > from[0] && to[0] - from[0] <= 2 * GRID) return [from, to];
+    const { from, to, net } = wires[k], fd = wires[k].fromDir ?? [1, 0], td = wires[k].toDir ?? [-1, 0];
+    if (plainWire(wires[k]) && from[1] === to[1] && to[0] > from[0] && to[0] - from[0] <= 2 * GRID) return [from, to];
+    // gerade gegenüber (etwa Ausgang unten über einem Eingang oben): direkt
+    if (fd[0] === -td[0] && fd[1] === -td[1] && (to[0] - from[0]) * fd[1] === (to[1] - from[1]) * fd[0] && (to[0] - from[0]) * fd[0] + (to[1] - from[1]) * fd[1] > 0
+      && Math.abs(to[0] - from[0]) + Math.abs(to[1] - from[1]) <= 2 * GRID) return [from, to];
     occ.fill(0);
     paths.forEach((p, i) => {
       if (!p || i === k) return;
@@ -108,7 +118,8 @@ export function routeAll(wires: readonly Wire[], blocks: readonly Rect[], keep: 
       edges(p, (x, y, h) => { occ[at(x, y)] |= own ? (h ? R_OWN : D_OWN) : h ? R_OTHER : D_OTHER; });
     });
     const horizontal = (i: number, bit: number) => (occ[i] | occ[i - 1]) & bit, vertical = (i: number, bit: number) => (occ[i] | (occ[i - cols] ?? 0)) & bit;
-    const start = at(from[0] + GRID, from[1]), goal = at(to[0] - GRID, to[1]);
+    const start = at(from[0] + fd[0] * GRID, from[1] + fd[1] * GRID), goal = at(to[0] + td[0] * GRID, to[1] + td[1] * GRID);
+    const goalState = goal * 2 + (td[0] ? 0 : 1);
     const gx = goal % cols, gy = (goal - gx) / cols;
     const estimate = (i: number) => { const x = i % cols; return OWN * (Math.abs(x - gx) + Math.abs((i - x) / cols - gy)); };
 
@@ -133,11 +144,11 @@ export function routeAll(wires: readonly Wire[], blocks: readonly Rect[], keep: 
       }
       return top;
     };
-    push(start * 2, 0, -1);
+    push(start * 2 + (fd[0] ? 0 : 1), 0, -1);
     while (heap.length) {
       const key = pop(), s = key % states, i = s >> 1, dir = s & 1, d = dist[s];
       if ((key - s) / states > d + estimate(i)) continue; // veraltet
-      if (s === goal * 2) break;
+      if (s === goalState) break;
       push(s ^ 1, d + BEND + (horizontal(i, R_OTHER) || vertical(i, D_OTHER) ? TOUCH : 0), s);
       const x = i % cols, step = dir ? cols : 1;
       for (const sign of [-1, 1]) {
@@ -153,7 +164,7 @@ export function routeAll(wires: readonly Wire[], blocks: readonly Rect[], keep: 
       }
     }
     const pts: Pt[] = [to];
-    for (let s = goal * 2; s >= 0; s = prev[s]) { const i = s >> 1, x = i % cols; pts.push([x0 + x * GRID, y0 + ((i - x) / cols) * GRID]); }
+    for (let s = goalState; s >= 0; s = prev[s]) { const i = s >> 1, x = i % cols; pts.push([x0 + x * GRID, y0 + ((i - x) / cols) * GRID]); }
     return simplify([...pts, from].reverse());
   };
 
