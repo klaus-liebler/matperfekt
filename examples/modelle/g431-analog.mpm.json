@@ -25,7 +25,7 @@
         "y": -46,
         "w": 0,
         "h": 0,
-        "text": "PA0 misst 0 … 3,3 V (offen: zufällige Werte; an GND: 0; an 3V3: 3,3). PA8 gibt PWM mit 1 kHz aus, Tastgrad am Schieber.",
+        "text": "PA0 misst 0 … 3,3 V (offen: zufällige Werte; an GND: 0; an 3V3: 3,3). PA8 gibt PWM mit 2 Hz aus, Tastgrad am Schieber.",
         "size": 12,
         "color": "#475569"
       },
@@ -35,7 +35,7 @@
         "y": -28,
         "w": 0,
         "h": 0,
-        "text": "Brücke PA8 → PA0: der Scope zeigt die PWM, abgetastet mit 200 Hz. Mit RC-Glied (10 kΩ, 10 µF) die geglättete Spannung",
+        "text": "Brücke PA8 → PA0: der Scope zeigt die Pulse. Abgetastet wird mit 200 Hz; schnellere PWM (z. B. 1 kHz) verletzt das Abtasttheorem und erscheint als Zufallsmuster. Dann über ein RC-Glied (10 kΩ, 10 µF) den Mittelwert messen",
         "size": 12,
         "color": "#475569"
       }
@@ -84,7 +84,7 @@
         "y": 40,
         "params": {
           "Pin": 8,
-          "Frequenz": 1000
+          "Frequenz": 2
         }
       },
       {

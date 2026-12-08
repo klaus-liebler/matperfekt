@@ -111,9 +111,12 @@ SUBSYSTEM=="usb", ATTR{idVendor}=="0483", ATTR{idProduct}=="df11", MODE="0660", 
 
 ### Stand
 
-Gebaut und gegen Nachbildungen getestet (DfuSe-Bootloader, Pintabellen, Protokoll auf dem Host), **am Board noch nicht
-geprüft**. Offen: Test an beiden Boards (USB-Aufzählung, DFU-Sprung, ADC, PWM/Servo, Modell), die Pins des WeAct
-(aus dem CubeMX-Projekt, LED an PC6), Inkrementalgeber, Pulszähler und die RGB-LEDs des MiniG431 (SK6812 an PC6).
+Gebaut und gegen Nachbildungen getestet (DfuSe-Bootloader, Pintabellen, Protokoll auf dem Host). **Am WeAct G431 Core
+geprüft am 8.12.2026** (Windows 11, Edge): erstes Flashen per WebDFU aus der App (der WinUSB-Treiber für 0483:DF11 war
+durch den STM32CubeProgrammer schon da), Bootloader-Sprung per Befehl und erneutes Flashen, Selbst-Neustart nach dem
+Flashen (sonst hängt die Firmware, siehe `board_early_init`), WinUSB für die Firmware automatisch, LED PC6, ADC an PA0,
+PWM an PA8 (Beispiele `g431-blink`, `g431-analog`). Offen: HSOS_MiniG431, Servo, Modell auf dem Gerät, Inkrementalgeber,
+Pulszähler und die RGB-LEDs des MiniG431 (SK6812 an PC6).
 
 ## Firmware aus MatPerfekt installieren
 

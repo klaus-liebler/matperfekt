@@ -100,6 +100,16 @@ Grenzen des ESP32-S3: 100000 Werte insgesamt, Abtastrate mal Zahl der Pins zwisc
 Während des Laufs kommt etwa alle 200 ms MODEL_STATE. Das Modell hält an und schaltet seine Ausgänge ab, wenn das Lebenszeichen länger als das Zeitlimit ausbleibt, die Zustände ins Unendliche laufen oder die Rechenzeit nicht reicht. Dann muss es neu geladen werden.
 MODEL_LOAD mit Größe 0 entfernt das Modell, Trennen von USB auch. Solange eines geladen ist, lehnt das Gerät IO_… und CAPTURE ab.
 
+### IO-Monitor im Tab „Gerät“
+
+Ohne Modell lassen sich einzelne Pins beobachten und schalten (`web/src/ui/io-watch.ts`): Pin und Betriebsart wählen
+(Analog ein, Digital ein mit Pull-up, Digital aus, PWM), „Hinzufügen“, dann „Start“. Die App schickt IO_CONFIG mit
+etwa 200 Hz für die Eingänge und alle 100 ms IO_WRITE (Schalter bzw. Schieber 0…4095 und Frequenz). Eingänge laufen links als
+Verlauf, analog mit Rohwert und Spannung (3,3 V, Mega 5 V). Die Liste wird je Board gespeichert. Läuft ein Modell in
+Echtzeit, zeigt der Bereich stattdessen dessen Ein- und Ausgänge; „Stopp“ gibt die Pins frei. Abgetastet wird mit 200 Hz:
+Eine PWM mit 100 Hz oder mehr erscheint am Eingang als Zufallsmuster (Abtasttheorem), dann über ein RC-Glied den
+Mittelwert messen. Geprüft in `web/test/monitor-panel.test.ts` und `web/test/e2e-hardware.mjs`, am WeAct G431 am 8.12.2026.
+
 ### Monitor & Tune in der App („Auf Gerät“)
 
 - **Bedienelemente:** Die Blöcke „Variable Value“ (Slider) und „Schalter (Toggle)“ sind auf dem Gerät Konstanten (Typ 4), deren Wert in PARAMS steht.

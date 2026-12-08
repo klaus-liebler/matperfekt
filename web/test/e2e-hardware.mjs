@@ -139,6 +139,26 @@ try {
   check(await page.evaluate(f => document.querySelector('.dt.active > span')?.textContent === f && !document.querySelector('.dt[title="Monitor & Tune"]'), front),
     'Statusleiste: Klick auf die Verbindung verbindet nur (kein Tab „Gerät“, das Modell bleibt vorn), danach steht dort der Gerätename');
   check(await page.evaluate(() => !window.fake.writes && !window.fake.pins.length), 'Verbinden stellt nichts am Gerät');
+  // IO-Monitor im Tab „Gerät“: Pins ohne Modell beobachten und schalten (Pin 1 misst das PT1-Glied an der PWM von Pin 2)
+  await page.click('.shell-status .sb-ws');
+  await page.waitForSelector('.mon-params .watch-pick');
+  check(!/Nicht verbunden/.test(await page.textContent('.mon-params')) && /Pins \(3\)/.test(await page.textContent('.mon-params')), 'Gerät ohne Modell: IO-Monitor und Pinliste statt „Nicht verbunden“');
+  for (const [pin, mode] of [['1', 'ai'], ['2', 'pwm']]) {
+    await page.selectOption('.watch-pin', pin);
+    await page.selectOption('.watch-mode', mode);
+    await page.click('.watch-add');
+  }
+  await page.click('.watch-run');
+  await until(() => JSON.stringify(window.fake.pins) === '[[1,3,0],[2,4,1000]]');
+  await page.locator('.watch-row[data-pin="2"] input[type=range]').fill('2000');
+  await until(() => Math.abs(window.fake.y - 2000) < 30);
+  await until(() => /^19\d\d|^20\d\d/.test(document.querySelector('.watch-row[data-pin="1"] .watch-value')?.textContent ?? ''));
+  check(await page.evaluate(() => window.fake.writes > 0), `IO-Monitor: PWM-Schieber stellt Pin 2, Pin 1 zeigt den Messwert (${await page.textContent('.watch-row[data-pin="1"] .watch-value')})`);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/io-monitor.png` });
+  await page.click('.watch-run');
+  await until(() => window.fake.pins.length === 0);
+  check(true, 'IO-Monitor: Stopp gibt die Pins frei');
+
   await tab('Regler').click();
   await page.locator('.rb-tab', { hasText: 'Simulation' }).first().click();
   await cmd('Echtzeit').click();

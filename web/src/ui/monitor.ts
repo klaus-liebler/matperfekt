@@ -4,6 +4,7 @@ import { MtSerial } from '../hw/webserial';
 import type { MtLink, Transport } from '../hw/link';
 import { boardOf, type Board } from '../engine/boards';
 import { Cap } from '../engine/io';
+import { IoWatch, WATCH_MODES, type WatchMode } from './io-watch';
 import { encode, type DeviceMessage, type Info, type ParamDesc, type SignalDesc } from '../hw/protocol';
 import { Recording, type IoCaps, type IoPin } from '../engine/io';
 import type { DeviceLink, ModelEvents } from '../engine/device-run';
@@ -48,6 +49,12 @@ export class Monitor implements Hardware, DeviceLink {
   private settled: Promise<void> = Promise.resolve();
   lost = 0;
   private raf = 0;
+  private looping = false;
+  /** IO-Monitor: vom Benutzer gewählte Pins (ohne Modell) */
+  readonly watch = new IoWatch();
+  private watching = 0;   // Intervall für IO_WRITE, 0: aus
+  /** Ein- und Ausgänge des Modells, das gerade in Echtzeit läuft (nur Anzeige) */
+  private view?: IoWatch;
 
   /** Wird bei Verbindungsaufbau, -abbau und neuen Gerätedaten aufgerufen (Ribbon, Statusleiste). */
   onChange: () => void = () => {};
@@ -84,6 +91,9 @@ export class Monitor implements Hardware, DeviceLink {
   /** Richtet die Pins ein und wartet auf die ersten Messwerte. */
   async configure(pins: IoPin[]) {
     await this.ioCaps();
+    this.stopWatch(false);
+    this.view = IoWatch.ofModel(pins);
+    this.renderWatch();
     this.pins = pins;
     this.inputs.clear();
     this.sent = { key: '', at: 0, busy: false };
@@ -122,6 +132,7 @@ export class Monitor implements Hardware, DeviceLink {
   setParam(id: number, value: number) { this.dev?.setParam(id, value).catch(e => this.log((e as Error).message, 'error')); }
   read(pin: number) { return this.inputs.get(pin); }
   write(values: number[]) {
+    this.view?.outputs().forEach((w, i) => { if (values[i] !== undefined) w.value = values[i]; });
     const key = values.join(), now = performance.now(), s = this.sent;
     // Auch unveränderte Werte ab und zu senden: sonst schaltet das Gerät die Ausgänge nach 0,5 s ab
     if (!this.dev || s.busy || (key === s.key && now - s.at < 100) || now - s.at < this.dev.writeGapMs) return;
@@ -177,6 +188,7 @@ export class Monitor implements Hardware, DeviceLink {
   release() {
     if (this.pins.length) this.dev?.send(encode.ioConfig([], 1, 0)).catch(() => {}); // weg: dann schaltet das Gerät selbst ab
     this.pins = [];
+    if (this.view) { this.view = undefined; this.renderWatch(); }
   }
 
   /** Neustart des Geräts in den ROM-Bootloader (Firmware installieren); die WebUSB-Verbindung endet dabei */
@@ -233,17 +245,16 @@ export class Monitor implements Hardware, DeviceLink {
   private stream() {
     const mask = this.signals.reduce((a, s) => a | (1 << s.id), 0) >>> 0;
     this.t = []; this.y = this.signals.map(() => []); this.lastSeq = -1; this.lost = 0;
-    cancelAnimationFrame(this.raf);
     if (!this.streaming) return;
     if (mask) void this.dev?.start(this.decimation, mask);
-    this.loop();
+    this.startLoop();
   }
   /** Gerätemonitor sichtbar oder nicht: Signale des Geräts streamen oder anhalten (ein Modell aus dem Browser streamt immer) */
   visibilityChanged() {
     const on = !!this.model || this.isVisible();
     if (!this.dev || on === this.streaming || this.pins.length || this.capturing) return;
     this.streaming = on;
-    if (on) this.stream(); else { cancelAnimationFrame(this.raf); void this.dev.stop().catch(() => {}); }
+    if (on) this.stream(); else void this.dev.stop().catch(() => {});
   }
 
   async disconnect() {
@@ -258,10 +269,14 @@ export class Monitor implements Hardware, DeviceLink {
     if (!this.dev) return;
     this.dev = undefined;
     cancelAnimationFrame(this.raf);
+    this.looping = false;
     this.info = undefined;
     this.model = undefined;
     this.ready?.fail(new Error('Verbindung zum Gerät verloren'));
     this.io = undefined; this.pins = [];
+    if (this.watching) { clearInterval(this.watching); this.watching = 0; }
+    this.view = undefined;
+    this.looping = false;
     this.renderParams([]);
     this.log('Hardware getrennt.');
     this.onChange();
@@ -317,9 +332,16 @@ export class Monitor implements Hardware, DeviceLink {
         if (inp && document.activeElement !== inp) inp.value = String(+m.value.toPrecision(6));
         break;
       }
-      case 'ioPins': this.io = m.caps; this.renderPins(); this.onChange(); break;
+      case 'ioPins': {
+        this.io = m.caps;
+        try { this.watch.load(localStorage.getItem(this.watchKey), m.caps); } catch { this.watch.load(null, m.caps); }
+        this.renderWatch(); this.renderPins(); this.startLoop(); this.onChange();
+        break;
+      }
       case 'ioValues': {
         if (this.ready && m.tick !== 0) break; // noch von der vorigen Einrichtung
+        const shown = this.watching ? this.watch : this.view;
+        if (shown && m.tick !== 0) { shown.onValues(performance.now() / 1000, m.values); this.showValues(); }
         this.pins.filter(p => !p.output).forEach((p, i) => this.inputs.set(p.pin, m.values[i]));
         this.answered('ioValues');
         break;
@@ -335,9 +357,18 @@ export class Monitor implements Hardware, DeviceLink {
     }
   }
 
+  /** Zeichenschleife läuft, solange ein Gerät verbunden ist */
+  private startLoop() { if (!this.looping && this.dev) { this.looping = true; this.loop(); } }
   private loop = () => {
-    if (!this.dev) return;
-    if (this.isVisible() && this.t.length) {
+    if (!this.dev) { this.looping = false; return; }
+    const io = this.watching ? this.watch : this.view;
+    if (this.isVisible() && !this.t.length && io?.t.length) {
+      const t0 = io.t[io.t.length - 1] - 10;
+      let i0 = 0;
+      while (i0 < io.t.length && io.t[i0] < t0) i0++;
+      const name = this.board?.pinName ?? String;
+      drawScope(this.canvas, io.t.slice(i0).map(t => t - io.t[0]), io.y.map(s => s.slice(i0)), io.inputs().map(w => `${name(w.pin)} ${WATCH_MODES[w.mode].label}`));
+    } else if (this.isVisible() && this.t.length) {
       const tMax = this.t[this.t.length - 1];
       let i0 = 0;
       while (i0 < this.t.length && this.t[i0] < tMax - WINDOW_S) i0++;
@@ -345,7 +376,8 @@ export class Monitor implements Hardware, DeviceLink {
     } else if (this.isVisible()) {
       // Ohne eingebautes Demo-Modell (STM32G431, Arduino) kommen keine Signale: sagen, was zu tun ist, statt leer zu bleiben
       const g = this.canvas.getContext('2d');
-      if (g) {
+      if (g && this.canvas.clientWidth) {
+        this.canvas.width = this.canvas.clientWidth; this.canvas.height = this.canvas.clientHeight;
         g.clearRect(0, 0, this.canvas.width, this.canvas.height);
         g.fillStyle = '#64748b';
         g.font = '14px system-ui, sans-serif';
@@ -360,7 +392,7 @@ export class Monitor implements Hardware, DeviceLink {
 
   private renderParams(params: ParamDesc[]) {
     this.panel.innerHTML = '<h3>Parameter</h3>';
-    if (!params.length) { this.panel.insertAdjacentHTML('beforeend', `<p class="hint">${this.dev ? NO_PARAMS : NOT_CONNECTED}</p>`); this.renderPins(); return; }
+    if (!params.length) { this.panel.insertAdjacentHTML('beforeend', `<p class="hint">${this.dev ? NO_PARAMS : NOT_CONNECTED}</p>`); this.renderWatch(); this.renderPins(); return; }
     for (const p of params) {
       const l = document.createElement('label');
       l.className = 'tune';
@@ -374,6 +406,127 @@ export class Monitor implements Hardware, DeviceLink {
       this.panel.appendChild(l);
     }
   }
+
+  private get watchKey() { return `mp.watch.${this.board?.id ?? 'esp32s3'}`; }
+  private get vref() { return this.board?.id === 'mega2560' ? 5 : 3.3; }
+  /** Darf der IO-Monitor das Gerät einrichten? Nicht, solange ein Modell oder eine Aufzeichnung es braucht */
+  private get busy() { return !!(this.pins.length || this.model || this.capturing); }
+
+  /** IO-Monitor starten (oder mit geänderter Liste neu einrichten) */
+  async startWatch() {
+    if (!this.dev || !this.watch.list.length) return;
+    if (this.busy) { this.log('Das Gerät ist gerade belegt (Modell oder Aufzeichnung). Erst beenden, dann den IO-Monitor starten.', 'warn'); return; }
+    this.watch.clear();
+    const base = this.info?.baseRateHz ?? 1000;
+    try {
+      await this.ask('ioValues', [encode.ioConfig(this.watch.config(), Math.max(1, Math.round(base / TARGET_RATE_HZ)), 500)]);
+    } catch (e) { this.log('IO-Monitor: ' + (e as Error).message, 'error'); return; }
+    if (!this.watching) this.watching = window.setInterval(() => {
+      if (this.watching && this.dev && this.watch.outputs().length) this.dev.send(encode.ioWrite(this.watch.writeValues())).catch(() => {});
+    }, 100);
+    this.startLoop();
+    this.renderWatch();
+  }
+  /** release: Pins am Gerät freigeben (sonst übernimmt gleich ein Modell) */
+  stopWatch(release = true) {
+    if (!this.watching) return;
+    clearInterval(this.watching);
+    this.watching = 0;
+    if (release) this.dev?.send(encode.ioConfig([], 1, 0)).catch(() => {});
+    this.renderWatch();
+  }
+
+  /** Bereich „IO-Monitor“: Pin wählen, Liste mit Werten und Bedienelementen */
+  private renderWatch() {
+    this.panel.querySelector('.watch')?.remove();
+    if (!this.dev || !this.io) return;
+    const io = this.io, name = this.board?.pinName ?? ((p: number) => String(p));
+    const box = document.createElement('div');
+    box.className = 'watch';
+    const head = document.createElement('h3');
+    box.appendChild(head);
+    if (this.view) {
+      head.textContent = 'Ein- und Ausgänge des Modells';
+      for (const w of this.view.list) box.appendChild(this.watchRow(w, name, false));
+      this.panel.appendChild(box);
+      return;
+    }
+    head.textContent = 'IO-Monitor';
+    const hint = document.createElement('p');
+    hint.className = 'hint';
+    hint.textContent = 'Pins ohne Modell beobachten und schalten. Eingänge laufen links als Verlauf.';
+    box.appendChild(hint);
+    // Pin und Modus wählen
+    const pinSel = document.createElement('select'), modeSel = document.createElement('select');
+    pinSel.className = 'watch-pin'; modeSel.className = 'watch-mode';
+    for (const p of io.pins) if (IoWatch.modes(io, p.pin).length) pinSel.append(Object.assign(document.createElement('option'), { value: String(p.pin), textContent: name(p.pin) }));
+    const fillModes = () => {
+      modeSel.innerHTML = '';
+      for (const m of IoWatch.modes(io, +pinSel.value)) modeSel.append(Object.assign(document.createElement('option'), { value: m, textContent: WATCH_MODES[m].label }));
+    };
+    pinSel.onchange = fillModes;
+    fillModes();
+    const add = Object.assign(document.createElement('button'), { textContent: 'Hinzufügen', className: 'watch-add' });
+    add.onclick = () => {
+      const err = this.watch.add(io, +pinSel.value, modeSel.value as WatchMode, name);
+      if (err) { this.log(err, 'warn'); return; }
+      this.saveWatch();
+      if (this.watching) void this.startWatch(); else this.renderWatch();
+    };
+    const pick = document.createElement('div');
+    pick.className = 'watch-pick';
+    pick.append(pinSel, modeSel, add);
+    box.appendChild(pick);
+    for (const w of this.watch.list) box.appendChild(this.watchRow(w, name, true));
+    if (this.watch.list.length) {
+      const run = Object.assign(document.createElement('button'), { textContent: this.watching ? 'Stopp' : 'Start', className: 'watch-run' });
+      run.onclick = () => { if (this.watching) this.stopWatch(); else void this.startWatch(); };
+      box.appendChild(run);
+    }
+    const pins = this.panel.querySelector('.pins');
+    if (pins) this.panel.insertBefore(box, pins); else this.panel.appendChild(box);
+  }
+
+  private watchRow(w: { pin: number; mode: WatchMode; value: number; freq: number }, name: (p: number) => string, edit: boolean) {
+    const row = document.createElement('div');
+    row.className = 'watch-row';
+    row.dataset.pin = String(w.pin);
+    const label = document.createElement('span');
+    label.className = 'watch-label';
+    label.textContent = `${name(w.pin)} ${WATCH_MODES[w.mode].label}`;
+    const val = document.createElement('span');
+    val.className = 'watch-value';
+    val.textContent = IoWatch.text(w, this.vref);
+    row.append(label, val);
+    if (edit && w.mode === 'do') {
+      const sw = Object.assign(document.createElement('input'), { type: 'checkbox', checked: !!w.value, title: 'Ausgang ein/aus' });
+      sw.onchange = () => { w.value = sw.checked ? 1 : 0; val.textContent = IoWatch.text(w, this.vref); };
+      row.append(sw);
+    }
+    if (edit && w.mode === 'pwm') {
+      const range = Object.assign(document.createElement('input'), { type: 'range', min: '0', max: '4095', step: '1', value: String(w.value), title: 'Tastgrad' });
+      range.oninput = () => { w.value = +range.value; val.textContent = IoWatch.text(w, this.vref); };
+      const hz = Object.assign(document.createElement('input'), { type: 'number', min: '1', max: String(this.io?.maxHz ?? 40000), value: String(w.freq), title: 'Frequenz in Hz' });
+      hz.onchange = () => { w.freq = Math.max(1, +hz.value || 1); this.saveWatch(); if (this.watching) void this.startWatch(); };
+      row.append(range, hz);
+    }
+    if (edit) {
+      const del = Object.assign(document.createElement('button'), { textContent: '×', title: 'Entfernen', className: 'watch-del' });
+      del.onclick = () => { this.watch.remove(w.pin); this.saveWatch(); if (this.watching && this.watch.list.length) void this.startWatch(); else { this.stopWatch(); this.renderWatch(); } };
+      row.append(del);
+    }
+    return row;
+  }
+
+  /** Nur die Zahlen auffrischen (nicht die Bedienelemente neu bauen) */
+  private showValues() {
+    const list = this.watching ? this.watch.list : this.view?.list ?? [];
+    for (const w of list) {
+      const el = this.panel.querySelector(`.watch-row[data-pin="${w.pin}"] .watch-value`) as { textContent: string } | null;
+      if (el) el.textContent = IoWatch.text(w, this.vref);
+    }
+  }
+  private saveWatch() { try { localStorage.setItem(this.watchKey, this.watch.save()); } catch { /* ohne Speicher */ } }
 
   /** Pins des verbundenen Boards nach Fähigkeiten (aus IO_LIST), damit man sieht, was das Gerät kann */
   private renderPins() {
