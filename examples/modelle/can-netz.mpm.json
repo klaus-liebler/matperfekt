@@ -132,6 +132,24 @@
         "params": {
           "Variable": "botschaften"
         }
+      },
+      {
+        "id": "drehzahl_soll",
+        "type": "ToWorkspace",
+        "x": 450,
+        "y": 400,
+        "params": {
+          "Variable": "drehzahl_soll"
+        }
+      },
+      {
+        "id": "drehzahl_empf",
+        "type": "ToWorkspace",
+        "x": 450,
+        "y": 450,
+        "params": {
+          "Variable": "drehzahl_empf"
+        }
       }
     ],
     "lines": [
@@ -212,6 +230,26 @@
         },
         "to": {
           "block": "Botschaften",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Sollwert",
+          "port": 0
+        },
+        "to": {
+          "block": "drehzahl_soll",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Anzeige empfängt",
+          "port": 0
+        },
+        "to": {
+          "block": "drehzahl_empf",
           "port": 0
         }
       }

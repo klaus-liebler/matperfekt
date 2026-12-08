@@ -64,6 +64,12 @@ try {
         [n, channels], { timeout: 60000 }).then(() => true, () => false);
       const range = await page.evaluate(() => window.mp.scope().s.map(v => `${Math.min(...v).toFixed(2)}…${Math.max(...v).toFixed(2)} → ${v.at(-1).toFixed(3)}`).join(', '));
       check(ok, `${path}: ${range}${ok ? '' : ' ' + await problems()}`);
+      // To Workspace: jede Variable des Modells steht nach dem Lauf im Workspace
+      const wanted = m.blocks.filter(b => b.type === 'ToWorkspace').map(b => b.params?.Variable ?? 'simout');
+      if (wanted.length) {
+        const has = await page.waitForFunction(w => { const v = window.mp.output().vars; return w.every(x => v.includes(x)); }, wanted, { timeout: 10000 }).then(() => true, () => false);
+        check(has, `${path}: Workspace hat ${wanted.join(', ')}${has ? '' : ' (vorhanden: ' + (await page.evaluate(() => window.mp.output().vars)).join(', ') + ')'}`);
+      }
       if (path.includes('vektorsignale')) {
         const v = await page.evaluate(() => ({ names: window.mp.scope().n.join(), vec: document.querySelectorAll('#diagram .line.vec').length,
           widths: [...document.querySelectorAll('#diagram .line .width')].map(t => t.textContent).join() }));

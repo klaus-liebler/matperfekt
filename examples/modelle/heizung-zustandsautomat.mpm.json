@@ -55,6 +55,33 @@
         "params": {
           "Eingaenge": 3
         }
+      },
+      {
+        "id": "theta",
+        "type": "ToWorkspace",
+        "x": 770,
+        "y": 60,
+        "params": {
+          "Variable": "theta"
+        }
+      },
+      {
+        "id": "heizung",
+        "type": "ToWorkspace",
+        "x": 770,
+        "y": 110,
+        "params": {
+          "Variable": "heizung"
+        }
+      },
+      {
+        "id": "zustand",
+        "type": "ToWorkspace",
+        "x": 770,
+        "y": 160,
+        "params": {
+          "Variable": "zustand"
+        }
       }
     ],
     "lines": [
@@ -130,6 +157,36 @@
           "port": 2
         },
         "name": "Zustand"
+      },
+      {
+        "from": {
+          "block": "Temperatur",
+          "port": 0
+        },
+        "to": {
+          "block": "theta",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Regler",
+          "port": 0
+        },
+        "to": {
+          "block": "heizung",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Regler",
+          "port": 2
+        },
+        "to": {
+          "block": "zustand",
+          "port": 0
+        }
       }
     ]
   },

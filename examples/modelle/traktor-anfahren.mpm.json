@@ -268,6 +268,33 @@
           "Viskos": 0,
           "Schwelle": 0.01
         }
+      },
+      {
+        "id": "n_mot",
+        "type": "ToWorkspace",
+        "x": 1410,
+        "y": 40,
+        "params": {
+          "Variable": "n_mot"
+        }
+      },
+      {
+        "id": "v_kmh",
+        "type": "ToWorkspace",
+        "x": 1410,
+        "y": 90,
+        "params": {
+          "Variable": "v_kmh"
+        }
+      },
+      {
+        "id": "pedal",
+        "type": "ToWorkspace",
+        "x": 1410,
+        "y": 140,
+        "params": {
+          "Variable": "pedal"
+        }
       }
     ],
     "lines": [
@@ -568,6 +595,36 @@
         },
         "to": {
           "block": "Boden",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Diesel",
+          "port": 0
+        },
+        "to": {
+          "block": "n_mot",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "kmh",
+          "port": 0
+        },
+        "to": {
+          "block": "v_kmh",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Pedal",
+          "port": 0
+        },
+        "to": {
+          "block": "pedal",
           "port": 0
         }
       }

@@ -246,6 +246,33 @@
           "Eingaenge": 3,
           "Achsen": 1
         }
+      },
+      {
+        "id": "x_zyl",
+        "type": "ToWorkspace",
+        "x": 1230,
+        "y": 40,
+        "params": {
+          "Variable": "x_zyl"
+        }
+      },
+      {
+        "id": "p_pumpe",
+        "type": "ToWorkspace",
+        "x": 1230,
+        "y": 90,
+        "params": {
+          "Variable": "p_pumpe"
+        }
+      },
+      {
+        "id": "hebel",
+        "type": "ToWorkspace",
+        "x": 1230,
+        "y": 140,
+        "params": {
+          "Variable": "hebel"
+        }
       }
     ],
     "lines": [
@@ -557,6 +584,36 @@
         "to": {
           "block": "Verlauf",
           "port": 2
+        }
+      },
+      {
+        "from": {
+          "block": "Weg",
+          "port": 1
+        },
+        "to": {
+          "block": "x_zyl",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Druck",
+          "port": 0
+        },
+        "to": {
+          "block": "p_pumpe",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Hebel",
+          "port": 0
+        },
+        "to": {
+          "block": "hebel",
+          "port": 0
         }
       }
     ]

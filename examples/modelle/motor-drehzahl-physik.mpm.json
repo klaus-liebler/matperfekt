@@ -101,6 +101,24 @@
         "params": {
           "Eingaenge": 2
         }
+      },
+      {
+        "id": "w_soll",
+        "type": "ToWorkspace",
+        "x": 1030,
+        "y": 20,
+        "params": {
+          "Variable": "w_soll"
+        }
+      },
+      {
+        "id": "w_mot",
+        "type": "ToWorkspace",
+        "x": 1030,
+        "y": 70,
+        "params": {
+          "Variable": "w_mot"
+        }
       }
     ],
     "lines": [
@@ -241,6 +259,26 @@
         },
         "to": {
           "block": "Scope",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Sollwert",
+          "port": 0
+        },
+        "to": {
+          "block": "w_soll",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Drehzahl",
+          "port": 0
+        },
+        "to": {
+          "block": "w_mot",
           "port": 0
         }
       }

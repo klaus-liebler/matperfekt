@@ -161,6 +161,33 @@
           "Eingaenge": 3,
           "Achsen": 1
         }
+      },
+      {
+        "id": "v_kmh",
+        "type": "ToWorkspace",
+        "x": 1170,
+        "y": 150,
+        "params": {
+          "Variable": "v_kmh"
+        }
+      },
+      {
+        "id": "x_fzg",
+        "type": "ToWorkspace",
+        "x": 1170,
+        "y": 200,
+        "params": {
+          "Variable": "x_fzg"
+        }
+      },
+      {
+        "id": "P_el",
+        "type": "ToWorkspace",
+        "x": 1170,
+        "y": 250,
+        "params": {
+          "Variable": "P_el"
+        }
       }
     ],
     "lines": [
@@ -352,6 +379,36 @@
         "to": {
           "block": "Verlauf",
           "port": 2
+        }
+      },
+      {
+        "from": {
+          "block": "kmh",
+          "port": 0
+        },
+        "to": {
+          "block": "v_kmh",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Strecke",
+          "port": 1
+        },
+        "to": {
+          "block": "x_fzg",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Motor",
+          "port": 0
+        },
+        "to": {
+          "block": "P_el",
+          "port": 0
         }
       }
     ]

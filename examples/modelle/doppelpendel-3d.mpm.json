@@ -170,6 +170,24 @@
         "x": 840,
         "y": 20,
         "params": {}
+      },
+      {
+        "id": "phi1",
+        "type": "ToWorkspace",
+        "x": 750,
+        "y": 0,
+        "params": {
+          "Variable": "phi1"
+        }
+      },
+      {
+        "id": "phi2",
+        "type": "ToWorkspace",
+        "x": 750,
+        "y": 50,
+        "params": {
+          "Variable": "phi2"
+        }
       }
     ],
     "lines": [
@@ -321,6 +339,26 @@
         "to": {
           "block": "Bahn",
           "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Gelenk1",
+          "port": 0
+        },
+        "to": {
+          "block": "phi1",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Gelenk2",
+          "port": 0
+        },
+        "to": {
+          "block": "phi2",
+          "port": 0
         }
       }
     ]
