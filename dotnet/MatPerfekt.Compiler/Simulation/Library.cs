@@ -213,16 +213,35 @@ internal sealed class MathFcn : SimBlock
 internal sealed class SqrtBlock : SimBlock { public override void Output(Ctx c) => c.Y[0] = Js.Sign(c.U[0]) * Math.Sqrt(Math.Abs(c.U[0])); }
 internal sealed class Switch : SimBlock
 {
+    private bool upper;
     public override int Inputs(Resolved r) => 3;
-    public override void Output(Ctx c) => c.Y[0] = c.U[1] >= c.P("Schwelle") ? c.U[0] : c.U[2];
+    public override int ZeroCrossings(Resolved r) => 1;
+    public override void ZcSignals(Ctx c, Span<double> z) => z[0] = c.U[1] - c.P("Schwelle");
+    public override void Output(Ctx c)
+    {
+        // Mit Nulldurchgängen (ode45) bleibt die Stellung in Zwischenstufen, umgeschaltet wird beim Ereignis
+        if (c.ModeUpdate) upper = c.U[1] >= c.P("Schwelle");
+        c.Y[0] = upper ? c.U[0] : c.U[2];
+    }
 }
 
 // ---- Unstetigkeiten ---------------------------------------------------------------------------------------
 internal sealed class Saturation : SimBlock
 {
     private double min, max;
+    /// <summary>−1: unten begrenzt, 0: linear, 1: oben begrenzt</summary>
+    private int mode;
     public override void Bind(Resolved r) { min = r["Min"]; max = r["Max"]; }
-    public override void Output(Ctx c) => c.Y[0] = Js.Clamp(c.U[0], min, max);
+    public override int ZeroCrossings(Resolved r) => 2;
+    public override void ZcSignals(Ctx c, Span<double> z) { z[0] = c.U[0] - max; z[1] = c.U[0] - min; }
+    public override void Output(Ctx c)
+    {
+        var u = c.U[0];
+        if (!c.HoldModes) { c.Y[0] = Js.Clamp(u, min, max); return; }
+        if (c.ModeUpdate) mode = u >= max ? 1 : u <= min ? -1 : 0;
+        // In Zwischenstufen gilt der Modus weiter (auch linear über die Grenze hinaus), bis ode45 den Durchgang ortet
+        c.Y[0] = mode > 0 ? max : mode < 0 ? min : u;
+    }
 }
 internal sealed class DeadZone : SimBlock
 {
@@ -239,9 +258,12 @@ internal sealed class Relay : SimBlock
     public override void Output(Ctx c)
     {
         // Nur in Hauptschritten schalten: sonst bleibt der Solver an der Schwelle hängen
-        if (c.Major) { if (c.U[0] >= c.P("Ein_ab")) on = true; else if (c.U[0] <= c.P("Aus_ab")) on = false; }
+        // ode45 mit Nulldurchgängen schaltet zusätzlich genau am Durchgang (Ereignis)
+        if (c.Major || c.Event) { if (c.U[0] >= c.P("Ein_ab")) on = true; else if (c.U[0] <= c.P("Aus_ab")) on = false; }
         c.Y[0] = on ? c.P("Wert_Ein") : c.P("Wert_Aus");
     }
+    public override int ZeroCrossings(Resolved r) => 1;
+    public override void ZcSignals(Ctx c, Span<double> z) => z[0] = on ? c.U[0] - c.P("Aus_ab") : c.U[0] - c.P("Ein_ab");
 }
 internal sealed class ThreePoint : SimBlock
 {
@@ -249,12 +271,21 @@ internal sealed class ThreePoint : SimBlock
     public override void Init(Ctx c) => z = 0;
     public override void Output(Ctx c)
     {
-        if (c.Major)
+        if (c.Major || c.Event)
         {
             double u = c.U[0], a = c.P("Ansprechwert"), off = a - c.P("Hysterese");
             z = u >= a ? 1 : u <= -a ? -1 : z == 1 && u < off ? 0 : z == -1 && u > -off ? 0 : z;
         }
         c.Y[0] = z * c.P("Wert");
+    }
+    public override int ZeroCrossings(Resolved r) => 2;
+    public override void ZcSignals(Ctx c, Span<double> s)
+    {
+        double u = c.U[0], a = c.P("Ansprechwert"), off = a - c.P("Hysterese");
+        // je Zustand die Schwellen, an denen er wechselt
+        if (z == 0) { s[0] = u - a; s[1] = -a - u; }
+        else if (z == 1) { s[0] = off - u; s[1] = -1; }
+        else { s[0] = u + off; s[1] = -1; }
     }
 }
 internal sealed class Preload : SimBlock

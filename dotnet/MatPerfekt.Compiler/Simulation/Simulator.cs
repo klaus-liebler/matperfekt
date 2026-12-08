@@ -58,6 +58,8 @@ public sealed class SimModel
     public double? AbsTol { get; set; }
     /// <summary>ode45: größte Schrittweite (wie MaxStep in MATLAB), Vorgabe: die Schrittweite des Rasters</summary>
     public double? MaxStep { get; set; }
+    /// <summary>ode45: Nulldurchgänge (Schalten von Relais, Begrenzung, Schalter) genau orten (Vorgabe: ja, wie Simulink)</summary>
+    public bool? ZeroCrossing { get; set; }
     public SimBlockInstance[] Blocks { get; set; } = [];
     public SimLine[] Lines { get; set; } = [];
 }
@@ -87,6 +89,12 @@ public sealed class Ctx
     public double H;
     /// <summary>Hauptschritt (true) oder Zwischenstufe des Solvers (false)</summary>
     public bool Major;
+    /// <summary>Ereignis: ode45 hat einen Nulldurchgang geortet und endet den Schritt dort; Blöcke stellen ihren Modus um</summary>
+    public bool Event;
+    /// <summary>Nulldurchgänge sind an (ode45): Blöcke halten ihren Modus in Zwischenstufen, damit die Ableitung glatt bleibt</summary>
+    public bool HoldModes;
+    /// <summary>Modus (Begrenzung aktiv, Schalterstellung) jetzt neu bestimmen</summary>
+    public bool ModeUpdate => Major || Event || !HoldModes;
     public double[] U = [];
     public double[] Y = [];
     internal double[] xs = [], dxs = [];
@@ -111,6 +119,10 @@ public abstract class SimBlock
     public virtual bool Feedthrough(Resolved r) => true;
     /// <summary>Nächste bekannte Unstetigkeit nach t (Sprung, Flanke): ode45 rechnet bis genau dorthin und nicht darüber hinweg</summary>
     public virtual double NextBreak(Resolved r, double t) => double.PositiveInfinity;
+    /// <summary>Anzahl der Nulldurchgangssignale (ode45 ortet ihren Vorzeichenwechsel; ≥ 0 zählt als positiv)</summary>
+    public virtual int ZeroCrossings(Resolved r) => 0;
+    /// <summary>Nulldurchgangssignale aus den Eingängen in c.U und dem gehaltenen Modus</summary>
+    public virtual void ZcSignals(Ctx c, Span<double> z) { }
     /// <summary>Eingang 0 aufzeichnen (oder, was Recorded daraus macht)</summary>
     public virtual bool Record => false;
     /// <summary>Aufgezeichneter Wert aus den Eingängen im Hauptschritt bei t</summary>
@@ -209,6 +221,8 @@ public sealed class SimResult
     public int Accepted { get; set; }
     public int Rejected { get; set; }
     public double MinStep { get; set; } = double.PositiveInfinity;
+    /// <summary>ode45: geortete Nulldurchgänge</summary>
+    public int ZeroCrossings { get; set; }
 }
 
 public sealed partial class Simulator
@@ -223,6 +237,10 @@ public sealed partial class Simulator
     private readonly SimNode[] order, withUpdate, withDerivative, scopes, recorders, stale;
     /// <summary>Blöcke mit bekannten Unstetigkeiten (Quellen ohne Eingang): Haltepunkte für ode45</summary>
     private SimNode[] breaks = [];
+    /// <summary>Blöcke mit Nulldurchgangssignalen (nur ode45, nur skalare Blöcke), Lage ihrer Signale in z</summary>
+    private readonly SimNode[] zcNodes = [];
+    private readonly int[] zcOff = [], zcLen = [];
+    private readonly int nz;
     private readonly SimModel model;
     private readonly int nx;
     private readonly double h;
@@ -313,6 +331,15 @@ public sealed partial class Simulator
         heldU = withUpdate.Select(n => new double[n.U.Length]).ToArray();
         heldY = withUpdate.Select(n => new double[n.Y.Length]).ToArray();
         steps = Endless ? int.MaxValue : (int)JsRound(model.StopTime / h);
+        if (model.Solver == "ode45" && model.ZeroCrossing != false)
+        {
+            var zc = nodes.Where(n => n.LaneCount == 1).Select(n => (n, k: n.Block.ZeroCrossings(n.R))).Where(p => p.k > 0).ToArray();
+            zcNodes = zc.Select(p => p.n).ToArray();
+            zcLen = zc.Select(p => p.k).ToArray();
+            zcOff = new int[zcLen.Length];
+            for (var i = 0; i < zcLen.Length; i++) { zcOff[i] = nz; nz += zcLen[i]; }
+            foreach (var n in zcNodes) n.C.HoldModes = true;
+        }
     }
 
     /// <summary>Stoppzeit inf: läuft, bis jemand anhält (Echtzeit, Gerät)</summary>
@@ -667,12 +694,10 @@ public sealed partial class Simulator
         var fresh = true; // ks[0] = f(t, y) muss neu berechnet werden
         var ynew = new double[nx];
         var brk = NextBreak(t);
-        while (t < end - 1e-12 * Math.Max(1, Math.Abs(end)))
+        double[] z0 = new double[nz], z1 = new double[nz], zlo = new double[nz], zhi = new double[nz];
+        // Ein Schritt der Länge step von (t, y): ynew, ks[1..6], Nulldurchgangssignale am Ende in z1; Antwort: Fehler (≤ 1: gut)
+        double TryStep(double step)
         {
-            var stop = Math.Min(end, brk); // Unstetigkeit im Intervall: dort einen Schritt enden lassen
-            var step = Math.Min(Math.Min(hs, model.MaxStep is > 0 and var max ? max : double.PositiveInfinity), stop - t);
-            if (stop - (t + step) < 1e-9 * step) step = stop - t; // nicht mit einem winzigen Rest enden
-            if (fresh) { Deriv(t, y, ks[0]); fresh = false; }
             for (var s = 1; s < 7; s++)
             {
                 for (var i = 0; i < nx; i++)
@@ -686,24 +711,68 @@ public sealed partial class Simulator
                 if (ts >= brk - 1e-12 * Math.Max(1, Math.Abs(brk))) ts = brk - Math.Max(1e-9 * step, 1e-10 * Math.Max(1, Math.Abs(brk)));
                 Deriv(ts, s < 6 ? stage : ynew, ks[s]);
             }
-            var err = 0.0;
+            if (nz > 0) ReadZc(z1);   // die letzte Stufe hat die Ausgänge am Ende des Schritts gerechnet
+            var e = 0.0;
             for (var i = 0; i < nx; i++)
             {
-                var e = 0.0;
-                for (var j = 0; j < 7; j++) e += E[j] * ks[j][i];
+                var d = 0.0;
+                for (var j = 0; j < 7; j++) d += E[j] * ks[j][i];
                 var scale = abs + rel * Math.Max(Math.Abs(y[i]), Math.Abs(ynew[i]));
-                err = Math.Max(err, Math.Abs(step * e) / scale);
+                e = Math.Max(e, Math.Abs(step * d) / scale);
             }
-            if (double.IsNaN(err)) err = double.PositiveInfinity;
+            return double.IsNaN(e) ? double.PositiveInfinity : e;
+        }
+        while (t < end - 1e-12 * Math.Max(1, Math.Abs(end)))
+        {
+            var stop = Math.Min(end, brk); // Unstetigkeit im Intervall: dort einen Schritt enden lassen
+            var step = Math.Min(Math.Min(hs, model.MaxStep is > 0 and var max ? max : double.PositiveInfinity), stop - t);
+            if (stop - (t + step) < 1e-9 * step) step = stop - t; // nicht mit einem winzigen Rest enden
+            if (fresh) { Deriv(t, y, ks[0]); fresh = false; if (nz > 0) ReadZc(z0); }
+            var err = TryStep(step);
+            // Nulldurchgang im Schritt: Zeitpunkt eingrenzen (Sekante, sicher eingeschlossen) und den Schritt kurz dahinter enden lassen
+            var crossed = false;
+            if (nz > 0 && err <= 1 && Crossing(z0, z1))
+            {
+                double lo = 0, hi = step, tol = Math.Max(1e-12 * Math.Max(1, Math.Abs(t)), 1e-9 * h);
+                Array.Copy(z0, zlo, nz); Array.Copy(z1, zhi, nz);
+                var hiDone = true;
+                for (var it = 0; hi - lo > tol && it < 100; it++)
+                {
+                    var tc = hi;
+                    for (var i = 0; i < nz; i++)
+                        if ((zlo[i] < 0) != (zhi[i] < 0)) tc = Math.Min(tc, lo + (hi - lo) * zlo[i] / (zlo[i] - zhi[i]));
+                    // eingeschlossen bleiben; jeder dritte Versuch halbiert (falls die Sekante nur von einer Seite kommt)
+                    tc = it % 3 == 2 ? (lo + hi) / 2 : Math.Clamp(tc, lo + 0.05 * (hi - lo), hi - 0.05 * (hi - lo));
+                    err = TryStep(tc);
+                    if (Crossing(z0, z1)) { hi = tc; Array.Copy(z1, zhi, nz); hiDone = true; }
+                    else { lo = tc; Array.Copy(z1, zlo, nz); hiDone = false; }
+                }
+                // knapp hinter dem Durchgang enden: Bei einem linearen Signal trifft die Sekante die Nullstelle genau, und Blöcke
+                // mit strenger Bedingung (u > Schwelle) schalten erst dahinter
+                var past = Math.Min(hi + tol, step);
+                if (!hiDone || past != hi) err = TryStep(past);
+                step = past;
+                crossed = err <= 1;
+            }
             if (err <= 1)
             {
                 t += step;
                 (y, ynew) = (ynew, y);
                 (ks[0], ks[6]) = (ks[6], ks[0]); // FSAL: Ableitung am Ende ist die am Anfang des nächsten Schritts
+                if (nz > 0) (z0, z1) = (z1, z0);
                 Result.Accepted++;
                 Result.MinStep = Math.Min(Result.MinStep, step);
-                hs = step * Math.Min(5, Math.Max(0.2, 0.9 * Math.Pow(err, -0.2)));
+                if (!crossed) hs = step * Math.Min(5, Math.Max(0.2, 0.9 * Math.Pow(err, -0.2)));
                 if (t >= brk - 1e-12 * Math.Max(1, Math.Abs(brk))) { t = brk; brk = NextBreak(t); fresh = true; } // hinter dem Sprung neu ableiten
+                if (crossed)
+                {
+                    // Ereignis: die Blöcke schalten (Modus nach dem Durchgang), dann mit neuer Ableitung weiter
+                    foreach (var n in zcNodes) n.C.Event = true;
+                    try { Outputs(t, y, none, false); }
+                    finally { foreach (var n in zcNodes) n.C.Event = false; }
+                    Result.ZeroCrossings++;
+                    fresh = true;
+                }
             }
             else
             {
@@ -718,6 +787,17 @@ public sealed partial class Simulator
         for (var i = 0; i < nx; i++)
             if (!double.IsFinite(x[i]))
                 throw new SimulationException($"Zustand divergiert bei t = {end.ToString("F4", CultureInfo.InvariantCulture)} s (Schrittweite zu groß oder instabiles System?)");
+    }
+
+    /// <summary>Nulldurchgangssignale aus den Ausgängen, die zuletzt gerechnet wurden</summary>
+    private void ReadZc(double[] z)
+    {
+        for (var i = 0; i < zcNodes.Length; i++) zcNodes[i].Block.ZcSignals(zcNodes[i].C, z.AsSpan(zcOff[i], zcLen[i]));
+    }
+    private static bool Crossing(double[] a, double[] b)
+    {
+        for (var i = 0; i < a.Length; i++) if ((a[i] < 0) != (b[i] < 0)) return true;
+        return false;
     }
 
     private double NextBreak(double t)

@@ -32,6 +32,8 @@ export interface Model extends Diagram {
   relTol?: number;
   /** ode45: größte Schrittweite (MaxStep), Vorgabe: die Schrittweite des Rasters */
   maxStep?: number;
+  /** ode45: Nulldurchgänge erkennen (Schaltzeitpunkte von Relais, Schalter, Sättigung genau treffen), fehlt: ja */
+  zeroCrossing?: boolean;
   /** Stoppzeit inf: so viele Sekunden bleiben erhalten (Ringpuffer, Vorgabe BUFFER_S) */
   buffer?: number;
   /** Läufe mit Hardware (Echtzeit, Auf Gerät, Aufzeichnen) enden erst mit Stopp oder einem Block „Trigger Stop“/„Simulation beenden“; fehlt: ja.

@@ -219,7 +219,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   }
 
   private load(run = true) {
-    Object.assign(model, { solver: undefined, relTol: undefined, maxStep: undefined, buffer: undefined, board: undefined, shapes: undefined }, this.doc!.model);
+    Object.assign(model, { solver: undefined, relTol: undefined, maxStep: undefined, zeroCrossing: undefined, buffer: undefined, board: undefined, shapes: undefined }, this.doc!.model);
     // Rückgängig ändert das Modell, nicht die offenen Scope-Fenster
     for (const { block: b, key } of allBlocks(model)) {
       const w = this.windows.get(key);
@@ -701,7 +701,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     const tr = this.at === undefined ? applyTriggers(this.runnable(), res) : { armed: false } as TriggerState;
     const trig = tr.armed ? ', Trigger Start hat nicht ausgelöst (nur der Vorlauf am Ende)' : `${tr.started !== undefined ? `, Trigger Start bei ${+tr.started.toFixed(4)} s` : ''}${tr.stopped !== undefined ? `, Trigger Stop bei ${+tr.stopped.toFixed(4)} s` : ''}`;
     const time = `${ms.toFixed(1)} ms`, st = res.steps;
-    const steps = st ? ` (ode45: ${st.accepted} Rechenschritte${st.rejected ? `, ${st.rejected} verworfen` : ''}, kleinster ${+st.minStep.toPrecision(2)} s)` : '';
+    const steps = st ? ` (ode45: ${st.accepted} Rechenschritte${st.rejected ? `, ${st.rejected} verworfen` : ''}, kleinster ${+st.minStep.toPrecision(2)} s${st.zeroCrossings ? `, ${st.zeroCrossings} Nulldurchgänge` : ''})` : '';
     this.result = { text: this.at === undefined ? `Bereit: ${res.t.length} Schritte${steps} in ${time}${trig}${hardware}${note}` : `Schritt ${this.at}: t = ${+res.t[this.at].toPrecision(6)} s`, kind: 'ok' };
     this.sim = res;
     scripts.store(res.t, workspaceSignals(this.flat(), res));
@@ -1052,7 +1052,9 @@ export class ModelApp extends LitElement implements WorkspaceApp {
           const inp = e.target as HTMLInputElement, text = inp.value.trim(), v = Number(text.replace(',', '.')), ok = !text || v > 0;
           inp.classList.toggle('bad', !ok);
           if (ok) { model.maxStep = text && v < model.step ? v : undefined; this.commit(); }
-        }}><span class="ma-unit">s</span></label>` : nothing}
+        }}><span class="ma-unit">s</span></label>
+      <label title="Schaltzeitpunkte von Relais, Schalter, Sättigung und Dreipunktglied genau treffen: ode45 sucht den Nulldurchgang und beginnt dort einen neuen Schritt"><span>Nulldurchgänge</span>
+        <input type="checkbox" class="ma-zc" .checked=${live(model.zeroCrossing !== false)} ?disabled=${!this.doc} @change=${(e: Event) => { model.zeroCrossing = (e.target as HTMLInputElement).checked ? undefined : false; this.commit(); }}></label>` : nothing}
     `;
   }
   /** Gruppe „Hardware“: Zielhardware (danach richten sich die Pins und der Weg der Verbindung), Ende der Läufe, Speicher */

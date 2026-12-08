@@ -29,7 +29,7 @@ Klassen und lokale Funktionen gelten nur im Skript oder Abschnitt, in dem sie st
 | `add_block` mit einer Übertragungsfunktion | `var (ein, aus) = m.Add(G, "Strecke");` (TransferFcn; mit Totzeit davor ein TransportDelay) |
 | Modell anzeigen | `Show(m)` (im Tutorial-Versuch: Blockbild im Versuchsbereich) |
 | Schrittweise simulieren (Simulation Pacing, Tune) | `var sim = Start(m); sim.Advance(dt); sim["x"], sim.T, sim.Out["x"], sim.Time; sim.Restart()`. Geänderte Parameter (`g["K"] = 3`) gelten ab dem nächsten `Advance` |
-| Solver wählen | `m.Solver = "rk4"`, `"heun"` oder `"euler"` (feste Schrittweite), `"ode45"` mit variabler Schrittweite; `m.RelTol = 1e-6` setzt dessen Toleranz, `m.Step` ist dann das Ausgaberaster |
+| Solver wählen | `m.Solver = "rk4"`, `"heun"` oder `"euler"` (feste Schrittweite), `"ode45"` mit variabler Schrittweite; `m.RelTol = 1e-6` setzt dessen Toleranz, `m.Step` ist dann das Ausgaberaster; `m.ZeroCrossing = false` schaltet die Nulldurchgangserkennung ab (Relais, Schalter, Sättigung, Dreipunktglied schalten dann erst auf dem Raster) |
 | `linearize(mdl, io, op)` (Simulink Control Design) | `var G = Linearize("pid-regelkreis", "Sollwert", "Strecke");` Ergebnis ist ein `Ss` minimaler Ordnung. Eingang: Signal, auf das eine Störung addiert wird (`"Block"` oder `"Block:1"` für Ausgang 1, in Submodellen `"Submodell/Block"`), Ausgang: gemessenes Signal. `t: 20` linearisiert um den Zustand der Simulation bei 20 s (Vorgabe: Anfangswerte), `openInput: true` schneidet den Kreis am Eingang auf (wie `openinput`), `parameters:` wie bei `Sim`. Totzeiten außerhalb von Schleifen bleiben exakt (`G.InputDelay`), in Schleifen nähert Padé sie (`pade: 3`, mit Hinweis). Diskrete Blöcke bleiben eingefroren (Hinweis) |
 | `[A,B,C,D] = linmod(mdl)` | `var lm = Linmod("pid-regelkreis", new[] { "Sollwert" }, new[] { "Strecke", "Regler" });` mit `lm.A`, `lm.B`, `lm.C`, `lm.D`, `lm.States`, `lm.Y0` (Werte im Arbeitspunkt); `lm[1, 0]` ist die Übertragung von Eingang 0 zu Ausgang 1 als `Ss` |
 
@@ -47,6 +47,23 @@ Print($"y(2 s) = {Num(Simulate(m).Out["y"].Y[^1])}");
 
 ```text
 y(2 s) = 1.9634
+```
+
+```csharp test
+// Nulldurchgänge (ode45): Das Relais schaltet bei t = 0,237 s ein, ∫ u dt bis 1 s ist dann genau 0,763.
+// Ohne Erkennung schaltet es erst auf dem Raster (0,3 s); m.ZeroCrossing = false wie im Ribbon abgeschaltet
+foreach (var zc in new[] { true, false })
+{
+    var m = new Model(1, 0.1) { Solver = "ode45", ZeroCrossing = zc };
+    var rel = m.Add("Relay", new { Ein_ab = 0.237, Aus_ab = 0.1, Wert_Ein = 1, Wert_Aus = 0 }, "Relais");
+    m.Chain(m.Add("Clock", null, "t"), rel, m.Add("Integrator", null, "Int"), m.Add("SubOut", null, "y"));
+    Print($"ZeroCrossing = {zc}: ∫ u dt = {Num(Simulate(m).Out["y"].Y[^1])}");
+}
+```
+
+```text
+ZeroCrossing = True: ∫ u dt = 0.763
+ZeroCrossing = False: ∫ u dt = 0.7
 ```
 
 ```csharp test

@@ -20,7 +20,7 @@ export interface SimResult {
   /** Blöcke mit Vektorsignalen: Breite je Eingang und Ausgang. Fehlt ein Block, ist alles skalar. */
   vectors?: Map<string, Widths>;
   /** ode45: Rechenschritte zwischen den Rasterpunkten */
-  steps?: { accepted: number; rejected: number; minStep: number };
+  steps?: { accepted: number; rejected: number; minStep: number; zeroCrossings?: number };
 }
 export interface Widths { in: number[]; out: number[] }
 

@@ -14,7 +14,7 @@ import { loadingRelay } from '../ui/loading';
 export function coreModel(m: Model): string {
   const outports = loggedOutports(m);
   return JSON.stringify({
-    stopTime: m.stopTime, step: m.step, solver: m.solver ?? 'rk4', ...(m.solver === 'ode45' && m.relTol && { relTol: m.relTol }), ...(m.solver === 'ode45' && m.maxStep && { maxStep: m.maxStep }),
+    stopTime: m.stopTime, step: m.step, solver: m.solver ?? 'rk4', ...(m.solver === 'ode45' && m.relTol && { relTol: m.relTol }), ...(m.solver === 'ode45' && m.maxStep && { maxStep: m.maxStep }), ...(m.solver === 'ode45' && m.zeroCrossing === false && { zeroCrossing: false }),
     // Ausgänge im obersten Modell zeichnet der Kern wie „To Workspace“ auf (Outport-Logging)
     blocks: m.blocks.map(b => { const bt = byType.get(b.type); const r = bt ? resolve(bt, b.params, b.ports) : { p: {}, v: {} }; return { id: b.id, type: outports.has(b.id) ? 'ToWorkspace' : b.type, p: r.p, v: r.v, ...(r.ports && { ports: r.ports }), ...(r.s && { s: r.s }) }; }),
     lines: m.lines.map(l => ({ from: l.from, to: l.to })),
@@ -31,6 +31,8 @@ export interface Header {
   vectors?: { id: string; in: number[]; out: number[] }[];
   /** ode45: angenommene und verworfene Schritte, kleinste Schrittweite (bisher) */
   accepted?: number; rejected?: number; minStep?: number;
+  /** ode45: erkannte Nulldurchgänge (Schalt-Ereignisse) */
+  zeroCrossings?: number;
 }
 
 /** Hängt die Schritte aus data an res an (oder legt res an). */
@@ -50,7 +52,7 @@ export function unpack(h: Header, data: ArrayLike<number>, res: SimResult = { t:
     if (!y) res.recorded.set(id, y = []);
     take(y);
   }
-  if (h.accepted) res.steps = { accepted: h.accepted, rejected: h.rejected ?? 0, minStep: h.minStep ?? 0 };
+  if (h.accepted) res.steps = { accepted: h.accepted, rejected: h.rejected ?? 0, minStep: h.minStep ?? 0, ...(h.zeroCrossings && { zeroCrossings: h.zeroCrossings }) };
   if (h.vectors) res.vectors = new Map(h.vectors.map(v => [v.id, { in: v.in, out: v.out }]));
   if (h.probe) {
     res.probe = new Map();

@@ -48,13 +48,14 @@ export function parse(text: string): ModelDocument {
   if (!(isNum(m.stopTime) || m.stopTime === Infinity) || m.stopTime <= 0 || !isNum(m.step) || m.step <= 0) throw new ModelFileError('Stoppzeit und Schrittweite müssen positive Zahlen sein.');
   if (m.relTol !== undefined && !(isNum(m.relTol) && m.relTol > 0 && m.relTol < 1)) throw new ModelFileError('Die Toleranz (relTol) muss zwischen 0 und 1 liegen.');
   if (m.maxStep !== undefined && !(isNum(m.maxStep) && m.maxStep > 0)) throw new ModelFileError('Die größte Schrittweite (maxStep) muss größer als 0 sein.');
+  if (m.zeroCrossing !== undefined && typeof m.zeroCrossing !== 'boolean') throw new ModelFileError('„zeroCrossing“ muss true oder false sein.');
   if (m.untilStop !== undefined && typeof m.untilStop !== 'boolean') throw new ModelFileError('„untilStop“ muss true oder false sein.');
   if (m.board !== undefined && !isBoard(m.board)) throw new ModelFileError(`Board ${m.board} gibt es nicht (${Object.keys(BOARDS).join(', ')}).`);
   if (m.solver !== undefined && !(m.solver in SOLVERS)) throw new ModelFileError(`Solver ${m.solver} gibt es nicht (${Object.keys(SOLVERS).join(', ')}).`);
   return {
     format: FORMAT, version: d.version,
     name: isStr(d.name) ? d.name : 'Modell',
-    model: { stopTime: m.stopTime, step: m.step, ...(m.solver && { solver: m.solver }), ...(m.relTol !== undefined && { relTol: m.relTol }), ...(m.maxStep !== undefined && { maxStep: m.maxStep }), ...(isNum(m.buffer) && m.buffer > 0 && { buffer: m.buffer }), ...(m.board && m.board !== DEFAULT_BOARD && { board: m.board }), ...(m.untilStop === false && { untilStop: false }), blocks: m.blocks, lines: m.lines, ...(m.shapes && { shapes: m.shapes }) },
+    model: { stopTime: m.stopTime, step: m.step, ...(m.solver && { solver: m.solver }), ...(m.relTol !== undefined && { relTol: m.relTol }), ...(m.maxStep !== undefined && { maxStep: m.maxStep }), ...(m.zeroCrossing === false && { zeroCrossing: false }), ...(isNum(m.buffer) && m.buffer > 0 && { buffer: m.buffer }), ...(m.board && m.board !== DEFAULT_BOARD && { board: m.board }), ...(m.untilStop === false && { untilStop: false }), blocks: m.blocks, lines: m.lines, ...(m.shapes && { shapes: m.shapes }) },
     csharp: isStr(d.csharp) ? d.csharp : '',
   };
 }

@@ -84,6 +84,8 @@ namespace MatPerfekt.Scripting
         public double? RelTol { get; set; }
         /// <summary>ode45: größte Schrittweite, null heißt die Schrittweite des Rasters.</summary>
         public double? MaxStep { get; set; }
+        /// <summary>ode45: Nulldurchgänge von Relais, Schalter, Sättigung und Dreipunktglied genau treffen (Vorgabe true).</summary>
+        public bool ZeroCrossing { get; set; } = true;
         public IReadOnlyList<BlockRef> Blocks => blocks;
 
         /// <summary>Fügt einen Block hinzu. parameters: anonymes Objekt, z. B. new { K = 2, T = 0.5 }.</summary>
@@ -183,6 +185,7 @@ namespace MatPerfekt.Scripting
                 w.WriteString("solver", Solver);
                 if (RelTol is double tol) w.WriteNumber("relTol", tol);
                 if (MaxStep is double max) w.WriteNumber("maxStep", max);
+                if (!ZeroCrossing) w.WriteBoolean("zeroCrossing", false);
                 w.WriteStartArray("blocks");
                 foreach (var b in blocks)
                 {
@@ -226,6 +229,7 @@ namespace MatPerfekt.Scripting
             if (r.TryGetProperty("solver", out var solver)) m.Solver = solver.GetString();
             if (r.TryGetProperty("relTol", out var tol)) m.RelTol = tol.GetDouble();
             if (r.TryGetProperty("maxStep", out var max)) m.MaxStep = max.GetDouble();
+            if (r.TryGetProperty("zeroCrossing", out var zc) && zc.ValueKind == JsonValueKind.False) m.ZeroCrossing = false;
             foreach (var e in r.GetProperty("blocks").EnumerateArray())
             {
                 var b = m.Add(e.GetProperty("type").GetString(), null, e.GetProperty("id").GetString());

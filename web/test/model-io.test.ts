@@ -1,3 +1,4 @@
+import { coreModel } from '../src/engine/sim-core';
 import { describe, expect, it } from 'vitest';
 import { History, ModelFileError, parse, serialize, usesCSharp } from '../src/model-io';
 import { exampleModel } from '../src/model-store';
@@ -44,6 +45,12 @@ describe('Modelldatei', () => {
     expect(parse(serialize({ name: 'e', model: { ...model, untilStop: false }, csharp: '' })).model.untilStop).toBe(false);
     expect(parse(serialize({ name: 'e', model: { ...model, untilStop: true }, csharp: '' })).model.untilStop).toBeUndefined();
     expect(() => parse(serialize({ name: 'e', model: { ...model, untilStop: 'ja' as never }, csharp: '' }))).toThrow(/untilStop/);
+    // Nulldurchgänge (ode45): nur „aus“ steht in der Datei, und nur dann geht es an den Kern
+    expect(parse(serialize({ name: 'e', model: { ...model, zeroCrossing: false }, csharp: '' })).model.zeroCrossing).toBe(false);
+    expect(parse(serialize({ name: 'e', model: { ...model, zeroCrossing: true }, csharp: '' })).model.zeroCrossing).toBeUndefined();
+    expect(() => parse(serialize({ name: 'e', model: { ...model, zeroCrossing: 1 as never }, csharp: '' }))).toThrow(/zeroCrossing/);
+    expect(JSON.parse(coreModel({ ...model, solver: 'ode45', zeroCrossing: false })).zeroCrossing).toBe(false);
+    expect(JSON.parse(coreModel({ ...model, solver: 'rk4', zeroCrossing: false })).zeroCrossing).toBeUndefined();
   });
 
   it('speichert Grafik und lehnt kaputte ab', () => {

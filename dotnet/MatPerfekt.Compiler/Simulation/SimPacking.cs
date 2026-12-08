@@ -32,7 +32,7 @@ public static class SimPacking
             w.WriteNumber("from", from);
             w.WriteNumber("n", n);
             w.WriteBoolean("done", sim.Done);
-            if (r.Accepted > 0) { w.WriteNumber("accepted", r.Accepted); w.WriteNumber("rejected", r.Rejected); w.WriteNumber("minStep", r.MinStep); }
+            if (r.Accepted > 0) { w.WriteNumber("accepted", r.Accepted); w.WriteNumber("rejected", r.Rejected); w.WriteNumber("minStep", r.MinStep); if (r.ZeroCrossings > 0) w.WriteNumber("zeroCrossings", r.ZeroCrossings); }
             w.WriteStartArray("scopes");
             foreach (var (id, ch) in r.Scopes) { w.WriteStartObject(); w.WriteString("id", id); w.WriteNumber("channels", ch.Length); w.WriteEndObject(); }
             w.WriteEndArray();
