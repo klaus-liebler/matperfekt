@@ -43,4 +43,25 @@ public partial class MatlabVergleichTests
         .. TfPaar("d2d.zoh", () => D2d(C2d(Gw, 0.1), 0.2), 1e-8),
         .. TfPaar("d2d.tustin", () => D2d(C2d(Gw, 0.1, "tustin"), 0.05, "tustin"), 1e-8),
     ];
+
+    private static readonly Tf M1 = Tf([2], [1, 3]), M2 = Tf([1, 1], [1, 2, 5]), MH = Tf([1], [0.1, 1]);
+    private static Ss Mg => Ss(new Lti[,] { { M1, M2 }, { MH, (Tf)0.5 } });
+    private static Ss Mt => Connect([Named(Tf([2, 1], [1, 0]), "e", "u"), Named(M2, "u", "y"), Sumblk("e = r - y")], ["r"], ["y", "u"]);
+    private static Ss Mf => Feedback(Mg, Append((Tf)1.0, (Tf)1.0));
+
+    private static Aufgabe[] MimoAufgaben =>
+    [
+        new("mimo.append.dcgain", () => Spaltenweise(DcGainMatrix(Append(M1, M2))).ToArray(), Tol: 1e-12),
+        .. TfPaar("mimo.series", () => Series(M1.ToSs(), M2.ToSs())),
+        .. TfPaar("mimo.parallel", () => Parallel(M1.ToSs(), M2.ToSs())),
+        .. TfPaar("mimo.feedback", () => Feedback(M1.ToSs(), MH.ToSs())),
+        .. TfPaar("mimo.connect.y", () => TfMatrix(Mt)[0, 0], 1e-8),
+        .. TfPaar("mimo.connect.u", () => TfMatrix(Mt)[1, 0], 1e-8),
+        new("mimo.sumblk.d", () => Spaltenweise(Sumblk("e = r - y", 2).D).ToArray(), Tol: 0),
+        new("mimo.ss.ordnung", () => (double)Mg.Order),
+        new("mimo.ss.dcgain", () => Spaltenweise(DcGainMatrix(Mg)).ToArray(), Tol: 1e-10),
+        .. TfPaar("mimo.ss.k12", () => TfMatrix(Mg)[0, 1], 1e-8),
+        new("mimo.feedback2.dcgain", () => Spaltenweise(DcGainMatrix(Mf)).ToArray(), Tol: 1e-10),
+        .. TfPaar("mimo.feedback2.k21", () => TfMatrix(Mf)[1, 0], 1e-7),
+    ];
 }

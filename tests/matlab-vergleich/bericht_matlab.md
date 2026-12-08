@@ -1,9 +1,9 @@
 # Vergleich MatPerfekt gegen MATLAB
 
-Quelle: `matlab_ergebnisse.json`, MATLAB 25.2.0.3150157 (R2025b) Update 4, Control System Toolbox 25.2, gerechnet 2026-12-08 11:05:49. Erzeugt von `MatlabVergleichTests.Bericht`.
+Quelle: `matlab_ergebnisse.json`, MATLAB 25.2.0.3150157 (R2025b) Update 4, Control System Toolbox 25.2, gerechnet 2026-12-08 11:13:56. Erzeugt von `MatlabVergleichTests.Bericht`.
 
 - nur Info: 8
-- gleich: 369
+- gleich: 388
 
 | Kennung | Ergebnis | Abweichung | Toleranz | Hinweis |
 |---|---|---|---|---|
@@ -229,6 +229,25 @@ Quelle: `matlab_ergebnisse.json`, MATLAB 25.2.0.3150157 (R2025b) Update 4, Contr
 | `margin.g4` | gleich | 6.15e-5 | 0.001 |  |
 | `margin.g5` | gleich | 4.06e-4 | 0.001 |  |
 | `margin.totzeit` | gleich | 3.08e-5 | 0.001 |  |
+| `mimo.append.dcgain` | gleich | 0e+0 | 1E-12 |  |
+| `mimo.connect.u.den` | gleich | 2.22e-16 | 1E-08 |  |
+| `mimo.connect.u.num` | gleich | 1.6e-15 | 1E-08 |  |
+| `mimo.connect.y.den` | gleich | 2.22e-16 | 1E-08 |  |
+| `mimo.connect.y.num` | gleich | 1.48e-15 | 1E-08 |  |
+| `mimo.feedback.den` | gleich | 2.84e-16 | 1E-09 |  |
+| `mimo.feedback.num` | gleich | 0e+0 | 1E-09 |  |
+| `mimo.feedback2.dcgain` | gleich | 1.11e-16 | 1E-10 |  |
+| `mimo.feedback2.k21.den` | gleich | 1.34e-15 | 1E-07 |  |
+| `mimo.feedback2.k21.num` | gleich | 3.6e-15 | 1E-07 |  |
+| `mimo.parallel.den` | gleich | 0e+0 | 1E-09 |  |
+| `mimo.parallel.num` | gleich | 1.78e-15 | 1E-09 |  |
+| `mimo.series.den` | gleich | 5.92e-16 | 1E-09 |  |
+| `mimo.series.num` | gleich | 1.54e-14 | 1E-09 |  |
+| `mimo.ss.dcgain` | gleich | 1.11e-16 | 1E-10 |  |
+| `mimo.ss.k12.den` | gleich | 2e-15 | 1E-08 |  |
+| `mimo.ss.k12.num` | gleich | 1.28e-14 | 1E-08 |  |
+| `mimo.ss.ordnung` | gleich | 0e+0 | 1E-09 |  |
+| `mimo.sumblk.d` | gleich | 0e+0 | 0 |  |
 | `ode.skalar.ende` | gleich | 1.11e-16 | 1E-07 |  |
 | `ode.vdp.ende` | gleich | 3.68e-14 | 1E-06 |  |
 | `ode.vdp.standard.anzahl` | gleich | 0e+0 | 1E-09 |  |

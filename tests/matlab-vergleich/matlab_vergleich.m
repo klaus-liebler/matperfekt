@@ -467,6 +467,34 @@ R = t(R, 'd2d.zoh.num', @() tfnum(d2d(c2d(Gw, 0.1), 0.2)));
 R = t(R, 'd2d.zoh.den', @() tfden(d2d(c2d(Gw, 0.1), 0.2)));
 R = t(R, 'd2d.tustin.num', @() tfnum(d2d(c2d(Gw, 0.1, 'tustin'), 0.05, 'tustin')));
 R = t(R, 'd2d.tustin.den', @() tfden(d2d(c2d(Gw, 0.1, 'tustin'), 0.05, 'tustin')));
+%% ---------------- Mehrgrößensysteme ----------------
+% Kanäle über minreal(tf(...)) verglichen, Verstärkungen spaltenweise
+M1 = tf(2, [1 3]); M2 = tf([1 1], [1 2 5]); MH = tf(1, [0.1 1]);
+Mg = [M1 M2; MH 0.5];
+Mc = tf([2 1], [1 0]); Mc.InputName = 'e'; Mc.OutputName = 'u';
+Mp = M2; Mp.InputName = 'u'; Mp.OutputName = 'y';
+Mt = connect(Mc, Mp, sumblk('e = r - y'), 'r', {'y', 'u'});
+Sg = ss(Mg);
+Mf = feedback(Sg, eye(2));
+R = t(R, 'mimo.append.dcgain', @() reshape(dcgain(append(M1, M2)), 1, []));
+R = t(R, 'mimo.series.num', @() tfnum(series(ss(M1), ss(M2))));
+R = t(R, 'mimo.series.den', @() tfden(series(ss(M1), ss(M2))));
+R = t(R, 'mimo.parallel.num', @() tfnum(parallel(ss(M1), ss(M2))));
+R = t(R, 'mimo.parallel.den', @() tfden(parallel(ss(M1), ss(M2))));
+R = t(R, 'mimo.feedback.num', @() tfnum(feedback(ss(M1), ss(MH))));
+R = t(R, 'mimo.feedback.den', @() tfden(feedback(ss(M1), ss(MH))));
+R = t(R, 'mimo.connect.y.num', @() tfnum(minreal(tf(Mt(1, 1)))));
+R = t(R, 'mimo.connect.y.den', @() tfden(minreal(tf(Mt(1, 1)))));
+R = t(R, 'mimo.connect.u.num', @() tfnum(minreal(tf(Mt(2, 1)))));
+R = t(R, 'mimo.connect.u.den', @() tfden(minreal(tf(Mt(2, 1)))));
+R = t(R, 'mimo.sumblk.d', @() reshape(subsref(ss(sumblk('e = r - y', 2)), struct('type', '.', 'subs', 'D')), 1, []));
+R = t(R, 'mimo.ss.ordnung', @() order(minreal(ss(Mg))));
+R = t(R, 'mimo.ss.dcgain', @() reshape(dcgain(ss(Mg)), 1, []));
+R = t(R, 'mimo.ss.k12.num', @() tfnum(minreal(tf(Sg(1, 2)))));
+R = t(R, 'mimo.ss.k12.den', @() tfden(minreal(tf(Sg(1, 2)))));
+R = t(R, 'mimo.feedback2.dcgain', @() reshape(dcgain(Mf), 1, []));
+R = t(R, 'mimo.feedback2.k21.num', @() tfnum(minreal(tf(Mf(2, 1)))));
+R = t(R, 'mimo.feedback2.k21.den', @() tfden(minreal(tf(Mf(2, 1)))));
 %% ---------------- Quadratische Programme (Optimization Toolbox) ----------------
 if exist('quadprog', 'file')
     qo = optimoptions('quadprog', 'Display', 'off', 'OptimalityTolerance', 1e-12, 'ConstraintTolerance', 1e-12, 'StepTolerance', 1e-14);

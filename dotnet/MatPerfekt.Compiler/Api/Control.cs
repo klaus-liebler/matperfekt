@@ -35,6 +35,9 @@ namespace MatPerfekt.Scripting
                 inputDelay = value;
             }
         }
+        /// <summary>Namen der Eingänge und Ausgänge (wie InputName, OutputName), sonst leer. Connect verbindet über diese Namen.</summary>
+        public string[] InputName { get; set; } = [];
+        public string[] OutputName { get; set; } = [];
         internal string DelayText => InputDelay > 0 ? $"\n\n  Totzeit (InputDelay): {Script.Num(InputDelay)} s" : "";
         public abstract Tf ToTf();
         public abstract Ss ToSs();
@@ -71,7 +74,7 @@ namespace MatPerfekt.Scripting
             for (int i = 1; i < n; i++) A[i, i - 1] = 1;
             if (n > 0) B[0, 0] = 1;
             for (int j = 0; j < n; j++) C[0, j] = num[j + 1] - d * den[j + 1];
-            return new Ss(A, B, C, Matrix.Zeros(1, 1) + d, Ts) { Name = Name, InputDelay = InputDelay };
+            return new Ss(A, B, C, Matrix.Zeros(1, 1) + d, Ts) { Name = Name, InputDelay = InputDelay, InputName = InputName, OutputName = OutputName };
         }
 
         private static double CommonTs(Tf a, Tf b)
@@ -148,9 +151,6 @@ namespace MatPerfekt.Scripting
     public sealed class Ss : Lti
     {
         public Matrix A { get; } public Matrix B { get; } public Matrix C { get; } public Matrix D { get; }
-        /// <summary>Namen der Eingänge und Ausgänge (wie InputName, OutputName), sonst leer.</summary>
-        public string[] InputName { get; init; } = [];
-        public string[] OutputName { get; init; } = [];
 
         public Ss(Matrix a, Matrix b, Matrix c, Matrix d, double ts = 0)
         {
@@ -806,6 +806,7 @@ namespace MatPerfekt.Scripting
         public static Response Step(params Lti[] systems) => Step(0, systems);
         public static Response Step(double tFinal, params Lti[] systems)
         {
+            if (systems.Any(x => x is Ss m && !m.IsSiso)) return GridPlot(systems, x => StepResponse(x, tFinal), "Sprungantwort");
             Response last = null;
             for (int i = 0; i < systems.Length; i++)
             {
@@ -818,6 +819,7 @@ namespace MatPerfekt.Scripting
 
         public static Response Impulse(params Lti[] systems)
         {
+            if (systems.Any(x => x is Ss m && !m.IsSiso)) return GridPlot(systems, x => ImpulseResponse(x), "Impulsantwort");
             Response last = null;
             for (int i = 0; i < systems.Length; i++)
             {
@@ -825,6 +827,28 @@ namespace MatPerfekt.Scripting
                 Plot(last.T, last.Y, Label(systems[i], i, systems.Length), systems[i].IsDiscrete ? "stairs" : null);
             }
             Labels(title: "Impulsantwort", xlabel: "t in s", ylabel: "Amplitude");
+            return last;
+        }
+
+        /// <summary>Mehrgrößensysteme: ein Diagramm je Kanal, Zeilen sind Ausgänge, Spalten Eingänge (wie step in MATLAB).</summary>
+        private static Response GridPlot(Lti[] systems, Func<Lti, Response> response, string title)
+        {
+            var ss = systems.Select(x => x.ToSs()).ToArray();
+            int ny = ss.Max(x => x.Ny), nu = ss.Max(x => x.Nu);
+            static string Of(string[] names, int k, string prefix) => k < names.Length && names[k] != "" ? names[k] : $"{prefix}{k + 1}";
+            Response last = null;
+            for (int i = 0; i < ny; i++)
+                for (int j = 0; j < nu; j++)
+                {
+                    Subplot(ny, nu, i * nu + j + 1, $"{(i == 0 && j == 0 ? title + ": " : "")}{Of(ss[0].InputName, j, "u")} → {Of(ss[0].OutputName, i, "y")}");
+                    for (int k = 0; k < ss.Length; k++)
+                    {
+                        if (i >= ss[k].Ny || j >= ss[k].Nu) continue;
+                        last = response(ss[k][i, j]);
+                        Plot(last.T, last.Y, Label(systems[k], k, systems.Length), ss[k].IsDiscrete ? "stairs" : null);
+                    }
+                    if (i == ny - 1) Labels(xlabel: "t in s");
+                }
             return last;
         }
 

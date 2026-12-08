@@ -5,7 +5,7 @@ Quelle: `octave_ergebnisse.json`, Octave 8.4.0, control 4.0.1, gerechnet 2026-12
 - **Abweichung**: 7
 - gleich: 197
 - dort nicht gerechnet: 22
-- fehlt in der Datei: 151
+- fehlt in der Datei: 170
 
 | Kennung | Ergebnis | Abweichung | Toleranz | Hinweis |
 |---|---|---|---|---|
@@ -332,6 +332,25 @@ Quelle: `octave_ergebnisse.json`, Octave 8.4.0, control 4.0.1, gerechnet 2026-12
 | `id.spa.30` | fehlt in der Datei |  | 0.03 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
 | `id.ssest.kont.pole` | fehlt in der Datei |  | 0.001 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
 | `id.tfest.kont` | fehlt in der Datei |  | 0.001 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `mimo.append.dcgain` | fehlt in der Datei |  | 1E-12 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `mimo.connect.u.den` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `mimo.connect.u.num` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `mimo.connect.y.den` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `mimo.connect.y.num` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `mimo.feedback.den` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `mimo.feedback.num` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `mimo.feedback2.dcgain` | fehlt in der Datei |  | 1E-10 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `mimo.feedback2.k21.den` | fehlt in der Datei |  | 1E-07 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `mimo.feedback2.k21.num` | fehlt in der Datei |  | 1E-07 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `mimo.parallel.den` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `mimo.parallel.num` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `mimo.series.den` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `mimo.series.num` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `mimo.ss.dcgain` | fehlt in der Datei |  | 1E-10 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `mimo.ss.k12.den` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `mimo.ss.k12.num` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `mimo.ss.ordnung` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `mimo.sumblk.d` | fehlt in der Datei |  | 0 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
 | `ode15s.robertson.ende` | fehlt in der Datei |  | 0.0001 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
 | `ode15s.robertson.standard.anzahl` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
 | `ode15s.vdp10.ende` | fehlt in der Datei |  | 0.0001 | in der Datei nicht vorhanden (m-File neu laufen lassen) |

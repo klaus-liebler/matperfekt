@@ -404,7 +404,7 @@ Print(Num(Math.Round(y[y.Rows - 1, 0], 3)));
 -1
 ```
 
-## Systeme (Control System Toolbox, SISO)
+## Systeme (Control System Toolbox)
 
 | MATLAB | MatPerfekt |
 |---|---|
@@ -415,6 +415,9 @@ Print(Num(Math.Round(y[y.Rows - 1, 0], 3)));
 | `[sysb,g] = balreal(sys)`, `hsvd(sys)`, `balred(sys,r)` | `var b = Balreal(sys);` mit `b.Sys`, `b.G` (Hankel-Singulärwerte), `b.T`, `b.Ti`; `Hsvd(sys)`, `Balred(sys, r)` (wie MATLAB mit gleicher statischer Verstärkung, `Balred(sys, r, "truncate")` schneidet ab) |
 | `initial(sys,x0)` | `Initial(sys, x0)` zeichnet die Antwort auf den Anfangszustand, `InitialResponse(sys, x0, tFinal)` rechnet nur |
 | `series`, `parallel`, `feedback(G,H)` | `Series(a, b)` bzw. `a * b`, `Parallel(a, b)` bzw. `a + b`, `Feedback(G, H)` |
+| `append(G1,G2)`, `series`/`parallel`/`feedback` mit `ss` | `Append(G1, G2)` (Ein- und Ausgänge hintereinander); mit `Ss`-Argumenten bleiben `Series(a, b)`, `Parallel(a, b)`, `Feedback(g, h, sign)` Zustandsmodelle und dürfen mehrere Ein- und Ausgänge haben |
+| `G.InputName = 'u'; G.OutputName = 'y'`, `sumblk('e = r - y')`, `connect(C,G,S,'r','y')` | `Named(G, "u", "y")`, `Sumblk("e = r - y")` (mit Breite: `Sumblk("e = r - y", 2)` für e(1), e(2)), `Connect([C, G, S], "r", "y")` oder mit mehreren Signalen `Connect([…], ["r"], ["y", "u"])`; ein Eingang hängt am Ausgang gleichen Namens |
+| `G = [G11 G12; G21 G22]`, `ss(G)`, `G(i,j)`, `tf(sys)`, `dcgain(sys)` | `Ss(new Lti[,] { { G11, G12 }, { G21, G22 } })` (minimal realisiert), `sys[i, j]` (ab 0), `TfMatrix(sys)`, `DcGainMatrix(sys)`; `Step` und `Impulse` zeichnen für jeden Kanal ein Diagramm |
 | `pole`, `zero`, `dcgain`, `damp`, `isstable` | `Pole(G)`, `Zero(G)`, `DcGain(G)`, `Damp(G)`, `IsStable(G)` |
 | `G.InputDelay = 2`, `exp(-2*s)*G`, `pade(G,n)` | `G * Exp(-2 * s)` (Totzeit, in Reihe addiert), `G.InputDelay`, `Pade(G, n)`; Bode, Margin, Step, Lsim rechnen die Totzeit exakt, `Feedback` braucht `Pade` |
 | `pidstd(Kp,Ti,Td,N)` | `Pidstd(kp, ti, td, n)`: K<sub>P</sub>·(1 + 1/(T<sub>I</sub>s) + T<sub>D</sub>s/(T<sub>D</sub>/N·s + 1)), ohne ti kein I-Anteil |
@@ -498,6 +501,31 @@ Ordnung 2, DcGain 0.375 wie G (abgeschnitten: 0.37615)
          z^2 - 1.8097 z + 0.81873
 
   Ts = 0.1
+```
+
+```csharp test
+// Regelkreis über Namen verschalten (wie connect): Führungs- und Stellgrößenverhalten aus einem Modell
+var s = Tf("s");
+var C = Named((2 * s + 1) / s, "e", "u");
+var G = Named((s + 1) / (s * s + 2 * s + 5), "u", "y");
+var T = Connect([C, G, Sumblk("e = r - y")], ["r"], ["y", "u"]);
+Print($"{T.Ny} Ausgänge, {T.Nu} Eingang, Ordnung {T.Order}");
+Print(TfMatrix(T)[0, 0]);
+Print(DcGainMatrix(T));
+// Mehrgrößenstrecke aus einer Matrix von Übertragungsfunktionen
+var P = Ss(new Lti[,] { { 2 / (s + 3), (s + 1) / (s * s + 2 * s + 5) }, { 1 / (0.1 * s + 1), (Tf)0.5 } });
+Print(DcGainMatrix(P));
+```
+
+```text
+2 Ausgänge, 1 Eingang, Ordnung 3
+     2 s^2 + 3 s + 1
+  ---------------------
+  s^3 + 4 s^2 + 8 s + 1
+  1
+  5
+  0.66667      0.2
+        1      0.5
 ```
 
 ```csharp test
