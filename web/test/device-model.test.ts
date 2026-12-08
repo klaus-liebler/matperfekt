@@ -57,7 +57,7 @@ const SIM_ONLY_BORIS = ['LeadLag', 'Allpass', 'AsymPT1', 'IndustrialPID', 'RSFli
 describe('Modell auf dem Gerät', () => {
   it('rechnet jeden Block wie der Simulator, mit jedem Solver', () => {
     // Alle Blöcke hängen an Quellen mit verschiedenen Signalen
-    const skip = new Set(['Scope', 'ToWorkspace', 'DigitalOut', 'PwmOut', 'DigitalIn', 'AnalogIn', 'EncoderIn', 'PulseIn', 'Submodel', 'Mux', 'Demux', 'RecursiveArx', 'KalmanFilter', 'Luenberger', 'Mpc', 'CsFunction', 'StateChart', 'FuzzyLogic', 'TriggerStop', 'StopSimulation', 'Terminator', 'Goto', 'From',
+    const skip = new Set(['Scope', 'ToWorkspace', 'DigitalOut', 'PwmOut', 'DigitalIn', 'AnalogIn', 'EncoderIn', 'PulseIn', 'Submodel', 'Mux', 'Demux', 'RecursiveArx', 'KalmanFilter', 'Luenberger', 'Mpc', 'CsFunction', 'StateChart', 'FuzzyLogic', 'CanReceive', 'CanSend', 'TriggerStop', 'StopSimulation', 'Terminator', 'Goto', 'From',
       ...SIM_ONLY_BORIS]); // Trigger Stop: eigener Test // Vektoren, MPC, C#-Funktion: nicht auf dem Gerät
     const all = library.filter(t => !skip.has(t.type) && !t.type.startsWith('cs:') && !t.physical); // Physik: nur Simulation
     expect(all.length).toBeGreaterThan(25);
@@ -234,7 +234,7 @@ describe('Modell auf dem Gerät', () => {
       const m = parse(readFileSync(join(dir, f), 'utf8')).model;
       if (!boardOf(m.board).models) continue;   // Arduino Mega: Modelle nur im Browser
       let image;
-      try { image = deviceModel(m).image; } catch (e) { expect((e as Error).message).toMatch(/C#-Blöcke|Schrittweite|nicht auf dem Gerät/); continue; }
+      try { image = deviceModel(m, boardOf(m.board).caps).image; } catch (e) { expect((e as Error).message).toMatch(/C#-Blöcke|Schrittweite|nicht auf dem Gerät/); continue; }
       expect(runImage(image, 5), f).not.toContain('Fehler');
       ok++;
     }

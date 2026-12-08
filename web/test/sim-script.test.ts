@@ -31,7 +31,7 @@ describe('Sim aus Skripten', () => {
   it('findet Modelle mit und ohne Ordner und Endung', () => {
     for (const n of ['tank', 'tank.mpm.json', 'modelle/tank', './modelle/tank.mpm.json', 'modelle\\tank'])
       expect(findModel(models, n)).toBe(models['modelle/tank.mpm.json']);
-    expect(() => findModel(models, 'gibtsnicht')).toThrow(/gibt es im Projekt nicht.*pid-regelkreis/);
+    expect(() => findModel(models, 'gibtsnicht')).toThrow(/gibt es im Projekt nicht\. Vorhanden: \S/);   // höchstens 12 Namen, welche hängt von der Zahl der Beispiele ab
     expect(() => findModel({ 'a/x.mpm.json': models['modelle/tank.mpm.json'], 'b/x.mpm.json': models['modelle/tank.mpm.json'] }, 'x')).toThrow(/nicht eindeutig/);
   });
 

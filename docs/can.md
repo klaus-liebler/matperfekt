@@ -4,8 +4,8 @@ Wie die Vehicle Network Toolbox (`canDatabase`, `canMessage`, `pack`/`unpack`, `
 „CAN Unpack“, „CAN Receive“, „CAN Transmit“): CAN-Datenbanken im DBC-Format lesen, Botschaften kodieren und
 dekodieren, Mitschnitte auswerten und mit einem USB-CAN-Adapter (CANable) im Monitor senden und empfangen.
 
-- Code: `dotnet/MatPerfekt.Compiler/Shared/DbcCore.cs` (DBC lesen, Bits packen), `Api/Can.cs` (Skript)
-- Tests: `DbcTests.cs` (12), `web/test/data-files.test.ts` (DBC und Mitschnitt aus dem Projekt)
+- Code: `dotnet/MatPerfekt.Compiler/Shared/DbcCore.cs` (DBC lesen, Bits packen), `Api/Can.cs` (Skript), `Simulation/CanBlocks.cs` (Blöcke)
+- Tests: `DbcTests.cs` (12), `CanBlockTests.cs` (7), `web/test/data-files.test.ts` (DBC und Mitschnitt aus dem Projekt), `web/test/can.test.ts` (13)
 - Klassisches CAN mit bis zu 8 Byte; das Datenmodell erlaubt schon 64 Byte (CAN FD), die Adapter senden es noch nicht.
 
 Die Beispiele hier laufen als Test (`npm run test:docs`).
@@ -98,3 +98,73 @@ Xlabel("t in s"); Ylabel("n in 1/min");
 (1700000000.020000) can0 100#0603000000000000
 51 Werte, letzter 2893.00 1/min bei t = 1.00 s
 ```
+
+## Blöcke „CAN empfangen“ und „CAN senden“
+
+In der Gruppe **Hardware**. Beide tragen die DBC als Text (Parameter **DBC**, eine `.dbc`-Datei im Texteditor öffnen
+und den Inhalt einfügen) und den Namen einer **Botschaft** (leer: die erste). Je Signal der Botschaft ein Port, in der
+Reihenfolge der `SG_`-Zeilen; die Beschriftung unter dem Block nennt sie.
+
+| Block | wie | Ports | Parameter |
+|---|---|---|---|
+| CAN empfangen | CAN Receive + CAN Unpack | je Signal ein Ausgang (physikalischer Wert der neuesten Botschaft); bei Multiplexern behalten die Signale der anderen Seiten ihren Wert | Anfangswert bis zur ersten Botschaft; Zähler ausgeben (zusätzlicher Ausgang: Zahl der empfangenen Botschaften) |
+| CAN senden | CAN Pack + CAN Transmit | je Signal ein Eingang; gerundet, auf den Rohwert begrenzt; beim Multiplexer zählt die Seite am Multiplexer-Eingang | Periode in s; 0: Zykluszeit aus der DBC (`GenMsgCycleTime`), ohne die jeder Schritt |
+
+Gesendet wird nach dem Rechnen eines Schritts. Empfangen ist eine Quelle ohne Eingang und kommt in der Reihenfolge vor
+dem Senden: Was ein Block im Schritt k sendet, sehen die Empfänger ab Schritt k + 1 (wie auf dem Bus).
+
+**Ohne Adapter** kommt beim Empfangen an, was im selben Modell gesendet wird (Rückschleife). So lässt sich ein Netz aus
+Steuergeräten ganz in der Simulation prüfen:
+
+```csharp test
+// Motor sendet Drehzahl (Rampe) und Temperatur alle 20 ms (Zykluszeit aus der DBC), die Anzeige empfängt sie
+var dbc = """
+    BO_ 256 Motor: 8 Motor
+     SG_ Drehzahl : 0|16@1+ (0.25,0) [0|16383.75] "1/min" Anzeige
+     SG_ Temp : 16|8@1- (1,-40) [-168|87] "°C" Anzeige
+    BA_ "GenMsgCycleTime" BO_ 256 20;
+    """;
+var m = new Model(0.1, 0.001);
+var tx = m.Add("CanSend", new { DBC = dbc, Botschaft = "Motor" }, "TX");
+m.Connect(m.Add("Ramp", new { Steigung = 10000 }, "n").Out(), tx.In(0));
+m.Connect(m.Add("Constant", new { Wert = 25 }, "T").Out(), tx.In(1));
+var rx = m.Add("CanReceive", new { DBC = dbc, Botschaft = "Motor", Zaehler_ausgeben = 1 }, "RX");
+var sc = m.Add("Scope", new { Eingaenge = 3 }, "Scope");
+for (int i = 0; i < 3; i++) m.Connect(rx.Out(i), sc.In(i));
+var r = Simulate(m);
+Print($"Ende: {Num(r["Scope"][0][^1])} 1/min, {Num(r["Scope"][1][^1])} °C, {Num(r["Scope"][2][^1])} Botschaften");
+Print($"bei t = 0,03 s: {Num(r["Scope"][0][30])} 1/min (gesendet bei 0,02 s)");
+```
+
+```text
+Ende: 800 1/min, 25 °C, 5 Botschaften
+bei t = 0,03 s: 200 1/min (gesendet bei 0,02 s)
+```
+
+**In Echtzeit** (Simulation ▸ Echtzeit) mit verbundenem CAN-Adapter kommen die Botschaften vom Bus herein, und was die
+Blöcke senden, geht auf den Bus. Die eigenen Botschaften (Echo des Adapters) gehen nicht noch einmal in den Lauf.
+Auf dem Gerät (ESP32-S3, STM32) laufen die CAN-Blöcke nicht: Das Modell rechnet im Browser.
+
+## CAN-Adapter: CANable
+
+Im Tab **Gerät**, Gruppe **CAN** (Chrome oder Edge):
+
+| Firmware | Befehl | Weg | Hinweis |
+|---|---|---|---|
+| candleLight (gs_usb) | CANable (candleLight) | WebUSB, 1d50:606f | CANable 1.0 (STM32F042, 48 MHz) und 2.0 (STM32G431); erkannt am CAN-Takt. Echo der gesendeten Botschaften vom Adapter |
+| slcan (Lawicel) | CANable (slcan) | Web Serial | Bitraten 10 k … 1 Mbit/s (S0 … S8); das Echo bildet der Treiber nach |
+
+Bitrate und „nur mithören“ (keine Bestätigung auf dem Bus, sicher an einem fremden Bus) stehen über dem Trace; eine
+Änderung startet den Adapter neu. Die Bitzeit für candleLight rechnet MatPerfekt aus dem CAN-Takt des Adapters
+(Abtastpunkt möglichst nah an 87,5 %). Klassisches CAN bis 8 Byte; CAN FD senden die Adapter noch nicht.
+
+- Code: `web/src/hw/can.ts` (gemeinsame Schnittstelle), `slcan.ts`, `gs-usb.ts`, `ui/can-trace.ts`, `hw/dbc-view.ts`
+- Tests: `web/test/can.test.ts` (nachgebildete Adapter, Echtzeitlauf, Trace), `CanBlockTests.cs` (Blöcke im Kern)
+
+## Trace und Mitschnitt
+
+Unter dem Live-Bild: je Kennung eine Zeile mit Anzahl, mittlerem Abstand und den letzten Daten; gesendete Botschaften
+sind mit ↑ markiert. Mit einer `.dbc`-Datei aus dem Projekt zeigt die Spalte „Bedeutung“ die Signale im Klartext (wie
+`db.Describe`). Im Eingabefeld eine Botschaft wie bei candump eingeben (`123#DEADBEEF`, 29 Bit mit 8 Ziffern,
+`123#R` für eine Anfrage) und mit Enter senden. **Mitschnitt speichern** legt alle Botschaften als `can-….log` ins
+Projekt; im Skript liest sie `CanLog.Load` (Abschnitt oben).

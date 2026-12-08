@@ -68,11 +68,11 @@ export function unpack(h: Header, data: ArrayLike<number>, res: SimResult = { t:
 export type SimMessage =
   | { type: 'simulate'; model: string; probe: number; recording: string; csharp: string }
   | { type: 'start'; model: string; csharp: string }
-  | { type: 'advance'; steps: number; pins: number[] }
+  | { type: 'advance'; steps: number; pins: number[]; /** Empfangene CAN-Botschaften: je t, Kennung, 1 bei 29 Bit, Länge, Bytes */ can?: number[] }
   | { type: 'tune'; model: string }
   | { type: 'stop' };
 export type SimRequest = { id: number; base: string } & SimMessage;
-export type SimReply = { id: number } & ({ type: 'result'; header: Header; data: Float64Array; ms: number } | { type: 'failed'; message: string });
+export type SimReply = { id: number } & ({ type: 'result'; header: Header; data: Float64Array; ms: number; /** Gesendete CAN-Botschaften (wie can in advance) */ can?: number[] } | { type: 'failed'; message: string });
 /** Vom Worker außer der Reihe: .NET wird nachgeladen (Ladeanzeige im Haupt-Thread) */
 export type SimLoading = { type: 'loading'; state: LoadState };
 
@@ -92,12 +92,13 @@ export function handle(dn: Interop, m: SimRequest): SimReply {
     switch (m.type) {
       case 'simulate': header = dn.Simulate(m.model, m.probe, m.recording); break;
       case 'start': header = dn.SimStart(m.model, ''); break;
-      case 'advance': header = dn.SimAdvance(m.steps, m.pins); break;
+      case 'advance': header = dn.SimAdvance(m.steps, m.pins, m.can ?? []); break;
       case 'tune': dn.SimTune(m.model); header = '{}'; break;
       case 'stop': dn.SimStop(); header = '{}'; break;
     }
     const data = m.type === 'simulate' || m.type === 'advance' ? Float64Array.from(dn.SimData()) : new Float64Array(0);
-    return { id: m.id, type: 'result', header: JSON.parse(header) as Header, data, ms: performance.now() - t0 };
+    const can = m.type === 'advance' ? Array.from(dn.SimCanOut()) : [];
+    return { id: m.id, type: 'result', header: JSON.parse(header) as Header, data, ms: performance.now() - t0, ...(can.length && { can }) };
   } catch (err) {
     return { id: m.id, type: 'failed', message: (err as Error).message };
   }

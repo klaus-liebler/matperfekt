@@ -75,7 +75,7 @@ internal static class StateCodec
     /// <summary>Kein Zustand: Verweise auf Modell, Übersetzer und Code</summary>
     private static bool Skip(Type t) =>
         typeof(Delegate).IsAssignableFrom(t) || typeof(MemberInfo).IsAssignableFrom(t) || t == typeof(string)
-        || t == typeof(Resolved) || t == typeof(Ctx) || t == typeof(Compiler.BlockType) || t == typeof(CompiledChart) || t == typeof(MatPerfekt.Numerics.FuzzySystem)
+        || t == typeof(Resolved) || t == typeof(Ctx) || t == typeof(Compiler.BlockType) || t == typeof(CompiledChart) || t == typeof(MatPerfekt.Numerics.FuzzySystem) || t == typeof(MatPerfekt.Numerics.DbcMessage) || t == typeof(CanBus)
         || t.IsPointer || t.IsByRefLike;
 
     private static IEnumerable<FieldInfo> AllFields(Type t)

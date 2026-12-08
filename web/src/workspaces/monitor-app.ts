@@ -9,6 +9,10 @@ import { Monitor } from '../ui/monitor';
 import type { Transport } from '../hw/link';
 import type { BoardId } from '../engine/boards';
 import { log } from '../log';
+import { project } from '../project/project';
+import { canAdapter, onCanFrame, setCanAdapter, SLCAN_BITRATES, type CanAdapter } from '../hw/can';
+import { CanTrace, parseFrameText } from '../ui/can-trace';
+import { serialApi } from '../hw/webserial';
 
 const listeners = new Set<() => void>();
 let connState: ConnectionState = 'closed';
@@ -41,10 +45,17 @@ export class MonitorApp extends LitElement implements WorkspaceApp {
   private monitor?: Monitor;
   private visible = false;
   private timer = 0;
+  /** CAN-Adapter und Trace (hw/can.ts, ui/can-trace.ts); die Echtzeit holt sich den Adapter über canAdapter() */
+  readonly trace = new CanTrace();
+  private canTimer = 0;
+  private bitrate = Number(localStorage.getItem('mp.can.bitrate')) || 500000;
+  private listenOnly = false;
+  private sendText = '123#DEADBEEF';
 
   protected createRenderRoot() { return this; }
 
   protected firstUpdated() {
+    onCanFrame(f => this.trace.add(f));
     this.monitor = new Monitor(this.canvas, this.panel, (s, level = 'info') => log('Hardware', s, level), () => this.visible);
     device = this.monitor;
     this.monitor.onChange = () => {
@@ -73,6 +84,90 @@ export class MonitorApp extends LitElement implements WorkspaceApp {
     }, board);
   }
 
+  /** CANable verbinden: candleLight (gs_usb, WebUSB) oder slcan (Web Serial). Aus dem Klick-Handler aufrufen. */
+  async connectCan(kind: 'gs_usb' | 'slcan') {
+    try {
+      let a: CanAdapter;
+      if (kind === 'gs_usb') a = await (await import('../hw/gs-usb')).GsUsbAdapter.request();
+      else {
+        const api = serialApi();
+        if (!api) throw new Error('Dieser Browser kann kein Web Serial (Chrome oder Edge nehmen)');
+        a = await (await import('../hw/slcan')).SlcanAdapter.request(api);
+      }
+      await canAdapter()?.close();
+      a.onError = m => { log('CAN', m, 'error'); this.canChanged(); };
+      setCanAdapter(a);
+      await a.start(this.bitrate, this.listenOnly);
+      log('CAN', `${a.name} verbunden, ${this.bitrate / 1000} kbit/s${this.listenOnly ? ', nur mithören' : ''}`);
+    } catch (e) {
+      if ((e as Error).name !== 'NotFoundError') log('CAN', (e as Error).message, 'error'); // NotFoundError: Auswahl abgebrochen
+    }
+    this.canChanged();
+  }
+  async disconnectCan() { await canAdapter()?.close(); setCanAdapter(undefined); this.canChanged(); }
+  private canChanged() {
+    clearInterval(this.canTimer);
+    if (canAdapter()) this.canTimer = window.setInterval(() => { if (this.trace.dirty) { this.trace.dirty = false; this.tick++; } }, 250);
+    this.tick++;
+  }
+  private async restartCan() {
+    localStorage.setItem('mp.can.bitrate', String(this.bitrate));
+    try { await canAdapter()?.start(this.bitrate, this.listenOnly); } catch (e) { log('CAN', (e as Error).message, 'error'); }
+    this.tick++;
+  }
+  private async sendFrame() {
+    try {
+      const a = canAdapter();
+      if (!a) throw new Error('Kein CAN-Adapter verbunden');
+      await a.send(parseFrameText(this.sendText));
+    }
+    catch (e) { log('CAN', (e as Error).message, 'error'); }
+  }
+  /** DBC aus dem Projekt für die Klartextspalte */
+  private async useDbc(path: string) {
+    try { const n = this.trace.setDbc(path ? await project.read(path) : '', path); if (path) log('CAN', `${path}: ${n} Botschaften`); }
+    catch (e) { log('CAN', (e as Error).message, 'error'); }
+    this.tick++;
+  }
+  /** Mitschnitt als candump-Log ins Projekt (CanLog.Load im Skript) */
+  async saveTrace() {
+    if (!this.trace.count) { log('CAN', 'Der Mitschnitt ist leer'); return; }
+    if (!project.ready) { log('CAN', 'Erst einen Projektordner öffnen, dann speichern', 'error'); return; }
+    const name = `can-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.log`;
+    await project.write(name, this.trace.candump());
+    log('CAN', `${this.trace.count} Botschaften gespeichert: ${name}. Im Skript: CanLog.Load("${name.replace(/\.log$/, '')}")`);
+  }
+
+  private canView() {
+    const a = canAdapter(), t = this.trace;
+    if (!a && !t.count) return '';
+    const dbcs = project.ready ? project.files.filter(f => /\.dbc$/i.test(f)) : [];
+    return html`<section class="can-trace">
+      <div class="can-bar">
+        <b>${a ? a.name : 'CAN: kein Adapter'}</b>
+        <select title="Bitrate" @change=${(e: Event) => { this.bitrate = +(e.target as HTMLSelectElement).value; void this.restartCan(); }}>
+          ${SLCAN_BITRATES.map(b => html`<option value=${b} ?selected=${b === this.bitrate}>${b / 1000} kbit/s</option>`)}
+        </select>
+        <label title="Keine Bestätigung (ACK) senden: am fremden Bus sicher mithören"><input type="checkbox" .checked=${this.listenOnly}
+          @change=${(e: Event) => { this.listenOnly = (e.target as HTMLInputElement).checked; void this.restartCan(); }}> nur mithören</label>
+        <select title="DBC aus dem Projekt: Signale im Klartext" @change=${(e: Event) => void this.useDbc((e.target as HTMLSelectElement).value)}>
+          <option value="">ohne DBC</option>${dbcs.map(f => html`<option value=${f} ?selected=${f === t.dbcName}>${f}</option>`)}
+        </select>
+        <input class="can-send" .value=${this.sendText} title="Botschaft wie candump: Kennung#Daten" @input=${(e: Event) => { this.sendText = (e.target as HTMLInputElement).value; }}
+          @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter') void this.sendFrame(); }}>
+        <button ?disabled=${!a || this.listenOnly} @click=${() => void this.sendFrame()}>Senden</button>
+        <span class="can-count">${t.count} Botschaften</span>
+        <button @click=${() => { t.clear(); this.tick++; }}>Leeren</button>
+      </div>
+      <div class="can-rows"><table class="log-table">
+        <thead><tr><th>Kennung</th><th>Anzahl</th><th>Abstand</th><th>Daten</th>${t.dbcName ? html`<th>Bedeutung</th>` : ''}</tr></thead>
+        <tbody>${t.rows().map(r => html`<tr class=${r.tx ? 'can-tx' : ''}>
+          <td>${CanTrace.text(r.last).split('#')[0]}${r.tx ? ' ↑' : ''}</td><td>${r.count}</td><td>${r.period ? `${r.period.toFixed(1)} ms` : ''}</td>
+          <td class="can-data">${CanTrace.data(r.last)}</td>${t.dbcName ? html`<td>${t.meaning(r.last)}</td>` : ''}</tr>`)}</tbody>
+      </table></div>
+    </section>`;
+  }
+
   protected willUpdate() {
     const m = this.monitor;
     const on = !!m?.connected;
@@ -88,6 +183,12 @@ export class MonitorApp extends LitElement implements WorkspaceApp {
           { id: 'connect-serial', label: 'Arduino verbinden', icon: 'device', disabled: on, title: 'Arduino Mega 2560 mit MatPerfekt-Firmware über Web Serial verbinden (Chrome/Edge)', run: () => this.connect('serial') },
           { id: 'disconnect', label: 'Trennen', icon: 'stop', disabled: !on, run: () => this.disconnect() },
         ] },
+        { label: 'CAN', commands: [
+          { id: 'can-gs', label: 'CANable (candleLight)', icon: 'device', disabled: !!canAdapter(), title: 'CAN-Adapter mit candleLight-Firmware (gs_usb) über WebUSB verbinden: CANable 1.0/2.0 (Chrome/Edge)', run: () => void this.connectCan('gs_usb') },
+          { id: 'can-slcan', label: 'CANable (slcan)', icon: 'device', size: 'small', disabled: !!canAdapter(), title: 'CAN-Adapter mit slcan-Firmware über Web Serial verbinden (Chrome/Edge)', run: () => void this.connectCan('slcan') },
+          { id: 'can-off', label: 'CAN trennen', icon: 'stop', size: 'small', disabled: !canAdapter(), run: () => void this.disconnectCan() },
+          { id: 'can-save', label: 'Mitschnitt speichern', icon: 'save', size: 'small', disabled: !this.trace.count, title: 'Alle Botschaften als candump-Log (.log) ins Projekt; im Skript mit CanLog.Load lesen', run: () => void this.saveTrace() },
+        ] },
         { label: 'Firmware', commands: [
           { id: 'firmware', label: 'Firmware installieren', icon: 'download-run', title: 'MatPerfekt-Firmware auf einen ESP32-S3, Arduino Mega 2560 (Web Serial) oder STM32G431 (WebUSB) flashen (Chrome/Edge), auch zum Aktualisieren', run: () => void this.installFirmware() },
         ] },
@@ -97,6 +198,6 @@ export class MonitorApp extends LitElement implements WorkspaceApp {
 
   render() {
     void this.tick;
-    return html`<div class="mon-live"><canvas id="live"></canvas></div><aside class="mon-params"></aside>`;
+    return html`<div class="mon-live"><canvas id="live"></canvas></div><aside class="mon-params"></aside>${this.canView()}`;
   }
 }

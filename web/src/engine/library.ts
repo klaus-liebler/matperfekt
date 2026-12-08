@@ -83,6 +83,41 @@ const TRIGGER: ParamDef[] = [{ name: 'Flanke', default: 0, options: ['steigend',
 /** Ports des Fuzzy-Reglers: je „input“- bzw. „output“-Zeile einer (wie FuzzyBlock.Count im Kern) */
 const fuzzyPorts = (r: Resolved, kind: string) =>
   Math.max(1, Math.min(16, (r.s?.Regler ?? '').split('\n').filter(l => new RegExp(`^\\s*${kind}\\s+\\S`, 'i').test(l)).length));
+/** Signale (SG_-Zeilen) einer Botschaft im DBC-Text, leer: der ersten. Dieselbe Zählung wie CanBlock.Count im Kern (Simulation/CanBlocks.cs) */
+export function canSignals(dbc: string, message: string): string[] {
+  const want = message.trim().toLowerCase(), names: string[] = [];
+  let inside = false, any = false;
+  for (const line of dbc.split('\n')) {
+    const bo = /^\s*BO_\s+\d+\s+([A-Za-z_]\w*)\s*:/.exec(line);
+    if (bo) {
+      if (any && inside) break;
+      inside = want ? bo[1].toLowerCase() === want : !any;
+      any ||= inside;
+      continue;
+    }
+    const sg = inside && /^\s*SG_\s+(\S+)/.exec(line);
+    if (sg) names.push(sg[1]);
+  }
+  return names;
+}
+const canPorts = (r: Resolved) => Math.max(1, Math.min(64, canSignals(r.s?.DBC ?? '', r.s?.Botschaft ?? '').length));
+const canNames = (r: Resolved) => canSignals(r.s?.DBC ?? '', r.s?.Botschaft ?? '').join(', ') || 'keine Signale gefunden';
+/** Beispiel-DBC der CAN-Blöcke (wie in docs/can.md) */
+export const CAN_DBC = `VERSION ""
+BU_: Steuerung Motor
+BO_ 256 Motor: 8 Motor
+ SG_ Drehzahl : 0|16@1+ (0.25,0) [0|16383.75] "1/min" Steuerung
+ SG_ Temp : 16|8@1- (1,-40) [-168|87] "°C" Steuerung
+ SG_ Gang : 24|4@1+ (1,0) [0|15] "" Steuerung
+BO_ 512 Sollwert: 8 Steuerung
+ SG_ Drehzahl_Soll : 0|16@1+ (0.25,0) [0|16383.75] "1/min" Motor
+BA_ "GenMsgCycleTime" BO_ 256 20;
+BA_ "GenMsgCycleTime" BO_ 512 10;
+VAL_ 256 Gang 0 "Leerlauf" 1 "Erster" 2 "Zweiter" 3 "Dritter" ;
+`;
+const CAN_PARAMS: ParamDef[] = [{ name: 'DBC', default: CAN_DBC, code: true, help: 'CAN-Datenbank im DBC-Format (Vector): BO_-Zeilen sind Botschaften, die SG_-Zeilen darunter ihre Signale. Eine .dbc-Datei mit einem Texteditor öffnen und den Inhalt hier einfügen. Siehe Hilfe „CAN und DBC“' },
+  { name: 'Botschaft', default: 'Motor', coreText: true, help: 'Name der Botschaft (BO_) in der DBC; leer: die erste. Je Signal der Botschaft ein Port, in der Reihenfolge der SG_-Zeilen' }];
+
 const FUZZY_PD = `// Fuzzy-PD-Regler: e Regelabweichung, de ihre Änderung, u Stellgröße
 input e [-1 1]
   N trimf [-2 -1 0]
@@ -482,6 +517,16 @@ export const library: BlockType[] = [
     params: [{ name: 'Pin', default: SERVO_PIN, help: 'Signalleitung des Servos (meist gelb oder weiß). Versorgung (rot, 5 V) besser nicht vom Board: Servos ziehen beim Anlaufen über 500 mA' },
       { name: 'MinPuls', default: SERVO_US.min, help: `Pulsbreite in µs bei 0°. Viele Servos fahren mit ${SERVO_US.lo + 100} … ${SERVO_US.hi - 100} µs weiter als mit 1000 … 2000 µs; am Anschlag brummt das Servo` },
       { name: 'MaxPuls', default: SERVO_US.max, help: 'Pulsbreite in µs bei 180°. Kleiner als MinPuls dreht die Richtung um' }] },
+  // CAN (Simulation/CanBlocks.cs): Ohne Adapter kommt beim Empfangen an, was im selben Modell gesendet wird; in Echtzeit
+  // bringt ein CAN-Adapter (CANable, hw/can.ts) die Botschaften vom Bus. Läuft nur in der Simulation, nicht auf dem Gerät.
+  { type: 'CanReceive', category: 'Hardware', label: 'CAN empfangen', inputs: 0, outputs: r => canPorts(r) + (r.p.Zaehler_ausgeben ? 1 : 0), directFeedthrough: false,
+    range: r => `Ausgänge: ${canNames(r)}${r.p.Zaehler_ausgeben ? ', Zähler' : ''} (physikalische Werte der neuesten Botschaft)`,
+    params: [...CAN_PARAMS, { name: 'Anfangswert', default: 0, help: 'Ausgänge, bis die erste Botschaft kommt' },
+      { name: 'Zaehler_ausgeben', default: 0, check: true, help: 'Zusätzlicher letzter Ausgang: Zahl der bisher empfangenen Botschaften (zeigt, ob noch welche kommen)' }] },
+  { type: 'CanSend', category: 'Hardware', label: 'CAN senden', inputs: r => canPorts(r), outputs: 0, directFeedthrough: true,
+    range: r => `Eingänge: ${canNames(r)}; gerundet und auf den darstellbaren Rohwert begrenzt`,
+    params: [...CAN_PARAMS.map(p => p.name === 'Botschaft' ? { ...p, default: 'Sollwert' } : p),
+      { name: 'Periode', default: 0, help: 'Abstand der Sendungen in s. 0: Zykluszeit aus der DBC (GenMsgCycleTime), ohne die jeder Schritt' }] },
   // Eingänge R, G, B je 0 bis 255. Der Block zeigt die Farbe auch ohne Gerät.
   { type: 'RgbLed', category: 'Hardware', label: 'On Board RGB LED', inputs: 3, outputs: 0, directFeedthrough: true, record: true,
     range: 'Eingänge R, G, B je 0 … 255 (8 Bit); gerundet, außerhalb begrenzt. Helligkeit 0 … 100 %',

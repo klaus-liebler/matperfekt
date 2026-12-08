@@ -239,6 +239,8 @@ function draw(bt: BlockType, p: (name: string) => ParamValue, h: number): { w: n
     // Servo: Gehäuse mit Hebel
     case 'Servo': return { w: 80, art: text(26, 34, `S ${cut(shown(p('Pin')), 3)}`, 'small') + '<rect x="12" y="10" width="30" height="14" rx="2"/><circle cx="34" cy="17" r="3"/><path d="M34 17L56 9M60 20H74M69 15L74 20L69 25"/>' };
     case 'DigitalOut': case 'PwmOut': return { w: 80, art: text(24, 24, `${bt.type === 'PwmOut' ? 'PWM' : 'DO'} ${cut(shown(p('Pin')), 3)}`, bt.type === 'PwmOut' ? 'small' : '') + '<path d="M54 10H48V30H54M60 20H74M69 15L74 20L69 25"/>' };
+    // CAN: Busleitung mit Abzweig, darunter der Name der Botschaft
+    case 'CanReceive': case 'CanSend': return { w: 100, art: text(50, 17, `CAN ${bt.type === 'CanSend' ? 'senden' : 'empfangen'}`, 'small') + text(50, 32, cut(shown(p('Botschaft')) || '(erste)', 14)) };
     default: return label(bt.label ?? bt.type);
   }
 }

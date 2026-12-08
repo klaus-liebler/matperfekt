@@ -147,14 +147,18 @@ namespace MatPerfekt.Wasm
             catch (SimulationException e) { session = null; return SimPacking.Error(e); }
         }
 
-        /// <summary>Rechnet bis zu steps weitere Schritte. pins: Pin, Messwert, Pin, Messwert … vom Gerät</summary>
+        /// <summary>
+        /// Rechnet bis zu steps weitere Schritte. pins: Pin, Messwert, Pin, Messwert … vom Gerät; can: empfangene
+        /// CAN-Botschaften (CanBus.Pack). Was die Blöcke dabei senden, holt SimCanOut ab.
+        /// </summary>
         [JSExport]
-        public static string SimAdvance(int steps, double[] pins)
+        public static string SimAdvance(int steps, double[] pins, double[] can)
         {
             if (session == null) { simData = []; return "{\"error\":\"Kein Lauf gestartet\"}"; }
             try
             {
                 if (pins.Length > 0) session.Hardware = new PinSnapshot(pins);
+                foreach (var f in CanBus.Unpack(can)) session.Can.Receive(f);
                 session.Discard(); // abgeholt: Der Speicher wächst auch bei Stoppzeit inf nicht
                 for (var i = 0; i < steps && session.Advance(); i++) { }
                 return SimPacking.Pack(session, 0, out simData);
@@ -175,6 +179,9 @@ namespace MatPerfekt.Wasm
             catch (SimulationException e) { return SimPacking.Error(e); }
             catch (Exception e) { return SimPacking.Error(new SimulationException($"Linearisieren: {e.Message}")); }
         }
+
+        /// <summary>CAN-Botschaften, die die Blöcke seit dem letzten Aufruf gesendet haben (CanBus.Pack)</summary>
+        [JSExport] public static double[] SimCanOut() => session?.Can.TakeOutbox() ?? [];
 
         [JSExport] public static void SimTune(string model) => session?.Tune(ParseModel(model));
         [JSExport] public static void SimStop() => session = null;

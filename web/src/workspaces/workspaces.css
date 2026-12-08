@@ -8,7 +8,16 @@ code-app, monitor-app { height: 100%; min-height: 0; }
 code-app:not([hidden]) { display: flex !important; flex-direction: column; }
 .ca-editor { flex: 1; min-height: 0; }
 monitor-app:not([hidden]) { display: grid !important; }
-monitor-app { grid-template-columns: minmax(0, 1fr) 300px; }
+monitor-app { grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: minmax(0, 1fr) auto; }
+monitor-app .mon-params { grid-row: 1 / span 2; grid-column: 2; }
+/* CAN-Trace unter dem Live-Bild (ui/can-trace.ts) */
+.can-trace { grid-row: 2; grid-column: 1; max-height: 40vh; display: flex; flex-direction: column; border-top: 1px solid var(--ui-color-border); background: var(--ui-color-bg-subtle); min-height: 0; }
+.can-bar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 4px 8px; font-size: 13px; }
+.can-bar .can-send { width: 12em; font-family: var(--ui-font-mono, monospace); }
+.can-bar .can-count { margin-left: auto; color: var(--ui-color-text-muted); }
+.can-rows { overflow: auto; min-height: 0; }
+.can-trace .can-data { font-family: var(--ui-font-mono, monospace); white-space: nowrap; }
+.can-trace tr.can-tx td { color: var(--ui-color-text-muted); }
 .mon-live { background: var(--ui-color-bg-surface); min-height: 0; }
 .mon-params { padding: 8px 12px; overflow: auto; background: var(--ui-color-bg-subtle); border-left: 1px solid var(--ui-color-border); }
 .mon-params h3 { margin: 4px 0 8px; font-size: var(--ui-font-size-md); }

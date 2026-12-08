@@ -1,0 +1,220 @@
+{
+  "format": "matperfekt-model",
+  "version": 1,
+  "name": "can-netz",
+  "model": {
+    "stopTime": 4,
+    "step": 0.001,
+    "solver": "rk4",
+    "shapes": [
+      {
+        "type": "text",
+        "x": 20,
+        "y": -50,
+        "w": 0,
+        "h": 0,
+        "text": "CAN ohne Adapter: Steuerung, Motor und Anzeige tauschen Botschaften aus (DBC in den Blöcken)",
+        "size": 16,
+        "color": "#111827",
+        "bold": true
+      },
+      {
+        "type": "text",
+        "x": 20,
+        "y": -26,
+        "w": 0,
+        "h": 0,
+        "text": "Sollwert alle 10 ms (0x200), Motor alle 20 ms (0x100). Mit CANable: Gerät ▸ CANable verbinden, dann Echtzeit; der Trace zeigt die Botschaften",
+        "size": 12,
+        "color": "#475569"
+      }
+    ],
+    "blocks": [
+      {
+        "id": "Sollwert",
+        "type": "Step",
+        "x": 20,
+        "y": 40,
+        "params": {
+          "Zeit": 1,
+          "Anfangswert": 0,
+          "Endwert": 1500
+        }
+      },
+      {
+        "id": "Steuerung sendet",
+        "type": "CanSend",
+        "x": 160,
+        "y": 40,
+        "params": {
+          "DBC": "VERSION \"\"\nBU_: Steuerung Motor\nBO_ 256 Motor: 8 Motor\n SG_ Drehzahl : 0|16@1+ (0.25,0) [0|16383.75] \"1/min\" Steuerung\n SG_ Temp : 16|8@1- (1,-40) [-168|87] \"°C\" Steuerung\n SG_ Gang : 24|4@1+ (1,0) [0|15] \"\" Steuerung\nBO_ 512 Sollwert: 8 Steuerung\n SG_ Drehzahl_Soll : 0|16@1+ (0.25,0) [0|16383.75] \"1/min\" Motor\nBA_ \"GenMsgCycleTime\" BO_ 256 20;\nBA_ \"GenMsgCycleTime\" BO_ 512 10;\nVAL_ 256 Gang 0 \"Leerlauf\" 1 \"Erster\" 2 \"Zweiter\" 3 \"Dritter\" ;\n",
+          "Botschaft": "Sollwert",
+          "Periode": 0
+        }
+      },
+      {
+        "id": "Motor empfängt",
+        "type": "CanReceive",
+        "x": 20,
+        "y": 160,
+        "params": {
+          "DBC": "VERSION \"\"\nBU_: Steuerung Motor\nBO_ 256 Motor: 8 Motor\n SG_ Drehzahl : 0|16@1+ (0.25,0) [0|16383.75] \"1/min\" Steuerung\n SG_ Temp : 16|8@1- (1,-40) [-168|87] \"°C\" Steuerung\n SG_ Gang : 24|4@1+ (1,0) [0|15] \"\" Steuerung\nBO_ 512 Sollwert: 8 Steuerung\n SG_ Drehzahl_Soll : 0|16@1+ (0.25,0) [0|16383.75] \"1/min\" Motor\nBA_ \"GenMsgCycleTime\" BO_ 256 20;\nBA_ \"GenMsgCycleTime\" BO_ 512 10;\nVAL_ 256 Gang 0 \"Leerlauf\" 1 \"Erster\" 2 \"Zweiter\" 3 \"Dritter\" ;\n",
+          "Botschaft": "Sollwert",
+          "Anfangswert": 0,
+          "Zaehler_ausgeben": 0
+        }
+      },
+      {
+        "id": "Hochlauf",
+        "type": "PT1",
+        "x": 160,
+        "y": 160,
+        "params": {
+          "K": 1,
+          "T": 0.5
+        }
+      },
+      {
+        "id": "Temperatur",
+        "type": "Constant",
+        "x": 160,
+        "y": 240,
+        "params": {
+          "Wert": 25
+        }
+      },
+      {
+        "id": "Gang",
+        "type": "Constant",
+        "x": 160,
+        "y": 310,
+        "params": {
+          "Wert": 3
+        }
+      },
+      {
+        "id": "Motor sendet",
+        "type": "CanSend",
+        "x": 320,
+        "y": 200,
+        "params": {
+          "DBC": "VERSION \"\"\nBU_: Steuerung Motor\nBO_ 256 Motor: 8 Motor\n SG_ Drehzahl : 0|16@1+ (0.25,0) [0|16383.75] \"1/min\" Steuerung\n SG_ Temp : 16|8@1- (1,-40) [-168|87] \"°C\" Steuerung\n SG_ Gang : 24|4@1+ (1,0) [0|15] \"\" Steuerung\nBO_ 512 Sollwert: 8 Steuerung\n SG_ Drehzahl_Soll : 0|16@1+ (0.25,0) [0|16383.75] \"1/min\" Motor\nBA_ \"GenMsgCycleTime\" BO_ 256 20;\nBA_ \"GenMsgCycleTime\" BO_ 512 10;\nVAL_ 256 Gang 0 \"Leerlauf\" 1 \"Erster\" 2 \"Zweiter\" 3 \"Dritter\" ;\n",
+          "Botschaft": "Motor",
+          "Periode": 0
+        }
+      },
+      {
+        "id": "Anzeige empfängt",
+        "type": "CanReceive",
+        "x": 20,
+        "y": 400,
+        "params": {
+          "DBC": "VERSION \"\"\nBU_: Steuerung Motor\nBO_ 256 Motor: 8 Motor\n SG_ Drehzahl : 0|16@1+ (0.25,0) [0|16383.75] \"1/min\" Steuerung\n SG_ Temp : 16|8@1- (1,-40) [-168|87] \"°C\" Steuerung\n SG_ Gang : 24|4@1+ (1,0) [0|15] \"\" Steuerung\nBO_ 512 Sollwert: 8 Steuerung\n SG_ Drehzahl_Soll : 0|16@1+ (0.25,0) [0|16383.75] \"1/min\" Motor\nBA_ \"GenMsgCycleTime\" BO_ 256 20;\nBA_ \"GenMsgCycleTime\" BO_ 512 10;\nVAL_ 256 Gang 0 \"Leerlauf\" 1 \"Erster\" 2 \"Zweiter\" 3 \"Dritter\" ;\n",
+          "Botschaft": "Motor",
+          "Anfangswert": 0,
+          "Zaehler_ausgeben": 1
+        }
+      },
+      {
+        "id": "Scope",
+        "type": "Scope",
+        "x": 320,
+        "y": 400,
+        "params": {
+          "Eingaenge": 2
+        }
+      },
+      {
+        "id": "Botschaften",
+        "type": "ToWorkspace",
+        "x": 320,
+        "y": 500,
+        "params": {
+          "Variable": "botschaften"
+        }
+      }
+    ],
+    "lines": [
+      {
+        "from": {
+          "block": "Sollwert",
+          "port": 0
+        },
+        "to": {
+          "block": "Steuerung sendet",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Motor empfängt",
+          "port": 0
+        },
+        "to": {
+          "block": "Hochlauf",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Hochlauf",
+          "port": 0
+        },
+        "to": {
+          "block": "Motor sendet",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Temperatur",
+          "port": 0
+        },
+        "to": {
+          "block": "Motor sendet",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Gang",
+          "port": 0
+        },
+        "to": {
+          "block": "Motor sendet",
+          "port": 2
+        }
+      },
+      {
+        "from": {
+          "block": "Sollwert",
+          "port": 0
+        },
+        "to": {
+          "block": "Scope",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Anzeige empfängt",
+          "port": 0
+        },
+        "to": {
+          "block": "Scope",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Anzeige empfängt",
+          "port": 3
+        },
+        "to": {
+          "block": "Botschaften",
+          "port": 0
+        }
+      }
+    ]
+  }
+}

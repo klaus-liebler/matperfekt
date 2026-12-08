@@ -360,3 +360,11 @@ Offen: Mehrkörper 3D, Hydraulik, Antriebsstrang (Schritte 2–4), Tune physikal
 - Gemeinsamkeit mit der STM32-Firmware (Phase 6): Dasselbe G431-Board (FDCAN, USB-FS) könnte später auch CAN-Adapter sein.
   Denkbar sind gs_usb plus ein zweites herstellereigenes Interface mit Protokoll v1, etwa auf Basis von CANnectivity/Zephyr.
   Wo diese Firmware entsteht, ist noch offen; das entscheidet Klaus.
+
+**Stand 8.12.2026 (ohne CANable geprüft, gegen nachgebildete Adapter):** DBC-Kern und Skript-API (`Dbc`, `CanLog`, `docs/can.md`);
+Blöcke „CAN empfangen“ und „CAN senden“ (Gruppe Hardware, DBC als Text, je Signal ein Port, Periode oder Zykluszeit aus der DBC,
+Rückschleife ohne Adapter, `Simulation/CanBlocks.cs`); Treiber slcan (Web Serial) und gs_usb/candleLight (WebUSB, Bitzeit aus dem
+CAN-Takt, CANable 1.0/2.0 am Takt erkannt) in `web/src/hw`; Echtzeitlauf bringt Botschaften vom Bus in den Kern und sendet zurück;
+CAN-Trace im Tab „Gerät“ mit Klartext aus einer Projekt-DBC, Senden per Eingabe, Mitschnitt als candump-Log.
+Tests: `DbcTests` (12), `CanBlockTests` (7), `web/test/can.test.ts` (13). Offen: Hardwaretest mit Klaus' CANable, Umflashen auf
+candleLight aus der App, CAN FD, Port-Beschriftung mit Signalnamen.

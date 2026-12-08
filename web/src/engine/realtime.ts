@@ -5,6 +5,7 @@ import { SimulationError, trimResult, type SimResult } from './simulator';
 import { applyTriggers, type TriggerState } from './trigger';
 import { coreModel, request, unpack } from './sim-core';
 import { BUFFER_S, keptSteps, type Model } from './model';
+import { canAdapter, onCanFrame, packFrames, unpackFrames, type CanFrame } from '../hw/can';
 
 /** Verbundenes Gerät. Die Pins sind schon eingerichtet. */
 export interface Hardware {
@@ -59,6 +60,9 @@ export class Realtime implements LiveRun {
   private inputs: number[];
   private started: Promise<void>;
   private last: number;
+  /** CAN (Blöcke CAN empfangen/senden): Botschaften vom Adapter seit dem letzten Schritt */
+  private canIn: CanFrame[] = [];
+  private canOff?: () => void;
   trigger: TriggerState = { armed: false };
   /** Fertig, wenn die letzte Anfrage beantwortet ist (für die Tests) */
   settled: Promise<void> = Promise.resolve();
@@ -76,6 +80,8 @@ export class Realtime implements LiveRun {
       else if (r.header.error !== undefined) this.error = new SimulationError(r.header.error, r.header.blockId ?? undefined);
     });
     this.settled = this.started;
+    if (model.blocks.some(b => b.type === 'CanReceive' || b.type === 'CanSend'))
+      this.canOff = onCanFrame(f => { if (!f.tx && this.canIn.length < 10000) this.canIn.push(f); });
   }
 
   tune(m: Model) {
@@ -97,8 +103,10 @@ export class Realtime implements LiveRun {
     while (this.next + steps <= this.last && (this.next + steps) * h <= until) steps++;
     if (!steps) return;
     const pins = this.hw ? this.inputs.flatMap(p => { const v = this.hw!.read(p); return v === undefined ? [] : [p, v]; }) : [];
+    const can = packFrames(this.canIn);
+    this.canIn = [];
     this.pending = true;
-    this.settled = this.started.then(() => (this.error ? undefined : request({ type: 'advance', steps, pins }))).then(r => {
+    this.settled = this.started.then(() => (this.error ? undefined : request({ type: 'advance', steps, pins, can }))).then(r => {
       this.pending = false;
       if (!r || this.done) return;
       try {
@@ -110,8 +118,15 @@ export class Realtime implements LiveRun {
         // Fertig: Stoppzeit erreicht oder Trigger Stop
         if (this.next > this.last || r.header.done) this.done = true;
         this.write();
+        if (r.can) this.send(unpackFrames(r.can));
       } catch (e) { this.error = e as Error; }
     });
+  }
+
+  /** Was die Blöcke CAN senden geschickt haben, auf den Bus; ohne Adapter bleibt es in der Simulation */
+  private send(frames: CanFrame[]) {
+    const a = canAdapter();
+    if (a) for (const f of frames) a.send(f).catch(e => { this.error = new SimulationError(`CAN senden: ${(e as Error).message}`); });
   }
 
   private write() {
@@ -130,6 +145,7 @@ export class Realtime implements LiveRun {
   stop() {
     if (!this.done) void request({ type: 'stop' });
     this.done = true;
+    this.canOff?.();
     this.hw?.release();
   }
 }

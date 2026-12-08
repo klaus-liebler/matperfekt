@@ -43,7 +43,10 @@ export interface Interop {
   Simulate(model: string, probe: number, recording: string): string;
   SimData(): number[];
   SimStart(model: string, recording: string): string;
-  SimAdvance(steps: number, pins: number[]): string;
+  /** can: empfangene CAN-Botschaften (Simulation/CanBlocks.cs, CanBus.Pack) */
+  SimAdvance(steps: number, pins: number[], can: number[]): string;
+  /** CAN-Botschaften, die die Blöcke seit dem letzten Aufruf gesendet haben */
+  SimCanOut(): number[];
   SimTune(model: string): void;
   SimStop(): void;
   /** Linearisieren (Simulation/Linearize.cs): spec und Antwort als JSON (LinSpec, LinResult oder {error}) */

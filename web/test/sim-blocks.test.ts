@@ -40,6 +40,7 @@ const VARIANTS: Record<string, Params[]> = {
   RSFlipFlop: [{ Vorrang: 1, Startwert: 1 }], Monoflop: [{ Dauer: 0.13, Nachtriggerbar: 1 }], Counter: [{ Reset: 1, Richtung: 1, Modulo: 3 }],
   TruthTable: [{ Eingaenge: 3, Tabelle: [0, 1, 1, 0, 1, 0, 0, 1] }, { Eingaenge: 2, Tabelle: [1, 0] }], SampleHold: [{ Modus: 1, Anfangswert: 3 }],
   Statistics: [{ Funktion: 1 }, { Funktion: 2, Reset: 1 }, { Funktion: 3 }], Extremum: [{ Funktion: 1, Reset: 1 }, { Funktion: 2 }],
+  CanReceive: [{ Zaehler_ausgeben: 1, Anfangswert: 7 }, { Botschaft: 'Gibtsnicht' }], CanSend: [{ Periode: 0.1 }, { Botschaft: '' }],
   StateChart: [{ Eingaenge: 2, Ausgaenge: 2, Zustand_ausgeben: 1, Diagramm: `var n = 0;
 A:
   entry: y1 = u1; n = n + 1;

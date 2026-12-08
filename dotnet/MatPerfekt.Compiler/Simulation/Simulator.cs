@@ -111,6 +111,8 @@ public sealed class Ctx
     public double[] V(string name) => R.V.TryGetValue(name, out var v) ? v : [];
     public string S(string name) => R.S.TryGetValue(name, out var v) ? v : "";
     public IHardware? Hw;
+    /// <summary>CAN-Bus des Laufs (Simulation/CanBlocks.cs)</summary>
+    public CanBus? Can;
 }
 
 /// <summary>Ein Blocktyp beim Rechnen. Eine Instanz je Block im Diagramm; Felder sind der Speicher des Blocks.</summary>
@@ -235,6 +237,8 @@ public sealed partial class Simulator
     /// <summary>Reihenfolge der Ausführung</summary>
     public IReadOnlyList<SimNode> Order { get; }
     public IHardware? Hardware { get; set; }
+    /// <summary>CAN-Bus des Laufs: neueste Botschaft je Kennung, gesendete Botschaften (CanBlocks.cs)</summary>
+    public CanBus Can { get; set; } = new();
     public SimResult Result { get; } = new();
 
     private readonly List<SimNode> nodes = new();
@@ -453,8 +457,8 @@ public sealed partial class Simulator
     private void Prepare(SimNode n, double t, double[] xs, double[] dxs, bool major)
     {
         var c = n.C;
-        c.T = t; c.xs = xs; c.dxs = dxs; c.Major = major; c.Hw = Hardware;
-        if (n.LaneCount > 1) foreach (var l in n.LaneCtx) { l.T = t; l.xs = xs; l.dxs = dxs; l.Major = major; l.Hw = Hardware; }
+        c.T = t; c.xs = xs; c.dxs = dxs; c.Major = major; c.Hw = Hardware; c.Can = Can;
+        if (n.LaneCount > 1) foreach (var l in n.LaneCtx) { l.T = t; l.xs = xs; l.dxs = dxs; l.Major = major; l.Hw = Hardware; l.Can = Can; }
     }
 
     /// <summary>Element j der Eingänge und Ausgänge in den Kontext der Instanz j (elementweise Blöcke)</summary>
