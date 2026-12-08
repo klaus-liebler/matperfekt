@@ -1,4 +1,4 @@
-// Ribbon-Reiter „Apps“ im echten Browser: Symbole, PID Tuner für eine Workspace-Variable, Systemidentifikation mit IdData,
+// Ribbon-Reiter „Apps“ im echten Browser: Symbole, PID Tuner für eine Workspace-Variable, Systemidentifikation mit IdData, MPC Designer,
 // SISO-Tool für den PID-Block eines offenen Modells, Signal Editor (Block „Signalverlauf“ einfügen/wählen),
 // .m-Import (Dateiauswahl, Skript entsteht im Projekt), Regelungstechnik-Labor in neuem Tab.
 // Voraussetzung: npm run build:dotnet && npm run build. Mit --dev gegen den Vite-Entwicklungsserver (ohne Build).
@@ -23,7 +23,7 @@ try {
   await page.click('start-page .sp-main');
   await page.waitForSelector('.pe-root');
   await tab('Apps').click();
-  for (const name of ['PID Tuner', 'SISO-Tool', 'System­identifikation', 'Signal Editor', '.m-Import', 'Regelungstechnik-Labor']) check(await cmd(name).isEnabled(), `${name.replace('­', '')} bereit`);
+  for (const name of ['PID Tuner', 'SISO-Tool', 'System­identifikation', 'MPC Designer', 'Signal Editor', '.m-Import', 'Regelungstechnik-Labor']) check(await cmd(name).isEnabled(), `${name.replace('­', '')} bereit`);
   const icons = await page.$$eval('.rb-cmd[title^="PID Tuner:"], .rb-cmd[title^="SISO-Tool:"]', b => b.map(x => [getComputedStyle(x, '::before').backgroundImage.startsWith('url("data:image/svg+xml'), getComputedStyle(x.querySelector('svg')).display]));
   check(icons.length === 2 && icons.every(([bg, d]) => bg && d === 'none'), 'eigene SVG-Symbole statt Platzhalter');
   if (shots) await page.screenshot({ path: `${shots}/apps-ribbon.png`, clip: { x: 0, y: 0, width: 900, height: 130 } });
@@ -68,6 +68,16 @@ try {
   await page.waitForFunction(identUp, null, { timeout: 120_000 }).catch(() => {});
   check(await page.evaluate(identUp), 'Systemidentifikation läuft mit d (Knopf „Schätzen“)');
   if (shots) await page.screenshot({ path: `${shots}/apps-ident.png` });
+
+  // MPC Designer für G aus dem Workspace
+  await cmd('MPC Designer').click();
+  await page.waitForSelector('dialog[open] [role=listbox]');
+  await page.click('dialog[open] [role=listbox] >> text=G');
+  await page.click('dialog[open] button:text-is("MPC Designer starten")');
+  const mpcUp = () => [...document.querySelectorAll('.exp-control')].some(c => c.textContent.includes('Prädiktionshorizont'));
+  await page.waitForFunction(mpcUp, null, { timeout: 120_000 }).catch(() => {});
+  check(await page.evaluate(mpcUp), 'MPC Designer läuft mit G (Regler „Prädiktionshorizont“)');
+  if (shots) await page.screenshot({ path: `${shots}/apps-mpc.png` });
 
   // SISO-Tool für den PID-Block eines offenen Modells (Regelkreis aus dem Beispielmodell)
   await page.evaluate(async () => {

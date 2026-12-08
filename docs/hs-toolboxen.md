@@ -60,7 +60,7 @@ Automatisierungstechnik im Bachelor. **Im Browser:** ob und wie es ohne Server g
 | Mapping Toolbox | nicht geplant | – | gering | – |
 | Medical Imaging Toolbox | nicht geplant | – | gering | – |
 | Mixed-Signal Blockset | nicht geplant | – | gering | – |
-| Model Predictive Control Toolbox | Roadmap | MPC mit Beschränkungen, eigener QP-Löser, Block und Fenster (Roadmap 8.12.2026) | mittel bis hoch (Master) | ja (kleine QP-Löser reichen) |
+| Model Predictive Control Toolbox | vorhanden (Kern) | MPC mit Beschränkungen (Eingrößenfall), eigener QP-Löser `Quadprog`, Block „MPC-Regler“ und App „MPC Designer“ (8.12.2026, `docs/mpc.md`) | mittel bis hoch (Master) | ja (kleine QP-Löser reichen) |
 | Model-Based Calibration Toolbox | nicht geplant | – | gering | – |
 | Motor Control Blockset | Roadmap | kausaler Streckenblock DC-Motor (Vorgabe 5), PWM, Encoder, Servo schon vorhanden | mittel | ja |
 | Navigation Toolbox | nicht geplant | – | gering | – |

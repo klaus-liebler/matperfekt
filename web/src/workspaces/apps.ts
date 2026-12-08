@@ -99,6 +99,20 @@ async function identApp() {
   if (pick) await runApp(`SystemIdentification(${pick});`);
 }
 
+/** MPC Designer: Strecke (Tf, Ss) aus dem Workspace wählen, dann MpcDesigner(...). */
+async function mpcApp() {
+  const items: ListDialogItem[] = output.vars.filter(v => v.type === 'Tf' || v.type === 'Ss')
+    .map(v => ({ id: v.name, label: v.name, detail: `${v.type}: ${v.value}`, group: 'Strecke aus dem Workspace' }));
+  if (!items.length) {
+    await messageDialog({ title: 'MPC Designer', message: [
+      'Es gibt noch keine Strecke.',
+      'Eine Übertragungsfunktion oder ein Zustandsmodell (ein Ein-, ein Ausgang) im Workspace anlegen, z. B. im Command Window: G = Tf(new[] { 2.0 }, new[] { 1.0, 3, 2 })'] });
+    return;
+  }
+  const plant = await listDialog({ title: 'MPC Designer', message: 'Für welche Strecke?', items, confirm: 'MPC Designer starten' });
+  if (plant) await runApp(`MpcDesigner(${plant});`);
+}
+
 export const APPS: MatApp[] = [
   {
     id: 'pidtuner', title: 'PID Tuner', group: 'Regelungstechnik', available: true,
@@ -123,6 +137,12 @@ export const APPS: MatApp[] = [
     description: 'Modelle aus Messdaten schätzen und vergleichen: IdData oder zwei Signale (Ausgang, Eingang) aus dem Workspace',
     icon: `${axes}<path d="M5 25C11 25 13 9 29 8" fill="none" stroke="${G}" stroke-width="2.5"/><g fill="${B}"><circle cx="8" cy="23" r="1.8"/><circle cx="12" cy="18" r="1.8"/><circle cx="15" cy="14" r="1.8"/><circle cx="19" cy="12" r="1.8"/><circle cx="23" cy="9" r="1.8"/><circle cx="27" cy="9.5" r="1.8"/></g>`,
     start: identApp,
+  },
+  {
+    id: 'mpc', title: 'MPC Designer', group: 'Regelungstechnik', available: true,
+    description: 'Modellprädiktiven Regler einstellen: Horizonte, Gewichte, Grenzen von u, Δu und y; Strecke aus dem Workspace',
+    icon: `${axes}<path d="M5 24C9 24 10 12 16 12" fill="none" stroke="${B}" stroke-width="2.5"/><path d="M16 12C21 12 23 9 29 9" fill="none" stroke="${B}" stroke-width="2" stroke-dasharray="2.5 2"/><path d="M16 4v23" stroke="${S}" stroke-width="1.5"/><path d="M5 8h24" stroke="${OD}" stroke-width="1.5"/><circle cx="16" cy="12" r="2.5" fill="${O}" stroke="${OD}"/>`,
+    start: mpcApp,
   },
   {
     id: 'signal-editor', title: 'Signal Editor', group: 'Signale', available: true,

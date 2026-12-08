@@ -17,6 +17,7 @@ Die Beispiele hier laufen als Test (`npm run test:docs`) und stehen als Hilfe im
 | `mpcobj.OV.Min/Max` | `YMin`, `YMax` (weich, Gewicht `SoftWeight`) |
 | `u = mpcmove(mpcobj,state,ym,r)` | `u = mpc.Move(ym, r)`; Zustand steckt im Objekt, `Reset()` setzt zurück |
 | `sim(mpcobj,N,r)` | `mpc.Sim(tEnd, r)` oder `mpc.Sim(tEnd, t => r(t), wirklicheStrecke, t => störung(t))` |
+| MPC Designer (App) | Reiter „Apps“ → „MPC Designer“ oder `MpcDesigner(G)`: Horizonte, Gewicht Δu, Grenzen, Störsprung; „Ins Workspace“, „Als Code“, „Als Block“ |
 
 ## Quadratische Programme
 
