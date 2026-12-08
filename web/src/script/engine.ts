@@ -68,6 +68,8 @@ class ScriptEngine {
   /** Anfrage des vorigen Versuchs (Takt), die beim neuen Lauf noch unterwegs war: Ihre Meldungen gehören nicht mehr dazu */
   private stale = 0;
   private lastDispatch = 0;
+  /** Befehle, die auf das Ende des laufenden Laufs warten (true: ausführen, false: verworfen nach Abbruch) */
+  private waiting: ((go: boolean) => void)[] = [];
 
   constructor() { this.ui.subscribe(() => this.changed()); }
 
@@ -91,6 +93,9 @@ class ScriptEngine {
       return;
     }
     if (!this.busy || !this.stopRun) return;
+    const queued = this.waiting.splice(0);
+    if (queued.length) output.print(`${queued.length === 1 ? 'Wartender Befehl' : `${queued.length} wartende Befehle`} nicht ausgeführt (abgebrochen)`, 'error');
+    for (const w of queued) w(false);
     this.worker?.terminate();
     this.worker = undefined;
     this.awaited = 0; // Antworten der alten Laufzeit kommen nicht mehr
@@ -282,6 +287,7 @@ class ScriptEngine {
     } finally {
       this.stopRun = undefined;
       this.busy = false;
+      this.waiting.shift()?.(true); // nächster Befehl aus dem Command Window: setzt busy sofort wieder
       this.ui.flush();
       this.relay.refresh();
       this.changed();
@@ -294,6 +300,9 @@ class ScriptEngine {
     const before = this.figures;
     output.print(`>> ${text}`, 'info');
     if (/^close(\s+all)?\s*;?$/.test(text.trim())) return this.clearFigures();
+    // Läuft noch etwas (Skript, App, voriger Befehl), wartet der Befehl in einer Warteschlange statt verloren zu gehen
+    if (this.busy) output.print('wartet, bis der laufende Befehl fertig ist …', 'info');
+    while (this.busy) if (!await new Promise<boolean>(go => this.waiting.push(go))) return;
     await this.run('command', text, fresh);
     // Neben einem Skript stehen die Diagramme schon im Blick
     if (this.figures.length && JSON.stringify(this.figures) !== JSON.stringify(before) && documents.front?.kind !== 'script') output.show('figs');

@@ -56,12 +56,9 @@ try {
   await page.waitForSelector('dialog[open]');
   check((await page.textContent('dialog[open]')).includes('noch keine Messdaten'), 'Systemidentifikation ohne Messdaten: Hinweis');
   await page.click('dialog[open] button:text-is("OK")');
-  // Der PID Tuner rechnet nach dem Erscheinen der Bedienelemente noch; ein Befehl in der Zeit wird verworfen: wiederholen
-  let hasD = false;
-  for (let i = 0; i < 12 && !hasD; i++) {
-    await page.evaluate(() => window.mp.command('var t = Linspace(0, 19.9, 200); d = new IdData(t.Select(x => 1 - Math.Exp(-x / 2)).ToArray(), t.Select(x => 1.0).ToArray(), 0.1)'));
-    hasD = await page.waitForFunction(() => window.mp.output().vars.includes('d'), null, { timeout: 10_000 }).then(() => true, () => false);
-  }
+  // Der PID Tuner rechnet nach dem Erscheinen der Bedienelemente noch: der Befehl wartet in der Warteschlange und geht nicht verloren
+  void page.evaluate(() => window.mp.command('var t = Linspace(0, 19.9, 200); d = new IdData(t.Select(x => 1 - Math.Exp(-x / 2)).ToArray(), t.Select(x => 1.0).ToArray(), 0.1)'));
+  const hasD = await page.waitForFunction(() => window.mp.output().vars.includes('d'), null, { timeout: 120_000 }).then(() => true, () => false);
   check(hasD, `Messdaten d im Workspace (${(await page.evaluate(() => window.mp.output().lines)).slice(-3).join(' | ')})`);
   await cmd('System­identifikation').click();
   await page.waitForSelector('dialog[open] [role=listbox]');
