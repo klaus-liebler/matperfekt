@@ -40,7 +40,7 @@ export function adapterName(fclk: number, product = '') {
 }
 
 export function encodeFrame(f: Omit<CanFrame, 't'>, echo: number): Uint8Array<ArrayBuffer> {
-  if (f.data.length > 8) throw new Error('Nur klassisches CAN (bis 8 Byte)');
+  if (f.data.length > 8 || f.fd) throw new Error('Nur klassisches CAN (bis 8 Byte)');
   const b = new Uint8Array(GS_FRAME), v = new DataView(b.buffer);
   v.setUint32(0, echo, true);
   v.setUint32(4, ((f.ext ? (f.id & 0x1fffffff) | EFF : f.id & 0x7ff) | (f.rtr ? RTR : 0)) >>> 0, true);
@@ -100,7 +100,8 @@ export class GsUsbAdapter implements CanAdapter {
     return r.data;
   }
 
-  async start(bitrate: number, listenOnly = false) {
+  async start(bitrate: number, listenOnly = false, dataBitrate = 0) {
+    if (dataBitrate) throw new Error('CAN FD über candleLight (gs_usb) kann MatPerfekt noch nicht; den Adapter mit slcan verbinden oder FD ausschalten');
     const t = bitTiming(this.bt!, bitrate);
     await this.out(REQ.MODE, new Uint32Array([MODE_RESET, 0]));
     await this.out(REQ.BITTIMING, new Uint32Array([t.prop, t.phase1, t.phase2, t.sjw, t.brp]));

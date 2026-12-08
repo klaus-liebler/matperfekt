@@ -6,7 +6,7 @@ dekodieren, Mitschnitte auswerten und mit einem USB-CAN-Adapter (CANable) im Mon
 
 - Code: `dotnet/MatPerfekt.Compiler/Shared/DbcCore.cs` (DBC lesen, Bits packen), `Api/Can.cs` (Skript), `Simulation/CanBlocks.cs` (Blöcke)
 - Tests: `DbcTests.cs`, `CanBlockTests.cs`, `web/test/data-files.test.ts` (DBC und Mitschnitt aus dem Projekt), `web/test/can.test.ts`
-- Klassisches CAN mit bis zu 8 Byte; das Datenmodell erlaubt schon 64 Byte (CAN FD), die Adapter senden es noch nicht.
+- Klassisches CAN mit bis zu 8 Byte; CAN FD (bis 64 Byte) im Trace und mit slcan-Adaptern, die FD können (WeAct USB2CANFD).
 
 Die Beispiele hier laufen als Test (`npm run test:docs`).
 
@@ -145,7 +145,7 @@ bei t = 0,03 s: 200 1/min (gesendet bei 0,02 s)
 Blöcke senden, geht auf den Bus. Die eigenen Botschaften (Echo des Adapters) gehen nicht noch einmal in den Lauf.
 Auf dem Gerät (ESP32-S3, STM32G431) laufen die CAN-Blöcke nicht: Das Modell rechnet im Browser. Beispiel: `can-netz`.
 
-## CAN-Adapter: CANable
+## CAN-Adapter: CANable, WeAct USB2CANFD
 
 Im Tab **Gerät**, Gruppe **CAN** (Chrome oder Edge):
 
@@ -153,12 +153,23 @@ Im Tab **Gerät**, Gruppe **CAN** (Chrome oder Edge):
 |---|---|---|---|
 | candleLight (gs_usb) | CANable (candleLight) | WebUSB, 1d50:606f (auch 1209:2323) | CANable 1.0 (STM32F042, 48 MHz) und 2.0 (STM32G431); erkannt am CAN-Takt. Echo der gesendeten Botschaften vom Adapter |
 | slcan (Lawicel) | CANable (slcan) | Web Serial | Bitraten 10 k … 1 Mbit/s (S0 … S8); das Echo bildet der Treiber nach |
+| slcan mit CAN FD | CANable (slcan) | Web Serial, 0483:5740 | WeAct USB2CANFD V1 (STM32G0B1) mit Werks-Firmware: Datenbitrate 1 … 5 Mbit/s (Y1 … Y5), FD-Botschaften bis 64 Byte |
 
 Bitrate und „nur mithören“ (keine Bestätigung auf dem Bus, sicher an einem fremden Bus) stehen über dem Trace; eine
 Änderung startet den Adapter neu. Die Bitzeit für candleLight rechnet MatPerfekt aus dem CAN-Takt des Adapters
-(Abtastpunkt möglichst nah an 87,5 %). Klassisches CAN bis 8 Byte; CAN FD senden die Adapter noch nicht.
+(Abtastpunkt möglichst nah an 87,5 %).
 
-- Code: `web/src/hw/can.ts` (gemeinsame Schnittstelle), `slcan.ts`, `gs-usb.ts`, `ui/can-trace.ts`, `hw/dbc-view.ts`
+**CAN FD:** Neben der Bitrate „klassisch“ oder eine Datenbitrate (FD 1 … 5 Mbit/s) wählen; das geht nur mit slcan-Adaptern,
+die FD können (WeAct USB2CANFD, CANable 2.0 mit FD-Firmware). Botschaften mit mehr als 8 Byte gehen als FD hinaus, mit
+Umschaltung auf die Datenbitrate (BRS), wenn eine eingestellt ist. Erlaubte Längen: 0 … 8, 12, 16, 20, 24, 32, 48, 64 Byte.
+Eingabe wie candump: `123##1` + Daten (Ziffer nach `##`: 1 = mit BRS, 0 = ohne). Im Trace stehen FD-Botschaften mit
+„(FD)“ bzw. „(FD, BRS)“; der Mitschnitt schreibt sie als `123##1…`, was `CanLog.Load` liest.
+
+**WeAct USB2CANFD:** meldet sich als „USB2CANV1 ComPort“ (Werks-Firmware, slcan). „Nur mithören“ schaltet er mit `M1`
+statt `L`; der Treiber nimmt das von selbst. Ohne Bus (oder ohne zweites Gerät, das bestätigt) meldet er jede gesendete
+Botschaft als Fehler; das erscheint als „Senden gescheitert“ im Protokoll.
+
+- Code: `web/src/hw/can.ts` (gemeinsame Schnittstelle), `slcan.ts` (auch CAN FD), `gs-usb.ts` (nur klassisch), `ui/can-trace.ts`, `hw/dbc-view.ts`
 - Tests: `web/test/can.test.ts` (nachgebildete Adapter, Echtzeitlauf, Trace), `CanBlockTests.cs` (Blöcke im Kern)
 
 ## Trace und Mitschnitt

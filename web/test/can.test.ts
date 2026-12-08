@@ -105,7 +105,7 @@ function slcanPort(reject = '') {
     write(chunk) {
       const c = new TextDecoder().decode(chunk).replace('\r', '');
       written.push(c);
-      if (/^[tTrR]/.test(c)) push(enc.encode('z\r'));
+      if (/^[tTrRdDbB]/.test(c)) push(enc.encode('z\r'));
       else push(enc.encode(reject && c.startsWith(reject) ? '\x07' : '\r'));
     },
   });
@@ -118,13 +118,26 @@ describe('slcan (Web Serial)', () => {
     expect(slcanCommand({ id: 0x123, ext: false, data: bytes('DEADBEEF') })).toBe('t1234DEADBEEF');
     expect(slcanCommand({ id: 0x1abcdef, ext: true, data: bytes('01') })).toBe('T01ABCDEF101');
     expect(slcanCommand({ id: 0x7ff, ext: false, data: new Uint8Array(2), rtr: true })).toBe('r7FF2');
-    expect(() => slcanCommand({ id: 1, ext: false, data: new Uint8Array(12) })).toThrow('8 Byte');
+    expect(() => slcanCommand({ id: 1, ext: false, data: new Uint8Array(10) })).toThrow('10 Byte geht nicht');
     expect(frameText({ ...parseSlcan('t1234DEADBEEF')! })).toBe('123#DEADBEEF');
     expect(frameText({ ...parseSlcan('T01ABCDEF2BEEF1A2B')! })).toBe('01ABCDEF#BEEF');   // mit Zeitstempel dahinter
     expect(parseSlcan('r7FF2')).toMatchObject({ id: 0x7ff, rtr: true });
     expect(parseSlcan('z')).toBeUndefined();
     expect(parseSlcan('t1239')).toBeUndefined();
     expect(parseSlcan('t12380011')).toBeUndefined();
+  });
+  it('CAN FD: Befehle d/D/b/B mit DLC', () => {
+    const d12 = Uint8Array.from({ length: 12 }, (_, i) => i);
+    expect(slcanCommand({ id: 0x123, ext: false, data: d12 })).toBe('d1239000102030405060708090A0B');
+    expect(slcanCommand({ id: 0x123, ext: false, data: bytes('01'), fd: true, brs: true })).toBe('b123101');
+    expect(slcanCommand({ id: 0x1abcdef, ext: true, data: new Uint8Array(64), brs: true })).toMatch(/^B01ABCDEFF0{128}$/);
+    expect(() => slcanCommand({ id: 1, ext: false, data: new Uint8Array(0), fd: true, rtr: true })).toThrow('RTR');
+    const f = parseSlcan('b1239000102030405060708090A0B')!;
+    expect(f).toMatchObject({ id: 0x123, ext: false, fd: true, brs: true });
+    expect(f.data.length).toBe(12);
+    expect(frameText(f)).toBe('123##1000102030405060708090A0B');
+    expect(frameText(parseSlcan('D01ABCDEF2BEEF')!)).toBe('01ABCDEF##0BEEF');
+    expect(parseSlcan('d123900')).toBeUndefined();   // 12 Byte angekündigt, 1 geliefert
   });
   it('öffnet mit Bitrate, empfängt, sendet mit Echo', async () => {
     const p = slcanPort(), a = await SlcanAdapter.connect(p.port, () => 0);
@@ -149,6 +162,36 @@ describe('slcan (Web Serial)', () => {
     await expect(a.start(333000)).rejects.toThrow('kennt 333000');
     const q = slcanPort('S'), b = await SlcanAdapter.connect(q.port, () => 0);
     await expect(b.start(500000)).rejects.toThrow('lehnt „S6“ ab');
+  });
+  it('WeAct: nur mithören mit M1, wieder normal mit M0', async () => {
+    const p = slcanPort('L'), a = await SlcanAdapter.connect(p.port, () => 0);
+    await a.start(500000, true);
+    expect(p.written).toEqual(['C', 'S6', 'L', 'M1', 'O']);
+    p.written.length = 0;
+    await a.start(500000);
+    expect(p.written).toEqual(['C', 'S6', 'M0', 'O']);
+    // Ohne Bus meldet WeAct jede gesendete Botschaft mit \x07: einmal je Sekunde als Fehler
+    const errors: string[] = [];
+    a.onError = m => errors.push(m);
+    p.receive('\x07\x07\x07');
+    await new Promise(r => setTimeout(r, 0));
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatch('Senden gescheitert');
+  });
+  it('CAN FD: Datenbitrate mit Y, Senden mit BRS', async () => {
+    const p = slcanPort(), a = await SlcanAdapter.connect(p.port, () => 0);
+    const got: CanFrame[] = [];
+    a.onFrame = f => got.push(f);
+    await a.start(500000, false, 2000000);
+    expect(p.written).toEqual(['C', 'S6', 'Y2', 'O']);
+    await a.send({ id: 0x100, ext: false, data: new Uint8Array(16) });
+    expect(p.written.at(-1)).toBe('b100A' + '00'.repeat(16));
+    expect(got.at(-1)).toMatchObject({ fd: true, brs: true, tx: true });
+    await a.send({ id: 0x101, ext: false, data: bytes('01') });   // klassisch bleibt klassisch
+    expect(p.written.at(-1)).toBe('t101101');
+    await expect(a.start(500000, false, 8000000)).rejects.toThrow('Datenbitrate');
+    const q = slcanPort('Y'), b = await SlcanAdapter.connect(q.port, () => 0);
+    await expect(b.start(500000, false, 2000000)).rejects.toThrow('kann der Adapter FD');
   });
 });
 
@@ -278,6 +321,11 @@ describe('CAN-Trace im Tab Gerät', () => {
     expect(() => parseFrameText('800#00')).toThrow('zu groß');
     expect(() => parseFrameText('123#ABC')).toThrow('ganze Bytes');
     expect(() => parseFrameText('hallo')).toThrow('Format');
+    expect(parseFrameText('123##1' + '11'.repeat(12))).toMatchObject({ fd: true, brs: true, id: 0x123 });
+    expect(parseFrameText('123##0AB')).toMatchObject({ fd: true, brs: false });
+    expect(frameText(parseFrameText('123##0AB'))).toBe('123##0AB');
+    expect(() => parseFrameText('123##1' + '11'.repeat(10))).toThrow('10 Byte');
+    expect(() => parseFrameText('123#' + '11'.repeat(9))).toThrow('höchstens 8');
   });
 });
 

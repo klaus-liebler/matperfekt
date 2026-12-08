@@ -10,7 +10,7 @@ import type { Transport } from '../hw/link';
 import type { BoardId } from '../engine/boards';
 import { log } from '../log';
 import { project } from '../project/project';
-import { canAdapter, onCanFrame, setCanAdapter, SLCAN_BITRATES, type CanAdapter } from '../hw/can';
+import { canAdapter, FD_DATA_BITRATES, onCanFrame, setCanAdapter, SLCAN_BITRATES, type CanAdapter } from '../hw/can';
 import { CanTrace, parseFrameText } from '../ui/can-trace';
 import { serialApi } from '../hw/webserial';
 import { withIcon } from './ribbon-icons';
@@ -51,6 +51,8 @@ export class MonitorApp extends LitElement implements WorkspaceApp {
   private canTimer = 0;
   private bitrate = Number(localStorage.getItem('mp.can.bitrate')) || 500000;
   private listenOnly = false;
+  /** Datenbitrate für CAN FD, 0: klassisches CAN */
+  private dataBitrate = Number(localStorage.getItem('mp.can.dbitrate')) || 0;
   private sendText = '123#DEADBEEF';
 
   protected createRenderRoot() { return this; }
@@ -98,8 +100,8 @@ export class MonitorApp extends LitElement implements WorkspaceApp {
       await canAdapter()?.close();
       a.onError = m => { log('CAN', m, 'error'); this.canChanged(); };
       setCanAdapter(a);
-      await a.start(this.bitrate, this.listenOnly);
-      log('CAN', `${a.name} verbunden, ${this.bitrate / 1000} kbit/s${this.listenOnly ? ', nur mithören' : ''}`);
+      await a.start(this.bitrate, this.listenOnly, this.dataBitrate);
+      log('CAN', `${a.name} verbunden, ${this.bitrate / 1000} kbit/s${this.dataBitrate ? `, CAN FD ${this.dataBitrate / 1e6} Mbit/s` : ''}${this.listenOnly ? ', nur mithören' : ''}`);
     } catch (e) {
       if ((e as Error).name !== 'NotFoundError') log('CAN', (e as Error).message, 'error'); // NotFoundError: Auswahl abgebrochen
     }
@@ -113,7 +115,8 @@ export class MonitorApp extends LitElement implements WorkspaceApp {
   }
   private async restartCan() {
     localStorage.setItem('mp.can.bitrate', String(this.bitrate));
-    try { await canAdapter()?.start(this.bitrate, this.listenOnly); } catch (e) { log('CAN', (e as Error).message, 'error'); }
+    localStorage.setItem('mp.can.dbitrate', String(this.dataBitrate));
+    try { await canAdapter()?.start(this.bitrate, this.listenOnly, this.dataBitrate); } catch (e) { log('CAN', (e as Error).message, 'error'); }
     this.tick++;
   }
   private async sendFrame() {
@@ -149,12 +152,16 @@ export class MonitorApp extends LitElement implements WorkspaceApp {
         <select title="Bitrate" @change=${(e: Event) => { this.bitrate = +(e.target as HTMLSelectElement).value; void this.restartCan(); }}>
           ${SLCAN_BITRATES.map(b => html`<option value=${b} ?selected=${b === this.bitrate}>${b / 1000} kbit/s</option>`)}
         </select>
+        <select title="CAN FD: Datenbitrate (nur slcan, z. B. WeAct USB2CANFD, CANable 2.0)" @change=${(e: Event) => { this.dataBitrate = +(e.target as HTMLSelectElement).value; void this.restartCan(); }}>
+          <option value="0" ?selected=${!this.dataBitrate}>klassisch</option>
+          ${FD_DATA_BITRATES.map(b => html`<option value=${b} ?selected=${b === this.dataBitrate}>FD ${b / 1e6} Mbit/s</option>`)}
+        </select>
         <label title="Keine Bestätigung (ACK) senden: am fremden Bus sicher mithören"><input type="checkbox" .checked=${this.listenOnly}
           @change=${(e: Event) => { this.listenOnly = (e.target as HTMLInputElement).checked; void this.restartCan(); }}> nur mithören</label>
         <select title="DBC aus dem Projekt: Signale im Klartext" @change=${(e: Event) => void this.useDbc((e.target as HTMLSelectElement).value)}>
           <option value="">ohne DBC</option>${dbcs.map(f => html`<option value=${f} ?selected=${f === t.dbcName}>${f}</option>`)}
         </select>
-        <input class="can-send" .value=${this.sendText} title="Botschaft wie candump: Kennung#Daten" @input=${(e: Event) => { this.sendText = (e.target as HTMLInputElement).value; }}
+        <input class="can-send" .value=${this.sendText} title="Botschaft wie candump: Kennung#Daten, CAN FD Kennung##1Daten (bis 64 Byte)" @input=${(e: Event) => { this.sendText = (e.target as HTMLInputElement).value; }}
           @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter') void this.sendFrame(); }}>
         <button ?disabled=${!a || this.listenOnly} @click=${() => void this.sendFrame()}>Senden</button>
         <span class="can-count">${t.count} Botschaften</span>
@@ -182,7 +189,7 @@ export class MonitorApp extends LitElement implements WorkspaceApp {
       { id: 'device-hw', label: 'Hardware', groups: [
         { label: 'CAN', commands: [
           { id: 'can-gs', label: 'CANable (candleLight)', icon: 'can', disabled: !!canAdapter(), title: 'CAN-Adapter mit candleLight-Firmware (gs_usb) über WebUSB verbinden: CANable 1.0/2.0 (Chrome/Edge)', run: () => void this.connectCan('gs_usb') },
-          { id: 'can-slcan', label: 'CANable (slcan)', icon: 'can', size: 'small', disabled: !!canAdapter(), title: 'CAN-Adapter mit slcan-Firmware über Web Serial verbinden (Chrome/Edge)', run: () => void this.connectCan('slcan') },
+          { id: 'can-slcan', label: 'CANable (slcan)', icon: 'can', size: 'small', disabled: !!canAdapter(), title: 'CAN-Adapter mit slcan-Firmware über Web Serial verbinden: CANable, WeAct USB2CANFD (auch CAN FD) (Chrome/Edge)', run: () => void this.connectCan('slcan') },
           withIcon({ id: 'can-off', label: 'CAN trennen', icon: 'stop', size: 'small', disabled: !canAdapter(), title: 'CAN-Adapter freigeben', run: () => void this.disconnectCan() }),
           { id: 'can-save', label: 'Mitschnitt speichern', icon: 'save', size: 'small', disabled: !this.trace.count, title: 'Alle Botschaften als candump-Log (.log) ins Projekt; im Skript mit CanLog.Load lesen', run: () => void this.saveTrace() },
         ] },
