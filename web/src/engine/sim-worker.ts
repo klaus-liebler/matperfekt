@@ -14,7 +14,7 @@ self.onmessage = async (e: MessageEvent<SimRequest>) => {
     setDotnetBase(e.data.base);
     // Roslyn (gut 5 MB) nur für Modelle mit eigenen C#-Blöcken nachladen
     // Auch für den Block „C#-Funktion“: dessen Code übersetzt der Kern selbst
-    const csharp = ('csharp' in e.data && e.data.csharp) || ('model' in e.data && e.data.model.includes('"type":"CsFunction"'));
+    const csharp = ('csharp' in e.data && e.data.csharp) || ('model' in e.data && (e.data.model.includes('"type":"CsFunction"') || e.data.model.includes('"type":"StateChart"')));
     post(handle(await (csharp ? withRoslyn() : loadDotnet()), e.data));
   } catch (err) {
     post({ id: e.data.id, type: 'failed', message: (err as Error).message });

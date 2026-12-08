@@ -160,6 +160,11 @@ function draw(bt: BlockType, p: (name: string) => ParamValue, h: number): { w: n
     case 'DFlipFlop': return pins(['D', '>'], ['Q', 'Q̄'], h);
     case 'JKFlipFlop': return pins(['J', 'K', '>'], ['Q', 'Q̄'], h);
     case 'Counter': return { w: 60, art: text(30, 18, p('Richtung') === 1 ? 'n−1' : 'n+1', 'small') + text(30, 32, 'Zähler', 'small') };
+    case 'StateChart': {
+      const names = [...String(p('Diagramm')).matchAll(/^\s*([A-Za-zÄÖÜäöüß_]\w*)\s*:\s*$/gm)].map(m => m[1]).filter(n => !/^(entry|en|during|du|exit|ex)$/.test(n));
+      return { w: 90, art: '<rect class="axes" x="10" y="9" width="26" height="13" rx="5"/><rect class="axes" x="54" y="9" width="26" height="13" rx="5"/><path class="axes" d="M36 15.5H52M49 13L53 15.5L49 18"/>'
+        + text(45, 34, names.length ? cut(names.slice(0, 3).join(' · '), 16) : 'Automat', 'small') };
+    }
     case 'TruthTable': return { w: 60, art: '<path class="axes" d="M14 10H46V30H14ZM14 17H46M14 24H46M30 10V30"/>' };
     case 'SampleHold': return { w: 60, art: text(30, 24, 'S/H') + text(8, portY(2, 1, h) + 4, 's', 'small') };
     case 'Statistics': return label(['ū', 'RMS', 'σ', 'σ²'][Number(p('Funktion'))] ?? '?');

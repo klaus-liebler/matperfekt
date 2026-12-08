@@ -12,6 +12,7 @@ Ein Modell simuliert sofort nach dem Öffnen. Parameter lassen sich rechts ände
 | `sinus-rauschen-filter` | Verrauschter Sinus, mit PT1 geglättet |
 | `digitaler-regler` | Abgetasteter PI-Regler mit Halteglied, Strecke mit Totzeit |
 | `zweipunktregler` | Heizung mit Relais und Hysterese |
+| `heizung-zustandsautomat` | Dieselbe Aufgabe mit dem Block „Zustandsautomat“ (Stateflow-Teilmenge): Zustände Aus und Ein, Übergänge bei 19 °C und 21 °C, Mindestlaufzeit 5 s über `after(5)`, Zahl der Einschaltungen und aktiver Zustand im Scope. Beschreibung: `docs/zustandsautomat.md` |
 | `trigger` | Stoppzeit inf mit den Blöcken Trigger Start und Trigger Stop: Der Lauf beginnt mit der steigenden Flanke des Tasters (0,5 s Vorlauf bleiben) und endet 1 s nach der fallenden. Mit einem Taster am Gerät (Digitaler Eingang statt Puls) wie ein Oszilloskop in Echtzeit. |
 | `rgb-led` | Drei um 120° versetzte Sinus steuern die RGB-LED eines ESP32-S3 DevKit (Block „On Board RGB LED“, GPIO 48, bei manchen Boards 38): Die Farbe läuft im Kreis. Ohne Board zeigt der Block die Farbe selbst. Mit Board **Echtzeit** oder **Auf Gerät** starten. |
 | `tank` | Tank mit Ablauf. Die Blöcke benutzen die Variablen `u0`, `c1` und `c2`: erst `skripte/06-tank-parameter` ausführen |

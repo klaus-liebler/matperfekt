@@ -1,0 +1,137 @@
+{
+  "format": "matperfekt-model",
+  "version": 1,
+  "name": "Heizung mit Zustandsautomat",
+  "model": {
+    "stopTime": 300,
+    "step": 0.1,
+    "solver": "rk4",
+    "blocks": [
+      {
+        "id": "Regler",
+        "type": "StateChart",
+        "x": 160,
+        "y": 60,
+        "params": {
+          "Diagramm": "// Heizung mit Mindestlaufzeit: u Raumtemperatur in °C, y1 Heizung (0/1), y2 Zahl der Einschaltungen\nvar schaltungen = 0;\nAus:\n  entry: y1 = 0;\nEin:\n  entry: y1 = 1; schaltungen = schaltungen + 1;\n  during: y2 = schaltungen;\nAus -> Ein [u < 19]\nEin -> Aus [u > 21 && after(5)]",
+          "Eingaenge": 1,
+          "Ausgaenge": 2,
+          "Zustand_ausgeben": 1
+        }
+      },
+      {
+        "id": "Raum",
+        "type": "PT1",
+        "x": 340,
+        "y": 50,
+        "params": {
+          "K": 15,
+          "T": 20
+        }
+      },
+      {
+        "id": "Außen",
+        "type": "Constant",
+        "x": 340,
+        "y": 150,
+        "params": {
+          "Wert": 10
+        }
+      },
+      {
+        "id": "Temperatur",
+        "type": "Sum",
+        "x": 480,
+        "y": 60,
+        "params": {
+          "Vorzeichen2": 1
+        }
+      },
+      {
+        "id": "Scope",
+        "type": "Scope",
+        "x": 640,
+        "y": 60,
+        "params": {
+          "Eingaenge": 3
+        }
+      }
+    ],
+    "lines": [
+      {
+        "from": {
+          "block": "Regler",
+          "port": 0
+        },
+        "to": {
+          "block": "Raum",
+          "port": 0
+        },
+        "name": "Heizung"
+      },
+      {
+        "from": {
+          "block": "Raum",
+          "port": 0
+        },
+        "to": {
+          "block": "Temperatur",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Außen",
+          "port": 0
+        },
+        "to": {
+          "block": "Temperatur",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Temperatur",
+          "port": 0
+        },
+        "to": {
+          "block": "Regler",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Temperatur",
+          "port": 0
+        },
+        "to": {
+          "block": "Scope",
+          "port": 0
+        },
+        "name": "θ"
+      },
+      {
+        "from": {
+          "block": "Regler",
+          "port": 0
+        },
+        "to": {
+          "block": "Scope",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Regler",
+          "port": 2
+        },
+        "to": {
+          "block": "Scope",
+          "port": 2
+        },
+        "name": "Zustand"
+      }
+    ]
+  },
+  "csharp": ""
+}

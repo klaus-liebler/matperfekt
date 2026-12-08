@@ -40,6 +40,14 @@ const VARIANTS: Record<string, Params[]> = {
   RSFlipFlop: [{ Vorrang: 1, Startwert: 1 }], Monoflop: [{ Dauer: 0.13, Nachtriggerbar: 1 }], Counter: [{ Reset: 1, Richtung: 1, Modulo: 3 }],
   TruthTable: [{ Eingaenge: 3, Tabelle: [0, 1, 1, 0, 1, 0, 0, 1] }, { Eingaenge: 2, Tabelle: [1, 0] }], SampleHold: [{ Modus: 1, Anfangswert: 3 }],
   Statistics: [{ Funktion: 1 }, { Funktion: 2, Reset: 1 }, { Funktion: 3 }], Extremum: [{ Funktion: 1, Reset: 1 }, { Funktion: 2 }],
+  StateChart: [{ Eingaenge: 2, Ausgaenge: 2, Zustand_ausgeben: 1, Diagramm: `var n = 0;
+A:
+  entry: y1 = u1; n = n + 1;
+  during: y2 = n * u2;
+B:
+  entry: y1 = -1;
+A -> B [u1 > 0.5]
+B -> A [after(0.3)] { n = 0; }` }],
   VariableValue: [{ Startwert: 20 }], Toggle: [{ Startwert: 1, Ein: 5, Aus: -2 }], AnalogIn: [{ Testwert: 2000 }], DigitalIn: [{ Testwert: 1 }],
 };
 const SOURCES: [string, Params][] = [['Sine', { Amplitude: 1.5, Frequenz_Hz: 0.7 }], ['Step', { Zeit: 0.5, Endwert: 0.8 }], ['Ramp', { Steigung: -0.4, Startzeit: 0.2 }]];

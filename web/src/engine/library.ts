@@ -164,6 +164,14 @@ export const library: BlockType[] = [
       { name: 'Startwert', default: 0 }, { name: 'Modulo', default: 0, help: '0: ohne Grenze. Sonst zählt der Zähler 0 … Modulo − 1 im Kreis' },
       { name: 'Reset', default: 0, check: true, help: 'Zweiter Eingang: solange ≠ 0, steht der Zähler auf dem Startwert' }] },
 
+  // Wie Stateflow (Teilmenge): Automat als Text, übersetzt im C#-Kern (dotnet/MatPerfekt.Compiler/Simulation/StateChart.cs)
+  { type: 'StateChart', category: 'Logik', label: 'Zustandsautomat', inputs: r => Math.max(0, Math.min(8, Math.round(r.p.Eingaenge))),
+    outputs: r => Math.max(1, Math.min(8, Math.round(r.p.Ausgaenge))) + (r.p.Zustand_ausgeben ? 1 : 0), directFeedthrough: r => Math.round(r.p.Eingaenge) > 0,
+    params: [{ name: 'Diagramm', default: '// Zweipunktregler mit Mindestlaufzeit: u Temperatur in °C, y Heizung (0/1)\nvar schaltungen = 0;\nAus:\n  entry: y = 0;\nEin:\n  entry: y = 1; schaltungen = schaltungen + 1;\nAus -> Ein [u < 19]\nEin -> Aus [u > 21 && after(5)]', code: true,
+      help: 'Zustände „Name:“ (der erste ist der Anfangszustand) mit „entry:“, „during:“, „exit:“ und C#-Anweisungen; Übergänge „A -> B [Bedingung] { Aktion; }“, geprüft in der Reihenfolge der Zeilen; after(s), before(s), et (Zeit im Zustand), t; Daten „var n = 0;“. Eingänge u (u1, u2 …), Ausgänge y (y1, y2 …) halten ihren Wert. Ein Schritt je Grundschritt. Läuft nur in der Simulation' },
+      { name: 'Eingaenge', default: 1, help: '0 bis 8' }, { name: 'Ausgaenge', default: 1, help: '1 bis 8' },
+      { name: 'Zustand_ausgeben', default: 0, check: true, help: 'Zusätzlicher letzter Ausgang: Nummer des aktiven Zustands (1 = erster)' }] },
+
   // ---- Unstetigkeiten ---------------------------------------------------------------------------
   { type: 'Saturation', category: 'Unstetigkeiten', label: 'Begrenzung', inputs: 1, outputs: 1, directFeedthrough: true,
     params: [{ name: 'Min', default: -1, tunable: true }, { name: 'Max', default: 1, tunable: true }] },
