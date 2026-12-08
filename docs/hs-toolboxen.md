@@ -82,7 +82,7 @@ Automatisierungstechnik im Bachelor. **Im Browser:** ob und wie es ohne Server g
 | Risk Management Toolbox | nicht geplant | – | gering | – |
 | Robotics System Toolbox | nicht geplant | – | gering | – |
 | Robust Control Toolbox | Roadmap | `norm` (H2/H∞), `loopsens`, `ureal`-light (Phase 2, P3); Sigma vorhanden | mittel | ja |
-| STM32 Microcontroller Blockset | Roadmap | Firmware für Nucleo-H743 über USB-OTG, gleiches Protokoll (Vorgabe 3, Phase 6, P2) | hoch | WebUSB |
+| STM32 Microcontroller Blockset | Roadmap | Firmware für ein STM32G431-Board (HSOS_MiniG431, WeAct G431 Core) über USB-FS, gleiches Protokoll, Flashen aus der App per USB-DFU (Vorgabe 3, Phase 6, P2) | hoch | WebUSB |
 | Satellite Communications Toolbox | nicht geplant | – | gering | – |
 | Sensor Fusion and Tracking Toolbox | Lehrkern | Seit 8.12.2026: KalmanFilter/EKF/UKF mit Predict/Correct, ComplementaryFilter, ImuFilter (Quaternion), Blöcke „Kalman-Filter“ und „Beobachter (Luenberger)“ (docs/zustandsschaetzung.md); ohne Radar/Mehrziel-Tracking, ohne Magnetometer (AHRS) | mittel | ja |
 | SerDes Toolbox | nicht geplant | – | gering | – |
@@ -149,4 +149,4 @@ Vorschlag vom 7.12.2026. Seit 8.12.2026 in der Roadmap: Punkt 1 (erweitert auf d
 4. **Optimierung** (`fminsearch`, `fzero`) und darauf **Parameteroptimierung nach ISE/ITAE** (Design Optimization).
 5. **Modellprädiktive Regelung light** (lineares MPC mit Beschränkungen, kleiner QP-Löser) für Master-Veranstaltungen.
 6. **PLC-Export** (Structured Text nach IEC 61131-3 für einfache Regler und Automaten) als Brücke zur SPS-Praxis.
-7. **STM32-Firmware** (Nucleo-H743), schon geplant: zweite Laborplattform neben ESP32-S3 und Arduino Mega.
+7. **STM32-Firmware** (STM32G431-Board), schon geplant: zweite Laborplattform neben ESP32-S3 und Arduino Mega.
