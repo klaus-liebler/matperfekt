@@ -165,6 +165,15 @@ function draw(bt: BlockType, p: (name: string) => ParamValue, h: number): { w: n
       return { w: 90, art: '<rect class="axes" x="10" y="9" width="26" height="13" rx="5"/><rect class="axes" x="54" y="9" width="26" height="13" rx="5"/><path class="axes" d="M36 15.5H52M49 13L53 15.5L49 18"/>'
         + text(45, 34, names.length ? cut(names.slice(0, 3).join(' · '), 16) : 'Automat', 'small') };
     }
+    case 'FuzzyLogic': {
+      // Namen der Ein- und Ausgänge an den Ports, in der Mitte drei Dreiecke (Zugehörigkeitsfunktionen)
+      const names = (kind: string) => [...String(p('Regler')).matchAll(new RegExp(`^\\s*${kind}\\s+([\\p{L}_][\\p{L}\\p{N}_]*)`, 'gimu'))].map(m => cut(m[1], 4));
+      const ins = names('input'), outs = names('output');
+      const tri = '<path class="axes" d="M28 26L34 14L40 26M34 26L40 14L46 26M40 26L46 14L52 26"/>';
+      if (!ins.length || !outs.length) return { w: 80, art: tri + text(40, 34, 'Fuzzy', 'small') };
+      const at = (list: string[], x: number) => list.map((s, i) => text(x, portY(list.length, i, h) + 4 - (h - 40) / 2, s, 'small')).join('');
+      return { w: 80, art: at(ins, 13) + at(outs, 67) + tri + text(40, 34, 'Fuzzy', 'small') };
+    }
     case 'TruthTable': return { w: 60, art: '<path class="axes" d="M14 10H46V30H14ZM14 17H46M14 24H46M30 10V30"/>' };
     case 'SampleHold': return { w: 60, art: text(30, 24, 'S/H') + text(8, portY(2, 1, h) + 4, 's', 'small') };
     case 'Statistics': return label(['ū', 'RMS', 'σ', 'σ²'][Number(p('Funktion'))] ?? '?');

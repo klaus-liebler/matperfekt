@@ -34,7 +34,7 @@ public static class Library
         ["LeadLag"] = () => new LeadLag(), ["Allpass"] = () => new Allpass(), ["AsymPT1"] = () => new AsymPt1(), ["IndustrialPID"] = () => new IndustrialPid(),
         ["RSFlipFlop"] = () => new RsFlipFlop(), ["DFlipFlop"] = () => new DFlipFlop(), ["JKFlipFlop"] = () => new JkFlipFlop(), ["Monoflop"] = () => new Monoflop(),
         ["Counter"] = () => new Counter(), ["TruthTable"] = () => new TruthTable(), ["SampleHold"] = () => new SampleHold(), ["Statistics"] = () => new Statistics(), ["Extremum"] = () => new Extremum(),
-        ["StateChart"] = () => new StateChartBlock(),
+        ["StateChart"] = () => new StateChartBlock(), ["FuzzyLogic"] = () => new FuzzyBlock(),
     };
 
     public static IEnumerable<string> Names => Types.Keys;

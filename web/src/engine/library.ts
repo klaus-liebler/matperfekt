@@ -80,6 +80,34 @@ const TRIGGER: ParamDef[] = [{ name: 'Flanke', default: 0, options: ['steigend',
   { name: 'Schwelle', default: 0.5, help: 'Die Flanke zählt, wenn der Eingang diese Schwelle kreuzt' },
   { name: 'Hysterese', default: 0, help: 'Erst über Schwelle + Hysterese/2 an, erst unter Schwelle − Hysterese/2 aus: Rauschen löst nicht mehrfach aus' }];
 
+/** Ports des Fuzzy-Reglers: je „input“- bzw. „output“-Zeile einer (wie FuzzyBlock.Count im Kern) */
+const fuzzyPorts = (r: Resolved, kind: string) =>
+  Math.max(1, Math.min(16, (r.s?.Regler ?? '').split('\n').filter(l => new RegExp(`^\\s*${kind}\\s+\\S`, 'i').test(l)).length));
+const FUZZY_PD = `// Fuzzy-PD-Regler: e Regelabweichung, de ihre Änderung, u Stellgröße
+input e [-1 1]
+  N trimf [-2 -1 0]
+  Z trimf [-1 0 1]
+  P trimf [0 1 2]
+input de [-1 1]
+  N trimf [-2 -1 0]
+  Z trimf [-1 0 1]
+  P trimf [0 1 2]
+output u [-1 1]
+  NB trimf [-1.5 -1 -0.5]
+  N trimf [-1 -0.5 0]
+  Z trimf [-0.5 0 0.5]
+  P trimf [0 0.5 1]
+  PB trimf [0.5 1 1.5]
+if e is N and de is N then u is NB
+if e is N and de is Z then u is N
+if e is N and de is P then u is Z
+if e is Z and de is N then u is N
+if e is Z and de is Z then u is Z
+if e is Z and de is P then u is P
+if e is P and de is N then u is Z
+if e is P and de is Z then u is P
+if e is P and de is P then u is PB`;
+
 export const library: BlockType[] = [
   // ---- Quellen ------------------------------------------------------------------------------------
   { type: 'Sine', category: 'Quellen', label: 'Sinus', inputs: 0, outputs: 1, directFeedthrough: false,
@@ -171,6 +199,11 @@ export const library: BlockType[] = [
       help: 'Zustände „Name:“ (der erste ist der Anfangszustand) mit „entry:“, „during:“, „exit:“ und C#-Anweisungen; Übergänge „A -> B [Bedingung] { Aktion; }“, geprüft in der Reihenfolge der Zeilen; after(s), before(s), et (Zeit im Zustand), t; Daten „var n = 0;“. Eingänge u (u1, u2 …), Ausgänge y (y1, y2 …) halten ihren Wert. Ein Schritt je Grundschritt. Läuft nur in der Simulation' },
       { name: 'Eingaenge', default: 1, help: '0 bis 8' }, { name: 'Ausgaenge', default: 1, help: '1 bis 8' },
       { name: 'Zustand_ausgeben', default: 0, check: true, help: 'Zusätzlicher letzter Ausgang: Nummer des aktiven Zustands (1 = erster)' }] },
+
+  // Wie der Fuzzy Logic Controller (Mamdani): Regler als Text, gerechnet im C#-Kern (dotnet/MatPerfekt.Compiler/Simulation/FuzzyBlock.cs)
+  { type: 'FuzzyLogic', category: 'Logik', label: 'Fuzzy-Regler', inputs: r => fuzzyPorts(r, 'input'), outputs: r => fuzzyPorts(r, 'output'), directFeedthrough: true,
+    params: [{ name: 'Regler', default: FUZZY_PD, code: true,
+      help: 'Je Eingang „input Name [min max]“, je Ausgang „output Name [min max]“ (in dieser Reihenfolge die Ports), darunter eingerückt die Zugehörigkeitsfunktionen „N trimf [a b c]“ (trimf, trapmf, gaussmf, gbellmf, sigmf, zmf, smf, pimf …); Regeln „if e is N and de is not P then u is NB (0.5)“. Einstellungen and min|prod, or max|probor, implication min|prod, aggregation max|sum|probor, defuzz centroid|bisector|mom|som|lom. Eingänge außerhalb des Bereichs zählen als Grenze. Dasselbe Format wie Fis.ToText() im Skript. Läuft nur in der Simulation' }] },
 
   // ---- Unstetigkeiten ---------------------------------------------------------------------------
   { type: 'Saturation', category: 'Unstetigkeiten', label: 'Begrenzung', inputs: 1, outputs: 1, directFeedthrough: true,

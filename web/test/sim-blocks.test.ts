@@ -48,6 +48,15 @@ B:
   entry: y1 = -1;
 A -> B [u1 > 0.5]
 B -> A [after(0.3)] { n = 0; }` }],
+  FuzzyLogic: [{ Regler: `defuzz mom
+input e [-1 1]
+  N trapmf [-2 -2 -0.5 0]
+  P trapmf [0 0.5 2 2]
+output u [0 1]
+  L trimf [0 0 1]
+  H gaussmf [0.3 1]
+if e is N then u is L
+if e is not N then u is H (0.7)` }],
   VariableValue: [{ Startwert: 20 }], Toggle: [{ Startwert: 1, Ein: 5, Aus: -2 }], AnalogIn: [{ Testwert: 2000 }], DigitalIn: [{ Testwert: 1 }],
 };
 const SOURCES: [string, Params][] = [['Sine', { Amplitude: 1.5, Frequenz_Hz: 0.7 }], ['Step', { Zeit: 0.5, Endwert: 0.8 }], ['Ramp', { Steigung: -0.4, Startzeit: 0.2 }]];
