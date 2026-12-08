@@ -23,8 +23,9 @@ import { learn } from './learn/learn';
 import { output } from './workspaces/output-panel';
 import { autoLayout } from './script/host';
 import { serialize, usesCSharp } from './model-io';
-import { openProjectFile } from './project/editors';
+import { docFromText, openProjectFile } from './project/editors';
 import { registerServiceWorker, watchStaleVersion } from './sw-client';
+import { sharedFrom } from './project/share';
 import { skippedText, takeHandover, type Handover } from './tutorial/handover';
 
 const shell = document.querySelector('app-shell') as AppShell;
@@ -154,6 +155,7 @@ void shell.updateComplete.then(async () => {
   // Aus einem Tutorial zurück (Knopf „Workspace konservieren …“): dessen Skript und Variablen übernehmen
   const handover = takeHandover();
   if (handover) await guarded('Workspace übernehmen', () => adoptHandover(handover));
+  await guarded('Geteilten Link öffnen', () => openShared());
 });
 
 /**
@@ -175,6 +177,17 @@ async function adoptHandover(h: Handover) {
     output.print(`Übernommen: ${names.join(', ')}`, 'info');
   } else output.print('Der Versuch hatte keine übertragbaren Variablen.', 'info');
   if (h.workspace.skipped.length) output.print(`Nicht übertragbar (bitte neu erzeugen, z. B. mit dem Skript): ${skippedText(h.workspace)}`, 'info');
+}
+
+/** Link aus „Link teilen“ (project/share.ts): Datei als ungespeicherte Kopie öffnen, Fragment aus der Adresse nehmen. */
+async function openShared() {
+  const hash = location.hash;
+  if (!hash.startsWith('#/teilen')) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  const f = await sharedFrom(hash);
+  if (!f) return;
+  documents.activate(docFromText(f.kind, f.name, f.text, false));
+  log('Projekt', `Geteilte Datei „${f.name}“ als Kopie geöffnet. Speichern legt sie im Projektordner ab.`);
 }
 
 registerServiceWorker();

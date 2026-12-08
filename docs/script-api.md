@@ -29,10 +29,11 @@ Ein Laufzeitfehler steht beim Abschnitt, in dem er auftrat.
 | Textzeilen im Live Editor | Kommentarzeilen `//` am Anfang eines Abschnitts: Absätze (Leerzeile trennt), Listen mit `- `, `**fett**`, `*kursiv*`, `` `Code` ``, Überschriften `#` |
 | Gleichungen (LaTeX) | `$…$` im Text, `$$…$$` als eigene Zeile, gesetzt vom selben Formelsatz wie die Diagrammbeschriftungen |
 | Ausgabe neben/unter dem Code | `Print`-Ausgaben und Diagramme beim Abschnitt, der sie erzeugt hat (das Diagramm bei der Zeile, die es zuletzt geändert hat) |
+| Teilen über MATLAB Drive | „Link teilen“, siehe unten |
 | `publish('skript.m')` | „Publish“: Bericht `html/<Skript>.html` im Projekt, Diagramme als SVG eingebettet, ohne Abhängigkeiten |
 | Export als PDF | „Drucken/PDF“ öffnet den Druckdialog des Browsers („Als PDF speichern“) |
 
-Teilen per Link gibt es nicht: MatPerfekt hat keinen Server, der Skripte speichert. Der HTML-Bericht ist eine einzelne Datei und lässt sich weitergeben.
+„Link teilen“ (Skript und Modell) kopiert einen Link, der die Datei selbst enthält: komprimiert hinter `#/teilen?d=`. Dieser Teil der Adresse geht nicht an den Server. Wer den Link öffnet, bekommt eine ungespeicherte Kopie; Speichern legt sie im Projektordner ab. Über 32 KB wird der Link zu lang für Mail und Messenger, dann die Datei selbst weitergeben. Der HTML-Bericht ist ebenfalls eine einzelne Datei.
 
 ```csharp test
 // Sprungantwort eines PT1-Glieds $G(s) = \frac{K}{1 + sT}$

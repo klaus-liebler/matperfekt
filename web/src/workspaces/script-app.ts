@@ -9,7 +9,7 @@ import { loadMonaco, monacoNow, type Monaco } from '../editor/monaco';
 import { confirmDialog } from '@klaus-liebler/ui-shell/shell/dialogs.ts';
 import { log } from '../log';
 import type { TextDoc } from '../project/documents';
-import { guarded } from '../project/editors';
+import { copyShareLink, guarded } from '../project/editors';
 import { project } from '../project/project';
 import { scripts } from '../script/engine';
 import { isReport, report } from '../script/publish';
@@ -99,6 +99,7 @@ export class ScriptApp extends LitElement implements WorkspaceApp {
         ] },
         { label: 'Live', commands: [
           { id: 'live', label: 'Live-Skript', icon: 'page', disabled: idle, title: 'Ausführen und als Dokument zeigen: Text aus Kommentaren (mit $Formeln$), Code, Ausgabe und Diagramme je Abschnitt', run: () => void this.runLive() },
+          { id: 'share', label: 'Link teilen', icon: 'network', disabled: !this.doc, title: 'Link mit dem Skript in die Zwischenablage kopieren (ohne Server: der Inhalt steht im Link)', run: () => void guarded('Link teilen', () => copyShareLink(this.doc!)) },
           { id: 'print', label: 'Drucken/PDF', icon: 'export', disabled: !scripts.live, title: 'Live-Skript drucken oder als PDF speichern', run: () => this.print() },
         ] },
         { label: 'Ausgabe', commands: [

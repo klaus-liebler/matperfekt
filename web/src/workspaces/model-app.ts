@@ -46,7 +46,7 @@ import { formatVector, ownInputsOf, parseVector, portable, rangeOf, resolve, typ
 import { exposeParam, shiftPorts, unexposeParam } from '../engine/param-ports';
 import { log } from '../log';
 import { ModelDoc, documents } from '../project/documents';
-import { createFile } from '../project/editors';
+import { copyShareLink, createFile, guarded } from '../project/editors';
 import { project } from '../project/project';
 import { explorerShown, toggleExplorer } from '../project/project-explorer';
 import { connectedDevice, deviceConnection, ensureDevice, type MonitorApp } from './monitor-app';
@@ -446,6 +446,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
         { label: 'Modell', commands: [
           { id: 'code', label: 'C#-Code', icon: 'build', disabled: !d?.code, title: 'C#-Blöcke öffnen, die dieses Modell benutzt', run: () => documents.activate(d!.code!) },
           { id: 'export', label: 'Exportieren', icon: 'export', disabled: noDoc, title: 'Kopie als Datei außerhalb des Projekts speichern', run: () => void this.exportFile() },
+          { id: 'share', label: 'Link teilen', icon: 'network', disabled: noDoc, title: 'Link mit dem Modell in die Zwischenablage kopieren (ohne Server: der Inhalt steht im Link)', run: () => void guarded('Link teilen', () => copyShareLink(d!)) },
         ] },
       ] },
       { id: 'hw', label: HW_TAB, groups: [

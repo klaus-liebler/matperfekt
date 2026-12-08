@@ -1,4 +1,5 @@
 // Dokumente und Projektdateien: öffnen, speichern, schließen, umbenennen, löschen.
+import { shareLink } from './share';
 import { choiceDialog, confirmDialog, messageDialog, promptDialog } from '@klaus-liebler/ui-shell/shell/dialogs.ts';
 import { log } from '../log';
 import { parse, serialize } from '../model-io';
@@ -43,12 +44,21 @@ export async function guarded(what: string, action: () => Promise<unknown>): Pro
 }
 
 /** Dokument aus einem Dateiinhalt. Wirft bei kaputten Dateien. */
-export function docFromText(kind: FileKind, name: string, text: string): FileDoc {
-  if (kind !== 'model') return new TextDoc(kind, name, text);
+export function docFromText(kind: FileKind, name: string, text: string, saved = true): FileDoc {
+  if (kind !== 'model') return new TextDoc(kind, name, text, saved);
   const file = parse(text);
   // Der C#-Code im Modell bekommt erst einen Tab, wenn man ihn öffnet
   const code = !file.csharp ? undefined : documents.list.find((d): d is TextDoc => d.kind === 'blocks' && (d as TextDoc).text === file.csharp) ?? new TextDoc('blocks', `C#-Code von ${name}`, file.csharp);
-  return new ModelDoc(name, file.model, code);
+  return new ModelDoc(name, file.model, code, saved);
+}
+
+/** Kopiert einen Link mit der Datei (Teilen ohne Server, project/share.ts) in die Zwischenablage. */
+export async function copyShareLink(d: FileDoc): Promise<void> {
+  const text = d instanceof ModelDoc ? d.fileText(d.name) : (d as TextDoc).text;
+  const link = await shareLink({ kind: d.kind as FileKind, name: d.name, text });
+  await navigator.clipboard.writeText(link);
+  log('Projekt', `Link auf „${d.name}“ kopiert (${(link.length / 1000).toFixed(1)} KB). Wer ihn öffnet, bekommt eine Kopie; nichts geht an einen Server.`);
+  await messageDialog({ title: 'Link kopiert', message: `Der Link enthält „${d.name}“ selbst (${(link.length / 1000).toFixed(1)} KB) und liegt in der Zwischenablage. Wer ihn öffnet, bekommt eine ungespeicherte Kopie. Der Inhalt steht hinter # und geht nicht an den Server.` });
 }
 
 export async function save(d: FileDoc): Promise<boolean> {
