@@ -3,10 +3,11 @@
 /** Text: Name (bei Textparametern) oder Ausdruck mit Workspace-Variablen (engine/expressions.ts) */
 export type ParamValue = number | number[] | string;
 export interface ParamDef { name: string; default: ParamValue; tunable?: boolean; help?: string; /** Auswahl, gespeichert als Nummer */ options?: string[]; /** 0 oder 1 */ check?: boolean; /** Text ist eine Taste */ key?: boolean;
+  /** Mehrzeiliger Text (Code), geht als Text an den Simulationskern */ code?: boolean;
   /** Nur dann von Bedeutung. Darf nicht von einstellbaren Parametern abhängen. */ when?: (p: Record<string, number>) => boolean }
 
 /** Parameter eines Blocks, getrennt nach Skalaren und Vektoren. ports: einstellbare Parameter, die als Eingang herausgeführt sind */
-export interface Resolved { p: Record<string, number>; v: Record<string, number[]>; ports?: string[] }
+export interface Resolved { p: Record<string, number>; v: Record<string, number[]>; ports?: string[]; /** Texte für den Kern (Parameter mit code) */ s?: Record<string, string> }
 
 type PerParams<T> = T | ((r: Resolved) => T);
 
@@ -41,7 +42,7 @@ export function resolve(bt: BlockType, params: Record<string, ParamValue>, ports
   if (exposed?.length) r.ports = exposed;
   for (const d of bt.params) {
     const given = params[d.name] ?? d.default, value = typeof given === 'string' ? d.default : given;
-    if (typeof value === 'string') continue; // Textparameter
+    if (typeof value === 'string') { if (d.code) (r.s ??= {})[d.name] = typeof given === 'string' ? given : value; continue; } // Textparameter
     if (Array.isArray(d.default)) r.v[d.name] = Array.isArray(value) ? value : [value];
     else r.p[d.name] = Array.isArray(value) ? (value[0] ?? 0) : value;
   }

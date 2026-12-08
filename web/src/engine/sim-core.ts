@@ -16,7 +16,7 @@ export function coreModel(m: Model): string {
   return JSON.stringify({
     stopTime: m.stopTime, step: m.step, solver: m.solver ?? 'rk4', ...(m.solver === 'ode45' && m.relTol && { relTol: m.relTol }), ...(m.solver === 'ode45' && m.maxStep && { maxStep: m.maxStep }),
     // Ausgänge im obersten Modell zeichnet der Kern wie „To Workspace“ auf (Outport-Logging)
-    blocks: m.blocks.map(b => { const bt = byType.get(b.type); const r = bt ? resolve(bt, b.params, b.ports) : { p: {}, v: {} }; return { id: b.id, type: outports.has(b.id) ? 'ToWorkspace' : b.type, p: r.p, v: r.v, ...(r.ports && { ports: r.ports }) }; }),
+    blocks: m.blocks.map(b => { const bt = byType.get(b.type); const r = bt ? resolve(bt, b.params, b.ports) : { p: {}, v: {} }; return { id: b.id, type: outports.has(b.id) ? 'ToWorkspace' : b.type, p: r.p, v: r.v, ...(r.ports && { ports: r.ports }), ...(r.s && { s: r.s }) }; }),
     lines: m.lines.map(l => ({ from: l.from, to: l.to })),
   }, (_k, v) => (typeof v === 'number' && !Number.isFinite(v) ? String(v) : v)); // "Infinity" und "NaN" liest .NET als Zahl
 }

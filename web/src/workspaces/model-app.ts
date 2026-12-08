@@ -856,6 +856,15 @@ export class ModelApp extends LitElement implements WorkspaceApp {
         this.setParam(b, d.name, ['Delete', 'Backspace', 'Escape'].includes(e.key) ? '' : e.key);
         this.requestUpdate();
       }}>`;
+    // Code (C#-Funktion): mehrzeilig, Tab rückt ein, übernommen beim Verlassen
+    if (d.code) return html`<textarea class="ma-param ma-code" spellcheck="false" rows=${Math.min(14, Math.max(4, String(cur).split('\n').length + 1))} title=${d.help ?? ''} .value=${this.field(String(cur))}
+      @keydown=${(e: KeyboardEvent) => {
+        if (e.key !== 'Tab' || e.shiftKey) return;
+        e.preventDefault();
+        const t = e.target as HTMLTextAreaElement, a = t.selectionStart;
+        t.setRangeText('    ', a, t.selectionEnd, 'end');
+      }}
+      @change=${(e: Event) => { this.setParam(b, d.name, (e.target as HTMLTextAreaElement).value || d.default); this.requestUpdate(); }}></textarea>`;
     const error = typeof cur === 'string' && !isText ? this.values.get(cur)?.error : undefined;
     const value = typeof cur === 'string' ? cur : formatVector(Array.isArray(cur) ? cur : [cur]);
     return html`<input type="text" spellcheck="false" class="ma-param ${error ? 'bad' : ''}" .value=${this.field(value)} title=${d.help ?? (vector ? 'Zahlen mit Leerzeichen getrennt oder Ausdruck' : 'Zahl oder Ausdruck mit Variablen aus dem Workspace')}

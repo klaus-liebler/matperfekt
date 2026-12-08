@@ -1,4 +1,4 @@
-// Modelleditor im echten Browser: Leitungen, Signalnamen, Scopes, Simulationseinstellungen, Workspace-Variablen.
+// Modelleditor im echten Browser: Leitungen, Signalnamen, Scopes, Simulationseinstellungen, Workspace-Variablen, C#-Funktion.
 // Voraussetzung: npm run build:dotnet && npm run build
 import { launch } from './browser.mjs';
 import { preview } from 'vite';
@@ -585,6 +585,25 @@ w = Abs(Fft([1, 2, 3, 4]))[0] + Eig(A)[0].Real`));
   });
   check(axes === 2, `Scope „je Eingang“: ${axes} Achsen untereinander`);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/scope-achsen.png` });
+
+  // C#-Funktion: Code im mehrzeiligen Feld, der Kern übersetzt ihn im Worker (Roslyn wird dort nachgeladen)
+  const fnIds = await page.evaluate(() => {
+    const e = window.mp.editor; e.addBlock('CsFunction', 700, 900); const f = e.selected.id; e.addBlock('ToWorkspace', 900, 900); const w = e.selected.id;
+    const src = e.model.blocks.find(x => x.type === 'Constant').id;
+    e.model.lines.push({ from: { block: src, port: 0 }, to: { block: f, port: 0 } }, { from: { block: f, port: 0 }, to: { block: w, port: 0 } });
+    e.onChange(); e.render(); e.select({ kind: 'block', id: f });
+    return { f, w, c: e.model.blocks.find(x => x.id === src).params.Wert ?? 1 };
+  });
+  await page.waitForSelector('.ma-props textarea.ma-code');
+  await page.fill('.ma-props textarea.ma-code', 'double k = 3;\ny = k * u + 1;');
+  await page.locator('.ma-props textarea.ma-code').dispatchEvent('change');
+  const fnOut = await page.evaluate(async ({ w }) => (await window.mp.simulate()).recorded[w]?.at(-1), fnIds);
+  check(fnOut === 3 * Number(fnIds.c) + 1, `C#-Funktion rechnet y = 3·u + 1 (${fnOut})`);
+  await page.fill('.ma-props textarea.ma-code', 'y = k * u;');
+  await page.locator('.ma-props textarea.ma-code').dispatchEvent('change');
+  const fnErr = await page.evaluate(async () => { try { await window.mp.simulate(); return 'kein Fehler'; } catch (e) { return e.message; } });
+  check(/Zeile 1/.test(fnErr) && /'k'/.test(fnErr), `C#-Funktion: Fehler mit Zeile (${fnErr})`);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/csharp-funktion.png` });
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/modell.png` });
 } catch (e) {
   check(false, 'Ausnahme: ' + e.stack);

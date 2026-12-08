@@ -154,7 +154,7 @@ Gegliedert wie die Simulink-Bibliotheken. Fett = P1.
 | Signal Routing | **Goto/From** (**erledigt 6.12.2026:** beim Auflösen des Modells durch Leitungen ersetzt, lokal je Ebene oder global; fehlende/doppelte Namen als Fehler am Block), **Multiport Switch**, **Manual Switch** (beide Schalter **erledigt 6.12.2026**: Handschalter per Doppelklick, auch im Lauf; Mehrfachschalter mit 2–7 Dateneingängen, Zählung ab 1 oder 0) |
 | Sinks | **Stop Simulation**, **Terminator** (**erledigt 6.12.2026**; Simulation beenden auch auf dem Gerät, schon bei t = 0) |
 | Ports & Subsystems | Enabled/Triggered Subsystem, If/Switch Case |
-| User-Defined | **C#-Funktionsblock im Modell** (wie MATLAB Function: Code direkt im Block, ohne eigene Datei) |
+| User-Defined | **C#-Funktionsblock im Modell** (wie MATLAB Function: Code direkt im Block, ohne eigene Datei; **erledigt 8.12.2026:** Block „C#-Funktion“ in „Mathematik“, 0–8 Eingänge u/u1…, 1–8 Ausgänge y/y1…, Zeit t, Math ohne Präfix; der C#-Kern übersetzt den Code mit Roslyn, Fehler mit Zeile am Block; ohne Gedächtnis, nur Simulation. `docs/csharp-funktion.md`, `FunctionBlockTests`, `e2e-model.mjs`) |
 | Dashboard | **Slider, Knob, Toggle, Lamp, Gauge, Display** im Diagramm. Wichtig für Monitor & Tune |
 | Streckenbibliothek | **Schwebekörper (Totzeit + PT1 nach Küpfmüller) und Füllstand (mit Kennlinienglied)** zuerst, jeweils als Modell und als Hardware-Aufbau. Später DC-Motor, Feder-Masse-Dämpfer, Wärmestrecke |
 

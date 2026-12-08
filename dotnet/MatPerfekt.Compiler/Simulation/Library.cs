@@ -30,7 +30,7 @@ public static class Library
         ["RelationalOperator"] = () => new Relational(false), ["CompareToConstant"] = () => new Relational(true), ["LogicalOperator"] = () => new Logical(),
         ["Quantizer"] = () => new Quantizer(), ["Backlash"] = () => new Backlash(), ["ManualSwitch"] = () => new ManualSwitch(), ["MultiportSwitch"] = () => new MultiportSwitch(),
         ["Derivative"] = () => new Derivative(), ["Terminator"] = () => new Terminator(),
-        ["ZeroPole"] = () => new ZeroPole(), ["StateSpace"] = () => new StateSpace(), ["DiscreteTransferFcn"] = () => new DiscreteTransferFcn(), ["DiscreteStateSpace"] = () => new DiscreteStateSpace(), ["RecursiveArx"] = () => new RecursiveArxBlock(), ["KalmanFilter"] = () => new KalmanFilterBlock(), ["Mpc"] = () => new MpcBlock(), ["Luenberger"] = () => new LuenbergerObserver(),
+        ["ZeroPole"] = () => new ZeroPole(), ["StateSpace"] = () => new StateSpace(), ["DiscreteTransferFcn"] = () => new DiscreteTransferFcn(), ["DiscreteStateSpace"] = () => new DiscreteStateSpace(), ["RecursiveArx"] = () => new RecursiveArxBlock(), ["KalmanFilter"] = () => new KalmanFilterBlock(), ["Mpc"] = () => new MpcBlock(), ["CsFunction"] = () => new FunctionBlock(), ["Luenberger"] = () => new LuenbergerObserver(),
     };
 
     public static IEnumerable<string> Names => Types.Keys;

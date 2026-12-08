@@ -114,6 +114,11 @@ export const library: BlockType[] = [
   { type: 'Sum', category: 'Mathematik', label: 'Summe', inputs: r => (r.p.Vorzeichen3 ? 3 : 2), outputs: 1, directFeedthrough: true,
     params: [{ name: 'Vorzeichen2', default: -1, help: '+1 oder −1 für den zweiten Eingang' },
       { name: 'Vorzeichen3', default: 0, help: '0: zwei Eingänge. +1 oder −1: dritter Eingang mit diesem Vorzeichen (wie „+++“ oder „+-+“ in Simulink)' }] },
+  // Wie MATLAB Function: Code im Block, übersetzt im C#-Kern (dotnet/MatPerfekt.Compiler/Simulation/FunctionBlock.cs)
+  { type: 'CsFunction', category: 'Mathematik', label: 'C#-Funktion', inputs: r => Math.max(0, Math.min(8, Math.round(r.p.Eingaenge))), outputs: r => Math.max(1, Math.min(8, Math.round(r.p.Ausgaenge))),
+    directFeedthrough: r => Math.round(r.p.Eingaenge) > 0,
+    params: [{ name: 'Code', default: 'y = u;', code: true, help: 'C#-Anweisungen. Eingänge u (bei mehreren u1, u2 …), Ausgänge y (y1, y2 …), Zeit t; Sin, Exp, Abs, Max … ohne Math davor. Ohne Gedächtnis zwischen den Schritten. Läuft nur in der Simulation' },
+      { name: 'Eingaenge', default: 1, help: '0 bis 8 (0: Quelle, die nur von t abhängt)' }, { name: 'Ausgaenge', default: 1, help: '1 bis 8' }] },
   { type: 'Product', category: 'Mathematik', label: 'Produkt', inputs: 2, outputs: 1, directFeedthrough: true, params: [] },
   { type: 'Abs', category: 'Mathematik', label: 'Betrag', inputs: 1, outputs: 1, directFeedthrough: true, params: [] },
   { type: 'Sqrt', category: 'Mathematik', label: 'Wurzel', inputs: 1, outputs: 1, directFeedthrough: true, params: [] },

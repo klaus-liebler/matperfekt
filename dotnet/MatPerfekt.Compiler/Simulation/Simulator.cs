@@ -17,6 +17,8 @@ public sealed class Resolved
     private string[] names;
     private double[] values;
     public Dictionary<string, double[]> V { get; }
+    /// <summary>Textparameter (SimBlockInstance.S)</summary>
+    public Dictionary<string, string> S { get; init; } = new();
 
     public Resolved(IDictionary<string, double>? p = null, IDictionary<string, double[]>? v = null)
     {
@@ -65,6 +67,8 @@ public sealed class SimBlockInstance
     public string Type { get; set; } = "";
     public Dictionary<string, double> P { get; set; } = new();
     public Dictionary<string, double[]> V { get; set; } = new();
+    /// <summary>Textparameter, die der Kern braucht (Code der C#-Funktion)</summary>
+    public Dictionary<string, string> S { get; set; } = new();
     /// <summary>Einstellbare Parameter, die als zusätzliche Eingänge herausgeführt sind (nach den eigenen Eingängen, in dieser Reihenfolge)</summary>
     public string[] Ports { get; set; } = [];
 }
@@ -93,6 +97,7 @@ public sealed class Ctx
     public Resolved R = new();
     public double P(string name) => R[name];
     public double[] V(string name) => R.V.TryGetValue(name, out var v) ? v : [];
+    public string S(string name) => R.S.TryGetValue(name, out var v) ? v : "";
     public IHardware? Hw;
 }
 
@@ -243,7 +248,7 @@ public sealed partial class Simulator
         foreach (var b in model.Blocks)
         {
             var block = create(b.Type) ?? throw new SimulationException($"Unbekannter Blocktyp {b.Type}", b.Id);
-            var r = new Resolved(b.P, b.V);
+            var r = new Resolved(b.P, b.V) { S = b.S ?? new() };
             int ni, no, n;
             bool ft;
             try { ni = block.Inputs(r); no = block.Outputs(r); n = block.States(r); ft = block.Feedthrough(r); }
