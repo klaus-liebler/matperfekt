@@ -3,6 +3,7 @@ import { MtDevice } from '../hw/webusb';
 import { MtSerial } from '../hw/webserial';
 import type { MtLink, Transport } from '../hw/link';
 import { boardOf, type Board } from '../engine/boards';
+import { Cap } from '../engine/io';
 import { encode, type DeviceMessage, type Info, type ParamDesc, type SignalDesc } from '../hw/protocol';
 import { Recording, type IoCaps, type IoPin } from '../engine/io';
 import type { DeviceLink, ModelEvents } from '../engine/device-run';
@@ -19,6 +20,11 @@ const NO_IO_ANSWER = 'Das Gerät hat seine Ein- und Ausgänge nicht gemeldet. Bi
 /** Steht in der Geräteauswahl nichts: meist die falsche Buchse */
 const SERIAL_HINT = 'Kein Gerät gewählt. Zeigt die Auswahl nichts an: Arduino per USB anschließen; Nachbauten mit CH340 brauchen unter Windows evtl. den CH340-Treiber. Die MatPerfekt-Firmware kommt über Gerät ▸ Firmware installieren aufs Board.';
 const USB_HINT = 'Kein Gerät gewählt. Zeigt die Auswahl nichts an: Das Board muss an der nativen USB-Buchse hängen („USB“ bzw. „OTG“, GPIO 19/20), nicht an „COM“/„UART“, und die MatPerfekt-Firmware haben (firmware/README.md).';
+/** Text im leeren Gerätemonitor */
+const NO_SIGNALS = ['Das Gerät sendet gerade keine Signale.',
+  'Ein Modell mit Ein- und Ausgangsblöcken öffnen (z. B. Beispiel g431-blink) und dort in Echtzeit starten.'];
+const NOT_CONNECTED = 'Nicht verbunden. Board per USB anschließen (ESP32-S3 an der nativen Buchse „USB“/„OTG“, STM32G431 an seiner USB-C-Buchse) und im Ribbon „Verbinden“ wählen.';
+const NO_PARAMS = 'Keine Parameter: Das Gerät rechnet gerade kein Modell. Parameter erscheinen hier, sobald ein Modell auf dem Gerät läuft.';
 const NO_MODELS = 'Die Firmware des Geräts kann noch keine Modelle rechnen. Bitte unter Gerät ▸ Firmware installieren aktualisieren.';
 /** So lange rechnet das Gerät ohne Browser weiter. */
 const MODEL_TIMEOUT_MS = 3000;
@@ -311,7 +317,7 @@ export class Monitor implements Hardware, DeviceLink {
         if (inp && document.activeElement !== inp) inp.value = String(+m.value.toPrecision(6));
         break;
       }
-      case 'ioPins': this.io = m.caps; this.onChange(); break;
+      case 'ioPins': this.io = m.caps; this.renderPins(); this.onChange(); break;
       case 'ioValues': {
         if (this.ready && m.tick !== 0) break; // noch von der vorigen Einrichtung
         this.pins.filter(p => !p.output).forEach((p, i) => this.inputs.set(p.pin, m.values[i]));
@@ -336,13 +342,25 @@ export class Monitor implements Hardware, DeviceLink {
       let i0 = 0;
       while (i0 < this.t.length && this.t[i0] < tMax - WINDOW_S) i0++;
       drawScope(this.canvas, this.t.slice(i0), this.y.map(s => s.slice(i0)), this.signals.map(s => s.name));
+    } else if (this.isVisible()) {
+      // Ohne eingebautes Demo-Modell (STM32G431, Arduino) kommen keine Signale: sagen, was zu tun ist, statt leer zu bleiben
+      const g = this.canvas.getContext('2d');
+      if (g) {
+        g.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        g.fillStyle = '#64748b';
+        g.font = '14px system-ui, sans-serif';
+        g.textAlign = 'center';
+        const x = this.canvas.width / 2, y = this.canvas.height / 2;
+        g.fillText(NO_SIGNALS[0], x, y - 10);
+        g.fillText(NO_SIGNALS[1], x, y + 12);
+      }
     }
     this.raf = requestAnimationFrame(this.loop);
   };
 
   private renderParams(params: ParamDesc[]) {
     this.panel.innerHTML = '<h3>Parameter</h3>';
-    if (!params.length) { this.panel.insertAdjacentHTML('beforeend', '<p class="hint">Nicht verbunden. ESP32-S3 an der nativen USB-Buchse („USB“/„OTG“, nicht „COM“/„UART“) anschließen und im Ribbon „Verbinden“ wählen.</p>'); return; }
+    if (!params.length) { this.panel.insertAdjacentHTML('beforeend', `<p class="hint">${this.dev ? NO_PARAMS : NOT_CONNECTED}</p>`); this.renderPins(); return; }
     for (const p of params) {
       const l = document.createElement('label');
       l.className = 'tune';
@@ -355,5 +373,25 @@ export class Monitor implements Hardware, DeviceLink {
       l.append(range, num);
       this.panel.appendChild(l);
     }
+  }
+
+  /** Pins des verbundenen Boards nach Fähigkeiten (aus IO_LIST), damit man sieht, was das Gerät kann */
+  private renderPins() {
+    this.panel.querySelector('.pins')?.remove();
+    if (!this.dev || !this.io) return;
+    const name = this.board?.pinName ?? ((p: number) => String(p));
+    const rows = ([['Analog ein', Cap.AI], ['PWM', Cap.PWM], ['Digital aus', Cap.DO], ['Digital ein', Cap.DI], ['Zähler', Cap.CNT], ['Encoder', Cap.ENC]] as const)
+      .map(([label, cap]) => [label, this.io!.pins.filter(p => p.caps & cap).map(p => name(p.pin))] as const)
+      .filter(([, list]) => list.length);
+    const box = document.createElement('div');
+    box.className = 'pins';
+    box.innerHTML = `<h3>Pins (${this.io.pins.length})</h3>`;
+    for (const [label, list] of rows) {
+      const p = document.createElement('p');
+      p.className = 'hint';
+      p.textContent = `${label}: ${list.join(', ')}`;
+      box.appendChild(p);
+    }
+    this.panel.appendChild(box);
   }
 }

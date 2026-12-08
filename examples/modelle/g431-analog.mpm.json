@@ -1,0 +1,145 @@
+{
+  "format": "matperfekt-model",
+  "version": 1,
+  "name": "g431-analog",
+  "model": {
+    "stopTime": 30,
+    "step": 0.01,
+    "solver": "rk4",
+    "board": "stm32g431-weact",
+    "shapes": [
+      {
+        "type": "text",
+        "x": 20,
+        "y": -70,
+        "w": 0,
+        "h": 0,
+        "text": "Analog ein, PWM aus am WeAct G431 Core",
+        "size": 16,
+        "color": "#111827",
+        "bold": true
+      },
+      {
+        "type": "text",
+        "x": 20,
+        "y": -46,
+        "w": 0,
+        "h": 0,
+        "text": "PA0 misst 0 … 3,3 V (offen: zufällige Werte; an GND: 0; an 3V3: 3,3). PA8 gibt PWM mit 1 kHz aus, Tastgrad am Schieber.",
+        "size": 12,
+        "color": "#475569"
+      },
+      {
+        "type": "text",
+        "x": 20,
+        "y": -28,
+        "w": 0,
+        "h": 0,
+        "text": "Brücke PA8 → PA0: der Scope zeigt die PWM, abgetastet mit 200 Hz. Mit RC-Glied (10 kΩ, 10 µF) die geglättete Spannung",
+        "size": 12,
+        "color": "#475569"
+      }
+    ],
+    "blocks": [
+      {
+        "id": "Spannung PA0",
+        "type": "AnalogIn",
+        "x": 20,
+        "y": 180,
+        "params": {
+          "Pin": 0,
+          "Min": 0,
+          "Max": 3.3,
+          "Testwert": 0
+        }
+      },
+      {
+        "id": "Tastgrad %",
+        "type": "VariableValue",
+        "x": 20,
+        "y": 40,
+        "params": {
+          "Startwert": 50,
+          "Min": 0,
+          "Max": 100,
+          "Skalierung": 0,
+          "Schrittweite": 10,
+          "TasteAuf": "ArrowUp",
+          "TasteAb": "ArrowDown"
+        }
+      },
+      {
+        "id": "% → 12 Bit",
+        "type": "Gain",
+        "x": 230,
+        "y": 40,
+        "params": {
+          "K": 40.95
+        }
+      },
+      {
+        "id": "PWM PA8",
+        "type": "PwmOut",
+        "x": 420,
+        "y": 40,
+        "params": {
+          "Pin": 8,
+          "Frequenz": 1000
+        }
+      },
+      {
+        "id": "Messung",
+        "type": "Scope",
+        "x": 420,
+        "y": 170,
+        "params": {
+          "Eingaenge": 2
+        }
+      }
+    ],
+    "lines": [
+      {
+        "from": {
+          "block": "Tastgrad %",
+          "port": 0
+        },
+        "to": {
+          "block": "% → 12 Bit",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "% → 12 Bit",
+          "port": 0
+        },
+        "to": {
+          "block": "PWM PA8",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Spannung PA0",
+          "port": 0
+        },
+        "to": {
+          "block": "Messung",
+          "port": 0
+        },
+        "name": "u_PA0"
+      },
+      {
+        "from": {
+          "block": "Tastgrad %",
+          "port": 0
+        },
+        "to": {
+          "block": "Messung",
+          "port": 1
+        },
+        "name": "Tastgrad"
+      }
+    ]
+  }
+}

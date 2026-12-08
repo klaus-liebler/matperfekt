@@ -96,6 +96,16 @@ describe('Board-Profile', () => {
     expect(boardOf('mega2560').pinNote(13)).toMatch(/LED „L“/);
   });
 
+  it('Beispiele g431-blink und g431-analog: Pins passen zum WeAct G431 Core', () => {
+    const blink = parseModel(readFileSync(resolve(__dirname, '../../examples/modelle/g431-blink.mpm.json'), 'utf8'));
+    expect(blink.model.board).toBe('stm32g431-weact');
+    expect(ioPins(blink.model.blocks).map(p => [p.block, stmPinName(p.pin), p.output])).toEqual([['LED PC6', 'PC6', true]]);
+    expect(ioProblems(blink.model.blocks, boardOf(blink.model.board).caps)).toEqual(new Map());
+    const analog = parseModel(readFileSync(resolve(__dirname, '../../examples/modelle/g431-analog.mpm.json'), 'utf8'));
+    expect(ioPins(analog.model.blocks).map(p => [stmPinName(p.pin), p.output]).sort()).toEqual([['PA0', false], ['PA8', true]]);
+    expect(ioProblems(analog.model.blocks, boardOf(analog.model.board).caps)).toEqual(new Map());
+  });
+
   it('Modelldatei: Board wird gespeichert (nur wenn nicht ESP32-S3) und geprüft', () => {
     const doc = { name: 'S', csharp: '', model: { stopTime: 30, step: 0.01, board: 'mega2560', blocks: [], lines: [] } };
     expect(parseModel(serialize(doc)).model.board).toBe('mega2560');

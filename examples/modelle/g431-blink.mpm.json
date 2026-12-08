@@ -1,0 +1,88 @@
+{
+  "format": "matperfekt-model",
+  "version": 1,
+  "name": "g431-blink",
+  "model": {
+    "stopTime": 30,
+    "step": 0.01,
+    "solver": "rk4",
+    "board": "stm32g431-weact",
+    "shapes": [
+      {
+        "type": "text",
+        "x": 20,
+        "y": -50,
+        "w": 0,
+        "h": 0,
+        "text": "Blinken am WeAct G431 Core: Puls → blaue LED an PC6",
+        "size": 16,
+        "color": "#111827",
+        "bold": true
+      },
+      {
+        "type": "text",
+        "x": 20,
+        "y": -26,
+        "w": 0,
+        "h": 0,
+        "text": "Gerät ▸ USB-Gerät verbinden („WeAct G431 MatPerfekt“), dann Echtzeit und Stopp. Periode 1 s; 0,2 s für 5 Hz. Ohne Verdrahtung",
+        "size": 12,
+        "color": "#475569"
+      }
+    ],
+    "blocks": [
+      {
+        "id": "Takt",
+        "type": "Pulse",
+        "x": 20,
+        "y": 40,
+        "params": {
+          "Amplitude": 1,
+          "Periode": 1,
+          "Breite_Prozent": 50,
+          "Verzoegerung": 0
+        }
+      },
+      {
+        "id": "LED PC6",
+        "type": "DigitalOut",
+        "x": 220,
+        "y": 40,
+        "params": {
+          "Pin": 38
+        }
+      },
+      {
+        "id": "Verlauf",
+        "type": "Scope",
+        "x": 220,
+        "y": 130,
+        "params": {
+          "Eingaenge": 1
+        }
+      }
+    ],
+    "lines": [
+      {
+        "from": {
+          "block": "Takt",
+          "port": 0
+        },
+        "to": {
+          "block": "LED PC6",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Takt",
+          "port": 0
+        },
+        "to": {
+          "block": "Verlauf",
+          "port": 0
+        }
+      }
+    ]
+  }
+}
