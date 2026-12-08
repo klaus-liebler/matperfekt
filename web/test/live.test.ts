@@ -80,6 +80,15 @@ describe('Live-Skripte', () => {
     expect(html).not.toMatch(/<script|src="http/);
   });
 
+  it('hebt Prüfungen (Check …) und ihre Bilanz hervor', async () => {
+    const src = 'Print("vorher");\nCheckNear("Endwert", 2.0, 2);\nCheckRange("Überschwingen < 10 %", 12, 0, 10);';
+    const r = await live(src);
+    const h = cellsHtml(liveCells(src, r), () => '');
+    expect(h).toContain('<pre class="out">vorher</pre>\n<div class="mp-check ok">✓ Endwert</div>');
+    expect(h).toContain('<div class="mp-check fail">✗ Überschwingen &lt; 10 %: ist 12, erlaubt [0, 10]</div>');
+    expect(h).toContain('<div class="mp-check sum">☑ Prüfungen: 1 von 2 bestanden</div>');
+  });
+
   it('maskiert Code und Ausgaben', () => {
     const c = liveCells('var b = 1 < 2;');
     c[0].prints.push({ line: 0, text: 'a & b', kind: 'out' });

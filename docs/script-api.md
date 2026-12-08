@@ -50,6 +50,36 @@ Print(Interp1(r.T, r.Y, 3 * T) / K);
 0.95021
 ```
 
+### Aufgaben mit automatischer Prüfung (wie MATLAB Grader)
+
+Übungsblätter prüfen sich selbst: Jede Prüfung schreibt `✓ Beschreibung` oder `✗ Beschreibung: Grund`. Am Ende des Laufs steht die Bilanz
+`☑ Prüfungen: N von M bestanden`. Im Live-Skript und im Bericht (Publish) sind die Zeilen grün, rot und blau hinterlegt. Jede Prüfung gibt
+`true`/`false` zurück, damit das Skript darauf reagieren kann.
+
+| MATLAB Grader | MatPerfekt |
+|---|---|
+| Assessment „Variable equals reference“ (Toleranz 1e-4) | `CheckNear("Beschreibung", wert, erwartet)`, `CheckNear(…, tol)`; auch für Vektoren (gleiche Länge, größte Abweichung) |
+| Assessment mit MATLAB-Code (`assert`) | `Check("Beschreibung", bedingung)` |
+| Grenzen (z. B. Phasenreserve ≥ 45°) | `CheckRange("Beschreibung", wert, min, max)`, offene Grenze `double.PositiveInfinity` |
+| Ergebnis der Einreichung | Bilanz am Ende, oder sofort mit `var (bestanden, gesamt) = CheckSummary();` |
+
+```csharp test
+// Aufgabe: P-Regler für G(s) = 1/(s+1)³ so wählen, dass die Phasenreserve mindestens 45° beträgt
+var G = Tf(new[] { 1.0 }, new[] { 1.0, 3, 3, 1 });
+var Kp = 2.0;                                   // Lösung der Studierenden
+var m = Margin(Kp * G);
+CheckRange("Phasenreserve ≥ 45°", m.Pm, 45, double.PositiveInfinity);
+Check("Regelkreis stabil", IsStable(Feedback(Kp * G, 1)));
+CheckNear("bleibende Regelabweichung 1/(1+Kp)", 1 - DcGain(Feedback(Kp * G, 1)), 1 / 3.0);
+```
+
+```text
+✓ Phasenreserve ≥ 45°
+✓ Regelkreis stabil
+✓ bleibende Regelabweichung 1/(1+Kp)
+☑ Prüfungen: 3 von 3 bestanden
+```
+
 ## Modelle und Workspace
 
 | Simulink | MatPerfekt |

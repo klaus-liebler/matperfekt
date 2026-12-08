@@ -94,12 +94,21 @@ export function markdown(text: string): string {
   return html.join('\n');
 }
 
+const CHECK: Record<string, string> = { '✓': 'ok', '✗': 'fail', '☑': 'sum' };
+
 /** HTML der Abschnitte; fig: Diagramm als SVG (in Tests austauschbar) */
 export function cellsHtml(cells: LiveCell[], fig: (f: Figure) => string): string {
   return cells.map(c => {
-    const out = c.prints.filter(p => p.kind !== 'info').map(p => p.text).join('\n');
+    // Prüfungen (Check …, Grader.cs) als eigene Zeilen, übrige Ausgaben als Block
+    const out: string[] = [], text: string[] = [];
+    const flush = () => { if (text.length) out.push(`<pre class="out">${esc(text.join('\n'))}</pre>\n`); text.length = 0; };
+    for (const p of c.prints.filter(p => p.kind !== 'info')) {
+      const mark = CHECK[p.text[0]];
+      if (mark) { flush(); out.push(`<div class="mp-check ${mark}">${esc(p.text)}</div>\n`); } else text.push(p.text);
+    }
+    flush();
     return `<section class="mp-cell">\n${c.heading ? `<h2>${inline(c.heading)}</h2>\n` : ''}${c.text ? markdown(c.text) + '\n' : ''}` +
-      `${c.code ? `<pre class="code">${esc(c.code)}</pre>\n` : ''}${out ? `<pre class="out">${esc(out)}</pre>\n` : ''}` +
+      `${c.code ? `<pre class="code">${esc(c.code)}</pre>\n` : ''}${out.join('')}` +
       `${c.figures.map(f => `<figure>${fig(f)}</figure>\n`).join('')}${c.error ? `<pre class="err">${esc(c.error)}</pre>\n` : ''}</section>`;
   }).join('\n');
 }
@@ -113,6 +122,9 @@ export const LIVE_CSS = `
 .mp-cell pre.out { background: #fff; border-left: 3px solid #94a3b8; }
 .mp-cell pre.err { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
 .mp-cell figure { margin: 10px 0; } .mp-cell figure svg { max-width: 100%; height: auto; }
+.mp-check { font: 13px/1.45 ui-monospace, Consolas, monospace; padding: 2px 10px; margin: 2px 0; border-radius: 4px; }
+.mp-check.ok { background: #f0fdf4; color: #166534; } .mp-check.fail { background: #fef2f2; color: #b91c1c; }
+.mp-check.sum { background: #eff6ff; color: #1e3a8a; font-weight: 600; }
 .mp-display { text-align: center; margin: 8px 0; }
 .mp-formula { display: inline-block; }
 @media print { .mp-cell { break-inside: avoid-page; } .mp-cell figure { break-inside: avoid; } }

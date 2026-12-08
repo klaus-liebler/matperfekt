@@ -219,6 +219,8 @@ public sealed partial class ScriptRunner
             else fields = [.. fields.Where(f => f != name)];
         };
         CompiledScript.BeginRun();
+        var grader = Api().Asm.GetType("MatPerfekt.Scripting.Grader")!;
+        grader.GetMethod("Reset")!.Invoke(null, null);
         workspace.GetField("Assign")!.SetValue(null, (Action<string, object>)((name, value) => { CompiledScript.Remember(name, value); Assign(name, value); }));
 
         var oldOut = Console.Out;
@@ -230,6 +232,7 @@ public sealed partial class ScriptRunner
         try
         {
             entry.Invoke(null, entry.GetParameters().Length == 0 ? null : [Array.Empty<string>()]);
+            grader.GetMethod("Finish")!.Invoke(null, null);
             writer.Flush();
             var runMs = sw.Elapsed.TotalMilliseconds;
             KeepVariables();
