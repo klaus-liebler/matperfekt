@@ -650,6 +650,7 @@ Funktionen ohne `Response` im Namen zeichnen in das aktuelle Diagramm und geben 
 | `linearSystemAnalyzer(G1,G2)`, `ltiview` | `LinearSystemAnalyzer(G1, G2)` neben dem Skript: bis zu vier Felder, Diagrammart je Feld umstellbar (`AnalyzerPlots`: Sprung, Impuls, Bode-Betrag, Bode-Phase, Nyquist, Nichols, Pol-Nullstellen), Systeme per Schalter ein- und ausblenden, Kennwerte (Anstiegszeit, Ausregelzeit, Überschwingen, Endwert, Reserven) darunter. Startfelder: `LinearSystemAnalyzer(["Sprungantwort", "Nyquist"], G1, G2)`. Nur Systeme mit einem Ein- und Ausgang (Kanal mit `sys[i, j]`). Beispiel `skripte/17-systemanalysator` |
 | `figure`, `subplot(m,n,p)`, `plot`, `semilogx` | `Figure()`, `Subplot(m, n, p)`, `Plot(x, y, "Name")`, `Semilogx(x, y)` |
 | `title`, `xlabel`, `ylabel`, `axis` | `Title`, `XLabel`, `YLabel`, `Axis(xmin, xmax, ymin, ymax)` |
+| `title(…,'Interpreter','latex')`, `sgtitle` | Formelsatz wie MATLAB: `Title(@"Sprungantwort, \omega_0 = 2")` (Vorgabe `"tex"`: griechische Buchstaben, `\cdot`, `\infty`, `\leq`, `x^2`, `x_{max}`, `\bf`, `\it`, `\color{red}`; ohne Klammern gilt `^`/`_` für ein Zeichen), `YLabel(@"$\frac{y}{K}$", interpreter: "latex")` (Formeln in `$…$` mit zusätzlich `\frac`, `\sqrt`, `\sqrt[n]`, `\dot`, `\ddot`, `\hat`, `\bar`, `\vec`, `\tilde`, `\mathrm`, `\sin` …, Abständen `\,` `\;` `\quad`, verschachtelten Indizes), `interpreter: "none"` zeigt den Text genau so. Ebenso `XLabel`, `Text(x, y, txt, interpreter: …)`, `Legend("a", @"$\dot{x}$", "Interpreter", "latex")`, `Sgtitle(txt, interpreter)` über allen Teilbildern. Unbekannte Befehle bleiben sichtbar stehen. Scope-Fenster und Daten-Inspektor: Signalnamen mit TeX (`x_1`, `\omega`), dort gilt ein Index ohne Klammern fürs ganze Wort (`q_zu`). Bildschirm und SVG-Export setzen gleich |
 | `axis tight`, `axis auto`, `axis equal`, `axis normal` | `Axis("tight")` (Grenzen genau an den Daten), `Axis("auto")`, `Axis("equal")` oder `AxisEqual()`, `Axis("normal")` |
 | `stairs`, `plot(x,y,'x')` | `Plot(x, y, "Name", "stairs")`, `Plot(x, y, "Name", "x")` |
 | `hold on`, `hold off` | `Hold()`, `Hold(false)` oder `Hold("off")`: der nächste Plot ersetzt die Linien (Beschriftungen bleiben). **Anders als in MATLAB** ergänzt `Plot` ohne `Hold` (wie hold on) |
@@ -811,6 +812,20 @@ Plot(tm, tm.Map(x => 1 - Math.Exp(-x)), "Modell");
 Legend(true, "nw"); Grid(false); Xlim(0, 4.2);
 Text(2.2, 0.5, "T = 1 s");
 Exportgraphics("bilder/messung.svg");
+```
+
+```csharp test
+// Formelsatz: TeX ist die Vorgabe, LaTeX-Formeln stehen in $…$ (verbatim-Strings @"…" sparen die doppelten Backslashes)
+var G = Tf([4], [1, 2, 4]);
+var r = StepResponse(G, 6);
+Plot(r.T, r.Y.Map(v => v / DcGain(G)), @"$\frac{y(t)}{K}$");
+Plot(r.T, Gradient(r.Y, r.T[1] - r.T[0]), @"$\dot{y}(t)$");
+Legend(@"$\frac{y(t)}{K}$", @"$\dot{y}(t)$", "Interpreter", "latex");
+Title(@"Sprungantwort, \omega_0 = 2, D = 0.5");
+XLabel("t in s");
+YLabel(@"$\frac{y}{K}$, $\dot{y}$ in $\mathrm{s}^{-1}$", interpreter: "latex");
+Text(3, 0.5, @"T_{an} \approx 1.6 s");
+Exportgraphics("bilder/formelsatz.svg");
 ```
 
 ```csharp test

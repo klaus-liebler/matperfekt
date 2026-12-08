@@ -664,10 +664,31 @@ namespace MatPerfekt.Scripting
             });
         }
 
-        /// <summary>Überschrift des aktuellen (Teil-)Diagramms.</summary>
-        public static void Title(string text) => Ask("labels", w => w.WriteString("title", text ?? ""));
-        public static void XLabel(string text) => Ask("labels", w => w.WriteString("xlabel", text ?? ""));
-        public static void YLabel(string text) => Ask("labels", w => w.WriteString("ylabel", text ?? ""));
+        /// <summary>
+        /// Überschrift des aktuellen (Teil-)Diagramms. interpreter wie in MATLAB: "tex" (Vorgabe: \omega_0, x^2, \alpha),
+        /// "latex" (Formeln in $…$ mit \frac, \sqrt, \dot …) oder "none" (Text genau so).
+        /// </summary>
+        public static void Title(string text, string interpreter = null) => Label("title", text, interpreter);
+        /// <summary>Beschriftung der x-Achse; interpreter wie bei Title</summary>
+        public static void XLabel(string text, string interpreter = null) => Label("xlabel", text, interpreter);
+        /// <summary>Beschriftung der y-Achse, z. B. YLabel("$\frac{y}{K}$", interpreter: "latex")</summary>
+        public static void YLabel(string text, string interpreter = null) => Label("ylabel", text, interpreter);
+        /// <summary>Überschrift über allen Teilbildern der Figure (wie sgtitle); interpreter wie bei Title</summary>
+        public static void Sgtitle(string text, string interpreter = null) =>
+            Ask("sgtitle", w => { w.WriteString("title", text ?? ""); if (interpreter != null) w.WriteString("interpreter", CheckInterpreter(interpreter, "Sgtitle")); });
+
+        private static void Label(string key, string text, string interpreter) => Ask("labels", w =>
+        {
+            w.WriteString(key, text ?? "");
+            if (interpreter != null) w.WriteString("interpreter", CheckInterpreter(interpreter, key switch { "title" => "Title", "xlabel" => "XLabel", _ => "YLabel" }));
+        });
+
+        /// <summary>"tex", "latex" oder "none" (Groß-/Kleinschreibung egal)</summary>
+        internal static string CheckInterpreter(string interpreter, string where)
+        {
+            var v = interpreter.Trim().ToLowerInvariant();
+            return v is "tex" or "latex" or "none" ? v : throw new ArgumentException($"{where}: Interpreter \"{interpreter}\" gibt es nicht (tex, latex, none)");
+        }
 
         /// <summary>
         /// Achsen wie axis('tight') usw.: "tight" (Grenzen genau an den Daten), "auto" (wieder automatisch), "equal" (gleicher

@@ -59,13 +59,13 @@ export class SvgContext implements Ctx2D {
     this.out.push(`<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" fill="${esc(this.st.fillStyle)}"${this.attrs()}/>`);
   }
   private fontParts() {
-    const m = /^\s*(?:(\d{3}|bold)\s+)?([\d.]+)px\s+(.+)$/.exec(this.st.font);
-    return { weight: m?.[1], size: m ? Number(m[2]) : 10, family: m?.[3] ?? 'sans-serif' };
+    const m = /^\s*(italic\s+)?(?:(\d{3}|bold)\s+)?([\d.]+)px\s+(.+)$/.exec(this.st.font);
+    return { italic: !!m?.[1], weight: m?.[2], size: m ? Number(m[3]) : 10, family: m?.[4] ?? 'sans-serif' };
   }
   fillText(text: string, x: number, y: number) {
     const f = this.fontParts(), anchor = this.st.textAlign === 'right' || this.st.textAlign === 'end' ? 'end' : this.st.textAlign === 'center' ? 'middle' : 'start';
     const family = f.family === 'system-ui' ? 'system-ui, Segoe UI, Helvetica, Arial, sans-serif' : f.family;
-    this.out.push(`<text x="${n(x)}" y="${n(y)}" font-family="${esc(family)}" font-size="${f.size}"${f.weight ? ` font-weight="${f.weight}"` : ''}` +
+    this.out.push(`<text x="${n(x)}" y="${n(y)}" font-family="${esc(family)}" font-size="${f.size}"${f.weight ? ` font-weight="${f.weight}"` : ''}${f.italic ? ' font-style="italic"' : ''}` +
       `${anchor !== 'start' ? ` text-anchor="${anchor}"` : ''} fill="${esc(this.st.fillStyle)}"${this.attrs()}>${esc(text)}</text>`);
   }
   /** Geschätzte Breite (mittlere Zeichenbreite 0,55 · Schriftgröße) */

@@ -26,7 +26,18 @@ namespace MatPerfekt.Scripting
         {
             if (names is { Length: 1 } && names[0] is "off" or "hide") { Legend(false); return; }
             if (names is { Length: 1 } && names[0] is "on" or "show") { Legend(true); return; }
-            Ask("legend", w => { w.WriteStartArray("names"); foreach (var n in names ?? []) w.WriteStringValue(n ?? ""); w.WriteEndArray(); });
+            // Wie MATLAB: Legend("a", "$\dot{x}$", "Interpreter", "latex")
+            string interpreter = null;
+            if (names is { Length: >= 2 } && string.Equals(names[^2], "Interpreter", StringComparison.OrdinalIgnoreCase))
+            {
+                interpreter = CheckInterpreter(names[^1] ?? "", "Legend");
+                names = names[..^2];
+            }
+            Ask("legend", w =>
+            {
+                if (names.Length > 0 || interpreter == null) { w.WriteStartArray("names"); foreach (var n in names ?? []) w.WriteStringValue(n ?? ""); w.WriteEndArray(); }
+                if (interpreter != null) w.WriteString("interpreter", interpreter);
+            });
         }
 
         /// <summary>Legende ein- oder ausblenden; location: Ecke "ne" (rechts oben, Vorgabe), "nw", "se", "sw"</summary>
@@ -87,7 +98,8 @@ namespace MatPerfekt.Scripting
         public static void Bar(double[] y, string label = null) => Bar(Enumerable.Range(1, y.Length).Select(i => (double)i).ToArray(), y, label);
 
         /// <summary>Text an der Stelle (x, y) des Diagramms, ohne Marker (wie text(x, y, txt))</summary>
-        public static void Text(double x, double y, string text, string color = null) => Point(x, y, text, color, "none");
+        public static void Text(double x, double y, string text, string color = null, string interpreter = null) =>
+            PointAt(x, y, text, color, "none", null, interpreter == null ? null : CheckInterpreter(interpreter, "Text"));
 
         /// <summary>
         /// Die aktuelle Figure als SVG in den Projektordner (wie exportgraphics); width: Breite in Pixeln, cellHeight:

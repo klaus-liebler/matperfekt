@@ -2,6 +2,7 @@
 import type { Axes, Figure, Group, Series } from '../script/host';
 import { drawPlotOn, type Ctx2D, type PlotOptions, type PlotSeries, type Plotted } from './scope';
 import { SvgContext } from './svg-context';
+import { richBox } from './mathtext';
 
 /** Matrix einer Gruppe samt ihrer übergeordneten (4×4 zeilenweise); null: verborgen oder unbekannt */
 function worldMatrix(groups: Group[], id: string, depth = 0): number[] | null {
@@ -46,15 +47,16 @@ export function axesOptions(a: Axes, extra: PlotOptions = {}): PlotOptions {
     lines: a.lines, bands: a.bands, fills: a.fills, handles: a.handles, equal: a.equal,
     patches: placed(a, a.patches, (p, m) => ({ ...p, ...apply(m, p.x, p.y) })),
     points: placed(a, a.points, (q, m) => { const r = apply(m, [q.x], [q.y]); return { ...q, x: r.x[0], y: r.y[0] }; }),
-    grid: a.grid, legend: a.legend, ylabel2: a.ylabel2, ylim2: a.ylim2, ...extra,
+    grid: a.grid, legend: a.legend, ylabel2: a.ylabel2, ylim2: a.ylim2,
+    interpreters: { title: 'tex', xlabel: 'tex', ylabel: 'tex', ylabel2: 'tex', legend: 'tex', text: 'tex', ...a.interpreters }, ...extra,
   };
 }
 
 /** Ganze Figure in einen Zeichenkontext: Felder im Raster wie auf dem Bildschirm, Überschrift darüber.
  *  after: je Teilbild danach (Zeichnungen), mit seiner Lage in Pixeln des ganzen Bilds */
 export function paintFigure(g: Ctx2D, f: Figure, width: number, cellHeight: number, after?: (axis: number, p: Plotted, a: Axes) => void) {
-  const top = f.title ? 24 : 0, cw = width / f.cols;
-  if (f.title) { g.fillStyle = '#334'; g.font = '600 13px system-ui'; g.fillText(f.title, 10, 17); }
+  const top = figureTop(f), cw = width / f.cols;
+  if (f.title) { g.fillStyle = '#334'; g.font = '600 13px system-ui'; const b = richBox(g, f.title, f.interpreter); b.draw(g, 10, Math.max(17, Math.ceil(b.a + 6))); }
   f.axes.forEach((a, k) => {
     const ox = a.col * cw, oy = top + a.row * cellHeight;
     g.save(); g.translate(ox, oy);
@@ -63,6 +65,14 @@ export function paintFigure(g: Ctx2D, f: Figure, width: number, cellHeight: numb
     g.restore();
   });
   return top + cellHeight * f.rows;
+}
+
+/** Höhe der Überschrift über den Teilbildern: 24 px, mehr bei Formeln mit Brüchen */
+export function figureTop(f: Figure): number {
+  if (!f.title) return 0;
+  const g = new SvgContext(); g.font = '600 13px system-ui';
+  const b = richBox(g, f.title, f.interpreter);
+  return Math.max(24, Math.ceil(b.a + b.d + 10));
 }
 
 /** Ganze Figure als SVG (Exportgraphics) */

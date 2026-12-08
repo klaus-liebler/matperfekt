@@ -101,6 +101,32 @@ describe('Diagrammbefehle im Skript', () => {
     expect(written[0][1]).toBe(figureSvg(figures[1], 500, 200));
   }, 60_000);
 
+  it('Formelsatz: Interpreter je Beschriftung, Sgtitle, Legend mit "Interpreter", SVG mit Bruch', async () => {
+    const { figures, written } = await run(String.raw`
+      var t = new[] { 0.0, 1, 2 };
+      Plot(t, t, "a"); Plot(t, t, "b");
+      Title(@"Sprungantwort, \omega_0 = 2");
+      YLabel(@"$\frac{y}{K}$", interpreter: "latex");
+      XLabel("t_1 in s", "none");
+      Legend("y", @"$\dot{y}$", "Interpreter", "LaTeX");
+      Text(1, 1, @"$\sqrt{2}$", interpreter: "latex");
+      Sgtitle(@"Versuch $\alpha$", "latex");
+      Exportgraphics("bilder/formel.svg");`);
+    const f = figures[0], [a] = f.axes;
+    expect(a.interpreters).toEqual({ ylabel: 'latex', xlabel: 'none', legend: 'latex' });
+    expect(a.series.map(s => s.label)).toEqual(['y', '$\\dot{y}$']);
+    expect(a.points?.[0]).toMatchObject({ text: '$\\sqrt{2}$', interpreter: 'latex' });
+    expect(f).toMatchObject({ title: 'Versuch $\\alpha$', interpreter: 'latex' });
+    const s = written[0][1];
+    expect(s).toContain('>t_1 in s</text>');                      // none: wörtlich
+    expect(s).toMatch(/font-style="italic"[^>]*>K<\/text>/);        // Nenner des Bruchs kursiv
+    expect(s).toContain('>α</text>');
+    expect(s).not.toContain('\\frac');
+    const io: HostIO = { simulate: m => simulateIn(dn, m), print: () => {}, show: () => {}, current: () => ({ blocks: [], lines: [] }) as never, files: {}, writeFile: () => {} };
+    const bad = await runCSharpScript('Title("x", interpreter: "mathml");', createScriptHost(io).host);
+    expect(bad.error).toMatch(/Interpreter "mathml" gibt es nicht/);
+  }, 60_000);
+
   it('Fehler: falsche Endung, falsche Seite, ungleich lange Fehlerbalken', async () => {
     for (const [code, msg] of [
       ['Plot(new[] { 1.0 }, new[] { 1.0 }); Exportgraphics("a.png");', /nur .svg/],

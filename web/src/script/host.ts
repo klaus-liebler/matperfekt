@@ -8,7 +8,8 @@ import { formatVector } from '../engine/block';
 import { expressionsOf, withValues, workspaceSignals, type Values } from '../engine/expressions';
 import { parse, serialize } from '../model-io';
 import type { ScriptHost } from '../csharp/dotnet';
-import type { Band, Fill, GuideLine, Handle, Patch, Point } from '../ui/scope';
+import type { Band, Fill, GuideLine, Handle, Interpreters, Patch, Point } from '../ui/scope';
+import type { Interpreter } from '../ui/mathtext';
 import { applyMasks, applyQuery, findModel, type SimQuery } from './sim-request';
 import { findFile, targetPath } from './data-files';
 import { figureSvg } from '../ui/figure-render';
@@ -44,8 +45,10 @@ export interface Axes {
   ylabel2?: string; ylim2?: [number | null, number | null]; yaxis?: 'left' | 'right';
   /** Hold(false): der nächste Plot ersetzt den Inhalt (Vorgabe: Plot ergänzt wie hold on) */
   hold?: boolean;
+  /** Formelsatz je Beschriftung (Title(…, interpreter: "latex")), Vorgabe "tex" */
+  interpreters?: Interpreters;
 }
-export interface Figure { title: string; rows: number; cols: number; axes: Axes[] }
+export interface Figure { title: string; rows: number; cols: number; axes: Axes[]; interpreter?: Interpreter }
 
 const newAxes = (row = 0, col = 0, rowSpan = 1, colSpan = 1): Axes =>
   ({ row, col, rowSpan, colSpan, title: '', xlabel: '', ylabel: '', xlim: [null, null], ylim: [null, null], xscale: 'linear', series: [] });
@@ -218,6 +221,11 @@ export function createScriptHost(io: HostIO, figures: Figure[] = []): { host: Sc
       }
       case 'redraw': figures.length = 0; axes = undefined; old = false; return 'null';
       case 'ui': io.ui?.(JSON.parse(json)); return 'null';
+      case 'sgtitle': {
+        const q = JSON.parse(json) as { title: string; interpreter?: Interpreter }, f = figure();
+        f.title = q.title; f.interpreter = q.interpreter;
+        return 'null';
+      }
       case 'guide': { const a = currentAxes(); (a.lines ??= []).push(JSON.parse(json)); return 'null'; }
       case 'band': {
         const b = JSON.parse(json) as { x?: (number | null)[]; y?: (number | null)[]; color?: string }, a = currentAxes();
@@ -269,7 +277,20 @@ export function createScriptHost(io: HostIO, figures: Figure[] = []): { host: Sc
       case 'pause': io.pause?.((JSON.parse(json) as { seconds: number }).seconds); return 'null';
       case 'handle': { const a = currentAxes(); (a.handles ??= []).push(JSON.parse(json)); return 'null'; }
       case 'labels': {
-        const l = JSON.parse(json) as Partial<Pick<Axes, 'title' | 'xlabel' | 'ylabel' | 'xlim' | 'ylim' | 'xscale' | 'equal' | 'grid'>> & { tight?: boolean }, a = currentAxes();
+        const l = JSON.parse(json) as Partial<Pick<Axes, 'title' | 'xlabel' | 'ylabel' | 'xlim' | 'ylim' | 'xscale' | 'equal' | 'grid'>> & { tight?: boolean; interpreter?: Interpreter }, a = currentAxes();
+        if (l.interpreter) {
+          // gilt für die Beschriftung, die mit diesem Aufruf kommt
+          const ip = (a.interpreters ??= {});
+          if (l.title !== undefined) ip.title = l.interpreter;
+          if (l.xlabel !== undefined) ip.xlabel = l.interpreter;
+          if (l.ylabel !== undefined) { if (a.yaxis === 'right') ip.ylabel2 = l.interpreter; else ip.ylabel = l.interpreter; }
+          delete l.interpreter;
+        } else if (a.interpreters) {
+          // neue Beschriftung ohne Angabe: wieder die Vorgabe
+          if (l.title !== undefined) delete a.interpreters.title;
+          if (l.xlabel !== undefined) delete a.interpreters.xlabel;
+          if (l.ylabel !== undefined) delete a.interpreters[a.yaxis === 'right' ? 'ylabel2' : 'ylabel'];
+        }
         if (l.tight) {
           // axis tight: Grenzen genau an den Daten der gewählten Seite
           delete l.tight;
@@ -294,7 +315,8 @@ export function createScriptHost(io: HostIO, figures: Figure[] = []): { host: Sc
       case 'hold': currentAxes().hold = (JSON.parse(json) as { on: boolean }).on; return 'null';
       case 'yyaxis': currentAxes().yaxis = (JSON.parse(json) as { side: 'left' | 'right' }).side; return 'null';
       case 'legend': {
-        const q = JSON.parse(json) as { names?: string[]; show?: boolean; location?: 'ne' | 'nw' | 'se' | 'sw' }, a = currentAxes();
+        const q = JSON.parse(json) as { names?: string[]; show?: boolean; location?: 'ne' | 'nw' | 'se' | 'sw'; interpreter?: Interpreter }, a = currentAxes();
+        if (q.interpreter) (a.interpreters ??= {}).legend = q.interpreter;
         // Namen der Reihe nach an die Linien (wie legend('a','b'))
         q.names?.forEach((name, i) => { const s = a.series[i]; if (s) { s.label = name; s.nolegend = !name; } });
         a.legend = { show: q.show ?? true, location: q.location ?? a.legend?.location };

@@ -430,7 +430,9 @@ namespace MatPerfekt.Scripting
         public static void Fill(double[] x, double y0, double[] y1, string color = null) => Fill(x, x.Select(_ => y0).ToArray(), y1, color);
         /// <summary>Beschrifteter Punkt; marker: "o", "x" oder "s"; label: Eintrag in der Legende.</summary>
         public static void Point(double x, double y, string text = null, string color = null, string marker = "o", string label = null) =>
-            Ask("point", w => { w.WriteNumber("x", x); w.WriteNumber("y", y); if (text != null) w.WriteString("text", text); if (color != null) w.WriteString("color", color); w.WriteString("marker", marker ?? "o"); if (label != null) w.WriteString("label", label); });
+            PointAt(x, y, text, color, marker, label, null);
+        private static void PointAt(double x, double y, string text, string color, string marker, string label, string interpreter) =>
+            Ask("point", w => { w.WriteNumber("x", x); w.WriteNumber("y", y); if (text != null) w.WriteString("text", text); if (color != null) w.WriteString("color", color); w.WriteString("marker", marker ?? "o"); if (label != null) w.WriteString("label", label); if (interpreter != null) w.WriteString("interpreter", interpreter); });
         /// <summary>Gleicher Maßstab auf beiden Achsen (s-Ebene, Ortskurve).</summary>
         public static void AxisEqual() => Ask("labels", w => w.WriteBoolean("equal", true));
         /// <summary>Zeigt einen ziehbaren Punkt im aktuellen Diagramm.</summary>

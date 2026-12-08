@@ -1,4 +1,5 @@
 import { SERIES } from '@klaus-liebler/ui-shell/ui/colors.ts';
+import { fillRich, richBox, type Interpreter } from './mathtext';
 /** Linienfarben auf dunklem Grund (Scope-Fenster) */
 export const DARK_SERIES = ['#facc15', '#38bdf8', '#fb7185', '#4ade80', '#c084fc', '#fb923c', '#2dd4bf', '#e2e8f0'];
 const LIGHT = { grid: '#e3e6ec', fine: '#f0f2f5', label: '#667', text: '#334', empty: '#99a', legend: 'rgba(255,255,255,0.85)', series: SERIES as readonly string[] };
@@ -27,7 +28,7 @@ export interface PlotSeries {
   neg?: ArrayLike<number>; pos?: ArrayLike<number>;
 }
 /** Hilfslinie über die ganze Breite (y) oder Höhe (x) mit Beschriftung */
-export interface GuideLine { x?: number; y?: number; text?: string; color?: string }
+export interface GuideLine { x?: number; y?: number; text?: string; color?: string; interpreter?: Interpreter }
 /** Farbiges Band zwischen zwei x- oder y-Werten (Toleranzband) */
 export interface Band { x?: [number, number]; y?: [number, number]; color?: string }
 /** Gefüllte Fläche zwischen y0 (Zahl oder Verlauf) und y1 über x */
@@ -35,7 +36,7 @@ export interface Fill { x: ArrayLike<number>; y0: ArrayLike<number> | number; y1
 /** Gefülltes Vieleck (Patch): Füllfarbe, Randfarbe ("none": ohne Rand), Deckkraft 0…1 der Füllung, Randbreite */
 export interface Patch { x: ArrayLike<number>; y: ArrayLike<number>; color?: string; edge?: string; alpha?: number; width?: number }
 /** Beschrifteter Punkt; marker: o (Kreis, Standard), x (Kreuz), s (Quadrat), none (nur Text, wie text in MATLAB) */
-export interface Point { x: number; y: number; color?: string; label?: string; text?: string; marker?: 'o' | 'x' | 's' | 'none' }
+export interface Point { x: number; y: number; color?: string; label?: string; text?: string; marker?: 'o' | 'x' | 's' | 'none'; interpreter?: Interpreter }
 /** Ziehbarer Griff */
 export interface Handle { id: string; x: number; y: number; color?: string; label?: string }
 
@@ -72,7 +73,10 @@ export interface PlotOptions {
   legend?: { show?: boolean; location?: 'ne' | 'nw' | 'se' | 'sw' };
   /** rechte y-Achse (Series mit axis "right"): Beschriftung und Grenzen */
   ylabel2?: string; ylim2?: [number | null, number | null];
+  /** Formelsatz je Beschriftung wie MATLABs Interpreter (Vorgabe "tex"); text: Hilfslinien, Text, Griffe */
+  interpreters?: Interpreters;
 }
+export interface Interpreters { title?: Interpreter; xlabel?: Interpreter; ylabel?: Interpreter; ylabel2?: Interpreter; legend?: Interpreter; text?: Interpreter }
 
 /** Farbnamen wie in MATLAB (Kürzel) und die häufigsten CSS-Namen, für Deckkraft als rgba */
 const NAMED: Record<string, string> = {
@@ -181,8 +185,16 @@ export function drawPlotOn(g: Ctx2D, w: number, h: number, input: PlotSeries[], 
   for (const q of [...(opts.points ?? []), ...(opts.handles ?? [])]) extend(q.x, q.y);
   let { lo, hi } = yr, { lo: x0, hi: x1 } = xr, { lo: lo2, hi: hi2 } = yr2;
   const fix = (v: number | null | undefined, auto: number) => (v ?? null) !== null && Number.isFinite(v) ? v! : auto;
-  const T = opts.title ? 26 : 10;
-  if (opts.title) { g.fillStyle = c.text; g.font = '600 12px system-ui'; g.fillText(opts.title, 54, 16); }
+  // Ohne Angabe Signalnamen-TeX (q_zu: ganzes Wort als Index); Skripte geben MATLABs "tex" mit (figure-render.ts)
+  const ip: Interpreters = { title: 'name', xlabel: 'name', ylabel: 'name', ylabel2: 'name', legend: 'name', text: 'name', ...opts.interpreters };
+  let T = 10;
+  if (opts.title) {
+    // Höhere Überschriften (Bruch) schieben das Diagramm nach unten
+    g.fillStyle = c.text; g.font = '600 12px system-ui';
+    const tb = richBox(g, opts.title, ip.title);
+    T = Math.max(26, Math.ceil(tb.a + tb.d + 10));
+    tb.draw(g, 54, Math.max(16, Math.ceil(tb.a + 4)));
+  }
   // Ohne Daten, aber mit festen Grenzen: leere Achsen zeigen (z. B. bevor Messpunkte eingetragen sind)
   const both = (l?: [number | null, number | null]) => (l && Number.isFinite(l[0]) && Number.isFinite(l[1]) ? (l as [number, number]) : undefined);
   if (!Number.isFinite(x0) && both(opts.xlim)) [x0, x1] = both(opts.xlim)!;
@@ -207,7 +219,12 @@ export function drawPlotOn(g: Ctx2D, w: number, h: number, input: PlotSeries[], 
   if (hi <= lo) hi = lo + 1;
   if (right && hi2 <= lo2) hi2 = lo2 + 1;
   if (x1 <= x0) x1 = x0 + 1;
-  const L = opts.ylabel ? 68 : 54, R = right ? (opts.ylabel2 ? 68 : 54) : 10, B = opts.xlabel ? 38 : 24, unit = opts.xUnit ?? '';
+  // Beschriftungen vorab setzen: Brüche o. Ä. brauchen mehr Rand
+  g.font = '11px system-ui';
+  const xb = opts.xlabel ? richBox(g, opts.xlabel, ip.xlabel) : undefined, yb = opts.ylabel ? richBox(g, opts.ylabel, ip.ylabel) : undefined;
+  const yb2 = right && opts.ylabel2 ? richBox(g, opts.ylabel2, ip.ylabel2) : undefined;
+  const more = (b?: { a: number; d: number }) => (b ? Math.max(0, Math.ceil(b.a + b.d - 10.6)) : 0);
+  const L = opts.ylabel ? 68 + more(yb) : 54, R = right ? (opts.ylabel2 ? 68 + more(yb2) : 54) : 10, B = opts.xlabel ? 38 + more(xb) : 24, unit = opts.xUnit ?? '';
   if (opts.equal && !logX) {
     // Gleich viele Einheiten je Pixel: die knappere Achse wird um ihre Mitte erweitert
     const k = Math.max((x1 - x0) / (w - L - R), (hi - lo) / (h - T - B)), cx = (x0 + x1) / 2, cy = (lo + hi) / 2;
@@ -225,13 +242,13 @@ export function drawPlotOn(g: Ctx2D, w: number, h: number, input: PlotSeries[], 
     if (xb > xa && yb > ya) g.fillRect(xa, ya, xb - xa, yb - ya);
   }
   g.strokeStyle = c.grid; g.fillStyle = c.label; g.font = '11px system-ui'; g.lineWidth = 1;
-  if (opts.xlabel) g.fillText(opts.xlabel, L + (w - L - R) / 2 - g.measureText(opts.xlabel).width / 2, h - 4);
-  const vertical = (text: string, x: number) => {
-    g.save(); g.translate(x, T + (h - T - B) / 2 + g.measureText(text).width / 2); g.rotate(-Math.PI / 2);
-    g.fillText(text, 0, 0); g.restore();
+  if (xb) xb.draw(g, L + (w - L - R) / 2 - xb.w / 2, h - 4 - Math.max(0, xb.d - 2.5));
+  const vertical = (b: { w: number; draw: (g: Ctx2D, x: number, y: number) => void }, x: number) => {
+    g.save(); g.translate(x, T + (h - T - B) / 2 + b.w / 2); g.rotate(-Math.PI / 2);
+    b.draw(g, 0, 0); g.restore();
   };
-  if (opts.ylabel) vertical(opts.ylabel, 12);
-  if (right && opts.ylabel2) vertical(opts.ylabel2, w - 4);
+  if (yb) vertical(yb, 12 + Math.max(0, yb.a - 8.2));
+  if (yb2) vertical(yb2, w - 4 - Math.max(0, yb2.d - 2.5));
   // Gitter aus: Rahmen und kurze Teilstriche
   const tick = (x: number, y: number, dx: number, dy: number) => { g.beginPath(); g.moveTo(x, y); g.lineTo(x + dx, y + dy); g.stroke(); };
   const yCount = Math.max(2, Math.min(6, Math.floor((h - T - B) / 40)));
@@ -297,8 +314,8 @@ export function drawPlotOn(g: Ctx2D, w: number, h: number, input: PlotSeries[], 
     if (l.x !== undefined) { g.moveTo(X(lx(l.x)), T); g.lineTo(X(lx(l.x)), h - B); }
     g.stroke(); g.setLineDash([]);
     if (l.text) {
-      if (l.y !== undefined) g.fillText(l.text, L + 6, Y(l.y) - 4);
-      else if (l.x !== undefined) g.fillText(l.text, X(lx(l.x)) + 4, T + 12);
+      if (l.y !== undefined) fillRich(g, l.text, L + 6, Y(l.y) - 4, l.interpreter ?? ip.text);
+      else if (l.x !== undefined) fillRich(g, l.text, X(lx(l.x)) + 4, T + 12, l.interpreter ?? ip.text);
     }
   }
   // Balken mehrerer Reihen an derselben Stelle nebeneinander
@@ -361,14 +378,14 @@ export function drawPlotOn(g: Ctx2D, w: number, h: number, input: PlotSeries[], 
     if (!Number.isFinite(px) || !Number.isFinite(py)) continue;
     g.strokeStyle = g.fillStyle = q.color ?? c.text;
     marker(px, py, q.marker, 4.5);
-    if (q.text) { g.font = '11px system-ui'; if (q.marker === 'none') g.fillText(q.text, px, py + 4); else g.fillText(q.text, px + 7, py - 6); }
+    if (q.text) { g.font = '11px system-ui'; if (q.marker === 'none') fillRich(g, q.text, px, py + 4, q.interpreter ?? ip.text); else fillRich(g, q.text, px + 7, py - 6, q.interpreter ?? ip.text); }
   }
   for (const q of opts.handles ?? []) {
     const px = X(lx(q.x)), py = Y(q.y);
     if (!Number.isFinite(px) || !Number.isFinite(py)) continue;
     g.fillStyle = q.color ?? '#2563eb'; g.strokeStyle = opts.dark ? '#111' : 'white'; g.lineWidth = 2;
     g.beginPath(); g.arc(px, py, 7, 0, 2 * Math.PI); g.fill(); g.stroke();
-    if (q.label) { g.fillStyle = c.text; g.font = '11px system-ui'; g.fillText(q.label, px + 10, py - 8); }
+    if (q.label) { g.fillStyle = c.text; g.font = '11px system-ui'; fillRich(g, q.label, px + 10, py - 8, ip.text); }
   }
   g.strokeStyle = '#ef4444'; g.lineWidth = 1;
   for (const c of opts.cursors ?? []) { const v = logX ? Math.log10(c) : c; g.beginPath(); g.moveTo(X(v), T); g.lineTo(X(v), h - B); g.stroke(); }
@@ -380,13 +397,19 @@ export function drawPlotOn(g: Ctx2D, w: number, h: number, input: PlotSeries[], 
     ...series.map((s, k) => ({ s, k })).filter(e => !e.s.nolegend && e.s.label).map(({ s, k }) => ({ label: s.label, color: color(s, k), style: s.style })),
     ...(opts.points ?? []).filter(q => q.label).map(q => ({ label: q.label!, color: q.color ?? c.text, point: q })),
   ];
-  const lw = Math.max(0, ...shown.map(e => g.measureText(e.label).width)) + 26, lh = 14 * shown.length + 6;
+  // Zeilenhöhe je Eintrag: 14 px, höher bei Brüchen
+  const boxes = shown.map(e => richBox(g, e.label, ip.legend));
+  const rowH = boxes.map(b => Math.max(14, Math.ceil(b.a + b.d + 4)));
+  const lw = Math.max(0, ...boxes.map(b => b.w)) + 26, lh = rowH.reduce((s, v) => s + v, 0) + 6;
   if (shown.length) {
     const loc = opts.legend?.location ?? 'ne';
     const bx = loc.endsWith('w') ? L + 4 : w - R - lw - 4, by = loc.startsWith('s') ? h - B - lh - 4 : T + 4, ex = bx + 4;
     g.fillStyle = c.legend; g.fillRect(bx, by, lw, lh);
+    let top = by;
     shown.forEach((s, k) => {
-      const y = by + 11 + 14 * k;
+      // Grundlinie wie bisher 11 px unter dem Zeilenanfang, bei hohen Einträgen tiefer
+      const y = top + Math.max(11, Math.ceil(boxes[k].a + 2)) + (rowH[k] > 14 ? 1 : 0);
+      top += rowH[k];
       g.strokeStyle = g.fillStyle = s.color; g.lineWidth = 2; g.beginPath();
       if (s.point) marker(ex + 8, y - 4, s.point.marker, 4);
       else if (s.style === 'bar') g.fillRect(ex + 2, y - 9, 12, 10);
@@ -396,7 +419,7 @@ export function drawPlotOn(g: Ctx2D, w: number, h: number, input: PlotSeries[], 
         else { g.setLineDash(s.style === 'dash' ? [4, 3] : []); g.moveTo(ex, y - 4); g.lineTo(ex + 16, y - 4); }
         g.stroke(); g.setLineDash([]);
       }
-      g.fillStyle = c.text; g.fillText(s.label, ex + 20, y);
+      g.fillStyle = c.text; boxes[k].draw(g, ex + 20, y);
     });
   }
   // Werte auf der x-Achse wie in den Daten, auch bei log. Achse

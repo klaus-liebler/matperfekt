@@ -12,7 +12,8 @@ import { scripts } from '../script/engine';
 import type { Axes, Figure } from '../script/host';
 import { measureTable } from '../ui/measure-table';
 import { drawPlot, type Plotted } from '../ui/scope';
-import { axesOptions, paintFigure, seriesOf } from '../ui/figure-render';
+import { axesOptions, figureTop, paintFigure, seriesOf } from '../ui/figure-render';
+import { isPlain, richBox } from '../ui/mathtext';
 import { DrawTools } from '../ui/draw-tools';
 import { paintDrawings, type Drawing } from '../ui/drawings';
 import { saveImage } from '../ui/export-image';
@@ -72,7 +73,18 @@ export class ScriptFigures extends LitElement {
   }
 
   private draw() {
-    this.figEls?.forEach((el, i) => el.querySelectorAll('canvas').forEach((c, k) => {
+    this.figEls?.forEach((el, i) => {
+      // Überschrift mit Formeln (Sgtitle(…, "latex")) auf einer eigenen Canvas
+      const tc = el.querySelector<HTMLCanvasElement>('canvas.sa-fig-title'), f = scripts.figures[i];
+      if (tc && f) {
+        const dpr = devicePixelRatio || 1, w = tc.clientWidth, h = tc.clientHeight;
+        tc.width = w * dpr; tc.height = h * dpr;
+        const g = tc.getContext('2d')!; g.scale(dpr, dpr);
+        g.font = '600 13px system-ui'; g.fillStyle = getComputedStyle(tc).color || '#334';
+        const b = richBox(g, f.title, f.interpreter); b.draw(g, 2, Math.max(17, Math.ceil(b.a + 6)));
+      }
+    });
+    this.figEls?.forEach((el, i) => el.querySelectorAll<HTMLCanvasElement>('canvas[data-axis]').forEach((c, k) => {
       const a = scripts.figures[i]?.axes[k];
       if (!a) return;
       const p = drawPlot(c, seriesOf(a), axesOptions(a, { cursors: this.cursors.get(a) }));
@@ -82,10 +94,10 @@ export class ScriptFigures extends LitElement {
 
   /** Figure als Datei: Größe wie auf dem Bildschirm, mit Zeichnungen (ohne Griffe), PNG in doppelter Pixeldichte */
   private save(f: Figure, kind: 'png' | 'svg', el: HTMLElement) {
-    const canvases = [...el.querySelectorAll('canvas')], width = el.getBoundingClientRect().width;
+    const canvases = [...el.querySelectorAll('canvas[data-axis]')], width = el.getBoundingClientRect().width;
     const cell = canvases.length ? canvases[0].clientHeight / (f.axes[0]?.rowSpan ?? 1) : 300;
     const d = this.drawings.get(this.key(f)) ?? [];
-    return saveImage(kind, f.title || f.axes[0]?.title || '', width, (f.title ? 24 : 0) + cell * f.rows,
+    return saveImage(kind, f.title || f.axes[0]?.title || '', width, figureTop(f) + cell * f.rows,
       g => paintFigure(g, f, width, cell, (k, p, a) => paintDrawings(g, p, d[k] ?? [], seriesOf(a), { guides: a.lines, xUnit: isTime(a.xlabel) ? ' s' : '' })));
   }
 
@@ -156,11 +168,12 @@ export class ScriptFigures extends LitElement {
     return html`<div class="sa-exp"></div>${scripts.figures.length || scripts.ui.visible ? nothing : html`<p class="hint">Diagramme aus Skripten und Befehlen erscheinen hier.</p>`}${scripts.figures.map(f => html`
       <div class="sa-fig-tools">
           <button class=${`sa-fig-tool${this.measuring.has(f) ? ' on' : ''}`} title="Zwei Messlinien zum Ziehen, mit Werten und Statistik dazwischen" @click=${() => this.measure(f)}>Messen</button>
-          ${this.toolsOf(f).toolbar('sa-fig-tool', () => this.figEls[scripts.figures.indexOf(f)]?.querySelector('canvas') ?? undefined,
+          ${this.toolsOf(f).toolbar('sa-fig-tool', () => this.figEls[scripts.figures.indexOf(f)]?.querySelector<HTMLCanvasElement>('canvas[data-axis]') ?? undefined,
             kind => this.save(f, kind, this.figEls[scripts.figures.indexOf(f)]))}
         </div>
-      <div class="sa-fig" style=${`grid-template-rows: ${f.title ? 'auto ' : ''}repeat(${f.rows}, minmax(0, 1fr)); grid-template-columns: repeat(${f.cols}, minmax(0, 1fr)); height: ${(f.title ? 24 : 0) + Math.max(260, Math.min(4, f.rows) * 210)}px`}>
-        ${f.title ? html`<h4 style="grid-column: 1 / -1">${f.title}</h4>` : nothing}
+      <div class="sa-fig" style=${`grid-template-rows: ${f.title ? 'auto ' : ''}repeat(${f.rows}, minmax(0, 1fr)); grid-template-columns: repeat(${f.cols}, minmax(0, 1fr)); height: ${figureTop(f) + Math.max(260, Math.min(4, f.rows) * 210)}px`}>
+        ${!f.title ? nothing : isPlain(f.title, f.interpreter) ? html`<h4 style="grid-column: 1 / -1">${f.title}</h4>`
+          : html`<canvas class="sa-fig-title" style=${`grid-column: 1 / -1; width: 100%; height: ${figureTop(f)}px`}></canvas>`}
         ${f.axes.map((a, k) => html`<canvas tabindex="0" data-axis=${k} class=${this.measuring.has(f) ? 'measure' : ''} style=${`grid-row: ${a.row + 1 + (f.title ? 1 : 0)} / span ${a.rowSpan}; grid-column: ${a.col + 1} / span ${a.colSpan}`}
           @mousedown=${(e: MouseEvent) => this.grab(e, a)} @keydown=${(e: KeyboardEvent) => { if (this.toolsOf(f).key(e)) { e.preventDefault(); e.stopPropagation(); } }}></canvas>`)}
       </div>${this.renderMeasure(f)}`)}`;
