@@ -68,7 +68,7 @@ model-app.no-palette { grid-template-columns: 26px minmax(0, 1fr); }
 .blk .body { fill: #fff; stroke: #1f2937; stroke-width: 1.2; }
 .blk .body.bar { fill: #1f2937; }
 .blk .mask { fill: none; stroke: #1f2937; stroke-width: 1.2; }
-#diagram .blk { cursor: move; }
+#diagram .blk { cursor: move; } #diagram .blk .hitbox { pointer-events: all; }
 /* Raster: ein Punkt alle zwei Rastereinheiten, Größe und Lage setzt diagram.ts */
 #diagram.grid { background-image: radial-gradient(circle, #c3c9d4 1px, transparent 1.2px); }
 #diagram .blk:hover .body { stroke: var(--ui-color-accent); }

@@ -299,6 +299,35 @@ try {
   await page.click('.op-bar [data-tab=out]');
   await page.waitForSelector('.ws tr[data-var="simout"]', { timeout: 60000 });
   check(true, 'To Workspace legt das Signal als Variable ab');
+  // Klick in den Blockrahmen trifft den Block, auch neben schmalen Formen (Dreieck der Verstärkung); unabhängig von Schriften
+  const misses = () => page.evaluate(() => [...document.querySelectorAll('#diagram .blk')].flatMap(g => {
+    const r = (g.querySelector('.hitbox') ?? g.querySelector('.body')).getBoundingClientRect(), id = g.dataset.block;
+    return [[0.5, 0.5], [0.15, 0.15], [0.85, 0.85], [0.15, 0.85], [0.5, 0.9]].filter(([fx, fy]) => {
+      const e = document.elementFromPoint(r.x + fx * r.width, r.y + fy * r.height);
+      // verdeckt von anderen Bedienelementen (Ausgabeleiste) zählt nicht, nur ein Treffer auf das Diagramm daneben
+      return !!e?.closest('#diagram') && e.closest('.blk')?.dataset.block !== id;
+    }).map(p => { const e = document.elementFromPoint(r.x + p[0] * r.width, r.y + p[1] * r.height); return `${id}@${p}→${e?.tagName}.${e?.getAttribute("class") ?? e?.id}`; });
+  }));
+  let miss = await misses();
+  check(!miss.length, `Klick in den Blockrahmen wählt den Block (alle Blöcke, Mitte und Ecken)${miss.length ? ': ' + miss.join(', ') : ''}`);
+  await page.click('[data-block="Verstärkung"]');
+  await page.keyboard.press('Control+r');
+  miss = (await misses()).filter(m => m.startsWith('Verstärkung'));
+  const rotated = await page.evaluate(() => window.mp.model.blocks.find(b => b.id === 'Verstärkung').rot);
+  await page.keyboard.press('Control+z');
+  await page.click('[data-block="Verstärkung"]');
+  const sizeHandle = (await page.$$('[data-block="Verstärkung"] .handle.size.nwse')).at(-1); // Ecke unten rechts
+  let grown = false;
+  if (sizeHandle) {
+    const hb = await sizeHandle.boundingBox();
+    await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2); await page.mouse.down();
+    await page.mouse.move(hb.x + 40, hb.y + 30, { steps: 4 }); await page.mouse.up();
+    grown = !!(await page.evaluate(() => window.mp.model.blocks.find(b => b.id === 'Verstärkung').size));
+    miss.push(...(await misses()).filter(m => m.startsWith('Verstärkung')));
+    await page.keyboard.press('Control+z');
+  }
+  if (!grown) console.log("Griff:", !!sizeHandle, await page.evaluate(() => document.querySelectorAll(".handle.size").length));
+  check(rotated === 90 && grown && !miss.length, `Gedrehter und vergrößerter Block: Klick in den Rahmen trifft (rot ${rotated}, Größe ${grown})${miss.length ? ': ' + miss.join(', ') : ''}`);
   await page.click('[data-block="Verstärkung"]');
   await page.fill('.ma-param', '2*c1'); await page.press('.ma-param', 'Tab');
   await page.waitForSelector('.blk.bad', { timeout: 60000 });

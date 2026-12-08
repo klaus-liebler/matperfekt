@@ -437,6 +437,9 @@ export class DiagramEditor {
           t.setAttribute('transform', `translate(${tx},${ty}) matrix(${a},${c},${bb},${d},0,0) scale(${1 / f.sx},${1 / f.sy}) translate(${-tx},${-ty})`);
         }
       }
+      // Trefferfläche über den ganzen Blockrahmen, unter dem Symbol: Ein Klick neben einer schmalen Form (Dreieck der Verstärkung,
+      // Linien-Symbole) wählt den Block trotzdem, wie in Simulink. fill none: im exportierten SVG unsichtbar, pointer-events per CSS
+      g.insertBefore(el('rect', { class: 'hitbox', width: w, height: h, fill: 'none' }), g.firstChild);
       if (problem) el('title', {}, g).textContent = problem;
       // Senkrecht gedreht (Ports oben und unten): Name rechts neben den Block, sonst liefe die Leitung durch ihn
       const side = b.rot === 90 || b.rot === 270, lx = side ? w + 8 : w / 2;
