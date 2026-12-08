@@ -224,6 +224,13 @@ extern "C" {
 /// Läuft nach jedem Reset vor allem anderen (rto5s startup.cpp): Sprung in den ROM-Bootloader, wenn gewünscht
 void board_early_init() noexcept {
     if (bootloader_request != bootloader_magic) {
+        // Nach dem Flashen springt der ROM-Bootloader (DfuSe „Leave“) ohne Reset in die Firmware: Systemspeicher liegt
+        // noch ab 0 (SYSCFG_MEMRMP.MEM_MODE = 001), Takt und USB stehen, wie er sie eingestellt hat, und die Firmware
+        // hängt. Dann einmal neu starten; nach dem Reset liegt der Flash ab 0 (am 8.12.2026 mit dem WeAct G431 gefunden).
+        g4::rcc::enable(g4::rcc::gate::syscfg);
+        if ((cortex_m::Reg<g4::periph_base + 0x0001'0000>::read() & 7U) != 0) {
+            Port::system_reset();
+        }
         return;
     }
     bootloader_request = 0;
