@@ -238,6 +238,29 @@ Plot(b, "b1");
 b1 bei k = 150: 1, bei k = 399: 2
 ```
 
+Im Modell übernimmt das der Block **Online-Identifikation (RLS)** (Bibliothek „Diskret“, wie „Recursive Polynomial Model
+Estimator“): Eingänge u und y, Ausgänge θ = [a1 … ana, b1 … bnb] als Vektor (mit Demux auftrennen) und der Vorhersagefehler e.
+Er rechnet zur eigenen Abtastzeit genau wie `RecursiveArx`; der Vergessensfaktor lässt sich während des Laufs verstellen.
+Auf dem Gerät läuft er noch nicht (Vektorsignale).
+
+```csharp test
+// Rauschen an 0,5/(z − 0,8): der Block findet a1 = −0,8 und b1 = 0,5
+var m = new Model(20, 0.1);
+var u = m.Add("Noise", new { Standardabweichung = 1, Abtastzeit = 0.1, Startwert_Zufall = 3 }, "u");
+var g = m.Add("DiscreteTransferFcn", new { Zaehler = new[] { 0.5 }, Nenner = new[] { 1, -0.8 }, Abtastzeit = 0.1 }, "Strecke");
+var rls = m.Add("RecursiveArx", new { na = 1, nb = 1, nk = 1, Abtastzeit = 0.1 }, "RLS");
+var dm = m.Add("Demux", new { Ausgaenge = 2 });
+var a1 = m.Add("SubOut", null, "a1");
+var b1 = m.Add("SubOut", null, "b1");
+m.Connect(u, g).Connect(u, rls.In(0)).Connect(g, rls.In(1)).Connect(rls, dm).Connect(dm.Out(0), a1).Connect(dm.Out(1), b1);
+var r = Sim(m);
+Print($"a1 = {Num(Math.Round(r.Out["a1"].Y[^1], 3))}, b1 = {Num(Math.Round(r.Out["b1"].Y[^1], 3))}");
+```
+
+```text
+a1 = -0.8, b1 = 0.5
+```
+
 ## MATLAB-Vergleich
 
 `tests/matlab-vergleich/ident_daten.m` erzeugt in MATLAB drei Messreihen (ARMAX-System nach Ljung, Box-Jenkins-System,

@@ -286,7 +286,7 @@ Klaus: „Lücken bei System Identification Toolbox schließen.“ Erweitert den
 
 Tests: MATLAB-Doku-Beispiele nachgebildet (synthetische Daten ähnlich `dryer2`), MATLAB-Vergleich, falls die Toolbox lokal vorhanden ist.
 
-**Erledigt 8.12.2026** bis auf den Block (siehe unten): `Api/Ident.cs`, `IdentData.cs`, `IdentPoly.cs`, `IdentValidate.cs`, `IdentApp.cs`, `Random.cs`; Tests `IdentDiscreteTests`, `IdentAppTests`, 31 Aufgaben in `MatlabVergleichTests.Ident.cs` gegen R2025b; Anleitung mit Beispielen in `docs/systemidentifikation.md`.
+**Erledigt 8.12.2026:** Block „Online-Identifikation (RLS)“ (`RecursiveArx`, nur Simulation; auf dem Gerät fehlen Vektorsignale, `RecursiveArxBlockTests`); `Api/Ident.cs`, `IdentData.cs`, `IdentPoly.cs`, `IdentValidate.cs`, `IdentApp.cs`, `Random.cs`; Tests `IdentDiscreteTests`, `IdentAppTests`, 31 Aufgaben in `MatlabVergleichTests.Ident.cs` gegen R2025b; Anleitung mit Beispielen in `docs/systemidentifikation.md`.
 
 ### Sensorfusion & Zustandsschätzung (P1, M)
 

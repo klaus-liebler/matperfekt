@@ -30,7 +30,7 @@ public static class Library
         ["RelationalOperator"] = () => new Relational(false), ["CompareToConstant"] = () => new Relational(true), ["LogicalOperator"] = () => new Logical(),
         ["Quantizer"] = () => new Quantizer(), ["Backlash"] = () => new Backlash(), ["ManualSwitch"] = () => new ManualSwitch(), ["MultiportSwitch"] = () => new MultiportSwitch(),
         ["Derivative"] = () => new Derivative(), ["Terminator"] = () => new Terminator(),
-        ["ZeroPole"] = () => new ZeroPole(), ["StateSpace"] = () => new StateSpace(), ["DiscreteTransferFcn"] = () => new DiscreteTransferFcn(), ["DiscreteStateSpace"] = () => new DiscreteStateSpace(),
+        ["ZeroPole"] = () => new ZeroPole(), ["StateSpace"] = () => new StateSpace(), ["DiscreteTransferFcn"] = () => new DiscreteTransferFcn(), ["DiscreteStateSpace"] = () => new DiscreteStateSpace(), ["RecursiveArx"] = () => new RecursiveArxBlock(),
     };
 
     public static IEnumerable<string> Names => Types.Keys;
@@ -1242,5 +1242,80 @@ internal sealed class DiscreteStateSpace : DiscreteVector
             Next[i] = v;
         }
         return y;
+    }
+}
+/// <summary>
+/// Online-Identifikation eines ARX-Modells A(q)·y = B(q)·u + e mit rekursiven kleinsten Quadraten (RLS, Vergessensfaktor λ),
+/// wie recursiveARX bzw. der Block „Recursive Polynomial Model Estimator“. Eingänge u, y; Ausgänge θ = [a1 … ana, b1 … bnb]
+/// (Vektor) und der Vorhersagefehler e = y − ŷ, beide zum Abtastschritt gehalten. Gleiche Rechnung wie RecursiveArx in der Skript-API.
+/// </summary>
+internal sealed class RecursiveArxBlock : SimBlock
+{
+    private int na, nb, nk, n;
+    private double[] theta = [], p = [], yHist = [], uHist = [];
+    private double[] thetaN = [], pN = [], yN = [], uN = [];
+    private double e, eN;
+    private bool pending;
+    private static int Int(Resolved r, string k) => (int)Simulator.JsRound(r[k]);
+    public override int Inputs(Resolved r) => 2;
+    public override int Outputs(Resolved r) => 2;
+    public override int[] Widths(Resolved r, int[] inputs)
+    {
+        if (inputs.Any(w => w != 1)) throw new ArgumentException("Online-Identifikation: u und y müssen Skalare sein");
+        return [Math.Max(1, Int(r, "na") + Int(r, "nb")), 1];
+    }
+    public override void Init(Ctx c)
+    {
+        na = Int(c.R, "na"); nb = Int(c.R, "nb"); nk = Int(c.R, "nk"); n = na + nb;
+        if (na < 0 || na > 10 || nb < 1 || nb > 10 || nk < 0 || nk > 50) throw new Exception("0 ≤ na ≤ 10, 1 ≤ nb ≤ 10, 0 ≤ nk ≤ 50");
+        if (!(c.P("P0") > 0)) throw new Exception("P0 muss größer als 0 sein");
+        if (!(c.P("Abtastzeit") > 0)) throw new Exception("Die Abtastzeit muss größer als 0 sein");
+        Lambda(c);
+        theta = new double[n]; p = new double[n * n]; yHist = new double[na]; uHist = new double[nk + nb];
+        var t0 = c.V("Startwerte");
+        if (t0.Length > 0 && t0.Length != n) throw new Exception($"Startwerte: {n} Werte (a1 … a{na}, b1 … b{nb}) oder leer");
+        t0.CopyTo(theta, 0);
+        for (int i = 0; i < n; i++) p[i * n + i] = c.P("P0");
+        thetaN = (double[])theta.Clone(); pN = (double[])p.Clone(); yN = (double[])yHist.Clone(); uN = (double[])uHist.Clone();
+        e = eN = 0; pending = false;
+    }
+    private static double Lambda(Ctx c)
+    {
+        var l = c.P("Vergessensfaktor");
+        if (!(l > 0 && l <= 1)) throw new Exception("Vergessensfaktor: 0 < λ ≤ 1");
+        return l;
+    }
+    public override void Output(Ctx c)
+    {
+        if (c.Major && Js.Hit(c.T, c.P("Abtastzeit")))
+        {
+            double u = c.U[0], y = c.U[1], lambda = Lambda(c);
+            Array.Copy(uHist, 0, uN, 1, uHist.Length - 1);
+            if (uN.Length > 0) uN[0] = u;
+            var phi = new double[n];
+            for (int k = 0; k < na; k++) phi[k] = -yHist[k];
+            for (int k = 0; k < nb; k++) phi[na + k] = uN[nk + k];
+            double yh = 0; for (int k = 0; k < n; k++) yh += phi[k] * theta[k];
+            eN = y - yh;
+            var pphi = new double[n];
+            for (int a = 0; a < n; a++) { double s = 0; for (int b = 0; b < n; b++) s += p[a * n + b] * phi[b]; pphi[a] = s; }
+            double den = lambda; for (int a = 0; a < n; a++) den += phi[a] * pphi[a];
+            for (int a = 0; a < n; a++)
+            {
+                thetaN[a] = theta[a] + pphi[a] / den * eN;
+                for (int b = 0; b < n; b++) pN[a * n + b] = (p[a * n + b] - pphi[a] * pphi[b] / den) / lambda;
+            }
+            if (na > 0) { Array.Copy(yHist, 0, yN, 1, na - 1); yN[0] = y; }
+            pending = true;
+        }
+        if (pending) { Array.Copy(thetaN, c.Y, n); c.Y[n] = eN; }
+        else { Array.Copy(theta, c.Y, n); c.Y[n] = e; }
+    }
+    public override void Update(Ctx c)
+    {
+        if (!pending) return;
+        (theta, thetaN) = (thetaN, theta); (p, pN) = (pN, p); (yHist, yN) = (yN, yHist); (uHist, uN) = (uN, uHist);
+        Array.Copy(theta, thetaN, n); Array.Copy(yHist, yN, na); Array.Copy(uHist, uN, uHist.Length);
+        e = eN; pending = false;
     }
 }
