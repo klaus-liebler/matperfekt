@@ -1,9 +1,9 @@
 # Vergleich MatPerfekt gegen MATLAB
 
-Quelle: `matlab_ergebnisse.json`, MATLAB 25.2.0.3150157 (R2025b) Update 4, Control System Toolbox 25.2, gerechnet 2026-12-08 12:21:21. Erzeugt von `MatlabVergleichTests.Bericht`.
+Quelle: `matlab_ergebnisse.json`, MATLAB 25.2.0.3150157 (R2025b) Update 4, Control System Toolbox 25.2, gerechnet 2026-12-08 13:06:02. Erzeugt von `MatlabVergleichTests.Bericht`.
 
 - nur Info: 8
-- gleich: 440
+- gleich: 466
 
 | Kennung | Ergebnis | Abweichung | Toleranz | Hinweis |
 |---|---|---|---|---|
@@ -339,6 +339,32 @@ Quelle: `matlab_ergebnisse.json`, MATLAB 25.2.0.3150157 (R2025b) Update 4, Contr
 | `ric.place.mimo.k` | gleich | 1.48e-16 | 1E-06 |  |
 | `ric.place.mimo.pole` | gleich | 5.92e-16 | 1E-08 |  |
 | `ric.place.siso` | gleich | 0e+0 | 1E-09 |  |
+| `rob.h2.diskret` | gleich | 5.88e-15 | 1E-10 |  |
+| `rob.h2.durchgriff` | gleich | 0e+0 | 1E-09 |  |
+| `rob.h2.g` | gleich | 7.79e-16 | 1E-10 |  |
+| `rob.h2.instabil` | gleich | 0e+0 | 1E-09 |  |
+| `rob.h2.mimo` | gleich | 3.64e-16 | 1E-10 |  |
+| `rob.h2.resonanz` | gleich | 2.81e-16 | 1E-10 |  |
+| `rob.hinf.diskret` | gleich | 3.36e-15 | 1E-08 |  |
+| `rob.hinf.diskret.f` | gleich | 6.16e-11 | 1E-05 |  |
+| `rob.hinf.g` | gleich | 1.95e-16 | 1E-08 |  |
+| `rob.hinf.g.f` | gleich | 1.11e-9 | 1E-05 |  |
+| `rob.hinf.hochpass` | gleich | 0e+0 | 1E-10 |  |
+| `rob.hinf.instabil` | gleich | 0e+0 | 1E-09 |  |
+| `rob.hinf.mimo` | gleich | 0e+0 | 1E-08 |  |
+| `rob.hinf.mimo.f` | gleich | 2.18e-9 | 1E-05 |  |
+| `rob.hinf.resonanz` | gleich | 0e+0 | 1E-08 |  |
+| `rob.hinf.resonanz.f` | gleich | 6.35e-11 | 1E-05 |  |
+| `rob.loopsens.cso` | gleich | 1.54e-16 | 1E-08 |  |
+| `rob.loopsens.instabil` | gleich | 0e+0 | 0 |  |
+| `rob.loopsens.mimo.so` | gleich | 1.57e-16 | 1E-08 |  |
+| `rob.loopsens.mimo.stabil` | gleich | 0e+0 | 0 |  |
+| `rob.loopsens.mimo.ti` | gleich | 2.84e-16 | 1E-08 |  |
+| `rob.loopsens.ms` | gleich | 1.6e-16 | 1E-08 |  |
+| `rob.loopsens.mt` | gleich | 1.11e-16 | 1E-08 |  |
+| `rob.loopsens.pole` | gleich | 7.28e-17 | 1E-08 |  |
+| `rob.loopsens.psi` | gleich | 5.55e-17 | 1E-08 |  |
+| `rob.loopsens.stabil` | gleich | 0e+0 | 0 |  |
 | `sig.butter.3.06.high` | gleich | 1.39e-17 | 1E-09 |  |
 | `sig.butter.4.03` | gleich | 1.74e-15 | 1E-09 |  |
 | `sig.filtfilt` | gleich | 0e+0 | 1E-09 |  |

@@ -623,6 +623,9 @@ Print(Num(Math.Round(y[y.Rows - 1, 0], 3)));
 | `lyap(A,Q)`, `lyap(A,B,C)`, `dlyap(A,Q)`, `dlyap(A,B,C)` | `Lyap(A, Q)` (A·X + X·A' + Q = 0), `Lyap(A, B, C)`, `Dlyap(A, Q)` (A·X·A' − X + Q = 0), `Dlyap(A, B, C)` |
 | `[X,K,L] = icare(A,B,Q,R,S)`, `idare(…)` | `var (X, K, L) = Care(A, B, Q, R, S);`, `Dare(…)`; R und S dürfen fehlen. Dare braucht ein reguläres R |
 | `[K,S,P] = lqr(A,B,Q,R,N)`, `lqr(sys,Q,R)`, `dlqr(A,B,Q,R,N)` | `var (K, S, P) = Lqr(A, B, Q, R);`, `Lqr(sys, Q, R)` (zeitdiskretes `sys` rechnet wie `dlqr`), `Dlqr(A, B, Q, R)` |
+| `norm(sys)`, `norm(sys,Inf)`, `[ninf,fpeak] = hinfnorm(sys)`, `getPeakGain` | `Norm(G)` (H2-Norm, ∞ bei Durchgriff oder instabil), `Norm(G, "inf")` bzw. `Norm(G, double.PositiveInfinity)` (Spitzenwert des Frequenzgangs, bei mehreren Kanälen des größten Singulärwerts; instabil wie MATLAB die L∞-Norm), `var h = Hinfnorm(G);` mit `h.Gamma` und `h.Fpeak` (∞ bei instabilem G), `PeakGain(G)`. Rechnet exakt (Bruinsma–Steinbuch), MATLABs `norm(sys,Inf)` ohne Toleranz nur auf 1 % |
+| `loopsens(P,C)` (Robust Control Toolbox) | `var l = Loopsens(P, C);` mit `l.So`, `l.To`, `l.Lo`, `l.Si`, `l.Ti`, `l.Li`, `l.PSi`, `l.CSo`, `l.Stable`, `l.Poles` und den Robustheitsmaßen `l.Ms` = ‖S‖∞, `l.Mt` = ‖T‖∞ (1/Ms ist der kleinste Abstand der Ortskurve von −1) |
+| `k = ureal('k',2,'PlusMinus',0.5)`, `'Range'`, `'Percentage'`, `usample` | `var k = Ureal("k", 2, 0.5);`, `Ureal("k", 2, [1.5, 3])`, `UrealPercent("k", 2, 20)`; `k.Samples(5)` (gleichmäßig, Ränder eingeschlossen), `k.Random(n, seed)`; `Usample(k, 5, v => Tf([v], [1, 1]))` gibt eine Systemfamilie für `Bode`, `Step`, `Nyquist` (Namen „k = …“ für die Legende) |
 
 ### Beispiele
 
@@ -750,6 +753,26 @@ Print($"{c.Type}: Kp = {Num(c.Kp)}, Ki = {Num(c.Ki)}, Kd = {Num(c.Kd)}");
 
 ```text
 PID: Kp = 3, Ki = 1, Kd = 2
+```
+
+```csharp test
+// Robustheit: Resonanzspitze, Empfindlichkeiten und eine unsichere Streckenverstärkung
+var G = Tf([1.0], [1, 0.2, 1]);
+var h = Hinfnorm(G);
+Print($"H∞ = {Num(h.Gamma)} bei ω = {Num(h.Fpeak)} rad/s, H2 = {Num(Norm(G))}");
+var P = Tf([1.0], [1, 2, 1]); var C = Tf([2.0, 1], [1, 0]);
+var l = Loopsens(P, C);
+Print($"{l}, kleinster Abstand von −1: {Num(1 / l.Ms)}");
+var k = Ureal("k", 1, 0.5);
+foreach (var v in k.Samples(3)) Print($"k = {Num(v)}: Ms = {Num(Loopsens(v * P, C).Ms)}");
+```
+
+```text
+H∞ = 5.0252 bei ω = 0.98995 rad/s, H2 = 1.5811
+Regelkreis stabil, Ms = 1.3884, Mt = 1, kleinster Abstand von −1: 0.72025
+k = 0.5: Ms = 1.2135
+k = 1: Ms = 1.3884
+k = 1.5: Ms = 1.542
 ```
 
 ## Antworten und Diagramme

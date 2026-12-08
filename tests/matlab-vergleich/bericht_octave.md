@@ -5,7 +5,7 @@ Quelle: `octave_ergebnisse.json`, Octave 8.4.0, control 4.0.1, gerechnet 2026-12
 - **Abweichung**: 7
 - gleich: 197
 - dort nicht gerechnet: 22
-- fehlt in der Datei: 222
+- fehlt in der Datei: 248
 
 | Kennung | Ergebnis | Abweichung | Toleranz | Hinweis |
 |---|---|---|---|---|
@@ -408,6 +408,32 @@ Quelle: `octave_ergebnisse.json`, Octave 8.4.0, control 4.0.1, gerechnet 2026-12
 | `ric.place.mimo.k` | fehlt in der Datei |  | 1E-06 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
 | `ric.place.mimo.pole` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
 | `ric.place.siso` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `rob.h2.diskret` | fehlt in der Datei |  | 1E-10 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `rob.h2.durchgriff` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `rob.h2.g` | fehlt in der Datei |  | 1E-10 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `rob.h2.instabil` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `rob.h2.mimo` | fehlt in der Datei |  | 1E-10 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `rob.h2.resonanz` | fehlt in der Datei |  | 1E-10 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `rob.hinf.diskret` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `rob.hinf.diskret.f` | fehlt in der Datei |  | 1E-05 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `rob.hinf.g` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `rob.hinf.g.f` | fehlt in der Datei |  | 1E-05 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `rob.hinf.hochpass` | fehlt in der Datei |  | 1E-10 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `rob.hinf.instabil` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `rob.hinf.mimo` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `rob.hinf.mimo.f` | fehlt in der Datei |  | 1E-05 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `rob.hinf.resonanz` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `rob.hinf.resonanz.f` | fehlt in der Datei |  | 1E-05 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `rob.loopsens.cso` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `rob.loopsens.instabil` | fehlt in der Datei |  | 0 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `rob.loopsens.mimo.so` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `rob.loopsens.mimo.stabil` | fehlt in der Datei |  | 0 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `rob.loopsens.mimo.ti` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `rob.loopsens.ms` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `rob.loopsens.mt` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `rob.loopsens.pole` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `rob.loopsens.psi` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `rob.loopsens.stabil` | fehlt in der Datei |  | 0 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
 | `sig.butter.3.06.high` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
 | `sig.butter.4.03` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
 | `sig.filtfilt` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |

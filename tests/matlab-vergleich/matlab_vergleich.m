@@ -577,6 +577,43 @@ R = t(R, 'stat.quantile', @() quantile(StB, [0.1 0.5 0.9]));
 R = t(R, 'stat.mode', @() mode(StB));
 R = t(R, 'stat.mode.gleich', @() mode([3 1 3 1 2]));
 
+%% ---------------- Robustheit: norm, hinfnorm, loopsens ----------------
+% hinfnorm und loopsens gehören zur Robust Control Toolbox; hier mit norm(sys, inf, 1e-12) (Control System Toolbox; ohne
+% Toleranz rechnet norm nur auf 1 % genau) und den
+% Formeln von loopsens nachgebaut
+RbR = tf(1, [1 0.2 1]);
+RbG = tf([1 2], [1 3 2 1]);
+RbD = c2d(RbR, 0.1);
+RbM = ss([M1 M2; MH 0]);
+RbP = tf(1, [1 2 1]); RbC = tf([2 1], [1 0]);
+RbCm = append(tf([1 1], [1 0]), tf(2, [1 0]));
+R = t(R, 'rob.h2.resonanz', @() norm(RbR));
+R = t(R, 'rob.h2.g', @() norm(RbG));
+R = t(R, 'rob.h2.diskret', @() norm(RbD));
+R = t(R, 'rob.h2.mimo', @() norm(RbM));
+R = t(R, 'rob.h2.durchgriff', @() norm(tf([1 2], [1 3])));
+R = t(R, 'rob.h2.instabil', @() norm(tf(1, [1 -1])));
+R = t(R, 'rob.hinf.resonanz', @() norm(RbR, inf, 1e-12));
+R = t(R, 'rob.hinf.resonanz.f', @() nth(2, 2, @norm, RbR, inf, 1e-12));
+R = t(R, 'rob.hinf.g', @() norm(RbG, inf, 1e-12));
+R = t(R, 'rob.hinf.g.f', @() nth(2, 2, @norm, RbG, inf, 1e-12));
+R = t(R, 'rob.hinf.diskret', @() norm(RbD, inf, 1e-12));
+R = t(R, 'rob.hinf.diskret.f', @() nth(2, 2, @norm, RbD, inf, 1e-12));
+R = t(R, 'rob.hinf.mimo', @() norm(Sg, inf, 1e-12));
+R = t(R, 'rob.hinf.mimo.f', @() nth(2, 2, @norm, Sg, inf, 1e-12));
+R = t(R, 'rob.hinf.hochpass', @() norm(tf([2 0], [1 1]), inf, 1e-12));
+R = t(R, 'rob.hinf.instabil', @() norm(tf(1, [1 -1]), inf, 1e-12));
+R = t(R, 'rob.loopsens.ms', @() lsens(RbP, RbC, 'So'));
+R = t(R, 'rob.loopsens.mt', @() lsens(RbP, RbC, 'To'));
+R = t(R, 'rob.loopsens.psi', @() lsens(RbP, RbC, 'PSi'));
+R = t(R, 'rob.loopsens.cso', @() lsens(RbP, RbC, 'CSo'));
+R = t(R, 'rob.loopsens.stabil', @() lsens(RbP, RbC, 'Stable'));
+R = t(R, 'rob.loopsens.pole', @() lsens(RbP, RbC, 'Poles'));
+R = t(R, 'rob.loopsens.instabil', @() lsens(RbP, tf(20, 1) * RbC * tf(1, [0.1 1]), 'Stable'));
+R = t(R, 'rob.loopsens.mimo.so', @() lsens(Sg, RbCm, 'So'));
+R = t(R, 'rob.loopsens.mimo.ti', @() lsens(Sg, RbCm, 'Ti'));
+R = t(R, 'rob.loopsens.mimo.stabil', @() lsens(Sg, RbCm, 'Stable'));
+
 schreiben(datei, R);
 fprintf('%d Aufgaben, %d mit Fehler, geschrieben nach %s\n', size(R, 1), sum(~cellfun(@isempty, R(:, 3))), datei);
 end
@@ -711,6 +748,22 @@ end
 
 function v = pidwerte(C)
 v = [C.Kp C.Ki C.Kd C.Tf];
+end
+
+function v = lsens(P, C, feld)
+% wie loopsens(P, C): Übertragungen als H∞-Norm, Stable als 0/1, Poles als Menge
+ny = size(P, 1); nu = size(P, 2);
+switch feld
+    case 'So', v = feedback(eye(ny), P * C);
+    case 'To', v = feedback(P * C, eye(ny));
+    case 'Si', v = feedback(eye(nu), C * P);
+    case 'Ti', v = feedback(C * P, eye(nu));
+    case 'PSi', v = feedback(P, C);
+    case 'CSo', v = feedback(C, P);
+    case 'Stable', v = double(isstable(feedback(P, C)));
+    case 'Poles', v = pole(feedback(P, C));
+end
+if ~isnumeric(v), v = norm(v, inf, 1e-12); end
 end
 
 function schreiben(datei, R)
