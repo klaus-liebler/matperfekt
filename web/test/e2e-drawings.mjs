@@ -121,6 +121,23 @@ try {
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/zeichnen-skript.png` });
   const svg2 = await download(() => tools.locator('button:text-is("SVG")').click());
   check(svg2.name === 'Messung.svg' && /Fenster [\d,]+, Steigung/.test(svg2.text), `SVG ${svg2.name} mit Tangente und Fenster`);
+
+  // 3D-Bild: Ziehen mit der Maus dreht (Azimut waagrecht, Elevation senkrecht) und zeichnet neu
+  const ran3 = await page.evaluate(() => window.mp.runScript(['var (X, Y) = Meshgrid(Linspace(-2, 2, 21));',
+    'Surf(X, Y, Map2(X, Y, (x, y) => x * Math.Exp(-x * x - y * y)));', 'Title("Fläche");'].join('\n')));
+  check(ran3, '3D-Skript mit Surf läuft');
+  await page.waitForFunction(() => window.mp.figures()[0]?.axes[0]?.surfaces?.length === 1);
+  const c3 = page.locator('script-figures .sa-fig canvas[data-axis]').first(), b3 = await c3.boundingBox();
+  const pixels = () => c3.evaluate(c => c.toDataURL());
+  const img0 = await pixels(), v0 = await page.evaluate(() => window.mp.figures()[0].axes[0].view ?? [-37.5, 30]);
+  await page.mouse.move(b3.x + b3.width / 2, b3.y + b3.height / 2); await page.mouse.down();
+  await page.mouse.move(b3.x + b3.width / 2 + 60, b3.y + b3.height / 2 + 40, { steps: 6 }); await page.mouse.up();
+  const v1 = await page.evaluate(() => window.mp.figures()[0].axes[0].view);
+  const img1 = await pixels();
+  check(v1 && Math.abs(v1[0] - (v0[0] - 30)) <= 1 && Math.abs(v1[1] - (v0[1] + 20)) <= 1 && img1 !== img0,
+    `3D drehen: view [${v0}] → [${v1}] (60 px rechts, 40 px runter), Bild neu gezeichnet`);
+  const d3 = await page.evaluate(() => { const f = document.querySelector('script-figures'); return [...f.drawings.values()].flat(2).length; });
+  check(d3 === 1, `Ziehen im 3D-Bild legt keine Zeichnung an (Zeichnungen insgesamt ${d3}, die Tangente von vorher)`);
 } catch (e) {
   check(false, 'Ausnahme: ' + e.message);
 } finally {

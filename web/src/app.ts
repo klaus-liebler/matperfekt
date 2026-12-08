@@ -136,6 +136,8 @@ void shell.updateComplete.then(async () => {
     runScript: (src?: string) => { if (src !== undefined) scriptApp.source = src; return scriptApp.run(); },
     stopScript: () => scriptApp.stop(),
     command: (s: string) => scripts.command(s),
+    /** Diagramme der Skripte (Blickrichtung von 3D-Bildern in test/e2e-drawings.mjs) */
+    figures: () => scripts.figures,
     samples: () => ({ control: sampleControl }),
     setSource: (s: string) => (codeApp.source = s),
     editScript: (s: string) => { scriptApp.source = s; },
