@@ -13,6 +13,7 @@ import { kindOf } from '../project/files';
 import { parse } from '../model-io';
 import { output } from '../workspaces/output-panel';
 import type { Figure } from './host';
+import type { LivePrint } from './live';
 import type { FromWorker, Run, ToWorker } from './worker';
 import { ExperimentSession } from '../experiment/session';
 import { DATA_EXT, DATA_LIMIT, readsFiles } from './data-files';
@@ -52,6 +53,10 @@ class ScriptEngine {
   figures: Figure[] = [];
   /** Ergebnis von "Run and Time" */
   profile: { line: number; count: number; ms: number; code: string }[] = [];
+  /** Ausgaben des laufenden Live-Skripts mit Zeile (0-basiert, -1 unbekannt) */
+  livePrints?: LivePrint[];
+  /** Ergebnis des letzten Live-Laufs: Ausgaben, Diagramme (mit Zeile) und Fehler je Zeile */
+  live?: { source: string; prints: LivePrint[]; figures: Figure[]; error?: string; errorLine: number; diagnostics: Diagnostic[] };
   /** Springt im Skript zu einer Zeile (ab 0). */
   goto: (line: number) => void = () => {};
   /** Übergibt ein Modell an die Modellansicht (in app.ts verdrahtet). */
@@ -122,7 +127,10 @@ class ScriptEngine {
       this.worker.addEventListener('message', (e: MessageEvent<FromWorker>) => {
         if (e.data.type === 'loading') this.relay(e.data.state);
         else if (e.data.type === 'vars') output.setVars(e.data.vars);
-        else if (e.data.type === 'print') output.print(e.data.text, e.data.kind ?? 'out');
+        else if (e.data.type === 'print') {
+          output.print(e.data.text, e.data.kind ?? 'out');
+          if (this.livePrints) this.livePrints.push({ line: e.data.line ?? -1, text: e.data.text, kind: e.data.kind ?? 'out' });
+        }
         else if (e.data.type === 'ui') { if (!this.stale) this.ui.apply(e.data.updates); }
         else if (e.data.type === 'write') {
           const { path, text } = e.data;
@@ -232,7 +240,8 @@ class ScriptEngine {
     }
     this.relay.refresh();
     this.changed();
-    if (mode !== 'command') output.start(`── ${mode === 'section' ? 'Abschnitt' : 'Lauf'} ${new Date().toLocaleTimeString()} ──`);
+    if (mode !== 'command') output.start(`── ${mode === 'section' ? 'Abschnitt' : mode === 'live' ? 'Live-Skript' : 'Lauf'} ${new Date().toLocaleTimeString()} ──`);
+    this.livePrints = mode === 'live' ? [] : undefined;
     const say = output.print, t0 = performance.now();
     const worker = this.getWorker();
     try {
@@ -255,7 +264,7 @@ class ScriptEngine {
             default: resolve(m);
           }
         };
-        const msg: ToWorker = { type: 'run', mode, source, base: document.baseURI, current: JSON.parse(JSON.stringify(model)), figures: mode === 'script' || mode === 'profile' || fresh ? [] : this.figures,
+        const msg: ToWorker = { type: 'run', mode, source, base: document.baseURI, current: JSON.parse(JSON.stringify(model)), figures: mode === 'script' || mode === 'profile' || mode === 'live' || fresh ? [] : this.figures,
           csharp: (csharp.compiled() ?? documents.active('blocks'))?.text ?? '', models, files, canWrite: project.ready, fresh };
         worker.postMessage(msg);
       });
@@ -271,6 +280,7 @@ class ScriptEngine {
       if (outcome.type !== 'done') return FAILED;
       const r = outcome.result, errors = r.diagnostics.filter(d => d.severity === 'error');
       if (!errors.length) this.figures = outcome.figures;
+      if (this.livePrints) this.live = { source, prints: this.livePrints, figures: outcome.figures, error: r.error ?? undefined, errorLine: r.errorLine, diagnostics: r.diagnostics };
       const at = (line: number) => (mode === 'command' || line < 0 ? '' : `Zeile ${line + 1}: `);
       for (const d of errors) say(at(d.line) + d.message, 'error');
       if (r.error) say(at(r.errorLine) + r.error, 'error');

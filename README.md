@@ -171,7 +171,7 @@ ungespeichert, Strg+S speichert. Nach dem Neuladen sind die Tabs wieder da, soba
 ### Command Window und Skripte
 
 Unten im Command Window laufen einzelne C#-Befehle. Sie teilen sich die Variablen mit den Skripten. Im Menü **Skript** gibt es
-Abschnitte (`//%%`), Run and Time (Zeit je Zeile) und Publish (HTML-Bericht nach `html/`). Einzelheiten: [docs/script-api.md](docs/script-api.md).
+Abschnitte (`//%%`), Run and Time (Zeit je Zeile), Live-Skripte (Kommentare als Text mit Formeln, Ausgaben und Diagramme je Abschnitt) und Publish (HTML-Bericht nach `html/`, Drucken/PDF). Einzelheiten: [docs/script-api.md](docs/script-api.md).
 Beispiele zum Ausprobieren liegen in [examples](examples/README.md).
 
 ### Hardware

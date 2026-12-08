@@ -18,6 +18,37 @@ Skripte und Befehle teilen sich die Variablen, sie bleiben nach dem Lauf erhalte
 
 Klassen und lokale Funktionen gelten nur im Skript oder Abschnitt, in dem sie stehen. Für andere Abschnitte eine Variable nehmen: `Func<double, double> f = x => x * x;`.
 
+### Live-Skripte und Publish
+
+Ein gewöhnliches Skript ist zugleich Live-Skript (wie `.mlx` im Live Editor, aber als reiner Text): „Live-Skript“ im Menüband führt es aus
+und zeigt rechts ein Dokument. Jeder Abschnitt (`//%% Überschrift`) erscheint mit seinem Text, seinem Code, seiner Ausgabe und seinen Diagrammen.
+Ein Laufzeitfehler steht beim Abschnitt, in dem er auftrat.
+
+| MATLAB | MatPerfekt |
+|---|---|
+| Textzeilen im Live Editor | Kommentarzeilen `//` am Anfang eines Abschnitts: Absätze (Leerzeile trennt), Listen mit `- `, `**fett**`, `*kursiv*`, `` `Code` ``, Überschriften `#` |
+| Gleichungen (LaTeX) | `$…$` im Text, `$$…$$` als eigene Zeile, gesetzt vom selben Formelsatz wie die Diagrammbeschriftungen |
+| Ausgabe neben/unter dem Code | `Print`-Ausgaben und Diagramme beim Abschnitt, der sie erzeugt hat (das Diagramm bei der Zeile, die es zuletzt geändert hat) |
+| `publish('skript.m')` | „Publish“: Bericht `html/<Skript>.html` im Projekt, Diagramme als SVG eingebettet, ohne Abhängigkeiten |
+| Export als PDF | „Drucken/PDF“ öffnet den Druckdialog des Browsers („Als PDF speichern“) |
+
+Teilen per Link gibt es nicht: MatPerfekt hat keinen Server, der Skripte speichert. Der HTML-Bericht ist eine einzelne Datei und lässt sich weitergeben.
+
+```csharp test
+// Sprungantwort eines PT1-Glieds $G(s) = \frac{K}{1 + sT}$
+var K = 2.0; var T = 0.5;
+//%% Antwort
+// - Endwert *K*
+// - nach $t = 3T$ sind $1 - e^{-3} \approx 95\,\%$ erreicht
+var r = StepResponse(Tf(new[] { K }, new[] { T, 1.0 }), 3);
+Plot(r.T, r.Y, "y");
+Print(Interp1(r.T, r.Y, 3 * T) / K);
+```
+
+```text
+0.95021
+```
+
 ## Modelle und Workspace
 
 | Simulink | MatPerfekt |

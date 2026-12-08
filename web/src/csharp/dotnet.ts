@@ -16,6 +16,8 @@ export interface Interop {
   RunScript(source: string): string;
   RunCommand(source: string): string;
   RunProfile(source: string): string;
+  /** wie RunScript, meldet vor Ausgaben die Zeile über host("at") (Live-Skript) */
+  RunLive(source: string): string;
   CheckScript(source: string): string;
   Assist(kind: string, source: string, position: number, blocks: boolean): string;
   Evaluate(expressions: string): string;
@@ -139,7 +141,7 @@ export interface CompiledScript { api: string; image: string }
  * Übersetzt ein C#-Skript (oder einen Befehl) und führt es aus; host bedient die Aufrufe des Skripts in die Web-App.
  * compiled: vorübersetzt (Tutorials); passt es zur geladenen Skript-API, läuft es ohne Übersetzung.
  */
-export async function runCSharpScript(source: string, host: ScriptHost, onProgress?: (msg: string) => void, run: 'RunScript' | 'RunCommand' | 'RunProfile' = 'RunScript', compiled?: CompiledScript): Promise<ScriptResult> {
+export async function runCSharpScript(source: string, host: ScriptHost, onProgress?: (msg: string) => void, run: 'RunScript' | 'RunCommand' | 'RunProfile' | 'RunLive' = 'RunScript', compiled?: CompiledScript): Promise<ScriptResult> {
   // Vorübersetzt: nur die Laufzeit, Roslyn (mehrere MB) wird nicht geladen
   const ready = compiled && run === 'RunScript' && (await loadDotnet(onProgress)).ScriptApiVersion() === compiled.api;
   const dn = ready ? await loadDotnet() : await withRoslyn(onProgress);

@@ -114,6 +114,15 @@ public sealed partial class ScriptRunner
     }
     private bool profiling;
 
+    /// <summary>Live-Skript: wie Run, meldet aber vor jeder Ausgabe die Zeile (host("at", zeile)), damit Ausgaben und Diagramme beim richtigen Abschnitt stehen.</summary>
+    public ScriptResult Live(string source, Func<string, string, string> host)
+    {
+        live = true;
+        try { return Run(source, host); }
+        finally { live = false; }
+    }
+    private bool live;
+
     /// <summary>Führt ein Skript im gemeinsamen Workspace aus. echo: diese Variablen danach ausgeben.</summary>
     public ScriptResult Run(string source, Func<string, string, string> host, params string[] echo)
     {
@@ -177,8 +186,20 @@ public sealed partial class ScriptRunner
         var sw = Stopwatch.StartNew();
         var asm = Assembly.Load(image);
         var hostType = Api().Asm.GetType("MatPerfekt.Scripting.Host")!;
-        hostType.GetField("Call")!.SetValue(null, host);
         var lineField = hostType.GetField("Line")!;
+        if (live)
+        {
+            // Live-Skript: vor jedem Aufruf (Ausgabe, Diagramm …) die Zeile melden, wenn sie sich geändert hat (host("at", "12"))
+            var inner = host;
+            int sent = int.MinValue;
+            host = (op, json) =>
+            {
+                var line = (int)lineField.GetValue(null)!;
+                if (line != sent) { sent = line; inner("at", line.ToString(System.Globalization.CultureInfo.InvariantCulture)); }
+                return inner(op, json);
+            };
+        }
+        hostType.GetField("Call")!.SetValue(null, host);
         lineField.SetValue(null, -1);
         var profile = (SortedDictionary<int, (int Count, long Ticks)>)hostType.GetField("Profile")!.GetValue(null)!;
         profile.Clear();

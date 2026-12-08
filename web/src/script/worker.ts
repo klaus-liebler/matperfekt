@@ -10,7 +10,7 @@ import { replaceBlocks } from '../engine/library';
 import type { Values } from '../engine/expressions';
 import type { Model } from '../engine/model';
 import type { BlockType } from '../engine/block';
-import { createScriptHost, type Figure, type HostIO, type UiUpdate, type Variable } from './host';
+import { createScriptHost, type Figure, type HostIO, type UiUpdate, type Variable, DRAW_OPS } from './host';
 
 /** figures: offene Diagramme, in die ein Abschnitt oder Befehl weiterzeichnet */
 export type ToWorker = { type: 'check'; id: number; source: string; base: string } | Run
@@ -30,7 +30,7 @@ export type ToWorker = { type: 'check'; id: number; source: string; base: string
   | { type: 'restore'; id: number; json: string; base: string };
 /** models: Modelle des Projekts nach Pfad, nur wenn das Skript Sim(…) oder Linearize(…) aufruft */
 /** files: Textdateien des Projekts (data-files.ts), nur wenn das Skript Dateien liest; canWrite: ein Projektordner ist offen */
-export type Run = { type: 'run'; mode: 'script' | 'profile' | 'section' | 'command'; source: string; base: string; current: Model; csharp: string; figures: Figure[]; models?: Record<string, Model>;
+export type Run = { type: 'run'; mode: 'script' | 'profile' | 'section' | 'command' | 'live'; source: string; base: string; current: Model; csharp: string; figures: Figure[]; models?: Record<string, Model>;
   files?: Record<string, string>; canWrite?: boolean;
   /** Befehl, der eine App startet (Ribbon „Apps“): vorher Bedienelemente und Diagramme vergessen wie bei einem Skript */
   fresh?: boolean;
@@ -41,7 +41,7 @@ export type FromWorker =
   /** .NET/Roslyn wird nachgeladen (Ladeanzeige im Haupt-Thread) */
   | { type: 'loading'; state: LoadState }
   | { type: 'compiled'; id: number; result: CompileResult; types: BlockType[] }
-  | { type: 'print'; text: string; kind?: 'info' | 'error' }
+  | { type: 'print'; text: string; kind?: 'info' | 'error'; line?: number }
   /** Writematrix … : Datei in den Projektordner schreiben */
   | { type: 'write'; path: string; text: string }
   /** update: das Skript hat mit CurrentModel() das offene Modell gelesen und gibt es geändert zurück */
@@ -72,7 +72,7 @@ let lastIo: HostIO | undefined;
 /** Diagramme des letzten Laufs: Takte (Live) ändern Gruppen und wachsende Linien darin */
 let lastFigures: Figure[] = [];
 /** Ops, die Diagramme ändern (dann gehen sie mit der Antwort auf dispatch zurück) */
-const DRAWS = new Set(['figure', 'subplot', 'redraw', 'guide', 'band', 'fill', 'point', 'handle', 'labels', 'hold', 'yyaxis', 'legend', 'plot', 'patch', 'hgtransform', 'hg-set', 'al-add', 'al-clear']);
+const DRAWS = DRAW_OPS;
 
 /** Pause(s) im Lauf: warten, ohne den Worker freizugeben (das Skript läuft synchron) */
 function busyWait(seconds: number) {
@@ -164,7 +164,7 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       advance: steps => advanceIn(dn, steps),
       tune: m => tuneIn(dn, m),
       linearize: (m, spec) => linearizeIn(dn, m, spec),
-      print: text => post({ type: 'print', text }),
+      print: (text, line) => post({ type: 'print', text, line }),
       show: model => post({ type: 'show', model, update }),
       current: () => { update = true; return msg.current; },
       vars: vars => post({ type: 'vars', vars }),
@@ -179,7 +179,7 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
     lastIo = io;
     if (msg.fresh) dn.ResetUi();
     const { host, figures } = createScriptHost(io, msg.figures);
-    const result = await runCSharpScript(msg.source, host, text => post({ type: 'progress', text }), msg.mode === 'command' ? 'RunCommand' : msg.mode === 'profile' ? 'RunProfile' : 'RunScript', msg.compiled);
+    const result = await runCSharpScript(msg.source, host, text => post({ type: 'progress', text }), msg.mode === 'command' ? 'RunCommand' : msg.mode === 'profile' ? 'RunProfile' : msg.mode === 'live' ? 'RunLive' : 'RunScript', msg.compiled);
     lastFigures = figures;
     post({ type: 'done', result, figures });
   } catch (err) {

@@ -68,6 +68,14 @@ namespace MatPerfekt.Wasm
             return JsonSerializer.Serialize(Runner.Profile(source, HostCall), Json.Default.ScriptResult);
         }
 
+        /// <summary>Wie RunScript, meldet vor Ausgaben und Diagrammen die Zeile (Live-Skript).</summary>
+        [JSExport]
+        public static string RunLive(string source)
+        {
+            Runner.ResetUi();
+            return JsonSerializer.Serialize(Runner.Live(source, HostCall), Json.Default.ScriptResult);
+        }
+
         /// <summary>Prüft ein Skript, ohne es auszuführen.</summary>
         [JSExport]
         public static string CheckScript(string source) =>

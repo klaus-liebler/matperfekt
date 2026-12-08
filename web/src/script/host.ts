@@ -48,7 +48,12 @@ export interface Axes {
   /** Formelsatz je Beschriftung (Title(…, interpreter: "latex")), Vorgabe "tex" */
   interpreters?: Interpreters;
 }
-export interface Figure { title: string; rows: number; cols: number; axes: Axes[]; interpreter?: Interpreter }
+export interface Figure { title: string; rows: number; cols: number; axes: Axes[]; interpreter?: Interpreter;
+  /** Live-Skript: Zeile (0-basiert) der letzten Anweisung, die das Diagramm geändert hat */
+  line?: number }
+
+/** Ops, die Diagramme ändern */
+export const DRAW_OPS = new Set(['figure', 'subplot', 'redraw', 'guide', 'band', 'fill', 'point', 'handle', 'labels', 'hold', 'yyaxis', 'legend', 'plot', 'patch', 'hgtransform', 'hg-set', 'al-add', 'al-clear', 'sgtitle']);
 
 const newAxes = (row = 0, col = 0, rowSpan = 1, colSpan = 1): Axes =>
   ({ row, col, rowSpan, colSpan, title: '', xlabel: '', ylabel: '', xlim: [null, null], ylim: [null, null], xscale: 'linear', series: [] });
@@ -57,7 +62,8 @@ const newAxes = (row = 0, col = 0, rowSpan = 1, colSpan = 1): Axes =>
 export interface Variable { name: string; type: string; size: string; value: string; text?: string; head?: string[]; cells?: string[][]; truncated?: boolean }
 
 export interface HostIO {
-  print(line: string): void;
+  /** at: Zeile der Anweisung (nur im Live-Skript) */
+  print(line: string, at?: number): void;
   /** Rechnet ein Modell im Simulationskern (im Skript-Worker direkt in dessen .NET-Laufzeit) */
   simulate(m: Model): SimResult;
   /** Berechnet Blockparameter im Workspace des Skripts */
@@ -184,7 +190,7 @@ export function createScriptHost(io: HostIO, figures: Figure[] = []): { host: Sc
   };
   const host: ScriptHost = (op, json) => {
     switch (op) {
-      case 'print': io.print(JSON.parse(json)); return 'null';
+      case 'print': io.print(JSON.parse(json), line >= 0 ? line : undefined); return 'null';
       case 'figure': {
         const title: string = JSON.parse(json).title ?? '', same = old && title ? figures.findIndex(f => f.title === title) : -1;
         if (same >= 0) figures.splice(same, 1); // Abschnitt noch einmal ausgeführt
@@ -393,5 +399,13 @@ export function createScriptHost(io: HostIO, figures: Figure[] = []): { host: Sc
       default: throw new Error(`Unbekannte Skript-Funktion ${op}`);
     }
   };
-  return { host, figures };
+  // Live-Skript: host("at", zeile) vor Ausgaben; geänderte Diagramme merken sich die Zeile
+  let line = -1;
+  const tagged: ScriptHost = (op, json) => {
+    if (op === 'at') { line = Number(json); return 'null'; }
+    const r = host(op, json);
+    if (line >= 0 && DRAW_OPS.has(op) && figures.length) figures[figures.length - 1].line = line;
+    return r;
+  };
+  return { host: tagged, figures };
 }

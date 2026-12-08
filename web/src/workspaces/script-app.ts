@@ -12,7 +12,10 @@ import type { TextDoc } from '../project/documents';
 import { guarded } from '../project/editors';
 import { project } from '../project/project';
 import { scripts } from '../script/engine';
-import { figuresAsHtml, isReport, report } from '../script/publish';
+import { isReport, report } from '../script/publish';
+import { cellsHtml, liveCells, LIVE_CSS } from '../script/live';
+import { figureSvg } from '../ui/figure-render';
+import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { sectionAt, sectionText, sectionsOf } from '../script/sections';
 import { output } from './output-panel';
 import './script-figures';
@@ -27,6 +30,8 @@ export class ScriptApp extends LitElement implements WorkspaceApp {
   /** Ergebnis der Code-Analyse; undefined: noch keins */
   @state() private found?: Diagnostic[];
   private timer = 0;
+  /** Live-Ansicht statt der Diagrammfenster */
+  @state() private liveView = false;
 
   protected createRenderRoot() { return this; }
   connectedCallback() { super.connectedCallback(); scripts.subscribe(() => this.requestUpdate()); }
@@ -92,6 +97,10 @@ export class ScriptApp extends LitElement implements WorkspaceApp {
           { id: 'section', label: 'Abschnitt ausführen', icon: 'step-over', disabled: idle, title: 'Nur den Abschnitt mit der Schreibmarke ausführen (Strg+Enter). Abschnitte beginnen mit //%%', run: () => void this.runSection() },
           { id: 'section-next', label: 'Ausführen und weiter', icon: 'step-into', disabled: idle, title: 'Abschnitt ausführen und zum nächsten springen (Strg+Umschalt+Enter)', run: () => void this.runSection(true) },
         ] },
+        { label: 'Live', commands: [
+          { id: 'live', label: 'Live-Skript', icon: 'page', disabled: idle, title: 'Ausführen und als Dokument zeigen: Text aus Kommentaren (mit $Formeln$), Code, Ausgabe und Diagramme je Abschnitt', run: () => void this.runLive() },
+          { id: 'print', label: 'Drucken/PDF', icon: 'export', disabled: !scripts.live, title: 'Live-Skript drucken oder als PDF speichern', run: () => this.print() },
+        ] },
         { label: 'Ausgabe', commands: [
           { id: 'vars', label: 'Variablen', icon: 'watch', title: 'Command Window und Variablen zeigen', run: () => output.show('out') },
           { id: 'clear', label: 'Leeren', icon: 'clear', title: 'Ausgabe und Diagramme leeren', run: () => { output.clear(); scripts.clearFigures(); } },
@@ -110,15 +119,34 @@ export class ScriptApp extends LitElement implements WorkspaceApp {
     return ok;
   }
 
+  /** Führt das Skript als Live-Skript aus und zeigt es als Dokument. */
+  async runLive(): Promise<boolean> {
+    const ok = await this.execute('live', this.source);
+    if (scripts.live) this.liveView = true;
+    return ok;
+  }
+
+  /** Bericht des letzten Live-Laufs */
+  private liveReport(title: string): string {
+    const l = scripts.live!;
+    return report({ title, cells: liveCells(l.source, l), date: new Date().toLocaleString('de-DE'), fig: f => figureSvg(f, 640, 280) });
+  }
+
+  /** Druckt den Bericht (im Druckdialog auch „Als PDF speichern“). */
+  print() {
+    if (!scripts.live) return;
+    const frame = document.createElement('iframe');
+    frame.style.cssText = 'position: fixed; width: 0; height: 0; border: 0;';
+    frame.srcdoc = this.liveReport(this.doc?.name ?? 'Skript');
+    frame.onload = () => { frame.contentWindow!.print(); setTimeout(() => frame.remove(), 1000); };
+    document.body.append(frame);
+  }
+
   /** Bericht nach html/<Skript>.html im Projekt, wie in MATLAB. */
   async publish(): Promise<void> {
-    const d = this.doc!, source = d.text, file = `html/${d.name}.html`;
-    if (!(await this.execute('script', source))) throw new Error('Das Skript läuft nicht fehlerfrei (siehe Command Window).');
-    const from = output.lines.map(l => l.kind === 'info' && l.text.startsWith('── Lauf')).lastIndexOf(true);
-    const figures = this.querySelector('script-figures')!;
-    await (figures as LitElement).updateComplete;
-    const text = report({ title: d.name, source, date: new Date().toLocaleString('de-DE'), figures: figuresAsHtml(figures),
-      output: output.lines.slice(from + 1).map(l => l.text).join('\n') });
+    const d = this.doc!, file = `html/${d.name}.html`;
+    if (!(await this.execute('live', d.text))) throw new Error('Das Skript läuft nicht fehlerfrei (siehe Command Window).');
+    const text = this.liveReport(d.name);
     if ((await project.exists(file)) && !isReport(await project.read(file)) && !(await confirmDialog({
       title: 'Datei überschreiben?', message: `„${file}“ ist kein Bericht von MatPerfekt.`, confirm: 'Überschreiben', danger: true }))) return;
     await project.write(file, text);
@@ -139,7 +167,7 @@ export class ScriptApp extends LitElement implements WorkspaceApp {
     return run;
   }
 
-  private async execute(mode: 'script' | 'profile' | 'section', source: string): Promise<boolean> {
+  private async execute(mode: 'script' | 'profile' | 'section' | 'live', source: string): Promise<boolean> {
     const doc = this.doc;
     if (!doc) return false;
     const r = await scripts.run(mode, source), text = doc.loadedModel;
@@ -173,5 +201,12 @@ export class ScriptApp extends LitElement implements WorkspaceApp {
     this.marks.set([...all.slice(1).map(s => line(s.start, s.start, 'sec-break')), line(now.start, now.end, 'sec-now')]);
   }
 
-  render() { return html`<div class="sa-editor"></div><script-figures class="sa-figs sa-side"></script-figures>`; }
+  render() {
+    const l = this.liveView ? scripts.live : undefined;
+    return html`<div class="sa-editor"></div>${l ? html`<div class="sa-live sa-side">
+      <header><strong>Live-Skript</strong><button title="Zurück zu den Diagrammfenstern" @click=${() => { this.liveView = false; }}>×</button></header>
+      <style>${LIVE_CSS}</style>
+      <div class="sa-live-doc">${unsafeHTML(cellsHtml(liveCells(l.source, l), f => figureSvg(f, 560, 240)))}</div>
+    </div>` : html`<script-figures class="sa-figs sa-side"></script-figures>`}`;
+  }
 }
