@@ -7,16 +7,30 @@ import type { Course, Solution, Task } from './course';
 import { learn } from './learn';
 import { inline, markdown } from './markdown';
 import { progress } from './progress';
+import { highlightCs, prepareCs } from '../editor/highlight';
 import './learn.css';
 
 const bar = (share: number, label: string) => html`<span class="lp-bar" role="progressbar" aria-label=${label} aria-valuenow=${Math.round(100 * share)}><span style="width: ${100 * share}%"></span></span>`;
 
-function solutionText(s: Solution) {
+const esc = (s: string) => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+
+/** C#-Codeblöcke wie im Editor eingefärbt; lädt Monaco dafür einmal nach und zeichnet dann neu */
+let colorWanted = false;
+function csCode(panel: LitElement) {
+  return (src: string, lang = 'cs') => {
+    if (!/^(cs|csharp|c#)$/i.test(lang)) return undefined;
+    if (!colorWanted) { colorWanted = true; void prepareCs().then(() => panel.requestUpdate(), () => {}); }
+    return highlightCs(src);
+  };
+}
+
+/** Lösung als HTML; das Skript eingefärbt */
+function solutionHtml(s: Solution, code: (src: string) => string | undefined) {
   const parts: string[] = [];
-  if (s.command) parts.push(s.command.split('\n').map(l => `>> ${l}`).join('\n'));
-  if (s.script) parts.push(s.script);
-  if (s.model) parts.push(s.model.blocks.map(b => `${b.id}: ${b.type}${Object.keys(b.params ?? {}).length ? ` (${Object.entries(b.params).map(([k, v]) => `${k} = ${JSON.stringify(v)}`).join(', ')})` : ''}`).join('\n')
-    + '\n' + s.model.lines.map(l => `${l.from.block} → ${l.to.block}${l.to.port ? ` (Eingang ${l.to.port + 1})` : ''}`).join('\n'));
+  if (s.command) parts.push(esc(s.command.split('\n').map(l => `>> ${l}`).join('\n')));
+  if (s.script) parts.push(code(s.script) ?? esc(s.script));
+  if (s.model) parts.push(esc(s.model.blocks.map(b => `${b.id}: ${b.type}${Object.keys(b.params ?? {}).length ? ` (${Object.entries(b.params).map(([k, v]) => `${k} = ${JSON.stringify(v)}`).join(', ')})` : ''}`).join('\n')
+    + '\n' + s.model.lines.map(l => `${l.from.block} → ${l.to.block}${l.to.port ? ` (Eingang ${l.to.port + 1})` : ''}`).join('\n')));
   return parts.join('\n\n');
 }
 
@@ -56,15 +70,15 @@ export class LearnPanel extends LitElement {
     const c = learn.course!, l = learn.lesson!, s = learn.task(t), solved = progress.solved(c.id, l.id, t.id);
     return html`<section class="lp-task ${solved ? 'solved' : ''}" data-task=${t.id}>
       <header><b>Aufgabe ${i + 1}</b>${t.optional ? html` <span class="hint">(freiwillig)</span>` : nothing}${solved ? html` <span class="lp-ok">✓ gelöst</span>` : nothing}</header>
-      <div class="lp-md">${unsafeHTML(markdown(t.text))}</div>
+      <div class="lp-md">${unsafeHTML(markdown(t.text, csCode(this)))}</div>
       <div class="lp-row">
         <button class="lp-check" ?disabled=${s.busy} @click=${() => void learn.check(t)}>${s.busy ? 'Prüfe …' : 'Prüfen'}</button>
         ${t.hint ? html`<button aria-pressed=${!!s.hint} @click=${() => learn.toggle(t, 'hint')}>Hinweis</button>` : nothing}
         ${t.solution ? html`<button aria-pressed=${!!s.solution} @click=${() => learn.toggle(t, 'solution')}>Lösung zeigen</button>` : nothing}
       </div>
       ${s.results ? html`<ul class="lp-results">${s.results.map(r => html`<li class=${r.ok ? 'ok' : 'fail'}>${r.ok ? '✓' : '✗'} ${r.text}</li>`)}</ul>` : nothing}
-      ${s.hint && t.hint ? html`<div class="lp-hint lp-md">${unsafeHTML(markdown(t.hint))}</div>` : nothing}
-      ${s.solution && t.solution ? html`<div class="lp-solution"><pre>${solutionText(t.solution)}</pre>
+      ${s.hint && t.hint ? html`<div class="lp-hint lp-md">${unsafeHTML(markdown(t.hint, csCode(this)))}</div>` : nothing}
+      ${s.solution && t.solution ? html`<div class="lp-solution"><pre>${unsafeHTML(solutionHtml(t.solution, csCode(this)))}</pre>
         <button @click=${() => void guarded('Lösung übernehmen', () => learn.apply(t))}>Lösung übernehmen und ausführen</button></div>` : nothing}
     </section>`;
   }
@@ -76,7 +90,7 @@ export class LearnPanel extends LitElement {
       <h3>${i + 1}. ${l.title}</h3>
       <div class="lp-row">${bar(share, 'Fortschritt der Lektion')}<span class="hint">Lektion ${i + 1} von ${c.lessons.length}</span></div>
       ${l.start ? html`<p class="hint">Arbeitsdatei: <button class="lp-link" @click=${() => void guarded('Datei öffnen', () => learn.openStart())}>${learn.startPath()}</button></p>` : nothing}
-      <div class="lp-md">${unsafeHTML(markdown(l.text))}</div>
+      <div class="lp-md">${unsafeHTML(markdown(l.text, csCode(this)))}</div>
       ${l.tasks.map((t, k) => this.renderTask(t, k))}
       ${learn.lessonDone ? html`<div class="lp-done"><b>Geschafft!</b> ${unsafeHTML(inline(i + 1 < c.lessons.length ? `Weiter mit „${c.lessons[i + 1].title}“.` : 'Das war die letzte Lektion des Kurses.'))}
         <button class="lp-main" @click=${() => void guarded('Lektion beginnen', async () => learn.next())}>${i + 1 < c.lessons.length ? 'Nächste Lektion' : 'Zur Kursübersicht'}</button></div>` : nothing}`;

@@ -96,8 +96,8 @@ export function markdown(text: string): string {
 
 const CHECK: Record<string, string> = { '✓': 'ok', '✗': 'fail', '☑': 'sum' };
 
-/** HTML der Abschnitte; fig: Diagramm als SVG (in Tests austauschbar) */
-export function cellsHtml(cells: LiveCell[], fig: (f: Figure) => string): string {
+/** HTML der Abschnitte; fig: Diagramm als SVG (in Tests austauschbar), code: Quelltext als HTML (eingefärbt: highlightCs) */
+export function cellsHtml(cells: LiveCell[], fig: (f: Figure) => string, code: (src: string) => string = esc): string {
   return cells.map(c => {
     // Prüfungen (Check …, Grader.cs) als eigene Zeilen, übrige Ausgaben als Block
     const out: string[] = [], text: string[] = [];
@@ -108,7 +108,7 @@ export function cellsHtml(cells: LiveCell[], fig: (f: Figure) => string): string
     }
     flush();
     return `<section class="mp-cell">\n${c.heading ? `<h2>${inline(c.heading)}</h2>\n` : ''}${c.text ? markdown(c.text) + '\n' : ''}` +
-      `${c.code ? `<pre class="code">${esc(c.code)}</pre>\n` : ''}${out.join('')}` +
+      `${c.code ? `<pre class="code">${code(c.code)}</pre>\n` : ''}${out.join('')}` +
       `${c.figures.map(f => `<figure>${fig(f)}</figure>\n`).join('')}${c.error ? `<pre class="err">${esc(c.error)}</pre>\n` : ''}</section>`;
   }).join('\n');
 }

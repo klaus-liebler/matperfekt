@@ -10,7 +10,8 @@ export function inline(text: string): string {
   return s.replace(/\u0000(\d+)\u0000/g, (_, i: string) => `<code>${esc(code[+i])}</code>`);
 }
 
-export function markdown(text: string): string {
+/** code: eigener HTML-Code für Codeblöcke (Einfärbung), undefined: nur maskiert */
+export function markdown(text: string, code?: (src: string, lang: string) => string | undefined): string {
   const lines = text.replace(/\r\n?/g, '\n').split('\n'), out: string[] = [];
   let i = 0;
   const cells = (l: string) => l.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
@@ -22,7 +23,7 @@ export function markdown(text: string): string {
       const body: string[] = [];
       for (i++; i < lines.length && !/^```/.test(lines[i]); i++) body.push(lines[i]);
       i++;
-      out.push(`<pre><code${fence[1] ? ` class="lang-${fence[1]}"` : ''}>${esc(body.join('\n'))}</code></pre>`);
+      out.push(`<pre><code${fence[1] ? ` class="lang-${fence[1]}"` : ''}>${code?.(body.join('\n'), fence[1]) ?? esc(body.join('\n'))}</code></pre>`);
       continue;
     }
     const h = /^(#{1,4})\s+(.*)$/.exec(l);
@@ -47,7 +48,7 @@ export function markdown(text: string): string {
     if (/^>\s?/.test(l)) {
       const body: string[] = [];
       for (; i < lines.length && /^>\s?/.test(lines[i]); i++) body.push(lines[i].replace(/^>\s?/, ''));
-      out.push(`<blockquote>${markdown(body.join('\n'))}</blockquote>`);
+      out.push(`<blockquote>${markdown(body.join('\n'), code)}</blockquote>`);
       continue;
     }
     const para: string[] = [];

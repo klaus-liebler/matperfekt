@@ -30,7 +30,7 @@ Ein Laufzeitfehler steht beim Abschnitt, in dem er auftrat.
 | Gleichungen (LaTeX) | `$…$` im Text, `$$…$$` als eigene Zeile, gesetzt vom selben Formelsatz wie die Diagrammbeschriftungen |
 | Ausgabe neben/unter dem Code | `Print`-Ausgaben und Diagramme beim Abschnitt, der sie erzeugt hat (das Diagramm bei der Zeile, die es zuletzt geändert hat) |
 | Teilen über MATLAB Drive | „Link teilen“, siehe unten |
-| `publish('skript.m')` | „Publish“: Bericht `html/<Skript>.html` im Projekt, Diagramme als SVG eingebettet, ohne Abhängigkeiten |
+| `publish('skript.m')` | „Publish“: Bericht `html/<Skript>.html` im Projekt, Diagramme als SVG eingebettet, Code wie im Editor eingefärbt (helles Thema, Inline-Farben; ebenso Drucken/PDF, Live-Ansicht und Lernpfad), ohne Abhängigkeiten |
 | Export als PDF | „Drucken/PDF“ öffnet den Druckdialog des Browsers („Als PDF speichern“) |
 
 „Link teilen“ (Skript und Modell) kopiert einen Link, der die Datei selbst enthält: komprimiert hinter `#/teilen?d=`. Dieser Teil der Adresse geht nicht an den Server. Wer den Link öffnet, bekommt eine ungespeicherte Kopie; Speichern legt sie im Projektordner ab. Über 32 KB wird der Link zu lang für Mail und Messenger, dann die Datei selbst weitergeben. Der HTML-Bericht ist ebenfalls eine einzelne Datei.

@@ -320,11 +320,14 @@ try {
   check(rows === '1:1,2:1,3:1000,4:1', `Zeitprofil je Zeile (${rows})`);
 
   // Publish: Bericht als HTML im Projekt
-  await page.evaluate(() => window.mp.editScript('Plot(Linspace(0, 1, 5));\n//%% Ergebnis\nPrint("fertig");'));
+  await page.evaluate(() => window.mp.editScript('var n = 5; // Punkte\nPlot(Linspace(0, 1, n));\n//%% Ergebnis\nPrint("fertig");'));
   await cmd('Publish').click();
   await page.waitForFunction(() => document.querySelector('.sa-out')?.textContent.includes('Bericht gespeichert: html/Simulation.html') || document.querySelector('dialog[open]'), null, { timeout: 30000 });
   const html = await page.evaluate(() => window.mp.project.read('html/Simulation.html'));
   check(html.includes('<h2>Ergebnis</h2>') && html.includes('>fertig</pre>') && html.includes('<svg'), 'Publish speichert Code, Ausgabe und Diagramm (SVG) als HTML');
+  // Code wie im Editor eingefärbt (helles Thema, Inline-Stil), ohne Dateien von außen
+  const uncolored = ['#0000ff">var<', '#098658">5<', '#008000">// Punkte<', '#a31515">&#34;fertig&#34;<'].filter(c => !html.includes(`<span style="color:${c}`));
+  check(!uncolored.length && !/<link|<script|(src|href)=["']?https?:/i.test(html), `Bericht: Code eingefärbt (Schlüsselwort, Zahl, Kommentar, Text), eigenständig${uncolored.length ? ' – fehlt: ' + uncolored.join(', ') : ''}`);
   // Der Bericht steht sofort im Dateibaum (Ordner html/), Doppelklick zeigt ihn in einem neuen Tab
   await page.waitForSelector('.pe-file[data-file="html/Simulation.html"]', { timeout: 5000 }).catch(() => {});
   const listed = await page.$('.pe-file[data-file="html/Simulation.html"]');

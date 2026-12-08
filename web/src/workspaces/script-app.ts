@@ -15,6 +15,7 @@ import { scripts } from '../script/engine';
 import { isReport, report } from '../script/publish';
 import { cellsHtml, liveCells, LIVE_CSS } from '../script/live';
 import { figureSvg } from '../ui/figure-render';
+import { highlightCs, prepareCs } from '../editor/highlight';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { sectionAt, sectionText, sectionsOf } from '../script/sections';
 import { output } from './output-panel';
@@ -40,6 +41,7 @@ export class ScriptApp extends LitElement implements WorkspaceApp {
   private async createEditor() {
     const monaco = await loadMonaco().catch(() => undefined);
     if (!monaco || this.editor) return;
+    void prepareCs().then(() => this.requestUpdate(), () => {}); // Einfärbung in Live-Ansicht und Bericht
     await this.updateComplete;
     const e = this.editor = monaco.editor.create(this.host, {
       model: this.doc?.model ?? null, automaticLayout: true, minimap: { enabled: false }, fontSize: 13,
@@ -130,12 +132,16 @@ export class ScriptApp extends LitElement implements WorkspaceApp {
   /** Bericht des letzten Live-Laufs */
   private liveReport(title: string): string {
     const l = scripts.live!;
-    return report({ title, cells: liveCells(l.source, l), date: new Date().toLocaleString('de-DE'), fig: f => figureSvg(f, 640, 280) });
+    return report({ title, cells: liveCells(l.source, l), date: new Date().toLocaleString('de-DE'), fig: f => figureSvg(f, 640, 280), code: highlightCs });
   }
 
   /** Druckt den Bericht (im Druckdialog auch „Als PDF speichern“). */
   print() {
     if (!scripts.live) return;
+    void prepareCs().catch(() => {}).then(() => this.printFrame());
+  }
+
+  private printFrame() {
     const frame = document.createElement('iframe');
     frame.style.cssText = 'position: fixed; width: 0; height: 0; border: 0;';
     frame.srcdoc = this.liveReport(this.doc?.name ?? 'Skript');
@@ -147,6 +153,7 @@ export class ScriptApp extends LitElement implements WorkspaceApp {
   async publish(): Promise<void> {
     const d = this.doc!, file = `html/${d.name}.html`;
     if (!(await this.execute('live', d.text))) throw new Error('Das Skript läuft nicht fehlerfrei (siehe Command Window).');
+    await prepareCs().catch(() => {});
     const text = this.liveReport(d.name);
     if ((await project.exists(file)) && !isReport(await project.read(file)) && !(await confirmDialog({
       title: 'Datei überschreiben?', message: `„${file}“ ist kein Bericht von MatPerfekt.`, confirm: 'Überschreiben', danger: true }))) return;
@@ -207,7 +214,7 @@ export class ScriptApp extends LitElement implements WorkspaceApp {
     return html`<div class="sa-editor"></div>${l ? html`<div class="sa-live sa-side">
       <header><strong>Live-Skript</strong><button title="Zurück zu den Diagrammfenstern" @click=${() => { this.liveView = false; }}>×</button></header>
       <style>${LIVE_CSS}</style>
-      <div class="sa-live-doc">${unsafeHTML(cellsHtml(liveCells(l.source, l), f => figureSvg(f, 560, 240)))}</div>
+      <div class="sa-live-doc">${unsafeHTML(cellsHtml(liveCells(l.source, l), f => figureSvg(f, 560, 240), highlightCs))}</div>
     </div>` : html`<script-figures class="sa-figs sa-side"></script-figures>`}`;
   }
 }

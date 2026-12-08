@@ -50,6 +50,17 @@ try {
   }
   check(solved, 'Mit der Musterlösung ist die Aufgabe gelöst');
 
+  // C#-Codeblöcke im Lektionstext wie im Editor eingefärbt (Lektion „Skript“ des C#-Kurses)
+  if (!only || only === 'csharp-umstieg') {
+    await page.click('.lp-nav button:text-is("Alle Kurse")');
+    await page.click('.lp-course[data-course="csharp-umstieg"] button');
+    await page.click('.lp-lessons li:nth-child(2) button');
+    await page.waitForSelector('.lp-md pre code.lang-cs span[style]', { timeout: 30000 }).catch(() => {});
+    const spans = await page.$$eval('.lp-md pre code.lang-cs span[style]', s => s.map(x => `${x.style.color}:${x.textContent}`));
+    check(spans.some(s => s.startsWith('rgb(0, 0, 255):double')) && spans.some(s => s.startsWith('rgb(0, 128, 0):// Kommazahl')),
+      `Lernpfad: C#-Code eingefärbt (${spans.slice(0, 3).join(', ')})`);
+  }
+
   // Alle Kurse: jede Aufgabe mit der Musterlösung
   const courses = await page.evaluate(() => window.mp.learn.courses.filter(c => c.source === 'app').map(c => ({ id: c.id, title: c.title, lessons: c.lessons.map(l => ({ id: l.id, title: l.title, tasks: l.tasks.map(t => t.id) })) })));
   for (const c of courses.filter(c => !only || c.id === only)) {
