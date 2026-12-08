@@ -323,7 +323,7 @@ public sealed partial class Simulator
         withUpdate = order.Where(n => n.HasUpdate).ToArray();
         withDerivative = nodes.Where(n => n.HasDerivative).ToArray();
         stale = nodes.Where(n => !n.Ft).ToArray();
-        scopes = nodes.Where(n => n.Type == "Scope").ToArray();
+        scopes = nodes.Where(n => n.Type is "Scope" or "XYGraph").ToArray();
         recorders = nodes.Where(n => n.Block.Record).ToArray();
         stops = recorders.Select((n, i) => (n, i)).Where(p => p.n.Block is TriggerStop).Select(p => p.i).ToArray();
         x = new double[nx];

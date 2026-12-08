@@ -67,6 +67,22 @@ ZeroCrossing = False: ∫ u dt = 0.7
 ```
 
 ```csharp test
+// XY-Graph: Lissajous-Figur aus zwei Sinussignalen (1 Hz und 2 Hz). Im Skript wie ein Scope mit zwei Kanälen x, y
+var m = new Model(1, 0.005);
+var xy = m.Add("XYGraph", new { Gleich_skaliert = 1 }, "XY");
+m.Connect(m.Add("Sine", new { Frequenz_Hz = 1 }, "x"), xy.In(0));
+m.Connect(m.Add("Sine", new { Frequenz_Hz = 2 }, "y"), xy.In(1));
+var r = Simulate(m);
+double[] x = r["XY"][0], y = r["XY"][1];
+Plot(x, y);
+Print($"{x.Length} Punkte, x von {Num(x.Min())} bis {Num(x.Max())}, y von {Num(y.Min())} bis {Num(y.Max())}");
+```
+
+```text
+201 Punkte, x von -1 bis 1, y von -1 bis 1
+```
+
+```csharp test
 // Simulieren mit geänderten Parametern (offenes Modell: PID-Regelkreis, Sollwertsprung bei 1 s)
 var r = Sim(CurrentModel(), ("Regler.Kp", 3), ("StopTime", 20));
 Print($"Kanäle im Scope: {r["Scope"].Length}, Ende bei {Num(r.T[^1])} s");

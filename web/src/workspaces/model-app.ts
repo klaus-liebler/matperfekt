@@ -763,6 +763,14 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     }
   }
 
+  /** XY-Graph: Eingang y über Eingang x; Achsen nach den Leitungen benannt */
+  private xyData(id: string, b: BlockInstance, w: ScopeWindow): ScopeData {
+    const until = this.at === undefined ? undefined : this.at + 1, ch = this.sim?.scopes.get(id);
+    const name = (port: number) => { const l = this.flat().lines.find(l => l.to.block === id && l.to.port === port); return l ? l.name ?? l.from.block : port ? 'y' : 'x'; };
+    w.xy = { xlabel: name(0), ylabel: name(1), equal: Number(this.displayParams(b).Gleich_skaliert) > 0 };
+    return ch?.length === 2 ? { t: ch[0].slice(0, until), s: [ch[1].slice(0, until)], n: [`${name(1)} über ${name(0)}`] } : { t: [], s: [], n: [] };
+  }
+
   /** Spektrum der FFT-Senke über das bis jetzt aufgezeichnete Signal */
   private spectrumData(id: string, b: BlockInstance): ScopeData {
     const y = this.sim?.recorded.get(id), until = this.at === undefined || this.live ? undefined : this.at + 1;
@@ -777,9 +785,10 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     for (const [id, w] of this.windows) {
       const placed = allBlocks(model).find(p => p.key === id);
       if (!placed) { w.close(); this.windows.delete(id); continue; }
-      const fft = placed.block.type === 'Spectrum', data = fft ? this.spectrumData(id, placed.block) : this.scopeData(id);
-      w.xUnit = fft ? ' Hz' : ' s';
-      if (!fft) { const span = Number(this.displayParams(placed.block).Zeitfenster ?? placed.block.params.Zeitfenster ?? 0); w.defaultSpan = span > 0 ? span : this.endless() ? 10 : 0; }
+      const fft = placed.block.type === 'Spectrum', xy = placed.block.type === 'XYGraph';
+      const data = fft ? this.spectrumData(id, placed.block) : xy ? this.xyData(id, placed.block, w) : this.scopeData(id);
+      w.xUnit = fft ? ' Hz' : xy ? '' : ' s';
+      if (!fft && !xy) { const span = Number(this.displayParams(placed.block).Zeitfenster ?? placed.block.params.Zeitfenster ?? 0); w.defaultSpan = span > 0 ? span : this.endless() ? 10 : 0; }
       Object.assign(w, { data, stepping: this.at !== undefined || !!this.live, status: `${this.result.text}${this.at === undefined && !this.endless() ? `, T = ${model.stopTime} s` : ''}` });
     }
   }

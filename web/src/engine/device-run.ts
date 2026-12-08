@@ -45,7 +45,7 @@ export class DeviceRun implements LiveRun, ModelEvents {
     const source = (id: string, port = 0) => { const l = model.lines.filter(l => l.to.block === id && l.to.port === port).at(-1); return l && `${l.from.port} ${l.from.block}`; };
     this.series = this.device.recorders.map(id => { const y: number[] = []; this.result.recorded.set(id, y); return [y]; });
     // Scopes zeigen, was auch in den Workspace geht. Alles andere kommt nicht vom Gerät.
-    for (const b of model.blocks) if (b.type === 'Scope') {
+    for (const b of model.blocks) if (b.type === 'Scope' || b.type === 'XYGraph') {
       const ports = model.lines.filter(l => l.to.block === b.id).map(l => l.to.port);
       this.result.scopes.set(b.id, Array.from({ length: Math.max(0, ...ports) + 1 }, (_, port) => {
         const y: number[] = [], from = source(b.id, port), k = from ? this.device.recorders.findIndex(id => source(id) === from) : -1;

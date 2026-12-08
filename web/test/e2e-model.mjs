@@ -469,6 +469,25 @@ w = Abs(Fft([1, 2, 3, 4]))[0] + Eig(A)[0].Real`));
     `FFT-Senke: Spitze bei ${spec?.f?.toFixed(3)} Hz mit ${spec?.a?.toFixed(3)} (Sinus 3 Hz, Amplitude 2), bis ${spec?.fmax} Hz`);
   await page.evaluate(d => { document.querySelectorAll('scope-window').forEach(w => { if (w.name === d.fft) w.onClose(); }); const e = window.mp.editor; for (const id of Object.values(d)) { e.select({ kind: 'block', id }); e.deleteSelected(); } }, ff);
 
+  // XY-Graph: Doppelklick öffnet y über x; Sinus und Kosinus ergeben den Einheitskreis, Achsen nach den Leitungen benannt
+  const xg = await page.evaluate(() => {
+    const e = window.mp.editor, add = (type, x, y, params = {}) => { e.addBlock(type, x, y); const id = e.selected.id; Object.assign(e.model.blocks.find(b => b.id === id).params, params); return id; };
+    const r = { sx: add('Sine', 60, 1100), sy: add('Sine', 60, 1180, { Phase_rad: Math.PI / 2 }), xy: add('XYGraph', 220, 1140, { Gleich_skaliert: 1 }) };
+    e.model.lines.push({ from: { block: r.sx, port: 0 }, to: { block: r.xy, port: 0 } }, { from: { block: r.sy, port: 0 }, to: { block: r.xy, port: 1 } });
+    e.onChange(); e.render(); e.fit(); window.mp.run();
+    return r;
+  });
+  await page.waitForTimeout(300);
+  await page.dblclick(`[data-block="${xg.xy}"]`, { position: { x: 8, y: 8 } });
+  await page.waitForFunction(id => [...document.querySelectorAll('scope-window')].some(w => w.name === id && w.data.t.length > 0), xg.xy, { timeout: 10000 }).catch(() => {});
+  const circ = await page.evaluate(d => { const w = [...document.querySelectorAll('scope-window')].find(w => w.name === d.xy); if (!w) return null;
+    const x = w.data.t, y = w.data.s[0], dev = Math.max(...x.map((v, i) => Math.abs(Math.hypot(v, y[i]) - 1)));
+    return { n: x.length, dev, unit: w.xUnit, xl: w.xy?.xlabel, yl: w.xy?.ylabel, eq: w.xy?.equal, sx: d.sx, sy: d.sy }; }, xg);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/xy-graph.png` });
+  check(!!circ && circ.n > 10 && circ.dev < 1e-6 && circ.unit === '' && circ.xl === circ.sx && circ.yl === circ.sy && circ.eq === true,
+    `XY-Graph: ${circ?.n} Punkte auf dem Einheitskreis (Abweichung ${circ?.dev?.toExponential(1)}), Achsen ${circ?.xl}/${circ?.yl}, gleich skaliert ${circ?.eq}`);
+  await page.evaluate(d => { document.querySelectorAll('scope-window').forEach(w => { if (w.name === d.xy) w.onClose(); }); const e = window.mp.editor; for (const id of Object.values(d)) { e.select({ kind: 'block', id }); e.deleteSelected(); } }, xg);
+
   // Anzeigen: Zahl, Balken und Lampe zeigen den Endwert, beim schrittweisen Simulieren den Wert des Schritts
   const disp = await page.evaluate(() => {
     const e = window.mp.editor, add = (type, x, y, params = {}) => { e.addBlock(type, x, y); const id = e.selected.id; Object.assign(e.model.blocks.find(b => b.id === id).params, params); return id; };

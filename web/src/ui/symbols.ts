@@ -156,6 +156,7 @@ function draw(bt: BlockType, p: (name: string) => ParamValue, h: number): { w: n
     }
     case 'DiscreteIntegrator': return fraction(p('K') === 1 ? 'T' : `${shown(p('K'))}T`, 'z−1');
     case 'Mux': case 'Demux': return { w: 12, art: '', outline: `M2 0H10V${h}H2z`, bar: true };
+    case 'XYGraph': return { w: 40, art: `<rect x="12" y="${h / 2 - 12}" width="23" height="18" class="screen"/><path d="M23.5 ${h / 2 - 3}m-7 0a7 5 0 1 0 14 0a7 5 0 1 0 -14 0"/><text class="small" x="3" y="${portY(2, 0, h) + 3}">x</text><text class="small" x="3" y="${portY(2, 1, h) + 3}">y</text>` };
     case 'Scope': return { w: 40, art: `<rect x="7" y="${h / 2 - 12}" width="26" height="18" class="screen"/><path d="M10 ${h / 2 - 1}L15 ${h / 2 - 8}L21 ${h / 2 + 2}L29 ${h / 2 - 6}"/>` };
     case 'ToWorkspace': return label(shown(p('Variable')));
     case 'FromWorkspace': return label(shown(p('Daten')));

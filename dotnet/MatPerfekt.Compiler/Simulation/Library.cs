@@ -19,7 +19,7 @@ public static class Library
         ["PID"] = () => new Pid(false), ["PIDT1"] = () => new Pid(true), ["TransportDelay"] = () => new TransportDelay(), ["PTn"] = () => new Ptn(),
         ["UnitDelay"] = () => new UnitDelay(), ["ZOH"] = () => new Zoh(), ["RateTransition"] = () => new Zoh(), ["DiscreteIntegrator"] = () => new DiscreteIntegrator(), ["DiscretePID"] = () => new DiscretePid(),
         ["Lookup"] = () => new LookupBlock(), ["AdcSampling"] = () => new AdcSampling(),
-        ["Scope"] = () => new Scope(), ["Display"] = () => new Recorder(), ["Bargraph"] = () => new Recorder(), ["Lamp"] = () => new Recorder(),
+        ["Scope"] = () => new Scope(), ["XYGraph"] = () => new Scope(2), ["Display"] = () => new Recorder(), ["Bargraph"] = () => new Recorder(), ["Lamp"] = () => new Recorder(),
         ["Spectrum"] = () => new Recorder(), ["ToWorkspace"] = () => new Recorder(), ["FromWorkspace"] = () => new FromWorkspace(),
         ["VariableValue"] = () => new VariableValue(), ["Toggle"] = () => new Toggle(),
         ["Mux"] = () => new Mux(), ["Demux"] = () => new Demux(),
@@ -833,12 +833,14 @@ internal sealed class LookupBlock : SimBlock
 }
 
 // ---- Senken, Submodelle, Hardware ------------------------------------------------------------------------
-internal sealed class Scope : SimBlock
+/// <summary>Scope; XY-Graph: Scope mit zwei Eingängen (x, y), die Ansicht trägt y über x auf</summary>
+internal sealed class Scope(int fixedInputs = 0) : SimBlock
 {
-    public override int Inputs(Resolved r) => (int)Math.Max(1, Math.Min(8, Simulator.JsRound(r["Eingaenge"])));
+    public override int Inputs(Resolved r) => fixedInputs > 0 ? fixedInputs : (int)Math.Max(1, Math.Min(8, Simulator.JsRound(r["Eingaenge"])));
     public override int Outputs(Resolved r) => 0;
+    public override bool ScalarOnly => fixedInputs > 0;
     /// <summary>Vektoren: je Element ein Kanal</summary>
-    public override int[] Widths(Resolved r, int[] inputs) => [];
+    public override int[]? Widths(Resolved r, int[] inputs) => fixedInputs > 0 ? null : [];
     public override void Output(Ctx c) { }
 }
 /// <summary>Anzeigen, To Workspace, FFT und Hardware-Ausgänge: zeichnen Eingang 0 auf</summary>

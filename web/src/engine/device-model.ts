@@ -112,7 +112,7 @@ const CODE: Record<string, Code> = {
 /** Anzeigen und FFT-Senke: bekommen ihr Signal wie „To Workspace“ */
 const SHOWN = new Set([...DISPLAYS, 'Spectrum'].filter(t => t !== 'RgbLed'));
 /** Die RGB-LED leuchtet auf dem Gerät selbst und schickt kein Signal */
-const SINKS = new Set(['Scope', 'ToWorkspace', 'DigitalOut', 'PwmOut', 'Servo', 'RgbLed', 'Terminator', ...SHOWN]);
+const SINKS = new Set(['Scope', 'XYGraph', 'ToWorkspace', 'DigitalOut', 'PwmOut', 'Servo', 'RgbLed', 'Terminator', ...SHOWN]);
 
 class Writer {
   bytes: number[] = [];

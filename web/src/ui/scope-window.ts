@@ -38,6 +38,8 @@ export class ScopeWindow extends LitElement {
   @property() xUnit = ' s';
   /** Zeitfenster aus dem Parameter des Scopes (s, 0: alles), wenn im Fenster keins gewählt ist */
   @property({ type: Number }) defaultSpan = 0;
+  /** XY-Graph: Beschriftung der Achsen, gleich skaliert (Kreise bleiben rund) */
+  @property({ attribute: false }) xy?: { xlabel: string; ylabel: string; equal: boolean };
   /** Gezeigtes Zeitfenster (s), 0: alles */
   get span() { return this.xUnit === ' s' ? this.pos.span ?? this.defaultSpan : 0; }
   /** run, forward, back oder stop */
@@ -89,7 +91,7 @@ export class ScopeWindow extends LitElement {
   /** Diagramm in einen Zeichenkontext (Bildschirm dunkel, Export hell); merkt die Achsen für die Zeichenwerkzeuge */
   private paint(g: Ctx2D, w: number, h: number, dark: boolean) {
     const { group } = this.data, { ylim } = this.pos, { t, s, n, xlim } = this.visible(), series = s.map((y, k) => ({ x: t, y, label: n[k] }));
-    const opts: PlotOptions = { xUnit: this.xUnit, title: n.length === 1 ? n[0] : undefined, xlim, ylim, dark, cursors: dark ? this.cursors : undefined };
+    const opts: PlotOptions = { xUnit: this.xUnit, title: n.length === 1 && !this.xy ? n[0] : undefined, xlim, ylim, dark, cursors: dark ? this.cursors : undefined, ...this.xy };
     // Eine Achse je Eingang: untereinander, die Zeitachse ist überall gleich (Messlinien und Zoom wie sonst)
     const stacked = !!group && new Set(group).size > 1, axes = stacked ? [...new Set(group)].sort((a, b) => a - b) : [0];
     const plots = stacked ? drawStackedOn(g, w, h, series, group!, opts) : [drawPlotOn(g, w, h, series, opts)];
