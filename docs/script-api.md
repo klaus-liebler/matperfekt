@@ -825,6 +825,8 @@ Funktionen ohne `Response` im Namen zeichnen in das aktuelle Diagramm und geben 
 | `hold on`, `hold off` | `Hold()`, `Hold(false)` oder `Hold("off")`: der nächste Plot ersetzt die Linien (Beschriftungen bleiben). **Anders als in MATLAB** ergänzt `Plot` ohne `Hold` (wie hold on) |
 | `legend('a','b')`, `legend off`, `legend('Location','northwest')` | `Legend("a", "b")` benennt die Linien der Reihe nach, `Legend("off")`, `Legend(true, "nw")` (Ecken ne, nw, se, sw) |
 | `grid on`, `grid off` | `Grid()`, `Grid(false)`: ohne Gitter nur Rahmen und Teilstriche |
+| `plot(x,y,'r--o')` (LineSpec) | `Plot(x, y, "Name", "r--o")`: Farbe `r g b c m y k w`, Linie `-` `--` `:` `-.`, Marker `o x + * s d ^ v .` in beliebiger Reihenfolge; nur Marker (`"o"`) zeichnet keine Linie |
+| `theme(fig,"dark")`, Stylesheets (matplotlib `plt.style.use`) | `Plotstyle("bericht")` setzt einen Plot-Stil aus dem Projekt (`stile/bericht.mpstyle.json`, Ordner und Endung dürfen fehlen, wenn der Name eindeutig ist) für die aktuelle Figure; `Plotstyle("dunkel")` dunkler Standard, `Plotstyle("standard")` ohne Stil. Angaben im Skript (Farbe, Linienart, `Grid`, `Legend`) gehen vor. Format und Editor: [plot-style.md](plot-style.md); im Diagramm auch über den Knopf „Stil“ |
 | `xlim`, `ylim` | `Xlim(0, 5)`, `Ylim(-1, double.NaN)` (NaN: automatisch) |
 | `yyaxis left/right` | `Yyaxis("right")`: danach zeichnen `Plot`, `YLabel` und `Ylim` an der rechten Achse; `Yyaxis("left")` zurück |
 | `errorbar(x,y,err)`, `errorbar(x,y,neg,pos)` | `Errorbar(x, y, err, "Name")`, `Errorbar(x, y, neg, pos)` |
@@ -1035,6 +1037,17 @@ Yyaxis("right");
 Plot(t, t.Map(x => 2 * Math.Exp(-3 * x) + 0.3), "Strom");
 YLabel("I in A"); Ylim(0, 2.5);
 Yyaxis("left"); XLabel("t in s");
+```
+
+```csharp test
+// Plot-Stil aus dem Projekt (stile/bericht.mpstyle.json): schwarze Linien, Linienart wechselt je Linie; LineSpec wie MATLAB
+Plotstyle("bericht");
+var t = Linspace(0, 6, 121);
+foreach (var D in new[] { 0.3, 0.7, 1.0 })
+    Plot(t, StepResponse(Tf([1], [1, 2 * D, 1]), t).Y, $"D = {D}");
+Plot(t, t.Map(x => 1.0), "Sollwert", "k-.");
+Title("Sprungantworten PT2"); XLabel("t in s");
+Exportgraphics("bilder/bericht.svg");
 ```
 
 ```csharp test

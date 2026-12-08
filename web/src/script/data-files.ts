@@ -8,7 +8,7 @@ export const DATA_EXT = /\.(csv|txt|dat|tsv|log|dbc|simstate\.json)$/i;
 export const DATA_LIMIT = 32 * 1024 * 1024;
 
 /** Liest das Skript Dateien? */
-export const readsFiles = (source: string) => /\b(Readmatrix|Readtable|Readlines|readmatrix|readtable|readlines|SimState\.Load|Dbc\.Load|CanLog\.Load)\s*\(/.test(source);
+export const readsFiles = (source: string) => /\b(Readmatrix|Readtable|Readlines|readmatrix|readtable|readlines|SimState\.Load|Dbc\.Load|CanLog\.Load|Plotstyle)\s*\(/.test(source);
 
 const base = (path: string) => path.slice(path.lastIndexOf('/') + 1);
 const clean = (name: string) => name.trim().replaceAll('\\', '/').replace(/^\.?\//, '');

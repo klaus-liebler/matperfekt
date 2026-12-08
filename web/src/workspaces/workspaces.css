@@ -157,3 +157,43 @@ data-inspector { display: block; height: 100%; }
 .mon-params .watch-row input[type=range] { flex: 1 1 100%; }
 .mon-params .watch-row input[type=number] { width: 6em; }
 .mon-params .watch-run { margin-top: 8px; }
+
+/* Plot-Style-Editor (style-app.ts): links Formular oder JSON, rechts Vorschau */
+style-app { height: 100%; min-height: 0; }
+style-app:not([hidden]) { display: block !important; }
+.sy-main { display: grid; grid-template-columns: minmax(340px, 1fr) minmax(320px, 1.1fr); height: 100%; min-height: 0; }
+.sy-left { min-height: 0; overflow: auto; border-right: 1px solid var(--ui-color-border-soft); display: flex; flex-direction: column; }
+.sy-form { padding: 6px 10px 16px; }
+.sy-form fieldset { border: 1px solid var(--ui-color-border-soft); border-radius: 4px; margin: 6px 0; padding: 4px 8px 8px; }
+.sy-form legend { font-weight: 600; font-size: 12px; padding: 0 4px; }
+.sy-grid { display: grid; grid-template-columns: 9.5em 1fr; gap: 4px 8px; align-items: center; font-size: 12px; }
+.sy-grid input[type=text], .sy-grid input[type=number], .sy-grid select { min-height: 0; width: 100%; box-sizing: border-box; font-size: 12px; padding: 2px 4px; }
+.sy-color, .sy-colors { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.sy-color input[type=text] { flex: 1; min-width: 6em; }
+.sy-grid input[type=color] { width: 28px; height: 22px; padding: 0 1px; border: 1px solid var(--ui-color-border); background: none; cursor: pointer; }
+.sy-swatch { display: inline-flex; align-items: center; }
+.sy-x, .sy-add { min-height: 0; font-size: 11px; padding: 0 5px; line-height: 18px; }
+.sy-inherit { font-size: 11px; color: var(--ui-color-text-muted); font-style: italic; }
+.sy-json { flex: 1; min-height: 300px; }
+.sy-json[hidden] { display: none; }
+.sy-preview { display: flex; flex-direction: column; min-height: 0; padding: 10px; gap: 6px; }
+.sy-preview canvas { width: 100%; flex: 1; min-height: 260px; max-height: 520px; border: 1px solid var(--ui-color-border-soft); border-radius: 4px; }
+.sy-error, .sy-errors { color: var(--ui-color-error); font-size: 12px; }
+.sy-errors { margin: 0; padding-left: 18px; }
+
+/* Dialog „Plot-Stil wählen“ (ui/style-dialog.ts), auch im abgedockten Fenster */
+.style-dialog { width: min(820px, 94vw); padding: 0; border: 1px solid var(--ui-color-border); border-radius: 6px; background: var(--ui-color-bg-surface, #fff); color: var(--ui-color-text, #223); }
+.style-dialog form { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; }
+.style-dialog h3 { margin: 0; font-size: 15px; }
+.sd-body { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(300px, 1.4fr); gap: 12px; min-height: 300px; }
+.sd-list { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.sd-list input[type=search] { min-height: 0; padding: 3px 6px; }
+.sd-list ul { list-style: none; margin: 0; padding: 0; overflow: auto; max-height: 340px; border: 1px solid var(--ui-color-border-soft); border-radius: 4px; }
+.sd-list li { padding: 4px 8px; cursor: pointer; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sd-list li:hover { background: var(--ui-color-bg-hover, rgba(0,0,0,.05)); }
+.sd-list li.on { background: var(--ui-color-accent-soft); color: var(--ui-color-accent-text); }
+.sd-dir { color: var(--ui-color-text-muted); font-size: 12px; }
+.sd-preview { display: flex; flex-direction: column; gap: 4px; }
+.sd-preview canvas { width: 100%; height: 300px; border: 1px solid var(--ui-color-border-soft); border-radius: 4px; }
+.sd-error { color: var(--ui-color-error); font-size: 12px; margin: 0; }
+.style-dialog footer { display: flex; justify-content: flex-end; gap: 8px; }

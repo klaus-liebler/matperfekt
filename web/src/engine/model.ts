@@ -3,6 +3,7 @@ import type { ParamValue } from './block';
 /** Anzeigefenster eines Scopes: Lage im Editor und Achsengrenzen (null oder nicht angegeben: automatisch) */
 export interface ScopeWindowState { /** Fenster ist geöffnet */ open?: boolean; x: number; y: number; w: number; h: number; xlim?: [number | null, number | null]; ylim?: [number | null, number | null]; /** Zeitfenster in s, im Fenster gewählt (0: alles); sonst gilt der Parameter des Scopes */ span?: number;
   /** Gezeichnete Geraden und Tangenten je Achse (ui/drawings.ts) */ drawings?: Drawing[][];
+  /** Plot-Stil: Pfad einer *.mpstyle.json im Projekt (ui/plot-style.ts) */ style?: string;
   /** 3D-Ansicht eines Mehrkörpersystems: Blickrichtung az, el in Grad und Zoom (ui/mechanics-view.ts) */ view3d?: [number, number, number] }
 /** Parameter einer Maske: Name (wie eine Variable im Submodell benutzt) und Beschriftung im Eigenschaftenfenster */
 export interface MaskParam { name: string; label?: string }

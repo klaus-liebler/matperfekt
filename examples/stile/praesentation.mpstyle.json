@@ -1,0 +1,37 @@
+{
+  "name": "Präsentation (groß)",
+  "description": "Große Schrift und dicke Linien für den Beamer, kräftige Farben wie MATLABs Farbreihenfolge",
+  "base": "light",
+  "colors": {
+    "series": [
+      "#0072BD",
+      "#D95319",
+      "#EDB120",
+      "#7E2F8E",
+      "#77AC30",
+      "#4DBEEE",
+      "#A2142F"
+    ]
+  },
+  "lines": {
+    "width": 3.5,
+    "markerSize": 6
+  },
+  "axes": {
+    "grid": true,
+    "gridWidth": 1.5,
+    "tickDir": "out",
+    "tickLength": 6,
+    "box": false,
+    "lineWidth": 1.5
+  },
+  "font": {
+    "size": 16,
+    "titleSize": 20,
+    "labelSize": 17,
+    "legendSize": 16
+  },
+  "legend": {
+    "location": "se"
+  }
+}

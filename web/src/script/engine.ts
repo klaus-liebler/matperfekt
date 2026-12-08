@@ -17,6 +17,7 @@ import type { LivePrint } from './live';
 import type { FromWorker, Run, ToWorker } from './worker';
 import { ExperimentSession } from '../experiment/session';
 import { DATA_EXT, DATA_LIMIT, readsFiles } from './data-files';
+import { STYLE_EXT } from '../ui/plot-style';
 
 /** Modelle des Projekts für Sim("…"), Linearize("…"), Linmod("…") und Findop("…"): offene in ihrem aktuellen Stand, die anderen aus der Datei */
 export async function projectModels(source: string): Promise<Record<string, Model> | undefined> {
@@ -34,7 +35,8 @@ export async function projectFiles(source: string): Promise<Record<string, strin
   if (!readsFiles(source) || !project.ready) return undefined;
   const files: Record<string, string> = {};
   let total = 0;
-  for (const path of project.files.filter(f => DATA_EXT.test(f))) {
+  // Plot-Stile (Plotstyle) kommen wie Datendateien mit
+  for (const path of project.files.filter(f => DATA_EXT.test(f) || f.toLowerCase().endsWith(STYLE_EXT))) {
     try {
       const text = await project.read(path);
       if ((total += text.length) > DATA_LIMIT) { output.print(`Hinweis: Dateien über ${DATA_LIMIT / 1024 / 1024} MB insgesamt werden nicht mitgegeben (ab ${path})`, 'info'); break; }

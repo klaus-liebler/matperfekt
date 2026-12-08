@@ -4,7 +4,7 @@ import type { Model } from '../engine/model';
 import { log } from '../log';
 import { DeviceDoc, ModelDoc, TextDoc, documents, type FileDoc } from './documents';
 import { docFromText } from './editors';
-import type { FileKind } from './files';
+import { KINDS, type FileKind } from './files';
 import { project } from './project';
 
 interface Saved {
@@ -59,7 +59,7 @@ export async function loadSession(): Promise<void> {
     for (const [i, d] of s.docs.entries()) if (d.kind === 'model') await restore(d, i);
     if (project.id !== id) return;
     documents.list = tabs();
-    for (const kind of ['model', 'script', 'blocks'] as FileKind[]) {
+    for (const kind of KINDS) {
       const d = docs.find((x, i) => i < s.open && x?.kind === kind && s.docs[i].active) ?? documents.list.find(x => x.kind === kind);
       if (d) documents.select(d);
     }

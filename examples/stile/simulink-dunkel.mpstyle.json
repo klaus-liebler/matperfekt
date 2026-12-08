@@ -1,0 +1,34 @@
+{
+  "name": "Simulink-dunkel",
+  "description": "Dunkles Scope: schwarze Zeichnungsfläche, gelbe Linie zuerst, gepunktetes graues Gitter",
+  "base": "dark",
+  "colors": {
+    "series": [
+      "#ffff00",
+      "#00ffff",
+      "#ff00ff",
+      "#ff4040",
+      "#40ff40",
+      "#4080ff",
+      "#ffffff"
+    ],
+    "background": "#1a1a1a",
+    "plotArea": "#000000",
+    "text": "#e6e6e6",
+    "axis": "#bfbfbf",
+    "grid": "#7f7f7f",
+    "legend": "rgba(0,0,0,0.75)"
+  },
+  "lines": {
+    "width": 1.5
+  },
+  "axes": {
+    "box": true,
+    "grid": true,
+    "gridStyle": ":",
+    "tickDir": "in"
+  },
+  "legend": {
+    "frame": "#7f7f7f"
+  }
+}

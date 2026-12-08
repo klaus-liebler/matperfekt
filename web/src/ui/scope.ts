@@ -1,10 +1,7 @@
-import { SERIES } from '@klaus-liebler/ui-shell/ui/colors.ts';
 import { fillRich, richBox, type Interpreter } from './mathtext';
 import { drawPlot3On, type Three } from './plot3d';
-/** Linienfarben auf dunklem Grund (Scope-Fenster) */
-export const DARK_SERIES = ['#facc15', '#38bdf8', '#fb7185', '#4ade80', '#c084fc', '#fb923c', '#2dd4bf', '#e2e8f0'];
-const LIGHT = { grid: '#e3e6ec', fine: '#f0f2f5', label: '#667', text: '#334', empty: '#99a', legend: 'rgba(255,255,255,0.85)', series: SERIES as readonly string[] };
-const DARK: typeof LIGHT = { grid: '#3b4252', fine: '#2a303c', label: '#aeb6c4', text: '#e5e7eb', empty: '#7b8494', legend: 'rgba(22,26,34,0.8)', series: DARK_SERIES };
+import { dashOf, parseLineSpec, resolveStyle, withAlpha, type LineStyle, type Marker, type PlotStyle } from './plot-style';
+export { DARK_SERIES, withAlpha } from './plot-style';
 /** Gezeichneter Bereich: x rechnet Pixel in x-Werte um. */
 export interface Plotted {
   x(px: number): number; xlim: [number, number]; log?: boolean;
@@ -78,28 +75,10 @@ export interface PlotOptions {
   interpreters?: Interpreters;
   /** 3D-Diagramm (plot3d.ts): ersetzt alles Zweidimensionale */
   three?: Omit<Three, 'colors'>;
+  /** Plot-Stil (*.mpstyle.json, plot-style.ts); Angaben oben (grid, legend, Farben der Linien) gehen vor */
+  style?: PlotStyle | null;
 }
 export interface Interpreters { title?: Interpreter; xlabel?: Interpreter; ylabel?: Interpreter; ylabel2?: Interpreter; legend?: Interpreter; text?: Interpreter }
-
-/** Farbnamen wie in MATLAB (Kürzel) und die häufigsten CSS-Namen, für Deckkraft als rgba */
-const NAMED: Record<string, string> = {
-  r: '#ff0000', g: '#00ff00', b: '#0000ff', k: '#000000', w: '#ffffff', y: '#ffff00', c: '#00ffff', m: '#ff00ff',
-  red: '#ff0000', green: '#008000', blue: '#0000ff', black: '#000000', white: '#ffffff', yellow: '#ffff00', cyan: '#00ffff', magenta: '#ff00ff',
-  gray: '#808080', grey: '#808080', orange: '#ffa500', brown: '#a52a2a', navy: '#000080', lime: '#00ff00', purple: '#800080',
-};
-/** Farbe mit Deckkraft (Patch): #rgb, #rrggbb, rgb(…) und Namen; Unbekanntes bleibt deckend */
-export function withAlpha(color: string, alpha: number): string {
-  const named = NAMED[color.trim().toLowerCase()];
-  if (named) color = named;
-  if (alpha >= 1) return color;
-  let m = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(color);
-  if (m) return `rgba(${m.slice(1).map(h => parseInt(h + h, 16)).join(',')},${alpha})`;
-  m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(color);
-  if (m) return `rgba(${m.slice(1).map(h => parseInt(h, 16)).join(',')},${alpha})`;
-  m = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/i.exec(color);
-  if (m) return `rgba(${m[1]},${m[2]},${m[3]},${alpha})`;
-  return color;
-}
 
 /** Was drawPlotOn von CanvasRenderingContext2D braucht; SvgContext bildet es als SVG nach. */
 export type Ctx2D = Pick<CanvasRenderingContext2D, 'fillStyle' | 'strokeStyle' | 'lineWidth' | 'font' | 'textAlign' | 'setLineDash' | 'beginPath' | 'moveTo'
@@ -129,7 +108,9 @@ export function drawPlot(canvas: HTMLCanvasElement, input: PlotSeries[], opts: P
  * Die Farben bleiben die der Linien im gemeinsamen Diagramm. Gibt je Achse das Ergebnis von drawPlotOn zurück.
  */
 export function drawStackedOn(g: Ctx2D, w: number, h: number, input: PlotSeries[], group: number[], opts: PlotOptions = {}): (Plotted | undefined)[] {
-  const axes = [...new Set(group)].sort((a, b) => a - b), each = h / axes.length, palette = opts.dark ? DARK_SERIES : LIGHT.series;
+  const axes = [...new Set(group)].sort((a, b) => a - b), each = h / axes.length, palette = resolveStyle(opts.style, opts.dark).series;
+  const bg = resolveStyle(opts.style, opts.dark).background;
+  if (bg) { g.fillStyle = bg; g.fillRect(0, 0, w, h); }
   return axes.map((a, i) => {
     g.save(); g.translate(0, i * each);
     const series = input.flatMap((s, k) => (group[k] === a ? [{ ...s, color: s.color ?? palette[k % palette.length] }] : []));
@@ -153,13 +134,27 @@ const grow = (r: Range, v: number) => { if (Number.isFinite(v)) { if (v < r.lo) 
 
 /** Liniendiagramm in einen Zeichenkontext der Größe w × h (Canvas oder SvgContext). */
 export function drawPlotOn(g: Ctx2D, w: number, h: number, input: PlotSeries[], opts: PlotOptions = {}): Plotted | undefined {
-  const c = opts.dark ? DARK : LIGHT;
+  const c = resolveStyle(opts.style, opts.dark);
+  if (c.background) { g.fillStyle = c.background; g.fillRect(0, 0, w, h); }
   if (opts.three) return drawPlot3On(g, w, h, { ...opts.three, colors: c.series });
-  const logX = opts.xscale === 'log', gridOn = opts.grid !== false;
+  const logX = opts.xscale === 'log', gridOn = opts.grid ?? c.showGrid ?? true;
+  // Schrift: Größen aus dem Stil, Ränder wachsen mit (Vorgabe 11 px wie bisher)
+  const font = (size: number, weight = '') => `${weight ? weight + ' ' : ''}${size}px ${c.family}`, k = c.size / 11;
+  if (!c.showTitle) opts = { ...opts, title: undefined };
+  if (!c.showLabels) opts = { ...opts, xlabel: undefined, ylabel: undefined, ylabel2: undefined };
   // Bei log. Achse wird intern mit log10(x) gerechnet; x ≤ 0 fällt weg
   const series = logX ? input.map(s => ({ ...s, x: Array.from(s.x, v => (v > 0 ? Math.log10(v) : NaN)) })) : input;
   if (logX && opts.xlim) opts = { ...opts, xlim: opts.xlim.map(v => (v !== null && v > 0 ? Math.log10(v) : null)) as [number | null, number | null] };
   const right = series.some(s => s.axis === 'right');
+  // Aussehen je Linie: LineSpec im Skript ("r--o", "x", "dash") vor der Reihenfolge des Stils (Farbe, dann Linienart, Marker)
+  const look = series.map((s, k): { color: string; line: LineStyle; marker: Marker; width: number } => {
+    const spec = parseLineSpec(s.style), n = c.series.length, round = Math.floor(k / n);
+    return {
+      color: s.color ?? spec?.color ?? c.series[k % n], width: s.width ?? c.lineWidth,
+      line: spec?.line ?? c.lineStyles[round % c.lineStyles.length], marker: spec?.marker ?? c.markers[round % c.markers.length],
+    };
+  });
+  const markersOnly = look.some(l => l.line === 'none' && l.marker !== 'none');
   const yr: Range = { lo: Infinity, hi: -Infinity }, yr2: Range = { lo: Infinity, hi: -Infinity }, xr: Range = { lo: Infinity, hi: -Infinity };
   let barWidth = Infinity;
   for (const s of series) {
@@ -196,10 +191,10 @@ export function drawPlotOn(g: Ctx2D, w: number, h: number, input: PlotSeries[], 
   let T = 10;
   if (opts.title) {
     // Höhere Überschriften (Bruch) schieben das Diagramm nach unten
-    g.fillStyle = c.text; g.font = '600 12px system-ui';
+    g.fillStyle = c.text; g.font = font(c.titleSize, c.titleWeight);
     const tb = richBox(g, opts.title, ip.title);
-    T = Math.max(26, Math.ceil(tb.a + tb.d + 10));
-    tb.draw(g, 54, Math.max(16, Math.ceil(tb.a + 4)));
+    T = Math.max(Math.round(26 * k), Math.ceil(tb.a + tb.d + 10));
+    tb.draw(g, Math.round(54 * k), Math.max(16, Math.ceil(tb.a + 4)));
   }
   // Ohne Daten, aber mit festen Grenzen: leere Achsen zeigen (z. B. bevor Messpunkte eingetragen sind)
   const both = (l?: [number | null, number | null]) => (l && Number.isFinite(l[0]) && Number.isFinite(l[1]) ? (l as [number, number]) : undefined);
@@ -208,14 +203,14 @@ export function drawPlotOn(g: Ctx2D, w: number, h: number, input: PlotSeries[], 
   // Nur rechte Achse belegt: linke Achse wie die rechte
   if (!Number.isFinite(lo) && Number.isFinite(lo2)) { lo = lo2; hi = hi2; }
   if (!Number.isFinite(lo) || !Number.isFinite(x0)) {
-    g.fillStyle = c.empty; g.font = '12px system-ui'; g.fillText('keine Daten', w / 2 - 30, h / 2); return;
+    g.fillStyle = c.empty; g.font = font(c.size + 1); g.fillText('keine Daten', w / 2 - 30, h / 2); return;
   }
-  const padded = (a: number, b: number): [number, number] => { if (a === b) { a -= 1; b += 1; } const pad = (b - a) * 0.08; return [a - pad, b + pad]; };
+  const padded = (a: number, b: number): [number, number] => { if (a === b) { a -= 1; b += 1; } const pad = (b - a) * c.padding; return [a - pad, b + pad]; };
   [lo, hi] = padded(lo, hi);
   if (right) { if (!Number.isFinite(lo2)) { lo2 = lo; hi2 = hi; } else [lo2, hi2] = padded(lo2, hi2); }
   if (x0 === x1) { x0 -= 1; x1 += 1; }
   // Marker (Pole, Nullstellen) nicht am Rand abschneiden
-  if (series.some(s => s.style === 'x' || s.style === 'o') || opts.points?.length || opts.handles?.length) { const px = (x1 - x0) * 0.08; x0 -= px; x1 += px; }
+  if (markersOnly || opts.points?.length || opts.handles?.length) { const px = (x1 - x0) * 0.08; x0 -= px; x1 += px; }
   // Balken stehen auf der Null
   const onZero = (r: [number, number], data: Range, which: 'left' | 'right'): [number, number] =>
     series.some(s => (s.style === 'bar' || s.style === 'hist') && (s.axis ?? 'left') === which) ? [data.lo === 0 ? 0 : r[0], data.hi === 0 ? 0 : r[1]] : r;
@@ -225,12 +220,17 @@ export function drawPlotOn(g: Ctx2D, w: number, h: number, input: PlotSeries[], 
   if (hi <= lo) hi = lo + 1;
   if (right && hi2 <= lo2) hi2 = lo2 + 1;
   if (x1 <= x0) x1 = x0 + 1;
+  // Teilstriche: ohne Angabe im Stil wie bisher (nur ohne Gitter, nach innen); nach außen brauchen sie Platz
+  const tickDir = c.tickDir ?? (gridOn ? 'none' : 'in'), tl = c.tickLength, out = tickDir === 'out' || tickDir === 'both' ? tl : 0;
   // Beschriftungen vorab setzen: Brüche o. Ä. brauchen mehr Rand
-  g.font = '11px system-ui';
+  g.font = font(c.labelSize);
   const xb = opts.xlabel ? richBox(g, opts.xlabel, ip.xlabel) : undefined, yb = opts.ylabel ? richBox(g, opts.ylabel, ip.ylabel) : undefined;
   const yb2 = right && opts.ylabel2 ? richBox(g, opts.ylabel2, ip.ylabel2) : undefined;
-  const more = (b?: { a: number; d: number }) => (b ? Math.max(0, Math.ceil(b.a + b.d - 10.6)) : 0);
-  const L = opts.ylabel ? 68 + more(yb) : 54, R = right ? (opts.ylabel2 ? 68 + more(yb2) : 54) : 10, B = opts.xlabel ? 38 + more(xb) : 24, unit = opts.xUnit ?? '';
+  const more = (b?: { a: number; d: number }) => (b ? Math.max(0, Math.ceil(b.a + b.d - 10.6 * (c.labelSize / 11))) : 0);
+  const ticksShown = c.showTickLabels;
+  const L = Math.round((opts.ylabel ? 68 : 54) * k * (ticksShown ? 1 : 0.5)) + out + more(yb);
+  const R = right ? Math.round((opts.ylabel2 ? 68 : 54) * k) + out + more(yb2) : 10;
+  const B = Math.round((opts.xlabel ? 38 : 24) * k * (ticksShown || opts.xlabel ? 1 : 0.5)) + out + more(xb), unit = opts.xUnit ?? '';
   if (opts.equal && !logX) {
     // Gleich viele Einheiten je Pixel: die knappere Achse wird um ihre Mitte erweitert
     const k = Math.max((x1 - x0) / (w - L - R), (hi - lo) / (h - T - B)), cx = (x0 + x1) / 2, cy = (lo + hi) / 2;
@@ -239,56 +239,96 @@ export function drawPlotOn(g: Ctx2D, w: number, h: number, input: PlotSeries[], 
   const X = (v: number) => L + ((v - x0) / (x1 - x0)) * (w - L - R), Y = (v: number) => T + (1 - (v - lo) / (hi - lo)) * (h - T - B);
   const Y2 = (v: number) => T + (1 - (v - lo2) / (hi2 - lo2)) * (h - T - B);
   const lx = (v: number) => (logX ? (v > 0 ? Math.log10(v) : NaN) : v);
-  const color = (s: PlotSeries, k: number) => s.color ?? c.series[k % c.series.length];
+  const color = (_s: PlotSeries, k: number) => look[k].color;
+  if (c.plotArea) { g.fillStyle = c.plotArea; g.fillRect(L, T, w - L - R, h - T - B); }
   // Bänder unter dem Gitter
   for (const b of opts.bands ?? []) {
-    g.fillStyle = b.color ?? (opts.dark ? 'rgba(74,222,128,0.18)' : '#cdebd9');
+    g.fillStyle = b.color ?? (c.dark ? 'rgba(74,222,128,0.18)' : '#cdebd9');
     const bx = b.x ? [X(lx(b.x[0])), X(lx(b.x[1]))] : [L, w - R], by = b.y ? [Y(b.y[1]), Y(b.y[0])] : [T, h - B];
     const xa = Math.max(L, Math.min(bx[0], bx[1])), xb = Math.min(w - R, Math.max(bx[0], bx[1])), ya = Math.max(T, Math.min(by[0], by[1])), yb = Math.min(h - B, Math.max(by[0], by[1]));
     if (xb > xa && yb > ya) g.fillRect(xa, ya, xb - xa, yb - ya);
   }
-  g.strokeStyle = c.grid; g.fillStyle = c.label; g.font = '11px system-ui'; g.lineWidth = 1;
+  g.strokeStyle = c.grid; g.fillStyle = c.label; g.font = font(c.labelSize); g.lineWidth = 1;
   if (xb) xb.draw(g, L + (w - L - R) / 2 - xb.w / 2, h - 4 - Math.max(0, xb.d - 2.5));
   const vertical = (b: { w: number; draw: (g: Ctx2D, x: number, y: number) => void }, x: number) => {
     g.save(); g.translate(x, T + (h - T - B) / 2 + b.w / 2); g.rotate(-Math.PI / 2);
     b.draw(g, 0, 0); g.restore();
   };
-  if (yb) vertical(yb, 12 + Math.max(0, yb.a - 8.2));
+  if (yb) vertical(yb, Math.round(12 * k) + Math.max(0, yb.a - 8.2 * (c.labelSize / 11)));
   if (yb2) vertical(yb2, w - 4 - Math.max(0, yb2.d - 2.5));
-  // Gitter aus: Rahmen und kurze Teilstriche
-  const tick = (x: number, y: number, dx: number, dy: number) => { g.beginPath(); g.moveTo(x, y); g.lineTo(x + dx, y + dy); g.stroke(); };
-  const yCount = Math.max(2, Math.min(6, Math.floor((h - T - B) / 40)));
-  for (const v of ticks(lo, hi, yCount)) {
-    const y = Y(v);
-    if (gridOn) { g.beginPath(); g.moveTo(L, y); g.lineTo(w - R, y); g.stroke(); } else tick(L, y, 5, 0);
-    g.textAlign = 'right'; g.fillText(nice(v), L - 5, y + 4); g.textAlign = 'left';
-  }
-  if (right) for (const v of ticks(lo2, hi2, yCount)) {
-    const y = Y2(v);
-    if (!gridOn) tick(w - R, y, -5, 0); else tick(w - R, y, 4, 0);
-    g.fillText(nice(v), w - R + 6, y + 4);
+  g.font = font(c.size);
+  // Teilstrich an (x, y) mit Richtung (nx, ny) ins Innere der Zeichnungsfläche
+  const styled = c.tickDir !== undefined;
+  const tick = (x: number, y: number, nx: number, ny: number, len = tl) => {
+    if (tickDir === 'none') return;
+    const a = tickDir === 'in' ? 0 : -len, b = tickDir === 'out' ? 0 : len;
+    g.beginPath(); g.moveTo(x + nx * a, y + ny * a); g.lineTo(x + nx * b, y + ny * b); g.stroke();
+  };
+  // Gitterlinie mit Linienart des Stils (Vorgabe durchgezogen)
+  const gridLine = (x0: number, y0: number, x1: number, y1: number, style: LineStyle) => {
+    const d = dashOf(style, c.gridWidth);
+    if (!d) return;
+    g.setLineDash(d); g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); g.setLineDash([]);
+  };
+  const yCount = Math.max(2, Math.min(6, Math.floor((h - T - B) / (40 * k))));
+  const yTicks = ticks(lo, hi, yCount);
+  const xticks = logX
+    ? (() => { const out: number[] = []; const step = Math.max(1, Math.ceil((x1 - x0) / 8)); for (let d = Math.ceil(x0 - 1e-9); d <= x1 + 1e-9; d += step) out.push(d); return out; })()
+    : ticks(x0, x1, Math.max(2, Math.min(8, Math.floor((w - L - R) / (90 * k)))));
+  // Zwischenwerte für Nebengitter und Hilfsstriche: fünf Teile je Schritt (log. Achse: 2…9 · 10^k)
+  const minor = (t: number[], a: number, b: number, log = false) => {
+    const out: number[] = [];
+    if (log) { for (let d = Math.floor(a); d < b; d++) for (let m = 2; m <= 9; m++) { const v = d + Math.log10(m); if (v > a && v < b) out.push(v); } return out; }
+    if (t.length < 2) return out;
+    const step = (t[1] - t[0]) / 5;
+    for (let v = t[0] - 5 * step; v <= b + 1e-9 * step; v += step) if (v > a && v < b && t.every(m => Math.abs(m - v) > step * 1e-6)) out.push(v);
+    return out;
+  };
+  if (c.minorGrid && gridOn) {
+    g.strokeStyle = c.fine; g.lineWidth = c.gridWidth;
+    for (const v of minor(yTicks, lo, hi)) gridLine(L, Y(v), w - R, Y(v), c.minorGridStyle);
+    if (!logX) for (const v of minor(xticks, x0, x1)) gridLine(X(v), T, X(v), h - B, c.minorGridStyle);
+    g.strokeStyle = c.grid;
   }
   if (logX && gridOn) {
     // Zwischenlinien bei 2…9 · 10^k
-    g.strokeStyle = c.fine;
-    for (let d = Math.floor(x0); d < x1; d++)
-      for (let m = 2; m <= 9; m++) {
-        const lv = d + Math.log10(m);
-        if (lv <= x0 || lv >= x1) continue;
-        const x = X(lv); g.beginPath(); g.moveTo(x, T); g.lineTo(x, h - B); g.stroke();
-      }
+    g.strokeStyle = c.fine; g.lineWidth = c.gridWidth;
+    for (const v of minor([], x0, x1, true)) gridLine(X(v), T, X(v), h - B, c.minorGrid ? c.minorGridStyle : '-');
     g.strokeStyle = c.grid;
   }
-  const xticks = logX
-    ? (() => { const out: number[] = []; const step = Math.max(1, Math.ceil((x1 - x0) / 8)); for (let d = Math.ceil(x0 - 1e-9); d <= x1 + 1e-9; d += step) out.push(d); return out; })()
-    : ticks(x0, x1, Math.max(2, Math.min(8, Math.floor((w - L - R) / 90))));
+  // Gitter, dann Teilstriche und Zahlen
+  const axisInk = () => { g.strokeStyle = styled ? c.label : c.grid; g.lineWidth = styled ? c.axisWidth : 1; };
+  const box = c.box ?? (!gridOn || right);
+  const ylabelAt = (v: number, y: number) => { if (ticksShown) { g.textAlign = 'right'; g.fillText(nice(v), L - 5 - out, y + Math.round(0.36 * c.size)); g.textAlign = 'left'; } };
+  for (const v of yTicks) {
+    const y = Y(v);
+    if (gridOn) { g.strokeStyle = c.grid; g.lineWidth = c.gridWidth; gridLine(L, y, w - R, y, c.gridStyle); }
+    axisInk(); tick(L, y, 1, 0);
+    if (styled && box && !right) tick(w - R, y, -1, 0);
+    ylabelAt(v, y);
+  }
+  if (right) for (const v of ticks(lo2, hi2, yCount)) {
+    const y = Y2(v);
+    if (styled) { axisInk(); tick(w - R, y, -1, 0); } else { g.strokeStyle = c.grid; g.lineWidth = 1; g.beginPath(); g.moveTo(w - R, y); g.lineTo(w - R + (gridOn ? 4 : -5), y); g.stroke(); }
+    if (ticksShown) g.fillText(nice(v), w - R + 6 + out, y + Math.round(0.36 * c.size));
+  }
   for (const xv of xticks) {
     const x = X(xv);
-    if (gridOn) { g.beginPath(); g.moveTo(x, T); g.lineTo(x, h - B); g.stroke(); } else tick(x, h - B, 0, -5);
+    if (gridOn) { g.strokeStyle = c.grid; g.lineWidth = c.gridWidth; gridLine(x, T, x, h - B, c.gridStyle); }
+    axisInk(); tick(x, h - B, 0, -1);
+    if (styled && box) tick(x, T, 0, 1);
     const txt = (logX ? nice(Math.pow(10, xv)) : nice(xv)) + unit;
-    g.fillText(txt, Math.min(Math.max(L, x - g.measureText(txt).width / 2), w - R - g.measureText(txt).width), h - B + 16);
+    if (ticksShown) g.fillText(txt, Math.min(Math.max(L, x - g.measureText(txt).width / 2), w - R - g.measureText(txt).width), h - B + 5 + c.size + out);
   }
-  if (!gridOn || right) { g.strokeStyle = c.label; g.beginPath(); g.rect(L, T, w - L - R, h - T - B); g.stroke(); g.strokeStyle = c.grid; }
+  if (c.minorTicks) {
+    axisInk();
+    for (const v of minor(yTicks, lo, hi)) { tick(L, Y(v), 1, 0, tl / 2); if (box && !right) tick(w - R, Y(v), -1, 0, tl / 2); }
+    for (const v of minor(xticks, x0, x1, logX)) { tick(X(v), h - B, 0, -1, tl / 2); if (box) tick(X(v), T, 0, 1, tl / 2); }
+  }
+  g.strokeStyle = c.label; g.lineWidth = styled || c.box !== undefined ? c.axisWidth : 1;
+  if (box) { g.beginPath(); g.rect(L, T, w - L - R, h - T - B); g.stroke(); }
+  else if (c.box === false) { g.beginPath(); g.moveTo(L, T); g.lineTo(L, h - B); g.lineTo(w - R, h - B); if (right) g.lineTo(w - R, T); g.stroke(); }
+  g.strokeStyle = c.grid; g.lineWidth = 1;
   g.save(); g.beginPath(); g.rect(L, T, w - L - R, h - T - B); g.clip();
   for (const f of opts.fills ?? []) {
     g.fillStyle = f.color ?? 'rgba(37,99,235,0.18)'; g.beginPath();
@@ -310,10 +350,10 @@ export function drawPlotOn(g: Ctx2D, w: number, h: number, input: PlotSeries[], 
     g.closePath();
     const fill = p.color ?? c.series[k % c.series.length];
     if (fill !== 'none') { g.fillStyle = withAlpha(fill, p.alpha ?? 1); g.fill(); }
-    const edge = p.edge ?? (opts.dark ? '#e5e7eb' : '#334');
+    const edge = p.edge ?? c.text;
     if (edge !== 'none' && (p.width ?? 1) > 0) { g.strokeStyle = edge; g.lineWidth = p.width ?? 1; g.stroke(); }
   });
-  g.font = '11px system-ui';
+  g.font = font(c.size);
   for (const l of opts.lines ?? []) {
     g.strokeStyle = g.fillStyle = l.color ?? c.label; g.lineWidth = 1; g.setLineDash([5, 4]); g.beginPath();
     if (l.y !== undefined) { g.moveTo(L, Y(l.y)); g.lineTo(w - R, Y(l.y)); }
@@ -324,15 +364,30 @@ export function drawPlotOn(g: Ctx2D, w: number, h: number, input: PlotSeries[], 
       else if (l.x !== undefined) fillRich(g, l.text, X(lx(l.x)) + 4, T + 12, l.interpreter ?? ip.text);
     }
   }
+  /** Marker einer Linie: Umriss in Linienfarbe (".", Punkt: gefüllt) */
+  const lineMarker = (px: number, py: number, m: Marker, r: number) => {
+    switch (m) {
+      case 'none': return;
+      case 'x': g.moveTo(px - r, py - r); g.lineTo(px + r, py + r); g.moveTo(px - r, py + r); g.lineTo(px + r, py - r); return;
+      case '+': g.moveTo(px - r, py); g.lineTo(px + r, py); g.moveTo(px, py - r); g.lineTo(px, py + r); return;
+      case '*': lineMarker(px, py, 'x', r * 0.75); lineMarker(px, py, '+', r); return;
+      case 's': g.moveTo(px - r, py - r); g.lineTo(px + r, py - r); g.lineTo(px + r, py + r); g.lineTo(px - r, py + r); g.lineTo(px - r, py - r); return;
+      case 'd': g.moveTo(px, py - r * 1.3); g.lineTo(px + r, py); g.lineTo(px, py + r * 1.3); g.lineTo(px - r, py); g.lineTo(px, py - r * 1.3); return;
+      case '^': g.moveTo(px, py - r * 1.2); g.lineTo(px + r, py + r * 0.8); g.lineTo(px - r, py + r * 0.8); g.lineTo(px, py - r * 1.2); return;
+      case 'v': g.moveTo(px, py + r * 1.2); g.lineTo(px + r, py - r * 0.8); g.lineTo(px - r, py - r * 0.8); g.lineTo(px, py + r * 1.2); return;
+      case '.': g.moveTo(px + r / 2, py); g.arc(px, py, r / 2, 0, 2 * Math.PI); return;
+      default: g.moveTo(px + r, py); g.arc(px, py, r, 0, 2 * Math.PI);
+    }
+  };
   // Balken mehrerer Reihen an derselben Stelle nebeneinander
   const bars = series.filter(s => s.style === 'bar');
   series.forEach((s, k) => {
-    const Ys = s.axis === 'right' ? Y2 : Y;
-    g.strokeStyle = g.fillStyle = color(s, k); g.lineWidth = s.width ?? 2; g.beginPath();
+    const Ys = s.axis === 'right' ? Y2 : Y, lk = look[k];
+    g.strokeStyle = g.fillStyle = color(s, k); g.lineWidth = lk.width; g.beginPath();
     if (s.style === 'hist') {
       // wie MATLABs histogram: Fläche mit Deckkraft 0,6, dunkle Kanten
       const base = Ys(Math.min(Math.max(0, s.axis === 'right' ? lo2 : lo), s.axis === 'right' ? hi2 : hi));
-      g.fillStyle = withAlpha(color(s, k), 0.6); g.strokeStyle = opts.dark ? '#e5e7eb' : '#334'; g.lineWidth = 0.8;
+      g.fillStyle = withAlpha(color(s, k), 0.6); g.strokeStyle = c.text; g.lineWidth = 0.8;
       for (let i = 0; i + 1 < s.x.length; i++) {
         const yv = s.y[i], xa = X(s.x[i]), xb = X(s.x[i + 1]);
         if (!Number.isFinite(yv) || !Number.isFinite(xa) || !Number.isFinite(xb)) continue;
@@ -352,28 +407,31 @@ export function drawPlotOn(g: Ctx2D, w: number, h: number, input: PlotSeries[], 
       }
       return;
     }
-    if (s.style === 'x' || s.style === 'o') {
+    const dash = s.style === 'stairs' || s.style === 'errorbar' ? dashOf(lk.line === 'none' ? '-' : lk.line, lk.width) : dashOf(lk.line, lk.width);
+    if (dash) {
+      g.setLineDash(dash);
+      let pen = false, prevY = 0;
       for (let i = 0; i < s.y.length; i++) {
         const xv = s.x[i], yv = s.y[i];
-        if (!Number.isFinite(xv) || !Number.isFinite(yv)) continue;
-        const px = X(xv), py = Ys(yv);
-        if (s.style === 'x') { g.moveTo(px - 4, py - 4); g.lineTo(px + 4, py + 4); g.moveTo(px - 4, py + 4); g.lineTo(px + 4, py - 4); }
-        else { g.moveTo(px + 4, py); g.arc(px, py, 4, 0, 2 * Math.PI); }
+        if (!Number.isFinite(xv) || !Number.isFinite(yv)) { pen = false; continue; }
+        if (pen && s.style === 'stairs') g.lineTo(X(xv), prevY);
+        if (pen) g.lineTo(X(xv), Ys(yv)); else g.moveTo(X(xv), Ys(yv));
+        pen = true; prevY = Ys(yv);
       }
       g.stroke();
-      return;
+      g.setLineDash([]);
     }
-    g.setLineDash(s.style === 'dash' ? [6, 4] : []);
-    let pen = false, prevY = 0;
-    for (let i = 0; i < s.y.length; i++) {
-      const xv = s.x[i], yv = s.y[i];
-      if (!Number.isFinite(xv) || !Number.isFinite(yv)) { pen = false; continue; }
-      if (pen && s.style === 'stairs') g.lineTo(X(xv), prevY);
-      if (pen) g.lineTo(X(xv), Ys(yv)); else g.moveTo(X(xv), Ys(yv));
-      pen = true; prevY = Ys(yv);
+    if (lk.marker !== 'none') {
+      // Nur Marker: an jedem Punkt; auf einer Linie höchstens etwa 25, gleichmäßig verteilt
+      const every = dash && s.y.length > 50 ? Math.ceil(s.y.length / 25) : 1, r = dash ? c.markerSize : Math.max(c.markerSize, 4);
+      g.beginPath(); g.lineWidth = dash ? Math.min(lk.width, 1.5) : lk.width;
+      for (let i = 0; i < s.y.length; i += every) {
+        const xv = s.x[i], yv = s.y[i];
+        if (!Number.isFinite(xv) || !Number.isFinite(yv)) continue;
+        lineMarker(X(xv), Ys(yv), lk.marker, r);
+      }
+      if (lk.marker === '.') g.fill(); else g.stroke();
     }
-    g.stroke();
-    g.setLineDash([]);
     if (s.style === 'errorbar') {
       g.lineWidth = 1.2; g.beginPath();
       for (let i = 0; i < s.y.length; i++) {
@@ -397,49 +455,51 @@ export function drawPlotOn(g: Ctx2D, w: number, h: number, input: PlotSeries[], 
     if (!Number.isFinite(px) || !Number.isFinite(py)) continue;
     g.strokeStyle = g.fillStyle = q.color ?? c.text;
     marker(px, py, q.marker, 4.5);
-    if (q.text) { g.font = '11px system-ui'; if (q.marker === 'none') fillRich(g, q.text, px, py + 4, q.interpreter ?? ip.text); else fillRich(g, q.text, px + 7, py - 6, q.interpreter ?? ip.text); }
+    if (q.text) { g.font = font(c.size); if (q.marker === 'none') fillRich(g, q.text, px, py + 4, q.interpreter ?? ip.text); else fillRich(g, q.text, px + 7, py - 6, q.interpreter ?? ip.text); }
   }
   for (const q of opts.handles ?? []) {
     const px = X(lx(q.x)), py = Y(q.y);
     if (!Number.isFinite(px) || !Number.isFinite(py)) continue;
-    g.fillStyle = q.color ?? '#2563eb'; g.strokeStyle = opts.dark ? '#111' : 'white'; g.lineWidth = 2;
+    g.fillStyle = q.color ?? '#2563eb'; g.strokeStyle = c.dark ? '#111' : 'white'; g.lineWidth = 2;
     g.beginPath(); g.arc(px, py, 7, 0, 2 * Math.PI); g.fill(); g.stroke();
-    if (q.label) { g.fillStyle = c.text; g.font = '11px system-ui'; fillRich(g, q.label, px + 10, py - 8, ip.text); }
+    if (q.label) { g.fillStyle = c.text; g.font = font(c.size); fillRich(g, q.label, px + 10, py - 8, ip.text); }
   }
   g.strokeStyle = '#ef4444'; g.lineWidth = 1;
   for (const c of opts.cursors ?? []) { const v = logX ? Math.log10(c) : c; g.beginPath(); g.moveTo(X(v), T); g.lineTo(X(v), h - B); g.stroke(); }
   g.restore();
   // Legende in einer Ecke (Vorgabe rechts oben) mit hellem Hintergrund
-  g.font = '11px system-ui';
+  const ls = c.legendSize, lk = ls / 11;
+  g.font = font(ls);
   // Linien mit Namen und Punkte mit label (Marker in der Legende)
-  const shown: { label: string; color: string; style?: string; point?: Point }[] = opts.legend?.show === false ? [] : [
-    ...series.map((s, k) => ({ s, k })).filter(e => !e.s.nolegend && e.s.label).map(({ s, k }) => ({ label: s.label, color: color(s, k), style: s.style })),
+  const shown: { label: string; color: string; style?: string; k?: number; point?: Point }[] = (opts.legend?.show ?? c.legendShow) === false ? [] : [
+    ...series.map((s, k) => ({ s, k })).filter(e => !e.s.nolegend && e.s.label).map(({ s, k }) => ({ label: s.label, color: color(s, k), style: s.style, k })),
     ...(opts.points ?? []).filter(q => q.label).map(q => ({ label: q.label!, color: q.color ?? c.text, point: q })),
   ];
   // Zeilenhöhe je Eintrag: 14 px, höher bei Brüchen
   const boxes = shown.map(e => richBox(g, e.label, ip.legend));
-  const rowH = boxes.map(b => Math.max(14, Math.ceil(b.a + b.d + 4)));
-  const lw = Math.max(0, ...boxes.map(b => b.w)) + 26, lh = rowH.reduce((s, v) => s + v, 0) + 6;
+  const rowH = boxes.map(b => Math.max(Math.round(14 * lk), Math.ceil(b.a + b.d + 4)));
+  const sample = Math.round(16 * lk), lw = Math.max(0, ...boxes.map(b => b.w)) + sample + 10, lh = rowH.reduce((s, v) => s + v, 0) + 6;
   if (shown.length) {
-    const loc = opts.legend?.location ?? 'ne';
+    const loc = opts.legend?.location ?? c.legendLocation ?? 'ne';
     const bx = loc.endsWith('w') ? L + 4 : w - R - lw - 4, by = loc.startsWith('s') ? h - B - lh - 4 : T + 4, ex = bx + 4;
-    g.fillStyle = c.legend; g.fillRect(bx, by, lw, lh);
+    if (c.legendBox) { g.fillStyle = c.legend; g.fillRect(bx, by, lw, lh); }
+    if (c.legendFrame) { g.strokeStyle = c.legendFrame; g.lineWidth = 1; g.beginPath(); g.rect(bx, by, lw, lh); g.stroke(); }
     let top = by;
     shown.forEach((s, k) => {
       // Grundlinie wie bisher 11 px unter dem Zeilenanfang, bei hohen Einträgen tiefer
-      const y = top + Math.max(11, Math.ceil(boxes[k].a + 2)) + (rowH[k] > 14 ? 1 : 0);
+      const y = top + Math.max(Math.round(11 * lk), Math.ceil(boxes[k].a + 2)) + (rowH[k] > 14 * lk ? 1 : 0), my = y - Math.round(4 * lk);
       top += rowH[k];
       g.strokeStyle = g.fillStyle = s.color; g.lineWidth = 2; g.beginPath();
       if (s.point) marker(ex + 8, y - 4, s.point.marker, 4);
-      else if (s.style === 'bar') g.fillRect(ex + 2, y - 9, 12, 10);
-      else if (s.style === 'hist') { g.fillStyle = withAlpha(s.color, 0.6); g.fillRect(ex + 2, y - 9, 12, 10); }
+      else if (s.style === 'bar') g.fillRect(ex + 2, y - 9 * lk, sample - 4, 10 * lk);
+      else if (s.style === 'hist') { g.fillStyle = withAlpha(s.color, 0.6); g.fillRect(ex + 2, y - 9 * lk, sample - 4, 10 * lk); }
       else {
-        if (s.style === 'x') { g.moveTo(ex + 4, y - 8); g.lineTo(ex + 12, y); g.moveTo(ex + 4, y); g.lineTo(ex + 12, y - 8); }
-        else if (s.style === 'o') g.arc(ex + 8, y - 4, 4, 0, 2 * Math.PI);
-        else { g.setLineDash(s.style === 'dash' ? [4, 3] : []); g.moveTo(ex, y - 4); g.lineTo(ex + 16, y - 4); }
-        g.stroke(); g.setLineDash([]);
+        const l = look[s.k!], d = dashOf(l.line, Math.min(l.width, 3));
+        g.lineWidth = Math.min(l.width, 3);
+        if (d) { g.setLineDash(d.map(v => v * 0.7)); g.moveTo(ex, my); g.lineTo(ex + sample, my); g.stroke(); g.setLineDash([]); }
+        if (l.marker !== 'none') { g.beginPath(); g.lineWidth = d ? Math.min(l.width, 1.5) : l.width; lineMarker(ex + sample / 2, my, l.marker, Math.max(3, Math.min(c.markerSize, 6))); if (l.marker === '.') g.fill(); else g.stroke(); }
       }
-      g.fillStyle = c.text; boxes[k].draw(g, ex + 20, y);
+      g.fillStyle = c.text; boxes[k].draw(g, ex + sample + 4, y);
     });
   }
   // Werte auf der x-Achse wie in den Daten, auch bei log. Achse

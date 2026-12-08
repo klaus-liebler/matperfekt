@@ -7,12 +7,13 @@ import { csharp, exampleModel } from '../model-store';
 import { sampleCs } from '../sample.cs';
 import { sampleControl } from '../script/sample-control';
 import { sampleScript } from '../script/sample-script';
+import { EXAMPLE_STYLES, NEW_STYLE, styleText } from '../ui/plot-style';
 import { DeviceDoc, ModelDoc, TextDoc, documents, type Doc, type FileDoc } from './documents';
 import { EXT, fileName, kindOf, nameProblem, stem, withExt, type FileKind } from './files';
 import { project } from './project';
 import { dropSession } from './session';
 
-export const KIND_LABEL: Record<FileKind, string> = { model: 'Modell', script: 'Skript', blocks: 'C#-Blöcke' };
+export const KIND_LABEL: Record<FileKind, string> = { model: 'Modell', script: 'Skript', blocks: 'C#-Blöcke', plotstyle: 'Plot-Style' };
 
 const modelText = (name: string, empty = false) => serialize({ name, model: { ...exampleModel(), ...(empty ? { blocks: [], lines: [] } : {}) }, csharp: '' });
 const EMPTY: Record<FileKind, () => string> = {
@@ -27,12 +28,14 @@ public sealed class MeinBlock : Block
     public override void Output(double t) => Y = U;
 }
 `,
+  plotstyle: () => styleText(NEW_STYLE),
 };
 /** Beispiele: werden als neue Datei im Projekt angelegt. */
 export const EXAMPLES: Record<FileKind, { name: string; text: () => string }[]> = {
   model: [{ name: 'Regelkreis', text: () => modelText('Regelkreis') }],
   script: [{ name: 'Simulation', text: () => sampleScript }, { name: 'Regelung', text: () => sampleControl }],
   blocks: [{ name: 'Beispielblöcke', text: () => sampleCs }],
+  plotstyle: EXAMPLE_STYLES.map(e => ({ name: e.name, text: () => styleText(e.style) })),
 };
 
 /** Zeigt Fehler als Dialog und in den Meldungen. */

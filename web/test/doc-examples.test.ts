@@ -1,6 +1,6 @@
 // Beispiele der Doku: Jeder Block ```csharp test in docs/*.md läuft hier, die Ausgabe (Print) muss dem folgenden Block
 // ```text gleichen. Dieselben Beispiele zeigt der Editor als Hilfe (src/script/doc-examples.ts). Offenes Modell ist
-// examples/modelle/pid-regelkreis.mpm.json, als Projektdatei gibt es messung.csv (MESSUNG). Neue Beispiele: Ausgabe als Block ```text mit „?“ hinschreiben, dann
+// examples/modelle/pid-regelkreis.mpm.json, als Projektdateien gibt es messung.csv (MESSUNG) und die Plot-Stile aus examples/stile unter stile/. Neue Beispiele: Ausgabe als Block ```text mit „?“ hinschreiben, dann
 // trägt `npm run test:docs:update` die tatsächliche Ausgabe ein (danach von Hand prüfen!).
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -19,6 +19,9 @@ const models = Object.fromEntries(readdirSync(dir).filter(f => f.endsWith('.mpm.
 const NL = '\n';
 /** Liegt in den Beispielen als Projektdatei messung.csv vor (deutsches Excel: Semikolon, Dezimalkomma) */
 const MESSUNG = 't in s;y in V\n0;0\n0,5;0,39\n1;0,63\n1,5;0,78\n2;0,86\n';
+/** Mitgelieferte Plot-Stile als Projektdateien stile/….mpstyle.json (Plotstyle("bericht")) */
+const stile = resolve(import.meta.dirname, '../../examples/stile');
+const STILE = Object.fromEntries(readdirSync(stile).map(f => [`stile/${f}`, readFileSync(resolve(stile, f), 'utf8')]));
 const tidy =(s: string) => s.split(NL).map(l => l.trimEnd()).join(NL).replace(/^\n+|\n+$/g, '');
 
 describe('Beispiele zerlegen', () => {
@@ -66,7 +69,7 @@ describe('Beispiele der Doku laufen', async () => {
       const io: HostIO = {
         simulate: m => simulateIn(dn, m), linearize: (m, spec) => linearizeIn(dn, m, spec), evaluate,
         print: s => printed.push(s), show: () => {}, current: regelkreis, ui: () => {},
-        files: { 'messung.csv': MESSUNG }, writeFile: () => {}, models,
+        files: { 'messung.csv': MESSUNG, ...STILE }, writeFile: () => {}, models,
       };
       const r = await runCSharpScript(ex.code, createScriptHost(io).host);
       const errors = r.diagnostics.filter(d => d.severity === 'error').map(d => `Zeile ${d.line}: ${d.message}`);

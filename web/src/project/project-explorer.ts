@@ -11,7 +11,7 @@ import { importMFiles, isMFile, pickAndImportM } from './m-import';
 import './project-explorer.css';
 
 interface Folder { folders: Map<string, Folder>; files: string[] }
-export const KIND_ICON: Record<DocKind, IconName> = { model: 'simulator', script: 'terminal', blocks: 'build', device: 'device' };
+export const KIND_ICON: Record<DocKind, IconName> = { model: 'simulator', script: 'terminal', blocks: 'build', device: 'device', plotstyle: 'theme' };
 /** Symbol für Dateien, die MatPerfekt nicht selbst öffnet (Doppelklick: Vorschau im Browser-Tab) */
 export function otherIcon(path: string): IconName {
   const p = path.toLowerCase();

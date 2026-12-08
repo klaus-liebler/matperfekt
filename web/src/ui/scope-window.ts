@@ -1,13 +1,16 @@
 // Anzeigefenster eines Scope-Blocks: frei verschiebbar, mit Achsen und Messung, abdockbar in ein Browserfenster.
 // Zeichnen wie in Skript-Bildern (ui/draw-tools.ts): Geraden, Tangenten, Schnittpunkte; gespeichert im Modell (window.drawings).
-// PNG und SVG zeichnen das Diagramm hell auf weißem Grund nach (für Berichte), mit den Zeichnungen.
+// PNG und SVG zeichnen das Diagramm hell auf weißem Grund nach (für Berichte), mit den Zeichnungen; mit Plot-Stil (Knopf
+// „Stil“, Pfad im Modell unter window.style) so, wie der Stil es vorgibt.
 import { LitElement, html, nothing } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import type { ScopeWindowState } from '../engine/model';
 import { measureTable } from './measure-table';
-import { SERIES } from '@klaus-liebler/ui-shell/ui/colors.ts';
-import { DARK_SERIES, drawPlotOn, drawStackedOn, type Ctx2D, type PlotOptions, type Plotted } from './scope';
+import { drawPlotOn, drawStackedOn, type Ctx2D, type PlotOptions, type Plotted } from './scope';
+import { resolveStyle, type PlotStyle } from './plot-style';
+import { styleError, styleFor, subscribeStyles } from './style-store';
+import { chooseStyle } from './style-dialog';
 import { DrawTools, type DrawAxis } from './draw-tools';
 import { toolIcon } from './tool-icons';
 import { paintDrawings } from './drawings';
@@ -72,6 +75,11 @@ export class ScopeWindow extends LitElement {
   private popup?: Window;
 
   protected createRenderRoot() { return this; }
+  private unstyle?: () => void;
+  connectedCallback() { super.connectedCallback(); this.unstyle ??= subscribeStyles(() => this.requestUpdate()); }
+  disconnectedCallback() { super.disconnectedCallback(); this.unstyle?.(); this.unstyle = undefined; }
+  /** Plot-Stil des Fensters (aus dem Projekt; im Editor geändert: sofort) */
+  get plotStyle(): PlotStyle | null { return styleFor(this.pos.style) ?? null; }
   protected firstUpdated() {
     this.ro.observe(this);
     this.addEventListener('mousedown', () => { if (!this.popup) this.front(); });
@@ -91,19 +99,20 @@ export class ScopeWindow extends LitElement {
     const plots = this.paint(g, w, h, true);
     this.plot = plots.find(p => p);
     this.axesCount = plots.length;
-    this.drawAxes.forEach(a => this.tools.paint(g, a.index, a.plotted, a.curves, { dark: this.dark, xUnit: this.xUnit }));
+    const dark = resolveStyle(this.plotStyle, this.dark).dark;
+    this.drawAxes.forEach(a => this.tools.paint(g, a.index, a.plotted, a.curves, { dark, xUnit: this.xUnit }));
   }
 
-  /** Diagramm in einen Zeichenkontext (Bildschirm hell oder dunkel nach Wahl, Export immer hell); merkt die Achsen für die Zeichenwerkzeuge */
+  /** Diagramm in einen Zeichenkontext (Bildschirm hell oder dunkel nach Wahl, Export hell, außer der Stil sagt anderes); merkt die Achsen für die Zeichenwerkzeuge */
   private paint(g: Ctx2D, w: number, h: number, screen: boolean) {
-    const dark = screen && this.dark;
+    const style = this.plotStyle, dark = screen && this.dark;
     const { group } = this.data, { ylim } = this.pos, { t, s, n, xlim } = this.visible(), series = s.map((y, k) => ({ x: t, y, label: n[k] }));
-    const opts: PlotOptions = { xUnit: this.xUnit, title: n.length === 1 && !this.xy ? n[0] : undefined, xlim, ylim, dark, cursors: screen ? this.cursors : undefined, ...this.xy };
+    const opts: PlotOptions = { xUnit: this.xUnit, title: n.length === 1 && !this.xy ? n[0] : undefined, xlim, ylim, dark, style, cursors: screen ? this.cursors : undefined, ...this.xy };
     // Eine Achse je Eingang: untereinander, die Zeitachse ist überall gleich (Messlinien und Zoom wie sonst)
     const stacked = !!group && new Set(group).size > 1, axes = stacked ? [...new Set(group)].sort((a, b) => a - b) : [0];
     const plots = stacked ? drawStackedOn(g, w, h, series, group!, opts) : [drawPlotOn(g, w, h, series, opts)];
     // Tangenten auf den ganzen Daten, nicht nur dem sichtbaren Ausschnitt
-    const d = this.data, palette = dark ? DARK_SERIES : SERIES;
+    const d = this.data, palette = resolveStyle(style, dark).series;
     this.drawAxes = plots.flatMap((p, i) => (p ? [{ index: i, plotted: p, curves: d.s.flatMap((y, k) => (!stacked || group![k] === axes[i] ? [{ x: d.t, y, label: d.n[k], color: palette[k % palette.length] }] : [])) }] : []));
     return plots;
   }
@@ -130,6 +139,13 @@ export class ScopeWindow extends LitElement {
   private setDark(on: boolean) {
     localStorage.setItem(DARK_KEY, on ? '1' : '0');
     for (const w of [this, ...document.querySelectorAll<ScopeWindow>('scope-window')]) w.dark = on;
+  }
+
+  /** Dialog „Stil“: Auswahl wirkt sofort und kommt ins Modell; Abbrechen stellt den vorigen Stil her */
+  async pickStyle() {
+    const before = this.pos.style;
+    const r = await chooseStyle(this.ownerDocument, before, c => this.change({ style: c?.path }), this.dark);
+    if (r === undefined && this.pos.style !== before) this.change({ style: before });
   }
 
   private change(s: Partial<ScopeWindowState>) { this.pos = { ...this.pos, ...s }; this.onState(this.pos); }
@@ -207,7 +223,7 @@ export class ScopeWindow extends LitElement {
   private renderMeasure() {
     if (!this.cursors) return nothing;
     const { t, s, n } = this.visible();
-    const palette: readonly string[] = this.dark ? DARK_SERIES : SERIES;
+    const palette = resolveStyle(this.plotStyle, this.dark).series;
     return measureTable(s.map((y, k) => ({ label: n[k], x: t, y, color: palette[k % palette.length] })), this.cursors, { unit: this.xUnit, time: this.xUnit === ' s' });
   }
 
@@ -244,7 +260,8 @@ export class ScopeWindow extends LitElement {
               ${[...new Set([...SPANS, this.span])].sort((a, b) => a - b).map(v => html`<option value=${v} ?selected=${v === this.span}>${v ? `${v} s` : 'alles'}</option>`)}
             </select></label>` : nothing}
           <i></i>
-          ${b('Dunkel', 'Dunkles Scope wie in Simulink (Export bleibt hell); gilt für alle Scope-Fenster', () => this.setDark(!this.dark), this.dark)}
+          ${b('Dunkel', 'Dunkles Scope wie in Simulink (Export bleibt hell); gilt für alle Scope-Fenster. Ein Plot-Stil mit Grundlage geht vor', () => this.setDark(!this.dark), this.dark)}
+          ${b('Stil', `Plot-Style aus dem Projekt wählen (*.mpstyle.json, auch in Unterordnern); gilt auch für den Export${this.pos.style ? ` – jetzt: ${this.pos.style}${styleError(this.pos.style) ? ` (${styleError(this.pos.style)})` : ''}` : ''}`, () => void this.pickStyle(), !!this.pos.style)}
           ${this.popup ? b('Andocken', 'Zurück in den Editor', () => this.popup!.close()) : b('Abdocken', 'Eigenes Browserfenster, etwa für den zweiten Bildschirm', () => this.undock())}
         </nav>
         ${this.axes ? html`<div class="sw-axes">${this.limit('xlim', 0, 't von')}${this.limit('xlim', 1, 'bis')}${this.limit('ylim', 0, 'y von')}${this.limit('ylim', 1, 'bis')}</div>` : nothing}

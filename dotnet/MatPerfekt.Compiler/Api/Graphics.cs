@@ -51,6 +51,22 @@ namespace MatPerfekt.Scripting
             Ask("legend", w => { w.WriteBoolean("show", show); if (loc != null) w.WriteString("location", loc); });
         }
 
+        /// <summary>
+        /// Plot-Stil für die aktuelle Figure: eine Datei *.mpstyle.json im Projekt (Farben, Linienarten, Achsen, Schrift,
+        /// Legende; docs/plot-style.md), z. B. Plotstyle("stile/bericht.mpstyle.json") oder nur "bericht.mpstyle.json", wenn
+        /// der Name eindeutig ist. "dunkel" nimmt den dunklen Standard, "standard" (oder null) hebt den Stil wieder auf.
+        /// Angaben im Skript (Farbe und Linienart bei Plot, Grid, Legend) gehen dem Stil vor.
+        /// </summary>
+        public static void Plotstyle(string file)
+        {
+            var json = Host.Call("plotstyle", JsonSerializer.Serialize(new { name = file ?? "standard" }));
+            if (json != null && json.Contains("\"error\""))
+            {
+                using var doc = JsonDocument.Parse(json);
+                throw new ArgumentException($"Plotstyle: {doc.RootElement.GetProperty("error").GetString()}");
+            }
+        }
+
         /// <summary>Gitterlinien an (Vorgabe) oder aus; aus: nur Rahmen und Teilstriche</summary>
         public static void Grid(bool on = true) => Ask("labels", w => w.WriteBoolean("grid", on));
         /// <summary>Grid("on") oder Grid("off") wie in MATLAB</summary>

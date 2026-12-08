@@ -3,7 +3,7 @@
 import { monacoNow, type Monaco } from '../editor/monaco';
 import type { Model } from '../engine/model';
 import { History, modelOf, modelText, serialize, usesCSharp } from '../model-io';
-import { fileName, type FileKind } from './files';
+import { fileName, KINDS, type FileKind } from './files';
 import { project } from './project';
 
 export type DocKind = FileKind | 'device';
@@ -24,13 +24,13 @@ abstract class BaseDoc {
   abstract mark(saved: boolean): void;
 }
 
-/** C#-Skript oder C#-Blöcke. */
+/** C#-Skript, C#-Blöcke oder Plot-Stil (JSON). */
 export class TextDoc extends BaseDoc {
   view: Monaco.editor.ICodeEditorViewState | null = null;
   /** Monaco-Modell, erst angelegt, wenn ein Editor es braucht; bis dahin gilt text/saved. */
   private m?: Monaco.editor.ITextModel;
   private savedVersion = -1;
-  constructor(readonly kind: 'script' | 'blocks', name: string, private initial: string, private saved = true) {
+  constructor(readonly kind: 'script' | 'blocks' | 'plotstyle', name: string, private initial: string, private saved = true) {
     super(name);
   }
   /** Nur nach loadMonaco() (editor/monaco.ts) */
@@ -38,7 +38,7 @@ export class TextDoc extends BaseDoc {
     if (!this.m) {
       const monaco = monacoNow();
       if (!monaco) throw new Error('Der Editor ist noch nicht geladen.');
-      this.m = monaco.editor.createModel(this.initial, 'csharp');
+      this.m = monaco.editor.createModel(this.initial, this.kind === 'plotstyle' ? 'json' : 'csharp');
       this.savedVersion = this.saved ? this.m.getAlternativeVersionId() : -1;
       this.m.onDidChangeContent(() => project.changed());
     }
@@ -133,7 +133,7 @@ class Documents {
   clear() {
     this.list = this.list.filter(d => d instanceof DeviceDoc);
     this.front = this.list[0];
-    for (const kind of ['model', 'script', 'blocks'] as const) this.setCurrent(kind, undefined);
+    for (const kind of KINDS) this.setCurrent(kind, undefined);
     project.changed();
   }
 }

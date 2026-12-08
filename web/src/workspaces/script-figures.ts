@@ -7,12 +7,14 @@
 // Animationsflächen von Skripten mit Interact oder Live; Griffe (Handle) lassen sich in den Diagrammen ziehen.
 import { LitElement, html, nothing } from 'lit';
 import { customElement, property, queryAll } from 'lit/decorators.js';
-import { SERIES } from '@klaus-liebler/ui-shell/ui/colors.ts';
 import { scripts } from '../script/engine';
 import type { Axes, Figure } from '../script/host';
 import { measureTable } from '../ui/measure-table';
 import { drawPlot, type Plotted } from '../ui/scope';
-import { axesOptions, figureTop, is3d, paintFigure, seriesOf } from '../ui/figure-render';
+import { axesOptions, figureTop, is3d, paintFigure, seriesOf, titleFont } from '../ui/figure-render';
+import { resolveStyle, STYLE_EXT, type PlotStyle } from '../ui/plot-style';
+import { styleFor, subscribeStyles } from '../ui/style-store';
+import { chooseStyle } from '../ui/style-dialog';
 import { isPlain, richBox } from '../ui/mathtext';
 import { DrawTools } from '../ui/draw-tools';
 import { paintDrawings, type Drawing } from '../ui/drawings';
@@ -21,6 +23,9 @@ import { ExperimentArea } from '../experiment/area';
 import { toolIcon } from '../ui/tool-icons';
 
 
+/** Hintergrund und Schriftfarbe eines Diagramms mit Stil (dunkler Stil: das ganze Feld dunkel) */
+const figBack = (st: PlotStyle | null) => { const t = resolveStyle(st), bg = t.background ?? (st && t.dark ? '#11151c' : ''); return bg ? `background: ${bg}; color: ${t.text}; ` : ''; };
+
 /** Beschriftung der x-Achse nach Zeit in Sekunden? Dann zeigt die Tabelle auch 1/Δt. */
 const isTime = (xlabel: string) => /^\s*(t|zeit|time)\b|\(s\)|\bin s\b|\[s\]/i.test(xlabel);
 
@@ -28,7 +33,13 @@ const isTime = (xlabel: string) => /^\s*(t|zeit|time)\b|\(s\)|\bin s\b|\[s\]/i.t
 const sharedDrawings = new Map<string, Drawing[][]>();
 /** Abgedockte Diagramme (Nummer → Browserfenster) */
 const undocked = new Map<number, Window>();
-const refreshAll = () => document.querySelectorAll<ScriptFigures>('script-figures').forEach(e => e.requestUpdate());
+/** Im Plotfenster gewählter Stil je Diagramm (Schlüssel wie bei den Zeichnungen): Pfad im Projekt; null: ohne Stil */
+const chosenStyles = new Map<string, string | null>();
+const refreshAll = () => {
+  document.querySelectorAll<ScriptFigures>('script-figures').forEach(e => e.requestUpdate());
+  for (const w of undocked.values()) w.document.querySelectorAll<ScriptFigures>('script-figures').forEach(e => e.requestUpdate());
+};
+subscribeStyles(refreshAll);
 
 @customElement('script-figures')
 export class ScriptFigures extends LitElement {
@@ -45,7 +56,27 @@ export class ScriptFigures extends LitElement {
   @property({ type: Number }) only = -1;
   private tools = new WeakMap<Figure, DrawTools>();
   /** Zeichnungen gehören zu Diagrammnummer, Bildtitel und den Titeln der Teilbilder (ein anderes Skript mit gleicher Nummer erbt sie nicht) */
-  private key(f: Figure) { return `${scripts.figures.indexOf(f)}|${f.title}|${f.axes.map(a => a.title).join('|')}`; }
+  key(f: Figure) { return `${scripts.figures.indexOf(f)}|${f.title}|${f.axes.map(a => a.title).join('|')}`; }
+  /** Pfad des Stils: im Plotfenster gewählt, sonst aus dem Skript (Plotstyle); null: ohne Stil */
+  stylePath(f: Figure): string | null {
+    const k = this.key(f);
+    return chosenStyles.has(k) ? chosenStyles.get(k)! : f.stylePath ?? null;
+  }
+  /** Stil des Diagramms; Dateien im Editor wirken sofort (style-store.ts) */
+  styleOf(f: Figure): PlotStyle | null {
+    const k = this.key(f);
+    if (chosenStyles.has(k)) { const p = chosenStyles.get(k); return p ? styleFor(p) ?? null : null; }
+    return (f.stylePath?.toLowerCase().endsWith(STYLE_EXT) ? styleFor(f.stylePath) : undefined) ?? f.style ?? null;
+  }
+  /** Dialog „Stil“: Auswahl wirkt sofort, Abbrechen stellt den vorigen Zustand her */
+  async pickStyle(f: Figure) {
+    const k = this.key(f), had = chosenStyles.has(k), before = chosenStyles.get(k);
+    const path = this.stylePath(f), current = path?.toLowerCase().endsWith(STYLE_EXT) ? path : undefined;
+    const r = await chooseStyle(this.ownerDocument, current, c => { chosenStyles.set(k, c ? c.path : null); refreshAll(); });
+    if (r === undefined) { if (had) chosenStyles.set(k, before!); else chosenStyles.delete(k); }
+    refreshAll();
+  }
+
   /** Werkzeuge des Diagramms f */
   toolsOf(f: Figure): DrawTools {
     let t = this.tools.get(f);
@@ -91,7 +122,8 @@ export class ScriptFigures extends LitElement {
         const dpr = devicePixelRatio || 1, w = tc.clientWidth, h = tc.clientHeight;
         tc.width = w * dpr; tc.height = h * dpr;
         const g = tc.getContext('2d')!; g.scale(dpr, dpr);
-        g.font = '600 13px system-ui'; g.fillStyle = getComputedStyle(tc).color || '#334';
+        const st = this.styleOf(f), t = resolveStyle(st);
+        g.font = titleFont(st); g.fillStyle = st ? t.text : getComputedStyle(tc).color || '#334';
         const b = richBox(g, f.title, f.interpreter); b.draw(g, 2, Math.max(17, Math.ceil(b.a + 6)));
       }
     });
@@ -99,7 +131,7 @@ export class ScriptFigures extends LitElement {
       const i = Number(el.dataset.fig);
       const a = scripts.figures[i]?.axes[k];
       if (!a) return;
-      const p = drawPlot(c, seriesOf(a), axesOptions(a, { cursors: this.cursors.get(a) }));
+      const p = drawPlot(c, seriesOf(a), axesOptions(a, { cursors: this.cursors.get(a), style: this.styleOf(scripts.figures[i]) }));
       if (p) { this.plotted.set(a, p); this.toolsOf(scripts.figures[i]).paint(c.getContext('2d')!, k, p, seriesOf(a), { guides: a.lines, xUnit: isTime(a.xlabel) ? ' s' : '' }); }
     }));
   }
@@ -110,9 +142,9 @@ export class ScriptFigures extends LitElement {
   private save(f: Figure, kind: 'png' | 'svg', el: HTMLElement) {
     const canvases = [...el.querySelectorAll('canvas[data-axis]')], width = el.getBoundingClientRect().width;
     const cell = canvases.length ? canvases[0].clientHeight / (f.axes[0]?.rowSpan ?? 1) : 300;
-    const d = this.drawings.get(this.key(f)) ?? [];
-    return saveImage(kind, f.title || f.axes[0]?.title || '', width, figureTop(f) + cell * f.rows,
-      g => paintFigure(g, f, width, cell, (k, p, a) => paintDrawings(g, p, d[k] ?? [], seriesOf(a), { guides: a.lines, xUnit: isTime(a.xlabel) ? ' s' : '' })));
+    const d = this.drawings.get(this.key(f)) ?? [], style = this.styleOf(f);
+    return saveImage(kind, f.title || f.axes[0]?.title || '', width, figureTop(f, style) + cell * f.rows,
+      g => paintFigure(g, f, width, cell, (k, p, a) => paintDrawings(g, p, d[k] ?? [], seriesOf(a), { guides: a.lines, xUnit: isTime(a.xlabel) ? ' s' : '' }), style));
   }
 
   /** Messlinien an oder aus; neu gesetzt bei einem und zwei Dritteln des sichtbaren Bereichs (bei log. Achse geometrisch) */
@@ -186,7 +218,8 @@ export class ScriptFigures extends LitElement {
     return html`<div class="sa-fig-measure">${f.axes.map((a, k) => {
       const c = this.cursors.get(a);
       if (!c || !a.series.length) return nothing;
-      const series = a.series.map((s, j) => ({ label: s.label || `Linie ${j + 1}`, x: s.x, y: s.y, color: SERIES[j % SERIES.length] }));
+      const pal = resolveStyle(this.styleOf(f)).series;
+      const series = a.series.map((s, j) => ({ label: s.label || `Linie ${j + 1}`, x: s.x, y: s.y, color: s.color ?? pal[j % pal.length] }));
       return html`${f.axes.length > 1 ? html`<h5>${a.title || `Teilbild ${k + 1}`}</h5>` : nothing}
         ${measureTable(series, c, { time: isTime(a.xlabel), xlabel: isTime(a.xlabel) ? undefined : a.xlabel || undefined, log: a.xscale === 'log', unit: isTime(a.xlabel) ? ' s' : '' })}`;
     })}</div>`;
@@ -226,11 +259,13 @@ export class ScriptFigures extends LitElement {
           <button class=${`sa-fig-tool has-icon${this.measuring.has(f) ? ' on' : ''}`} title="Messen: zwei Messlinien zum Ziehen, mit Werten und Statistik dazwischen" @click=${() => this.measure(f)}>${toolIcon('Messen')}Messen</button>
           ${this.toolsOf(f).toolbar('sa-fig-tool', () => this.figEl(i)?.querySelector<HTMLCanvasElement>('canvas[data-axis]') ?? undefined,
             kind => { const el = this.figEl(i); if (el) void this.save(f, kind, el); })}
+          <button class=${`sa-fig-tool has-icon${this.stylePath(f) ? ' on' : ''}`} title=${`Stil: Plot-Style aus dem Projekt wählen (*.mpstyle.json, auch in Unterordnern)${this.stylePath(f) ? ` – jetzt: ${this.stylePath(f)}` : ''}`}
+            @click=${() => void this.pickStyle(f)}>${toolIcon('Stil')}Stil</button>
           ${dockButton(i)}
         </div>
-      <div class="sa-fig" data-fig=${i} style=${`grid-template-rows: ${f.title ? 'auto ' : ''}repeat(${f.rows}, minmax(0, 1fr)); grid-template-columns: repeat(${f.cols}, minmax(0, 1fr)); height: ${figureTop(f) + Math.max(260, Math.min(4, f.rows) * 210)}px`}>
+      <div class="sa-fig" data-fig=${i} data-style=${this.stylePath(f) ?? ''} style=${`${figBack(this.styleOf(f))}grid-template-rows: ${f.title ? 'auto ' : ''}repeat(${f.rows}, minmax(0, 1fr)); grid-template-columns: repeat(${f.cols}, minmax(0, 1fr)); height: ${figureTop(f, this.styleOf(f)) + Math.max(260, Math.min(4, f.rows) * 210)}px`}>
         ${!f.title ? nothing : isPlain(f.title, f.interpreter) ? html`<h4 style="grid-column: 1 / -1">${f.title}</h4>`
-          : html`<canvas class="sa-fig-title" style=${`grid-column: 1 / -1; width: 100%; height: ${figureTop(f)}px`}></canvas>`}
+          : html`<canvas class="sa-fig-title" style=${`grid-column: 1 / -1; width: 100%; height: ${figureTop(f, this.styleOf(f))}px`}></canvas>`}
         ${f.axes.map((a, k) => html`<canvas tabindex="0" data-axis=${k} class=${this.measuring.has(f) ? 'measure' : ''} style=${`grid-row: ${a.row + 1 + (f.title ? 1 : 0)} / span ${a.rowSpan}; grid-column: ${a.col + 1} / span ${a.colSpan}`}
           @mousedown=${(e: MouseEvent) => this.grab(e, a)}
           @mousemove=${(e: MouseEvent) => { const c = e.currentTarget as HTMLCanvasElement; c.title = this.toolsOf(f).hint(e, c); }} @keydown=${(e: KeyboardEvent) => { if (this.toolsOf(f).key(e)) { e.preventDefault(); e.stopPropagation(); } }}></canvas>`)}

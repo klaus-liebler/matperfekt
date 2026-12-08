@@ -27,6 +27,8 @@ import { progress } from '../learn/progress';
 import '../learn/learn-panel';
 import type { Transport } from '../hw/link';
 import { appsTab, installAppIcons } from './apps';
+import './style-app';
+import type { StyleApp } from './style-app';
 
 const KINDS = Object.keys(KIND_LABEL) as FileKind[];
 
@@ -36,6 +38,7 @@ export class StudioApp extends LitElement implements WorkspaceApp {
   @query('script-app') script!: ScriptApp;
   @query('code-app') code!: CodeApp;
   @query('monitor-app') monitor!: MonitorApp;
+  @query('style-app') styleView!: StyleApp;
   @state() private kind?: DocKind;
   private view?: HTMLElement & WorkspaceApp;
   private front?: Doc;
@@ -76,7 +79,7 @@ export class StudioApp extends LitElement implements WorkspaceApp {
   }
 
   protected updated() {
-    const next = this.kind && { model: this.model, script: this.script, blocks: this.code, device: this.monitor }[this.kind];
+    const next = this.kind && { model: this.model, script: this.script, blocks: this.code, device: this.monitor, plotstyle: this.styleView }[this.kind];
     if (next === this.view) return;
     this.view?.onHide();
     this.view = next;
@@ -182,6 +185,7 @@ export class StudioApp extends LitElement implements WorkspaceApp {
     return html`<project-explorer></project-explorer><doc-tabs></doc-tabs><start-page ?hidden=${!!k}></start-page>
       <model-app ?hidden=${k !== 'model'}></model-app><script-app ?hidden=${k !== 'script'}></script-app>
       <code-app ?hidden=${k !== 'blocks'}></code-app><monitor-app ?hidden=${k !== 'device'}></monitor-app>
+      <style-app ?hidden=${k !== 'plotstyle'}></style-app>
       <output-panel></output-panel><learn-panel></learn-panel>`;
   }
 }

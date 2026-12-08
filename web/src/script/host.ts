@@ -13,6 +13,7 @@ import type { Band, Fill, GuideLine, Handle, Interpreters, Patch, Point } from '
 import type { Interpreter } from '../ui/mathtext';
 import { applyMasks, applyQuery, findModel, type SimQuery } from './sim-request';
 import { findFile, targetPath } from './data-files';
+import { parseStyle, STYLE_EXT, type PlotStyle } from '../ui/plot-style';
 import { figureSvg } from '../ui/figure-render';
 import { colormapColor, type Line3, type Surface3 } from '../ui/plot3d';
 import type { LinSpec } from '../engine/sim-core';
@@ -54,11 +55,13 @@ export interface Axes {
   colormap?: string; colorbar?: boolean;
 }
 export interface Figure { title: string; rows: number; cols: number; axes: Axes[]; interpreter?: Interpreter;
+  /** Plot-Stil (Plotstyle("…"), plot-style.ts) und die Datei, aus der er kommt */
+  style?: PlotStyle; stylePath?: string;
   /** Live-Skript: Zeile (0-basiert) der letzten Anweisung, die das Diagramm geändert hat */
   line?: number }
 
 /** Ops, die Diagramme ändern */
-export const DRAW_OPS = new Set(['figure', 'subplot', 'redraw', 'guide', 'band', 'fill', 'point', 'handle', 'labels', 'hold', 'yyaxis', 'legend', 'plot', 'patch', 'hgtransform', 'hg-set', 'al-add', 'al-clear', 'sgtitle', 'surf', 'plot3', 'contour']);
+export const DRAW_OPS = new Set(['figure', 'plotstyle', 'subplot', 'redraw', 'guide', 'band', 'fill', 'point', 'handle', 'labels', 'hold', 'yyaxis', 'legend', 'plot', 'patch', 'hgtransform', 'hg-set', 'al-add', 'al-clear', 'sgtitle', 'surf', 'plot3', 'contour']);
 
 const newAxes = (row = 0, col = 0, rowSpan = 1, colSpan = 1): Axes =>
   ({ row, col, rowSpan, colSpan, title: '', xlabel: '', ylabel: '', xlim: [null, null], ylim: [null, null], xscale: 'linear', series: [] });
@@ -410,6 +413,18 @@ export function createScriptHost(io: HostIO, figures: Figure[] = []): { host: Sc
         if (!io.advance || !io.session) throw new Error('Advance: Erst Start(modell) aufrufen');
         const res = io.advance((JSON.parse(json) as { steps: number }).steps);
         return JSON.stringify({ t: res.t, scopes: Object.fromEntries(res.scopes), out: workspaceSignals(io.session, res) });
+      }
+      case 'plotstyle': {
+        // Stil der aktuellen Figure: Datei im Projekt (mitgegeben wie bei Readmatrix) oder "dunkel"/"standard"
+        fresh();
+        const name = (JSON.parse(json) as { name: string }).name.trim(), f = figure();
+        if (/^(standard|hell|light|default|none|)$/i.test(name)) { delete f.style; delete f.stylePath; return 'null'; }
+        if (/^(dunkel|dark)$/i.test(name)) { f.style = { base: 'dark' }; f.stylePath = 'dunkel'; return 'null'; }
+        const files = Object.fromEntries(Object.entries(io.files ?? {}).filter(([p]) => p.toLowerCase().endsWith(STYLE_EXT)));
+        const found = findFile(files, /\.mpstyle\.json$/i.test(name) ? name : name + STYLE_EXT);
+        if (!('path' in found)) return JSON.stringify({ error: found.error.replace(/Im Projekt ist keine lesbare Datei \(.*\)\./, 'Im Projekt ist keine Stil-Datei (*.mpstyle.json).') });
+        try { f.style = parseStyle(files[found.path], found.path); f.stylePath = found.path; } catch (e) { return JSON.stringify({ error: (e as Error).message }); }
+        return 'null';
       }
       case 'read-file': {
         const files = io.files ?? {}, f = findFile(files, (JSON.parse(json) as { name: string }).name);

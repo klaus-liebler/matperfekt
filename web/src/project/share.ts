@@ -1,6 +1,6 @@
 // Teilen per Link ohne Server: Skript oder Modell komprimiert (deflate-raw, base64url) im URL-Fragment.
 // Das Fragment (#…) schickt der Browser nie an den Server; die App liest es beim Öffnen und zeigt die Datei als ungespeicherte Kopie.
-import type { FileKind } from './files';
+import { KINDS, type FileKind } from './files';
 
 export interface Shared { kind: FileKind; name: string; text: string }
 
@@ -36,7 +36,7 @@ export async function sharedFrom(hash: string): Promise<Shared | undefined> {
   try {
     const json = new TextDecoder().decode(await pipe(fromB64url(hash.slice(PREFIX.length)), new DecompressionStream('deflate-raw')));
     const o = JSON.parse(json) as { k: FileKind; n: string; t: string };
-    if (!['model', 'script', 'blocks'].includes(o.k) || typeof o.n !== 'string' || typeof o.t !== 'string') throw new Error();
+    if (!KINDS.includes(o.k) || typeof o.n !== 'string' || typeof o.t !== 'string') throw new Error();
     return { kind: o.k, name: o.n, text: o.t };
   } catch {
     throw new Error('Der Link ist unvollständig oder beschädigt. Vielleicht wurde er beim Kopieren abgeschnitten.');

@@ -83,6 +83,7 @@ function checkDiagram(m: Diagram, depth = 0) {
       && b.mask.params.every(p => isStr(p?.name) && MASK_NAME.test(p.name) && (p.label === undefined || isStr(p.label)))
       && new Set(b.mask.params.map(p => p.name)).size === b.mask.params.length)) throw new ModelFileError(`Ungültige Maske: ${b.id}`);
     if (b.window?.drawings !== undefined && !validDrawings(b.window.drawings)) throw new ModelFileError(`Ungültige Zeichnung im Scope-Fenster: ${b.id}`);
+    if (b.window?.style !== undefined && typeof b.window.style !== 'string') throw new ModelFileError(`Ungültiger Plot-Stil im Scope-Fenster: ${b.id}`);
     if (b.ports !== undefined && !(Array.isArray(b.ports) && b.ports.every(isStr) && new Set(b.ports).size === b.ports.length)) throw new ModelFileError(`Ungültige Parameter-Eingänge: ${b.id}`);
     if (b.size !== undefined && !(Array.isArray(b.size) && b.size.length === 2 && b.size.every(v => isNum(v) && v > 0 && v <= 2000))) throw new ModelFileError(`Ungültige Blockgröße: ${b.id}`);
     if (b.rot !== undefined && ![0, 90, 180, 270].includes(b.rot)) throw new ModelFileError(`Ungültige Drehung (0, 90, 180 oder 270): ${b.id}`);

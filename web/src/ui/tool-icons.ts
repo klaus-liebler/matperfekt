@@ -18,6 +18,8 @@ const P: Record<string, SVGTemplateResult> = {
   Messen: svg`<path d="M5 1v14M11 1v14" stroke-dasharray="2 1.5"/><path d="M5 8h6m-4-2-2 2 2 2m2-4 2 2-2 2"/>`,
   Abdocken: svg`<rect x="1.5" y="5.5" width="9" height="9" rx="1"/><path d="M8 2h6v6M14 2L8 8"/>`,
   Dunkel: svg`<path d="M13 10A6 6 0 0 1 6 3a6 6 0 1 0 7 7z"/>`,
+  // Farbpalette mit drei Farbtupfern: Plot-Stil
+  Stil: svg`<path d="M8 1.5a6.5 6.5 0 1 0 0 13c1.2 0 1.6-.9 1.1-1.8-.5-.9 0-2 1.1-2h1.6a2.7 2.7 0 0 0 2.7-2.7C14.5 4.4 11.6 1.5 8 1.5z"/><circle class="f" cx="5" cy="7" r="1.1"/><circle class="f" cx="7.6" cy="4.6" r="1.1"/><circle class="f" cx="10.6" cy="5.6" r="1.1"/>`,
   Andocken: svg`<rect x="1.5" y="5.5" width="9" height="9" rx="1"/><path d="M14 8V2H8M8 8l6-6"/>`,
 };
 
