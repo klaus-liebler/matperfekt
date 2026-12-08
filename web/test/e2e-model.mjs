@@ -27,6 +27,11 @@ const center = sel => page.waitForFunction(sel => {
   const b = document.querySelector(sel)?.getBoundingClientRect();
   return b && (b.width || b.height) ? [b.x + b.width / 2, b.y + b.height / 2] : null;
 }, sel).then(h => h.jsonValue());
+/** Rechteck eines Elements, wie center in einem Schritt gemessen (ein vorher gefundenes Element kann schon ersetzt sein) */
+const rect = sel => page.waitForFunction(sel => {
+  const b = document.querySelector(sel)?.getBoundingClientRect();
+  return b && (b.width || b.height) ? b.toJSON() : null;
+}, sel).then(h => h.jsonValue());
 // Die modale Ladeanzeige (.NET wird beim ersten Simulieren nachgeladen) fängt Mausereignisse ab
 const idle = () => page.waitForFunction(() => !document.querySelector('dialog.mp-loading[open]'), null, { timeout: 60000 });
 const drag = async ([x, y], [x2, y2]) => { await idle(); await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move((x + x2) / 2, (y + y2) / 2); await page.mouse.move(x2, y2); await page.mouse.up(); };
@@ -107,7 +112,7 @@ try {
   // Mehrfachauswahl: Rahmen aufziehen, gemeinsam ziehen, Strg+Klick, Entf, Strg+A/C/V, Esc; jeweils ein Rückgängig-Schritt
   const ids = () => page.evaluate(() => [...window.mp.editor.sel.blocks].sort().join());
   const pos = () => page.evaluate(() => window.mp.model.blocks.map(b => `${b.id}:${b.x},${b.y}`).join(' '));
-  const r1 = await page.$eval('[data-block="Sprung"]', e => e.getBoundingClientRect().toJSON()), r2 = await page.$eval('[data-block="Verstärkung"]', e => e.getBoundingClientRect().toJSON());
+  const r1 = await rect('[data-block="Sprung"]'), r2 = await rect('[data-block="Verstärkung"]');
   await drag([r1.left - 12, r1.top - 12], [r2.right + 12, r2.bottom + 25]);
   const sel1 = await page.evaluate(() => ({ n: window.mp.editor.count, lines: [...window.mp.editor.sel.lines].join(), text: document.querySelector('.ma-multi')?.textContent }));
   check(await ids() === 'Sprung,Verstärkung' && sel1.lines === '0' && sel1.text === '2 Blöcke, 1 Leitung', `Rahmen markiert zwei Blöcke und die Leitung dazwischen (${await ids()}, ${JSON.stringify(sel1)})`);

@@ -1,6 +1,7 @@
 // Ansicht für Modelle: Blockdiagramm mit Bibliothek, Eigenschaften und Scope-Fenstern; Simulation per Ribbon.
 import { LitElement, html, nothing, render, svg } from 'lit';
 import { live } from 'lit/directives/live.js';
+import { editable } from '../ui/editable';
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js';
 import { customElement, query, state } from 'lit/decorators.js';
 import { promptDialog } from '@klaus-liebler/ui-shell/shell/dialogs.ts';
@@ -841,8 +842,8 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     return on ? html`<input type="text" class="ma-param" disabled .value=${'Eingang'} title="Kommt als Signal über den Eingang ${p.name}">${button}` : html`${this.paramInput(b, p)}${button}`;
   }
 
-  /** Feldinhalt. In Echtzeit zeichnet sich die Ansicht ständig neu und darf angefangene Eingaben nicht überschreiben. */
-  private field(v: string) { return this.live ? v : live(v); }
+  /** Feldinhalt. Neuzeichnen (Echtzeit, eintreffende Ergebnisse) darf angefangene Eingaben nicht überschreiben: editable() lässt das fokussierte Feld in Ruhe. */
+  private field(v: string) { return editable(v); }
 
   private paramInput(b: BlockInstance, d: ParamDef) {
     const cur = b.params[d.name] ?? d.default, vector = Array.isArray(d.default), isText = typeof d.default === 'string';
