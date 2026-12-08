@@ -2,6 +2,7 @@
 import { ESP32S3, ioPins, ioProblems, type IoCaps } from './io';
 import { knobOf, limit } from './knob';
 import { byType, tfCoeffs, zpkTf } from './library';
+import { sumSigns } from './sum-round';
 import { loggedOutports, outportName } from './submodel';
 import { ptnOf } from './ptn';
 import { DISPLAYS } from './displays';
@@ -53,6 +54,12 @@ const CODE: Record<string, Code> = {
   Gain: { id: 8, params: ['K'] },
   SubIn: { id: 8, values: () => [1] }, SubOut: { id: 8, values: () => [1] },
   Sum: { id: 9, params: ['Vorzeichen2'], pick: n => { if (n.p.Vorzeichen3) throw new Error('Summe mit drei Eingängen läuft noch nicht auf dem Gerät (zwei Summen hintereinander verwenden)'); return { id: 9, params: ['Vorzeichen2'] }; } },
+  // Runder Summierer: auf dem Gerät wie die Summe mit zwei Eingängen (erster mit +)
+  SumRound: { id: 9, pick: n => {
+    const signs = sumSigns(n.s?.Operatoren ?? '+ -');
+    if (signs.length !== 2 || signs[0] !== 1) throw new Error('Runde Summe läuft auf dem Gerät nur mit zwei Eingängen und + am ersten („+ -“ oder „+ +“)');
+    return { id: 9, values: () => [signs[1]] };
+  } },
   Product: { id: 10 }, Abs: { id: 11 }, Sqrt: { id: 12 },
   Switch: { id: 13, params: ['Schwelle'] },
   Saturation: { id: 14, params: ['Min', 'Max'] },

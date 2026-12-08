@@ -4,8 +4,12 @@ import type { Diagram, Mask } from '../engine/model';
 import { inputsOf, outputsOf, resolve, type BlockType, type ParamValue } from '../engine/block';
 import { rootsPoly } from '../engine/library';
 import { signalPolyline } from '../engine/signal-editor';
+import { onCircle, sumAngles, sumPorts, sumSigns } from '../engine/sum-round';
 
-export interface Look { w: number; h: number; ni: number; no: number; svg: string }
+/** Port in Koordinaten des Symbols (u, v) mit Richtung nach außen (du, dv); für Blöcke, deren Ports nicht links und rechts sitzen */
+export interface PortSpot { u: number; v: number; du: number; dv: number }
+/** ports: eigene Lage der Ports (sonst Eingänge links, Ausgänge rechts); square: Größe bleibt quadratisch (runder Summierer) */
+export interface Look { w: number; h: number; ni: number; no: number; svg: string; ports?: { in: PortSpot[]; out: PortSpot[] }; square?: boolean }
 
 export const esc = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 /** Abstand der Ports: 20, um die Mitte verteilt */
@@ -316,6 +320,7 @@ export function look(bt: BlockType, params: Record<string, ParamValue>, numeric 
     const frame = mask ? `<path class="mask" d="M${w - 10} ${h + 3}H${w + 3}V${h - 10}"/>` : '';
     return { w, h, ni: p.in.length, no: p.out.length, svg: `<rect class="body" width="${w}" height="${h}" rx="2"/>${frame}<g class="art">${names(a, 8, 'start')}${names(b, w - 8, 'end')}${label}</g>` };
   }
+  if (bt.type === 'SumRound') return sumRound(bt, params, numeric);
   let ni = 0, no = 0, extra: string[] = [];
   try { const r = resolve(bt, numeric, ports); ni = inputsOf(bt, r); no = outputsOf(bt, r); extra = r.ports ?? []; } catch { /* ungültige Parameter: Block ohne Ports */ }
   if (bt.type === 'SubIn') ni = 0;
@@ -325,4 +330,17 @@ export function look(bt: BlockType, params: Record<string, ParamValue>, numeric 
   const shape = d.outline ? `<path class="body${d.bar ? ' bar' : ''}" d="${d.outline}"/>` : `<rect class="body" width="${d.w}" height="${h}" rx="2"/>`;
   const labels = extra.map((s, i) => `<text class="small port-param" x="4" y="${portY(ni, ni - extra.length + i, h) + 3}">${esc(s)}</text>`).join('');
   return { w: d.w, h, ni, no, svg: `${shape}<g class="art"${h > 40 && bt.type !== 'Scope' && bt.type !== 'Switch' ? ` transform="translate(0,${h / 2 - 20})"` : ''}>${d.art}</g>${labels}` };
+}
+
+/** Runder Summierer: Kreis, Eingänge auf dem Umfang (engine/sum-round.ts), je Eingang das Vorzeichen innen daneben */
+function sumRound(bt: BlockType, params: Record<string, ParamValue>, numeric: Record<string, ParamValue>): Look {
+  const p: Record<string, ParamValue> = Object.fromEntries(bt.params.map(d => [d.name, d.default]));
+  for (const [k, v] of Object.entries(numeric)) if (typeof v === 'number') p[k] = v;
+  if (params.Operatoren !== undefined) p.Operatoren = params.Operatoren;
+  let signs: number[] = [];
+  try { signs = sumSigns(p.Operatoren); } catch { /* ungültig: Kreis ohne Eingänge, das Problem steht am Block */ }
+  const d = 40, r = d / 2;
+  const marks = sumAngles(p, signs.length).map((a, i) => { const q = onCircle(a, r, r - 9); return text(q.x, q.y + 4, signs[i] < 0 ? '−' : '+', 'sign'); }).join('');
+  return { w: d, h: d, ni: signs.length, no: 1, ports: sumPorts(p, signs.length, d), square: true,
+    svg: `<path class="body" d="M0 ${r}A${r} ${r} 0 1 0 ${d} ${r}A${r} ${r} 0 1 0 0 ${r}Z"/><g class="art">${marks}</g>` };
 }

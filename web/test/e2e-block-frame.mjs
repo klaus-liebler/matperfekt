@@ -132,6 +132,38 @@ try {
   check(Math.abs(legG.prev[0] - legG.end[0]) < 0.5 && legG.prev[1] < legG.end[1] && Math.abs(inG[0] - (gb1.x + gb1.w / 2)) < 2,
     'Eingang des gedrehten Blocks bleibt oben in der Mitte, die Leitung kommt senkrecht an');
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/bloecke-drehen2.png` });
+  // Runder Summierer: aus der Bibliothek, Operatoren „+ + -“ → drei Eingänge, im Uhrzeigersinn → zweiter Eingang oben
+  const sr = await page.evaluate(() => { window.mp.editor.addBlock('SumRound', 120, 320); const b = window.mp.model.blocks.at(-1); window.mp.editor.select({ kind: 'block', id: b.id }); return b.id; });
+  const ports = id => page.evaluate(id => {
+    const c = document.querySelector(`[data-block="${id}"] .body`).getBoundingClientRect(), mid = [c.x + c.width / 2, c.y + c.height / 2];
+    const at = e => { const r = e.getBoundingClientRect(); return [Math.round(r.x + r.width / 2 - mid[0]), Math.round(r.y + r.height / 2 - mid[1])]; };
+    return { ins: [...document.querySelectorAll(`[data-in^="${id}:"]`)].map(at), outs: [...document.querySelectorAll(`[data-out^="${id}:"]`)].map(at), r: Math.round(c.width / 2) };
+  }, id);
+  let sp = await ports(sr);
+  check(sp.ins.length === 2 && sp.ins[0][0] === -sp.r && sp.ins[0][1] === 0 && sp.ins[1][0] === 0 && sp.ins[1][1] === sp.r && sp.outs[0][0] === sp.r,
+    `Summe (rund) mit Vorgaben: + links, − unten, Ausgang rechts (${JSON.stringify(sp)})`);
+  const field = name => page.locator('.ma-props label.ma-row', { has: page.locator(`.ma-key:text-is("${name}")`) });
+  await field('Operatoren').locator('input').fill('+ + -');
+  await field('Operatoren').locator('input').press('Enter');
+  await until(id => document.querySelectorAll(`[data-in^="${id}:"]`).length === 3, sr);
+  await field('Drehrichtung').locator('select').selectOption({ label: 'im Uhrzeigersinn' });
+  await idle();
+  sp = await ports(sr);
+  const bad = await page.evaluate(id => document.querySelector(`[data-block="${id}"]`).classList.contains('bad') && document.querySelector(`[data-block="${id}"] > title`)?.textContent, sr);
+  check(sp.ins.length === 3 && sp.ins[1][0] === 0 && sp.ins[1][1] === -sp.r && String(bad).includes('liegt auf dem Ausgang'),
+    `„+ + -“ im Uhrzeigersinn: drei Eingänge, zweiter oben, Hinweis auf den dritten am Ausgang (${JSON.stringify(sp.ins)}; ${bad})`);
+  // Größe ziehen: bleibt ein Kreis
+  await page.evaluate(id => window.mp.editor.select({ kind: 'block', id }), sr);
+  await pull(sr, 'ew', 'right', 40 * k, 0);
+  const sb = await block(sr);
+  check(Array.isArray(sb.size) && sb.size[0] === sb.size[1], `Summe (rund) vergrößert: bleibt quadratisch (${sb.size?.join(' × ')})`);
+  // Konstante gedreht und ungleich gestreckt: Schrift bleibt unverzerrt
+  const glyph = await page.evaluate(() => {
+    const e = window.mp.editor; e.addBlock('Constant', 600, 300); const b = window.mp.model.blocks.at(-1); b.params.Wert = 20; b.rot = 90; b.size = [60, 120]; e.render();
+    const c = document.querySelector(`[data-block="${b.id}"] .art text`).getCTM();
+    return Math.hypot(c.a, c.b) / Math.hypot(c.c, c.d);
+  });
+  check(Math.abs(glyph - 1) < 1e-6, `Konstante gedreht und gestreckt: Schrift nicht verzerrt (Verhältnis ${glyph.toFixed(3)})`);
 } catch (e) {
   check(false, String(e?.stack ?? e));
 } finally {

@@ -290,7 +290,7 @@ export class DiagramEditor {
     if (!bt || this.model.lines.some(l => l.from.block === b.id || l.to.block === b.id)) return false;
     const g = look(bt, b.params, this.numeric?.(b) ?? b.params, b.sub, b.ports, b.mask);
     // gedrehte, gespiegelte oder vergrößerte Blöcke nicht automatisch einfügen: ihre Ports liegen nicht links und rechts auf einer Höhe
-    if (!g.ni || !g.no || !frameOf(g, b).plain) return false;
+    if (!g.ni || !g.no || g.ports || !frameOf(g, b).plain) return false;
     const x0 = snap(b.x), y0 = snap(b.y), x1 = x0 + g.w, y1 = y0 + g.h;
     for (const [i, path] of this.paths.entries()) {
       const l = this.model.lines[i];
@@ -540,7 +540,12 @@ export class DiagramEditor {
         for (const t of inner.querySelectorAll('text')) {
           const tx = Number(t.getAttribute('x') ?? 0), ty = Number(t.getAttribute('y') ?? 0);
           // Umkehrung der linearen Abbildung um den Ankerpunkt der Schrift (Drehung und Spiegelung sind orthogonal: transponiert)
-          t.setAttribute('transform', `translate(${tx},${ty}) matrix(${a},${c},${bb},${d},0,0) scale(${1 / f.sx},${1 / f.sy}) translate(${-tx},${-ty})`);
+          // Zuerst die Drehung zurück (transponiert), dann die Streckung: M·S·S⁻¹·Mᵀ = 1. Andersherum verzerrte die Schrift
+          // bei gedrehten und ungleich gestreckten Blöcken (z. B. Konstante gedreht und breiter gezogen)
+          t.setAttribute('transform', `translate(${tx},${ty}) scale(${1 / f.sx},${1 / f.sy}) matrix(${a},${c},${bb},${d},0,0) translate(${-tx},${-ty})`);
+          // Schmaler gezogen als die Schrift: kürzen mit „…“, der ganze Text steht im Tooltip
+          const full = t.textContent ?? '', fit = Math.floor((f.w - 4) / charWidth(t));
+          if (full.length > fit && fit >= 1) { t.textContent = full.slice(0, Math.max(1, fit - 1)) + '…'; el('title', {}, t).textContent = full; }
         }
       }
       // Trefferfläche über den ganzen Blockrahmen, unter dem Symbol: Ein Klick neben einer schmalen Form (Dreieck der Verstärkung,
@@ -548,8 +553,11 @@ export class DiagramEditor {
       g.insertBefore(el('rect', { class: 'hitbox', width: w, height: h, fill: 'none' }), g.firstChild);
       if (problem) el('title', {}, g).textContent = problem;
       // Senkrecht gedreht (Ports oben und unten): Name rechts neben den Block, sonst liefe die Leitung durch ihn
-      const side = b.rot === 90 || b.rot === 270, lx = side ? w + 8 : w / 2;
-      const name = el('text', { x: lx, y: side ? h / 2 + 4 : h + 13, 'text-anchor': side ? 'start' : 'middle', class: 'lbl' }, g);
+      // Eigene Ports (runder Summierer): Name dorthin, wo kein Port ist – unten, sonst oben, sonst rechts daneben
+      const spots = this.looks.get(b.id)!.ports ? [...Array(ni).keys()].map(i => f.port(false, i)) : [];
+      const below = spots.some(q => q.dy > 0), above = spots.some(q => q.dy < 0);
+      const side = b.rot === 90 || b.rot === 270 || (below && above), top = below && !side, lx = side ? w + 8 : w / 2;
+      const name = el('text', { x: lx, y: side ? h / 2 + 4 : top ? -6 : h + 13, 'text-anchor': side ? 'start' : 'middle', class: 'lbl' }, g);
       // Lange Namen unter dem Block umbrechen (an _, Binnenmajuskeln oder nach Silben), damit sie nicht in Nachbarn laufen
       wrapText(b.id, Math.max(w + 30, 70), labelWidth).forEach((l, i) => { el('tspan', { x: lx, dy: i ? '1.15em' : 0 }, name).textContent = l; });
       name.addEventListener('mousedown', e => { if (e.detail === 2) { e.stopPropagation(); e.preventDefault(); this.editName(b, name); } });
@@ -816,3 +824,6 @@ function labelWidth(s: string): number {
   labelCtx.font = '12px system-ui, sans-serif';
   return labelCtx.measureText(s).width;
 }
+
+/** Ungefähre Breite eines Zeichens der Blockschrift (Klassen wie in model-app.css) */
+const charWidth = (t: Element) => (t.classList.contains('small') ? 5.6 : t.classList.contains('big') ? 10 : 7);

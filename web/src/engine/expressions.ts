@@ -1,5 +1,6 @@
 // Blockparameter als Ausdruck mit Workspace-Variablen ("2*K"). Gespeichert wird der Text,
 // der C#-Workspace berechnet ihn (dotnet/MatPerfekt.Compiler/ScriptExpressions.cs).
+import { sumRoundProblem } from './sum-round';
 import { byType } from './library';
 import { loggedOutports, outportName } from './submodel';
 import { SimulationError, type SimResult } from './simulator';
@@ -20,6 +21,7 @@ export const expressionsOf = (m: Model) => [...new Set(m.blocks.flatMap(b => for
 /** Erster Fehler eines Blocks, etwa "Variable c1 ist nicht definiert". */
 export function problemOf(b: BlockInstance, values: Values): string | undefined {
   for (const f of formulas(b)) { const e = values.get(f.text)?.error; if (e) return e; }
+  if (b.type === 'SumRound') return sumRoundProblem(numericParams(b, values));
   return undefined;
 }
 

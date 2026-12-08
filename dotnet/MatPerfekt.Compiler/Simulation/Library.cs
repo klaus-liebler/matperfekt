@@ -9,7 +9,7 @@ public static class Library
     {
         ["Sine"] = () => new Sine(), ["Step"] = () => new StepBlock(), ["Ramp"] = () => new Ramp(), ["Pulse"] = () => new Pulse(),
         ["Constant"] = () => new Constant(), ["Clock"] = () => new Clock(), ["Noise"] = () => new Noise(),
-        ["Gain"] = () => new Gain(), ["Sum"] = () => new Sum(), ["Product"] = () => new Product(), ["Abs"] = () => new AbsBlock(), ["MathFcn"] = () => new MathFcn(),
+        ["Gain"] = () => new Gain(), ["Sum"] = () => new Sum(), ["SumRound"] = () => new SumRound(), ["Product"] = () => new Product(), ["Abs"] = () => new AbsBlock(), ["MathFcn"] = () => new MathFcn(),
         ["Sqrt"] = () => new SqrtBlock(), ["Switch"] = () => new Switch(), ["Comparator"] = () => new Comparator(),
         ["Saturation"] = () => new Saturation(), ["DeadZone"] = () => new DeadZone(), ["Relay"] = () => new Relay(),
         ["ThreePoint"] = () => new ThreePoint(), ["Preload"] = () => new Preload(), ["RateLimiter"] = () => new RateLimiter(),
@@ -191,6 +191,31 @@ internal sealed class Sum : SimBlock
     public override int Inputs(Resolved r) => Third(r) != 0 ? 3 : 2;
     public override void Bind(Resolved r) { sign = r["Vorzeichen2"]; sign3 = Third(r); }
     public override void Output(Ctx c) => c.Y[0] = c.U[0] + sign * c.U[1] + (sign3 != 0 ? sign3 * c.U[2] : 0);
+}
+/// <summary>Runder Summierer (web/src/engine/sum-round.ts): Vorzeichen aus der Operatorenfolge „+ -“, die Lage der Eingänge zählt nur fürs Bild</summary>
+internal sealed class SumRound : SimBlock
+{
+    private double[] signs = [];
+    internal static double[] Signs(Resolved r)
+    {
+        var text = r.S.TryGetValue("Operatoren", out var t) ? t : "+ -";
+        var list = new List<double>();
+        foreach (var ch in text)
+        {
+            if (char.IsWhiteSpace(ch)) continue;
+            list.Add(ch switch { '+' => 1, '-' or '−' => -1, _ => throw new ArgumentException($"Operator „{ch}“ gibt es nicht: nur + und -") });
+        }
+        if (list.Count == 0) throw new ArgumentException("Operatoren fehlen: z. B. „+ -“");
+        return [.. list];
+    }
+    public override int Inputs(Resolved r) => Signs(r).Length;
+    public override void Bind(Resolved r) => signs = Signs(r);
+    public override void Output(Ctx c)
+    {
+        double y = 0;
+        for (int i = 0; i < signs.Length; i++) y += signs[i] * c.U[i];
+        c.Y[0] = y;
+    }
 }
 internal sealed class Product : SimBlock
 {

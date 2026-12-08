@@ -1,4 +1,5 @@
 // Eingebaute Blöcke. Parameternamen sind Teil des Dateiformats (.mpm.json): nicht umbenennen.
+import { sumSigns } from './sum-round';
 import { PWM_HZ, RGB_BRIGHTNESS, RGB_PIN, SERVO_PIN, SERVO_US } from './io';
 import { EXTRAPOLATION, INTERPOLATION, lookup, lookupProblem, splineM } from './lookup';
 import { ptnOf } from './ptn';
@@ -205,6 +206,12 @@ export const library: BlockType[] = [
   { type: 'Sum', category: 'Mathematik', label: 'Summe', inputs: r => (r.p.Vorzeichen3 ? 3 : 2), outputs: 1, directFeedthrough: true,
     params: [{ name: 'Vorzeichen2', default: -1, help: '+1 oder −1 für den zweiten Eingang' },
       { name: 'Vorzeichen3', default: 0, help: '0: zwei Eingänge. +1 oder −1: dritter Eingang mit diesem Vorzeichen (wie „+++“ oder „+-+“ in Simulink)' }] },
+  // Runder Summierer: Eingänge auf dem Kreis (engine/sum-round.ts). Winkel: 0° oben, gegen den Uhrzeigersinn positiv
+  { type: 'SumRound', category: 'Mathematik', label: 'Summe (rund)', inputs: r => { try { return sumSigns(r.s?.Operatoren ?? '+ -').length; } catch { return 0; } }, outputs: 1, directFeedthrough: true,
+    params: [{ name: 'Operatoren', default: '+ -', coreText: true, help: 'Vorzeichen der Eingänge der Reihe nach, nur + und - (Leerzeichen egal), z. B. „+ -“ oder „+ + -“' },
+      { name: 'Startwinkel', default: 90, help: 'Lage des ersten Eingangs in Grad: 0° oben, 90° links, 180° unten, 270° rechts (dort ist der Ausgang). Gezählt gegen den Uhrzeigersinn' },
+      { name: 'Drehrichtung', default: 0, options: ['gegen den Uhrzeigersinn', 'im Uhrzeigersinn'], help: 'In welche Richtung die weiteren Eingänge folgen' },
+      { name: 'Schrittwinkel', default: 90, help: 'Winkel zwischen zwei Eingängen in Grad. Vorgabe (90°, gegen den Uhrzeigersinn, „+ -“): + links, − unten wie im Standard-Regelkreis' }] },
   // Wie MATLAB Function: Code im Block, übersetzt im C#-Kern (dotnet/MatPerfekt.Compiler/Simulation/FunctionBlock.cs)
   { type: 'CsFunction', category: 'Mathematik', label: 'C#-Funktion', inputs: r => Math.max(0, Math.min(8, Math.round(r.p.Eingaenge))), outputs: r => Math.max(1, Math.min(8, Math.round(r.p.Ausgaenge))),
     directFeedthrough: r => Math.round(r.p.Eingaenge) > 0,

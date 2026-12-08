@@ -10,7 +10,7 @@
         "id": "Sollwert",
         "type": "Step",
         "x": 20,
-        "y": 50,
+        "y": 60,
         "params": {
           "Zeit": 1,
           "Endwert": 1
@@ -18,12 +18,10 @@
       },
       {
         "id": "Differenz",
-        "type": "Sum",
+        "type": "SumRound",
         "x": 160,
         "y": 60,
-        "params": {
-          "Vorzeichen2": -1
-        }
+        "params": {}
       },
       {
         "id": "Regler",

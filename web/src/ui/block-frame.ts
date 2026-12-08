@@ -26,16 +26,19 @@ export interface Frame {
 }
 
 /** Kleinste Größe: Breite 20, Höhe die natürliche (sonst rückten die Ports zu dicht) */
-export const minSize = (g: Pick<Look, 'w' | 'h'>): [number, number] => [Math.min(20, g.w), g.h];
+export const minSize = (g: Pick<Look, 'w' | 'h' | 'square'>): [number, number] => (g.square ? [g.w, g.h] : [Math.min(20, g.w), g.h]);
 
 /** Gezogene Größe auf Raster und Mindestgröße bringen; undefined, wenn sie der natürlichen entspricht */
-export function clampSize(g: Pick<Look, 'w' | 'h'>, W: number, H: number): [number, number] | undefined {
+export function clampSize(g: Pick<Look, 'w' | 'h' | 'square'>, W: number, H: number): [number, number] | undefined {
+  // quadratisch (runder Summierer): die größere Seite zählt, so bleibt der Kreis rund
+  if (g.square) W = H = Math.max(W, H);
   const [mw, mh] = minSize(g), w = Math.max(mw, snap(W)), h = Math.max(mh, snap(H));
   return w === g.w && h === g.h ? undefined : [w, h];
 }
 
-export function frameOf(g: Pick<Look, 'w' | 'h' | 'ni' | 'no'>, p: Placement = {}): Frame {
-  const [W, H] = p.size ? [Math.max(minSize(g)[0], p.size[0]), Math.max(g.h, p.size[1])] : [g.w, g.h];
+export function frameOf(g: Pick<Look, 'w' | 'h' | 'ni' | 'no' | 'ports' | 'square'>, p: Placement = {}): Frame {
+  let [W, H] = p.size ? [Math.max(minSize(g)[0], p.size[0]), Math.max(g.h, p.size[1])] : [g.w, g.h];
+  if (g.square) W = H = Math.max(W, H);
   const rot = p.rot ?? 0, flip = !!p.flip;
   // linear: erst spiegeln (x → −x), dann im Uhrzeigersinn drehen (Bildschirm: y nach unten)
   const f = flip ? -1 : 1;
@@ -45,6 +48,12 @@ export function frameOf(g: Pick<Look, 'w' | 'h' | 'ni' | 'no'>, p: Placement = {
   const [w, h] = rot === 90 || rot === 270 ? [H, W] : [W, H];
   const sx = W / g.w, sy = H / g.h;
   const port = (out: boolean, i: number) => {
+    // eigene Lage (runder Summierer): mit dem Block gestreckt, Richtung wie die Achse, an der er liegt
+    const spot = (out ? g.ports?.out : g.ports?.in)?.[i];
+    if (spot) {
+      const u = spot.u * sx, v = spot.v * sy;
+      return { u, v, x: a * u + c * v + e || 0, y: b * u + d * v + ff || 0, dx: a * spot.du + c * spot.dv || 0, dy: b * spot.du + d * spot.dv || 0 };
+    }
     const n = out ? g.no : g.ni, u = out ? W : 0;
     const v = H === g.h ? portY(n, i, g.h) : snap(portY(n, i, g.h) * sy);
     const du = out ? 1 : -1;
