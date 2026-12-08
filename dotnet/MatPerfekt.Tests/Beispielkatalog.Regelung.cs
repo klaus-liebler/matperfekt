@@ -148,8 +148,8 @@ public partial class BeispielkatalogTests
         new("rt.ctm.motor.pid.p100.stepinfo", UrlMoPid, () => RtSi(Feedback(100 * RtMotor, 1), "Overshoot", "SettlingTime"),
             Soll: new[] { 24.9, 0.57 }, Von: Ng, Tol: 1e-2, Boden: 0, TolMatlab: 2e-3),
         new("rt.ctm.motor.pid.p100.endwert", UrlMoPid, () => DcGain(Feedback(100 * RtMotor, 1)), Soll: 0.909, Von: Ng, Tol: 1e-3, Boden: 0),
-        // ABWEICHUNG: Überschwingen 7.39 % statt 8.10 % (fein simuliert, Spitze bei 0.25 s); das Zeitraster für 166 s ist zu grob
-        // für die frühe Spitze. Recherche nannte 1.22 % (ebenfalls Rasterfehler)
+        // Frühe Spitze (0.25 s) bei langem Horizont (166 s): StepInfo rechnet den Anfang fein nach (früher 7.39 % statt 8.10 %).
+        // Info, weil MATLAB die Einschwingzeit hier als NaN meldet (nicht eingeschwungen in seinem Horizont)
         new("rt.ctm.motor.pid.pid_100_1_1.stepinfo", UrlMoPid, () => RtSi(Feedback(RtPid(100, 1, 1) * RtMotor, 1), "Overshoot", "SettlingTime"),
             Soll: new[] { 8.098, 166.1 }, Von: Ng, Tol: 1e-3, Boden: 0, Info: true, TolMatlab: 2e-3),
         new("rt.ctm.motor.pid.pid_100_200_1.stepinfo", UrlMoPid, () => RtSi(Feedback(RtPid(100, 200, 1) * RtMotor, 1), "Overshoot", "SettlingTime"),
@@ -189,10 +189,9 @@ public partial class BeispielkatalogTests
         new("rt.ctm.motor2.c2d.den", UrlM2Dig, () => Den(C2d(RtMotor2Pos(), 0.001)), Soll: new[] { 1, -1.9425, 0.9425, 0.0000 }, Tol: 1e-4, TolMatlab: 1e-6),
 
         // ===== CTM DC-Motor Position Zustandsregler: Pole −100 ± 100i, −200 (R/L ≈ 1.45e6) =====
-// ABWEICHUNG: Place meldet „(A, B) ist nicht steuerbar“ (steifes System, Ctrb schlecht konditioniert); MATLAB/python-control
-        // rechnen K. Fehler hier als NaN, damit der Fall nur berichtet
+        // Steifes System: Place prüft die Steuerbarkeit nach Hautus (früher Rang von Ctrb, meldete „nicht steuerbar“)
         new("rt.ctm.motor2.ss.k", UrlM2Ss, () => RtVersuch(() => { var (a, b) = RtMotor2(); return Place(a, b, Cx(-100, 100, -100, -100, -200, 0)); }, 3),
-            Soll: new[] { 1.2961e-3, -2.7381e-2, -3.9989 }, Von: Ng, Tol: 1e-4, Boden: 0, Info: true),
+            Soll: new[] { 1.2961e-3, -2.7381e-2, -3.9989 }, Von: Ng, Tol: 1e-4, Boden: 0),
 
         // ===== CTM Inverses Pendel: LQR, Vorfilter, Beobachter =====
         new("rt.ctm.pend.eig", UrlPend, () => Eig(RtPendel().A), Soll: new Complex[] { 0, -0.1428, 5.5651, -5.6041 }, Art: Art.Menge, Tol: 1e-4),
@@ -253,21 +252,20 @@ public partial class BeispielkatalogTests
         // ===== CTM Digital-Tutorial =====
         new("rt.ctm.digital.c2d.num", UrlDig, () => Num(C2d(RtSpring, 0.01)), Soll: new[] { 0.4837e-4, 0.4678e-4 }, Tol: 2e-4, Boden: 0),
         new("rt.ctm.digital.c2d.den", UrlDig, () => Den(C2d(RtSpring, 0.01)), Soll: new[] { 1, -1.9029, 0.9048 }, Tol: 1e-4),
-        // ABWEICHUNG: C2d(Ss) gibt eine Tf zurück (in C2d hat `sys is Ss ? d : d.ToTf()` den Typ Tf), die Zustandskoordinaten
-        // gehen verloren; Ss(…) baut eine andere Realisierung. Gilt auch für rt.tuwien.ue2.phi/gamma
+        // C2d(Ss) behält die Zustandskoordinaten (früher kam über den impliziten Operator eine Tf zurück)
         new("rt.ctm.digital.c2d.F", UrlDig, () => Ss(C2d(Ss(new double[,] { { 0, 1 }, { -20, -10 } }, Col(0, 1), new double[,] { { 1, 0 } }, 0), 0.01)).A,
-            Soll: (Matrix)new double[,] { { 0.9990, 0.0095 }, { -0.1903, 0.9039 } }, Tol: 1e-4, Info: true),
+            Soll: (Matrix)new double[,] { { 0.9990, 0.0095 }, { -0.1903, 0.9039 } }, Tol: 1e-4),
         new("rt.ctm.digital.c2d.G", UrlDig, () => Ss(C2d(Ss(new double[,] { { 0, 1 }, { -20, -10 } }, Col(0, 1), new double[,] { { 1, 0 } }, 0), 0.01)).B,
-            Soll: Col(0.0000, 0.0095), Tol: 1e-4, Info: true),
+            Soll: Col(0.0000, 0.0095), Tol: 1e-4),
         new("rt.ctm.digital.pole", UrlDig, () => Pole(Tf([1], [1, -0.3, 0.5], 0.05)), Soll: new[] { new Complex(0.15, Math.Sqrt(0.4775)), new Complex(0.15, -Math.Sqrt(0.4775)) },
             Von: Ng, Art: Art.Menge, Tol: 1e-12),
         // Quelle liest ωn ≈ 28.2 rad/s und ζ ≈ 0.25 aus dem Bild ab; exakt 28.01 und 0.2475
         new("rt.ctm.digital.damp", UrlDig, () => { var d = Damp(Tf([1], [1, -0.3, 0.5], 0.05))[0]; return new[] { d.Wn, d.Zeta }; },
             Soll: new[] { 28.2, 0.25 }, Tol: 1.5e-2, Boden: 0),
         // Quelle schätzt OS ≈ 45 % per Faustformel; Sollwert daher nachgerechnet. Letzter Abtastwert außerhalb 2 % bei k = 12 (0.60 s),
-        // ab 0.65 s innerhalb. ABWEICHUNG (Konvention): MatPerfekt interpoliert zwischen den Abtastwerten, Ts = 0.612 statt 0.65
+        // ab 0.65 s innerhalb. Diskret: Einschwingzeit am Abtastzeitpunkt wie MATLAB (früher interpoliert 0.612)
         new("rt.ctm.digital.stepinfo", UrlDig, () => RtSi(Tf([1], [1, -0.3, 0.5], 0.05), "SettlingTime", "Overshoot"), Soll: new[] { 0.65, 56 },
-            Von: Ng, Tol: 1e-3, Boden: 0, Info: true, TolMatlab: 2e-3),
+            Von: Ng, Tol: 1e-3, Boden: 0, TolMatlab: 2e-3),
 
         // ===== CTM Zustandsraum-Tutorial: Magnetschwebekugel =====
         new("rt.ctm.state.eig", UrlState, () => Eig(RtMagA), Soll: new Complex[] { 31.3050, -31.3050, -100 }, Art: Art.Menge, Tol: 2e-6),
@@ -428,8 +426,8 @@ public partial class BeispielkatalogTests
 
         // ===== TU Wien Fachvertiefung UE2: ẋ1 = x2, ẋ2 = −x1 − 2x2 + u, y = x1 =====
         new("rt.tuwien.ue2.phi", UrlTuwUe2, () => Ss(C2d(RtUe2, 0.5)).A, Soll: (Matrix)new double[,] { { 0.9098, 0.30327 }, { -0.30327, 0.30327 } },
-            Von: Ng, Tol: 5e-5, Info: true),
-        new("rt.tuwien.ue2.gamma", UrlTuwUe2, () => Ss(C2d(RtUe2, 0.5)).B, Soll: Col(0.0902, 0.30327), Von: Ng, Tol: 5e-5, Info: true),
+            Von: Ng, Tol: 5e-5),
+        new("rt.tuwien.ue2.gamma", UrlTuwUe2, () => Ss(C2d(RtUe2, 0.5)).B, Soll: Col(0.0902, 0.30327), Von: Ng, Tol: 5e-5),
         new("rt.tuwien.ue2.stepinfo", UrlTuwUe2, () => RtSi(RtUe2, "RiseTime", "SettlingTime", "Overshoot"), Soll: new[] { 3.3579, 5.8339, 0 },
             Von: Ng, Tol: 2e-4, TolMatlab: 2e-3), // 1 − (1 + t)·e^(−t) exakt (Recherche: 3.349/5.861)
         new("rt.tuwien.ue2.charpoly", UrlTuwUe2, () => CharPoly(new double[,] { { -1, 2 }, { -3, 10 } }), Soll: new[] { 1.0, -9, -4 }, Von: Ng, Tol: 1e-12),

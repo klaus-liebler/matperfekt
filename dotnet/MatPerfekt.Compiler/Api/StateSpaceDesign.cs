@@ -28,7 +28,7 @@ namespace MatPerfekt.Scripting
             if (p.Length != n) throw new ArgumentException($"Place: {n} Pole nötig, {p.Length} angegeben");
             var pairs = PairPoles(p);
             if (Rank(b) < m) throw new ArgumentException("Place: B hat nicht vollen Spaltenrang");
-            if (Rank(Ctrb(a, b)) < n) throw new ArgumentException("Place: (A, B) ist nicht steuerbar");
+            if (!Steuerbar(a, b)) throw new ArgumentException("Place: (A, B) ist nicht steuerbar");
             foreach (var g in p.GroupBy(z => z, new NearComplex()))
                 if (g.Count() > m) throw new ArgumentException($"Place: Pol {Num(g.Key)} kommt {g.Count()}-mal vor, höchstens {m}-mal möglich (Spalten von B)");
 
@@ -97,6 +97,27 @@ namespace MatPerfekt.Scripting
             var k2 = new Matrix(m, n);
             for (int i = 0; i < m; i++) for (int j = 0; j < n; j++) k2[i, j] = K[i, j].Real;
             return k2;
+        }
+
+        /// <summary>Steuerbarkeit nach Hautus (PBH): Rang [A − λI, B] = n für jeden Eigenwert λ von A. Anders als der Rang der
+        /// Steuerbarkeitsmatrix bleibt das bei schlecht skalierten, steifen Systemen zuverlässig (Potenzen von A fallen weg).</summary>
+        private static bool Steuerbar(Matrix a, Matrix b)
+        {
+            int n = a.Rows, m = b.Cols;
+            var A = a.ToMathNet();
+            var eig = A.Evd().EigenValues;
+            var B = CMatrix.Build.DenseOfArray(ToComplex(b.ToMathNet().ToArray()));
+            var Ac = CMatrix.Build.DenseOfArray(ToComplex(A.ToArray()));
+            double scale = Math.Max(A.L2Norm(), b.ToMathNet().L2Norm());
+            foreach (var lam in eig)
+            {
+                var M = CMatrix.Build.Dense(n, n + m);
+                M.SetSubMatrix(0, 0, Ac - lam * CMatrix.Build.DenseIdentity(n));
+                M.SetSubMatrix(0, n, B);
+                var sv = M.Svd(false).S;
+                if (sv[n - 1].Magnitude <= 1e3 * (n + m) * 2.220446049250313e-16 * Math.Max(scale, Complex.Abs(lam))) return false;
+            }
+            return true;
         }
 
         public static Matrix Place(Matrix a, Matrix b, double[] poles) => Place(a, b, poles.Select(v => new Complex(v, 0)));

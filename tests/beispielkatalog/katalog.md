@@ -40,8 +40,7 @@ aras-labs/Modern_Control (MIT). MATLAB Cody ist laut Nutzungsbedingungen ausgesc
   Davon haben 460 einen Sollwert, gut 60 % direkt von der Quelle.
 - Alle Fälle bestehen gegen die Quelle.
 - MATLAB R2025b Update 4 (Control, Signal, Optimization, System Identification) hat alle 462 Aufgaben gerechnet
-  (`matlab_ergebnisse.json`, 8.12.2026): 446 gleich, 16 nur Info. Die Info-Fälle sind die Abweichungen unten, MATLAB bestätigt
-  dort jeweils den Sollwert der Quelle (z. B. Überschwingen 8.0966 % statt 7.39 %, Ausregelzeit 0.65 s an Abtastzeitpunkten).
+  (`matlab_ergebnisse.json`, 8.12.2026): nach den Korrekturen unten 453 gleich, 9 nur Info (pidtune, Schrittzahlen der ODE-Löser).
   margin/allmargin vergleichen gegen MATLAB mit 1e-3, weil MATLAB selbst nur auf etwa 1e-4 genau rechnet.
 - Gegenprobe mit GNU Octave 8.4 (control 3.6, signal): `octave_ergebnisse.json`. Von 462 Aufgaben rechnet Octave 415
   (es fehlen stepinfo, pidtune, allmargin, InputDelay, count u. a.), davon stimmen 404 mit MatPerfekt überein. Die übrigen
@@ -50,17 +49,24 @@ aras-labs/Modern_Control (MIT). MATLAB Cody ist laut Nutzungsbedingungen ausgesc
   `periodogram` skaliert anders (1.62 statt 1.1879 laut MATLAB-Doku).
 - 203 Fundstellen im Katalog: 152 sofort testbar (A), 48 brauchen eine fehlende Funktion (B), 3 ungeeignet (C).
 
-### Gefundene Abweichungen in MatPerfekt (als `Info` markiert, Kommentar `ABWEICHUNG` im Code)
+### Gefundene Fehler in MatPerfekt
 
-| Kennung | Befund | Einschätzung |
+Behoben am 8.12.2026, die Fälle prüfen das jetzt regulär:
+
+| Kennung | Befund | Behebung |
 |---|---|---|
-| `sig.nist.filip.b` | `Polyfit` 10. Grades auf NIST Filip liefert eine ganz andere Lösung (β10 ≈ 2.9e-6 statt −4.03e-5) | Fehler: `LeastSquares` schneidet bei cond ≈ 1.8e15 den Rang ab; MATLAB (QR ohne Rangschnitt) trifft 7 Stellen |
-| `rt.ctm.digital.c2d.F/G`, `rt.tuwien.ue2.phi/gamma` | `C2d` auf ein `Ss` gibt ein `Tf` zurück, die Zustandskoordinaten gehen verloren | Fehler: `sys is Ss ? d : d.ToTf()` hat den Typ `Tf` |
-| `rt.ctm.motor2.ss.k` | `Place` meldet „nicht steuerbar“ beim steifen Gleichstrommotor (R/L ≈ 1.45e6) | Robustheit: Steuerbarkeitstest zu streng bei schlechter Skalierung |
-| `rt.ctm.motor.pid.pid_100_1_1.stepinfo` | Überschwingen 7.39 % statt 8.10 % | Zeitraster bei langer Simulationsdauer (166 s) zu grob für die frühe Spitze |
-| `rt.ctm.digital.stepinfo` | diskrete Ausregelzeit 0.612 statt 0.65 s | Konvention: MatPerfekt interpoliert zwischen Abtastwerten |
-| `rt.mw.pidtune.*` | PIDF: Tf 0.066 statt 0.00875, PI leicht anders | eigenes Verfahren, MATLAB legt seins nicht offen; Tf fest Td/10 |
-| `num.ncm.flamme.ode15s.schritte` | 187 statt 140 Schritte | Schrittweitensteuerung, Endwert stimmt |
+| `sig.nist.filip.b` | `Polyfit` 10. Grades auf NIST Filip lieferte eine ganz andere Lösung (β10 ≈ 2.9e-6 statt −4.03e-5) | `Polyfit` rechnet wie MATLAB über QR ohne Spaltentausch und Rangschnitt |
+| `rt.ctm.digital.c2d.F/G`, `rt.tuwien.ue2.phi/gamma` | `C2d` auf ein `Ss` gab ein `Tf` zurück | Bedingungsausdruck wurde über den impliziten Operator `Ss → Tf` zu `Tf`; jetzt `Lti` |
+| `rt.ctm.motor2.ss.k` | `Place` meldete „nicht steuerbar“ beim steifen Gleichstrommotor (R/L ≈ 1.45e6) | Steuerbarkeit nach Hautus statt Rang der Steuerbarkeitsmatrix |
+| `rt.ctm.motor.pid.pid_100_1_1.stepinfo` | Überschwingen 7.39 % statt 8.10 % | `StepInfo` rechnet bei früher Spitze und langem Horizont den Anfang fein nach |
+| `rt.ctm.digital.stepinfo` | diskrete Ausregelzeit 0.612 statt 0.65 s | diskret am Abtastzeitpunkt wie MATLAB |
+
+Bleiben als Info (kein Fehler):
+
+| Kennung | Befund |
+|---|---|
+| `rt.mw.pidtune.*` | eigenes Verfahren, MATLAB legt seins nicht offen; PIDF mit Tf fest Td/10 |
+| `num.ncm.flamme.ode15s.schritte` | 187 statt 140 Schritte, Endwert stimmt |
 
 ### Fehlende Funktionen (Beispiele, die deshalb weggelassen sind)
 

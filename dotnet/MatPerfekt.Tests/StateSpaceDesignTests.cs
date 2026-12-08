@@ -20,6 +20,28 @@ public class StateSpaceDesignTests
     }
 
     [Fact]
+    public void PlaceErkenntNichtSteuerbar()
+    {
+        // Zweiter Zustand hängt nicht am Eingang: Pol −2 ist fest (Hautus-Test)
+        var a = Matrix.FromRows(new[] { -1.0, 0 }, new[] { 0.0, -2 });
+        var b = Matrix.FromRows(new[] { 1.0 }, new[] { 0.0 });
+        var ex = Assert.Throws<ArgumentException>(() => Place(a, b, new[] { -5.0, -6 }));
+        Assert.Contains("nicht steuerbar", ex.Message);
+    }
+
+    [Fact]
+    public void PlaceSteifSchlechtSkaliert()
+    {
+        // CTMS DC-Motor Position (R/L ≈ 1.45e6): Ctrb ist numerisch rangdefizient, das System aber steuerbar
+        double J = 3.2284e-6, bb = 3.5077e-6, K = 0.0274, R = 4, L = 2.75e-6;
+        var a = Matrix.FromRows(new[] { 0.0, 1, 0 }, new[] { 0, -bb / J, K / J }, new[] { 0, -K / L, -R / L });
+        var b = Matrix.FromRows(new[] { 0.0 }, new[] { 0.0 }, new[] { 1 / L });
+        var poles = new[] { new Complex(-100, 100), new Complex(-100, -100), new Complex(-200, 0) };
+        var k = Place(a, b, poles);
+        SamePoles(poles, Eig(a - b * k).ToArray(), 1e-6);
+    }
+
+    [Fact]
     public void PlaceEinEingangWieAcker()
     {
         // A − B·K = [0 1; −2−k1 −3−k2] mit Polen −5, −6 (s² + 11 s + 30): K = [28 8]

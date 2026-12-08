@@ -590,9 +590,16 @@ namespace MatPerfekt.Scripting
             if (x.Length != y.Length) throw new ArgumentException("Polyfit: x und y verschieden lang");
             var v = new Matrix(x.Length, n + 1);
             for (int i = 0; i < x.Length; i++) for (int j = 0; j <= n; j++) v[i, j] = Math.Pow(x[i], n - j);
-            // Kleinste Quadrate über Householder-QR (wie MATLAB/numpy), nicht über die Normalgleichungen
-            var c = v.Solve(Matrix.Column(y));
-            return c.ToArray();
+            // Kleinste Quadrate wie MATLABs polyfit: [Q,R] = qr(V,0); p = R\(Q'·y), Householder-QR ohne Spaltentausch und ohne
+            // Rangschnitt. So bleiben schlecht konditionierte Fits (NIST Filip, cond ≈ 1e15) genau. Nur wenn R exakt singulär
+            // ist (weniger verschiedene x als Koeffizienten), die Basislösung von Solve.
+            if (x.Length > n)
+            {
+                var qr = v.ToMathNet().QR(MathNet.Numerics.LinearAlgebra.Factorization.QRMethod.Thin);
+                if (qr.R.Diagonal().All(d => d != 0 && double.IsFinite(d)))
+                    return qr.Solve(MathNet.Numerics.LinearAlgebra.Vector<double>.Build.DenseOfArray(y)).ToArray();
+            }
+            return v.Solve(Matrix.Column(y)).ToArray();
         }
     }
 }

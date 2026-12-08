@@ -259,11 +259,10 @@ public partial class BeispielkatalogTests
             Soll: new[] { -0.316081871345029E-14, 0.732059160401003E-06, 0.673565789473684E-03 }, Tol: 1e-8, Boden: 0),
         new("sig.nist.pontius.r2", UPontius, () => R2(PontiusY, Polyval(Polyfit(PontiusX, PontiusY, 2), PontiusX)), Soll: 0.999999900178537, Tol: 1e-12),
         // Filip: schlecht konditioniert (cond ≈ 1.8e15); MATLAB (QR ohne Rangschnitt) trifft ca. 7 Stellen.
-        // ABWEICHUNG: Polyfit löst über Solve → LeastSquares mit Rangschnitt (tol = max(m,n)·eps(|R11|)) und liefert eine
-        // ganz andere Basislösung (β10 ≈ 2.9e-6 statt -4.03e-5); NumPy-QR ohne Rangschnitt trifft die NIST-Werte auf 7 Stellen.
+        // Prüft, dass Polyfit wie MATLAB ohne Rangschnitt rechnet (früher Basislösung mit β10 ≈ 2.9e-6 statt -4.03e-5).
         new("sig.nist.filip.b", UFilip, () => Polyfit(FilipX, FilipY, 10),
             Soll: new[] { -4.02962525080404E-05, -0.00246781078275479, -0.0670191154593408, -1.06221498588947, -10.8753180355343, -75.1242017393757,
-                -354.478233703349, -1127.97394098372, -2316.37108160893, -2772.17959193342, -1467.48961422980 }, Tol: 1e-6, Boden: 0, TolMatlab: 1e-5, Info: true),
+                -354.478233703349, -1127.97394098372, -2316.37108160893, -2772.17959193342, -1467.48961422980 }, Tol: 1e-6, Boden: 0, TolMatlab: 1e-5),
         new("sig.nist.longley.b", ULongley, () => Solve(LongleyX, Col(LongleyY)),
             Soll: new[] { -3482258.63459582, 15.0618722713733, -0.0358191792925910, -2.02022980381683, -1.03322686717359, -0.0511041056535807, 1829.15146461355 },
             Tol: 1e-8, Boden: 0, TolMatlab: 1e-7),
