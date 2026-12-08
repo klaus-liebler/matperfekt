@@ -426,6 +426,23 @@ R = t(R, 'est.lsim.mimo', @() auswahl(lsim(ss([0.9 0.1; 0 0.8], [1 0; 0 1], [1 0
 R = t(R, 'est.ekf.jacobi', @() filterLauf('ekf', true));
 R = t(R, 'est.ekf.numerisch', @() filterLauf('ekf', false));
 R = t(R, 'est.ukf', @() filterLauf('ukf', false));
+%% ---------------- Quadratische Programme (Optimization Toolbox) ----------------
+if exist('quadprog', 'file')
+    qo = optimoptions('quadprog', 'Display', 'off', 'OptimalityTolerance', 1e-12, 'ConstraintTolerance', 1e-12, 'StepTolerance', 1e-14);
+    Hq = [2 0.5 0; 0.5 1 0.2; 0 0.2 3]; fq = [-1; -2; 1];
+    Aq = [1 1 1; -1 2 0]; bq = [1; 0.5];
+    Hb = toeplitz([4 1 0.5 0.2 0.1 0 0 0]); fb = (1:8)' .* cos(1:8)';
+    Ab = [ones(1, 8); (-1).^(1:8); 1:8]; bb = [2; 0.3; 5];
+    R = t(R, 'qp.frei', @() quadprog(Hq, fq, [], [], [], [], [], [], [], qo)');
+    R = t(R, 'qp.ungleich', @() quadprog(Hq, fq, Aq, bq, [], [], [], [], [], qo)');
+    R = t(R, 'qp.ungleich.lambda', @() qpLambda(Hq, fq, Aq, bq, [], [], [], [], qo, 'ineqlin'));
+    R = t(R, 'qp.gleich.schranken', @() quadprog(Hq, fq, [], [], [1 -1 1], 0.2, [0; 0; -1], [0.5; 1; 1], [], qo)');
+    R = t(R, 'qp.gleich.lambda', @() qpLambda(Hq, fq, [], [], [1 -1 1], 0.2, [0; 0; -1], [0.5; 1; 1], qo, 'eqlin'));
+    R = t(R, 'qp.schranken.lambda', @() [qpLambda(Hq, fq, [], [], [1 -1 1], 0.2, [0; 0; -1], [0.5; 1; 1], qo, 'lower'); qpLambda(Hq, fq, [], [], [1 -1 1], 0.2, [0; 0; -1], [0.5; 1; 1], qo, 'upper')]);
+    R = t(R, 'qp.fval', @() nth(2, 2, @quadprog, Hq, fq, Aq, bq, [], [], [], [], [], qo));
+    R = t(R, 'qp.acht', @() quadprog(Hb, fb, Ab, bb, [], [], -ones(8, 1), ones(8, 1), [], qo)');
+    R = t(R, 'qp.unzulaessig', @() nth(3, 3, @quadprog, Hq, fq, [1 0 0; -1 0 0], [0; -1], [], [], [], [], [], qo));
+end
 R = t(R, 'sig.butter.4.03', @() nthAlle(@butter, 2, 4, 0.3));
 R = t(R, 'sig.butter.3.06.high', @() nthAlle(@butter, 2, 3, 0.6, 'high'));
 R = t(R, 'sig.filtfilt', @() auswahl(filtfilt([0.2 0.3], [1 -0.5], sin((1:50)' / 3) + (1:50)' / 50), [1 10 25 40 50]));
@@ -469,6 +486,11 @@ for k = 1:20
     predict(obj, 0.2 * sin(0.5 * k));
 end
 v = [obj.State(:); obj.StateCovariance(:)]';
+end
+
+function v = qpLambda(H, f, A, b, Aeq, beq, lb, ub, o, feld)
+[~, ~, ~, ~, lam] = quadprog(H, f, A, b, Aeq, beq, lb, ub, [], o);
+v = lam.(feld)';
 end
 
 function v = ssAlle(sys)

@@ -5,7 +5,7 @@ Quelle: `octave_ergebnisse.json`, Octave 8.4.0, control 4.0.1, gerechnet 2026-12
 - **Abweichung**: 7
 - gleich: 197
 - dort nicht gerechnet: 22
-- fehlt in der Datei: 110
+- fehlt in der Datei: 119
 
 | Kennung | Ergebnis | Abweichung | Toleranz | Hinweis |
 |---|---|---|---|---|
@@ -328,6 +328,15 @@ Quelle: `octave_ergebnisse.json`, Octave 8.4.0, control 4.0.1, gerechnet 2026-12
 | `ode23s.robertson.ende` | fehlt in der Datei |  | 0.0001 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
 | `ode23s.robertson.standard.anzahl` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
 | `ode23s.vdp10.ende` | fehlt in der Datei |  | 0.0001 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `qp.acht` | fehlt in der Datei |  | 1E-07 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `qp.frei` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `qp.fval` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `qp.gleich.lambda` | fehlt in der Datei |  | 1E-07 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `qp.gleich.schranken` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `qp.schranken.lambda` | fehlt in der Datei |  | 1E-07 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `qp.ungleich` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `qp.ungleich.lambda` | fehlt in der Datei |  | 1E-07 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `qp.unzulaessig` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
 | `ric.dlqe.e` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
 | `ric.dlqe.m` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
 | `ric.dlqe.p` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |

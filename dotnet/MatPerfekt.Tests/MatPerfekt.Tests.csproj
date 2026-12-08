@@ -11,6 +11,7 @@
   <ItemGroup>
     <!-- Die Skript-API (alle Dateien unter Api/ außer BlockApi.cs) direkt mitkompilieren: ohne Roslyn-Umweg testen -->
     <Compile Include="../MatPerfekt.Compiler/Api/*.cs" Exclude="../MatPerfekt.Compiler/Api/BlockApi.cs" Link="Api/%(Filename)%(Extension)" />
+    <Compile Include="../MatPerfekt.Compiler/Shared/*.cs" Link="Shared/%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../MatPerfekt.Compiler/MatPerfekt.Compiler.csproj" />

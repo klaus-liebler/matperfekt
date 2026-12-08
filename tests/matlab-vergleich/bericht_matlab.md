@@ -1,9 +1,9 @@
 # Vergleich MatPerfekt gegen MATLAB
 
-Quelle: `matlab_ergebnisse.json`, MATLAB 25.2.0.3150157 (R2025b) Update 4, Control System Toolbox 25.2, gerechnet 2026-12-08 09:28:54. Erzeugt von `MatlabVergleichTests.Bericht`.
+Quelle: `matlab_ergebnisse.json`, MATLAB 25.2.0.3150157 (R2025b) Update 4, Control System Toolbox 25.2, gerechnet 2026-12-08 09:41:10. Erzeugt von `MatlabVergleichTests.Bericht`.
 
 - nur Info: 8
-- gleich: 328
+- gleich: 337
 
 | Kennung | Ergebnis | Abweichung | Toleranz | Hinweis |
 |---|---|---|---|---|
@@ -239,6 +239,15 @@ Quelle: `matlab_ergebnisse.json`, MATLAB 25.2.0.3150157 (R2025b) Update 4, Contr
 | `poly.roots.komplex` | gleich | 5.39e-16 | 1E-09 |  |
 | `poly.roots.mehrfach` | gleich | 3.6e-6 | 0.0001 |  |
 | `poly.roots.nullen` | gleich | 0e+0 | 1E-09 |  |
+| `qp.acht` | gleich | 5.24e-14 | 1E-07 |  |
+| `qp.frei` | gleich | 2.97e-14 | 1E-08 |  |
+| `qp.fval` | gleich | 9.01e-16 | 1E-08 |  |
+| `qp.gleich.lambda` | gleich | 4.6e-13 | 1E-07 |  |
+| `qp.gleich.schranken` | gleich | 2.16e-13 | 1E-08 |  |
+| `qp.schranken.lambda` | gleich | 8.7e-13 | 1E-07 |  |
+| `qp.ungleich` | gleich | 3.21e-13 | 1E-08 |  |
+| `qp.ungleich.lambda` | gleich | 6.03e-13 | 1E-07 |  |
+| `qp.unzulaessig` | gleich | 0e+0 | 1E-09 |  |
 | `ric.acker` | gleich | 0e+0 | 1E-09 |  |
 | `ric.acker.komplex` | gleich | 0e+0 | 1E-09 |  |
 | `ric.care.k` | gleich | 4.53e-16 | 1E-08 |  |

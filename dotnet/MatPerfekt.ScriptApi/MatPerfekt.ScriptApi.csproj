@@ -18,6 +18,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../MatPerfekt.Compiler/Api/*.cs" Exclude="../MatPerfekt.Compiler/Api/BlockApi.cs" Link="Api/%(Filename)%(Extension)" />
+    <!-- Gemeinsamer Rechenkern (QP-Löser, MPC), auch im Simulationskern übersetzt -->
+    <Compile Include="../MatPerfekt.Compiler/Shared/*.cs" Link="Shared/%(Filename)%(Extension)" />
     <PackageReference Include="MathNet.Numerics" Version="5.0.0" />
   </ItemGroup>
 </Project>

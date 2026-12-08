@@ -335,6 +335,7 @@ public partial class MatlabVergleichTests
         // ---------- Systemidentifikation (MatlabVergleichTests.Ident.cs) ----------
         .. IdentAufgaben,
         .. SchaetzAufgaben,
+        .. QpAufgaben,
     ];
 
     // margin rechnet MATLAB auf etwa 1e-4 genau (siehe margin.*), allmargin ebenso. Totzeit: unendlich viele
