@@ -40,6 +40,11 @@ if (Test-Path $lokalPfad) {
         ForEach-Object { if ($_ -match '^\s*([A-Z_]+)="([^"]*)"') { $lokal[$Matches[1]] = $Matches[2] } }
 }
 if (-not $Server) { $Server = $lokal["SERVER"] }
+# Ein Satzzeichen am Befehl („-OhneBauen.“) bindet PowerShell als Ziel: „.“ statt des Servers, scp meldet dann nur
+# „Das System kann das angegebene Laufwerk nicht finden“. Darum das Ziel prüfen, bevor etwas gebaut oder hochgeladen wird.
+if ($Server -and $Server -notmatch '^([A-Za-z0-9._-]+@)?[A-Za-z0-9][A-Za-z0-9.-]*$') {
+    throw "Ziel '$Server' ist kein SSH-Ziel (benutzer@host oder Name aus .ssh\config). Steht ein Punkt oder anderes Zeichen am Ende des Befehls?"
+}
 if (-not $Server -and -not $NurPaket) { throw "Ziel fehlt: SERVER=`"admin@host`" in deploy\server\konfiguration.lokal.env eintragen (nicht im Repository) oder -Server admin@host angeben." }
 $optionen = @()
 if ($lokal["NGINX_APPS_D"]) {
