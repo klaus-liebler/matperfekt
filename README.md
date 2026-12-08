@@ -151,6 +151,11 @@ ungespeichert, Strg+S speichert. Nach dem Neuladen sind die Tabs wieder da, soba
 - **Schaltglieder:** Relais (Zweipunktglied mit Hysterese), Dreipunktglied mit Hysterese (Ausgang −Wert, 0, +Wert), Vorlast y = u + c·sign(u).
 - **Stellglieder:** Typ I folgt dem Eingang mit begrenzter Geschwindigkeit (Max − Min)/Stellzeit, Typ II ist ein Stellmotor: Eingang −1 … +1
   (z. B. vom Dreipunktglied) fährt mit konstanter Geschwindigkeit bis zum Anschlag. **Vergleichsglied** w − x mit festen Vorzeichen.
+- **Weitere BORIS-Blöcke** (nur Simulation, nicht auf dem Gerät): Lead-/Lag-Glied K·(1 + T1·s)/(1 + T2·s), Allpass 1. und 2. Ordnung,
+  PT1 asymmetrisch (T_auf, T_ab, z. B. Heizen und Abkühlen), **Industrie-PID-Regler** wie ein Kompaktregler (Sollwert als Parameter,
+  Hand/Automatik stoßfrei, Anti-Windup, D-Anteil am Istwert, Wirkungssinn); in der Logik RS-, D- und JK-Flip-Flop (Ausgänge Q, Q̄),
+  Monoflop, Zähler und Wahrheitstabelle; gesteuertes Abtast-/Halteglied, Statistik (Mittelwert, Effektivwert, σ, σ²) und Extremwert
+  (Maximum, Minimum, Spitze-Spitze), beide rücksetzbar. Eine Fahrkurve ist der Block „Signalverlauf“.
 - **Anzeigen** (Senken): Anzeige (Zahl mit Einheit), Bargraph und Lampe (LED). Sie zeigen den Endwert, beim schrittweisen Simulieren den
   Wert des Schritts und in Echtzeit oder auf dem Gerät laufend den aktuellen Wert.
 - **Trigger Start / Trigger Stop** (Senken): reagieren auf eine Flanke am Eingang (steigend, fallend oder beide; Schwelle und Hysterese wie beim Schmitt-Trigger). Trigger Start lässt den Lauf „scharf“ warten und behält nur den Vorlauf vor der Flanke, Trigger Stop beendet den Lauf nach dem Nachlauf. Das geht offline (dann auch mit Stoppzeit inf), in Echtzeit, beim Aufzeichnen und mit dem Modell auf dem Gerät.

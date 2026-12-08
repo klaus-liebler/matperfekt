@@ -51,10 +51,14 @@ function compare(m: Model, tolerance = 2e-3, csharp?: string) {
 const block = (id: string, type: string, params = {}) => ({ id, type, x: 0, y: 0, params });
 const line = (from: string, to: string, port = 0) => ({ from: { block: from, port: 0 }, to: { block: to, port } });
 
+/** BORIS-Blöcke der zweiten Runde (BorisBlocks.cs) gibt es noch nicht in der Firmware */
+const SIM_ONLY_BORIS = ['LeadLag', 'Allpass', 'AsymPT1', 'IndustrialPID', 'RSFlipFlop', 'DFlipFlop', 'JKFlipFlop', 'Monoflop', 'Counter', 'TruthTable', 'SampleHold', 'Statistics', 'Extremum'];
+
 describe('Modell auf dem Gerät', () => {
   it('rechnet jeden Block wie der Simulator, mit jedem Solver', () => {
     // Alle Blöcke hängen an Quellen mit verschiedenen Signalen
-    const skip = new Set(['Scope', 'ToWorkspace', 'DigitalOut', 'PwmOut', 'DigitalIn', 'AnalogIn', 'EncoderIn', 'PulseIn', 'Submodel', 'Mux', 'Demux', 'RecursiveArx', 'KalmanFilter', 'Luenberger', 'Mpc', 'CsFunction', 'TriggerStop', 'StopSimulation', 'Terminator', 'Goto', 'From']); // Trigger Stop: eigener Test // Vektoren, MPC, C#-Funktion: nicht auf dem Gerät
+    const skip = new Set(['Scope', 'ToWorkspace', 'DigitalOut', 'PwmOut', 'DigitalIn', 'AnalogIn', 'EncoderIn', 'PulseIn', 'Submodel', 'Mux', 'Demux', 'RecursiveArx', 'KalmanFilter', 'Luenberger', 'Mpc', 'CsFunction', 'TriggerStop', 'StopSimulation', 'Terminator', 'Goto', 'From',
+      ...SIM_ONLY_BORIS]); // Trigger Stop: eigener Test // Vektoren, MPC, C#-Funktion: nicht auf dem Gerät
     const all = library.filter(t => !skip.has(t.type) && !t.type.startsWith('cs:'));
     expect(all.length).toBeGreaterThan(25);
     for (const solver of ['rk4', 'heun', 'euler'] as const) for (let part = 0; part < all.length; part += 14) {

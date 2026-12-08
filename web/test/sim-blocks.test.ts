@@ -35,6 +35,11 @@ const VARIANTS: Record<string, Params[]> = {
   Integrator: [{ Reset: 1 }, { Reset: 3, Startwert: 2 }, { Reset: 4 }], ZeroPole: [{ Nullstellen: [-3], Pole: [-1, -0.5], Pole_Im: [0, 2] }, { Nullstellen: [1, 2], Pole: [-1] }],
   StateSpace: [{ A: [0, 1, -4, -0.4], B: [0, 4], C: [1, 0], D: [0], Anfangszustand: [1, 0] }, { A: [1, 2], B: [1] }],
   DiscreteTransferFcn: [{ Zaehler: [1, 0.5], Nenner: [1, -0.3, 0.1], Abtastzeit: 0.06 }, { Abtastzeit: 0 }], DiscreteStateSpace: [{ A: [0.5, 0.1, 0, 0.9], B: [1, 0], C: [1, 1], D: [0.2], Abtastzeit: 0.04 }],
+  Allpass: [{ Ordnung: 1, T: 0.3, D: 0.5 }, { T: 0 }], LeadLag: [{ T1: 0.1, T2: 0.5, K: 2 }, { T2: 0 }], AsymPT1: [{ T_auf: 0.1, T_ab: 1, Anfangswert: 2 }],
+  IndustrialPID: [{ Betriebsart: 1, Handwert: 20 }, { Tv: 0.5, T1: 0.05, Wirkungssinn: 1, u_min: -1, u_max: 1 }, { Tn: 0 }, { Tv: 1, T1: 0 }],
+  RSFlipFlop: [{ Vorrang: 1, Startwert: 1 }], Monoflop: [{ Dauer: 0.13, Nachtriggerbar: 1 }], Counter: [{ Reset: 1, Richtung: 1, Modulo: 3 }],
+  TruthTable: [{ Eingaenge: 3, Tabelle: [0, 1, 1, 0, 1, 0, 0, 1] }, { Eingaenge: 2, Tabelle: [1, 0] }], SampleHold: [{ Modus: 1, Anfangswert: 3 }],
+  Statistics: [{ Funktion: 1 }, { Funktion: 2, Reset: 1 }, { Funktion: 3 }], Extremum: [{ Funktion: 1, Reset: 1 }, { Funktion: 2 }],
   VariableValue: [{ Startwert: 20 }], Toggle: [{ Startwert: 1, Ein: 5, Aus: -2 }], AnalogIn: [{ Testwert: 2000 }], DigitalIn: [{ Testwert: 1 }],
 };
 const SOURCES: [string, Params][] = [['Sine', { Amplitude: 1.5, Frequenz_Hz: 0.7 }], ['Step', { Zeit: 0.5, Endwert: 0.8 }], ['Ramp', { Steigung: -0.4, Startzeit: 0.2 }]];

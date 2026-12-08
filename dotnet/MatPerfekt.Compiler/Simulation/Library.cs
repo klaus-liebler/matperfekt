@@ -31,6 +31,9 @@ public static class Library
         ["Quantizer"] = () => new Quantizer(), ["Backlash"] = () => new Backlash(), ["ManualSwitch"] = () => new ManualSwitch(), ["MultiportSwitch"] = () => new MultiportSwitch(),
         ["Derivative"] = () => new Derivative(), ["Terminator"] = () => new Terminator(),
         ["ZeroPole"] = () => new ZeroPole(), ["StateSpace"] = () => new StateSpace(), ["DiscreteTransferFcn"] = () => new DiscreteTransferFcn(), ["DiscreteStateSpace"] = () => new DiscreteStateSpace(), ["RecursiveArx"] = () => new RecursiveArxBlock(), ["KalmanFilter"] = () => new KalmanFilterBlock(), ["Mpc"] = () => new MpcBlock(), ["CsFunction"] = () => new FunctionBlock(), ["Luenberger"] = () => new LuenbergerObserver(),
+        ["LeadLag"] = () => new LeadLag(), ["Allpass"] = () => new Allpass(), ["AsymPT1"] = () => new AsymPt1(), ["IndustrialPID"] = () => new IndustrialPid(),
+        ["RSFlipFlop"] = () => new RsFlipFlop(), ["DFlipFlop"] = () => new DFlipFlop(), ["JKFlipFlop"] = () => new JkFlipFlop(), ["Monoflop"] = () => new Monoflop(),
+        ["Counter"] = () => new Counter(), ["TruthTable"] = () => new TruthTable(), ["SampleHold"] = () => new SampleHold(), ["Statistics"] = () => new Statistics(), ["Extremum"] = () => new Extremum(),
     };
 
     public static IEnumerable<string> Names => Types.Keys;

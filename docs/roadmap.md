@@ -211,12 +211,12 @@ Quellen: [BORIS](https://www.kahlert.com/engl/simulationssystem-boris/), [WinFAC
 | **Vergleichsglied** (Soll − Ist mit festen Vorzeichen) | P1 | Verhindert das vergessene Minus in der Rückführung. **Erledigt** |
 | **Benutzerdefinierte Kennlinie** | P1 | Das Kennlinienglied. **Erledigt** |
 | **Anzeigen**: Analog-/Digitalanzeige, Bargraph, Statusanzeige (LED), Oszillograph, FFT-Senke | P1 | Teil der Dashboard-Blöcke in Phase 5. **Erledigt:** Zahl, Bargraph, Lampe, FFT-Senke, Scope |
-| Allpass Typ I/II, Lead-/Lag-Glied | P2 | |
-| Asymmetrisches PT1 (verschiedene Zeitkonstanten für Auf- und Abwärts) | P2 | Temperaturstrecken |
-| Industrie-PID-Regler als Bedienblock (Hand/Automatik, Sollwert, Anzeige) | P2 | |
-| Fahrkurve / Sollwertgenerator | P2 | Stückweise Sollwertprofile, deckt sich mit dem Signal Editor |
-| Digitalbausteine: RS/D/JK-Flip-Flop, Monoflop, Zähler, universeller Logikbaustein mit Wahrheitstabelle | P2 | Für Steuerungstechnik |
-| Steuerbares Abtast-/Halteglied, Analog(um)schalter, Statistik, Extremwert | P2 | |
+| Allpass Typ I/II, Lead-/Lag-Glied | P2 | **Erledigt 8.12.2026** (nur Simulation, `BorisBlocks.cs`, `test/boris-bloecke.test.ts`) |
+| Asymmetrisches PT1 (verschiedene Zeitkonstanten für Auf- und Abwärts) | P2 | Temperaturstrecken. **Erledigt 8.12.2026** (nur Simulation, `BorisBlocks.cs`, `test/boris-bloecke.test.ts`) |
+| Industrie-PID-Regler als Bedienblock (Hand/Automatik, Sollwert, Anzeige) | P2 | **Erledigt 8.12.2026** (nur Simulation, `BorisBlocks.cs`, `test/boris-bloecke.test.ts`): Sollwert, Betriebsart und Handwert lassen sich während des Laufs ändern (Tune), Umschalten stoßfrei, Anti-Windup, D am Istwert, Wirkungssinn. Das Symbol zeigt A/H und w; eine eigene Bedienoberfläche gibt es nicht |
+| Fahrkurve / Sollwertgenerator | P2 | Stückweise Sollwertprofile, deckt sich mit dem Signal Editor. **Erledigt** durch den Block „Signalverlauf“ und die App Signal Editor, kein eigener Block |
+| Digitalbausteine: RS/D/JK-Flip-Flop, Monoflop, Zähler, universeller Logikbaustein mit Wahrheitstabelle | P2 | Für Steuerungstechnik. **Erledigt 8.12.2026** (nur Simulation, `BorisBlocks.cs`, `test/boris-bloecke.test.ts`). Offen: auf dem Gerät (Firmware `mp_model.c`) |
+| Steuerbares Abtast-/Halteglied, Analog(um)schalter, Statistik, Extremwert | P2 | **Erledigt 8.12.2026** (nur Simulation, `BorisBlocks.cs`, `test/boris-bloecke.test.ts`); Umschalter gab es schon („Umschalter“, „Handschalter“, „Mehrfachschalter“) |
 
 ### Bedienung und Funktionen aus BORIS
 

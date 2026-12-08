@@ -72,6 +72,8 @@ const STELLBEREICH: ParamDef[] = [{ name: 'Min', default: 0, help: 'Unterer Ansc
 /** µs als ms mit Komma: 1000 → „1,0“, 1250 → „1,25“ */
 const ms = (us: number) => (us / 1000).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 3 });
 const TEST = { name: 'Testwert', default: 0, tunable: true, help: 'Wert, wenn kein Gerät mitläuft' };
+/** Speicherglieder: Ausgänge Q (oben) und Q̄ (unten); Takt ist der unterste Eingang, er zählt mit steigender Flanke */
+const FF_START: ParamDef = { name: 'Startwert', default: 0, options: ['Q = 0', 'Q = 1'], help: 'Eingänge (von oben): RS: S, R. D: D, Takt. JK: J, K, Takt. Als 1 gilt jeder Wert ≠ 0' };
 
 /** Parameter der Trigger: Schmitt-Trigger mit Schwelle ± Hysterese/2 */
 const TRIGGER: ParamDef[] = [{ name: 'Flanke', default: 0, options: ['steigend', 'fallend', 'beide'] },
@@ -129,6 +131,12 @@ export const library: BlockType[] = [
   { type: 'MinMax', category: 'Mathematik', label: 'Minimum/Maximum', inputs: r => many(r.p.Eingaenge), outputs: 1, directFeedthrough: true,
     params: [{ name: 'Funktion', default: 0, options: ['min', 'max'] }, { name: 'Eingaenge', default: 2, help: '2 bis 8' }] },
   { type: 'Divide', category: 'Mathematik', label: 'Division', inputs: 2, outputs: 1, directFeedthrough: true, params: [] },
+  { type: 'Statistics', category: 'Mathematik', label: 'Statistik', inputs: r => (r.p.Reset > 0 ? 2 : 1), outputs: 1, directFeedthrough: true,
+    params: [{ name: 'Funktion', default: 0, options: ['Mittelwert', 'Effektivwert', 'Standardabweichung', 'Varianz'], help: 'Seit dem Start (oder dem letzten Rücksetzen), zeitgewichtet: Mittelwert = (1/t)·∫u dt, Effektivwert = √((1/t)·∫u² dt)' },
+      { name: 'Reset', default: 0, check: true, help: 'Zweiter Eingang: solange ≠ 0, beginnt die Statistik neu' }] },
+  { type: 'Extremum', category: 'Mathematik', label: 'Extremwert', inputs: r => (r.p.Reset > 0 ? 2 : 1), outputs: 1, directFeedthrough: true,
+    params: [{ name: 'Funktion', default: 0, options: ['Maximum', 'Minimum', 'Spitze-Spitze'], help: 'Größter bzw. kleinster Wert seit dem Start (oder dem letzten Rücksetzen), Spitze-Spitze = Maximum − Minimum' },
+      { name: 'Reset', default: 0, check: true, help: 'Zweiter Eingang: solange ≠ 0, beginnt die Suche neu' }] },
 
   // ---- Logik ---------------------------------------------------------------------------------------
   // Wahr ist 1, falsch 0; als Eingang gilt jeder Wert ungleich 0 als wahr
@@ -139,6 +147,22 @@ export const library: BlockType[] = [
   { type: 'LogicalOperator', category: 'Logik', label: 'Logikgatter', inputs: r => (r.p.Operator === 5 ? 1 : many(r.p.Eingaenge)), outputs: 1, directFeedthrough: true,
     params: [{ name: 'Operator', default: 0, options: ['UND', 'ODER', 'XOR', 'NICHT UND', 'NICHT ODER', 'NICHT'], help: 'XOR: 1 bei einer ungeraden Zahl wahrer Eingänge' },
       { name: 'Eingaenge', default: 2, when: p => p.Operator !== 5, help: '2 bis 8' }] },
+  { type: 'TruthTable', category: 'Logik', label: 'Wahrheitstabelle', inputs: r => Math.max(1, Math.min(4, Math.round(r.p.Eingaenge))), outputs: 1, directFeedthrough: true,
+    params: [{ name: 'Eingaenge', default: 2, help: '1 bis 4' },
+      { name: 'Tabelle', default: [0, 0, 0, 1], help: 'Ausgang je Eingangskombination, 2^n Werte; Eingang 1 ist das höchstwertige Bit: 00, 01, 10, 11 … (Vorgabe: UND)' }] },
+  { type: 'RSFlipFlop', category: 'Logik', label: 'RS-Flip-Flop', inputs: 2, outputs: 2, directFeedthrough: true,
+    params: [{ name: 'Vorrang', default: 0, options: ['Rücksetzen (R)', 'Setzen (S)'], help: 'Was bei S = R = 1 gilt' }, FF_START] },
+  { type: 'DFlipFlop', category: 'Logik', label: 'D-Flip-Flop', inputs: 2, outputs: 2, directFeedthrough: true,
+    params: [FF_START] },
+  { type: 'JKFlipFlop', category: 'Logik', label: 'JK-Flip-Flop', inputs: 3, outputs: 2, directFeedthrough: true,
+    params: [FF_START] },
+  { type: 'Monoflop', category: 'Logik', label: 'Monoflop', inputs: 1, outputs: 1, directFeedthrough: true,
+    params: [{ name: 'Dauer', default: 1, tunable: true, help: 'Länge des Impulses in s nach einer steigenden Flanke' },
+      { name: 'Nachtriggerbar', default: 0, check: true, help: 'Eine Flanke während des Impulses verlängert ihn' }] },
+  { type: 'Counter', category: 'Logik', label: 'Zähler', inputs: r => (r.p.Reset > 0 ? 2 : 1), outputs: 1, directFeedthrough: true,
+    params: [{ name: 'Richtung', default: 0, options: ['aufwärts', 'abwärts'], help: 'Jede steigende Flanke am Eingang zählt um 1' },
+      { name: 'Startwert', default: 0 }, { name: 'Modulo', default: 0, help: '0: ohne Grenze. Sonst zählt der Zähler 0 … Modulo − 1 im Kreis' },
+      { name: 'Reset', default: 0, check: true, help: 'Zweiter Eingang: solange ≠ 0, steht der Zähler auf dem Startwert' }] },
 
   // ---- Unstetigkeiten ---------------------------------------------------------------------------
   { type: 'Saturation', category: 'Unstetigkeiten', label: 'Begrenzung', inputs: 1, outputs: 1, directFeedthrough: true,
@@ -202,6 +226,15 @@ export const library: BlockType[] = [
   { type: 'PT2', category: 'Kontinuierlich', label: 'PT2 (D, ω0)', inputs: 1, outputs: 1, states: 2, directFeedthrough: false,
     params: [{ name: 'K', default: 1, tunable: true }, { name: 'D', default: 0.3, tunable: true, help: 'Dämpfung: unter 1 schwingt die Sprungantwort über' },
       { name: 'w0', default: 2, tunable: true, help: 'Kennkreisfrequenz ω0 in 1/s: K·ω0²/(s² + 2·D·ω0·s + ω0²)' }] },
+  { type: 'AsymPT1', category: 'Kontinuierlich', label: 'PT1 asymmetrisch', inputs: 1, outputs: 1, states: 1, directFeedthrough: false,
+    params: [{ name: 'K', default: 1, tunable: true }, { name: 'T_auf', default: 0.5, tunable: true, help: 'Zeitkonstante in s, solange der Ausgang steigt (z. B. Heizen)' },
+      { name: 'T_ab', default: 2, tunable: true, help: 'Zeitkonstante in s, solange er fällt (z. B. Abkühlen)' }, { name: 'Anfangswert', default: 0 }] },
+  { type: 'LeadLag', category: 'Kontinuierlich', label: 'Lead-/Lag-Glied', inputs: 1, outputs: 1, states: 1, directFeedthrough: true,
+    params: [{ name: 'K', default: 1, tunable: true }, { name: 'T1', default: 1, tunable: true, help: 'Zählerzeitkonstante: K·(1 + T1·s)/(1 + T2·s). T1 > T2: Vorhalt (Lead, PD-T1), T1 < T2: Verzögerung (Lag, PP-T1)' },
+      { name: 'T2', default: 0.2, tunable: true, help: 'Nennerzeitkonstante in s, größer als 0' }] },
+  { type: 'Allpass', category: 'Kontinuierlich', label: 'Allpass', inputs: 1, outputs: 1, states: r => (r.p.Ordnung === 1 ? 2 : 1), directFeedthrough: true,
+    params: [{ name: 'Ordnung', default: 0, options: ['1. Ordnung (Typ I)', '2. Ordnung (Typ II)'], help: '(1 − T·s)/(1 + T·s) bzw. (1 − 2D·T·s + T²s²)/(1 + 2D·T·s + T²s²): Betrag 1, die Phase dreht bis −180° bzw. −360°. Die Sprungantwort läuft erst in die Gegenrichtung' },
+      { name: 'T', default: 0.5, tunable: true, help: 'Zeitkonstante in s' }, { name: 'D', default: 0.7, tunable: true, when: p => p.Ordnung === 1, help: 'Dämpfung (Typ II)' }] },
   { type: 'DT1', category: 'Kontinuierlich', label: 'DT1 (Differenzierer)', inputs: 1, outputs: 1, states: 1, directFeedthrough: true,
     params: [{ name: 'K', default: 1, tunable: true }, { name: 'T', default: 0.01, tunable: true }] },
   { type: 'TransferFcn', category: 'Kontinuierlich', label: 'Übertragungsfunktion', inputs: 1, outputs: 1,
@@ -226,6 +259,16 @@ export const library: BlockType[] = [
       { name: 'Anfangszustand', default: [], help: 'x̂(0), leer: 0' }] },
   pidBlock('PID', 'PID-Regler', { name: 'N', default: 100, help: 'Filterkoeffizient des D-Anteils in 1/s. Wirkt höchstens bis 1/Schrittweite' }),
   pidBlock('PIDT1', 'PIDT1-Regler', { name: 'T1', default: 0.1, tunable: true, help: 'Verzögerung des D-Anteils in s. 0: so klein wie möglich (eine Schrittweite)' }, { Kd: 0.5, Tv: 0.25 }),
+  { type: 'IndustrialPID', category: 'Kontinuierlich', label: 'Industrie-PID-Regler', inputs: 1, outputs: 1, states: 2, directFeedthrough: true,
+    params: [{ name: 'Sollwert', default: 1, tunable: true, help: 'Sollwert w wie am Kompaktregler eingestellt. Eingang: Istwert x, Ausgang: Stellgröße u' },
+      { name: 'Betriebsart', default: 0, tunable: true, options: ['Automatik', 'Hand'], help: 'Hand: u = Handwert. Umschalten in beide Richtungen ist stoßfrei (der I-Anteil folgt im Handbetrieb)' },
+      { name: 'Handwert', default: 0, tunable: true, help: 'Stellgröße im Handbetrieb, auch Startwert des I-Anteils' },
+      { name: 'Kp', default: 1, tunable: true },
+      { name: 'Tn', default: 2, tunable: true, help: 'Nachstellzeit in s, 0: ohne I-Anteil' },
+      { name: 'Tv', default: 0, tunable: true, help: 'Vorhaltzeit in s, 0: ohne D-Anteil. Der D-Anteil wirkt auf den Istwert: kein Stoß bei Sollwertsprüngen' },
+      { name: 'T1', default: 0.1, tunable: true, when: p => p.Tv > 0, help: 'Verzögerung des D-Anteils in s' },
+      { name: 'u_min', default: 0, tunable: true, help: 'Kleinste Stellgröße' }, { name: 'u_max', default: 100, tunable: true, help: 'Größte Stellgröße; an den Grenzen hält der I-Anteil an (Anti-Windup)' },
+      { name: 'Wirkungssinn', default: 0, options: ['normal (u steigt, wenn x < w)', 'invers (u steigt, wenn x > w, z. B. Kühlen)'] }] },
   { type: 'TransportDelay', category: 'Kontinuierlich', label: 'Totzeit', inputs: 1, outputs: 1,
     directFeedthrough: r => !(r.p.Totzeit > 0),
     params: [{ name: 'Totzeit', default: 0.5 }, { name: 'Anfangswert', default: 0 }] },
@@ -243,6 +286,9 @@ export const library: BlockType[] = [
     params: [{ name: 'Abtastzeit', default: 0.1 }, { name: 'Anfangswert', default: 0 }] },
   { type: 'ZOH', category: 'Diskret', label: 'Halteglied', inputs: 1, outputs: 1, directFeedthrough: true,
     params: [{ name: 'Abtastzeit', default: 0.1 }] },
+  { type: 'SampleHold', category: 'Diskret', label: 'Abtast-/Halteglied (gesteuert)', inputs: 2, outputs: 1, directFeedthrough: true,
+    params: [{ name: 'Modus', default: 0, options: ['folgen, solange s ≠ 0 (Track & Hold)', 'abtasten bei steigender Flanke von s'], help: 'Eingänge: u (oben) und Steuersignal s (unten). Sonst hält der Ausgang den letzten Wert' },
+      { name: 'Anfangswert', default: 0 }] },
   { type: 'RateTransition', category: 'Diskret', label: 'Rate Transition', inputs: 1, outputs: 1, directFeedthrough: true,
     params: [{ name: 'Abtastzeit', default: 0.1, help: 'Abtastzeit des Ausgangs in s. Schnell → langsam: tastet ab und hält; langsam → schnell: hält den letzten Wert' }] },
   { type: 'DiscreteIntegrator', category: 'Diskret', label: 'Diskreter Integrator', inputs: 1, outputs: 1, directFeedthrough: false,

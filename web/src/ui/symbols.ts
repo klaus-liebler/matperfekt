@@ -49,6 +49,8 @@ const CURVES: Record<string, { d: string; axes: string }> = {
   AdcSampling: curve('M3 20H9V15H15V10H21V5H30', 'M3 22C10 19 20 8 30 2M1 23H31'),
   RateTransition: curve('M3 19H8V13H13V7H18V3H30', 'M2 22H31'),
   ZOH: curve('M3 19H10V13H17V7H24V3H30', 'M2 22H31'),
+  AsymPT1: curve('M3 20H7C9 6 11 4 15 4H17C21 18 24 20 30 20', 'M3 1V23M1 22H31'),
+  Monoflop: curve('M3 20H8V6H22V20H30', 'M1 22H31'),
 };
 /** Verlauf einer Kennlinie als Pfad in einem Feld w × h (Stützpunkte; bei Text oder Fehlern eine Beispielkurve) */
 export function curvePath(x: ParamValue, y: ParamValue, w = 32, h = 24, step = false): string {
@@ -65,6 +67,10 @@ const fraction = (num: string, den: string) => {
 const label = (s: string, cls = '') => { const c = cut(s), w = width(c.length); return { w, art: text(w / 2, 24, c, cls) }; };
 
 const RELATION = ['==', '≠', '<', '≤', '>', '≥'];
+
+/** Rechteck mit beschrifteten Ein- und Ausgängen (Flip-Flops); „>“ ist der Takteingang */
+const pins = (ins: string[], outs: string[], h: number) => ({ w: 60,
+  art: ins.map((s, i) => text(9, portY(ins.length, i, h) + 4 - (h - 40) / 2, s, 'small')).join('') + outs.map((s, i) => text(50, portY(outs.length, i, h) + 4 - (h - 40) / 2, s, 'small')).join('') });
 
 /** Beschriftung der Eingänge w und y eines 2-DOF-Reglers */
 const wy = (p: (name: string) => ParamValue, h: number) => (p('Eingang') === 1 ? text(8, portY(2, 0, h) + 4, 'w', 'small') + text(8, portY(2, 1, h) + 4, 'y', 'small') : '');
@@ -147,6 +153,17 @@ function draw(bt: BlockType, p: (name: string) => ParamValue, h: number): { w: n
       return { w: 60, art: wy(p, h) + text(32, 18, `P${i ? 'I' : ''}${d ? bt.type.slice(2) : ''}`) + text(32, 32, ideal ? 'ideal' : 'parallel', 'small') };
     }
     case 'SubIn': case 'SubOut': return { w: 40, art: text(20, 24, shown(p('Nummer'))), outline: 'M10 10H30A10 10 0 0 1 30 30H10A10 10 0 0 1 10 10z' };
+    case 'LeadLag': { const k = shown(p('K')); const ts = (n: string) => `${shown(p(n))}s+1`.replace(/^1s/, 's'); return fraction(k === '1' ? ts('T1') : `${k}(${ts('T1')})`, ts('T2')); }
+    case 'Allpass': return p('Ordnung') === 1 ? fraction('1−2DTs+T²s²', '1+2DTs+T²s²') : fraction(`1−${shown(p('T'))}s`, `1+${shown(p('T'))}s`);
+    case 'IndustrialPID': return { w: 70, art: text(35, 17, `PID ${p('Betriebsart') === 1 ? 'H' : 'A'}`) + text(35, 32, `w=${cut(shown(p('Sollwert')), 7)}`, 'small') };
+    case 'RSFlipFlop': return pins(['S', 'R'], ['Q', 'Q̄'], h);
+    case 'DFlipFlop': return pins(['D', '>'], ['Q', 'Q̄'], h);
+    case 'JKFlipFlop': return pins(['J', 'K', '>'], ['Q', 'Q̄'], h);
+    case 'Counter': return { w: 60, art: text(30, 18, p('Richtung') === 1 ? 'n−1' : 'n+1', 'small') + text(30, 32, 'Zähler', 'small') };
+    case 'TruthTable': return { w: 60, art: '<path class="axes" d="M14 10H46V30H14ZM14 17H46M14 24H46M30 10V30"/>' };
+    case 'SampleHold': return { w: 60, art: text(30, 24, 'S/H') + text(8, portY(2, 1, h) + 4, 's', 'small') };
+    case 'Statistics': return label(['ū', 'RMS', 'σ', 'σ²'][Number(p('Funktion'))] ?? '?');
+    case 'Extremum': return label(['max', 'min', 'Spitze-Spitze'][Number(p('Funktion'))] ?? '?', 'small');
     case 'PTn': return { w: 60, art: '<g transform="translate(14,8)"><path class="axes" d="M1 23H31M1 1V23"/><path d="M1 22C9 22 11 5 31 4"/></g>' + text(44, 32, 'n', 'small') };
     case 'TransportDelay': return { w: 60, art: '<path class="axes" d="M8 33H52"/><path d="M10 31H18V12H28M32 31H40V12H50"/>' };
     case 'UnitDelay': return { ...fraction('1', 'z'), w: 60 };
