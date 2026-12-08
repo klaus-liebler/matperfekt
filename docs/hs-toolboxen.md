@@ -60,7 +60,7 @@ Automatisierungstechnik im Bachelor. **Im Browser:** ob und wie es ohne Server g
 | Mapping Toolbox | nicht geplant | – | gering | – |
 | Medical Imaging Toolbox | nicht geplant | – | gering | – |
 | Mixed-Signal Blockset | nicht geplant | – | gering | – |
-| Model Predictive Control Toolbox | Lücke | nicht in der Roadmap | mittel bis hoch (Master) | ja (kleine QP-Löser reichen) |
+| Model Predictive Control Toolbox | Roadmap | MPC mit Beschränkungen, eigener QP-Löser, Block und Fenster (Roadmap 8.12.2026) | mittel bis hoch (Master) | ja (kleine QP-Löser reichen) |
 | Model-Based Calibration Toolbox | nicht geplant | – | gering | – |
 | Motor Control Blockset | Roadmap | kausaler Streckenblock DC-Motor (Vorgabe 5), PWM, Encoder, Servo schon vorhanden | mittel | ja |
 | Navigation Toolbox | nicht geplant | – | gering | – |
@@ -84,19 +84,19 @@ Automatisierungstechnik im Bachelor. **Im Browser:** ob und wie es ohne Server g
 | Robust Control Toolbox | Roadmap | `norm` (H2/H∞), `loopsens`, `ureal`-light (Phase 2, P3); Sigma vorhanden | mittel | ja |
 | STM32 Microcontroller Blockset | Roadmap | Firmware für Nucleo-H743 über USB-OTG, gleiches Protokoll (Vorgabe 3, Phase 6, P2) | hoch | WebUSB |
 | Satellite Communications Toolbox | nicht geplant | – | gering | – |
-| Sensor Fusion and Tracking Toolbox | Lücke | Kalman-Filter/Beobachter fehlen (eher Control System Toolbox: `kalman`, `lqe`) | mittel | ja |
+| Sensor Fusion and Tracking Toolbox | Roadmap | Lehrkern: Kalman/EKF/UKF, Beobachter, Komplementärfilter, IMU-Lage (Roadmap 8.12.2026); ohne Radar/Mehrziel-Tracking | mittel | ja |
 | SerDes Toolbox | nicht geplant | – | gering | – |
 | Signal Integrity Toolbox | nicht geplant | – | gering | – |
 | Signal Processing Toolbox | teilweise | Fft/Ifft, Filter, Hann/Hamming, Pwelch, Xcorr, Rauschquelle, Spektrum am Scope | mittel | ja |
 | SimBiology | nicht geplant | – | gering | – |
 | SimEvents | nicht geplant | – | gering | – |
-| Simscape | Roadmap | akausal nicht geplant; kausale Streckenblöcke (DC-Motor, Feder-Masse-Dämpfer, Wärmestrecke) laut Vorgabe 5; Tank/Füllstand als Beispiel | mittel | ja (kausal) |
+| Simscape | Roadmap | Phase 8 (8.12.2026): akausaler Kern (DAE, Index-Reduktion, BDF); bis dahin kausale Streckenblöcke (DC-Motor, Feder-Masse-Dämpfer, Wärmestrecke), Tank/Füllstand als Beispiel | hoch (Landmaschinen, Formula Student) | ja |
 | Simscape Battery | nicht geplant | – | gering | – |
-| Simscape Driveline | nicht geplant | – | gering | – |
-| Simscape Electrical | Roadmap | nur über kausale Streckenblöcke (DC-Motor) | mittel | ja (kausal) |
+| Simscape Driveline | Roadmap | Phase 8, Domäne Antriebsstrang (Getriebe, Kupplung, Reifen, Differential, Motorkennfeld) | hoch (Landmaschinen, Formula Student) | ja |
+| Simscape Electrical | Roadmap | Phase 8, Grundlagen Elektrik; bis dahin kausale Streckenblöcke (DC-Motor) | mittel | ja |
 | Simscape Electronics (Transitioned) | nicht geplant | – | gering | – |
-| Simscape Fluids | teilweise | Füllstand-/Tankstrecke als Beispielmodell mit Kennlinienglied | mittel | ja (kausal) |
-| Simscape Multibody | nicht geplant | – | gering | aufwendig |
+| Simscape Fluids | teilweise | Füllstand-/Tankstrecke als Beispielmodell mit Kennlinienglied; Hydraulik (Pumpe, Ventile, Zylinder) in Phase 8 | hoch (Landmaschinen) | ja |
+| Simscape Multibody | Roadmap | Phase 8, Mehrkörper 3D (erste Domäne nach den Grundlagen) | hoch (Landmaschinen, Formula Student) | aufwendig |
 | Simulink 3D Animation | teilweise | 2D-Animationsfläche (`Scene`, Tutorials); 3D-Grafik P3 | gering | ja (Canvas) |
 | Simulink Check | nicht geplant | – | gering | – |
 | Simulink Code Inspector | nicht geplant | – | gering | – |
@@ -121,11 +121,11 @@ Automatisierungstechnik im Bachelor. **Im Browser:** ob und wie es ohne Server g
 | Statistics and Machine Learning Toolbox | teilweise | Mean, Median, Std, Var, Statistik der Messlinien | gering | ja |
 | Symbolic Math Toolbox | nicht geplant | kein symbolisches Rechnen (Klaus, Vorgabe 5) | mittel | aufwendig |
 | System Composer | nicht geplant | – | gering | – |
-| System Identification Toolbox | teilweise | Skript-API IdData, Procest (P1D/P2D/PTn mit Totzeit, Start aus T_E/T_B), Tfest, Compare (Fit in %); offen: Arx, Ssest, Fenster „Systemidentifikation“ (vorgezogen) | hoch | ja |
+| System Identification Toolbox | teilweise | Skript-API IdData, Procest (P1D/P2D/PTn mit Totzeit, Start aus T_E/T_B), Tfest, Compare (Fit in %); Lehrkern der Toolbox in der Roadmap (8.12.2026): Arx/Armax/Oe/Bj/N4sid/Ssest, Idinput, Spa/Etfe, Resid, rekursiv, Fenster | hoch | ja |
 | Text Analytics Toolbox | nicht geplant | – | gering | – |
 | UAV Toolbox | nicht geplant | – | gering | – |
 | Vehicle Dynamics Blockset | nicht geplant | – | gering | – |
-| Vehicle Network Toolbox | nicht geplant | CAN nicht geplant (keine Feldbusse) | gering | – |
+| Vehicle Network Toolbox | Roadmap | Phase 8: CAN über CANable (slcan/gs_usb), DBC-Import, Empfangs-/Sendeblöcke, Trace; CAN FD vorgesehen | hoch (Formula Student) | ja (WebUSB/Web Serial) |
 | Vision HDL Toolbox | nicht geplant | – | gering | – |
 | Visual Inspection Toolbox | nicht geplant | – | gering | – |
 | WLAN Toolbox | nicht geplant | – | gering | – |
@@ -134,11 +134,11 @@ Automatisierungstechnik im Bachelor. **Im Browser:** ob und wie es ohne Server g
 | Wireless Network Toolbox | nicht geplant | – | gering | – |
 | Wireless Testbench | nicht geplant | – | gering | – |
 
-Zählung: nicht geplant 86, teilweise 15, Roadmap 11, Ersatz 5, Lücke 3, weitgehend (SISO) 1, abgedeckt 1.
+Zählung (8.12.2026): nicht geplant 83, Roadmap 16, teilweise 15, Ersatz 5, Lücke 1, weitgehend (SISO) 1, abgedeckt 1.
 
 ## Vorschlag: Lücken mit hoher Lehrrelevanz
 
-Nur ein Vorschlag für die Roadmap, noch nicht eingeplant:
+Vorschlag vom 7.12.2026. Seit 8.12.2026 in der Roadmap: Punkt 1 (erweitert auf den Lehrkern der Toolbox), 2 (als Sensorfusion & Zustandsschätzung) und 5 (MPC); dazu Phase 8 Simscape & CAN.
 
 1. **Systemidentifikation fertigstellen** (vorgezogen, Klaus 7.12.2026): Arx, Ssest und das Fenster „Systemidentifikation“
    mit Messdaten aus Scope/Aufzeichnung oder CSV, Modellvergleich mit Fit in %, Übernahme als Block.

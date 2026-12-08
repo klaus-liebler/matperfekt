@@ -181,7 +181,7 @@ Ziel: Monitor & Tune wie im Simulink-External-Mode, mit ESP32-S3, später STM32.
 | **Lernsystem mit Kursen** (Klaus, 5.12.2026) — **erledigt** | MATLAB/Simulink Onramp | P1 | L | Eigene Gestaltung und eigene Inhalte. Reiter „Lernen“ mit Kursübersicht und Fortschritt, Lernpanel rechts (Text, Aufgabe, Prüfen/Hinweis/Lösung), gearbeitet wird im echten Editor, Command Window und Modelleditor. Kurse als `kurs.json` + Markdown, eingebaut oder im Projekt unter `kurse/`. Prüfungen deklarativ (Workspace, Ausgabe, Diagramme, Blöcke, Leitungen, Simulationsergebnis, Gerätebild), Fortschritt im Browser mit Export. Fertig: C# für MATLAB-Umsteiger, Regelungstechnik im Skript, Einstieg Modelleditor, Regelkreis & PID mit Lehrstrecken, ESP32 (Board-Schritte freiwillig). Siehe `docs/lernsystem.md` |
 | Teilen per Link, Export als HTML/PDF-Bericht | `publish` | P2 | M | |
 | Zustandsautomaten-Block | Stateflow (Teilmenge) | P3 | L | Für Ablaufsteuerungen |
-| Physikalische Modellierung (akausal) | Simscape | P3 | L | Sehr aufwendig, eventuell nur fertige Komponenten |
+| Physikalische Modellierung (akausal) | Simscape | P3 | L | Sehr aufwendig, eventuell nur fertige Komponenten. **Neu 8.12.2026:** eigene Phase 8 (siehe unten) |
 
 ## Zweites Vorbild: WinFACT BORIS
 
@@ -221,7 +221,7 @@ Quellen: [BORIS](https://www.kahlert.com/engl/simulationssystem-boris/), [WinFAC
 | GUI-Block: Bedienoberflächen und 2D-Animationen der Anlage (Tank mit Füllstand, Schwebekörper im Rohr) | P2 | Teilweise erledigt 6.12.2026: Animationsfläche, `Interact`/`Live` in Skripten und das Tutorial „Regelungstechnik-Labor“ mit allen 35 rt_labor-Versuchen ([tutorial.md](tutorial.md), [animation.md](animation.md)). Alle Versuche rechnen nur mit Blöcken und der allgemeinen API (schrittweise Simulation `Start`/`Advance`, `Show(m)`, neuer Block „Mathematische Funktion“ auch in der Firmware). Offen: Block „Animation“ im Modell |
 | Systemzustand speichern und laden | P3 | |
 | Fuzzy-Regler | P3 | Falls in der Lehre gebraucht |
-| Feldbus/OPC UA/Modbus | P3 | Unser Weg ist WebUSB; im Browser nur über ein Gateway möglich |
+| Feldbus/OPC UA/Modbus | P3 | Unser Weg ist WebUSB; im Browser nur über ein Gateway möglich. **Ausnahme 8.12.2026:** CAN über USB-Adapter (CANable) per WebUSB/Web Serial, Phase 8 |
 
 Die Analysemodule LISA (Messcursor, Suche nach Zeit- und Amplitudenwerten, Wurzelortskurve mit K-Anzeige), IDA (Identifikation mit
 automatischer Ordnung und Totzeit), RESY (Regelkreis-Kennwerte) und SUSY (Zustandsraum, Riccati, Polvorgabe) decken sich mit
@@ -255,3 +255,76 @@ Stand 6.12.2026: Punkt 1 ist weitgehend erledigt, aus Punkt 3 und 4 die BORIS-Bl
 | Versuchsbereich im Skript-Editor | Live Scripts mit Bedienelementen, Animationen | **Erledigt 8.12.2026:** eine Komponente für Tutorial und Editor (`experiment/session.ts`, `area.ts`); `Live`, `Strip` und `Scene` laufen auch neben dem Skript, Stopp-Taste hält Live an, der nächste Lauf beendet ihn |
 | Workspace aus Tutorials übernehmen | (MATLAB Live Scripts teilen den Workspace) | **Erledigt 8.12.2026:** Knopf „Workspace konservieren und zurück zu MatPerfekt“ im Tutorial: Skript als `<id>.cs`, übertragbare Variablen (Zahlen, bool, string, Vektoren, Matrizen, Tf/Ss, Signale, Simulationsergebnisse) im Workspace, die übrigen mit Typ als Hinweis |
 | Apps-Reiter | Reiter „Apps“ (App-Galerie) | **Erledigt 8.12.2026:** Liste `{id, Titel, Symbol, start()}` in `workspaces/apps.ts`; PID Tuner und SISO-Tool mit Auswahl der Strecke (Workspace oder Reglerblock), Regelungstechnik-Labor im neuen Tab. Deaktiviert mit „folgt“: Systemidentifikation (als App; im Skript gibt es `Tfest`/`Procest`), Signal Editor als eigene App (Block „Signalverlauf“ gibt es), `.m`-Import |
+
+## Nachträge 8.12.2026: Erweiterungen auf Wunsch von Klaus
+
+Reihenfolge (Klaus, 8.12.2026): Tutorial-Umbau → `.m`-Übersetzer → Systemidentifikation → Sensorfusion & Zustandsschätzung
+→ MPC → C#-Funktionsblock → übrige P2/P3 → Phase 8 (physikalische Modellierung & CAN).
+
+### Systemidentifikation: Lehrkern der System Identification Toolbox (P1, L)
+
+Klaus: „Lücken bei System Identification Toolbox schließen.“ Erweitert den Punkt aus Phase 7.
+
+| Bereich | MATLAB | Umfang |
+|---|---|---|
+| Daten | `iddata`, `detrend`/`retrend`, `idfilt`, `resample`, `merge`, Teilbereiche | `IdData` mit Ts, Ein-/Ausgängen, Namen, Einheiten; Offset/Trend entfernen und zurückrechnen, filtern, umtasten, Versuche zusammenfassen |
+| Testsignale | `idinput` | PRBS, Zufallssignal (RGS), Sinus-Mix; Sprung- und Chirp-Versuche |
+| Nichtparametrisch | `impulseest`, `spa`, `etfe`, `step` aus Daten, `xcorr` | Impuls- und Frequenzgang aus Daten, Kreuz- und Autokorrelation |
+| Parametrisch | `arx`, `armax`, `oe`, `bj`, `n4sid`, `ssest`, `tfest`, `procest`, `greyest` | zeitdiskret und -kontinuierlich, mit Totzeit; Prozessmodelle P1D/P2D/P1DZ/PTn mit T<sub>E</sub>/T<sub>B</sub>; Grey-Box light (Ss mit eigener Parametrisierung) |
+| Rekursiv | `recursiveARX`, RLS | auch als Block für Online-Identifikation auf dem Gerät |
+| Validierung | `compare`, `resid`, `predict`/`forecast`, `aic`, `fpe`, `present` | Fit in % (NRMSE), Residuen-Weißheitstest, k-Schritt-Vorhersage, Parameter mit Unsicherheit |
+| Fenster | System Identification App | Messdaten aus Scope/To Workspace oder CSV, mehrere Modellstrukturen vergleichen, Übernahme als Block oder Code; App-Eintrag im Reiter „Apps“ |
+
+Tests: MATLAB-Doku-Beispiele nachgebildet (synthetische Daten ähnlich `dryer2`), MATLAB-Vergleich, falls die Toolbox lokal vorhanden ist.
+
+### Sensorfusion & Zustandsschätzung (P1, M)
+
+Klaus: „Lücke bei Sensor Fusion and Tracking Toolbox schließen“. Lehrkern, ohne Radar und Mehrziel-Tracking.
+
+| Bereich | MATLAB | Umfang |
+|---|---|---|
+| Schätzer aus der Control System Toolbox | `kalman`, `estim`, `lqg` | stationärer Kalman-Filter, Beobachter-Ss, LQG-Regler |
+| Filterobjekte | `trackingKF`, `trackingEKF`, `trackingUKF` | `KalmanFilter`, `ExtendedKalmanFilter`, `UnscentedKalmanFilter` mit `Predict`/`Correct` |
+| Komplementärfilter, IMU-Lage | `complementaryFilter`, `imufilter`, `ahrsfilter` | Quaternion-Lage aus Beschleunigung und Drehrate, z. B. ESP32 mit I2C-IMU (MPU6050/BMI160), Hardwaretest ausstehend |
+| Blöcke | Kalman Filter, State Estimator | „Kalman-Filter“ (zeitdiskret, linear) und „Beobachter (Luenberger)“ |
+
+Beispiele: verrauschte Füllstands-/Schwebekörpermessung filtern, Lageschätzung. Tests gegen nachgebildete Doku-Beispiele.
+
+### MPC: Model Predictive Control Toolbox (P2, L)
+
+Klaus: „Model Predictive Control Toolbox mit in die Roadmap aufnehmen!“ Baut auf Ss, Identifikation und Kalman-Filter auf.
+
+- Skript-API `Mpc(plant, Ts, p, m)` mit Gewichten (`Weights.OV/MV/MVRate`), Grenzen (MV/OV/MVRate min/max), `Sim`, `Mpcmove`, `Review`
+- QP-Löser in eigenem C# (aktive Mengen, deterministisch); linear, Standard-Beobachter wie in MATLAB (Kalman)
+- Block „MPC-Regler“ im Modell (Browser), später ggf. explizites MPC oder kleiner QP auf dem ESP32
+- Fenster wie der PID Tuner: Horizonte, Gewichte, Beschränkungen, Simulation
+- Tests: MATLAB-Doku-Beispiele nachgebildet, MATLAB-Vergleich
+
+## Phase 8: Physikalische Modellierung (akausal) & CAN (P2, XL)
+
+Klaus, 8.12.2026: Simscape ganzheitlich, weil in der Lehre Landmaschinen mit Antriebsstrang, Mehrkörper und Hydraulik
+entworfen werden und das Formula-Student-Team seinen Rennwagen damit steuert; dazu CAN-Bus.
+
+### Akausaler Kern
+
+- Komponenten mit Fluss- und Potentialgrößen (Through/Across) und Erhaltungsports; Netzwerk → DAE
+- Index-Reduktion (Pantelides, Dummy Derivatives), impliziter Löser (BDF, ähnlich ode15s/IDA), Ereignisse
+- Kopplung mit kausalen Blöcken über Wandler wie der PS-Simulink-Converter
+- Domänen in dieser Reihenfolge (Klaus: „Erst Mehrkörper, dann Hydraulik, dann Antriebsstrang“):
+  1. Grundlagen Mechanik (rotatorisch, translatorisch) und Elektrik als Basis
+  2. Mehrkörper 3D (Starrkörper, Gelenke, 3D-Ansicht, CAD-Import eventuell später)
+  3. Hydraulik (isotherme Flüssigkeit: Pumpe, Ventile, Zylinder, Leitungen, Druckbegrenzung)
+  4. Antriebsstrang (Getriebe, Kupplung, Reifen, Differential, Verbrennungs-/E-Motor-Kennfeld)
+- Beispiele: Hydraulik-Hubwerk und Antriebsstrang eines Traktors; Formula Student Längsdynamik und Torque Vectoring
+
+### CAN
+
+- Referenzhardware: CANable (Klaus hat einen). Zwei Wege: slcan-Firmware (ab Werk) per Web Serial, sofort nutzbar;
+  candleLight/gs_usb per WebUSB (effizienter, Zeitstempel). Umflashen auf candleLight per DFU aus dem Browser (WebDFU) anbieten.
+  Beim Verbinden CANable 1.0 (STM32F042) und 2.0 (STM32G431, CAN FD) erkennen.
+- PCAN-USB braucht den Treiber von PEAK und geht aus dem Browser nur über einen lokalen Brückendienst (nicht vorgesehen).
+- CAN FD: offen halten (Frames bis 64 Byte im Datenmodell, Versionserkennung), aber zunächst nur klassisches CAN (Klaus).
+- DBC-Import ist Pflicht (Klaus: „Ja, dann brauche ich DBC-Dateien!“): Botschaften, Signale mit Startbit, Länge, Byte-Reihenfolge,
+  Vorzeichen, Faktor, Offset, Einheit, Wertebereich, Multiplexing, Value Tables; Pack/Unpack mit Tests gegen Beispiel-DBCs.
+- Blöcke CAN-Empfang und CAN-Senden mit Auswahl von Botschaft und Signalen aus der DBC; CAN-Trace-Fenster mit dekodierten Signalen.
+- Hardwaretest mit Klaus' CANable, sobald die Phase dran ist.
