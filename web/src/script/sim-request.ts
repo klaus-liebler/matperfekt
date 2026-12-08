@@ -6,6 +6,7 @@ import { byType } from '../engine/library';
 import { SOLVERS, type Model } from '../engine/model';
 import { expressionsOf } from '../engine/expressions';
 import { FILE_EXT } from '../model-io';
+import { allBlocks } from '../engine/submodel';
 
 /** Was SimRequest in ScriptApi.cs schickt: entweder name (Projektdatei) oder model (im Skript gebaut) */
 export interface SimQuery {
@@ -30,6 +31,16 @@ export function findModel(models: Record<string, Model>, name: string): Model {
   if (found.length > 1) throw new Error(`Modell "${name}" ist nicht eindeutig: ${found.join(', ')}. Bitte mit Ordner angeben.`);
   const known = paths.map(p => base(p).replace(FILE_EXT, '')).sort();
   throw new Error(`Modell "${name}" gibt es im Projekt nicht.${known.length ? ` Vorhanden: ${known.slice(0, 12).join(', ')}${known.length > 12 ? ' …' : ''}` : ' Im Projekt ist kein Modell.'}`);
+}
+
+/** Parameter maskierter Submodelle ("Regler.Kp", innen "Anlage/Regler.Kp") gelten vor dem Auflösen: setzt sie in eine Kopie
+ *  des Modells und gibt die übrigen Einträge zurück */
+export function applyMasks(m: Model, q: SimQuery): { model: Model; query: SimQuery } {
+  const find = (d: Model, block: string, param: string) => allBlocks(d).find(p => p.key.toLowerCase() === block.toLowerCase() && p.block.mask?.params.some(x => x.name === param));
+  if (!q.blocks.some(e => find(m, e.block, e.param))) return { model: m, query: q };
+  const model = structuredClone(m);
+  const rest = q.blocks.filter(e => { const p = find(model, e.block, e.param); if (p) p.block.params[e.param] = e.value; return !p; });
+  return { model, query: { ...q, blocks: rest } };
 }
 
 /** Setzt Blockparameter und Einstellungen in eine Kopie des (schon flachen) Modells ein und prüft die Variablen. */

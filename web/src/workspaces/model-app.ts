@@ -32,7 +32,7 @@ import { lookupProblem, parseCsv, toCsv } from '../engine/lookup';
 import { signalProblem } from '../engine/signal-editor';
 import { signalDraw } from '../ui/signal-draw';
 import { ptnOf, type Ptn } from '../engine/ptn';
-import { allBlocks, flatten, keyOf, portsOf, reconnect } from '../engine/submodel';
+import { allBlocks, flatten, keyOf, MASK_NAME, portsOf, reconnect } from '../engine/submodel';
 import { DEFAULT_STOP, HW_STOP, hasIo } from '../engine/hw-defaults';
 import { combine, rateColors, sampleTimes, type Rate } from '../engine/sample-times';
 import { SHAPES, shapeProps } from '../ui/shapes';
@@ -153,7 +153,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
       if (b.type !== 'VariableValue' || knobProblem(this.knob(b))) return;
       knobWidget(g, this.knob(b), this.knobValue(b), (v, done) => this.turn(b, v, done));
     };
-    this.editor.numeric = b => numericParams(b, this.values);
+    this.editor.numeric = b => numericParams(this.unmasked(b), this.values);
     this.editor.rate = b => (this.rates ? this.rateOf(this.key(b)) : undefined);
     this.editor.lineRate = l => {
       if (!this.rates) return undefined;
@@ -278,6 +278,12 @@ export class ModelApp extends LitElement implements WorkspaceApp {
 
   /** Name eines Blocks im geöffneten Diagramm nach dem Auflösen der Submodelle */
   private key(b: BlockInstance) { return keyOf(this.path, b.id); }
+  /** Block in einem maskierten Submodell: so, wie er gerechnet wird (Maskenparameter in die Ausdrücke eingesetzt) */
+  private unmasked(b: BlockInstance): BlockInstance {
+    if (b.type === 'Submodel' || !this.path.some((_, i) => this.diagramAt(this.path.slice(0, i))?.blocks.find(x => x.id === this.path[i])?.mask)) return b;
+    const f = this.flat().blocks.find(x => x.id === this.key(b));
+    return f ? { ...b, params: f.params } : b;
+  }
 
   /** Das Modell ohne Submodelle; bei doppelten Namen so, wie es ist (der Fehler kommt beim Simulieren). */
   private flat(): Model { try { return flatten(model); } catch { return model; } }
@@ -943,7 +949,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
         if (error) { inp.setCustomValidity(error); inp.reportValidity(); }
       }}>`;
     if (!bt) return html`${this.renderHead(nothing, name, b.type)}<div class="ma-props-scroll"><p class="hint">Blocktyp fehlt. C#-Code neu kompilieren.</p></div>`;
-    const g = look(bt, b.params, numericParams(b, this.values), undefined, b.ports);
+    const g = look(bt, b.params, numericParams(b, this.values), b.sub, b.ports, b.mask);
     const icon = html`<svg class="ma-icon blk ${b.type.startsWith(CS_PREFIX) ? 'cs' : ''}" viewBox="-1 -1 ${g.w + 2} ${g.h + 2}" aria-hidden="true">${unsafeSVG(g.svg)}</svg>`;
     const pin = isIo(b.type) ? this.ioProblems().get(this.key(b)) : undefined, note = isIo(b.type) && !pin ? this.board().pinNote(Number(numericParams(b, this.values).Pin ?? (b.type === 'RgbLed' ? 48 : b.type === 'Servo' ? SERVO_PIN : 1))) : undefined;
     const shown = bt.params.filter(p => !p.when || p.when(resolve(bt, numericParams(b, this.values)).p));
@@ -952,7 +958,8 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     const extra = b.type === 'Lookup' ? this.section('Kennlinie', this.renderCurve(b))
       : b.type === 'SignalEditor' ? this.section('Verlauf', this.renderCurve(b, SIGNAL_TABLE))
       : b.type === 'PTn' ? this.section('Ersatzmodell', this.renderPtn(b))
-      : b.type === 'Submodel' ? this.section('Submodell', html`<button class="ma-keep" @click=${() => this.enter([...this.path, b.id])}>Submodell öffnen</button><small class="hint">Oder Doppelklick auf den Block. Ein- und Ausgänge sind die Blöcke Submodelleingang und Submodellausgang darin.</small>`)
+      : b.type === 'Submodel' ? html`${this.section('Submodell', html`<button class="ma-keep" @click=${() => this.enter([...this.path, b.id])}>Submodell öffnen</button><small class="hint">Oder Doppelklick auf den Block. Ein- und Ausgänge sind die Blöcke Submodelleingang und Submodellausgang darin.</small>`)}
+        ${this.renderMask(b)}`
       : b.type === 'Toggle' && this.knobs.has(this.key(b)) ? this.section('Im Lauf', html`<button class="ma-keep" @click=${() => this.setParam(b, 'Startwert', this.switchOn(b) ? 1 : 0)}>„${this.switchOn(b) ? 'Ein' : 'Aus'}“ als Startwert übernehmen</button>`)
       : b.type === 'VariableValue' && this.knobs.has(this.key(b)) ? this.section('Im Lauf', html`<button class="ma-keep" @click=${() => this.setParam(b, 'Startwert', this.knobValue(b))}>${this.knobValue(b)} als Startwert übernehmen</button>`)
       : b.type === 'RgbLed' ? this.section('Gerät', html`<button class="ma-keep" ?disabled=${!connectedDevice() || !!this.live} title=${connectedDevice() ? 'Lässt die LED an diesem Pin 1 s weiß leuchten' : 'Erst ein Gerät verbinden'}
@@ -962,12 +969,46 @@ export class ModelApp extends LitElement implements WorkspaceApp {
       <div class="ma-props-scroll">
         ${pin ? html`<small class="ma-error ma-note">${pin}</small>` : nothing}${note && b.type !== 'RgbLed' ? html`<small class="hint ma-note">${note}</small>` : nothing}
         ${bt.range ? html`<small class="hint ma-note ma-range" title="Wertebereich am Gerät">Signal: ${rangeOf(bt, numericParams(b, this.values))}</small>` : nothing}
-        ${!shown.length ? html`<p class="hint">Keine Parameter</p>` : nothing}
+        ${!shown.length && b.type !== 'Submodel' ? html`<p class="hint">Keine Parameter</p>` : nothing}
         ${fixed.length ? this.section('Parameter', rows(fixed)) : nothing}
         ${tunable.length ? this.section('Im Betrieb einstellbar', rows(tunable), html`<span class="ma-tune" title="Lassen sich bei laufender Simulation und auf dem Gerät ändern (Monitor & Tune)">${TUNE}</span>`) : nothing}
         ${extra}
       </div>`;
   }
+  /** Maske eines Submodells: Parameter mit Wert (innen als Variable benutzbar), Text auf dem Block */
+  private renderMask(b: BlockInstance) {
+    const mask = b.mask, done = () => { this.editor.render(); this.commit(); this.requestUpdate(); };
+    if (!mask) return this.section('Maske', html`<button class="ma-keep ma-mask-new" @click=${() => { b.mask = { params: [], text: b.id }; done(); }}>Maske anlegen</button>
+      <small class="hint">Eigene Parameter für das Submodell, wie der Mask Editor in Simulink: Die Blöcke darin benutzen sie in ihren Ausdrücken wie Variablen.</small>`);
+    const value = (name: string) => { const v = b.params[name] ?? 0; return typeof v === 'string' ? v : formatVector(Array.isArray(v) ? v : [v]); };
+    const set = (name: string, s: string) => {
+      const n = Number(s.replace(/^([-+]?\d+),(\d+)$/, '$1.$2'));
+      b.params[name] = !s ? 0 : Number.isFinite(n) ? n : parseVector(s) ?? s;
+      done();
+    };
+    const add = (e: Event) => {
+      e.preventDefault();
+      const f = e.target as HTMLFormElement, inp = f.elements.namedItem('name') as HTMLInputElement, name = inp.value.trim();
+      const error = !MASK_NAME.test(name) ? 'Ein Name wie eine Variable: Buchstaben, Ziffern, _' : mask.params.some(p => p.name === name) ? 'Den Parameter gibt es schon' : '';
+      inp.setCustomValidity(error);
+      if (error) { inp.reportValidity(); return; }
+      const label = (f.elements.namedItem('label') as HTMLInputElement).value.trim();
+      mask.params.push({ name, ...(label && { label }) });
+      if (!(name in b.params)) b.params[name] = 1;
+      f.reset(); done();
+    };
+    return this.section('Maske', html`
+      ${mask.params.map(p => html`<label class="ma-row ma-mask-param" title=${`Innen als ${p.name} benutzbar`}><span class="ma-key">${p.label ?? p.name}</span>
+        <input type="text" spellcheck="false" class="ma-param" data-mask=${p.name} .value=${this.field(value(p.name))} @change=${(e: Event) => set(p.name, (e.target as HTMLInputElement).value.trim())}>
+        <button class="ma-port" title="Parameter ${p.name} entfernen" @click=${() => { mask.params = mask.params.filter(q => q !== p); delete b.params[p.name]; done(); }}>×</button></label>`)}
+      <form class="ma-mask-add" @submit=${add}><input name="name" placeholder="Name" spellcheck="false" @input=${(e: Event) => (e.target as HTMLInputElement).setCustomValidity('')}>
+        <input name="label" placeholder="Beschriftung"><button>Hinzufügen</button></form>
+      <label class="ma-row" title="Steht auf dem Block statt der Portnamen. Mehrere Zeilen möglich, {K} zeigt den Wert von K"><span class="ma-key">Text</span>
+        <textarea class="ma-param ma-mask-text" rows="2" .value=${this.field(mask.text ?? '')} @change=${(e: Event) => { mask.text = (e.target as HTMLTextAreaElement).value || undefined; done(); }}></textarea></label>
+      <button class="ma-keep" @click=${() => { for (const p of mask.params) delete b.params[p.name]; b.mask = undefined; done(); }}>Maske entfernen</button>
+      <small class="hint">Werte sind Zahlen, Vektoren oder Ausdrücke mit Variablen aus dem Workspace. Innen gilt die Maske vor dem Workspace, eine innere Maske vor der äußeren.</small>`);
+  }
+
   private async testLed(b: BlockInstance) {
     const hw = connectedDevice();
     if (!hw) return;

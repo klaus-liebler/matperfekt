@@ -51,6 +51,11 @@ describe('Modelldatei', () => {
     expect(() => parse(serialize({ name: 'e', model: { ...model, zeroCrossing: 1 as never }, csharp: '' }))).toThrow(/zeroCrossing/);
     expect(JSON.parse(coreModel({ ...model, solver: 'ode45', zeroCrossing: false })).zeroCrossing).toBe(false);
     expect(JSON.parse(coreModel({ ...model, solver: 'rk4', zeroCrossing: false })).zeroCrossing).toBeUndefined();
+    // Maske eines Submodells: bleibt erhalten, ungültige Namen und doppelte Parameter werden abgelehnt
+    const sub = (mask: unknown) => ({ name: 'e', csharp: '', model: { ...model, blocks: [{ id: 'S', type: 'Submodel', x: 0, y: 0, params: { K: 2 }, mask, sub: { blocks: [], lines: [] } }], lines: [] } as never });
+    expect(parse(serialize(sub({ params: [{ name: 'K', label: 'Verstärkung' }], text: 'K = {K}' }))).model.blocks[0].mask).toEqual({ params: [{ name: 'K', label: 'Verstärkung' }], text: 'K = {K}' });
+    for (const bad of [{ params: [{ name: '2K' }] }, { params: [{ name: 'K' }, { name: 'K' }] }, { params: 'K' }, { params: [], text: 3 }])
+      expect(() => parse(serialize(sub(bad)))).toThrow(/Ungültige Maske/);
   });
 
   it('speichert Grafik und lehnt kaputte ab', () => {

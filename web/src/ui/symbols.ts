@@ -1,6 +1,6 @@
 // Blocksymbole für Diagramm und Bibliothek. Größen sind Vielfache von 20, damit die Ports auf dem Raster liegen.
 import { portsOf } from '../engine/submodel';
-import type { Diagram } from '../engine/model';
+import type { Diagram, Mask } from '../engine/model';
 import { inputsOf, outputsOf, resolve, type BlockType, type ParamValue } from '../engine/block';
 import { rootsPoly } from '../engine/library';
 import { signalPolyline } from '../engine/signal-editor';
@@ -174,12 +174,18 @@ function draw(bt: BlockType, p: (name: string) => ParamValue, h: number): { w: n
 
 /** params: für die Beschriftung; numeric: ohne Ausdrücke, bestimmt die Zahl der Ports */
 /** ports: als Eingang herausgeführte Parameter, sie kommen unter die eigenen Eingänge und tragen ihren Namen */
-export function look(bt: BlockType, params: Record<string, ParamValue>, numeric = params, sub?: Diagram, ports?: string[]): Look {
+/** mask: Submodell mit Maske zeigt deren Text (Zeilen mit \n, {K} steht für den Wert des Maskenparameters K) statt der Portnamen */
+export function look(bt: BlockType, params: Record<string, ParamValue>, numeric = params, sub?: Diagram, ports?: string[], mask?: Mask): Look {
   if (bt.type === 'Submodel') {
-    const p = portsOf(sub), [a, b] = [p.in, p.out].map(l => l.map(x => cut(x.id, 14))), h = Math.max(60, Math.max(a.length, b.length) * 20 + 20);
-    const len = (l: string[]) => Math.max(0, ...l.map(s => s.length)), w = width((len(a) + len(b)) * 0.85 + 3, 100);
+    const p = portsOf(sub), lines = mask?.text?.replace(/\{([\p{L}_][\p{L}\p{N}_]*)\}/gu, (all, n: string) => (n in params ? shown(params[n]) : all)).split('\n').map(s => cut(s, 30)).filter((s, i, all) => s || i < all.length - 1) ?? [];
+    const [a, b] = [p.in, p.out].map(l => (mask ? [] : l.map(x => cut(x.id, 14))));
+    const h = Math.max(60, Math.max(p.in.length, p.out.length) * 20 + 20, lines.length * 16 + 20);
+    const len = (l: string[]) => Math.max(0, ...l.map(s => s.length)), w = mask ? width(len(lines), 100) : width((len(a) + len(b)) * 0.85 + 3, 100);
     const names = (l: string[], x: number, anchor: string) => l.map((s, i) => `<text class="small" x="${x}" y="${portY(l.length, i, h) + 4}" text-anchor="${anchor}">${esc(s)}</text>`).join('');
-    return { w, h, ni: a.length, no: b.length, svg: `<rect class="body" width="${w}" height="${h}" rx="2"/><g class="art">${names(a, 8, 'start')}${names(b, w - 8, 'end')}</g>` };
+    const label = lines.map((s, i) => text(w / 2, h / 2 + (i - (lines.length - 1) / 2) * 16 + 4, s)).join('');
+    // Maske: doppelter Rahmen unten rechts wie in Simulink
+    const frame = mask ? `<path class="mask" d="M${w - 10} ${h + 3}H${w + 3}V${h - 10}"/>` : '';
+    return { w, h, ni: p.in.length, no: p.out.length, svg: `<rect class="body" width="${w}" height="${h}" rx="2"/>${frame}<g class="art">${names(a, 8, 'start')}${names(b, w - 8, 'end')}${label}</g>` };
   }
   let ni = 0, no = 0, extra: string[] = [];
   try { const r = resolve(bt, numeric, ports); ni = inputsOf(bt, r); no = outputsOf(bt, r); extra = r.ports ?? []; } catch { /* ungültige Parameter: Block ohne Ports */ }

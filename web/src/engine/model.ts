@@ -3,7 +3,12 @@ import type { ParamValue } from './block';
 /** Anzeigefenster eines Scopes: Lage im Editor und Achsengrenzen (null oder nicht angegeben: automatisch) */
 export interface ScopeWindowState { /** Fenster ist geöffnet */ open?: boolean; x: number; y: number; w: number; h: number; xlim?: [number | null, number | null]; ylim?: [number | null, number | null]; /** Zeitfenster in s, im Fenster gewählt (0: alles); sonst gilt der Parameter des Scopes */ span?: number;
   /** Gezeichnete Geraden und Tangenten je Achse (ui/drawings.ts) */ drawings?: Drawing[][] }
-export interface BlockInstance { id: string; type: string; x: number; y: number; params: Record<string, ParamValue>; /** Einstellbare Parameter als zusätzliche Eingänge (nach den eigenen, in dieser Reihenfolge); ihr Wert in params bleibt als Vorgabe */ ports?: string[]; window?: ScopeWindowState; /** Inhalt eines Submodells */ sub?: Diagram }
+/** Parameter einer Maske: Name (wie eine Variable im Submodell benutzt) und Beschriftung im Eigenschaftenfenster */
+export interface MaskParam { name: string; label?: string }
+/** Maske eines Submodells (wie der Mask Editor in Simulink): eigene Parameter, deren Werte in params des Submodell-Blocks stehen,
+ *  und ein Text, den der Block statt der Portnamen zeigt */
+export interface Mask { params: MaskParam[]; text?: string }
+export interface BlockInstance { id: string; type: string; x: number; y: number; params: Record<string, ParamValue>; /** Submodell mit Maske */ mask?: Mask; /** Einstellbare Parameter als zusätzliche Eingänge (nach den eigenen, in dieser Reihenfolge); ihr Wert in params bleibt als Vorgabe */ ports?: string[]; window?: ScopeWindowState; /** Inhalt eines Submodells */ sub?: Diagram }
 export interface Line {
   from: { block: string; port: number }; to: { block: string; port: number };
   /** Signalname, gleich für alle Leitungen desselben Ausgangs */

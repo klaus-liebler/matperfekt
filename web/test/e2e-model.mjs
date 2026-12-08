@@ -572,6 +572,27 @@ w = Abs(Fft([1, 2, 3, 4]))[0] + Eig(A)[0].Real`));
     `Submodell: Doppelklick öffnet, innen Eingang/Ausgang, außen 1 Ein- und 2 Ausgänge, rechnet 3·2 = ${sy} (${inside}, ${ports} Ports)`);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/submodell.png` });
 
+  // Maske: anlegen, Parameter V hinzufügen und setzen; innen benutzt die Verstärkung V; der Block zeigt den Text mit dem Wert
+  await page.evaluate(id => window.mp.editor.select({ kind: 'block', id }), sm.sub);
+  await page.click('.ma-mask-new');
+  await page.fill('.ma-mask-add input[name="name"]', 'V');
+  await page.fill('.ma-mask-add input[name="label"]', 'Verstärkung');
+  await page.click('.ma-mask-add button');
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/maske-panel.png` });
+  await page.fill('.ma-param[data-mask="V"]', '4'); await page.press('.ma-param[data-mask="V"]', 'Tab');
+  await page.fill('.ma-mask-text', 'Verstärker\nV = {V}'); await page.press('.ma-mask-text', 'Tab');
+  await page.evaluate(({ sub: id, s }) => {
+    const sub = window.mp.model.blocks.find(b => b.id === id);
+    sub.sub.blocks.find(b => b.type === 'Gain').params.K = 'V';
+    window.mp.editor.onChange(); window.mp.editor.render(); window.mp.editor.select({ kind: 'block', id: s }); window.mp.run();
+  }, sm);
+  await page.waitForFunction(() => window.mp.scope().s[0]?.at(-1) === 12, null, { timeout: 10000 }).catch(() => {});
+  const mk = await page.evaluate(id => ({ y: window.mp.scope().s[0]?.at(-1), mask: JSON.stringify(window.mp.model.blocks.find(b => b.id === id).mask),
+    text: document.querySelector(`[data-block="${id}"]`)?.textContent }), sm.sub);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/maske.png` });
+  check(mk.y === 12 && /"name":"V","label":"Verstärkung"/.test(mk.mask) && mk.text?.includes('V = 4'),
+    `Maske: Parameter V = 4 wirkt innen (3·4 = ${mk.y}), Block zeigt „${mk.text}“`);
+
   // Abtastzeit-Farben: Halteglied (0,1 s) und Rate Transition (0,5 s), Konstante, Submodell; Legende; ausschalten
   const rt = await page.evaluate(() => {
     const e = window.mp.editor, add = (type, x, y) => { e.addBlock(type, x, y); return e.selected.id; };

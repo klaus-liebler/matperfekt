@@ -67,6 +67,7 @@ model-app.no-palette { grid-template-columns: 26px minmax(0, 1fr); }
 .hint { color: var(--ui-color-text-muted); font-size: 13px; }
 .blk .body { fill: #fff; stroke: #1f2937; stroke-width: 1.2; }
 .blk .body.bar { fill: #1f2937; }
+.blk .mask { fill: none; stroke: #1f2937; stroke-width: 1.2; }
 #diagram .blk { cursor: move; }
 /* Raster: ein Punkt alle zwei Rastereinheiten, Größe und Lage setzt diagram.ts */
 #diagram.grid { background-image: radial-gradient(circle, #c3c9d4 1px, transparent 1.2px); }
@@ -196,3 +197,7 @@ scope-window footer { padding: 3px 10px; border-top: 1px solid #3b4252; color: #
 .ma-row > .ma-port.on { background: var(--ui-color-accent, #2563eb); color: #fff; }
 .ma-row > input:disabled { font-style: italic; }
 .blk text.port-param { font-size: 9px; fill: var(--ui-color-text-muted, #666); }
+/* Maske eines Submodells: neuen Parameter anlegen */
+.ma-mask-add { display: flex; gap: 4px; margin: 6px 0; }
+.ma-mask-add input { flex: 1; min-width: 0; }
+.ma-mask-text { resize: vertical; }

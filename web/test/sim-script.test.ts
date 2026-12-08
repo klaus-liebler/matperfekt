@@ -73,6 +73,23 @@ describe('Sim aus Skripten', () => {
     expect(numbers(r.printed)).toEqual([501, 5]);
   }, 60_000);
 
+  it('Maskenparameter eines Submodells nur für einen Lauf', async () => {
+    // Submodell „Verstärker“ mit Maske K, innen Gain mit dem Ausdruck 2*K; außen K = 1
+    const amp: Model = { stopTime: 0.1, step: 0.1, blocks: [{ id: 'U', type: 'Constant', x: 0, y: 0, params: { Wert: 1 } },
+      { id: 'Verstärker', type: 'Submodel', x: 0, y: 0, params: { K: 1 }, mask: { params: [{ name: 'K' }] }, sub: {
+        blocks: [{ id: 'i', type: 'SubIn', x: 0, y: 0, params: { Nummer: 1 } }, { id: 'G', type: 'Gain', x: 0, y: 0, params: { K: '2*K' } }, { id: 'o', type: 'SubOut', x: 0, y: 0, params: { Nummer: 1 } }],
+        lines: [{ from: { block: 'i', port: 0 }, to: { block: 'G', port: 0 } }, { from: { block: 'G', port: 0 }, to: { block: 'o', port: 0 } }] } },
+      { id: 'y', type: 'SubOut', x: 0, y: 0, params: { Nummer: 1 } }],
+      lines: [{ from: { block: 'U', port: 0 }, to: { block: 'Verstärker', port: 0 } }, { from: { block: 'Verstärker', port: 0 }, to: { block: 'y', port: 0 } }] };
+    models['modelle/maske.mpm.json'] = amp;
+    try {
+      const r = await run(`Print(Sim("maske").Out["y"].Y.Last()); Print(Sim("maske", ("Verstärker.K", 5)).Out["y"].Y.Last()); Print(Sim("maske").Out["y"].Y.Last());`);
+      expect(r.ok, r.error).toBe(true);
+      expect(numbers(r.printed)).toEqual([2, 10, 2]);
+      expect(amp.blocks[1].params.K).toBe(1);
+    } finally { delete models['modelle/maske.mpm.json']; }
+  }, 60_000);
+
   it('verständliche Fehler', async () => {
     const cases: [string, RegExp][] = [
       ['Sim("tank", ("Pumpe.X", 1));', /Pumpe \(Gain\) hat keinen Parameter "X"/],

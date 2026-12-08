@@ -9,7 +9,7 @@ import { expressionsOf, withValues, workspaceSignals, type Values } from '../eng
 import { parse, serialize } from '../model-io';
 import type { ScriptHost } from '../csharp/dotnet';
 import type { Band, Fill, GuideLine, Handle, Patch, Point } from '../ui/scope';
-import { applyQuery, findModel, type SimQuery } from './sim-request';
+import { applyMasks, applyQuery, findModel, type SimQuery } from './sim-request';
 import { findFile, targetPath } from './data-files';
 import { figureSvg } from '../ui/figure-render';
 import type { LinSpec } from '../engine/sim-core';
@@ -124,10 +124,15 @@ export function modelFromScript(json: string): Model {
   return parse(serialize({ name: 'Skript', model: m, csharp: '' })).model;
 }
 
-/** Skripte kennen den Inhalt von Submodellen nicht: Er kommt aus dem Modell, das sie mit CurrentModel() gelesen haben. */
+/** Skripte kennen den Inhalt und die Maske von Submodellen nicht: Er kommt aus dem Modell, das sie mit CurrentModel() gelesen haben. */
 function withContent(m: Model, open?: Model): Model {
   const old = new Map(open?.blocks.map(b => [b.id, b]));
-  for (const b of m.blocks) if (b.type === 'Submodel' && !b.sub && old.get(b.id)?.type === 'Submodel') b.sub = old.get(b.id)!.sub;
+  for (const b of m.blocks) {
+    const o = old.get(b.id);
+    if (b.type !== 'Submodel' || o?.type !== 'Submodel') continue;
+    if (!b.sub) b.sub = o.sub;
+    if (!b.mask && o.mask) b.mask = o.mask; // die Maske auch, ihre Werte stehen in params
+  }
   return m;
 }
 
@@ -171,7 +176,7 @@ export function createScriptHost(io: HostIO, figures: Figure[] = []): { host: Sc
   /** Modell für Sim/Linearize: aus dem Projekt oder dem Skript, mit den Parametern dieses Laufs und berechneten Ausdrücken */
   const prepared = (q: SimQuery) => {
     const source = q.name !== undefined ? structuredClone(findModel(io.models ?? {}, q.name)) : withContent(modelFromScript(JSON.stringify(q.model)), open);
-    const m = applyQuery(flatten(source), q), formulas = expressionsOf(m);
+    const { model, query } = applyMasks(source, q), m = applyQuery(flatten(model), query), formulas = expressionsOf(m);
     return withValues(m, formulas.length && io.evaluate ? io.evaluate(formulas) : new Map());
   };
   const host: ScriptHost = (op, json) => {

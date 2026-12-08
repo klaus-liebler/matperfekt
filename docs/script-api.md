@@ -22,7 +22,7 @@ Klassen und lokale Funktionen gelten nur im Skript oder Abschnitt, in dem sie st
 |---|---|
 | Variable im Blockparameter | `m["Gain1"]["K"] = "2*c1"` oder im Eigenschaftenfeld |
 | `out = sim(mdl)` | `var r = Simulate(CurrentModel());` |
-| `sim("mdl", "StopTime", "20")`, `Simulink.SimulationInput` mit `setBlockParameter`/`setVariable` | `var r = Sim("pid-regelkreis", ("Regler.Kp", 3), ("Kp", 2), ("StopTime", 20));` oder `Sim("tank", new { c2 = 0.3 })`. Modell aus dem Projekt (Name mit oder ohne Ordner und Endung; ein offenes Modell in seinem aktuellen Stand) oder aus dem Skript (`Sim(m, …)`). Parameter gelten nur für diesen Lauf: `"Block.Parameter"`, Workspace-Variable, oder `StopTime`, `Step`, `Solver`, `RelTol`, `MaxStep`. Legt keine Variablen an, gut für Schleifen |
+| `sim("mdl", "StopTime", "20")`, `Simulink.SimulationInput` mit `setBlockParameter`/`setVariable` | `var r = Sim("pid-regelkreis", ("Regler.Kp", 3), ("Kp", 2), ("StopTime", 20));` oder `Sim("tank", new { c2 = 0.3 })`. Modell aus dem Projekt (Name mit oder ohne Ordner und Endung; ein offenes Modell in seinem aktuellen Stand) oder aus dem Skript (`Sim(m, …)`). Parameter gelten nur für diesen Lauf: `"Block.Parameter"` (auch Maskenparameter eines Submodells, `"Strecke.K"`), Workspace-Variable, oder `StopTime`, `Step`, `Solver`, `RelTol`, `MaxStep`. Legt keine Variablen an, gut für Schleifen |
 | `out.h` (To Workspace) | `r.Out["h"].T`, `r.Out["h"].Y`, ab dem nächsten Lauf auch `h.T`, `h.Y` |
 | Modell im Skript bauen | `var m = new Model(10, 0.01); var g = m.Add("PT1", new { K = 2, T = 0.5 }, "Strecke"); m.Connect(a, g);`, `m.Chain(a, b, c)`; Position mit `g.X`, `g.Y` (sonst automatisch) |
 | Outport-Logging (`yout`) | Ein Ausgang (Outport, Typ `SubOut`) im obersten Modell zeichnet sein Signal auf: nach dem Lauf als Variable mit dem Namen des Blocks im Workspace, bei `Sim`/`Simulate` in `r.Out["y"]`. Andere Zeichen als Buchstaben und Ziffern werden zu `_`. Auch bei Läufen auf dem Gerät |
@@ -90,6 +90,19 @@ Print($"Kanäle im Scope: {r["Scope"].Length}, Ende bei {Num(r.T[^1])} s");
 
 ```text
 Kanäle im Scope: 3, Ende bei 20 s
+```
+
+```csharp test
+// Maske: Das Modell maske-strecke hat ein Submodell „Strecke“ (PT1) mit den Maskenparametern K und T.
+// Im Skript setzt man sie wie Blockparameter, nur für diesen Lauf
+foreach (var k in new[] { 1.0, 2, 4 })
+    Print($"K = {k}: y(5 s) = {Num(Sim("maske-strecke", ("Strecke.K", k), ("Strecke.T", 0.25)).Out["y"].Y[^1])}");
+```
+
+```text
+K = 1: y(5 s) = 1
+K = 2: y(5 s) = 2
+K = 4: y(5 s) = 4
 ```
 
 ```csharp test

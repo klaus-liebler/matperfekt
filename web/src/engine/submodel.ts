@@ -1,5 +1,6 @@
 // Submodelle: Ein Block enthält ein eigenes Diagramm. Zum Rechnen wird alles in eine Ebene aufgelöst.
-import type { BlockInstance, Diagram, Line, Model } from './model';
+import { byType } from './library';
+import type { BlockInstance, Diagram, Line, Mask, Model } from './model';
 import { SimulationError } from './simulator';
 
 export const SEP = '/';
@@ -24,19 +25,48 @@ export function allBlocks(d: Diagram, path: string[] = []): Placed[] {
   return d.blocks.flatMap(b => [{ block: b, path, key: keyOf(path, b.id) }, ...(b.sub ? allBlocks(b.sub, [...path, b.id]) : [])]);
 }
 
-/** Dasselbe Modell ohne Submodelle. Innere Blöcke heißen dann "Submodell/Block". */
+/** Name eines Maskenparameters: wie eine Variable */
+export const MASK_NAME = /^[\p{L}_][\p{L}\p{N}_]*$/u;
+/** Ersetzt Namen in einem Ausdruck (nicht hinter einem Punkt, nicht als Teil eines längeren Namens) */
+export function substitute(text: string, vars: ReadonlyMap<string, string>): string {
+  if (!vars.size) return text;
+  return text.replace(/(?<![\p{L}\p{N}_.])[\p{L}_][\p{L}\p{N}_]*/gu, (name, at: number) => {
+    const v = vars.get(name);
+    return v === undefined || text[at + name.length] === '(' ? name : v; // Funktionsaufrufe wie Sqrt(x) bleiben
+  });
+}
+const literal = (v: unknown) => (Array.isArray(v) ? `[${v.join(' ')}]` : String(v));
+/** Werte der Maskenparameter als Ausdruck (in Klammern), Namen der äußeren Masken schon eingesetzt; fehlt einer: 0 */
+export function maskVars(mask: Mask, params: BlockInstance['params'], outer: ReadonlyMap<string, string> = new Map()): Map<string, string> {
+  const vars = new Map(outer);
+  for (const p of mask.params) {
+    const v = params[p.name] ?? 0;
+    vars.set(p.name, typeof v === 'string' ? `(${substitute(v, outer)})` : Array.isArray(v) || v < 0 ? `(${literal(v)})` : literal(v));
+  }
+  return vars;
+}
+/** Ausdrücke in den Parametern eines Blocks mit den Werten der Masken darüber */
+function masked(b: BlockInstance, vars: ReadonlyMap<string, string>): BlockInstance {
+  if (!vars.size) return b;
+  const params = { ...b.params };
+  for (const d of byType.get(b.type)?.params ?? []) { const v = params[d.name]; if (typeof v === 'string' && typeof d.default !== 'string') params[d.name] = substitute(v, vars); }
+  return { ...b, params };
+}
+
+/** Dasselbe Modell ohne Submodelle. Innere Blöcke heißen dann "Submodell/Block". Parameter maskierter Submodelle
+ *  werden in die Ausdrücke der inneren Blöcke eingesetzt (die innerste Maske gilt zuerst, sonst die Workspace-Variable) */
 export function flatten(m: Model): Model {
   if (!m.blocks.some(b => b.type === 'Submodel' || b.type === 'Goto' || b.type === 'From')) return m;
   const blocks: BlockInstance[] = [], lines: Line[] = [], seen = new Set<string>(), level = new Map<string, string>();
-  const add = (d: Diagram, path: string[]) => {
+  const add = (d: Diagram, path: string[], vars: ReadonlyMap<string, string> = new Map()) => {
     for (const b of d.blocks) level.set(keyOf(path, b.id), path.join('/'));
     const subs = new Map(d.blocks.filter(b => b.type === 'Submodel').map(b => [b.id, portsOf(b.sub)]));
     for (const b of d.blocks) {
       const id = keyOf(path, b.id);
-      if (b.type === 'Submodel') { if (b.sub) add(b.sub, [...path, b.id]); continue; }
+      if (b.type === 'Submodel') { if (b.sub) add(b.sub, [...path, b.id], b.mask ? maskVars(b.mask, b.params, vars) : vars); continue; }
       if (seen.has(id)) throw new Error(`Den Block "${id}" gibt es doppelt. Bitte einen davon umbenennen`);
       seen.add(id);
-      blocks.push({ ...b, id });
+      blocks.push({ ...masked(b, vars), id });
     }
     const end = (e: Line['to'], out: boolean) => {
       const ports = subs.get(e.block);

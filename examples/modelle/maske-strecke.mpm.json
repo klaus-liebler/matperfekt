@@ -1,0 +1,150 @@
+{
+  "format": "matperfekt-model",
+  "version": 1,
+  "name": "Maske-Strecke",
+  "model": {
+    "stopTime": 5,
+    "step": 0.01,
+    "solver": "rk4",
+    "blocks": [
+      {
+        "id": "Sollwert",
+        "type": "Step",
+        "x": 30,
+        "y": 80,
+        "params": {
+          "Zeit": 1,
+          "Endwert": 1
+        }
+      },
+      {
+        "id": "Strecke",
+        "type": "Submodel",
+        "x": 170,
+        "y": 70,
+        "params": {
+          "K": 2,
+          "T": 0.5
+        },
+        "mask": {
+          "params": [
+            {
+              "name": "K",
+              "label": "Verstärkung"
+            },
+            {
+              "name": "T",
+              "label": "Zeitkonstante in s"
+            }
+          ],
+          "text": "PT1\nK = {K}, T = {T}"
+        },
+        "sub": {
+          "blocks": [
+            {
+              "id": "u",
+              "type": "SubIn",
+              "x": 30,
+              "y": 60,
+              "params": {
+                "Nummer": 1
+              }
+            },
+            {
+              "id": "Antrieb",
+              "type": "PT1",
+              "x": 140,
+              "y": 60,
+              "params": {
+                "K": "K",
+                "T": "T"
+              }
+            },
+            {
+              "id": "y",
+              "type": "SubOut",
+              "x": 280,
+              "y": 60,
+              "params": {
+                "Nummer": 1
+              }
+            }
+          ],
+          "lines": [
+            {
+              "from": {
+                "block": "u",
+                "port": 0
+              },
+              "to": {
+                "block": "Antrieb",
+                "port": 0
+              }
+            },
+            {
+              "from": {
+                "block": "Antrieb",
+                "port": 0
+              },
+              "to": {
+                "block": "y",
+                "port": 0
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "Scope",
+        "type": "Scope",
+        "x": 380,
+        "y": 70,
+        "params": {
+          "Eingaenge": 1
+        }
+      },
+      {
+        "id": "y",
+        "type": "SubOut",
+        "x": 380,
+        "y": 150,
+        "params": {
+          "Nummer": 1
+        }
+      }
+    ],
+    "lines": [
+      {
+        "from": {
+          "block": "Sollwert",
+          "port": 0
+        },
+        "to": {
+          "block": "Strecke",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Strecke",
+          "port": 0
+        },
+        "to": {
+          "block": "Scope",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Strecke",
+          "port": 0
+        },
+        "to": {
+          "block": "y",
+          "port": 0
+        }
+      }
+    ]
+  },
+  "csharp": ""
+}

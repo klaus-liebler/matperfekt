@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { BlockInstance, Diagram, Line, Model } from '../src/engine/model';
 import { Simulator } from './core';
-import { allBlocks, flatten, isOutport, outportName, portsOf, reconnect } from '../src/engine/submodel';
-import { workspaceSignals } from '../src/engine/expressions';
+import { allBlocks, flatten, isOutport, maskVars, outportName, portsOf, reconnect, substitute } from '../src/engine/submodel';
+import { expressionsOf, withValues, workspaceSignals } from '../src/engine/expressions';
+import { syncEvaluator } from '../src/csharp/dotnet';
 import { deviceModel } from '../src/engine/device-model';
 
 const blk = (id: string, type: string, params: BlockInstance['params'] = {}, sub?: Diagram): BlockInstance => ({ id, type, x: 0, y: 0, params, ...(sub ? { sub } : {}) });
@@ -109,5 +110,34 @@ describe('Goto/From', () => {
     // Offenes Goto: der From-Ausgang bleibt ohne Quelle
     const open: Model = { stopTime: 1, step: 0.1, blocks: [blk('G', 'Goto'), blk('F', 'From'), blk('w', 'ToWorkspace')], lines: [ln('F', 'w')] };
     expect(flatten(open).lines).toEqual([]);
+  });
+});
+
+// Masken (wie der Mask Editor in Simulink): Parameter am Submodell-Block, innen als Variable benutzt
+const evaluate = await syncEvaluator();
+const run = (m: Model) => { const f = flatten(m); return new Simulator(withValues(f, evaluate(expressionsOf(f)))).run(); };
+/** Verstärker mit Maske: Parameter K, innen Gain mit dem Ausdruck gain */
+const amp = (gain: string, params: BlockInstance['params']): BlockInstance => ({ ...blk('Amp', 'Submodel', params, {
+  blocks: [blk('i', 'SubIn', { Nummer: 1 }), blk('G', 'Gain', { K: gain }), blk('o', 'SubOut', { Nummer: 1 })], lines: [ln('i', 'G'), ln('G', 'o')] }), mask: { params: [{ name: 'K', label: 'Verstärkung' }], text: 'K' } });
+
+describe('Masken', () => {
+  it('setzt die Maskenparameter in die Ausdrücke innen ein', () => {
+    expect(substitute('2*K + Kp - Sqrt(K) + a.K', new Map([['K', '(3+1)'], ['Sqrt', 'x']]))).toBe('2*(3+1) + Kp - Sqrt((3+1)) + a.K');
+    expect([...maskVars({ params: [{ name: 'K' }, { name: 'v' }, { name: 'n' }, { name: 'fehlt' }] }, { K: 'Kp/2', v: [1, 2], n: -1 })]).toEqual([['K', '(Kp/2)'], ['v', '([1 2])'], ['n', '(-1)'], ['fehlt', '0']]);
+    const m: Model = { stopTime: 0.1, step: 0.1, blocks: [blk('U', 'Constant', { Wert: 1 }), amp('2*K', { K: '1.5+1' }), blk('W', 'ToWorkspace')], lines: [ln('U', 'Amp'), ln('Amp', 'W')] };
+    expect(flatten(m).blocks.find(b => b.id === 'Amp/G')!.params.K).toBe('2*(1.5+1)');
+    expect(run(m).recorded.get('W')![0]).toBe(5);
+  });
+
+  it('jede Instanz hat ihre eigenen Werte; innere Masken sehen die äußeren', () => {
+    const a = { ...amp('K', { K: 2 }), id: 'A' }, b = { ...amp('K', { K: 7 }), id: 'B' };
+    // Außen: Maske mit K = 3; innen ein maskierter Verstärker mit K = K + 1 und dem Ausdruck 2*K → 2·(3 + 1) = 8
+    const outer: BlockInstance = { ...blk('Aussen', 'Submodel', { K: 3 }, { blocks: [blk('i', 'SubIn', { Nummer: 1 }), amp('2*K', { K: 'K+1' }), blk('o', 'SubOut', { Nummer: 1 })],
+      lines: [ln('i', 'Amp'), ln('Amp', 'o')] }), mask: { params: [{ name: 'K' }] } };
+    const m: Model = { stopTime: 0.1, step: 0.1, blocks: [blk('U', 'Constant', { Wert: 1 }), a, b, outer, blk('WA', 'ToWorkspace'), blk('WB', 'ToWorkspace'), blk('WC', 'ToWorkspace')],
+      lines: [ln('U', 'A'), ln('U', 'B'), ln('U', 'Aussen'), ln('A', 'WA'), ln('B', 'WB'), ln('Aussen', 'WC')] };
+    const r = run(m);
+    expect([r.recorded.get('WA')![0], r.recorded.get('WB')![0], r.recorded.get('WC')![0]]).toEqual([2, 7, 8]);
+    expect(flatten(m).blocks.find(b => b.id === 'Aussen/Amp/G')!.params.K).toBe('2*(3+1)');
   });
 });
