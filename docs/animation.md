@@ -110,3 +110,12 @@ Startzeit (6.12.2026, Dev-Server, lokal gemessen): Früher übersetzte Roslyn be
 Vorübersetzte Versuche laufen ohne Roslyn (`CompiledScript.cs` benutzt keinen Roslyn-Typ), Roslyn (etwa 3,9 MB Brotli)
 wird für Tutorials gar nicht geladen. Erster Versuch fertig: 12,6 s vorher, 0,8 s jetzt. Wechsel zwischen Versuchen:
 0,5 bis 1,1 s vorher, 40 bis 150 ms jetzt.
+
+### Animation mit Diagramm-Mitteln (8.12.2026)
+
+Neben der Animationsfläche (`Scene`) gibt es den MATLAB-Weg über Grafikobjekte im Diagramm: `Patch`, `Hgtransform` mit
+`Makehgtform`, `Animatedline`, `Drawnow` und `Pause` (`Api/Hg.cs`, Übersicht in [script-api.md](script-api.md)). Er
+braucht keine Formeln über Signale: Das Skript setzt in seiner Schleife oder in `Live` die Matrix einer Gruppe und
+ergänzt Punkte. Für Lehrveranstaltungen, die MATLAB-Code zeigen, ist das der vertrautere Weg; für gestaltete Versuche
+(Wellenmuster, Pfeile, Klicks) bleibt die Animationsfläche. Vergleich am selben Boot: Tutorial-Versuch `boot` (Scene)
+und `examples/skripte/16-segelboot-plot.cs` (nur Diagramm).

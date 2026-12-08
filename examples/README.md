@@ -49,6 +49,7 @@ Mit F5 ausführen.
 | `13-pidtuner` | `PidTuner("Regler")`: interaktiver Reglerentwurf für den PID-Block in `pid-regelkreis` (Modell vorher öffnen), Schieber für Durchtritt und Phasenreserve, „In Block übernehmen“ |
 | `14-sisotool` | `SisoTool`: Wurzelortskurve mit ziehbaren Polen und Nullstellen, Vorgaben als Bereiche; dazu `Breakaway` und `Rlocfind` am Lehrbuchbeispiel 1/(s(s+1)(s+2)) |
 | `15-praktikum-pid-pt1` | Werte für `praktikum-pid-pt1` (hier die Praktikumswerte eintragen), simuliert und plottet w und x, Gegenprobe mit `Feedback` und `LsimResponse`: ohne D-Anteil gleich, mit idealem Differenzierer nach dem Abklingen der Spitze |
+| `16-segelboot-plot` | Segelboot mit Seitenwind nur mit Diagramm-Mitteln: Rumpf als `Patch`, Kurs und Lage über `Hgtransform`/`Makehgtform`, Ruder in einer eigenen Gruppe, Kielwasser als `Animatedline`; `Drawnow` und `Pause` zeigen die Fahrt schon während des Laufs. Erst Steuern, dann Wind, dann Autopilot |
 
 ## C#-Blöcke (`bloecke/`)
 

@@ -713,3 +713,47 @@ Fit P2U 100 %, P1D 50.6 %
 `dotnet/MatPerfekt.Tests/LinAlgReferenceTests.cs` und `LinAlgExtensionTests.cs` prüfen die lineare Algebra an Fällen aus den Testsuiten von numpy und SciPy (Matrixexponential nach Burkardt, CAREX/DAREX-Sammlung für Riccati-Gleichungen), siehe `docs/lineare-algebra-bewertung.md`.
 
 `dotnet/MatPerfekt.Tests/MatlabDocTests.cs` prüft die Funktionen an Beispielen aus der MATLAB-Dokumentation (z. B. `margin(tf(1,[1 2 1 0]))`, `feedback(G,H)`, `inv`, `expm`, `rank(magic(4))`) und an analytisch bekannten Lösungen.
+
+## Grafikobjekte: Patch, Hgtransform, Animatedline (Animation mit Diagramm-Mitteln)
+
+Wie in MATLAB lassen sich Diagramme als einfache Animationsfläche nutzen (`dotnet/MatPerfekt.Compiler/Api/Hg.cs`).
+Gezeichnet wird zweidimensional; z und Drehungen um x/y gehen nur über die Matrix ein.
+
+| MATLAB | MatPerfekt |
+|---|---|
+| `p = patch(x,y,c)`, `'EdgeColor'`, `'FaceAlpha'` | `var p = Patch(x, y, "#2563eb", edge: "none", alpha: 0.5, width: 1)` gefülltes Vieleck; ohne Farbe die nächste Linienfarbe |
+| `t = hgtransform`, `hgtransform('Parent',t)` | `var t = Hgtransform();`, `var u = Hgtransform(t);` Gruppe im aktuellen Diagramm, auch verschachtelt |
+| `t.Matrix = makehgtform('translate',[x y 0],'zrotate',phi)` | `t.Matrix = Makehgtform("translate", new[] { x, y, 0 }, "zrotate", phi)`; Arten `translate`, `scale`, `xrotate`, `yrotate`, `zrotate`, der Reihe nach multipliziert (die letzte wirkt zuerst). `t.Visible = false` verbirgt die Kinder |
+| `patch(...,'Parent',t)`, `plot(...,'Parent',t)`, `text(...,'Parent',t)` | `Patch(t, x, y, …)`, `Plot(t, x, y, color, width, style, label)`, `Text(t, x, y, "Text")` |
+| `h = animatedline('Color',c,'MaximumNumPoints',n)`, `addpoints(h,x,y)`, `clearpoints(h)` | `var h = Animatedline("#888", width: 2, maxPoints: n)`, `h.AddPoints(x, y)` (Zahlen oder Vektoren), `h.ClearPoints()`; auch `Animatedline(t, …)` in einer Gruppe |
+| `drawnow`, `drawnow limitrate` | `Drawnow()`: Im Skript-Editor erscheint der Zwischenstand der Diagramme schon während des Laufs (höchstens etwa 30 Bilder je Sekunde, ohne Änderung nichts). In Rückrufen von `Interact`/`Live` ohne Wirkung, dort gehen die Diagramme nach jedem Takt ohnehin an die Oberfläche |
+| `pause(s)` | `Pause(s)` wartet (höchstens 10 s je Aufruf), in Rückrufen von `Interact`/`Live` ohne Wirkung |
+
+In `Live` (Tutorial und Skript-Editor) verändern `t.Matrix = …` und `h.AddPoints(…)` die Diagramme des Laufs weiter,
+ohne sie neu aufzubauen. Ein neuer `Plot` außerhalb einer Gruppe ersetzt die Diagramme wie bisher. Größeres Beispiel:
+`examples/skripte/16-segelboot-plot.cs` (das Segelboot aus dem Tutorial-Versuch `boot`, nur mit Plot-Mitteln).
+
+### Beispiele
+
+```csharp test
+// Dreieck auf einem Kreis: Gruppe drehen und verschieben, Spur als wachsende Linie
+Figure("Kreisfahrt");
+AxisEqual(); Axis(-7, 7, -7, 7);
+var t = Hgtransform();
+Patch(t, new[] { 1.0, -0.6, -0.6 }, new[] { 0.0, 0.6, -0.6 }, "#2563eb", "none");
+var spur = Animatedline("#999", maxPoints: 50);
+for (double phi = 0; phi < 2 * Math.PI; phi += 0.1)
+{
+    double x = 5 * Math.Cos(phi), y = 5 * Math.Sin(phi);
+    t.Matrix = Makehgtform("translate", new[] { x, y, 0 }, "zrotate", phi + Math.PI / 2);
+    spur.AddPoints(x, y);
+    Drawnow();
+}
+var M = Makehgtform("translate", new[] { 1.0, 2, 0 }, "zrotate", Math.PI / 2);
+var p = M * Mat("1; 0; 0; 1");
+Print($"({Num(Math.Round(p[0, 0], 9))}, {Num(Math.Round(p[1, 0], 9))})");
+```
+
+```text
+(1, 3)
+```

@@ -210,6 +210,7 @@ class ScriptEngine {
               break;
             }
             case 'show': this.showModel(m.model, m.update); say(`Modell mit ${m.model.blocks.length} Blöcken im Diagramm geöffnet`, 'info'); break;
+            case 'figures': this.figures = m.figures; this.changed(); break;
             default: resolve(m);
           }
         };

@@ -8,7 +8,7 @@ import { formatVector } from '../engine/block';
 import { expressionsOf, withValues, workspaceSignals, type Values } from '../engine/expressions';
 import { parse, serialize } from '../model-io';
 import type { ScriptHost } from '../csharp/dotnet';
-import type { Band, Fill, GuideLine, Handle, Point } from '../ui/scope';
+import type { Band, Fill, GuideLine, Handle, Patch, Point } from '../ui/scope';
 import { applyQuery, findModel, type SimQuery } from './sim-request';
 import { findFile, targetPath } from './data-files';
 import { figureSvg } from '../ui/figure-render';
@@ -21,7 +21,13 @@ export interface Series {
   x: number[]; y: number[]; label: string; style?: string; color?: string; width?: number; nolegend?: boolean;
   /** rechte y-Achse (Yyaxis); Fehlerbalken nach unten/oben (Errorbar) */
   axis?: 'left' | 'right'; neg?: number[]; pos?: number[];
+  /** Grafikobjekte (Api/Hg.cs): Kennung (Animatedline), Gruppe (Hgtransform), höchstens so viele Punkte */
+  id?: string; parent?: string; max?: number;
 }
+/** Gefülltes Vieleck (Patch), optional Kind einer Gruppe */
+export interface PatchShape extends Patch { x: number[]; y: number[]; id?: string; parent?: string }
+/** Gruppe (Hgtransform): Matrix 4×4 zeilenweise, wirkt auf die Kinder; parent: übergeordnete Gruppe */
+export interface Group { id: string; parent?: string; matrix: number[]; visible?: boolean }
 /** Ein (Teil-)Diagramm. Felder 0-basiert, zeilenweise; span umfasst ein Rechteck aus Feldern. */
 export interface Axes {
   row: number; col: number; rowSpan: number; colSpan: number;
@@ -30,7 +36,9 @@ export interface Axes {
   xscale: 'linear' | 'log';
   series: Series[];
   /** Zusätze (Ui.cs): Hilfslinien, Bänder, Flächen, Punkte, ziehbare Griffe, gleicher Maßstab */
-  lines?: GuideLine[]; bands?: Band[]; fills?: Fill[]; points?: Point[]; handles?: Handle[]; equal?: boolean;
+  lines?: GuideLine[]; bands?: Band[]; fills?: Fill[]; points?: (Point & { parent?: string })[]; handles?: Handle[]; equal?: boolean;
+  /** Grafikobjekte (Api/Hg.cs): gefüllte Vielecke und Gruppen mit Transformationsmatrix */
+  patches?: PatchShape[]; groups?: Group[];
   /** Gitter (Vorgabe an), Legende (aus, Ecke), rechte y-Achse und welche Seite Plot/YLabel/Axis gerade meinen */
   grid?: boolean; legend?: { show?: boolean; location?: 'ne' | 'nw' | 'se' | 'sw' };
   ylabel2?: string; ylim2?: [number | null, number | null]; yaxis?: 'left' | 'right';
@@ -75,6 +83,10 @@ export interface HostIO {
   files?: Record<string, string>;
   /** Datei in den Projektordner schreiben (im Worker: Nachricht an den Haupt-Thread) */
   writeFile?(path: string, text: string): void;
+  /** Drawnow: Zwischenstand der Diagramme an die Oberfläche (im Skript-Editor gedrosselt), sonst nichts */
+  drawnow?(figures: Figure[]): void;
+  /** Pause(s): warten (im Worker-Lauf), in Takten nichts */
+  pause?(seconds: number): void;
 }
 
 /** Ordnet Blöcke ohne Position von links nach rechts nach ihrer Tiefe im Signalfluss an. */
@@ -126,6 +138,12 @@ export function describeBlocks(): string {
   }).join('\n');
 }
 
+/** hold off: nur die Linien der gewählten Seite und die Zusätze weg, Beschriftungen bleiben */
+function clearAxes(a: Axes) {
+  a.series = a.series.filter(s => (s.axis ?? 'left') !== (a.yaxis ?? 'left'));
+  delete a.lines; delete a.bands; delete a.fills; delete a.points; delete a.handles; delete a.patches; delete a.groups;
+}
+
 /** figures: vorhandene Diagramme. Der erste Plot ersetzt sie, Figure() und Subplot() ergänzen sie, Title() usw. beschriften sie. */
 export function createScriptHost(io: HostIO, figures: Figure[] = []): { host: ScriptHost; figures: Figure[] } {
   let axes: Axes | undefined = figures.at(-1)?.axes.at(-1), old = figures.length > 0;
@@ -139,6 +157,17 @@ export function createScriptHost(io: HostIO, figures: Figure[] = []): { host: Sc
     return axes;
   };
   let open: Model | undefined;
+  /** Der erste Plot (Patch, Gruppe …) nach vorhandenen Diagrammen ersetzt sie */
+  const fresh = () => { if (old) { figures.length = 0; axes = undefined; old = false; } };
+  /** Diagramm, in dem eine Gruppe liegt; ihre Kinder kommen dorthin */
+  const groupAxes = (id: string | undefined): Axes => {
+    if (!id) return currentAxes();
+    for (const f of figures) for (const a of f.axes) if (a.groups?.some(g => g.id === id)) return a;
+    throw new Error('Die Gruppe (Hgtransform) gibt es nicht mehr: Nach Figure, Hold(false) oder Neuzeichnen neu anlegen');
+  };
+  const findSeries = (id: string) => { for (const f of figures) for (const a of f.axes) { const s = a.series.find(x => x.id === id); if (s) return s; } };
+  /** Pause und Drawnow im Skript: Zwischenstände nur, wenn sich seit dem letzten etwas geändert hat */
+  let drawn = 0, changes = 0;
   /** Modell für Sim/Linearize: aus dem Projekt oder dem Skript, mit den Parametern dieses Laufs und berechneten Ausdrücken */
   const prepared = (q: SimQuery) => {
     const source = q.name !== undefined ? structuredClone(findModel(io.models ?? {}, q.name)) : withContent(modelFromScript(JSON.stringify(q.model)), open);
@@ -195,7 +224,44 @@ export function createScriptHost(io: HostIO, figures: Figure[] = []): { host: Sc
         (a.fills ??= []).push({ x: n(f.x), y0: n(f.y0), y1: n(f.y1), color: f.color });
         return 'null';
       }
-      case 'point': { const a = currentAxes(); (a.points ??= []).push(JSON.parse(json)); return 'null'; }
+      case 'point': { const q = JSON.parse(json), a = groupAxes(q.parent); changes++; (a.points ??= []).push(q); return 'null'; }
+      case 'patch': {
+        const q = JSON.parse(json) as Omit<PatchShape, 'x' | 'y'> & { x: (number | null)[]; y: (number | null)[] };
+        if (!q.parent) fresh();
+        const a = groupAxes(q.parent);
+        if (a.hold === false && !q.parent) clearAxes(a);
+        changes++;
+        (a.patches ??= []).push({ ...q, x: q.x.map(v => v ?? NaN), y: q.y.map(v => v ?? NaN) });
+        return 'null';
+      }
+      case 'hgtransform': {
+        const g = JSON.parse(json) as Group;
+        if (!g.parent) fresh();
+        const a = groupAxes(g.parent);
+        changes++;
+        (a.groups ??= []).push(g);
+        return 'null';
+      }
+      case 'hg-set': {
+        const q = JSON.parse(json) as { id: string; matrix?: number[]; visible?: boolean };
+        for (const f of figures) for (const a of f.axes) for (const g of a.groups ?? []) if (g.id === q.id) {
+          if (q.matrix) g.matrix = q.matrix;
+          if (q.visible !== undefined) g.visible = q.visible;
+          changes++;
+        }
+        return 'null';
+      }
+      case 'al-add': {
+        const q = JSON.parse(json) as { id: string; x: (number | null)[]; y: (number | null)[] }, s = findSeries(q.id);
+        if (!s) return 'null'; // nach Neuzeichnen nicht mehr da
+        for (let i = 0; i < q.x.length; i++) { s.x.push(q.x[i] ?? NaN); s.y.push(q.y[i] ?? NaN); }
+        if (s.max && s.x.length > s.max) { s.x.splice(0, s.x.length - s.max); s.y.splice(0, s.y.length - s.max); }
+        changes++;
+        return 'null';
+      }
+      case 'al-clear': { const s = findSeries((JSON.parse(json) as { id: string }).id); if (s) { s.x = []; s.y = []; changes++; } return 'null'; }
+      case 'drawnow': if (changes !== drawn) { drawn = changes; io.drawnow?.(figures); } return 'null';
+      case 'pause': io.pause?.((JSON.parse(json) as { seconds: number }).seconds); return 'null';
       case 'handle': { const a = currentAxes(); (a.handles ??= []).push(JSON.parse(json)); return 'null'; }
       case 'labels': {
         const l = JSON.parse(json) as Partial<Pick<Axes, 'title' | 'xlabel' | 'ylabel' | 'xlim' | 'ylim' | 'xscale' | 'equal' | 'grid'>>, a = currentAxes();
@@ -226,18 +292,17 @@ export function createScriptHost(io: HostIO, figures: Figure[] = []): { host: Sc
         return 'null';
       }
       case 'plot': {
-        const { x, y, label, style, color, width, nolegend, neg, pos } = JSON.parse(json) as {
+        const { x, y, label, style, color, width, nolegend, neg, pos, id, parent, max } = JSON.parse(json) as {
           x: (number | null)[]; y: (number | null)[]; label: string; style?: string; color?: string; width?: number; nolegend?: boolean; neg?: (number | null)[]; pos?: (number | null)[];
+          id?: string; parent?: string; max?: number;
         };
-        if (old) { figures.length = 0; axes = undefined; old = false; }
-        const a = currentAxes(), num = (v: (number | null)[]) => v.map(e => e ?? NaN);
-        if (a.hold === false) {
-          // hold off: nur die Linien der gewählten Seite und die Zusätze weg, Beschriftungen bleiben
-          a.series = a.series.filter(s => (s.axis ?? 'left') !== (a.yaxis ?? 'left'));
-          delete a.lines; delete a.bands; delete a.fills; delete a.points; delete a.handles;
-        }
+        if (!parent) fresh();
+        const a = groupAxes(parent), num = (v: (number | null)[]) => v.map(e => e ?? NaN);
+        if (a.hold === false && !parent) clearAxes(a);
+        changes++;
         a.series.push({ x: num(x), y: num(y), label: nolegend ? '' : label || `y${a.series.length + 1}`, style, color, width, nolegend,
-          ...(a.yaxis === 'right' ? { axis: 'right' as const } : {}), ...(neg ? { neg: num(neg) } : {}), ...(pos ? { pos: num(pos) } : {}) });
+          ...(a.yaxis === 'right' ? { axis: 'right' as const } : {}), ...(neg ? { neg: num(neg) } : {}), ...(pos ? { pos: num(pos) } : {}),
+          ...(id ? { id } : {}), ...(parent ? { parent } : {}), ...(max ? { max } : {}) });
         return 'null';
       }
       case 'simulate': {

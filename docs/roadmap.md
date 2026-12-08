@@ -246,3 +246,9 @@ Stand 6.12.2026: Punkt 1 ist weitgehend erledigt, aus Punkt 3 und 4 die BORIS-Bl
 ## Offene Fragen
 
 - ~~Wird `.mat`-Import gebraucht, oder reicht CSV?~~ CSV reicht, kein `.mat` (Klaus, 5.12.2026).
+
+## Nachträge 8.12.2026: Plot-Animation, Versuchsbereich, Workspace aus Tutorials, Apps
+
+| Funktion | MATLAB | Stand |
+|---|---|---|
+| Grafikobjekte für Animationen | `patch`, `hgtransform`, `makehgtform`, `animatedline`, `addpoints`, `drawnow`, `pause` | **Erledigt 8.12.2026:** `Patch` (Füllung, Rand, Deckkraft), `Hgtransform` (verschachtelt, `Matrix`, `Visible`) mit Kindern `Patch`/`Plot`/`Text`/`Animatedline`, `Makehgtform` (translate, scale, x/y/zrotate), `Animatedline` mit `AddPoints`/`ClearPoints`/`maxPoints`, `Drawnow` schickt im Skript-Editor gedrosselt Zwischenstände, `Pause`. Gezeichnet zweidimensional. Beispiel `skripte/16-segelboot-plot`. Offen: 3D, `Faces`/`Vertices`-Form von patch, Farbverläufe |

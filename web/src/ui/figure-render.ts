@@ -1,13 +1,51 @@
 // Diagramme aus Skripten zeichnen: Teilbild → Optionen für drawPlotOn, ganze Figure als SVG (Export, Exportgraphics).
-import type { Axes, Figure } from '../script/host';
-import { drawPlotOn, type Ctx2D, type PlotOptions, type Plotted } from './scope';
+import type { Axes, Figure, Group, Series } from '../script/host';
+import { drawPlotOn, type Ctx2D, type PlotOptions, type PlotSeries, type Plotted } from './scope';
 import { SvgContext } from './svg-context';
+
+/** Matrix einer Gruppe samt ihrer übergeordneten (4×4 zeilenweise); null: verborgen oder unbekannt */
+function worldMatrix(groups: Group[], id: string, depth = 0): number[] | null {
+  const g = groups.find(x => x.id === id);
+  if (!g || g.visible === false || depth > 32) return null;
+  if (!g.parent) return g.matrix;
+  const p = worldMatrix(groups, g.parent, depth + 1);
+  if (!p) return null;
+  const m = new Array<number>(16).fill(0);
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) for (let k = 0; k < 4; k++) m[i * 4 + j] += p[i * 4 + k] * g.matrix[k * 4 + j];
+  return m;
+}
+
+/** Punkte durch die Matrix (z = 0, gezeichnet wird x/y) */
+function apply(m: number[], x: ArrayLike<number>, y: ArrayLike<number>): { x: number[]; y: number[] } {
+  const ox: number[] = [], oy: number[] = [];
+  for (let i = 0; i < x.length; i++) { ox.push(m[0] * x[i] + m[1] * y[i] + m[3]); oy.push(m[4] * x[i] + m[5] * y[i] + m[7]); }
+  return { x: ox, y: oy };
+}
+
+/** Kinder von Gruppen (Hgtransform) an ihre Stelle bringen; verborgene fallen weg */
+function placed<T extends { parent?: string }>(a: Axes, items: T[] | undefined, move: (t: T, m: number[]) => T): T[] | undefined {
+  if (!items || !a.groups?.length || !items.some(t => t.parent)) return items;
+  const out: T[] = [];
+  for (const t of items) {
+    if (!t.parent) { out.push(t); continue; }
+    const m = worldMatrix(a.groups, t.parent);
+    if (m) out.push(move(t, m));
+  }
+  return out;
+}
+
+/** Linien eines Teilbilds, Kinder von Gruppen schon transformiert */
+export function seriesOf(a: Axes): PlotSeries[] {
+  return placed<Series>(a, a.series, (s, m) => ({ ...s, ...apply(m, s.x, s.y) }))!;
+}
 
 /** Optionen für drawPlot aus einem Teilbild; extra: z. B. Messlinien */
 export function axesOptions(a: Axes, extra: PlotOptions = {}): PlotOptions {
   return {
     title: a.title, xlabel: a.xlabel, ylabel: a.ylabel, xlim: a.xlim, ylim: a.ylim, xscale: a.xscale,
-    lines: a.lines, bands: a.bands, fills: a.fills, points: a.points, handles: a.handles, equal: a.equal,
+    lines: a.lines, bands: a.bands, fills: a.fills, handles: a.handles, equal: a.equal,
+    patches: placed(a, a.patches, (p, m) => ({ ...p, ...apply(m, p.x, p.y) })),
+    points: placed(a, a.points, (q, m) => { const r = apply(m, [q.x], [q.y]); return { ...q, x: r.x[0], y: r.y[0] }; }),
     grid: a.grid, legend: a.legend, ylabel2: a.ylabel2, ylim2: a.ylim2, ...extra,
   };
 }
@@ -20,7 +58,7 @@ export function paintFigure(g: Ctx2D, f: Figure, width: number, cellHeight: numb
   f.axes.forEach((a, k) => {
     const ox = a.col * cw, oy = top + a.row * cellHeight;
     g.save(); g.translate(ox, oy);
-    const p = drawPlotOn(g, cw * a.colSpan, cellHeight * a.rowSpan, a.series, axesOptions(a));
+    const p = drawPlotOn(g, cw * a.colSpan, cellHeight * a.rowSpan, seriesOf(a), axesOptions(a));
     if (p) after?.(k, p, a);
     g.restore();
   });

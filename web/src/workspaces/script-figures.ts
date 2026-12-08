@@ -12,7 +12,7 @@ import { scripts } from '../script/engine';
 import type { Axes, Figure } from '../script/host';
 import { measureTable } from '../ui/measure-table';
 import { drawPlot, type Plotted } from '../ui/scope';
-import { axesOptions, paintFigure } from '../ui/figure-render';
+import { axesOptions, paintFigure, seriesOf } from '../ui/figure-render';
 import { DrawTools } from '../ui/draw-tools';
 import { paintDrawings, type Drawing } from '../ui/drawings';
 import { saveImage } from '../ui/export-image';
@@ -47,7 +47,7 @@ export class ScriptFigures extends LitElement {
       t = new DrawTools({
         axes: canvas => {
           const a = f.axes[Number(canvas.dataset.axis)], p = a && this.plotted.get(a);
-          return p ? [{ index: Number(canvas.dataset.axis), plotted: p, curves: a.series, guides: a.lines }] : [];
+          return p ? [{ index: Number(canvas.dataset.axis), plotted: p, curves: seriesOf(a), guides: a.lines }] : [];
         },
         get: () => this.drawings.get(this.key(f)) ?? [],
         set: d => { this.drawings.set(this.key(f), d); this.requestUpdate(); },
@@ -67,8 +67,8 @@ export class ScriptFigures extends LitElement {
     this.figEls?.forEach((el, i) => el.querySelectorAll('canvas').forEach((c, k) => {
       const a = scripts.figures[i]?.axes[k];
       if (!a) return;
-      const p = drawPlot(c, a.series, axesOptions(a, { cursors: this.cursors.get(a) }));
-      if (p) { this.plotted.set(a, p); this.toolsOf(scripts.figures[i]).paint(c.getContext('2d')!, k, p, a.series, { guides: a.lines, xUnit: isTime(a.xlabel) ? ' s' : '' }); }
+      const p = drawPlot(c, seriesOf(a), axesOptions(a, { cursors: this.cursors.get(a) }));
+      if (p) { this.plotted.set(a, p); this.toolsOf(scripts.figures[i]).paint(c.getContext('2d')!, k, p, seriesOf(a), { guides: a.lines, xUnit: isTime(a.xlabel) ? ' s' : '' }); }
     }));
   }
 
@@ -78,7 +78,7 @@ export class ScriptFigures extends LitElement {
     const cell = canvases.length ? canvases[0].clientHeight / (f.axes[0]?.rowSpan ?? 1) : 300;
     const d = this.drawings.get(this.key(f)) ?? [];
     return saveImage(kind, f.title || f.axes[0]?.title || '', width, (f.title ? 24 : 0) + cell * f.rows,
-      g => paintFigure(g, f, width, cell, (k, p, a) => paintDrawings(g, p, d[k] ?? [], a.series, { guides: a.lines, xUnit: isTime(a.xlabel) ? ' s' : '' })));
+      g => paintFigure(g, f, width, cell, (k, p, a) => paintDrawings(g, p, d[k] ?? [], seriesOf(a), { guides: a.lines, xUnit: isTime(a.xlabel) ? ' s' : '' })));
   }
 
   /** Messlinien an oder aus; neu gesetzt bei einem und zwei Dritteln des sichtbaren Bereichs (bei log. Achse geometrisch) */

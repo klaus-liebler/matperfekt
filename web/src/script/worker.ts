@@ -46,6 +46,8 @@ export type FromWorker =
   | { type: 'assisted'; id: number; result: Assist | null }
   | { type: 'evaluated'; id: number; values: Values }
   | { type: 'done'; result: ScriptResult; figures: Figure[] }
+  /** Drawnow mitten im Lauf: Zwischenstand der Diagramme */
+  | { type: 'figures'; figures: Figure[] }
   /** Bedienelemente, Messwerte, Linienschreiber, Flächen eines interaktiven Skripts */
   | { type: 'ui'; updates: UiUpdate[] }
   /** Antwort auf dispatch; figures nur, wenn neu gezeichnet wurde */
@@ -57,6 +59,22 @@ setLoadReporter(state => post({ type: 'loading', state }));
 let compiledBlocks: string | undefined;
 /** Verbindung des letzten Laufs: Rückrufe aus Interact/Live brauchen dieselbe (Simulieren, Ausgabe …) */
 let lastIo: HostIO | undefined;
+/** Diagramme des letzten Laufs: Takte (Live) ändern Gruppen und wachsende Linien darin */
+let lastFigures: Figure[] = [];
+/** Ops, die Diagramme ändern (dann gehen sie mit der Antwort auf dispatch zurück) */
+const DRAWS = new Set(['figure', 'subplot', 'redraw', 'guide', 'band', 'fill', 'point', 'handle', 'labels', 'hold', 'yyaxis', 'legend', 'plot', 'patch', 'hgtransform', 'hg-set', 'al-add', 'al-clear']);
+
+/** Pause(s) im Lauf: warten, ohne den Worker freizugeben (das Skript läuft synchron) */
+function busyWait(seconds: number) {
+  const end = performance.now() + Math.min(10, Math.max(0, seconds)) * 1000;
+  while (performance.now() < end) { /* warten */ }
+}
+
+/** Drawnow: höchstens etwa 30 Zwischenstände je Sekunde */
+function throttled(send: (f: Figure[]) => void) {
+  let last = -Infinity;
+  return (f: Figure[]) => { const now = performance.now(); if (now - last >= 33) { last = now; send(f); } };
+}
 
 /** Die C#-Blöcke des Projekts auch hier übersetzen, damit Skripte sie nutzen können. */
 async function ensureBlocks(source: string) {
@@ -103,11 +121,12 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
   }
   if (msg.type === 'dispatch') {
     if (!lastIo) { post({ type: 'dispatched', id: msg.id, error: 'Es ist noch kein Skript gelaufen' }); return; }
-    let redrawn = false;
-    const { host, figures } = createScriptHost({ ...lastIo, ui: updates => post({ type: 'ui', updates }) }, []);
-    const plain = host;
-    const error = await dispatchUi(msg.json, (op, json) => { if (op === 'redraw') redrawn = true; return plain(op, json); }).catch(e => (e as Error).message);
-    post({ type: 'dispatched', id: msg.id, error: error || undefined, figures: redrawn || figures.length ? figures : undefined });
+    // Weiter in den Diagrammen des Laufs (Hgtransform, Animatedline); der erste Plot ersetzt sie wie bisher
+    let drew = false;
+    const { host, figures } = createScriptHost({ ...lastIo, ui: updates => post({ type: 'ui', updates }), drawnow: undefined, pause: undefined }, lastFigures);
+    const error = await dispatchUi(msg.json, (op, json) => { if (DRAWS.has(op)) drew = true; return host(op, json); }).catch(e => (e as Error).message);
+    lastFigures = figures;
+    post({ type: 'dispatched', id: msg.id, error: error || undefined, figures: drew ? figures : undefined });
     return;
   }
   if (msg.type !== 'run') return;
@@ -130,6 +149,8 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       vars: vars => post({ type: 'vars', vars }),
       profile: lines => post({ type: 'profile', lines }),
       ui: updates => post({ type: 'ui', updates }),
+      drawnow: throttled(figures => post({ type: 'figures', figures })),
+      pause: busyWait,
       models: msg.models,
       files: msg.files ?? {},
       writeFile: msg.canWrite ? (path, text) => post({ type: 'write', path, text }) : undefined,
@@ -137,6 +158,7 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
     lastIo = io;
     const { host, figures } = createScriptHost(io, msg.figures);
     const result = await runCSharpScript(msg.source, host, text => post({ type: 'progress', text }), msg.mode === 'command' ? 'RunCommand' : msg.mode === 'profile' ? 'RunProfile' : 'RunScript', msg.compiled);
+    lastFigures = figures;
     post({ type: 'done', result, figures });
   } catch (err) {
     post({ type: 'failed', message: (err as Error).message, stack: (err as Error).stack });

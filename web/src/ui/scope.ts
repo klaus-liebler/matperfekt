@@ -32,6 +32,8 @@ export interface GuideLine { x?: number; y?: number; text?: string; color?: stri
 export interface Band { x?: [number, number]; y?: [number, number]; color?: string }
 /** Gefüllte Fläche zwischen y0 (Zahl oder Verlauf) und y1 über x */
 export interface Fill { x: ArrayLike<number>; y0: ArrayLike<number> | number; y1: ArrayLike<number>; color?: string; label?: string }
+/** Gefülltes Vieleck (Patch): Füllfarbe, Randfarbe ("none": ohne Rand), Deckkraft 0…1 der Füllung, Randbreite */
+export interface Patch { x: ArrayLike<number>; y: ArrayLike<number>; color?: string; edge?: string; alpha?: number; width?: number }
 /** Beschrifteter Punkt; marker: o (Kreis, Standard), x (Kreuz), s (Quadrat), none (nur Text, wie text in MATLAB) */
 export interface Point { x: number; y: number; color?: string; label?: string; text?: string; marker?: 'o' | 'x' | 's' | 'none' }
 /** Ziehbarer Griff */
@@ -59,6 +61,7 @@ export interface PlotOptions {
   lines?: GuideLine[];
   bands?: Band[];
   fills?: Fill[];
+  patches?: Patch[];
   points?: Point[];
   handles?: Handle[];
   /** gleicher Maßstab auf beiden Achsen (s-Ebene, Ortskurve) */
@@ -69,6 +72,26 @@ export interface PlotOptions {
   legend?: { show?: boolean; location?: 'ne' | 'nw' | 'se' | 'sw' };
   /** rechte y-Achse (Series mit axis "right"): Beschriftung und Grenzen */
   ylabel2?: string; ylim2?: [number | null, number | null];
+}
+
+/** Farbnamen wie in MATLAB (Kürzel) und die häufigsten CSS-Namen, für Deckkraft als rgba */
+const NAMED: Record<string, string> = {
+  r: '#ff0000', g: '#00ff00', b: '#0000ff', k: '#000000', w: '#ffffff', y: '#ffff00', c: '#00ffff', m: '#ff00ff',
+  red: '#ff0000', green: '#008000', blue: '#0000ff', black: '#000000', white: '#ffffff', yellow: '#ffff00', cyan: '#00ffff', magenta: '#ff00ff',
+  gray: '#808080', grey: '#808080', orange: '#ffa500', brown: '#a52a2a', navy: '#000080', lime: '#00ff00', purple: '#800080',
+};
+/** Farbe mit Deckkraft (Patch): #rgb, #rrggbb, rgb(…) und Namen; Unbekanntes bleibt deckend */
+export function withAlpha(color: string, alpha: number): string {
+  const named = NAMED[color.trim().toLowerCase()];
+  if (named) color = named;
+  if (alpha >= 1) return color;
+  let m = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(color);
+  if (m) return `rgba(${m.slice(1).map(h => parseInt(h + h, 16)).join(',')},${alpha})`;
+  m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(color);
+  if (m) return `rgba(${m.slice(1).map(h => parseInt(h, 16)).join(',')},${alpha})`;
+  m = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/i.exec(color);
+  if (m) return `rgba(${m[1]},${m[2]},${m[3]},${alpha})`;
+  return color;
 }
 
 /** Was drawPlotOn von CanvasRenderingContext2D braucht; SvgContext bildet es als SVG nach. */
@@ -154,6 +177,7 @@ export function drawPlotOn(g: Ctx2D, w: number, h: number, input: PlotSeries[], 
     grow(yr, v); grow(xr, xv);
   };
   for (const f of opts.fills ?? []) for (let i = 0; i < f.x.length; i++) { extend(f.x[i], f.y1[i]); extend(f.x[i], typeof f.y0 === 'number' ? f.y0 : f.y0[i]); }
+  for (const p of opts.patches ?? []) for (let i = 0; i < p.x.length; i++) extend(p.x[i], p.y[i]);
   for (const q of [...(opts.points ?? []), ...(opts.handles ?? [])]) extend(q.x, q.y);
   let { lo, hi } = yr, { lo: x0, hi: x1 } = xr, { lo: lo2, hi: hi2 } = yr2;
   const fix = (v: number | null | undefined, auto: number) => (v ?? null) !== null && Number.isFinite(v) ? v! : auto;
@@ -251,6 +275,21 @@ export function drawPlotOn(g: Ctx2D, w: number, h: number, input: PlotSeries[], 
     for (let i = f.x.length - 1; i >= 0; i--) { const px = X(lx(f.x[i])), py = Y(y0(i)); if (Number.isFinite(px) && Number.isFinite(py)) g.lineTo(px, py); }
     g.closePath(); g.fill();
   }
+  opts.patches?.forEach((p, k) => {
+    g.beginPath();
+    let first = true;
+    for (let i = 0; i < p.x.length; i++) {
+      const px = X(lx(p.x[i])), py = Y(p.y[i]);
+      if (!Number.isFinite(px) || !Number.isFinite(py)) continue;
+      if (first) { g.moveTo(px, py); first = false; } else g.lineTo(px, py);
+    }
+    if (first) return;
+    g.closePath();
+    const fill = p.color ?? c.series[k % c.series.length];
+    if (fill !== 'none') { g.fillStyle = withAlpha(fill, p.alpha ?? 1); g.fill(); }
+    const edge = p.edge ?? (opts.dark ? '#e5e7eb' : '#334');
+    if (edge !== 'none' && (p.width ?? 1) > 0) { g.strokeStyle = edge; g.lineWidth = p.width ?? 1; g.stroke(); }
+  });
   g.font = '11px system-ui';
   for (const l of opts.lines ?? []) {
     g.strokeStyle = g.fillStyle = l.color ?? c.label; g.lineWidth = 1; g.setLineDash([5, 4]); g.beginPath();

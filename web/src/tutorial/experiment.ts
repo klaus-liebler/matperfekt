@@ -87,6 +87,7 @@ export class Experiment {
       case 'progress': this.status = m.text; this.changed(); break;
       case 'print': if (m.kind === 'error') { this.error = m.text; this.changed(); } else console.info(m.text); break;
       case 'ui': this.apply(m.updates); break;
+      case 'figures': this.setFigures(m.figures); this.changed(); break;
       case 'show': {
         const i = this.items.findIndex(x => x.kind === 'model'), item: Item = { kind: 'model', model: m.model, version: ++this.shown };
         if (i >= 0) this.items[i] = item; else this.items.push(item);
