@@ -16,7 +16,7 @@ namespace MatPerfekt.Tests;
 /// *_ergebnisse.json im Ordner (auch octave_ergebnisse.json) einen Bericht bericht_*.md, schlägt aber nie fehl.
 /// </summary>
 [Collection("Host")]
-public class MatlabVergleichTests
+public partial class MatlabVergleichTests
 {
     private readonly ITestOutputHelper output;
     public MatlabVergleichTests(ITestOutputHelper output) { this.output = output; Host.Call = (op, json) => "null"; }
@@ -331,6 +331,9 @@ public class MatlabVergleichTests
         new("pidtune.g2.pi.wc", () => PidWerte(Pidtune(G2, "PI", 1)), Tol: 0.05, Info: true),
         new("pidtune.g5.pid", () => PidWerte(Pidtune(G5, "PID")), Tol: 0.05, Info: true),
         new("pidtune.g5.pidf", () => PidWerte(Pidtune(G5, "PIDF", 3)), Tol: 0.05, Info: true),
+
+        // ---------- Systemidentifikation (MatlabVergleichTests.Ident.cs) ----------
+        .. IdentAufgaben,
     ];
 
     // margin rechnet MATLAB auf etwa 1e-4 genau (siehe margin.*), allmargin ebenso. Totzeit: unendlich viele

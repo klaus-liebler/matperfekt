@@ -82,6 +82,23 @@ async function signalEditor() {
   else editor.select({ kind: 'block', id });
 }
 
+/** Systemidentifikation: Messdaten wählen (IdData oder zwei TimeSeries als Ausgang und Eingang), dann SystemIdentification(...). */
+async function identApp() {
+  const items: ListDialogItem[] = output.vars.filter(v => v.type === 'IdData')
+    .map(v => ({ id: `${v.name}, ${JSON.stringify(v.name)}`, label: v.name, detail: `IdData: ${v.value}`, group: 'Messdaten im Workspace' }));
+  const series = output.vars.filter(v => v.type === 'TimeSeries');
+  for (const y of series) for (const u of series)
+    if (y !== u && items.length < 30) items.push({ id: `${y.name}, ${u.name}`, label: `y = ${y.name}, u = ${u.name}`, detail: 'zwei Signale, z. B. aus „To Workspace“', group: 'Signale (Ausgang, Eingang)' });
+  if (!items.length) {
+    await messageDialog({ title: 'Systemidentifikation', message: [
+      'Es gibt noch keine Messdaten.',
+      'Im Command Window anlegen, z. B. d = new IdData(y, u, 0.1), oder nach einem Lauf zwei Signale aus „To Workspace“ nutzen.'] });
+    return;
+  }
+  const pick = await listDialog({ title: 'Systemidentifikation', message: 'Welche Messdaten?', items, confirm: 'Systemidentifikation starten' });
+  if (pick) await runApp(`SystemIdentification(${pick});`);
+}
+
 export const APPS: MatApp[] = [
   {
     id: 'pidtuner', title: 'PID Tuner', group: 'Regelungstechnik', available: true,
@@ -102,10 +119,10 @@ export const APPS: MatApp[] = [
     },
   },
   {
-    id: 'ident', title: 'System­identifikation', group: 'Regelungstechnik', available: false,
-    description: 'Modell aus Messdaten schätzen (bis dahin im Skript: Tfest, Procest, Compare)',
+    id: 'ident', title: 'System­identifikation', group: 'Regelungstechnik', available: true,
+    description: 'Modelle aus Messdaten schätzen und vergleichen: IdData oder zwei Signale (Ausgang, Eingang) aus dem Workspace',
     icon: `${axes}<path d="M5 25C11 25 13 9 29 8" fill="none" stroke="${G}" stroke-width="2.5"/><g fill="${B}"><circle cx="8" cy="23" r="1.8"/><circle cx="12" cy="18" r="1.8"/><circle cx="15" cy="14" r="1.8"/><circle cx="19" cy="12" r="1.8"/><circle cx="23" cy="9" r="1.8"/><circle cx="27" cy="9.5" r="1.8"/></g>`,
-    start() {},
+    start: identApp,
   },
   {
     id: 'signal-editor', title: 'Signal Editor', group: 'Signale', available: true,

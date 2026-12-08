@@ -121,7 +121,7 @@ Automatisierungstechnik im Bachelor. **Im Browser:** ob und wie es ohne Server g
 | Statistics and Machine Learning Toolbox | teilweise | Mean, Median, Std, Var, Statistik der Messlinien | gering | ja |
 | Symbolic Math Toolbox | nicht geplant | kein symbolisches Rechnen (Klaus, Vorgabe 5) | mittel | aufwendig |
 | System Composer | nicht geplant | – | gering | – |
-| System Identification Toolbox | teilweise | Skript-API IdData, Procest (P1D/P2D/PTn mit Totzeit, Start aus T_E/T_B), Tfest, Compare (Fit in %); Lehrkern der Toolbox in der Roadmap (8.12.2026): Arx/Armax/Oe/Bj/N4sid/Ssest, Idinput, Spa/Etfe, Resid, rekursiv, Fenster | hoch | ja |
+| System Identification Toolbox | weitgehend | Lehrkern seit 8.12.2026: IdData (Detrend, Idfilt, Resample, Merge), Idinput, Impulseest/Spa/Etfe/Cra, Arx/Armax/Oe/Bj/N4sid/Ssest/Tfest/Procest (T_E/T_B)/Greyest, RecursiveArx, Predict/Compare/Resid/Aic/Fpe/Present, Fenster „Systemidentifikation“; Zahlen wie MATLAB R2025b (docs/systemidentifikation.md). Fehlt: nichtlineare Modelle (nlarx, Hammerstein-Wiener), MIMO | hoch | ja |
 | Text Analytics Toolbox | nicht geplant | – | gering | – |
 | UAV Toolbox | nicht geplant | – | gering | – |
 | Vehicle Dynamics Blockset | nicht geplant | – | gering | – |

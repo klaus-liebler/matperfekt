@@ -354,6 +354,50 @@ R = t(R, 'pidtune.g2.pi.wc', @() pidwerte(pidtune(G2, 'PI', 1)));
 R = t(R, 'pidtune.g5.pid', @() pidwerte(pidtune(G5, 'PID')));
 R = t(R, 'pidtune.g5.pidf', @() pidwerte(pidtune(G5, 'PIDF', 3)));
 
+%% ---------------- Systemidentifikation (System Identification Toolbox) ----------------
+% Daten aus ident_daten.m (eingecheckt), Anfangsbedingungen null wie in MatPerfekt
+if ~exist('OCTAVE_VERSION', 'builtin')
+    ordner = fileparts(mfilename('fullpath'));
+    dA = readmatrix(fullfile(ordner, 'ident_armax.csv')); za = iddata(dA(:, 2), dA(:, 1), 1);
+    dB = readmatrix(fullfile(ordner, 'ident_bj.csv')); zb = iddata(dB(:, 2), dB(:, 1), 1);
+    dK = readmatrix(fullfile(ordner, 'ident_kont.csv')); zk = iddata(dK(:, 3), dK(:, 2), 0.1);
+    mArx = arx(za, [2 2 1], arxOptions('InitialCondition', 'zero'));
+    R = t(R, 'id.arx.221', @() [mArx.A mArx.B]);
+    R = t(R, 'id.arx.221.std', @() sqrt(diag(getcov(mArx)))');
+    R = t(R, 'id.arx.221.fit', @() mArx.Report.Fit.FitPercent);
+    R = t(R, 'id.arx.221.mse', @() mArx.Report.Fit.MSE);
+    R = t(R, 'id.arx.221.fpe', @() fpe(mArx));
+    R = t(R, 'id.arx.221.aic', @() aic(mArx, 'AIC'));
+    R = t(R, 'id.arx.221.noisevariance', @() mArx.NoiseVariance);
+    mArmax = armax(za, [2 2 2 1], armaxOptions('InitialCondition', 'zero'));
+    R = t(R, 'id.armax.2221', @() [mArmax.A mArmax.B mArmax.C]);
+    R = t(R, 'id.armax.2221.std', @() sqrt(diag(getcov(mArmax)))');
+    R = t(R, 'id.armax.2221.fit', @() mArmax.Report.Fit.FitPercent);
+    mOe = oe(zb, [2 2 1], oeOptions('InitialCondition', 'zero'));
+    R = t(R, 'id.oe.221', @() [mOe.B mOe.F]);
+    R = t(R, 'id.oe.221.fit', @() mOe.Report.Fit.FitPercent);
+    mBj = bj(zb, [2 1 1 2 1], bjOptions('InitialCondition', 'zero'));
+    R = t(R, 'id.bj.21121', @() [mBj.B mBj.C mBj.D mBj.F]);
+    R = t(R, 'id.bj.21121.mse', @() mBj.Report.Fit.MSE);
+    mFir = impulseest(za, 20, 0, impulseestOptions('RegularizationKernel', 'none', 'PW', 0));
+    R = t(R, 'id.impulseest.20', @() mFir.Numerator);
+    R = t(R, 'id.spa.30', @() squeeze(freqresp(spa(za, 30, [0.1 0.5 1 2]), [0.1 0.5 1 2])));
+    R = t(R, 'id.n4sid.2', @() squeeze(freqresp(n4sid(za, 2, 'Feedthrough', 0), [0.1 0.5 1 2])));
+    R = t(R, 'id.predict.armax.5', @() auswahl(getfield(predict(mArmax, za, 5, predictOptions('InitialCondition', 'z')), 'OutputData'), [10 50 100 500 1000]));
+    R = t(R, 'id.compare.oe', @() nth(2, 3, @compare, zb, mOe, compareOptions('InitialCondition', 'z')));
+    R = t(R, 'id.compare.armax.1', @() nth(2, 3, @compare, za, mArmax, 1, compareOptions('InitialCondition', 'z')));
+    R = t(R, 'id.rarx.221', @() rarxEnde(za));
+    R = t(R, 'id.tfest.kont', @() tfAlle(tfest(zk, 2, 0, tfestOptions('InitialCondition', 'zero'))));
+    R = t(R, 'id.ssest.kont.pole', @() pole(ssest(zk, 2, 'DisturbanceModel', 'none', ssestOptions('InitialState', 'zero'))));
+    R = t(R, 'id.procest.p2u', @() pwerte(procest(zk, 'P2U', procestOptions('DisturbanceModel', 'none', 'InitialCondition', 'zero'))));
+    R = t(R, 'id.d2c.zoh', @() tfAlle(d2c(tf([0.1 0.05], [1 -1.2 0.4], 0.1))));
+    R = t(R, 'id.d2c.tustin', @() tfAlle(d2c(tf([0.1 0.05], [1 -1.2 0.4], 0.1), 'tustin')));
+    R = t(R, 'id.d2c.ss', @() tfAlle(d2c(ss([0.9 0.1; -0.2 0.7], [0; 1], [1 0], 0, 0.5))));
+end
+R = t(R, 'sig.butter.4.03', @() nthAlle(@butter, 2, 4, 0.3));
+R = t(R, 'sig.butter.3.06.high', @() nthAlle(@butter, 2, 3, 0.6, 'high'));
+R = t(R, 'sig.filtfilt', @() auswahl(filtfilt([0.2 0.3], [1 -0.5], sin((1:50)' / 3) + (1:50)' / 50), [1 10 25 40 50]));
+
 schreiben(datei, R);
 fprintf('%d Aufgaben, %d mit Fehler, geschrieben nach %s\n', size(R, 1), sum(~cellfun(@isempty, R(:, 3))), datei);
 end
@@ -405,6 +449,36 @@ function p = kuerzen(p)
 p = p(:)';
 k = find(abs(p) > 1e-12 * max(abs(p)), 1);
 if isempty(k), p = 0; else, p = p(k:end); end
+end
+
+function v = auswahl(x, idx)
+v = x(idx);
+v = v(:)';
+end
+
+function v = tfAlle(G)
+% Zähler und Nenner normiert hintereinander
+v = [tfnum(G) tfden(G)];
+end
+
+function v = pwerte(m)
+v = [m.Kp m.Tw m.Zeta];
+end
+
+function v = nthAlle(f, n, varargin)
+% alle n Ausgaben als Zeile hintereinander
+out = cell(1, n);
+[out{:}] = f(varargin{:});
+v = cell2mat(cellfun(@(x) x(:)', out, 'UniformOutput', false));
+end
+
+function th = rarxEnde(z)
+% recursiveARX über alle Daten, Parameter am Ende [a1 a2 b1 b2]
+r = recursiveARX([2 2 1]);
+for k = 1:size(z.OutputData, 1)
+    [A, B] = step(r, z.OutputData(k), z.InputData(k));
+end
+th = [A(2:end) B(2:end)];
 end
 
 function v = tfnum(G)

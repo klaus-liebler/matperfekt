@@ -1,4 +1,4 @@
-// Ribbon-Reiter „Apps“ im echten Browser: Symbole, deaktivierte Apps mit „folgt“, PID Tuner für eine Workspace-Variable,
+// Ribbon-Reiter „Apps“ im echten Browser: Symbole, PID Tuner für eine Workspace-Variable, Systemidentifikation mit IdData,
 // SISO-Tool für den PID-Block eines offenen Modells, Signal Editor (Block „Signalverlauf“ einfügen/wählen),
 // .m-Import (Dateiauswahl, Skript entsteht im Projekt), Regelungstechnik-Labor in neuem Tab.
 // Voraussetzung: npm run build:dotnet && npm run build. Mit --dev gegen den Vite-Entwicklungsserver (ohne Build).
@@ -23,11 +23,7 @@ try {
   await page.click('start-page .sp-main');
   await page.waitForSelector('.pe-root');
   await tab('Apps').click();
-  for (const name of ['PID Tuner', 'SISO-Tool', 'Signal Editor', '.m-Import', 'Regelungstechnik-Labor']) check(await cmd(name).isEnabled(), `${name} bereit`);
-  for (const name of ['System­identifikation']) {
-    const c = cmd(name);
-    check(await c.isDisabled() && (await c.getAttribute('title')).includes('folgt'), `${name.replace('\u00ad', '')} deaktiviert, Tooltip „folgt“`);
-  }
+  for (const name of ['PID Tuner', 'SISO-Tool', 'System­identifikation', 'Signal Editor', '.m-Import', 'Regelungstechnik-Labor']) check(await cmd(name).isEnabled(), `${name.replace('­', '')} bereit`);
   const icons = await page.$$eval('.rb-cmd[title^="PID Tuner:"], .rb-cmd[title^="SISO-Tool:"]', b => b.map(x => [getComputedStyle(x, '::before').backgroundImage.startsWith('url("data:image/svg+xml'), getComputedStyle(x.querySelector('svg')).display]));
   check(icons.length === 2 && icons.every(([bg, d]) => bg && d === 'none'), 'eigene SVG-Symbole statt Platzhalter');
   if (shots) await page.screenshot({ path: `${shots}/apps-ribbon.png`, clip: { x: 0, y: 0, width: 900, height: 130 } });
@@ -54,6 +50,27 @@ try {
   await page.waitForFunction(() => window.mp.output().lines.some(l => l.includes('PidTuner(G);')) && document.querySelectorAll('.exp-control').length > 0, null, { timeout: 120_000 });
   check(true, 'PID Tuner läuft mit G (Bedienelemente im Versuchsbereich)');
   if (shots) await page.screenshot({ path: `${shots}/apps-pidtuner.png` });
+
+  // Systemidentifikation: ohne Messdaten ein Hinweis, mit IdData das Fenster mit „Schätzen“
+  await cmd('System­identifikation').click();
+  await page.waitForSelector('dialog[open]');
+  check((await page.textContent('dialog[open]')).includes('noch keine Messdaten'), 'Systemidentifikation ohne Messdaten: Hinweis');
+  await page.click('dialog[open] button:text-is("OK")');
+  // Der PID Tuner rechnet nach dem Erscheinen der Bedienelemente noch; ein Befehl in der Zeit wird verworfen: wiederholen
+  let hasD = false;
+  for (let i = 0; i < 12 && !hasD; i++) {
+    await page.evaluate(() => window.mp.command('var t = Linspace(0, 19.9, 200); d = new IdData(t.Select(x => 1 - Math.Exp(-x / 2)).ToArray(), t.Select(x => 1.0).ToArray(), 0.1)'));
+    hasD = await page.waitForFunction(() => window.mp.output().vars.includes('d'), null, { timeout: 10_000 }).then(() => true, () => false);
+  }
+  check(hasD, `Messdaten d im Workspace (${(await page.evaluate(() => window.mp.output().lines)).slice(-3).join(' | ')})`);
+  await cmd('System­identifikation').click();
+  await page.waitForSelector('dialog[open] [role=listbox]');
+  await page.click('dialog[open] [role=listbox] [role=option]:has-text("d")');
+  await page.click('dialog[open] button:text-is("Systemidentifikation starten")');
+  const identUp = () => [...document.querySelectorAll('.exp-control')].some(c => c.textContent.includes('Schätzen'));
+  await page.waitForFunction(identUp, null, { timeout: 120_000 }).catch(() => {});
+  check(await page.evaluate(identUp), 'Systemidentifikation läuft mit d (Knopf „Schätzen“)');
+  if (shots) await page.screenshot({ path: `${shots}/apps-ident.png` });
 
   // SISO-Tool für den PID-Block eines offenen Modells (Regelkreis aus dem Beispielmodell)
   await page.evaluate(async () => {

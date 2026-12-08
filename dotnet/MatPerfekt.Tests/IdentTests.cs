@@ -129,7 +129,7 @@ public class IdentTests
         var t = Time(1, 0.1);
         var ws = new IdData(new TimeSeries(t, t.Select(v => v * v).ToArray()), new TimeSeries(t, t.Select(v => v > 0 ? 1.0 : 0).ToArray()));
         Assert.Equal(11, ws.Length);
-        Assert.Equal("11 Messwerte, t = 0 … 1 s", ws.ToString());
+        Assert.Equal("11 Messwerte, t = 0 … 1 s, Ts = 0.1 s", ws.ToString());
         Assert.Equal(1, IdData.Step(t, t, 2, 0.5).U.Count(v => v == 0) == 5 ? 1 : 0);
     }
 

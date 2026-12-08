@@ -781,7 +781,7 @@ namespace MatPerfekt.Scripting
         }
 
         /// <summary>Bode-Diagramm: Betrag in dB und Phase in Grad untereinander (zwei Subplots im aktuellen Fenster).</summary>
-        public static FreqResponse Bode(params Lti[] systems) => Bode(null, systems);
+        public static FreqResponse Bode(params Lti[] systems) => Bode((double[])null, systems);
         public static FreqResponse Bode(double[] w, params Lti[] systems)
         {
             w ??= DefaultFrequencies(systems);

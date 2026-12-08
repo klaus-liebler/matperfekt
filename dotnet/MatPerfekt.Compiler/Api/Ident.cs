@@ -1,6 +1,7 @@
 // Systemidentifikation aus Messdaten (wie iddata, procest, tfest, compare): Prozessmodelle mit Totzeit, Übertragungsfunktionen.
 // Gütemaß ist der Ausgangsfehler (Simulation mit dem gemessenen Eingang), minimiert mit Levenberg-Marquardt.
 // Startwerte für Prozessmodelle aus der Wendetangente (T_E, T_B), für Tfest aus einem Zustandsvariablenfilter (kleinste Quadrate).
+#nullable disable
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -27,6 +28,10 @@ namespace MatPerfekt.Scripting
             for (int i = 1; i < t.Length; i++) if (!(t[i] > t[i - 1])) throw new ArgumentException("IdData: die Zeiten müssen aufsteigen");
             if (y.Concat(u).Any(v => !double.IsFinite(v))) throw new ArgumentException("IdData: Messwerte müssen endlich sein (NaN oder ∞ entfernen)");
             T = t; Y = y; U = u; Y0 = y[0]; U0 = u[0];
+            double dt = (t[^1] - t[0]) / (t.Length - 1);
+            bool uniform = true;
+            for (int i = 1; i < t.Length && uniform; i++) uniform = Math.Abs(t[i] - t[i - 1] - dt) <= 1e-6 * dt;
+            Ts = uniform ? dt : double.NaN;
         }
         /// <summary>Aus zwei Signalen von „To Workspace“ (gleiche Zeitpunkte).</summary>
         public IdData(TimeSeries y, TimeSeries u) : this(y.T, y.Y, u.Y)
@@ -43,23 +48,80 @@ namespace MatPerfekt.Scripting
         public double[] Y { get; }
         public double[] U { get; }
         public int Length => T.Length;
+        /// <summary>Abtastzeit in s; NaN, wenn die Zeitpunkte nicht gleichmäßig verteilt sind (dann nur Procest, Tfest, Greyest).</summary>
+        public double Ts { get; }
+        /// <summary>Namen und Einheiten für Diagramme (wie OutputName, InputName, OutputUnit, InputUnit).</summary>
+        public string OutputName { get; init; } = "y";
+        public string InputName { get; init; } = "u";
+        public string OutputUnit { get; init; } = "";
+        public string InputUnit { get; init; } = "";
+        /// <summary>Trend, den Detrend entfernt hat (für Retrend); sonst null.</summary>
+        public IdTrend Trend { get; init; }
+        /// <summary>Versuche, die Merge zusammengefasst hat; sonst null.</summary>
+        internal IdData[] Parts { get; init; }
+        /// <summary>Zahl der Versuche (1, außer nach Merge).</summary>
+        public int Experiments => Parts?.Length ?? 1;
+        /// <summary>Ein Versuch aus zusammengefassten Daten (wie getexp), gezählt ab 0.</summary>
+        public IdData GetExp(int i)
+        {
+            if (i < 0 || i >= Experiments) throw new ArgumentOutOfRangeException(nameof(i), $"GetExp: Versuch {i} gibt es nicht (0 … {Experiments - 1})");
+            return Parts == null ? this : Parts[i];
+        }
+        /// <summary>Ausschnitt (wie data(a:b)), z. B. d[..500] zum Schätzen, d[500..] zum Prüfen. Der Arbeitspunkt bleibt.</summary>
+        public IdData this[Range r]
+        {
+            get
+            {
+                if (Parts != null) throw new InvalidOperationException("IdData: Ausschnitte nur aus einem Versuch, vorher GetExp(i)");
+                var (off, len) = r.GetOffsetAndLength(Length);
+                return new IdData(T[off..(off + len)], Y[off..(off + len)], U[off..(off + len)]) { Y0 = Y0, U0 = U0, OutputName = OutputName, InputName = InputName, OutputUnit = OutputUnit, InputUnit = InputUnit, Trend = Trend };
+            }
+        }
         /// <summary>Arbeitspunkt des Ausgangs (Vorgabe: erster Messwert).</summary>
         public double Y0 { get; init; }
         /// <summary>Arbeitspunkt des Eingangs vor der Anregung (Vorgabe: erster Wert; bei Step 0, auch wenn der Sprung bei t = 0 liegt).</summary>
         public double U0 { get; init; }
-        public override string ToString() => $"{Length} Messwerte, t = {Script.Num(T[0])} … {Script.Num(T[^1])} s";
+        public override string ToString() => $"{Length} Messwerte, t = {Script.Num(T[0])} … {Script.Num(T[^1])} s" +
+            (double.IsNaN(Ts) ? "" : $", Ts = {Script.Num(Ts)} s") + (Experiments > 1 ? $", {Experiments} Versuche" : "");
     }
 
-    /// <summary>Ergebnis einer Identifikation: Modell, Übereinstimmung mit den Messdaten (Fit in %, wie compare) und mittlerer quadratischer Fehler.</summary>
+    /// <summary>Geschätzter Parameter mit Standardabweichung (aus der Kovarianz der Schätzung, wie present).</summary>
+    public sealed record IdParam(string Name, double Value, double Std)
+    {
+        public override string ToString() => double.IsNaN(Std) ? $"{Name} = {Script.Num(Value)}" : $"{Name} = {Script.Num(Value)} ± {Script.Num(Std)}";
+    }
+
+    /// <summary>
+    /// Ergebnis einer Identifikation: Modell, Übereinstimmung mit den Messdaten (Fit in %), mittlerer quadratischer Fehler,
+    /// Gütemaße (Aic, Fpe) und die Parameter mit Standardabweichung.
+    /// </summary>
     public class IdModel
     {
         internal IdModel(Tf sys, double fit, double mse) { Sys = sys; Fit = fit; Mse = mse; }
-        /// <summary>Das Modell als Übertragungsfunktion (Totzeit als InputDelay).</summary>
+        /// <summary>Das Modell als Übertragungsfunktion (Totzeit als InputDelay; zeitdiskret mit Ts).</summary>
         public Tf Sys { get; }
-        /// <summary>Übereinstimmung in %: 100·(1 − ‖y − ŷ‖/‖y − mittel(y)‖). 100 ist perfekt.</summary>
+        /// <summary>
+        /// Übereinstimmung in %: 100·(1 − ‖y − ŷ‖/‖y − mittel(y)‖), 100 ist perfekt. Bei Modellen mit Störmodell (Arx, Armax, Bj)
+        /// ist ŷ die Vorhersage einen Schritt voraus (wie MATLABs Fit „prediction focus“), sonst die Simulation.
+        /// </summary>
         public double Fit { get; }
-        /// <summary>Mittlerer quadratischer Ausgangsfehler.</summary>
+        /// <summary>Mittlerer quadratischer Fehler (Vorhersagefehler bzw. Ausgangsfehler), die Verlustfunktion V.</summary>
         public double Mse { get; }
+        /// <summary>Zahl der geschätzten Parameter.</summary>
+        public int Npar { get; internal init; }
+        /// <summary>Zahl der Messwerte, mit denen geschätzt wurde.</summary>
+        public int N { get; internal init; }
+        /// <summary>Geschätzte Anfangswerte (bei Arx die ersten max(na, nb + nk − 1) Werte je Versuch); zählen bei Fpe, Aic und NoiseVariance mit.</summary>
+        internal int Nx0 { get; init; }
+        private int Dof => Npar + Nx0;
+        /// <summary>Varianz des Rauschens e, erwartungstreu: Summe der Fehlerquadrate/(N − d), d = Zahl der Parameter (wie NoiseVariance).</summary>
+        public double NoiseVariance => N > Dof ? Mse * N / (N - Dof) : double.NaN;
+        /// <summary>Final Prediction Error nach Akaike (wie fpe): V·(1 + d/N)/(1 − d/N) mit V = Mse. Kleiner ist besser.</summary>
+        public double Fpe => N > Dof && Dof > 0 ? Mse * (1 + (double)Dof / N) / (1 - (double)Dof / N) : double.NaN;
+        /// <summary>Akaike-Informationskriterium (wie aic(m, "AIC")): N·ln V + 2·d + N·(ln 2π + 1). Kleiner ist besser.</summary>
+        public double Aic => N > 0 ? N * Math.Log(Mse) + 2 * Dof + N * (Math.Log(2 * Math.PI) + 1) : double.NaN;
+        /// <summary>Die geschätzten Parameter mit Standardabweichung (NaN, wenn die Kovarianz nicht bestimmbar ist).</summary>
+        public IReadOnlyList<IdParam> Parameters { get; internal init; } = Array.Empty<IdParam>();
         public static implicit operator Tf(IdModel m) => m.Sys;
         public override string ToString() => $"{Sys}\n\n  Fit: {Script.Num(Fit)} %";
     }
@@ -80,12 +142,17 @@ namespace MatPerfekt.Scripting
         public double Zeta { get; internal init; } = double.NaN;
         public double Td { get; internal init; }
         public double Tz { get; internal init; } = double.NaN;
+        /// <summary>Ersatztotzeit T_E der Wendetangente an die Sprungantwort des Modells (mit Totzeit); NaN mit Integrator.</summary>
+        public double TE { get; internal init; } = double.NaN;
+        /// <summary>Ausgleichszeit T_B der Wendetangente an die Sprungantwort des Modells; NaN mit Integrator.</summary>
+        public double TB { get; internal init; } = double.NaN;
         public override string ToString()
         {
             var parts = new List<string> { $"  Kp = {Script.Num(Kp)}" };
             foreach (var (name, v) in new[] { ("Tp1", Tp1), ("Tp2", Tp2), ("Tp3", Tp3), ("Tw", Tw), ("Zeta", Zeta), ("Tz", Tz) })
                 if (!double.IsNaN(v)) parts.Add($"  {name} = {Script.Num(v)}");
             if (Type.Contains('D')) parts.Add($"  Td = {Script.Num(Td)}");
+            if (!double.IsNaN(TE)) parts.Add($"  Wendetangente: T_E = {Script.Num(TE)}, T_B = {Script.Num(TB)}");
             return $"Prozessmodell {Type}:\n{string.Join("\n", parts)}\n\n  Fit: {Script.Num(Fit)} %";
         }
     }
@@ -138,8 +205,52 @@ namespace MatPerfekt.Scripting
                     if (delay) p.Add(Math.Sqrt(td0));
                     starts.Add(p.ToArray());
                 }
+            // Zusätzlich Start aus kleinsten Quadraten (Zustandsvariablenfilter): nötig, wenn der Eingang kein Sprung ist (PRBS),
+            // dann sagt die Wendetangente nichts
+            if (!integ)
+            {
+                var uS = ShiftInput(t, u, td0);
+                int found = 0;
+                foreach (var ls in new[] { 1.0, 3.0, 0.3 })
+                {
+                    var (a, b) = SvfEstimate(t, y, uS, poles, 0, ls * poles / Math.Max(tb + te, 1e-9));
+                    if (a == null || !Stable(a)) continue;
+                    var p = new List<double> { b[0] / a[^1] };
+                    if (under)
+                    {
+                        double wn = Math.Sqrt(a[1]);
+                        p.Add(Math.Log(1 / wn)); p.Add(Math.Log(Math.Max(a[0] / (2 * wn), 0.02)));
+                    }
+                    else
+                    {
+                        var tc = Poly.Roots(new[] { 1.0 }.Concat(a).ToArray()).Select(r => 1 / Math.Max(Complex.Abs(r), 1e-9)).OrderByDescending(v => v).ToArray();
+                        for (int k = 0; k < poles; k++) p.Add(Math.Log(tc[k] * (1 + 0.01 * k)));
+                    }
+                    if (zero) p.Add(0);
+                    if (delay) p.Add(Math.Sqrt(td0));
+                    starts.Insert(0, p.ToArray());
+                    if (++found == 2) break;
+                }
+            }
             var (best, mse) = FitBest(starts, p => Model(p), t, y, u);
             var g = Model(best);
+            // Parameter mit Standardabweichung: Kovarianz im Suchraum, über die Abbildung auf die physikalischen Größen
+            var names = new List<string> { "Kp" };
+            if (under) names.AddRange(new[] { "Tw", "Zeta" }); else for (int k = 1; k <= poles; k++) names.Add($"Tp{k}");
+            if (zero) names.Add("Tz");
+            if (delay) names.Add("Td");
+            double[] Phys(double[] p)
+            {
+                var r = new List<double> { p[0] };
+                int i = 1;
+                for (int k = 0; k < (under ? 2 : poles); k++) r.Add(Math.Exp(p[i++]));
+                if (zero) r.Add(p[i++]);
+                if (delay) r.Add(p[i] * p[i]);
+                return r.ToArray();
+            }
+            var cov = ParamCov(OeResidual(Model, t, y, u, null), best, mse * y.Length / Math.Max(1, y.Length - best.Length));
+            // P1 (mit Totzeit): Die Tangente liegt im Knick bei Td, T_E = Td und T_B = Tp1 genau; sonst an der Sprungantwort
+            var (teM, tbM) = poles == 1 && !zero && !integ ? (delay ? best[^1] * best[^1] : 0, Math.Exp(best[1])) : ModelTangent(g, integ, t[^1] - t[0]);
             int j = 1;
             double Next() => Math.Exp(best[j++]);
             var m = new ProcModel(type.ToUpperInvariant(), g, FitPercent(y, Simulate(g, t, u)), mse)
@@ -152,6 +263,9 @@ namespace MatPerfekt.Scripting
                 Tp3 = !under && poles >= 3 ? Next() : double.NaN,
                 Tz = zero ? best[j++] : double.NaN,
                 Td = delay ? best[j] * best[j] : 0,
+                TE = teM, TB = tbM,
+                Npar = best.Length, N = y.Length,
+                Parameters = IdParams(names, Phys, best, cov),
             };
             return m;
         }
@@ -160,7 +274,10 @@ namespace MatPerfekt.Scripting
         /// Übertragungsfunktion mit np Polen und nz Nullstellen an Messdaten anpassen (wie tfest). Vorgabe nz = np − 1.
         /// ioDelay: feste Totzeit in s, NaN schätzt sie mit. Das Ergebnis ist stabil.
         /// </summary>
-        public static IdModel Tfest(IdData data, int np, int nz = -1, double ioDelay = 0)
+        public static IdModel Tfest(IdData data, int np, int nz = -1, double ioDelay = 0) => TfestFit(data, np, nz, ioDelay, null, null);
+
+        /// <summary>Tfest mit optionalen Startwerten a0 (Nenner ohne führende 1) und b0 (Zähler, nz + 1 Werte), etwa aus N4sid.</summary>
+        internal static IdModel TfestFit(IdData data, int np, int nz, double ioDelay, double[] a0Given, double[] b0Given)
         {
             if (np < 1 || np > 8) throw new ArgumentException("Tfest: 1 bis 8 Pole");
             if (nz < 0) nz = np - 1;
@@ -172,8 +289,9 @@ namespace MatPerfekt.Scripting
             double delay0 = estDelay ? Math.Max(0, tan.TE * 0.5) : ioDelay;
             // Start: kleinste Quadrate über einen Zustandsvariablenfilter λ^n/(s + λ)^n
             var uShift = ShiftInput(t, u, delay0);
-            double[] a0 = null, b0 = null;
-            foreach (var lambdaScale in new[] { 2.0, 1.0, 4.0, 0.5 })
+            double[] a0 = a0Given, b0 = b0Given;
+            if (a0 != null && (a0.Length != np || b0 == null || b0.Length != nz + 1 || !Stable(a0))) a0 = b0 = null;
+            if (a0 == null) foreach (var lambdaScale in new[] { 2.0, 1.0, 4.0, 0.5 })
             {
                 var (a, b) = SvfEstimate(t, y, uShift, np, nz, lambdaScale * np / Math.Max(tan.TB + tan.TE, 1e-9));
                 if (a != null && Stable(a)) { a0 = a; b0 = b; break; }
@@ -201,7 +319,11 @@ namespace MatPerfekt.Scripting
             if (estDelay) start.Add(Math.Sqrt(delay0));
             var (best, mse) = FitBest(new List<double[]> { start.ToArray() }, Model, t, y, u, p => Stable(Enumerable.Range(0, np).Select(i => p[i] * scale[i]).ToArray()));
             var g = Model(best);
-            return new IdModel(g, FitPercent(y, Simulate(g, t, u)), mse);
+            var cov = ParamCov(OeResidual(Model, t, y, u, null), best, mse * y.Length / Math.Max(1, y.Length - best.Length));
+            var names = Enumerable.Range(1, np).Select(i => $"a{i}").Concat(Enumerable.Range(0, nz + 1).Select(i => $"b{i}")).ToList();
+            if (estDelay) names.Add("Td");
+            double[] Phys(double[] p) => p.Select((v, i) => i < scale.Length ? v * scale[i] : v * v).ToArray();
+            return new IdModel(g, FitPercent(y, Simulate(g, t, u)), mse) { Npar = best.Length, N = y.Length, Parameters = IdParams(names, Phys, best, cov) };
         }
 
         /// <summary>Messdaten und Modellantworten übereinander zeichnen (wie compare). Gibt je Modell den Fit in % zurück.</summary>
@@ -237,6 +359,7 @@ namespace MatPerfekt.Scripting
         /// <summary>Abweichungen vom Arbeitspunkt (erster Wert), Zeit ab 0.</summary>
         private static (double[] T, double[] Y, double[] U) Increments(IdData d)
         {
+            if (d.Parts != null) throw new ArgumentException("Identifikation: zusammengefasste Versuche (Merge) nur für die zeitdiskreten Verfahren; sonst GetExp(i)");
             double t0 = d.T[0], y0 = d.Y0, u0 = d.U0;
             var u = d.U.Select(v => v - u0).ToArray();
             if (u.All(v => v == 0)) throw new ArgumentException("Identifikation: Der Eingang ändert sich nicht, so lässt sich nichts schätzen");
@@ -282,20 +405,9 @@ namespace MatPerfekt.Scripting
         }
 
         /// <summary>Levenberg-Marquardt von mehreren Startpunkten, das beste Ergebnis gewinnt.</summary>
-        private static (double[] P, double Mse) FitBest(List<double[]> starts, Func<double[], Tf> model, double[] t, double[] y, double[] u, Func<double[], bool> valid = null)
+        private static (double[] P, double Mse) FitBest(List<double[]> starts, Func<double[], Lti> model, double[] t, double[] y, double[] u, Func<double[], bool> valid = null)
         {
-            double[] Residual(double[] p)
-            {
-                if (valid != null && !valid(p)) return null;
-                try
-                {
-                    var yh = Simulate(model(p), t, u);
-                    var r = new double[y.Length];
-                    for (int i = 0; i < r.Length; i++) { r[i] = yh[i] - y[i]; if (!double.IsFinite(r[i])) return null; }
-                    return r;
-                }
-                catch (Exception e) when (e is ArgumentException or InvalidOperationException or ArithmeticException) { return null; }
-            }
+            var Residual = OeResidual(model, t, y, u, valid);
             double[] best = null; double cost = double.PositiveInfinity;
             foreach (var s in starts)
             {
@@ -304,6 +416,33 @@ namespace MatPerfekt.Scripting
             }
             if (best == null) throw new InvalidOperationException("Identifikation: kein Modell passt (Simulation scheitert an jedem Startwert)");
             return (best, cost / y.Length);
+        }
+
+        /// <summary>Ausgangsfehler ŷ − y der Simulation mit dem gemessenen Eingang; null, wenn der Parametersatz ungültig ist.</summary>
+        private static Func<double[], double[]> OeResidual(Func<double[], Lti> model, double[] t, double[] y, double[] u, Func<double[], bool> valid) => p =>
+        {
+            if (valid != null && !valid(p)) return null;
+            try
+            {
+                var yh = Simulate(model(p), t, u);
+                var r = new double[y.Length];
+                for (int i = 0; i < r.Length; i++) { r[i] = yh[i] - y[i]; if (!double.IsFinite(r[i])) return null; }
+                return r;
+            }
+            catch (Exception e) when (e is ArgumentException or InvalidOperationException or ArithmeticException) { return null; }
+        };
+
+        /// <summary>T_E und T_B der Wendetangente an die Sprungantwort des Modells; NaN, wenn es keine gibt (Integrator, Schwingung ohne Wendepunkt).</summary>
+        private static (double TE, double TB) ModelTangent(Tf g, bool integ, double span)
+        {
+            if (integ) return (double.NaN, double.NaN);
+            try
+            {
+                var r = StepResponse(g, Linspace(0, Math.Max(span, 1e-6) * 2, 8001));
+                var w = InflectionTangent(r.Y, r.T);
+                return (w.TE, w.TB);
+            }
+            catch (Exception e) when (e is ArgumentException or InvalidOperationException or ArithmeticException) { return (double.NaN, double.NaN); }
         }
 
         private static double SumSq(double[] r) { double s = 0; foreach (var v in r) s += v * v; return s; }

@@ -1,9 +1,9 @@
 # Vergleich MatPerfekt gegen MATLAB
 
-Quelle: `matlab_ergebnisse.json`, MATLAB 25.2.0.3150157 (R2025b) Update 4, Control System Toolbox 25.2, gerechnet 2026-12-06 18:55:44. Erzeugt von `MatlabVergleichTests.Bericht`.
+Quelle: `matlab_ergebnisse.json`, MATLAB 25.2.0.3150157 (R2025b) Update 4, Control System Toolbox 25.2, gerechnet 2026-12-08 08:50:26. Erzeugt von `MatlabVergleichTests.Bericht`.
 
 - nur Info: 8
-- gleich: 272
+- gleich: 302
 
 | Kennung | Ergebnis | Abweichung | Toleranz | Hinweis |
 |---|---|---|---|---|
@@ -67,6 +67,33 @@ Quelle: `matlab_ergebnisse.json`, MATLAB 25.2.0.3150157 (R2025b) Update 4, Contr
 | `fft.winkel` | gleich | 1.45e-15 | 1E-09 |  |
 | `freqresp.diskret` | gleich | 2.23e-15 | 1E-09 |  |
 | `freqresp.g2` | gleich | 1.62e-16 | 1E-09 |  |
+| `id.armax.2221` | gleich | 3.93e-4 | 0.001 |  |
+| `id.armax.2221.fit` | gleich | 6.37e-8 | 0.0001 |  |
+| `id.armax.2221.std` | gleich | 7.31e-6 | 0.02 |  |
+| `id.arx.221` | gleich | 1.89e-15 | 1E-08 |  |
+| `id.arx.221.aic` | gleich | 2.21e-16 | 1E-08 |  |
+| `id.arx.221.fit` | gleich | 1.69e-16 | 1E-08 |  |
+| `id.arx.221.fpe` | gleich | 2.22e-16 | 1E-08 |  |
+| `id.arx.221.mse` | gleich | 2.22e-16 | 1E-08 |  |
+| `id.arx.221.noisevariance` | gleich | 2.22e-16 | 1E-08 |  |
+| `id.arx.221.std` | gleich | 2.78e-17 | 1E-06 |  |
+| `id.bj.21121` | gleich | 1.8e-3 | 0.005 |  |
+| `id.bj.21121.mse` | gleich | 4.62e-7 | 0.0001 |  |
+| `id.compare.armax.1` | gleich | 6.37e-8 | 0.0001 |  |
+| `id.compare.oe` | gleich | 8.82e-8 | 0.0001 |  |
+| `id.d2c.ss` | gleich | 2.55e-15 | 1E-09 |  |
+| `id.d2c.tustin` | gleich | 4.62e-16 | 1E-09 |  |
+| `id.d2c.zoh` | gleich | 1.05e-14 | 1E-09 |  |
+| `id.impulseest.20` | gleich | 2.63e-14 | 1E-08 |  |
+| `id.n4sid.2` | gleich | 1.59e-2 | 0.1 |  |
+| `id.oe.221` | gleich | 7.83e-4 | 0.001 |  |
+| `id.oe.221.fit` | gleich | 8.82e-8 | 0.0001 |  |
+| `id.predict.armax.5` | gleich | 1e-3 | 0.003 |  |
+| `id.procest.p2u` | gleich | 1.24e-9 | 0.001 |  |
+| `id.rarx.221` | gleich | 1.67e-15 | 1E-08 |  |
+| `id.spa.30` | gleich | 1.25e-2 | 0.03 |  |
+| `id.ssest.kont.pole` | gleich | 1.84e-10 | 0.001 |  |
+| `id.tfest.kont` | gleich | 5.64e-10 | 0.001 |  |
 | `impulse.g1` | gleich | 1.65e-4 | 0.001 |  |
 | `impulse.g2` | gleich | 1.97e-5 | 0.001 |  |
 | `interp.extrap` | gleich | 0e+0 | 1E-09 |  |
@@ -220,6 +247,9 @@ Quelle: `matlab_ergebnisse.json`, MATLAB 25.2.0.3150157 (R2025b) Update 4, Contr
 | `ric.place.mimo.k` | gleich | 1.48e-16 | 1E-06 |  |
 | `ric.place.mimo.pole` | gleich | 5.92e-16 | 1E-08 |  |
 | `ric.place.siso` | gleich | 0e+0 | 1E-09 |  |
+| `sig.butter.3.06.high` | gleich | 1.39e-17 | 1E-09 |  |
+| `sig.butter.4.03` | gleich | 1.74e-15 | 1E-09 |  |
+| `sig.filtfilt` | gleich | 0e+0 | 1E-09 |  |
 | `stat.mean` | gleich | 0e+0 | 1E-09 |  |
 | `stat.mean.2` | gleich | 0e+0 | 1E-09 |  |
 | `stat.median` | gleich | 0e+0 | 1E-09 |  |

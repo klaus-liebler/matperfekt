@@ -263,7 +263,7 @@ Stand 6.12.2026: Punkt 1 ist weitgehend erledigt, aus Punkt 3 und 4 die BORIS-Bl
 | Grafikobjekte für Animationen | `patch`, `hgtransform`, `makehgtform`, `animatedline`, `addpoints`, `drawnow`, `pause` | **Erledigt 8.12.2026:** `Patch` (Füllung, Rand, Deckkraft), `Hgtransform` (verschachtelt, `Matrix`, `Visible`) mit Kindern `Patch`/`Plot`/`Text`/`Animatedline`, `Makehgtform` (translate, scale, x/y/zrotate), `Animatedline` mit `AddPoints`/`ClearPoints`/`maxPoints`, `Drawnow` schickt im Skript-Editor gedrosselt Zwischenstände, `Pause`. Gezeichnet zweidimensional. Beispiel `skripte/16-segelboot-plot`. Offen: 3D, `Faces`/`Vertices`-Form von patch, Farbverläufe |
 | Versuchsbereich im Skript-Editor | Live Scripts mit Bedienelementen, Animationen | **Erledigt 8.12.2026:** eine Komponente für Tutorial und Editor (`experiment/session.ts`, `area.ts`); `Live`, `Strip` und `Scene` laufen auch neben dem Skript, Stopp-Taste hält Live an, der nächste Lauf beendet ihn |
 | Workspace aus Tutorials übernehmen | (MATLAB Live Scripts teilen den Workspace) | **Erledigt 8.12.2026:** Knopf „Workspace konservieren und zurück zu MatPerfekt“ im Tutorial: Skript als `<id>.cs`, übertragbare Variablen (Zahlen, bool, string, Vektoren, Matrizen, Tf/Ss, Signale, Simulationsergebnisse) im Workspace, die übrigen mit Typ als Hinweis |
-| Apps-Reiter | Reiter „Apps“ (App-Galerie) | **Erledigt 8.12.2026:** Liste `{id, Titel, Symbol, start()}` in `workspaces/apps.ts`; PID Tuner und SISO-Tool mit Auswahl der Strecke (Workspace oder Reglerblock), Regelungstechnik-Labor im neuen Tab. Deaktiviert mit „folgt“: Systemidentifikation (als App; im Skript gibt es `Tfest`/`Procest`), Signal Editor als eigene App (Block „Signalverlauf“ gibt es), `.m`-Import. **Signal Editor aktiv 8.12.2026:** wählt einen Block „Signalverlauf“ im offenen Modell oder fügt einen ein und zeigt die Zeichenfläche (`e2e-apps.mjs`) |
+| Apps-Reiter | Reiter „Apps“ (App-Galerie) | **Erledigt 8.12.2026:** Liste `{id, Titel, Symbol, start()}` in `workspaces/apps.ts`; PID Tuner und SISO-Tool mit Auswahl der Strecke (Workspace oder Reglerblock), Regelungstechnik-Labor im neuen Tab. Deaktiviert mit „folgt“: Signal Editor als eigene App (Block „Signalverlauf“ gibt es), `.m`-Import. **Signal Editor aktiv 8.12.2026:** wählt einen Block „Signalverlauf“ im offenen Modell oder fügt einen ein und zeigt die Zeichenfläche (`e2e-apps.mjs`). **Systemidentifikation aktiv 8.12.2026:** Auswahl IdData oder zwei Signale, startet `SystemIdentification(…)` (`e2e-apps.mjs`) |
 
 ## Nachträge 8.12.2026: Erweiterungen auf Wunsch von Klaus
 
@@ -285,6 +285,8 @@ Klaus: „Lücken bei System Identification Toolbox schließen.“ Erweitert den
 | Fenster | System Identification App | Messdaten aus Scope/To Workspace oder CSV, mehrere Modellstrukturen vergleichen, Übernahme als Block oder Code; App-Eintrag im Reiter „Apps“ |
 
 Tests: MATLAB-Doku-Beispiele nachgebildet (synthetische Daten ähnlich `dryer2`), MATLAB-Vergleich, falls die Toolbox lokal vorhanden ist.
+
+**Erledigt 8.12.2026** bis auf den Block (siehe unten): `Api/Ident.cs`, `IdentData.cs`, `IdentPoly.cs`, `IdentValidate.cs`, `IdentApp.cs`, `Random.cs`; Tests `IdentDiscreteTests`, `IdentAppTests`, 31 Aufgaben in `MatlabVergleichTests.Ident.cs` gegen R2025b; Anleitung mit Beispielen in `docs/systemidentifikation.md`.
 
 ### Sensorfusion & Zustandsschätzung (P1, M)
 

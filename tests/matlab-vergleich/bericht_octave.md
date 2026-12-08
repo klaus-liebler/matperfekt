@@ -5,7 +5,7 @@ Quelle: `octave_ergebnisse.json`, Octave 8.4.0, control 4.0.1, gerechnet 2026-12
 - **Abweichung**: 7
 - gleich: 197
 - dort nicht gerechnet: 22
-- fehlt in der Datei: 54
+- fehlt in der Datei: 84
 
 | Kennung | Ergebnis | Abweichung | Toleranz | Hinweis |
 |---|---|---|---|---|
@@ -265,6 +265,33 @@ Quelle: `octave_ergebnisse.json`, Octave 8.4.0, control 4.0.1, gerechnet 2026-12
 | `bandwidth.g3` | fehlt in der Datei |  | 1E-06 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
 | `bandwidth.integrator` | fehlt in der Datei |  | 1E-06 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
 | `bandwidth.pt1` | fehlt in der Datei |  | 1E-06 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `id.armax.2221` | fehlt in der Datei |  | 0.001 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `id.armax.2221.fit` | fehlt in der Datei |  | 0.0001 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `id.armax.2221.std` | fehlt in der Datei |  | 0.02 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `id.arx.221` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `id.arx.221.aic` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `id.arx.221.fit` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `id.arx.221.fpe` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `id.arx.221.mse` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `id.arx.221.noisevariance` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `id.arx.221.std` | fehlt in der Datei |  | 1E-06 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `id.bj.21121` | fehlt in der Datei |  | 0.005 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `id.bj.21121.mse` | fehlt in der Datei |  | 0.0001 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `id.compare.armax.1` | fehlt in der Datei |  | 0.0001 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `id.compare.oe` | fehlt in der Datei |  | 0.0001 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `id.d2c.ss` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `id.d2c.tustin` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `id.d2c.zoh` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `id.impulseest.20` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `id.n4sid.2` | fehlt in der Datei |  | 0.1 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `id.oe.221` | fehlt in der Datei |  | 0.001 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `id.oe.221.fit` | fehlt in der Datei |  | 0.0001 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `id.predict.armax.5` | fehlt in der Datei |  | 0.003 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `id.procest.p2u` | fehlt in der Datei |  | 0.001 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `id.rarx.221` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `id.spa.30` | fehlt in der Datei |  | 0.03 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `id.ssest.kont.pole` | fehlt in der Datei |  | 0.001 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `id.tfest.kont` | fehlt in der Datei |  | 0.001 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
 | `ode15s.robertson.ende` | fehlt in der Datei |  | 0.0001 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
 | `ode15s.robertson.standard.anzahl` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
 | `ode15s.vdp10.ende` | fehlt in der Datei |  | 0.0001 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
@@ -289,3 +316,6 @@ Quelle: `octave_ergebnisse.json`, Octave 8.4.0, control 4.0.1, gerechnet 2026-12
 | `ric.place.mimo.k` | fehlt in der Datei |  | 1E-06 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
 | `ric.place.mimo.pole` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
 | `ric.place.siso` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `sig.butter.3.06.high` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `sig.butter.4.03` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `sig.filtfilt` | fehlt in der Datei |  | 1E-09 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
