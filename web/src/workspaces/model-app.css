@@ -55,7 +55,13 @@ model-app.no-palette { grid-template-columns: 26px minmax(0, 1fr); }
 .ma-item:hover { background: var(--ui-color-accent-soft); }
 .ma-item svg { flex: 0 1 44px; width: 44px; min-width: 24px; height: 28px; }
 .ma-item > span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ma-center { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.ma-center { display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; }
+/* Scrollleisten der Zeichenfläche (ui/diagram.ts updateBars): nur bei Modellen, die nicht ganz zu sehen sind */
+.dg-bar { position: absolute; z-index: 2; background: rgba(148, 163, 184, .15); border-radius: 5px; }
+.dg-bar[hidden] { display: none; }
+.dg-thumb { position: absolute; background: rgba(71, 85, 105, .45); border-radius: 5px; inset: 1px; }
+.dg-bar.h .dg-thumb { right: auto; } .dg-bar.v .dg-thumb { bottom: auto; }
+.dg-thumb:hover, .dg-bar:active .dg-thumb { background: rgba(71, 85, 105, .7); }
 #diagram { flex: 1; min-height: 200px; background: #fff; user-select: none; }
 .mon-live canvas { width: 100%; height: 100%; display: block; }
 .ma-props h3 { margin: 4px 0 8px; font-size: var(--ui-font-size-md); }
@@ -106,7 +112,7 @@ model-app.no-palette { grid-template-columns: 26px minmax(0, 1fr); }
 #diagram path.grab { fill: none; pointer-events: stroke; }
 #diagram .shape.sel path:not(.grab), #diagram .shape.sel rect:not(.grab, .handle) { filter: drop-shadow(0 0 2px var(--ui-color-accent)); }
 #diagram .handle { fill: #fff; stroke: var(--ui-color-accent); stroke-width: 1.5; cursor: nwse-resize; }
-#diagram .handle.size.nesw { cursor: nesw-resize; }
+#diagram .handle.nesw { cursor: nesw-resize; } #diagram .handle.ew { cursor: ew-resize; } #diagram .handle.ns { cursor: ns-resize; }
 /* gestreckte, gedrehte oder gespiegelte Blöcke (ui/block-frame.ts): Linien behalten ihre Stärke */
 .blk.placed .art-frame * { vector-effect: non-scaling-stroke; }
 #diagram .frame { fill: none; stroke: var(--ui-color-accent); stroke-dasharray: 3; pointer-events: none; }

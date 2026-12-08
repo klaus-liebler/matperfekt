@@ -1,5 +1,5 @@
-// Blöcke vergrößern, drehen und spiegeln im echten Browser (ui/block-frame.ts): Strg+R, Strg+Umschalt+R, Strg+I, Eckgriff
-// ziehen, Rückgängig; Leitungen enden an den gedrehten Ports. Voraussetzung: npm run build
+// Blöcke vergrößern, drehen und spiegeln im echten Browser (ui/block-frame.ts): Strg+R, Strg+Umschalt+R, Strg+I, Eck- und
+// Seitengriffe ziehen (auch am gedrehten Block), Rückgängig; Leitungen enden an den gedrehten Ports. Voraussetzung: npm run build
 import { launch } from './browser.mjs';
 import { preview } from 'vite';
 
@@ -14,6 +14,17 @@ const until = (f, arg) => page.waitForFunction(f, arg, { timeout: 60000 });
 const idle = () => page.waitForFunction(() => !document.querySelector('dialog.mp-loading[open]'), null, { timeout: 60000 });
 const key = async k => { await idle(); await page.keyboard.press(k); };
 const cmd = name => page.locator('.rb-cmd', { has: page.locator(`.rb-label:text-is("${name}")`) });
+/** Größengriffe eines Blocks: [x, y, Richtung (nwse, nesw, ew, ns)] in Seitenpixeln */
+const grips = id => page.evaluate(id => [...document.querySelectorAll(`[data-block="${id}"] .handle.size`)].map(h => { const r = h.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, ['nwse', 'nesw', 'ew', 'ns'].find(c => h.classList.contains(c))]; }), id);
+/** Rahmen des Blocks (Lage der Griffe) in Seitenpixeln */
+const frameBox = async id => { const h = await grips(id), xs = h.map(p => p[0]), ys = h.map(p => p[1]); return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }; };
+/** Seitengriff (dir ew/ns, side left/right/top/bottom) um dx, dy ziehen */
+const pull = async (id, dir, side, dx, dy) => {
+  await idle();
+  const h = (await grips(id)).filter(p => p[2] === dir).sort((a, b) => dir === 'ew' ? a[0] - b[0] : a[1] - b[1]);
+  const [x, y] = side === 'left' || side === 'top' ? h[0] : h.at(-1);
+  await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx / 2, y + dy / 2); await page.mouse.move(x + dx, y + dy); await page.mouse.up();
+};
 /** Mitte eines Elements in Seitenpixeln */
 const center = sel => page.evaluate(sel => { const b = document.querySelector(sel)?.getBoundingClientRect(); return b && [b.x + b.width / 2, b.y + b.height / 2]; }, sel);
 const block = id => page.evaluate(id => structuredClone(window.mp.model.blocks.find(b => b.id === id)), id);
@@ -68,21 +79,41 @@ try {
   await page.evaluate(() => { const v = window.mp.editor; v.actualSize?.(); });
   await page.evaluate(id => window.mp.editor.select({ kind: 'block', id }), ids.u);
   const before = await page.evaluate(id => [...document.querySelectorAll(`[data-in^="${id}:"]`)].map(c => c.getBoundingClientRect().y), ids.u);
-  const handles = await page.evaluate(id => [...document.querySelectorAll(`[data-block="${id}"] .handle.size`)].map(h => { const r = h.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }), ids.u);
+  const handles = await grips(ids.u);
   const k = await page.evaluate(() => { const g = document.querySelector('#diagram > g').transform.baseVal.consolidate()?.matrix; return g ? g.a : 1; });
   await idle();
-  const [hx, hy] = handles[3];
+  const [hx, hy] = handles.find(h => h[2] === 'nwse' && h[0] > handles[0][0]); // unten rechts
   await page.mouse.move(hx, hy); await page.mouse.down(); await page.mouse.move(hx + 20 * k, hy + 30 * k); await page.mouse.move(hx + 40 * k, hy + 60 * k); await page.mouse.up();
   const u = await block(ids.u);
   const after = await page.evaluate(id => [...document.querySelectorAll(`[data-in^="${id}:"]`)].map(c => c.getBoundingClientRect().y), ids.u);
   const spread = a => a.at(-1) - a[0];
-  check(handles.length === 4 && Array.isArray(u.size) && u.size[1] > 60 && spread(after) > spread(before) + 10,
+  check(handles.length === 8 && Array.isArray(u.size) && u.size[1] > 60 && spread(after) > spread(before) + 10,
     `Eckgriff: Größe ${u.size?.join(' × ')}, Abstand erster bis letzter Eingang ${spread(before).toFixed(0)} → ${spread(after).toFixed(0)} px`);
   const lg = await lastLeg(ids.u), inU = await page.evaluate(id => { const c = document.querySelector(`[data-in="${id}:0"]`); return [Number(c.getAttribute('cx')), Number(c.getAttribute('cy'))]; }, ids.u);
   check(lg.end[1] === u.y + inU[1], `Leitung endet am verschobenen Eingang (y ${lg.end[1]})`);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/bloecke-drehen.png` });
   await key('Control+z');
   check((await block(ids.u)).size === undefined, 'Strg+Z nimmt die Größe zurück');
+  // Seitengriffe: rechts ändert nur die Breite, unten nur die Höhe; die gegenüberliegende Kante bleibt
+  await page.evaluate(id => window.mp.editor.select({ kind: 'block', id }), ids.u);
+  const u0 = await block(ids.u), box0 = await frameBox(ids.u);
+  await pull(ids.u, 'ew', 'right', 40 * k, 0);
+  const u1 = await block(ids.u), box1 = await frameBox(ids.u);
+  check(Math.abs(box1.w - box0.w - 40 * k) < 2 * k && Math.abs(box1.h - box0.h) < 1 && u1.x === u0.x && u1.y === u0.y,
+    `rechter Seitengriff: Breite ${box0.w.toFixed(0)} → ${box1.w.toFixed(0)} px, Höhe bleibt ${box1.h.toFixed(0)} px, linke Kante bleibt (x ${u1.x})`);
+  await pull(ids.u, 'ns', 'bottom', 0, 30 * k);
+  const u2 = await block(ids.u), box2 = await frameBox(ids.u);
+  check(Math.abs(box2.h - box1.h - 30 * k) < 2 * k && Math.abs(box2.w - box1.w) < 1 && u2.y === u0.y,
+    `unterer Seitengriff: Höhe ${box1.h.toFixed(0)} → ${box2.h.toFixed(0)} px, Breite bleibt, obere Kante bleibt (y ${u2.y})`);
+  const cursors = await page.evaluate(id => [...document.querySelectorAll(`[data-block="${id}"] .handle.size`)].map(h => getComputedStyle(h).cursor).sort().join(), ids.u);
+  check(cursors === 'ew-resize,ew-resize,nesw-resize,nesw-resize,ns-resize,ns-resize,nwse-resize,nwse-resize', `Mauszeiger der Griffe: ${cursors}`);
+  // Linke Seite: die rechte Kante bleibt stehen
+  const right0 = box2.x + box2.w;
+  await pull(ids.u, 'ew', 'left', -20 * k, 0);
+  const box3 = await frameBox(ids.u);
+  check(Math.abs(box3.x + box3.w - right0) < 1 && box3.w > box2.w + 10 * k, `linker Seitengriff: rechte Kante bleibt (${right0.toFixed(0)} → ${(box3.x + box3.w).toFixed(0)}), Breite ${box3.w.toFixed(0)} px`);
+  await key('Control+z'); await key('Control+z'); await key('Control+z');
+  check((await block(ids.u)).size === undefined, 'Strg+Z nimmt die drei Seitengriff-Änderungen zurück');
   // Bild für die Hilfe: Verstärkung gedreht, Summe gespiegelt
   await page.evaluate(id => window.mp.editor.select({ kind: 'block', id }), ids.g);
   await key('Control+r');
@@ -90,6 +121,16 @@ try {
   await key('Control+i');
   await idle();
   check((await block(ids.g)).rot === 90 && (await block(ids.u)).flip === true, 'Verstärkung gedreht und Summe gespiegelt, Leitungen neu verlegt');
+  // Gedrehter Block: der rechte Seitengriff macht ihn auf dem Schirm breiter; im Block ist das die Höhe (Achsen getauscht)
+  await page.evaluate(id => window.mp.editor.select({ kind: 'block', id }), ids.g);
+  const g0 = await block(ids.g), gb0 = await frameBox(ids.g);
+  await pull(ids.g, 'ew', 'right', 40 * k, 0);
+  const g1 = await block(ids.g), gb1 = await frameBox(ids.g);
+  const legG = await lastLeg(ids.g), inG = await center(`[data-in="${ids.g}:0"]`);
+  check(gb1.w > gb0.w + 30 * k && Math.abs(gb1.h - gb0.h) < 1 && g1.x === g0.x && Array.isArray(g1.size) && g1.size[1] > g1.size[0] - 1,
+    `gedrehter Block, rechter Seitengriff: auf dem Schirm ${gb0.w.toFixed(0)} → ${gb1.w.toFixed(0)} px breit, Größe im Block ${g1.size?.join(' × ')}`);
+  check(Math.abs(legG.prev[0] - legG.end[0]) < 0.5 && legG.prev[1] < legG.end[1] && Math.abs(inG[0] - (gb1.x + gb1.w / 2)) < 2,
+    'Eingang des gedrehten Blocks bleibt oben in der Mitte, die Leitung kommt senkrecht an');
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/bloecke-drehen2.png` });
 } catch (e) {
   check(false, String(e?.stack ?? e));

@@ -27,6 +27,11 @@ const longest = (p: readonly Pt[]) => p.slice(1).map((b, i) => ({ a: p[i], b, le
 const mid = (s: { a: Pt; b: Pt }) => [(s.a[0] + s.b[0]) / 2, s.a[1]];
 
 type Item = { kind: 'block' | 'line' | 'shape'; id: string | number };
+/** Lage eines Größengriffs je Richtung: 0 links/oben, 1 rechts/unten, 0.5 Kantenmitte */
+type Side = 0 | 0.5 | 1;
+/** Vier Ecken und vier Kantenmitten */
+const HANDLES: readonly (readonly [Side, Side])[] = [[0, 0], [0.5, 0], [1, 0], [1, 0.5], [1, 1], [0.5, 1], [0, 1], [0, 0.5]];
+const cursorOf = (hx: Side, hy: Side) => hx === 0.5 ? 'ns' : hy === 0.5 ? 'ew' : hx === hy ? 'nwse' : 'nesw';
 /** Zwischenablage für Strg+C/V, über Modelle und Submodelle hinweg */
 let clipboard: Clip | undefined;
 const adding = (e: MouseEvent | KeyboardEvent) => e.ctrlKey || e.metaKey || e.shiftKey;
@@ -94,7 +99,17 @@ export class DiagramEditor {
     // Leere Fläche: Rahmen aufziehen; mit mittlerer oder rechter Taste oder gedrückter Leertaste die Ansicht verschieben
     svg.addEventListener('mousedown', e => { if (e.target !== svg) return; if (e.button === 1 || e.button === 2 || this.space) this.pan(e); else if (!e.button) this.band(e); });
     svg.addEventListener('contextmenu', e => { if (e.target === svg) e.preventDefault(); });
-    svg.addEventListener('wheel', e => { e.preventDefault(); this.zoom(Math.exp(-e.deltaY / 500), e); }, { passive: false });
+    // Mausrad scrollt senkrecht, mit Umschalt waagerecht, mit Strg zoomt es (auch das Zwei-Finger-Zoomen am Touchpad)
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault();
+      if (e.ctrlKey || e.metaKey) { this.zoom(Math.exp(-e.deltaY / 500), e); return; }
+      const f = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? this.svg.clientHeight : 1;
+      let dx = e.deltaX * f, dy = e.deltaY * f;
+      if (e.shiftKey && !dx) [dx, dy] = [dy, 0];
+      this.scrollBy(dx, dy);
+    };
+    svg.addEventListener('wheel', wheel, { passive: false });
+    this.bars = { h: this.bar('h', wheel), v: this.bar('v', wheel) };
     svg.addEventListener('dragover', e => e.preventDefault());
     svg.addEventListener('drop', e => {
       e.preventDefault();
@@ -102,7 +117,7 @@ export class DiagramEditor {
       if (type?.startsWith('shape:')) { const p = this.pt(e); this.addShape(type.slice(6) as ShapeType, p.x, p.y); }
       else if (type && byType.has(type)) { const p = this.pt(e), g = look(byType.get(type)!, {}); this.addBlock(type, p.x - g.w / 2, p.y - g.h / 2, true); }
     });
-    new ResizeObserver(() => { if (this.fitting) this.fit(); }).observe(svg);
+    new ResizeObserver(() => { if (this.fitting) this.fit(); else this.updateBars(); }).observe(svg);
     this.render();
   }
 
@@ -135,10 +150,9 @@ export class DiagramEditor {
     this.fitting = !w || !h; // noch nicht sichtbar: nachholen
     if (this.fitting) return;
     this.render();
-    const pts = [...this.paths.flat(), ...this.model.blocks.flatMap(b => { const g = this.frames.get(b.id)!; return [[snap(b.x), snap(b.y)], [snap(b.x) + g.w, snap(b.y) + g.h + 18]] as Pt[]; }),
-      ...(this.model.shapes ?? []).flatMap(s => { const b = bounds(s); return [[b.x, b.y], [b.x + b.w, b.y + b.h]] as Pt[]; })];
-    if (pts.length) {
-      const [xs, ys] = [pts.map(p => p[0]), pts.map(p => p[1])], x0 = Math.min(...xs), y0 = Math.min(...ys), bw = Math.max(...xs) - x0, bh = Math.max(...ys) - y0;
+    const box = this.box;
+    if (box) {
+      const { x0, y0 } = box, bw = box.x1 - x0, bh = box.y1 - y0;
       const k = Math.max(0.2, Math.min(1, (w - 60) / bw, (h - 60) / bh));
       this.view = { k, x: Math.round((w - bw * k) / 2 - x0 * k), y: Math.round((h - bh * k) / 2 - y0 * k) };
     } else this.view = { x: 20, y: 20, k: 1 };
@@ -152,7 +166,99 @@ export class DiagramEditor {
     drag(m => { this.view = { ...this.view, x: x + m.clientX - e.clientX, y: y + m.clientY - e.clientY }; this.place(); }, () => {});
   }
   private place() { const { x, y, k } = this.view; this.svg.querySelector(':scope > g')?.setAttribute('transform', `translate(${x},${y}) scale(${k})`);
-    const g = GRID * 2 * k; this.svg.style.backgroundSize = `${g}px ${g}px`; this.svg.style.backgroundPosition = `${x}px ${y}px`; }
+    const g = GRID * 2 * k; this.svg.style.backgroundSize = `${g}px ${g}px`; this.svg.style.backgroundPosition = `${x}px ${y}px`; this.updateBars(); }
+
+  // ---- Scrollleisten ------------------------------------------------------------------------------
+  /** Ausdehnung des Modells (Blöcke mit Beschriftung, Leitungen, Grafik) in Modellkoordinaten, aus dem letzten render() */
+  private box?: { x0: number; y0: number; x1: number; y1: number };
+  private bars: { h: HTMLDivElement; v: HTMLDivElement };
+  private extent() {
+    const pts = [...this.paths.flat(), ...this.model.blocks.flatMap(b => { const g = this.frames.get(b.id)!; return [[snap(b.x), snap(b.y)], [snap(b.x) + g.w, snap(b.y) + g.h + 18]] as Pt[]; }),
+      ...(this.model.shapes ?? []).flatMap(s => { const b = bounds(s); return [[b.x, b.y], [b.x + b.w, b.y + b.h]] as Pt[]; })];
+    if (!pts.length) return undefined;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const [x, y] of pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    return { x0, y0, x1, y1 };
+  }
+  /**
+   * Bereich einer Richtung in Bildschirmpunkten relativ zum Ursprung der Ansicht: das Modell mit Rand, vereinigt mit dem
+   * Sichtbaren (u = Bildschirm − Verschiebung). at: sichtbarer Anfang, size: sichtbare Länge
+   */
+  private range(axis: 'h' | 'v') {
+    const { k } = this.view, h = axis === 'h', size = h ? this.svg.clientWidth : this.svg.clientHeight, at = -(h ? this.view.x : this.view.y), m = 20;
+    const b = this.box, a = b ? (h ? b.x0 : b.y0) * k - m : at, e = b ? (h ? b.x1 : b.y1) * k + m : at + size;
+    return { at, size, a, e, lo: Math.min(a, at), hi: Math.max(e, at + size) };
+  }
+  /** Ansicht verschieben (Bildschirmpunkte), höchstens bis an den Rand des Modells; liegt die Ansicht schon außerhalb, nicht weiter weg */
+  scrollBy(dx: number, dy: number) {
+    const to = (axis: 'h' | 'v', d: number) => {
+      const r = this.range(axis), lo = Math.min(r.a, r.e - r.size), hi = Math.max(r.a, r.e - r.size), t = r.at + d;
+      return -Math.min(Math.max(t, Math.min(lo, r.at)), Math.max(hi, r.at));
+    };
+    this.view = { ...this.view, x: dx ? to('h', dx) : this.view.x, y: dy ? to('v', dy) : this.view.y };
+    this.place();
+  }
+  /** Scrollleiste neben bzw. unter der Zeichenfläche: Schieber ziehen, Klick in die Leiste blättert */
+  private bar(axis: 'h' | 'v', wheel: (e: WheelEvent) => void) {
+    const bar = document.createElement('div'), thumb = document.createElement('div'), h = axis === 'h';
+    bar.className = `dg-bar ${axis}`; thumb.className = 'dg-thumb';
+    bar.append(thumb);
+    bar.addEventListener('wheel', wheel, { passive: false });
+    bar.addEventListener('mousedown', e => {
+      if (e.button) return;
+      e.preventDefault();
+      const r = this.range(axis), total = r.hi - r.lo, len = h ? bar.clientWidth : bar.clientHeight;
+      if (e.target !== thumb) { // blättern: eine Seite in Richtung des Klicks
+        const t = thumb.getBoundingClientRect(), before = h ? e.clientX < t.left : e.clientY < t.top;
+        this.scrollBy(h ? (before ? -0.9 : 0.9) * r.size : 0, h ? 0 : (before ? -0.9 : 0.9) * r.size);
+        return;
+      }
+      const c0 = h ? e.clientX : e.clientY;
+      drag(m => {
+        const u = Math.min(Math.max(r.at + ((h ? m.clientX : m.clientY) - c0) * total / len, r.lo), r.hi - r.size);
+        this.view = h ? { ...this.view, x: -u } : { ...this.view, y: -u };
+        this.place();
+      }, () => {});
+    });
+    return bar;
+  }
+  /** Leisten nur, wenn das Modell bei diesem Zoom nicht ganz zu sehen ist; sie liegen über dem Rand der Zeichenfläche */
+  private updateBars() {
+    const host = this.svg.parentElement;
+    if (!host) return;
+    for (const axis of ['h', 'v'] as const) {
+      const bar = this.bars[axis], r = this.range(axis), total = r.hi - r.lo, show = r.size > 0 && total > r.size + 1;
+      if (bar.parentElement !== host) host.append(bar);
+      bar.hidden = !show;
+      if (!show) continue;
+      const s = this.svg, t = 10, h = axis === 'h', sr = s.getBoundingClientRect(), hr = host.getBoundingClientRect(), x = sr.left - hr.left, y = sr.top - hr.top;
+      Object.assign(bar.style, h ? { left: `${x}px`, top: `${y + s.clientHeight - t}px`, width: `${s.clientWidth - t}px`, height: `${t}px` }
+        : { left: `${x + s.clientWidth - t}px`, top: `${y}px`, width: `${t}px`, height: `${s.clientHeight - t}px` });
+      const len = h ? s.clientWidth - t : s.clientHeight - t, size = Math.max(24, len * r.size / total), pos = (len - size) * (r.at - r.lo) / Math.max(1, total - r.size);
+      Object.assign((bar.firstElementChild as HTMLElement).style, h ? { left: `${pos}px`, width: `${size}px`, top: '', height: '' } : { top: `${pos}px`, height: `${size}px`, left: '', width: '' });
+      bar.title = h ? 'Waagerecht scrollen (Umschalt+Mausrad)' : 'Senkrecht scrollen (Mausrad)';
+    }
+  }
+
+  /**
+   * Wie drag(), aber am Rand der Zeichenfläche scrollt die Ansicht mit, solange die Maus dort steht (Block, Leitung,
+   * Rahmen an den Rand ziehen). move rechnet über pt() in Modellkoordinaten und folgt so der verschobenen Ansicht.
+   */
+  private edgeDrag(move: (e: MouseEvent) => void, up: (e: MouseEvent) => void) {
+    let last: MouseEvent | undefined, timer = 0;
+    const tick = () => {
+      timer = 0;
+      if (!last) return;
+      const r = this.svg.getBoundingClientRect(), E = 24, speed = 14;
+      const dx = last.clientX < r.left + E ? -speed : last.clientX > r.right - E ? speed : 0, dy = last.clientY < r.top + E ? -speed : last.clientY > r.bottom - E ? speed : 0;
+      if (!dx && !dy) return;
+      this.view = { ...this.view, x: this.view.x - dx, y: this.view.y - dy };
+      this.place();
+      move(last);
+      timer = window.setTimeout(tick, 30);
+    };
+    drag(e => { last = e; move(e); if (!timer) timer = window.setTimeout(tick, 150); }, e => { clearTimeout(timer); timer = 0; last = undefined; up(e); });
+  }
 
   // ---- Modell ändern ------------------------------------------------------------------------------
   /** insert: auf eine Leitung abgelegt, dann dazwischen einfügen (wie in BORIS) */
@@ -395,8 +501,8 @@ export class DiagramEditor {
       g.addEventListener('mousedown', e => this.dragShape(e, i));
       if (!isSel('shape', i) || !single) continue;
       if (s.type === 'text') { const b = bounds(s); el('rect', { x: b.x - 4, y: b.y - 2, width: b.w + 8, height: b.h + 4, class: 'frame' }, g); continue; }
-      for (const [hx, hy] of s.type === 'line' ? [[0, 0], [1, 1]] : [[0, 0], [1, 0], [0, 1], [1, 1]]) {
-        const c = el('rect', { x: s.x + hx * s.w - 4, y: s.y + hy * s.h - 4, width: 8, height: 8, class: 'handle' }, g);
+      for (const [hx, hy] of s.type === 'line' ? [[0, 0], [1, 1]] as const : HANDLES) {
+        const c = el('rect', { x: s.x + hx * s.w - 4, y: s.y + hy * s.h - 4, width: 8, height: 8, class: `handle ${cursorOf(hx, hy)}` }, g);
         c.addEventListener('mousedown', e => this.dragShape(e, i, hx, hy));
       }
     }
@@ -472,9 +578,9 @@ export class DiagramEditor {
       };
       for (let i = 0; i < ni; i++) port(false, i);
       for (let i = 0; i < no; i++) port(true, i);
-      // einzeln markiert: Griffe an den Ecken zum Vergrößern
-      if (isSel('block', b.id) && single) for (const [hx, hy] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) {
-        const c = el('rect', { x: hx * w - 4, y: hy * h - 4, width: 8, height: 8, class: `handle size ${hx === hy ? 'nwse' : 'nesw'}` }, g);
+      // einzeln markiert: Griffe an den Ecken und Kantenmitten zum Vergrößern
+      if (isSel('block', b.id) && single) for (const [hx, hy] of HANDLES) {
+        const c = el('rect', { x: hx * w - 4, y: hy * h - 4, width: 8, height: 8, class: `handle size ${cursorOf(hx, hy)}` }, g);
         el('title', {}, c).textContent = 'Größe ändern (ziehen); Strg+R dreht, Strg+I spiegelt';
         c.addEventListener('mousedown', ev => this.resizeBlock(ev, b, hx, hy));
       }
@@ -518,23 +624,24 @@ export class DiagramEditor {
     }
     root.append(...root.querySelectorAll(':scope > .shape.text')); // Beschriftungen über den Blöcken
     this.svg.replaceChildren(root);
+    this.box = this.extent();
     this.place();
   }
 
   // ---- Grafik -------------------------------------------------------------------------------------
-  /** Verschiebt die Grafik oder, mit hx und hy, eine ihrer Ecken. */
-  private dragShape(e: MouseEvent, i: number, hx?: number, hy?: number) {
+  /** Verschiebt die Grafik oder, mit hx und hy, eine Ecke bzw. Kante (0 links/oben, 1 rechts/unten, 0.5 Kantenmitte: diese Richtung bleibt). */
+  private dragShape(e: MouseEvent, i: number, hx?: Side, hy?: Side) {
     if (e.button) return;
     e.stopPropagation();
     if (hx === undefined && adding(e)) { this.setSelection(toggle(this.sel, 'shape', i)); return; }
     if (hx === undefined && this.sel.shapes.has(i) && this.count > 1) { this.dragGroup(e); return; }
     const s = this.model.shapes![i], old = { ...s }, p0 = this.pt(e);
     this.select({ kind: 'shape', id: i });
-    drag(ev => {
+    this.edgeDrag(ev => {
       const p = this.pt(ev), dx = snap(p.x - p0.x), dy = snap(p.y - p0.y);
       if (hx === undefined) { s.x = old.x + dx; s.y = old.y + dy; } else {
-        if (hx) s.w = old.w + dx; else { s.x = old.x + dx; s.w = old.w - dx; }
-        if (hy) s.h = old.h + dy; else { s.y = old.y + dy; s.h = old.h - dy; }
+        if (hx === 1) s.w = old.w + dx; else if (hx === 0) { s.x = old.x + dx; s.w = old.w - dx; }
+        if (hy === 1) s.h = old.h + dy; else if (hy === 0) { s.y = old.y + dy; s.h = old.h - dy; }
       }
       this.render();
     }, () => { if (JSON.stringify(s) !== JSON.stringify(old)) this.onChange(); });
@@ -553,7 +660,7 @@ export class DiagramEditor {
     this.select({ kind: 'block', id: b.id });
     if (again) { this.onOpen(b); return; }
     const s = this.pt(e), ox = snap(b.x), oy = snap(b.y);
-    drag(ev => {
+    this.edgeDrag(ev => {
       const p = this.pt(ev), x = snap(ox + p.x - s.x), y = snap(oy + p.y - s.y);
       if (x === b.x && y === b.y) return;
       b.x = x; b.y = y;
@@ -581,19 +688,22 @@ export class DiagramEditor {
     this.onChange();
   }
 
-  /** Block an einer Ecke (hx, hy: 0 links/oben, 1 rechts/unten) größer oder kleiner ziehen; die gegenüberliegende Ecke bleibt */
-  private resizeBlock(e: MouseEvent, b: BlockInstance, hx: 0 | 1, hy: 0 | 1) {
+  /**
+   * Block an einer Ecke oder Kantenmitte (hx, hy: 0 links/oben, 1 rechts/unten, 0.5 Mitte: diese Richtung bleibt) größer oder
+   * kleiner ziehen; die gegenüberliegende Ecke bzw. Kante bleibt
+   */
+  private resizeBlock(e: MouseEvent, b: BlockInstance, hx: Side, hy: Side) {
     if (e.button) return;
     e.stopPropagation(); e.preventDefault();
     const g = this.looks.get(b.id)!, f0 = frameOf(g, b), x0 = snap(b.x), y0 = snap(b.y), s = this.pt(e);
     const turned = b.rot === 90 || b.rot === 270, before = JSON.stringify([b.size, b.x, b.y]);
-    drag(ev => {
-      const p = this.pt(ev), dw = (p.x - s.x) * (hx ? 1 : -1), dh = (p.y - s.y) * (hy ? 1 : -1);
+    this.edgeDrag(ev => {
+      const p = this.pt(ev), dw = hx === 0.5 ? 0 : (p.x - s.x) * (hx ? 1 : -1), dh = hy === 0.5 ? 0 : (p.y - s.y) * (hy ? 1 : -1);
       // Box im Diagramm → Größe des ungedrehten Blocks
       const [bw, bh] = [f0.w + dw, f0.h + dh], size = clampSize(g, turned ? bh : bw, turned ? bw : bh);
       if (size) b.size = size; else delete b.size;
       const f = frameOf(g, b);
-      b.x = hx ? x0 : x0 + f0.w - f.w; b.y = hy ? y0 : y0 + f0.h - f.h;
+      b.x = hx === 0 ? x0 + f0.w - f.w : x0; b.y = hy === 0 ? y0 + f0.h - f.h : y0;
       this.render(l => l.from.block !== b.id && l.to.block !== b.id);
     }, () => {
       if (JSON.stringify([b.size, b.x, b.y]) === before) return;
@@ -607,7 +717,7 @@ export class DiagramEditor {
     const s0 = this.pt(e), start = snapshot(this.model, this.sel);
     const moving = (l: Line) => this.sel.blocks.has(l.from.block) || this.sel.blocks.has(l.to.block);
     let last = '0,0';
-    drag(ev => {
+    this.edgeDrag(ev => {
       const p = this.pt(ev), dx = snap(p.x - s0.x), dy = snap(p.y - s0.y);
       if (`${dx},${dy}` === last) return;
       last = `${dx},${dy}`;
@@ -621,7 +731,7 @@ export class DiagramEditor {
     const add = adding(e), base = add ? this.sel : emptySelection(), a = this.pt(e);
     const box = el('rect', { class: 'band', x: a.x, y: a.y, width: 0, height: 0 }, this.svg.querySelector(':scope > g')!);
     let r: Rect | undefined;
-    drag(ev => {
+    this.edgeDrag(ev => {
       r = rectOf(a, this.pt(ev));
       for (const [k, v] of Object.entries({ x: r.x, y: r.y, width: r.w, height: r.h })) box.setAttribute(k, String(v));
     }, () => {
@@ -644,7 +754,7 @@ export class DiagramEditor {
     // Leitungen desselben Signals, die sich das innere Stück teilen, gehen mit
     const trunk = this.model.lines.map((o, j) => ({ o, path: this.paths[j] })).filter(({ o, path }) => o !== l && netOf(o) === netOf(l)
       && k > 0 && k < base.length - 2 && k < path.length - 2 && path[k][0] === base[k][0] && path[k][1] === base[k][1] && path[k + 1][vertical ? 0 : 1] === start);
-    drag(ev => {
+    this.edgeDrag(ev => {
       const p = this.pt(ev), v = snap(start + (vertical ? p.x - s.x : p.y - s.y));
       if (v === start && JSON.stringify(this.model.lines) === before) return;
       l.route = moveSegment(base, k, v);
@@ -669,7 +779,7 @@ export class DiagramEditor {
     e.stopPropagation();
     const [x, y] = this.port(start, out)!;
     const tmp = el('path', { class: 'tmp' }, this.svg.querySelector(':scope > g')!);
-    drag(ev => { const p = this.pt(ev), m = snap((x + p.x) / 2); tmp.setAttribute('d', `M${x},${y} H${m} V${p.y} H${p.x}`); }, ev => {
+    this.edgeDrag(ev => { const p = this.pt(ev), m = snap((x + p.x) / 2); tmp.setAttribute('d', `M${x},${y} H${m} V${p.y} H${p.x}`); }, ev => {
       const t = ev.target as Element, target = t.getAttribute?.(out ? 'data-in' : 'data-out');
       const same = this.domain(start, out) && t.getAttribute?.('data-phys') ? t.getAttribute(out ? 'data-out' : 'data-in') : null;
       const parse = (s: string) => { const cut = s.lastIndexOf(':'); return { block: s.slice(0, cut), port: +s.slice(cut + 1) }; };

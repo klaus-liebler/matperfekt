@@ -493,7 +493,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
       ] },
       { id: 'model-format', label: 'Format', groups: [
         { label: 'Zoom', commands: [
-          withIcon({ id: 'fit', label: 'Einpassen', icon: 'open', disabled: noDoc, title: 'Ganzes Modell zeigen (Mausrad zoomt, Ziehen am Hintergrund verschiebt)', run: () => this.editor.fit() }),
+          withIcon({ id: 'fit', label: 'Einpassen', icon: 'open', disabled: noDoc, title: 'Ganzes Modell zeigen (Strg+Mausrad zoomt, Mausrad scrollt, Ziehen mit mittlerer Taste oder Leertaste verschiebt)', run: () => this.editor.fit() }),
           withIcon({ id: 'zoom-in', label: 'Vergrößern', icon: 'add', size: 'small', disabled: noDoc, title: 'Vergrößern (Strg+Plus, Strg+Mausrad)', run: () => this.editor.zoom(1.25) }),
           withIcon({ id: 'zoom-out', label: 'Verkleinern', icon: 'collapse', size: 'small', disabled: noDoc, title: 'Verkleinern (Strg+Minus)', run: () => this.editor.zoom(0.8) }),
           withIcon({ id: 'actual', label: '100 %', icon: 'reset', size: 'small', disabled: noDoc, title: 'Originalgröße (Strg+0)', run: () => this.editor.actualSize() }),
