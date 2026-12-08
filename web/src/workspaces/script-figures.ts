@@ -3,9 +3,9 @@
 // Statistik über den Bereich dazwischen (dieselbe Tabelle wie im Scope-Fenster).
 // Zeichnen (ui/draw-tools.ts): Geraden und Tangenten mit Schnittpunkten, je Diagramm gemerkt (auch über einen neuen Lauf,
 // solange Nummer und Titel gleich bleiben); PNG und SVG mit den Zeichnungen.
-// Skripte mit Interact bekommen darüber ihre Bedienelemente und Messwerte; Griffe (Handle) lassen sich ziehen.
+// Darüber steht der Versuchsbereich (experiment/area.ts, wie in den Tutorials): Bedienelemente, Messwerte, Linienschreiber,
+// Animationsflächen von Skripten mit Interact oder Live; Griffe (Handle) lassen sich in den Diagrammen ziehen.
 import { LitElement, html, nothing } from 'lit';
-import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { customElement, queryAll } from 'lit/decorators.js';
 import { SERIES } from '@klaus-liebler/ui-shell/ui/colors.ts';
 import { scripts } from '../script/engine';
@@ -16,13 +16,8 @@ import { axesOptions, paintFigure, seriesOf } from '../ui/figure-render';
 import { DrawTools } from '../ui/draw-tools';
 import { paintDrawings, type Drawing } from '../ui/drawings';
 import { saveImage } from '../ui/export-image';
-import type { ControlState } from '../tutorial/experiment';
+import { ExperimentArea } from '../experiment/area';
 
-const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-/** K_P → K mit tiefgestelltem P (wie in den Tutorials) */
-const label = (s: string) => unsafeHTML(esc(s).replace(/([A-Za-zΔωφα])_([A-Za-z0-9∞%Σ]+)/g, '<i>$1</i><sub>$2</sub>'));
-/** Zahl mit Dezimalkomma */
-const number = (v: number, digits: number) => (Number.isFinite(v) ? v.toFixed(Math.max(0, digits)) : '—').replace('.', ',');
 
 /** Beschriftung der x-Achse nach Zeit in Sekunden? Dann zeigt die Tabelle auch 1/Δt. */
 const isTime = (xlabel: string) => /^\s*(t|zeit|time)\b|\(s\)|\bin s\b|\[s\]/i.test(xlabel);
@@ -58,10 +53,23 @@ export class ScriptFigures extends LitElement {
     return t;
   }
 
+  /** Versuchsbereich (Interact, Live, Strip, Scene) über den Diagrammen, gemeinsam mit den Tutorials */
+  private exp?: ExperimentArea;
+
   protected createRenderRoot() { return this; }
-  connectedCallback() { super.connectedCallback(); this.unsubscribe = scripts.subscribe(() => this.requestUpdate()); this.ro.observe(this); }
-  disconnectedCallback() { super.disconnectedCallback(); this.unsubscribe?.(); this.ro.disconnect(); }
-  protected updated() { this.draw(); }
+  connectedCallback() {
+    super.connectedCallback();
+    this.unsubscribe = scripts.subscribe(() => this.requestUpdate());
+    this.ro.observe(this);
+    this.exp ??= new ExperimentArea(scripts.ui, { figures: false, compact: true });
+  }
+  disconnectedCallback() { super.disconnectedCallback(); this.unsubscribe?.(); this.ro.disconnect(); this.exp?.stop(); }
+  protected updated() {
+    const slot = this.querySelector('.sa-exp');
+    if (this.exp && slot && this.exp.el.parentElement !== slot) { slot.append(this.exp.el); this.exp.sync(); }
+    if (this.exp && (scripts.ui.live || scripts.ui.items.length)) this.exp.loop();
+    this.draw();
+  }
 
   private draw() {
     this.figEls?.forEach((el, i) => el.querySelectorAll('canvas').forEach((c, k) => {
@@ -133,41 +141,6 @@ export class ScriptFigures extends LitElement {
     return true;
   }
 
-  private renderControl(c: ControlState) {
-    if (c.kind === 'slider') {
-      const pos = (v: number) => Math.round(1000 * (c.log ? Math.log(v / c.min) / Math.log(c.max / c.min) : (v - c.min) / (c.max - c.min)));
-      const set = (v: number) => {
-        if (!Number.isFinite(v)) return this.requestUpdate();
-        v = Math.min(c.max, Math.max(c.min, Number(v.toFixed(c.digits))));
-        scripts.ui.set(c.name, v);
-        this.requestUpdate();
-      };
-      return html`<label class="sa-ui-control"><span>${label(c.name)}</span>
-        <input type="range" min="0" max="1000" step="1" .value=${String(pos(c.value))} ?disabled=${!c.enabled}
-          @input=${(e: Event) => { const a = Number((e.target as HTMLInputElement).value) / 1000; set(c.log ? c.min * (c.max / c.min) ** a : c.min + a * (c.max - c.min)); }}>
-        <span class="sa-ui-field"><input type="text" inputmode="decimal" aria-label=${`${c.name}, Zahlenwert`} .value=${number(c.value, c.digits)} ?disabled=${!c.enabled}
-          @focus=${(e: Event) => (e.target as HTMLInputElement).select()}
-          @change=${(e: Event) => set(parseFloat((e.target as HTMLInputElement).value.replace(',', '.')))}>${c.unit ? html`<span>${c.unit}</span>` : nothing}</span></label>`;
-    }
-    if (c.kind === 'choice') return html`<label class="sa-ui-control sa-ui-choice"><span>${label(c.name)}</span>
-      <select ?disabled=${!c.enabled} @change=${(e: Event) => { scripts.ui.set(c.name, (e.target as HTMLSelectElement).value); this.requestUpdate(); }}>
-        ${c.options.map(o => html`<option ?selected=${o === c.value}>${o}</option>`)}</select></label>`;
-    if (c.kind === 'toggle') return html`<label class="sa-ui-control sa-ui-toggle"><input type="checkbox" .checked=${c.value} ?disabled=${!c.enabled}
-      @change=${(e: Event) => { scripts.ui.set(c.name, (e.target as HTMLInputElement).checked); this.requestUpdate(); }}> <span>${label(c.name)}</span></label>`;
-    return nothing;
-  }
-
-  private renderUi() {
-    const ui = scripts.ui;
-    if (!ui.visible) return nothing;
-    const buttons = ui.controls.filter(c => c.kind === 'button');
-    return html`<div class="sa-ui">
-      ${ui.controls.map(c => this.renderControl(c))}
-      ${buttons.length ? html`<div class="sa-ui-buttons">${buttons.map(b => html`<button type="button" ?disabled=${!b.enabled || scripts.busy} @click=${() => ui.press(b.name)}>${label(b.name)}</button>`)}</div>` : nothing}
-      ${ui.readouts.length ? html`<dl class="sa-ui-values">${ui.readouts.map(r => html`<div><dt>${label(r.name)}</dt><dd class=${r.ok === undefined ? '' : r.ok ? 'ok' : 'bad'}>${label(r.text)}</dd></div>`)}</dl>` : nothing}
-    </div>`;
-  }
-
   private renderMeasure(f: Figure) {
     if (!this.measuring.has(f)) return nothing;
     return html`<div class="sa-fig-measure">${f.axes.map((a, k) => {
@@ -180,7 +153,7 @@ export class ScriptFigures extends LitElement {
   }
 
   render() {
-    return html`${this.renderUi()}${scripts.figures.length || scripts.ui.visible ? nothing : html`<p class="hint">Diagramme aus Skripten und Befehlen erscheinen hier.</p>`}${scripts.figures.map(f => html`
+    return html`<div class="sa-exp"></div>${scripts.figures.length || scripts.ui.visible ? nothing : html`<p class="hint">Diagramme aus Skripten und Befehlen erscheinen hier.</p>`}${scripts.figures.map(f => html`
       <div class="sa-fig-tools">
           <button class=${`sa-fig-tool${this.measuring.has(f) ? ' on' : ''}`} title="Zwei Messlinien zum Ziehen, mit Werten und Statistik dazwischen" @click=${() => this.measure(f)}>Messen</button>
           ${this.toolsOf(f).toolbar('sa-fig-tool', () => this.figEls[scripts.figures.indexOf(f)]?.querySelector('canvas') ?? undefined,

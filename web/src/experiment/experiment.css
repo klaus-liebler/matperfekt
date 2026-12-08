@@ -1,0 +1,81 @@
+/* Versuchsbereich (experiment/area.ts): im Tutorial und neben dem Skript. Farben hell wie das Regelungstechnik-Labor;
+   im Skript-Editor aus den Farben der Oberfläche (unten). */
+.exp {
+  --tinte: #1d252c; --grau: #5f6b76; --linie: #dde3e8; --flaeche: #f3f6f8; --akzent: #0072b0; --akzent-hell: #d9ecf7;
+  --gut: #08703a; --schlecht: #b3261e; --feld: white; --rand: #aab6bf;
+  display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; color: var(--tinte);
+}
+.exp[hidden], .exp [hidden] { display: none !important; }
+.exp button, .exp select, .exp-field { font: inherit; color: inherit; background: var(--feld); border: 1px solid var(--rand); border-radius: 4px; }
+.exp button { padding: 5px 13px; cursor: pointer; }
+.exp button:hover:enabled { border-color: var(--akzent); }
+.exp button:active:enabled { background: var(--akzent-hell); border-color: var(--akzent); }
+.exp button:disabled { color: #8b969e; cursor: default; }
+.exp-tip { padding: 8px 12px; border-left: 3px solid var(--akzent); background: var(--flaeche); }
+.exp-area { flex: 1; display: flex; flex-direction: column; min-height: 320px; gap: 4px; }
+.exp-scene, .exp-plot, .exp-cell { position: relative; flex: 1 1 0; min-height: 120px; min-width: 0; overflow: hidden; }
+.exp-figure { display: grid; flex: 1 1 0; min-height: 160px; gap: 4px; }
+.exp-area canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.exp-values { display: flex; flex-wrap: wrap; gap: 6px 30px; margin: 0; min-height: 46px; }
+.exp-values:empty { display: none; }
+.exp-values dt { font-size: 13px; color: var(--grau); }
+.exp-values dd { margin: 0; font-size: 18px; line-height: 1.3; font-weight: 600; font-variant-numeric: tabular-nums; min-width: 4.5em; }
+.exp-values .ok { color: var(--gut); } .exp-values .ok::before { content: "✓ "; }
+.exp-values .bad { color: var(--schlecht); } .exp-values .bad::before { content: "✗ "; }
+.exp-panel { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 9px 34px; padding-top: 12px; border-top: 1px solid var(--linie); }
+.exp-panel:empty { display: none; }
+.exp-control { display: grid; grid-template-columns: minmax(0, 11.5em) minmax(70px, 1fr) 7.6em; align-items: center; gap: 10px; min-height: 32px; line-height: 1.25; }
+.exp-control.exp-choice { grid-template-columns: minmax(0, 11.5em) minmax(0, 1fr); }
+.exp-control.exp-toggle { grid-template-columns: auto 1fr; cursor: pointer; }
+.exp-control.exp-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.exp-control.off { color: #8b969e; }
+.exp-control.off input[type="range"], .exp-control.off .exp-field { opacity: .45; }
+.exp input[type="range"] { width: 100%; accent-color: var(--akzent); margin: 0; }
+.exp input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--akzent); margin: 0; }
+.exp select { padding: 5px 8px; width: 100%; }
+.exp-field { display: flex; align-items: center; padding: 3px 8px; gap: 5px; }
+.exp-field:focus-within { outline: 2px solid var(--akzent); }
+.exp-field input { width: 100%; min-width: 0; border: 0; outline: 0; padding: 0; font: inherit; color: inherit; background: none; text-align: right; font-variant-numeric: tabular-nums; }
+.exp-field span:empty { display: none; }
+.exp-field span { color: var(--grau); white-space: nowrap; }
+/* Show(m): Blockschaltbild des Modells, nur zum Ansehen (Zeichnung: ui/diagram.ts) */
+.exp-model { position: relative; flex: 1 1 0; min-height: 140px; min-width: 0; overflow: hidden; background: #fff; }
+.exp-model > svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; user-select: none; }
+.exp-model .blk .body { fill: #fff; stroke: #1f2937; stroke-width: 1.2; }
+.exp-model .blk .body.bar { fill: #1f2937; }
+.exp-model .blk .art path, .exp-model .blk .art circle, .exp-model .blk .screen { fill: none; stroke: #1f2937; stroke-width: 1.3; stroke-linejoin: round; }
+.exp-model .blk .art .axes { stroke: #cbd5e1; stroke-width: 1; }
+.exp-model .blk text { font: 12px system-ui, sans-serif; fill: #111827; }
+.exp-model .blk text.small { font-size: 10px; } .exp-model .blk text.big { font-size: 20px; } .exp-model .blk text.sign { font-size: 14px; }
+.exp-model .blk text.tiny { font-size: 7px; font-weight: 600; } .exp-model .blk path.stop { fill: #d33; stroke: #d33; } .exp-model .blk path.stop + text { fill: #fff; }
+.exp-model .blk .lbl { font-size: 11px; fill: #4b5563; }
+.exp-model .line path { fill: none; stroke: #1f2937; stroke-width: 1.2; }
+.exp-model .line .width { font-size: 10px; fill: #1f2937; }
+.exp-model .hit, .exp-model .port, .exp-model .knob-art { display: none; }
+.exp-model .open { fill: none; stroke: #1f2937; stroke-width: 1.2; }
+.exp-model #arr path, .exp-model .dot { fill: #1f2937; }
+.exp-model .signal { font: 12px system-ui, sans-serif; fill: #111827; }
+.exp-model .val, .exp-model .more, .exp-model .tmp { display: none; }
+
+@media (max-width: 520px) {
+  .exp-control { grid-template-columns: minmax(0, 1fr) 7.6em; }
+  .exp-control > input[type="range"] { grid-column: 1 / -1; grid-row: 2; height: 26px; }
+  .exp-control.exp-choice { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+}
+
+/* Neben dem Skript: schmal, Farben der Oberfläche (auch dunkel) */
+.exp.compact {
+  --tinte: var(--ui-color-text, #1d252c); --grau: var(--ui-color-text-muted, #5f6b76); --linie: var(--ui-color-border, #dde3e8);
+  --flaeche: var(--ui-color-bg-surface, #f3f6f8); --akzent: var(--ui-color-accent, #0072b0); --feld: var(--ui-color-bg-app, white);
+  --rand: var(--ui-color-border-input, #aab6bf);
+  gap: 6px; padding: 6px 10px; font-size: 12px; border: 1px solid var(--linie); border-radius: 4px; background: var(--flaeche);
+}
+.exp.compact .exp-area { min-height: 0; flex: none; }
+.exp.compact .exp-scene, .exp.compact .exp-plot, .exp.compact .exp-model { flex: none; height: 240px; }
+.exp.compact .exp-values dd { font-size: 15px; }
+.exp.compact .exp-panel { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 2px 20px; padding-top: 6px; }
+.exp.compact .exp-control { grid-template-columns: minmax(0, 10em) minmax(60px, 1fr) 6.5em; gap: 8px; min-height: 24px; }
+.exp.compact .exp-control.exp-choice { grid-template-columns: minmax(0, 9em) minmax(0, 1fr); }
+.exp.compact .exp-control.exp-toggle { grid-template-columns: auto 1fr; }
+.exp.compact .exp-buttons button { padding: 2px 10px; }
+.exp.compact .exp-panel:first-child, .exp.compact .exp-values:first-child + .exp-panel { border-top: 0; padding-top: 0; }

@@ -46,9 +46,12 @@ Versuche ohne Skript weg).
 ## Skripte
 
 Ein Versuchsskript ist ein normales MatPerfekt-Skript, das am Ende `Interact(...)` (rechnet bei jeder Änderung neu)
-oder `Live(dt => ...)` (läuft mit etwa 20 Takten je Sekunde) aufruft. `Interact` mit Bedienelementen, Messwerten und
-Griffen geht auch im Skript-Editor (neben den Diagrammen, `web/src/script/interaction.ts`); `Live`, `Strip` und `Scene`
-nur in Tutorials. Die Bausteine stehen in `Api/Ui.cs`:
+oder `Live(dt => ...)` (läuft mit etwa 20 Takten je Sekunde) aufruft. Tutorial und Skript-Editor zeigen den Versuch
+mit derselben Komponente (Versuchsbereich, `web/src/experiment/session.ts` für den Zustand, `area.ts` für die Anzeige):
+`Interact`, `Live`, `Strip`, `Scene`, Messwerte und Griffe laufen also auch neben einem Skript. Dort zeichnet der Editor
+die Diagramme selbst (mit Messen, Zeichnen und Export), `Show(m)` öffnet das Modell im Diagramm-Editor statt es im
+Versuchsbereich zu zeigen. Ein laufender Versuch (`Live`) endet im Editor beim nächsten Lauf oder mit der Stopp-Taste
+(Umschalt+F5); der Workspace bleibt dabei erhalten. Die Bausteine stehen in `Api/Ui.cs`:
 
 | Baustein | Zweck |
 |---|---|

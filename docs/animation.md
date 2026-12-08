@@ -119,3 +119,11 @@ braucht keine Formeln über Signale: Das Skript setzt in seiner Schleife oder in
 ergänzt Punkte. Für Lehrveranstaltungen, die MATLAB-Code zeigen, ist das der vertrautere Weg; für gestaltete Versuche
 (Wellenmuster, Pfeile, Klicks) bleibt die Animationsfläche. Vergleich am selben Boot: Tutorial-Versuch `boot` (Scene)
 und `examples/skripte/16-segelboot-plot.cs` (nur Diagramm).
+
+### Ein Versuchsbereich für Tutorial und Skript-Editor (8.12.2026)
+
+Die frühere Zweiteilung (`tutorial/experiment.ts` mit allem, `script/interaction.ts` nur mit `Interact`) ist
+zusammengeführt: `experiment/session.ts` hält den Zustand und spricht mit `Ui.cs` (Takt, Werte, Taster, Klicks,
+höchstens eine Anfrage unterwegs), `experiment/area.ts` zeigt Flächen, Linienschreiber, `Show(m)`, Diagramme, Messwerte und
+Bedienelemente. Das Tutorial nutzt den Bereich als Ganzseiten-Ansicht, der Skript-Editor schmal über seinen Diagrammen
+(`compact`). Damit laufen `boot.cs`, `dusche.cs` und `pole.cs` unverändert auch im Editor.

@@ -85,7 +85,7 @@ export class ScriptApp extends LitElement implements WorkspaceApp {
       { id: 'doc', label: 'Skript', groups: [
         { label: 'Ausführen', commands: [
           { id: 'run', label: 'Ausführen', icon: 'run', disabled: idle, title: 'Skript übersetzen und ausführen (F5)', run: () => void this.run() },
-          { id: 'stop', label: 'Stopp', icon: 'stop', disabled: !scripts.busy, title: 'Laufendes Skript abbrechen (Umschalt+F5)', run: () => this.stop() },
+          { id: 'stop', label: 'Stopp', icon: 'stop', disabled: !scripts.stoppable, title: scripts.busy || !scripts.ui.live ? 'Laufendes Skript abbrechen (Umschalt+F5)' : 'Laufenden Versuch (Live) anhalten (Umschalt+F5)', run: () => this.stop() },
           { id: 'time', label: 'Run and Time', icon: 'delay', disabled: idle, title: 'Ausführen und die Zeit je Zeile messen', run: () => void this.time() },
         ] },
         { label: 'Abschnitt', commands: [

@@ -14,7 +14,7 @@ import { parse } from '../model-io';
 import { output } from '../workspaces/output-panel';
 import type { Figure } from './host';
 import type { FromWorker, Run, ToWorker } from './worker';
-import { Interaction } from './interaction';
+import { ExperimentSession } from '../experiment/session';
 import { DATA_EXT, DATA_LIMIT, readsFiles } from './data-files';
 
 /** Modelle des Projekts für Sim("…") und Linearize("…"): offene in ihrem aktuellen Stand, die anderen aus der Datei */
@@ -58,25 +58,43 @@ class ScriptEngine {
   showModel: (m: Model, update: boolean) => void = () => {};
   /** Nach jedem Lauf: Variablen können sich geändert haben. */
   onWorkspace: () => void = () => {};
-  /** Bedienelemente und Messwerte eines Skripts mit Interact */
-  readonly ui = new Interaction(json => this.dispatchUi(json), () => this.changed());
+  /** Versuchsbereich eines Skripts mit Interact oder Live: Bedienelemente, Messwerte, Linienschreiber, Flächen */
+  readonly ui = new ExperimentSession(json => this.dispatchUi(json));
   private listeners = new Set<() => void>();
   private worker?: Worker;
   private checks = 0;
   private requests = 0;
   private stopRun?: () => void;
+  /** Anfrage des vorigen Versuchs (Takt), die beim neuen Lauf noch unterwegs war: Ihre Meldungen gehören nicht mehr dazu */
+  private stale = 0;
+  private lastDispatch = 0;
+
+  constructor() { this.ui.subscribe(() => this.changed()); }
 
   subscribe(cb: () => void) { this.listeners.add(cb); return () => { this.listeners.delete(cb); }; }
   private changed() { for (const l of this.listeners) l(); }
   private setStatus(text: string, kind: StatusKind) { this.status = { text, kind }; this.changed(); }
   clearFigures() { this.figures = []; this.changed(); }
 
-  /** Bricht den Lauf ab. Die Laufzeit im Worker wird verworfen, und mit ihr der Workspace. */
+  /** Läuft ein Lauf oder ein Versuch mit Live? Dann gibt es etwas anzuhalten. */
+  get stoppable() { return this.busy || this.ui.live; }
+
+  /**
+   * Bricht den Lauf ab (die Laufzeit im Worker wird verworfen, und mit ihr der Workspace). Ohne Lauf hält sie einen
+   * laufenden Versuch (Live) an: keine Takte mehr, Workspace und Anzeige bleiben.
+   */
   stop() {
+    if (!this.busy && this.ui.live) {
+      this.ui.halt();
+      output.print('Live angehalten. Erneut ausführen startet den Versuch von vorn.', 'info');
+      this.setStatus('Live angehalten', 'idle');
+      return;
+    }
     if (!this.busy || !this.stopRun) return;
     this.worker?.terminate();
     this.worker = undefined;
     this.awaited = 0; // Antworten der alten Laufzeit kommen nicht mehr
+    this.stale = 0;
     this.ui.reset();
     this.relay(null);
     this.stopRun();
@@ -100,16 +118,16 @@ class ScriptEngine {
         if (e.data.type === 'loading') this.relay(e.data.state);
         else if (e.data.type === 'vars') output.setVars(e.data.vars);
         else if (e.data.type === 'print') output.print(e.data.text, e.data.kind ?? 'out');
-        else if (e.data.type === 'ui') this.ui.apply(e.data.updates);
+        else if (e.data.type === 'ui') { if (!this.stale) this.ui.apply(e.data.updates); }
         else if (e.data.type === 'write') {
           const { path, text } = e.data;
           project.write(path, text).then(() => output.print(`${path} geschrieben`, 'info'), err => output.print(`${path}: ${(err as Error).message}`, 'error'));
         }
         else if (e.data.type === 'dispatched') {
+          if (this.stale) { if (e.data.id >= this.stale) this.stale = 0; return; }
           if (e.data.error) output.print(e.data.error, 'error');
           if (e.data.figures) this.figures = e.data.figures;
-          this.ui.answered();
-          this.changed();
+          this.ui.answered(e.data.error);
         } else if (e.data.type === 'show' && !this.busy) { this.showModel(e.data.model, e.data.update); output.print('Modell im Diagramm geändert (Rückgängig geht)', 'info'); }
       });
     }
@@ -119,7 +137,7 @@ class ScriptEngine {
   /** Bedienelement verstellt (Interact): Neuberechnung im Worker, nicht während eines Laufs */
   private dispatchUi(json: string): boolean {
     if (this.busy || !this.worker) return false;
-    this.worker.postMessage({ type: 'dispatch', id: ++this.requests, json } satisfies ToWorker);
+    this.worker.postMessage({ type: 'dispatch', id: this.lastDispatch = ++this.requests, json } satisfies ToWorker);
     return true;
   }
 
@@ -188,7 +206,10 @@ class ScriptEngine {
   async run(mode: Run['mode'], source: string): Promise<Outcome | undefined> {
     if (this.busy) return undefined;
     this.busy = true;
-    if (mode !== 'command') this.ui.reset();
+    if (mode !== 'command') {
+      if (this.ui.waiting) this.stale = this.lastDispatch;
+      this.ui.reset();
+    }
     this.relay.refresh();
     this.changed();
     if (mode !== 'command') output.start(`── ${mode === 'section' ? 'Abschnitt' : 'Lauf'} ${new Date().toLocaleTimeString()} ──`);
@@ -246,8 +267,6 @@ class ScriptEngine {
     } finally {
       this.stopRun = undefined;
       this.busy = false;
-      if (this.ui.unsupported) say(`${this.ui.unsupported} läuft nur in Tutorials (Ansicht ?openAndShow=…), im Skript-Editor nur Interact`, 'info');
-      this.ui.unsupported = '';
       this.ui.flush();
       this.relay.refresh();
       this.changed();
