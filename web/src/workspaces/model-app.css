@@ -155,13 +155,13 @@ model-app.no-palette { grid-template-columns: 26px minmax(0, 1fr); }
 .ma-props input.bad { border-color: var(--ui-color-error); background: var(--ui-color-error-soft); }
 .ma-props small.hint { display: block; font-size: 11px; }
 .ma-center { position: relative; overflow: hidden; }
-:is(scope-window, mechanics-window) { position: absolute; display: flex !important; flex-direction: column; box-sizing: border-box; overflow: hidden; border: 1px solid #475569; border-radius: 6px; background: #1c212b; color: #e5e7eb; box-shadow: 0 8px 28px #0005; font: 12px system-ui, sans-serif; }
-:is(scope-window, mechanics-window) header { display: flex; align-items: center; gap: 2px; padding: 3px 4px 3px 10px; background: #2b3240; cursor: move; user-select: none; }
-:is(scope-window, mechanics-window) header b { flex: 1; font-size: 13px; }
-:is(scope-window, mechanics-window) button { min-width: 26px; padding: 3px 7px; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; cursor: pointer; }
-:is(scope-window, mechanics-window) button:hover:not(:disabled), :is(scope-window, mechanics-window) button.on { background: #475569; } :is(scope-window, mechanics-window) button:disabled { opacity: .35; cursor: default; }
-:is(scope-window, mechanics-window) nav { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 3px 6px; border-bottom: 1px solid #3b4252; }
-:is(scope-window, mechanics-window) nav i { width: 1px; height: 16px; margin: 0 4px; background: #475569; }
+:is(scope-window, mechanics-window, characteristic-window) { position: absolute; display: flex !important; flex-direction: column; box-sizing: border-box; overflow: hidden; border: 1px solid #475569; border-radius: 6px; background: #1c212b; color: #e5e7eb; box-shadow: 0 8px 28px #0005; font: 12px system-ui, sans-serif; }
+:is(scope-window, mechanics-window, characteristic-window) header { display: flex; align-items: center; gap: 2px; padding: 3px 4px 3px 10px; background: #2b3240; cursor: move; user-select: none; }
+:is(scope-window, mechanics-window, characteristic-window) header b { flex: 1; font-size: 13px; }
+:is(scope-window, mechanics-window, characteristic-window) button { min-width: 26px; padding: 3px 7px; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; cursor: pointer; }
+:is(scope-window, mechanics-window, characteristic-window) button:hover:not(:disabled), :is(scope-window, mechanics-window, characteristic-window) button.on { background: #475569; } :is(scope-window, mechanics-window, characteristic-window) button:disabled { opacity: .35; cursor: default; }
+:is(scope-window, mechanics-window, characteristic-window) nav { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 3px 6px; border-bottom: 1px solid #3b4252; }
+:is(scope-window, mechanics-window, characteristic-window) nav i { width: 1px; height: 16px; margin: 0 4px; background: #475569; }
 /* Werkzeugknöpfe mit Symbol (ui/tool-icons.ts) und Text; schmales Fenster: nur das Symbol, der Tooltip nennt Name und Bedienung */
 scope-window { container-type: inline-size; }
 :is(scope-window, .sa-fig-tools) button.has-icon { display: inline-flex; align-items: center; gap: 4px; }
@@ -175,7 +175,7 @@ scope-window { container-type: inline-size; }
 .sw-plot { flex: 1; min-height: 60px; position: relative; background: #11151c; }
 .sw-plot canvas { position: absolute; inset: 0; width: 100%; height: 100%; } .sw-plot canvas.measure { cursor: ew-resize; }
 /* Messtabelle (Scope und Skript-Diagramme): feste Spalten, gleich breite Zahlen, nie breiter als das Diagramm; wird es eng, wird die Schrift kleiner */
-:is(scope-window footer, mechanics-window footer, .sa-fig-measure) { container-type: inline-size; overflow: hidden; }
+:is(scope-window footer, mechanics-window footer, characteristic-window footer, .sa-fig-measure) { container-type: inline-size; overflow: hidden; }
 .sw-measure { border-collapse: collapse; table-layout: fixed; width: 100%; font-size: clamp(8px, 1.6cqi, 12px); font-variant-numeric: tabular-nums; }
 /* Zahlen nie abschneiden (rechtsbündig würde das Vorzeichen verschwinden): sie dürfen höchstens in den Abstand der Nachbarspalte ragen */
 .sw-measure :is(th, td) { padding: 2px 0.6em; text-align: right; font-weight: 400; white-space: nowrap; }
@@ -183,8 +183,8 @@ scope-window { container-type: inline-size; }
 .sw-measure :is(th, td):first-child { text-align: left; } .sw-measure col.sw-name { width: 16%; }
 @container (width < 440px) { .sw-measure { font-size: 7px; } .sw-measure :is(th, td) { padding: 1px 0.15em; } .sw-measure col.sw-name { width: 10%; } }
 .sw-measure thead tr:first-child th { text-align: left; }
-:is(scope-window, mechanics-window) .sw-measure th { color: #aeb6c4; }
-:is(scope-window, mechanics-window) footer { padding: 3px 10px; border-top: 1px solid #3b4252; color: #aeb6c4; }
+:is(scope-window, mechanics-window, characteristic-window) .sw-measure th { color: #aeb6c4; }
+:is(scope-window, mechanics-window, characteristic-window) footer { padding: 3px 10px; border-top: 1px solid #3b4252; color: #aeb6c4; }
 mechanics-window .mw-time { flex: 1; min-width: 80px; } mechanics-window .mw-t { min-width: 90px; font-variant-numeric: tabular-nums; } mechanics-window canvas { cursor: grab; }
 .sw-grip { position: absolute; right: 0; bottom: 0; width: 16px; height: 16px; cursor: nwse-resize; background: linear-gradient(135deg, transparent 55%, #94a3b8 55%, #94a3b8 62%, transparent 62%, transparent 75%, #94a3b8 75%, #94a3b8 82%, transparent 82%); }
 /* Scope hell (Vorgabe, wie die übrige Oberfläche); dunkel mit dem Knopf „Dunkel“ (Klasse sw-dark, Wahl in localStorage) */
@@ -229,3 +229,33 @@ scope-window:not(.sw-dark) .sw-measure th { color: var(--ui-color-text-muted); }
 .ma-mask-text { resize: vertical; }
 
 .halt { fill: #dc2626; stroke: #fff; stroke-width: 1.2; cursor: pointer; }
+
+/* Fenster „Kennlinie erstellen“ (ui/characteristic-window.ts): hell wie der Scope; links Einstellungen, rechts zwei Diagramme */
+characteristic-window { border-color: var(--ui-color-border); background: var(--ui-color-bg-surface); color: var(--ui-color-text-primary, #1f2937); box-shadow: 0 8px 28px #0002; }
+characteristic-window header { background: var(--ui-color-bg-subtle, #eef1f5); }
+characteristic-window button:hover:not(:disabled) { background: var(--ui-color-accent-soft, #dbeafe); }
+characteristic-window nav { border-bottom-color: var(--ui-color-border-soft, #e5e7eb); }
+characteristic-window nav i { background: var(--ui-color-border, #cbd5e1); }
+characteristic-window .cw-start { background: #15803d; color: #fff; font-weight: 600; } characteristic-window .cw-start:hover:not(:disabled) { background: #166534; }
+characteristic-window .cw-stop { background: #b91c1c; color: #fff; font-weight: 600; } characteristic-window .cw-stop:hover:not(:disabled) { background: #991b1b; }
+characteristic-window .cw-hw { margin-left: auto; padding: 1px 6px; border-radius: 3px; background: #fef3c7; color: #92400e; font-size: 11px; }
+.cw-body { flex: 1; display: flex; min-height: 0; }
+.cw-settings { flex: none; width: 190px; overflow: auto; padding: 6px 10px; border-right: 1px solid var(--ui-color-border-soft, #e5e7eb); display: flex; flex-direction: column; gap: 5px; }
+.cw-settings label { display: flex; flex-direction: column; gap: 1px; font-size: 11px; color: var(--ui-color-text-muted, #4b5563); }
+.cw-settings label.cw-check { flex-direction: row; align-items: center; gap: 5px; color: inherit; font-size: 12px; }
+.cw-settings input[type=text] { padding: 2px 5px; border: 1px solid var(--ui-color-border-input, #cbd5e1); border-radius: 3px; background: #fff; color: inherit; font: 12px system-ui, sans-serif; }
+.cw-settings input:disabled { opacity: .6; }
+.cw-problem { color: var(--ui-color-error, #b91c1c); }
+.cw-plots { flex: 1; display: flex; min-width: 0; }
+.cw-plot { flex: 1; position: relative; min-width: 0; background: #fff; }
+.cw-plot canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cw-progress { display: flex; align-items: center; gap: 8px; padding: 3px 10px; border-top: 1px solid var(--ui-color-border-soft, #e5e7eb); font-variant-numeric: tabular-nums; }
+.cw-progress progress { width: 120px; }
+.cw-result { display: flex; gap: 10px; max-height: 32%; min-height: 70px; border-top: 1px solid var(--ui-color-border-soft, #e5e7eb); }
+.cw-result table { flex: 1; display: block; overflow: auto; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.cw-result :is(th, td) { padding: 1px 10px; text-align: right; white-space: nowrap; } .cw-result th { position: sticky; top: 0; background: var(--ui-color-bg-surface, #fff); color: var(--ui-color-text-muted); font-weight: 400; }
+.cw-result tr.cw-unsteady td { color: #b45309; }
+.cw-export { display: flex; flex-direction: column; gap: 3px; padding: 5px 8px; }
+characteristic-window .cw-export button { border: 1px solid var(--ui-color-border-input, #cbd5e1); text-align: left; }
+characteristic-window footer { border-top-color: var(--ui-color-border-soft, #e5e7eb); color: var(--ui-color-text-muted); }
+.cw-notes { text-decoration: underline dotted; cursor: help; }

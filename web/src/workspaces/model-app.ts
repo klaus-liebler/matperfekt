@@ -23,6 +23,7 @@ import { simulate, validate } from '../engine/sim-core';
 import { DiagramEditor } from '../ui/diagram';
 import { ScopeWindow, type ScopeData } from '../ui/scope-window';
 import { MechanicsWindow, type MbData } from '../ui/mechanics-view';
+import { CharacteristicWindow } from '../ui/characteristic-window';
 import { knobWidget, toggleWidget } from '../ui/knob';
 import { displayWidget } from '../ui/displays';
 import { DISPLAYS, WINDOWED } from '../engine/displays';
@@ -114,6 +115,10 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   @state() private capturing: boolean | 'fetch' = false;
   /** Offene Fenster: Scopes und 3D-Ansichten der Mehrkörper-Welten */
   private windows = new Map<string, ScopeWindow | MechanicsWindow>();
+  /** Offene Fenster „Kennlinie erstellen“ je Block „Kennlinie messen“ */
+  private sweeps = new Map<string, CharacteristicWindow>();
+  /** Lauf für die Kennlinie: Echtzeit ohne Stoppzeit, auch wenn das Modell eine hat */
+  private endlessRun = false;
   @query('.ma-center') private center!: HTMLElement;
   /** Ausgerechnete Ausdrücke in Blockparametern */
   private values: Values = new Map();
@@ -153,6 +158,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
       const from = keyOf(this.path, old), to = this.key(b), moved = (k: string) => k === from || k.startsWith(from + '/') ? to + k.slice(from.length) : undefined;
       for (const [k, w] of [...this.windows]) { const n = moved(k); if (n) { w.close(); this.windows.delete(k); void this.updateComplete.then(() => this.openScope(n)); } }
       for (const [k, v] of [...this.knobs]) { const n = moved(k); if (n) { this.knobs.delete(k); this.knobs.set(n, v); } }
+      for (const [k, w] of [...this.sweeps]) if (moved(k)) { w.close(); this.sweeps.delete(k); }
     };
     this.editor.onZoom = () => (this.zoom = this.editor.scale);
     this.editor.onHint = text => (this.result = { text, kind: 'warning' });
@@ -370,7 +376,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   /** Modell mit berechneten Parametern (Workspace) und ohne Submodelle; wirft, solange etwas fehlt */
   runnable(hw = false): Model {
     const m = withValues(flatten(model), this.values);
-    return { ...m, ...(hw && { stopTime: this.hwStop() }), blocks: m.blocks.map(b => (this.knobs.has(b.id) ? { ...b, params: { ...b.params, Startwert: this.knobs.get(b.id)! } } : b)) };
+    return { ...m, ...(hw && { stopTime: this.endlessRun ? Infinity : this.hwStop() }), blocks: m.blocks.map(b => (this.knobs.has(b.id) ? { ...b, params: { ...b.params, Startwert: this.knobs.get(b.id)! } } : b)) };
   }
 
   /** Tasten der Blöcke "Variable Value" */
@@ -564,6 +570,9 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     this.stopTicker = startTicker(() => {
       try { live.tick(); } catch (e) { this.stopLive(); this.fail(e as Error); return; }
       this.sim = live.result;
+      // Kennlinie: bei jedem Schritt Messwerte auswerten, Stellwert nachführen, Grenzen prüfen (auch im Hintergrund)
+      for (const w of this.sweeps.values()) w.tick();
+      if (!this.live) return;
       if (live.done) { this.stopLive(); return; }
       if (document.hidden || performance.now() - drawn < 100) return;
       drawn = performance.now();
@@ -580,6 +589,8 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     const run = this.live;
     run.stop();
     this.live = undefined;
+    this.endlessRun = false;
+    for (const w of this.sweeps.values()) w.tick(); // eine laufende Kennlinie endet mit dem sicheren Stellwert
     this.result = { text: reason, kind };
     log('Simulation', reason, kind === 'error' ? 'error' : 'info');
     if (run instanceof DeviceRun && run.usMax) log('Simulation', `Rechenzeit je Schritt auf dem Gerät: ${run.load}`);
@@ -884,6 +895,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     if (b.type === 'Submodel') this.enter([...this.path, b.id]);
     else if (b.type === 'ManualSwitch') this.setParam(b, 'Stellung', Number(b.params.Stellung ?? 0) === 1 ? 0 : 1);
     else if (WINDOWED.has(b.type) || b.type === 'MbWorld') { this.openScope(this.key(b)); return 'window'; }
+    else if (b.type === 'CharacteristicSweep') { this.openCharacteristic(b.id); return 'window'; }
     else void this.updateComplete.then(() => this.querySelector<HTMLInputElement>('.ma-param')?.select());
     return 'inline';
   }
@@ -911,7 +923,65 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     w.front();
     this.draw();
   }
-  private closeWindows() { for (const w of this.windows.values()) w.close(); this.windows.clear(); }
+  private closeWindows() {
+    for (const w of this.windows.values()) w.close();
+    this.windows.clear();
+    for (const w of this.sweeps.values()) w.close();
+    this.sweeps.clear();
+  }
+
+  /** Fenster „Kennlinie erstellen“ zum Block „Kennlinie messen“ id der angezeigten Ebene (Doppelklick, Ribbon Apps) */
+  openCharacteristic(id: string) {
+    const key = keyOf(this.path, id), old = this.sweeps.get(key), block = () => this.editor.model.blocks.find(p => p.id === id);
+    const b = block();
+    if (!b) return;
+    if (old) { old.front(); return; }
+    const w = new CharacteristicWindow(), n = this.windows.size + this.sweeps.size;
+    w.name = `${id}: Kennlinie erstellen`;
+    w.key = key;
+    const remember = (s: BlockInstance['window']) => { const bb = block(); if (!bb || !this.doc) return; bb.window = s; this.doc.history.amend(modelText(model)); project.changed(); };
+    w.pos = { x: 30 + n * 30, y: 30 + n * 30, w: 880, h: 580, ...b.window, open: true };
+    w.host = {
+      params: () => { const bb = block(); return bb ? numericParams(bb, this.values) : {}; },
+      raw: () => { const bt = byType.get('CharacteristicSweep')!; return { ...Object.fromEntries(bt.params.map(p => [p.name, p.default])), ...block()?.params }; },
+      setParam: (name, v) => { const bb = block(); if (bb) this.setParam(bb, name, v); },
+      start: async () => {
+        if (this.live && !(this.live instanceof Realtime)) this.stopLive();
+        if (!this.live) { this.endlessRun = true; await this.startLive(); }
+        if (!(this.live instanceof Realtime)) { this.endlessRun = false; return undefined; }
+        const hw = connectedDevice();
+        return hw ? `, verbunden mit ${hw.deviceName ?? 'Gerät'}` : ', ohne Gerät: Hardware-Blöcke liefern ihre Testwerte';
+      },
+      running: () => this.live instanceof Realtime && !this.live.done,
+      samples: () => { const r = this.live?.result, y = r?.recorded.get(key); return r && y ? { t: r.t, y } : undefined; },
+      set: u => {
+        this.knobs.set(key, u);
+        if (this.live) try { if (!this.live.tune(this.runnable(true))) this.stopLive('Echtzeit beendet: Modell geändert'); } catch (e) { this.stopLive(); this.fail(e as Error); }
+      },
+      finish: reason => {
+        this.knobs.delete(key);
+        if (this.live) this.stopLive(reason, /abgebrochen|überschritten|verloren/.test(reason) ? 'error' : 'ok');
+        log('Kennlinie', reason, /überschritten|verloren/.test(reason) ? 'error' : 'info');
+      },
+      exportBlock: (name, x, y) => {
+        const bb = block();
+        this.editor.addBlock('Lookup', (bb?.x ?? 100), (bb?.y ?? 100) + 100);
+        const nb = this.editor.model.blocks.at(-1)!;
+        nb.params.X = x; nb.params.Y = y;
+        this.propsHidden = true; // das Fenster bleibt vorn, Eigenschaften des neuen Blocks per Klick
+        this.editor.render(); this.commit();
+        log('Kennlinie', `${name} als Block „${nb.id}“ eingefügt (${x.length} Stützpunkte)`);
+      },
+      toWorkspace: code => void scripts.command(code.trim()),
+      saveFile: async (name, text) => { await project.write(name, text); return name; },
+    };
+    w.onClose = () => { w.close(); this.sweeps.delete(key); remember({ ...w.pos, open: undefined }); };
+    w.onState = remember;
+    if (!b.window?.open) remember(w.pos);
+    this.sweeps.set(key, w);
+    this.center.append(w);
+    w.front();
+  }
 
 
   private setParam(b: BlockInstance, name: string, v: ParamValue) {

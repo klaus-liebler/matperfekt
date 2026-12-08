@@ -293,6 +293,9 @@ function draw(bt: BlockType, p: (name: string) => ParamValue, h: number): { w: n
     case 'Servo': return { w: 80, art: text(26, 34, `S ${cut(shown(p('Pin')), 3)}`, 'small') + '<rect x="12" y="10" width="30" height="14" rx="2"/><circle cx="34" cy="17" r="3"/><path d="M34 17L56 9M60 20H74M69 15L74 20L69 25"/>' };
     case 'DigitalOut': case 'PwmOut': return { w: 80, art: text(24, 24, `${bt.type === 'PwmOut' ? 'PWM' : 'DO'} ${cut(shown(p('Pin')), 3)}`, bt.type === 'PwmOut' ? 'small' : '') + '<path d="M54 10H48V30H54M60 20H74M69 15L74 20L69 25"/>' };
     // CAN: Busleitung mit Abzweig, darunter der Name der Botschaft
+    // Kennlinie messen: Treppe aus Stufen mit Messpunkten, darunter der Name
+    case 'CharacteristicSweep': return { w: 100, art: '<path d="M20 26H32V20H44V15H56V12H68V10H80" stroke-dasharray="2 2"/><path d="M32 26C44 18 56 12 80 9"/>'
+      + [[32, 26], [44, 20], [56, 15], [68, 12], [80, 10]].map(([x, y]) => `<circle cx="${x}" cy="${y - 1}" r="1.8"/>`).join('') + text(50, 36, 'Kennlinie', 'small') };
     case 'CanReceive': case 'CanSend': return { w: 100, art: text(50, 17, `CAN ${bt.type === 'CanSend' ? 'senden' : 'empfangen'}`, 'small') + text(50, 32, cut(shown(p('Botschaft')) || '(erste)', 14)) };
     default: return label(bt.label ?? bt.type);
   }

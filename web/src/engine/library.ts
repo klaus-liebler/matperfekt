@@ -551,6 +551,19 @@ export const library: BlockType[] = [
     params: [{ name: 'Pin', default: RGB_PIN, help: 'WS2812-LED auf der Platine: GPIO 48 oder 38 beim ESP32-S3 DevKit. Beim Einschalten blitzt die LED rot, wenn sie an 48 hängt, grün bei 38' },
       { name: 'Farbfolge', default: 0, options: ['GRB (WS2812)', 'RGB'], help: 'Reihenfolge, in der die LED die Farben erwartet. Stimmen Rot und Grün nicht, umstellen' },
       { name: 'Helligkeit', default: RGB_BRIGHTNESS, help: 'Höchstens so viel Prozent der vollen Helligkeit (blendet sonst). Eingänge R, G, B je 0 bis 255' }] },
+  // Kennlinie messen (App „Kennlinie erstellen“, ui/characteristic-window.ts): Eingang y vom Messglied, Ausgang u ans Stellglied.
+  // Die Einstellungen der Messung stehen als Parameter im Block; im Lauf stellt die App den Stellwert über Startwert
+  { type: 'CharacteristicSweep', category: 'Hardware', label: 'Kennlinie messen', inputs: 1, outputs: 1, directFeedthrough: false, record: true,
+    range: 'Ausgang u im Bereich des Stellglieds (PWM 0 … 4095), Eingang y wie das Messglied liefert. Nur in Echtzeit im Browser, nicht „Auf Gerät“',
+    params: [{ name: 'Startwert', default: 0, tunable: true, help: 'Sicherer Stellwert: liegt am Ausgang, solange nicht gemessen wird, und sofort bei Stopp, Abbruch oder Grenzverletzung' },
+      { name: 'u_Start', default: 0, help: 'Erster Stellwert der Messung' }, { name: 'u_Ende', default: 4095, help: 'Letzter Stellwert (PWM: 4095 ist dauernd an)' },
+      { name: 'Schrittweite', default: 256, help: 'Abstand der Stellwerte' },
+      { name: 'Rueckweg', default: 0, check: true, help: 'Danach in denselben Schritten zurück (Hysterese)' },
+      { name: 'T_Summe', default: 2, help: 'Geschätzte Summenzeitkonstante T_Σ der Strecke in s. Wartezeit je Stufe ohne intelligenten Modus 5·T_Σ' },
+      { name: 'Mittelung', default: 1, help: 'Messwert einer Stufe: Mittelwert über die letzten … s' },
+      { name: 'y_Min', default: '', help: 'Untere Grenze des Messwerts, leer: keine' }, { name: 'y_Max', default: '', help: 'Obere Grenze des Messwerts, leer: keine' },
+      { name: 'Abstand', default: 0, help: 'Sicherheitsabstand zu den Grenzen: so nah heran wird u nicht weiter erhöht. Darüber hinaus: sofort sicherer Stellwert' },
+      { name: 'Intelligent', default: 1, check: true, help: 'Wartezeit aus den ersten Stufen lernen: weiter, sobald der Messwert ruht' }] },
   // ---- Physikalische Modellierung (Simscape-artig, akausal) ----------------------------------------------------
   phys('ElectricalReference', EL, 'Elektrische Masse', ['el'], [], []),
   phys('Resistor', EL, 'Widerstand', ['el'], ['el'], [{ name: 'R', default: 1000, help: 'Widerstand in Ω' }]),

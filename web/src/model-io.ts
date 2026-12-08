@@ -2,6 +2,7 @@
 import { BOARDS, DEFAULT_BOARD, isBoard } from './engine/boards';
 import { DASHES, SOLVERS, type Diagram, type Model, type Shape } from './engine/model';
 import { allBlocks, MASK_NAME } from './engine/submodel';
+import { byType } from './engine/library';
 import { validDrawings } from './ui/drawings';
 
 export const FORMAT = 'matperfekt-model';
@@ -90,7 +91,8 @@ function checkDiagram(m: Diagram, depth = 0) {
     if (b.flip !== undefined && typeof b.flip !== 'boolean') throw new ModelFileError(`Ungültiges Spiegeln: ${b.id}`);
     if (ids.has(b.id)) throw new ModelFileError(`Block-ID ${b.id} kommt doppelt vor.`);
     for (const [k, v] of Object.entries(b.params))
-      if (!isNum(v) && !(isStr(v) && v.trim()) && !(Array.isArray(v) && v.length > 0 && v.every(isNum))) throw new ModelFileError(`Parameter ${b.id}.${k} ist keine Zahl, kein Zahlenvektor und kein Ausdruck.`);
+      // Textparameter dürfen leer sein (Einheit der Anzeige, Grenzen der Kennlinie), Ausdrücke nicht
+      if (!isNum(v) && !(isStr(v) && (v.trim() || typeof byType.get(b.type)?.params.find(p => p.name === k)?.default === 'string')) && !(Array.isArray(v) && v.length > 0 && v.every(isNum))) throw new ModelFileError(`Parameter ${b.id}.${k} ist keine Zahl, kein Zahlenvektor und kein Ausdruck.`);
     if (b.sub !== undefined) checkDiagram(b.sub, depth + 1);
     ids.add(b.id);
   }

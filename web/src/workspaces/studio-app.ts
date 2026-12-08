@@ -109,7 +109,7 @@ export class StudioApp extends LitElement implements WorkspaceApp {
     return { id: 'start', label: 'Start', groups: [
       { label: 'Ordner', commands: [
         { id: 'open', label: 'Ordner öffnen', icon: 'open', disabled: !closed || !project.canOpenFolder, title: closed ? 'Ordner auf diesem Rechner öffnen' : 'Erst den offenen Ordner schließen', run: () => void guarded('Ordner öffnen', () => project.openFolder()) },
-        { id: 'close', label: 'Ordner schließen', icon: 'clear', disabled: closed || project.kind !== 'folder', run: () => void guarded('Ordner schließen', closeProject) },
+        { id: 'close', label: 'Ordner schließen', icon: 'open', title: 'Ordner schließen: alle Dateien zu, zurück zur Startseite', disabled: closed || project.kind !== 'folder', run: () => void guarded('Ordner schließen', closeProject) },
       ] },
       { label: 'Neu', commands: KINDS.map((k): RibbonCommand => ({ id: `new-${k}`, label: KIND_LABEL[k], icon: KIND_ICON[k], disabled: closed, title: `${KIND_LABEL[k]} als neue Datei im Projekt`,
         run: () => void guarded('Datei anlegen', () => createFile(k)) })) },

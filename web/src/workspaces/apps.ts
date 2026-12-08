@@ -131,6 +131,34 @@ async function analyzerApp() {
   await runApp(`${names.map(n => `if (${n}.Name == "") ${n}.Name = "${n}"; `).join('')}LinearSystemAnalyzer(${pick});`);
 }
 
+/** Kennlinie erstellen: Block „Kennlinie messen“ der angezeigten Ebene öffnen; fehlt er, einfügen und erklären, wie er angeschlossen wird */
+async function characteristicApp() {
+  const doc = documents.active('model');
+  if (!doc) {
+    await messageDialog({ title: 'Kennlinie erstellen', message: [
+      'Es ist kein Modell offen.',
+      'Ein Modell öffnen oder anlegen. Dort den Block „Kennlinie messen“ (Bibliothek ▸ Hardware) zwischen Messglied (z. B. Analoger Eingang) und Stellglied (z. B. PWM-Ausgang) setzen.'] });
+    return;
+  }
+  documents.activate(doc);
+  const app = document.querySelector<HTMLElement & { editor?: DiagramEditor; updateComplete?: Promise<unknown>; openCharacteristic?(id: string): void }>('model-app');
+  await app?.updateComplete;
+  const editor = app?.editor;
+  if (!editor || !app.openCharacteristic) return;
+  const existing = editor.model.blocks.filter(b => b.type === 'CharacteristicSweep');
+  let id: string | null = existing[0]?.id ?? null;
+  if (existing.length > 1) id = await listDialog({ title: 'Kennlinie erstellen', message: 'Welcher Block „Kennlinie messen“?', confirm: 'Öffnen',
+    items: existing.map(b => ({ id: b.id, label: b.id, detail: `u ${b.params.u_Start ?? 0} … ${b.params.u_Ende ?? 4095}`, group: 'Im Modell' })) });
+  else if (!existing.length) {
+    editor.addBlockInView('CharacteristicSweep');
+    id = editor.model.blocks.at(-1)!.id;
+    await messageDialog({ title: 'Kennlinie erstellen', message: [
+      `Block „${id}“ eingefügt.`,
+      'Eingang y an das Messglied (z. B. Analoger Eingang), Ausgang u an das Stellglied (z. B. PWM-Ausgang) anschließen, dann im Fenster Bereich, Schrittweite und T_Σ einstellen und Start drücken.'] });
+  }
+  if (id) app.openCharacteristic(id);
+}
+
 export const APPS: MatApp[] = [
   {
     id: 'pidtuner', title: 'PID Tuner', group: 'Regelungstechnik', available: true,
@@ -175,6 +203,12 @@ export const APPS: MatApp[] = [
     start: signalEditor,
   },
   {
+    id: 'kennlinie', title: 'Kennlinie erstellen', group: 'Hardware', available: true,
+    description: 'Statische Kennlinie einer realen Strecke messen: Stellwert stufenweise erhöhen, je Stufe den Beharrungswert messen (Block „Kennlinie messen“ im offenen Modell)',
+    icon: `${axes}<path d="M7 25h5v-5h5v-5h5v-3h5" fill="none" stroke="${SD}" stroke-width="1.2" stroke-dasharray="2 1.5"/><path d="M7 25C14 17 19 13 28 11" fill="none" stroke="${B}" stroke-width="2.5"/><g fill="${O}" stroke="${OD}"><circle cx="12" cy="20" r="2"/><circle cx="17" cy="15.5" r="2"/><circle cx="22" cy="12.8" r="2"/></g>`,
+    start: characteristicApp,
+  },
+  {
     id: 'rt-labor', title: 'Regelungstechnik-Labor', group: 'Lernen', available: true,
     description: 'Tutorial mit 35 interaktiven Versuchen in einem neuen Tab öffnen',
     icon: `<path d="M4 7c4-2 8-2 12 1v19c-4-3-8-3-12-1z" fill="#fff" stroke="${SD}" stroke-width="1.5" stroke-linejoin="round"/><path d="M28 7c-4-2-8-2-12 1v19c4-3 8-3 12-1z" fill="${B}" stroke="${BD}" stroke-width="1.5" stroke-linejoin="round"/><path d="M6.5 20c2-4 3-8 7-8" fill="none" stroke="${O}" stroke-width="2"/><path d="M18.5 15h7M18.5 19h5" stroke="#fff" stroke-width="1.5"/>`,
@@ -205,12 +239,18 @@ export function appsTab(): RibbonTab {
   })) })) };
 }
 
+/** Eigene Symbole für Befehle außerhalb der Apps (ui-shell hat keins, das passt), nach dem Anfang des Tooltips „Titel:“ */
+const OTHER_ICONS: { title: string; icon: string }[] = [
+  // Ordner mit rotem X statt des Papierkorbs (der Papierkorb bleibt echtem Löschen vorbehalten)
+  { title: 'Ordner schließen', icon: `<path d="M3 8h10l3 3h13v16H3z" fill="#fcd34d" stroke="${OD}" stroke-width="1.2" stroke-linejoin="round"/><circle cx="23" cy="22" r="6" fill="#ef4444" stroke="#b91c1c"/><path d="M20.5 19.5l5 5M25.5 19.5l-5 5" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>` },
+];
+
 /** Stilregeln für die eigenen Symbole (einmal in den Kopf der Seite) */
 export function appIconStyles(): string {
-  return APPS.map(a => {
+  return [...APPS, ...OTHER_ICONS].map(a => {
     const sel = `.rb-cmd[title^="${a.title.replace(/\u00ad/g, '').replace(/["\\]/g, '\\$&')}:"]`;
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">${a.icon}</svg>`;
-    return `${sel} > svg { display: none; }\n${sel}::before { content: ""; display: block; width: 32px; height: 32px; flex: none; background: url("data:image/svg+xml,${encodeURIComponent(svg)}") center / contain no-repeat; }`;
+    return `${sel} > svg { display: none; }\n${sel}::before { content: ""; display: block; width: 32px; height: 32px; flex: none; background: url("data:image/svg+xml,${encodeURIComponent(svg)}") center / contain no-repeat; }\n${sel}:disabled::before { opacity: .4; }`;
   }).join('\n');
 }
 
