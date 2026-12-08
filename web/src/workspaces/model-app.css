@@ -201,3 +201,5 @@ scope-window footer { padding: 3px 10px; border-top: 1px solid #3b4252; color: #
 .ma-mask-add { display: flex; gap: 4px; margin: 6px 0; }
 .ma-mask-add input { flex: 1; min-width: 0; }
 .ma-mask-text { resize: vertical; }
+
+.halt { fill: #dc2626; stroke: #fff; stroke-width: 1.2; cursor: pointer; }

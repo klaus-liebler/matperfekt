@@ -15,6 +15,8 @@ export interface Line {
   name?: string;
   /** Von Hand verlegt (ui/routing.ts); ohne Angabe sucht sich die Leitung ihren Weg */
   route?: number[];
+  /** Haltepunkt am Signal (engine/breakpoints.ts), wie der Name gleich für alle Leitungen desselben Ausgangs */
+  halt?: { op: '>' | '≥' | '<' | '≤'; value: number };
 }
 export const SOLVERS = { ode45: 'Dormand-Prince (ode45), variabel', rk4: 'Runge-Kutta (ode4)', heun: 'Heun (ode2)', euler: 'Euler (ode1)' };
 export type Solver = keyof typeof SOLVERS;

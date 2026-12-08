@@ -90,7 +90,8 @@ function checkDiagram(m: Diagram, depth = 0) {
   }
   for (const l of m.lines) {
     const ok = l && ids.has(l.from?.block) && ids.has(l.to?.block) && Number.isInteger(l.from.port) && Number.isInteger(l.to.port);
-    if (!ok || (l.name !== undefined && !isStr(l.name)) || (l.route !== undefined && !(Array.isArray(l.route) && l.route.length % 2 && l.route.every(isNum))))
+    if (!ok || (l.name !== undefined && !isStr(l.name)) || (l.route !== undefined && !(Array.isArray(l.route) && l.route.length % 2 && l.route.every(isNum)))
+      || (l.halt !== undefined && !(['>', '≥', '<', '≤'].includes(l.halt?.op) && isNum(l.halt.value))))
       throw new ModelFileError(`Ungültige Linie: ${JSON.stringify(l)}`);
   }
 }

@@ -4,7 +4,8 @@ import { live } from 'lit/directives/live.js';
 import { editable } from '../ui/editable';
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js';
 import { customElement, query, state } from 'lit/decorators.js';
-import { promptDialog } from '@klaus-liebler/ui-shell/shell/dialogs.ts';
+import { messageDialog, promptDialog } from '@klaus-liebler/ui-shell/shell/dialogs.ts';
+import { firstHit, haltText, parseHalt, withHaltProbes } from '../engine/breakpoints';
 import type { WorkspaceApp } from '@klaus-liebler/ui-shell/shell/workspace-app.ts';
 import { setAppStatus } from '@klaus-liebler/ui-shell/shell/status-bar.ts';
 import { setAppRibbon } from '@klaus-liebler/ui-shell/shell/ribbon.ts';
@@ -424,6 +425,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
           { id: 'run', label: 'Simulieren', icon: 'run', disabled: noDoc, title: 'Ganzes Modell simulieren', run: () => this.simulate() },
           { id: 'back', label: 'Schritt zurück', icon: 'left', size: 'small', disabled: noDoc || !this.at, title: 'Einen Zeitschritt zurück', run: () => this.step(-1) },
           { id: 'forward', label: 'Schritt vor', icon: 'right', size: 'small', disabled: noDoc, title: 'Einen Zeitschritt weiter: zeigt die Werte aller Signale', run: () => this.step(1) },
+          { id: 'to-halt', label: 'Bis Haltepunkt', icon: 'step-into', size: 'small', disabled: noDoc || !model.lines.some(l => l.halt), title: 'Weiterrechnen, bis eine Haltepunkt-Bedingung wahr wird (Rechtsklick auf eine Leitung: Haltepunkt …), dann diesen Schritt mit allen Werten zeigen', run: () => void this.runToHalt() },
           { id: 'stop', label: 'Stopp', icon: 'stop', size: 'small', disabled: this.at === undefined && !this.live && this.capturing !== true, title: 'Echtzeit, Aufzeichnen oder schrittweise Simulation beenden', run: () => this.halt() },
         ] },
         // Felder (renderSettings) hängt firstUpdated hier ein
@@ -646,6 +648,35 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     const last = Math.round(model.stopTime / model.step);
     this.at = this.at === undefined ? 0 : Math.max(0, Math.min(last, this.at + d));
     this.run();
+  }
+
+  /** Haltepunkt-Bedingung am Signal setzen oder entfernen */
+  private async askHalt(l: Line) {
+    for (;;) {
+      const text = await promptDialog({ title: 'Haltepunkt', label: 'Anhalten, sobald das Signal die Bedingung erfüllt, z. B. „> 0,5“ oder „≤ -1“ (>, >=, <, <=). Leer: kein Haltepunkt', value: l.halt ? haltText(l.halt) : '> 0', confirm: 'Übernehmen' });
+      if (text === null) return;
+      const h = parseHalt(text);
+      if (h === undefined) { await messageDialog({ title: 'Haltepunkt', message: `„${text}“ verstehe ich nicht. Beispiele: > 0,5   >= 2   < -1` }); continue; }
+      this.editor.setHalt(l, h);
+      return;
+    }
+  }
+
+  /** Rechnet bis zum nächsten Haltepunkt (nach dem aktuellen Schritt) und zeigt diesen Schritt */
+  private async runToHalt() {
+    this.stopLive();
+    try {
+      const { model: m, probes } = withHaltProbes(this.runnable());
+      if (!probes.length) return;
+      if (m.stopTime === Infinity) throw new Error('Haltepunkte brauchen eine endliche Stoppzeit');
+      this.result = { text: 'Rechne bis zum Haltepunkt …', kind: 'busy' };
+      const res = await simulate(m, { csharp: this.blocksSource(m) });
+      const hit = firstHit(probes.map(p => res.recorded.get(p.key) as number[]), probes, this.at ?? 0);
+      this.at = hit ? hit.step : res.t.length - 1;
+      if (hit) log('Simulation', `Haltepunkt „${probes[hit.probe].label} ${haltText(probes[hit.probe].halt)}“ bei t = ${+res.t[hit.step].toPrecision(6)} s (Schritt ${hit.step})`);
+      else log('Simulation', 'Kein Haltepunkt ausgelöst: Ende der Simulation', 'warn');
+      this.run();
+    } catch (e) { this.fail(e as Error); }
   }
 
   private async rename(l: Line) {
@@ -1149,6 +1180,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     const item = (label: string, run: () => void, disabled = false) => html`<button ?disabled=${disabled} @click=${() => { this.menu = undefined; run(); }}>${label}</button>`;
     return html`<div class="ma-menu" style="left:${x}px;top:${y}px">
       ${item('Signalname …', () => void this.rename(line))}
+      ${item(line.halt ? `Haltepunkt (${haltText(line.halt)}) …` : 'Haltepunkt …', () => void this.askHalt(line))}
       ${item('Automatisch verlegen', () => this.editor.autoRoute(line), !line.route)}
       ${item('Löschen', () => this.editor.deleteSelected())}</div>`;
   }

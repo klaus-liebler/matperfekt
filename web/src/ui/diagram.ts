@@ -271,6 +271,13 @@ export class DiagramEditor {
     this.onChange();
   }
 
+  /** Haltepunkt am Signal (alle Leitungen desselben Ausgangs); null entfernt ihn */
+  setHalt(l: Line, halt: Line['halt'] | null) {
+    for (const o of this.model.lines) if (netOf(o) === netOf(l)) { if (halt) o.halt = halt; else delete o.halt; }
+    this.render();
+    this.onChange();
+  }
+
   /** Benennt einen Block um. Gibt zurück, was dagegen spricht. */
   renameBlock(b: BlockInstance, name: string): string | undefined {
     const old = b.id;
@@ -422,6 +429,14 @@ export class DiagramEditor {
       const t = el('text', { x, y: y + 13, 'text-anchor': 'middle', class: 'signal' }, root);
       t.textContent = l.name!;
       t.addEventListener('mousedown', e => { e.stopPropagation(); if (e.detail === 2) this.onRename(l); else this.select({ kind: 'line', id: this.model.lines.indexOf(l) }); });
+    }
+    // Haltepunkte: roter Punkt am Ausgang, Bedingung als Tooltip
+    for (const net of new Set(this.model.lines.filter(l => l.halt).map(netOf))) {
+      const l = this.model.lines.find(o => netOf(o) === net)!, p = this.port(l.from, true);
+      if (!p) continue;
+      const c = el('circle', { cx: p[0] + 9, cy: p[1], r: 4.5, class: 'halt' }, root);
+      el('title', {}, c).textContent = `Haltepunkt: ${l.halt!.op} ${l.halt!.value}`;
+      c.addEventListener('mousedown', e => { e.stopPropagation(); this.select({ kind: 'line', id: this.model.lines.indexOf(l) }); });
     }
     for (const b of this.model.blocks) for (let i = 0; i < this.looks.get(b.id)!.no; i++) {
       const v = this.value(b.id, i), p = this.port({ block: b.id, port: i }, true)!;
