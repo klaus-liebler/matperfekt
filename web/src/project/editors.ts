@@ -8,7 +8,7 @@ import { sampleCs } from '../sample.cs';
 import { sampleControl } from '../script/sample-control';
 import { sampleScript } from '../script/sample-script';
 import { DeviceDoc, ModelDoc, TextDoc, documents, type Doc, type FileDoc } from './documents';
-import { EXT, kindOf, nameProblem, stem, withExt, type FileKind } from './files';
+import { EXT, fileName, kindOf, nameProblem, stem, withExt, type FileKind } from './files';
 import { project } from './project';
 import { dropSession } from './session';
 
@@ -112,9 +112,29 @@ export async function closeProject(): Promise<void> {
   project.close();
 }
 
+/** Inhaltsart für die Vorschau im Browser; Textdateien als Text, Unbekanntes wird heruntergeladen */
+const PREVIEW_TYPES: [RegExp, string][] = [
+  [/\.html?$/i, 'text/html;charset=utf-8'], [/\.svg$/i, 'image/svg+xml'], [/\.png$/i, 'image/png'], [/\.jpe?g$/i, 'image/jpeg'],
+  [/\.gif$/i, 'image/gif'], [/\.webp$/i, 'image/webp'], [/\.pdf$/i, 'application/pdf'],
+  [/\.(csv|tsv|txt|dat|log|dbc|m|md|json|xml|ini|cfg|yaml|yml|h|c|cpp|py)$/i, 'text/plain;charset=utf-8'],
+];
+export const previewType = (path: string) => PREVIEW_TYPES.find(([re]) => re.test(path))?.[1];
+
+/** Andere Dateien (Bericht aus Publish, Bilder, CSV, PDF …) in einem neuen Browser-Tab zeigen; Unbekanntes herunterladen */
+export async function openOther(path: string): Promise<void> {
+  const type = previewType(path);
+  // Fenster sofort öffnen (noch im Doppelklick), sonst blockiert der Browser es nach dem Lesen der Datei
+  const w = type ? window.open('', '_blank') : null;
+  const url = URL.createObjectURL(new Blob([await project.readFile(path)], { type: type ?? 'application/octet-stream' }));
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  if (w) { w.location.href = url; return; }
+  const a = Object.assign(document.createElement('a'), { href: url, download: fileName(path) });
+  a.click();
+}
+
 export async function openProjectFile(path: string): Promise<void> {
   const kind = kindOf(path);
-  if (!kind) return;
+  if (!kind) return openOther(path);
   let d = documents.files.find(o => o.file === path);
   if (!d) {
     const text = await project.read(path);
@@ -148,10 +168,11 @@ export async function newFile(): Promise<void> {
 }
 
 export async function renameFile(path: string): Promise<void> {
-  const kind = kindOf(path)!;
-  const name = await promptDialog({ title: 'Umbenennen', label: 'Dateiname (Unterordner mit /)', value: path, confirm: 'Umbenennen', validate: v => problem(v, kind) });
-  if (!name || withExt(name, kind) === path) return;
-  const to = withExt(name, kind), open = documents.list.filter(d => d.file === path);
+  const kind = kindOf(path);
+  const name = await promptDialog({ title: 'Umbenennen', label: 'Dateiname (Unterordner mit /)', value: path, confirm: 'Umbenennen', validate: v => (kind ? problem(v, kind) : nameProblem(v)) });
+  const to = name && kind ? withExt(name, kind) : name;
+  if (!to || to === path) return;
+  const open = documents.list.filter(d => d.file === path);
   await project.rename(path, to);
   for (const d of open) { d.file = to; d.name = stem(to); }
   project.changed();

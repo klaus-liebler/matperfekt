@@ -15,7 +15,7 @@ class Dir {
     let text = '';
     return this.get(n) ?? (o?.create ? this.put(n, {
       kind: 'file', getFile: async () => ({ text: async () => text }),
-      createWritable: async () => { let buf = ''; return { write: async (s: string) => { buf += s; }, close: async () => { text = buf; } }; },
+      createWritable: async () => { let buf = ''; return { write: async (s: string | { text(): Promise<string> }) => { buf += typeof s === 'string' ? s : await s.text(); }, close: async () => { text = buf; } }; },
     }) : this.missing());
   }
   async removeEntry(n: string) { if (!this.items.delete(n.toLowerCase())) this.missing(); }
@@ -35,10 +35,10 @@ describe('Projektdateien', () => {
     expect(nameProblem('Ordner/Mein Modell.mpm.json')).toBeNull();
   });
 
-  it('listet Projektdateien rekursiv, ohne Build- und versteckte Ordner', async () => {
+  it('listet alle Dateien rekursiv (auch Berichte, Daten, Bilder), ohne Build- und versteckte Ordner und Dateien', async () => {
     const r = root();
-    for (const f of ['b.cs', 'a10.cs', 'a2.cs', 'sub/m.mpm.json', 'bin/x.cs', '.git/y.cs', 'notiz.txt']) await writeText(r, f, f);
-    expect(await listFiles(r)).toEqual({ files: ['a2.cs', 'a10.cs', 'b.cs', 'sub/m.mpm.json'], truncated: false });
+    for (const f of ['b.cs', 'a10.cs', 'a2.cs', 'sub/m.mpm.json', 'bin/x.cs', '.git/y.cs', 'notiz.txt', 'html/01-matrizen.html', 'bilder/a.svg', '.gitignore']) await writeText(r, f, f);
+    expect(await listFiles(r)).toEqual({ files: ['a2.cs', 'a10.cs', 'b.cs', 'bilder/a.svg', 'html/01-matrizen.html', 'notiz.txt', 'sub/m.mpm.json'], truncated: false });
   });
 
   it('benennt um, ohne je eine Datei zu überschreiben oder zu verlieren', async () => {

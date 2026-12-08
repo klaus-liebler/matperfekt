@@ -12,6 +12,15 @@ import './project-explorer.css';
 
 interface Folder { folders: Map<string, Folder>; files: string[] }
 export const KIND_ICON: Record<DocKind, IconName> = { model: 'simulator', script: 'terminal', blocks: 'build', device: 'device' };
+/** Symbol für Dateien, die MatPerfekt nicht selbst öffnet (Doppelklick: Vorschau im Browser-Tab) */
+export function otherIcon(path: string): IconName {
+  const p = path.toLowerCase();
+  if (/\.(png|jpe?g|gif|webp|svg)$/.test(p)) return 'chart';
+  if (/\.(csv|tsv|dat|txt|log)$/.test(p)) return 'registers';
+  if (p.endsWith('.dbc')) return 'can';
+  if (p.endsWith('.m')) return 'import';
+  return 'page';
+}
 const COLLAPSED = 'matperfekt.explorerCollapsed';
 const WIDTH = 'matperfekt.explorerWidth', DEFAULT_WIDTH = 210;
 /** Dateiliste (Projekt-Explorer) ein- oder ausblenden, auch über Ribbon und Strg+B; Zustand bleibt gemerkt */
@@ -82,9 +91,11 @@ export class ProjectExplorer extends LitElement {
 
   private renderFile(f: string): TemplateResult {
     const open = documents.list.find(o => o.file === f);
-    return html`<div class="pe-file ${f === this.selected ? 'sel' : ''} ${open ? 'open' : ''}" role="treeitem" tabindex="0" title=${f} data-file=${f}
+    const kind = kindOf(f);
+    return html`<div class="pe-file ${f === this.selected ? 'sel' : ''} ${open ? 'open' : ''} ${kind ? '' : 'other'}" role="treeitem" tabindex="0"
+      title=${kind ? f : `${f} – Doppelklick: in einem neuen Tab ansehen`} data-file=${f}
       @click=${() => (this.selected = f)} @dblclick=${() => void guarded(f, () => openProjectFile(f))} @keydown=${(e: KeyboardEvent) => this.onKey(e, f)}>
-      ${icon(KIND_ICON[kindOf(f)!], 16)}<span class="pe-name">${fileName(f)}${open?.dirty ? ' *' : ''}</span>
+      ${icon(kind ? KIND_ICON[kind] : otherIcon(f), 16)}<span class="pe-name">${fileName(f)}${open?.dirty ? ' *' : ''}</span>
       <span class="pe-act"><button title="Umbenennen (F2)" @click=${() => void guarded(f, () => renameFile(f))} @dblclick=${(e: Event) => e.stopPropagation()} @keydown=${(e: Event) => e.stopPropagation()}>✎</button>
       <button title="Löschen (Entf)" @click=${() => void guarded(f, () => deleteFile(f))} @dblclick=${(e: Event) => e.stopPropagation()} @keydown=${(e: Event) => e.stopPropagation()}>✕</button></span>
     </div>`;

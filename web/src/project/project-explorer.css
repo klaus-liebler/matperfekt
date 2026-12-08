@@ -51,3 +51,4 @@ start-page > div { max-width: 420px; padding: 24px; text-align: center; }
 .sp-main:hover, .sp-recent:hover { background: var(--ui-color-accent-soft); }
 /* .m-Dateien darüberziehen */
 project-explorer.pe-drop { outline: 2px dashed var(--accent, #3b82f6); outline-offset: -4px; }
+.pe-file.other .pe-name { color: var(--ui-color-text-muted); }

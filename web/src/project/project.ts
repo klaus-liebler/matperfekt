@@ -103,6 +103,8 @@ class Project {
     this.changed();
   }
   read(path: string) { return fs.readText(this.dir, path); }
+  /** Datei als Blob (Vorschau von Bildern, PDF, Berichten) */
+  readFile(path: string) { return fs.readFile(this.dir, path); }
   exists(path: string) { return fs.fileExists(this.dir, path); }
   /** Alle Dateien unter einem Unterordner, auch Markdown und JSON */
   listFolder(folder: string) { return fs.listFolder(this.dir, folder); }

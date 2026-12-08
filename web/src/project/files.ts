@@ -30,14 +30,15 @@ export function nameProblem(path: string): string | null {
 const SKIP = new Set(['node_modules', 'bin', 'obj']);
 const MAX_ENTRIES = 5000;
 
-/** Alle Projektdateien, sortiert. Bricht bei sehr großen Ordnern ab (truncated). */
+/** Alle Dateien des Projekts (auch Berichte, Daten, Bilder; ohne versteckte), sortiert. Bricht bei sehr großen Ordnern ab (truncated).
+ *  Was MatPerfekt öffnen kann, sagt kindOf; der Rest steht im Explorer und öffnet sich als Vorschau (openOther). */
 export async function listFiles(root: FileSystemDirectoryHandle): Promise<{ files: string[]; truncated: boolean }> {
   const files: string[] = [];
   let seen = 0;
   const walk = async (dir: FileSystemDirectoryHandle, prefix: string) => {
     for await (const [name, h] of dir.entries()) {
       if (++seen > MAX_ENTRIES) return;
-      if (h.kind === 'file') { if (kindOf(name)) files.push(prefix + name); }
+      if (h.kind === 'file') { if (!name.startsWith('.')) files.push(prefix + name); }
       else if (!name.startsWith('.') && !SKIP.has(name)) await walk(h as FileSystemDirectoryHandle, prefix + name + '/');
     }
   };
@@ -73,6 +74,12 @@ export async function readText(root: FileSystemDirectoryHandle, path: string): P
   return (await (await dir.getFileHandle(name)).getFile()).text();
 }
 
+/** Datei als Blob (Bilder, PDF, Vorschau) */
+export async function readFile(root: FileSystemDirectoryHandle, path: string): Promise<File> {
+  const { dir, name } = await locate(root, path);
+  return (await dir.getFileHandle(name)).getFile();
+}
+
 export async function writeText(root: FileSystemDirectoryHandle, path: string, text: string): Promise<void> {
   const { dir, name } = await locate(root, path, true);
   const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
@@ -100,6 +107,10 @@ export async function removeFile(root: FileSystemDirectoryHandle, path: string):
 export async function renameFile(root: FileSystemDirectoryHandle, from: string, to: string): Promise<void> {
   if (from === to) return;
   if (await fileExists(root, to)) throw new Error(`„${to}“ gibt es schon`);
-  await writeText(root, to, await readText(root, from));
+  // Als Blob kopieren: auch Bilder und PDF bleiben heil
+  const data = await readFile(root, from), { dir, name } = await locate(root, to, true);
+  const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
+  await w.write(data);
+  await w.close();
   await removeFile(root, from);
 }

@@ -48,7 +48,7 @@ try {
   await page.waitForSelector('start-page .sp-main');
 
   // Ohne Ordner: keine Dokumente, nichts anzulegen
-  check((await tabs()).length === 0 && await ribbon() === 'Start,Lernen,Ansicht', `Start ohne Dokumente, nur Start und Lernen (${await ribbon()})`);
+  check((await tabs()).length === 0 && await ribbon() === 'Start,Apps,Lernen,Ansicht', `Start ohne Dokumente, nur Start und Lernen (${await ribbon()})`);
   check(await cmd('Modell').isDisabled() && await cmd('Speichern').isDisabled() && await cmd('Ordner öffnen').isEnabled(), 'Ohne Ordner lässt sich nichts anlegen');
   check(!(await page.isVisible('.rb-switcher')) && !(await page.isVisible('.tb-quick')), 'Kein Umschalter für Arbeitsbereiche');
   await page.click('start-page .sp-main');
@@ -58,10 +58,10 @@ try {
   // Die Menüs folgen der geöffneten Datei
   await create('Regelkreis', undefined, 'Regelkreis.mpm.json');
   await page.waitForFunction(() => document.querySelector('.rb-tab-active')?.textContent.trim() === 'Simulation');
-  check(await ribbon() === 'Start,Simulation,Simulation mit Hardware,Lernen,Ansicht', `Modell offen: ${await ribbon()}`);
+  check(await ribbon() === 'Start,Simulation,Simulation mit Hardware,Apps,Lernen,Ansicht', `Modell offen: ${await ribbon()}`);
   await create('Beispielblöcke', undefined, 'Beispielblöcke.blocks.cs');
   await page.waitForFunction(() => document.querySelector('.rb-tab-active')?.textContent.trim() === 'C#');
-  check(await ribbon() === 'Start,C#,Lernen,Ansicht', `C#-Blöcke offen: ${await ribbon()}`);
+  check(await ribbon() === 'Start,C#,Apps,Lernen,Ansicht', `C#-Blöcke offen: ${await ribbon()}`);
 
   let t0 = Date.now();
   const ok = await page.evaluate(() => window.mp.compile());
@@ -121,7 +121,7 @@ try {
   // C#-Skript: Beispielskript baut Modelle, simuliert, plottet und öffnet ein Modell im Diagramm
   await create('Simulation', undefined, 'Simulation.cs');
   await page.waitForFunction(() => document.querySelector('.rb-tab-active')?.textContent.trim() === 'Skript');
-  check(await ribbon() === 'Start,Skript,Lernen,Ansicht', `Skript offen: ${await ribbon()}`);
+  check(await ribbon() === 'Start,Skript,Apps,Lernen,Ansicht', `Skript offen: ${await ribbon()}`);
   await page.waitForSelector('script-app .monaco-editor');
   t0 = Date.now();
   const scriptOk = await within(90000, 'Beispielskript', page.evaluate(() => window.mp.runScript()));
@@ -184,7 +184,8 @@ try {
   const ctrlFigs = await page.$$eval('.sa-fig', e => e.length);
   check(ctrlFigs === 4, `Vier Fenster (${ctrlFigs})`);
   // Messlinien in Skript-Diagrammen: in jedem Teilbild, auch bei log. Achse (Bode: nur Min und Max)
-  const tools = page.locator('script-app .sa-fig-tool');
+  // nur „Messen“ (die Leiste hat auch Zeichnen, Export und Abdocken)
+  const tools = page.locator('script-app .sa-fig-tool:text-is("Messen")');
   for (let i = 0; i < await tools.count(); i++) await tools.nth(i).click();
   const tables = await page.$$eval('script-app .sa-fig-measure table', ts => ts.map(t => ({
     head: t.querySelector('thead').textContent.replace(/\s+/g, ' ').trim(),
@@ -323,7 +324,28 @@ try {
   await cmd('Publish').click();
   await page.waitForFunction(() => document.querySelector('.sa-out')?.textContent.includes('Bericht gespeichert: html/Simulation.html') || document.querySelector('dialog[open]'), null, { timeout: 30000 });
   const html = await page.evaluate(() => window.mp.project.read('html/Simulation.html'));
-  check(html.includes('<h2>Ergebnis</h2>') && html.includes('<pre>fertig</pre>') && html.includes('data:image/png'), 'Publish speichert Code, Ausgabe und Diagramm als HTML');
+  check(html.includes('<h2>Ergebnis</h2>') && html.includes('>fertig</pre>') && html.includes('<svg'), 'Publish speichert Code, Ausgabe und Diagramm (SVG) als HTML');
+  // Der Bericht steht sofort im Dateibaum (Ordner html/), Doppelklick zeigt ihn in einem neuen Tab
+  await page.waitForSelector('.pe-file[data-file="html/Simulation.html"]', { timeout: 5000 }).catch(() => {});
+  const listed = await page.$('.pe-file[data-file="html/Simulation.html"]');
+  let reportH2 = '';
+  if (listed) {
+    const [preview] = await Promise.all([page.context().waitForEvent('page'), page.dblclick('.pe-file[data-file="html/Simulation.html"] .pe-name')]);
+    await preview.waitForFunction(() => document.querySelector('h2'), null, { timeout: 10000 }).catch(() => {});
+    reportH2 = await preview.evaluate(() => document.querySelector('h2')?.textContent ?? '');
+    await preview.close();
+  }
+  check(!!listed && reportH2 === 'Ergebnis', `Bericht html/Simulation.html steht nach Publish im Dateibaum, Doppelklick zeigt ihn im neuen Tab (Überschrift „${reportH2}“)`);
+  // Von außen angelegte Dateien anderer Art (Bild im Unterordner, CSV): „Aktualisieren“ liest den ganzen Baum neu
+  await page.evaluate(async () => {
+    const d = await window.showDirectoryPicker(), sub = await d.getDirectoryHandle('bilder', { create: true });
+    for (const [dir, name, text] of [[sub, 'kurve.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>'], [d, 'werte.csv', '1;2']]) {
+      const w = await (await dir.getFileHandle(name, { create: true })).createWritable(); await w.write(text); await w.close();
+    }
+  });
+  await page.click('.pe-tools button[title="Aktualisieren"]');
+  const others = await page.waitForFunction(() => ['bilder/kurve.svg', 'werte.csv'].every(f => document.querySelector(`.pe-file[data-file="${f}"]`)), null, { timeout: 5000 }).then(() => true, () => false);
+  check(others, 'Aktualisieren zeigt auch Bilder im Unterordner und CSV-Dateien');
 
   // Favoriten: Befehl als Schaltfläche
   await menu('Start');
@@ -363,7 +385,7 @@ try {
   await cmd('Gerätemonitor').click();
   await page.waitForSelector('monitor-app:not([hidden])');
   await page.waitForFunction(() => document.querySelector('.rb-tab-active')?.textContent.trim() === 'Gerät');
-  check(await ribbon() === 'Start,Gerät,Lernen,Ansicht' && (await tabs()).includes('Gerät'), 'Monitor & Tune ist ein eigener Tab');
+  check(await ribbon() === 'Start,Gerät,Apps,Lernen,Ansicht' && (await tabs()).includes('Gerät'), 'Monitor & Tune ist ein eigener Tab');
   await tab('Gerät').locator('button').click();
   check(!(await tabs()).includes('Gerät'), 'Gerät-Tab geschlossen');
 
@@ -440,7 +462,7 @@ try {
   await cmd('Ordner schließen').click();
   await dialog(undefined, 'Verwerfen');
   await page.waitForSelector('start-page:not([hidden]) .sp-main');
-  check((await tabs()).length === 0 && await ribbon() === 'Start,Lernen,Ansicht', 'Ordner geschlossen: keine Tabs, nur Start und Lernen');
+  check((await tabs()).length === 0 && await ribbon() === 'Start,Apps,Lernen,Ansicht', 'Ordner geschlossen: keine Tabs, nur Start und Lernen');
   await page.click('start-page .sp-recent');
   await page.waitForSelector('.pe-tree');
   await page.dblclick('.pe-file[data-file="A.mpm.json"] .pe-name');
