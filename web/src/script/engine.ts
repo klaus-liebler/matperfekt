@@ -218,10 +218,10 @@ class ScriptEngine {
   }
 
   /** undefined: es läuft schon etwas. */
-  async run(mode: Run['mode'], source: string): Promise<Outcome | undefined> {
+  async run(mode: Run['mode'], source: string, fresh = false): Promise<Outcome | undefined> {
     if (this.busy) return undefined;
     this.busy = true;
-    if (mode !== 'command') {
+    if (mode !== 'command' || fresh) {
       if (this.ui.waiting) this.stale = this.lastDispatch;
       this.ui.reset();
     }
@@ -250,8 +250,8 @@ class ScriptEngine {
             default: resolve(m);
           }
         };
-        const msg: ToWorker = { type: 'run', mode, source, base: document.baseURI, current: JSON.parse(JSON.stringify(model)), figures: mode === 'script' || mode === 'profile' ? [] : this.figures,
-          csharp: (csharp.compiled() ?? documents.active('blocks'))?.text ?? '', models, files, canWrite: project.ready };
+        const msg: ToWorker = { type: 'run', mode, source, base: document.baseURI, current: JSON.parse(JSON.stringify(model)), figures: mode === 'script' || mode === 'profile' || fresh ? [] : this.figures,
+          csharp: (csharp.compiled() ?? documents.active('blocks'))?.text ?? '', models, files, canWrite: project.ready, fresh };
         worker.postMessage(msg);
       });
 
@@ -289,12 +289,12 @@ class ScriptEngine {
     }
   }
 
-  /** Befehl aus dem Command Window. */
-  async command(text: string) {
+  /** Befehl aus dem Command Window. fresh: startet eine App (Ribbon „Apps“), vorher Bedienelemente und Diagramme vergessen. */
+  async command(text: string, fresh = false) {
     const before = this.figures;
     output.print(`>> ${text}`, 'info');
     if (/^close(\s+all)?\s*;?$/.test(text.trim())) return this.clearFigures();
-    await this.run('command', text);
+    await this.run('command', text, fresh);
     // Neben einem Skript stehen die Diagramme schon im Blick
     if (this.figures.length && JSON.stringify(this.figures) !== JSON.stringify(before) && documents.front?.kind !== 'script') output.show('figs');
   }

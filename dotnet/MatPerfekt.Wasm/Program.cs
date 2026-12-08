@@ -40,6 +40,9 @@ namespace MatPerfekt.Wasm
             return JsonSerializer.Serialize(Runner.Run(source, HostCall), Json.Default.ScriptResult);
         }
 
+        /// <summary>Bedienelemente und Rückrufe (Interact, Live) vergessen, etwa bevor ein Befehl eine App startet.</summary>
+        [JSExport] public static void ResetUi() => CompiledScript.ResetUi();
+
         /// <summary>Kennung der eingebetteten Skript-API; vorübersetzte Skripte (Tutorials) passen nur zu ihr.</summary>
         [JSExport]
         public static string ScriptApiVersion() => CompiledScript.ApiVersion;

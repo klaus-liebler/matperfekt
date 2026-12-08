@@ -26,6 +26,7 @@ import { learn } from '../learn/learn';
 import { progress } from '../learn/progress';
 import '../learn/learn-panel';
 import type { Transport } from '../hw/link';
+import { appsTab, installAppIcons } from './apps';
 
 const KINDS = Object.keys(KIND_LABEL) as FileKind[];
 
@@ -46,6 +47,7 @@ export class StudioApp extends LitElement implements WorkspaceApp {
   protected createRenderRoot() { return this; }
 
   protected firstUpdated() {
+    installAppIcons();
     project.subscribe(() => this.sync());
     onAppRibbonChange(() => this.publish());
     onAppStatusChange(() => this.publish());
@@ -89,8 +91,8 @@ export class StudioApp extends LitElement implements WorkspaceApp {
     if (tabs !== this.ribbon || state !== this.startState) {
       this.ribbon = tabs;
       this.startState = state;
-      // "Lernen" steht hinten: der Reiter des Dokuments bleibt der zweite (siehe sync)
-      setAppRibbon(this, [this.start(), ...(tabs ?? []), this.learnTab()]);
+      // "Apps" und "Lernen" stehen hinten: der Reiter des Dokuments bleibt der zweite (siehe sync)
+      setAppRibbon(this, [this.start(), ...(tabs ?? []), appsTab(), this.learnTab()]);
     }
     const status = this.view ? appStatusOf(this.view) : { text: project.ready ? 'Keine Datei geöffnet' : 'Kein Ordner geöffnet', kind: 'idle' as const };
     if (status && (status !== this.status) && !(status.text === this.status?.text && status.kind === this.status.kind && !status.extra && !this.status.extra)) {

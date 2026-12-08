@@ -1,0 +1,134 @@
+// Ribbon-Reiter „Apps“ wie in MATLAB: je App ein großes Symbol mit Beschriftung. Die Apps stehen als Liste
+// {id, Titel, Symbol, start()}; eine neue App ist ein Eintrag mehr. Noch nicht vorhandene stehen deaktiviert da
+// (Tooltip „folgt“), damit man sieht, was kommt.
+// Die Symbole sind eigene SVGs: Das Ribbon von @klaus-liebler/ui-shell kennt nur seine festen Symbole, deshalb
+// verdeckt eine Stilregel (appIconStyles) dessen Platzhalter je App über den Anfang des Tooltips.
+import type { RibbonCommand, RibbonTab } from '@klaus-liebler/ui-shell/shell/ribbon.ts';
+import { listDialog, messageDialog, type ListDialogItem } from '@klaus-liebler/ui-shell/shell/dialogs.ts';
+import { documents } from '../project/documents';
+import { model } from '../model-store';
+import { scripts } from '../script/engine';
+import { output } from './output-panel';
+
+export interface MatApp {
+  id: string;
+  title: string;
+  /** Gruppe im Reiter */
+  group: string;
+  /** Inhalt eines SVG mit viewBox 0 0 32 32 */
+  icon: string;
+  description: string;
+  /** false: deaktiviert, Tooltip „folgt“ */
+  available: boolean;
+  start(): void | Promise<void>;
+}
+
+// Farben wie die Symbole von ui-shell (blau, orange, grün, grau)
+const B = '#3b82f6', BD = '#1d4ed8', O = '#f59e0b', OD = '#b45309', G = '#22c55e', GD = '#15803d', S = '#94a3b8', SD = '#475569';
+const axes = `<path d="M5 4v23h24" fill="none" stroke="${SD}" stroke-width="1.5"/>`;
+
+/** Strecke für PID Tuner und SISO-Tool: Lti-Variable im Workspace oder Reglerblock im offenen Modell. Antwort: Argument als C#. */
+async function pickPlant(app: string, blockTypes: string[]): Promise<string | null> {
+  const items: ListDialogItem[] = output.vars.filter(v => v.type === 'Tf' || v.type === 'Ss')
+    .map(v => ({ id: v.name, label: v.name, detail: `${v.type}: ${v.value}`, group: 'Strecke aus dem Workspace' }));
+  // Blöcke nur, wenn ein Modell offen ist: CurrentModel() im Skript liest genau dieses
+  if (documents.active('model'))
+    items.push(...model.blocks.filter(b => blockTypes.includes(b.type))
+      .map(b => ({ id: JSON.stringify(b.id), label: b.id, detail: `Block ${b.type}, Strecke per Linearize`, group: 'Regler im offenen Modell' })));
+  if (!items.length) {
+    await messageDialog({ title: app, message: [
+      'Es gibt noch keine Strecke.',
+      'Entweder eine Übertragungsfunktion oder ein Zustandsmodell im Workspace anlegen, z. B. im Command Window: G = Tf(new[] { 1.0 }, new[] { 2.0, 3, 1 })',
+      `oder ein Modell mit einem Regler (${blockTypes.join(', ')}) öffnen.`] });
+    return null;
+  }
+  return listDialog({ title: app, message: 'Für welche Strecke?', items, confirm: `${app} starten` });
+}
+
+/** Befehl im Command Window ausführen; die App erscheint im Versuchsbereich neben einem offenen Skript, sonst unter „Diagramme“. */
+async function runApp(command: string) {
+  const script = documents.active('script');
+  if (script && documents.front?.kind !== 'script') documents.activate(script);
+  await scripts.command(command, true);
+}
+
+export const APPS: MatApp[] = [
+  {
+    id: 'pidtuner', title: 'PID Tuner', group: 'Regelungstechnik', available: true,
+    description: 'PID-Regler für eine Strecke einstellen: Workspace-Variable (Tf, Ss) oder PID-Block im offenen Modell',
+    icon: `${axes}<path d="M5 24C10 24 10 7 14 7s4 8 7 8 4-3 8-3" fill="none" stroke="${B}" stroke-width="2.5"/><path d="M5 12h24" stroke="${S}" stroke-dasharray="2 2"/><rect x="18" y="20" width="11" height="3" rx="1.5" fill="${S}"/><circle cx="22" cy="21.5" r="3" fill="${O}" stroke="${OD}"/>`,
+    async start() {
+      const plant = await pickPlant('PID Tuner', ['PID', 'PIDT1']);
+      if (plant) await runApp(`PidTuner(${plant});`);
+    },
+  },
+  {
+    id: 'sisotool', title: 'SISO-Tool', group: 'Regelungstechnik', available: true,
+    description: 'Regler im Wurzelort und Bode-Diagramm entwerfen (Control System Designer): Workspace-Variable oder Reglerblock',
+    icon: `<path d="M3 16h26M16 3v26" stroke="${S}" stroke-width="1.5"/><path d="M10 16c0-6 4-10 8-12M10 16c0 6 4 10 8 12" fill="none" stroke="${B}" stroke-width="2.5"/><path d="M7 13l6 6M13 13l-6 6" stroke="${OD}" stroke-width="2.5"/><circle cx="23" cy="16" r="3" fill="none" stroke="${GD}" stroke-width="2.5"/>`,
+    async start() {
+      const plant = await pickPlant('SISO-Tool', ['PID', 'PIDT1', 'TransferFcn']);
+      if (plant) await runApp(`SisoTool(${plant});`);
+    },
+  },
+  {
+    id: 'ident', title: 'System­identifikation', group: 'Regelungstechnik', available: false,
+    description: 'Modell aus Messdaten schätzen (bis dahin im Skript: Tfest, Procest, Compare)',
+    icon: `${axes}<path d="M5 25C11 25 13 9 29 8" fill="none" stroke="${G}" stroke-width="2.5"/><g fill="${B}"><circle cx="8" cy="23" r="1.8"/><circle cx="12" cy="18" r="1.8"/><circle cx="15" cy="14" r="1.8"/><circle cx="19" cy="12" r="1.8"/><circle cx="23" cy="9" r="1.8"/><circle cx="27" cy="9.5" r="1.8"/></g>`,
+    start() {},
+  },
+  {
+    id: 'signal-editor', title: 'Signal Editor', group: 'Signale', available: false,
+    description: 'Signalverläufe zeichnen und verwalten (bis dahin: Block „Signalverlauf“ im Modell)',
+    icon: `${axes}<path d="M5 22h6l5-12h6l3 8h4" fill="none" stroke="${B}" stroke-width="2.5" stroke-linejoin="round"/><g fill="#fff" stroke="${OD}" stroke-width="1.5"><rect x="9" y="20" width="4" height="4"/><rect x="14" y="8" width="4" height="4"/><rect x="20" y="8" width="4" height="4"/><rect x="23" y="16" width="4" height="4"/></g>`,
+    start() {},
+  },
+  {
+    id: 'rt-labor', title: 'Regelungstechnik-Labor', group: 'Lernen', available: true,
+    description: 'Tutorial mit 35 interaktiven Versuchen in einem neuen Tab öffnen',
+    icon: `<path d="M4 7c4-2 8-2 12 1v19c-4-3-8-3-12-1z" fill="#fff" stroke="${SD}" stroke-width="1.5" stroke-linejoin="round"/><path d="M28 7c-4-2-8-2-12 1v19c4-3 8-3 12-1z" fill="${B}" stroke="${BD}" stroke-width="1.5" stroke-linejoin="round"/><path d="M6.5 20c2-4 3-8 7-8" fill="none" stroke="${O}" stroke-width="2"/><path d="M18.5 15h7M18.5 19h5" stroke="#fff" stroke-width="1.5"/>`,
+    start() {
+      const url = new URL(location.href);
+      url.search = '?openAndShow=tutorials/regelungstechnik.json';
+      url.hash = '';
+      window.open(url.href, '_blank', 'noopener');
+    },
+  },
+  {
+    id: 'm-import', title: '.m-Import', group: 'Import', available: false,
+    description: 'MATLAB-Skripte (.m) nach C# übertragen',
+    icon: `<path d="M7 3h12l6 6v20H7z" fill="#fff" stroke="${SD}" stroke-width="1.5"/><path d="M19 3v6h6" fill="none" stroke="${SD}" stroke-width="1.5"/><text x="16" y="21" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" font-weight="700" fill="${OD}">.m</text><path d="M9 26h10" stroke="${G}" stroke-width="2.5"/><path d="M18 23l4 3-4 3z" fill="${GD}"/>`,
+    start() {},
+  },
+];
+
+/** Tooltip; fängt mit dem Titel an, darüber findet appIconStyles das Symbol */
+const tooltip = (a: MatApp) => `${a.title.replace(/\u00ad/g, '')}: ${a.available ? a.description : `folgt. ${a.description}`}`;
+
+/** Reiter „Apps“: Gruppen in der Reihenfolge ihrer ersten App */
+export function appsTab(): RibbonTab {
+  const groups = [...new Set(APPS.map(a => a.group))];
+  return { id: 'apps', label: 'Apps', groups: groups.map(g => ({ label: g, commands: APPS.filter(a => a.group === g).map((a): RibbonCommand => ({
+    id: `app-${a.id}`, label: a.title, icon: 'info', disabled: !a.available, title: tooltip(a),
+    run: () => { if (a.available) void Promise.resolve(a.start()).catch(e => void messageDialog({ title: a.title, message: (e as Error).message })); },
+  })) })) };
+}
+
+/** Stilregeln für die eigenen Symbole (einmal in den Kopf der Seite) */
+export function appIconStyles(): string {
+  return APPS.map(a => {
+    const sel = `.rb-cmd[title^="${a.title.replace(/\u00ad/g, '').replace(/["\\]/g, '\\$&')}:"]`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">${a.icon}</svg>`;
+    return `${sel} > svg { display: none; }\n${sel}::before { content: ""; display: block; width: 32px; height: 32px; flex: none; background: url("data:image/svg+xml,${encodeURIComponent(svg)}") center / contain no-repeat; }`;
+  }).join('\n');
+}
+
+let styled = false;
+export function installAppIcons() {
+  if (styled) return;
+  styled = true;
+  const style = document.createElement('style');
+  style.dataset.apps = '';
+  style.textContent = appIconStyles();
+  document.head.append(style);
+}

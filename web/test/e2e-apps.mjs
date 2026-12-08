@@ -1,0 +1,89 @@
+// Ribbon-Reiter „Apps“ im echten Browser: Symbole, deaktivierte Apps mit „folgt“, PID Tuner für eine Workspace-Variable,
+// SISO-Tool für den PID-Block eines offenen Modells, Regelungstechnik-Labor in neuem Tab.
+// Voraussetzung: npm run build:dotnet && npm run build. Mit --dev gegen den Vite-Entwicklungsserver (ohne Build).
+import { launch } from './browser.mjs';
+import { createServer, preview } from 'vite';
+
+const dev = process.argv.includes('--dev'), port = 4180, shots = process.env.APPS_SHOTS;
+const server = dev ? await createServer({ server: { port, strictPort: true }, logLevel: 'error' }) : await preview({ preview: { port, strictPort: true } });
+if (dev) await server.listen();
+const browser = await launch();
+const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+const page = await context.newPage();
+let failed = false;
+const check = (ok, msg) => { console.log(`${ok ? '✓' : '✗'} ${msg}`); if (!ok) failed = true; };
+page.on('pageerror', e => check(false, `Fehler auf der Seite: ${e.message}`));
+const tab = name => page.locator('.rb-tab', { hasText: name });
+const cmd = name => page.locator('.rb-cmd', { has: page.locator(`.rb-label:text-is("${name}")`) });
+
+try {
+  await page.addInitScript(() => { window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('Apps', { create: true }); });
+  await page.goto(`http://localhost:${port}/`);
+  await page.click('start-page .sp-main');
+  await page.waitForSelector('.pe-root');
+  await tab('Apps').click();
+  for (const name of ['PID Tuner', 'SISO-Tool', 'Regelungstechnik-Labor']) check(await cmd(name).isEnabled(), `${name} bereit`);
+  for (const name of ['System­identifikation', 'Signal Editor', '.m-Import']) {
+    const c = cmd(name);
+    check(await c.isDisabled() && (await c.getAttribute('title')).includes('folgt'), `${name.replace('\u00ad', '')} deaktiviert, Tooltip „folgt“`);
+  }
+  const icons = await page.$$eval('.rb-cmd[title^="PID Tuner:"], .rb-cmd[title^="SISO-Tool:"]', b => b.map(x => [getComputedStyle(x, '::before').backgroundImage.startsWith('url("data:image/svg+xml'), getComputedStyle(x.querySelector('svg')).display]));
+  check(icons.length === 2 && icons.every(([bg, d]) => bg && d === 'none'), 'eigene SVG-Symbole statt Platzhalter');
+  if (shots) await page.screenshot({ path: `${shots}/apps-ribbon.png`, clip: { x: 0, y: 0, width: 900, height: 130 } });
+
+  // Ohne Strecke: Hinweis
+  await cmd('PID Tuner').click();
+  await page.waitForSelector('dialog[open]');
+  check((await page.textContent('dialog[open]')).includes('noch keine Strecke'), 'ohne Strecke ein Hinweis');
+  await page.click('dialog[open] button:text-is("OK")');
+
+  // PID Tuner für G aus dem Workspace
+  await page.evaluate(() => window.mp.command('G = Tf(new[] { 1.0 }, new[] { 2.0, 3, 1 })'));
+  await page.waitForFunction(() => window.mp.output().vars.includes('G'), null, { timeout: 120_000 });
+  await cmd('PID Tuner').click();
+  await page.waitForSelector('dialog[open] [role=listbox]');
+  await page.click('dialog[open] [role=listbox] >> text=G');
+  await page.click('dialog[open] button:text-is("PID Tuner starten")');
+  await page.waitForFunction(() => window.mp.output().lines.some(l => l.includes('PidTuner(G);')) && document.querySelectorAll('.exp-control').length > 0, null, { timeout: 120_000 });
+  check(true, 'PID Tuner läuft mit G (Bedienelemente im Versuchsbereich)');
+  if (shots) await page.screenshot({ path: `${shots}/apps-pidtuner.png` });
+
+  // SISO-Tool für den PID-Block eines offenen Modells (Regelkreis aus dem Beispielmodell)
+  await page.evaluate(async () => {
+    const b = (id, type, x, params = {}) => ({ id, type, x, y: 60, params });
+    const l = (a, c, port = 0) => ({ from: { block: a, port: 0 }, to: { block: c, port } });
+    await window.mp.learn.host.openFile('regelkreis.mpm.json', 'model', {
+      blocks: [b('Step1', 'Step', 30, { Zeit: 1 }), b('Sum2', 'Sum', 190, { Vorzeichen2: -1 }), b('PID3', 'PID', 340, { Kp: 2, Ki: 1 }), b('PT14', 'PT1', 490, { K: 1, T: 0.5 })],
+      lines: [l('Step1', 'Sum2'), l('Sum2', 'PID3'), l('PID3', 'PT14'), l('PT14', 'Sum2', 1)],
+    });
+  });
+  await page.waitForFunction(() => window.mp.documents.front?.kind === 'model');
+  await page.waitForTimeout(300); // das Ribbon wechselt zum Reiter des Modells
+  await tab('Apps').click();
+  await cmd('SISO-Tool').click();
+  await page.waitForSelector('dialog[open] [role=listbox]');
+  const items = await page.$$eval('dialog[open] [role=listbox] [role=option]', o => o.map(x => x.textContent));
+  check(items.some(t => t.includes('PID3')) && items.some(t => t.includes('G')), `Auswahl: ${items.join(' | ')}`);
+  await page.click('dialog[open] [role=listbox] >> text=PID3');
+  await page.click('dialog[open] button:text-is("SISO-Tool starten")');
+  await page.waitForFunction(() => window.mp.output().lines.some(l => l.includes('SisoTool("PID3");')), null, { timeout: 30_000 });
+  await page.waitForFunction(() => window.mp.output().lines.some(l => l.startsWith('Strecke von PID3') || /Exception|Fehler/.test(l)), null, { timeout: 120_000 }).catch(() => {});
+  const lines = (await page.evaluate(() => window.mp.output().lines)).slice(-8);
+  check(lines.some(l => l.startsWith('Strecke von PID3')) && !lines.some(l => /Exception|Fehler/.test(l)), `SISO-Tool rechnet die Strecke des Blocks (${lines.slice(-3).join(' | ')})`);
+  await page.waitForFunction(() => [...document.querySelectorAll('.exp-control')].some(c => c.textContent.includes('Verstärkung')), null, { timeout: 60_000 });
+  check(!(await page.evaluate(() => [...document.querySelectorAll('.exp-control')].some(c => c.textContent.includes('Reglertyp')))), 'Bedienelemente des PID Tuners sind weg');
+  await page.waitForTimeout(3000);
+  if (shots) await page.screenshot({ path: `${shots}/apps-sisotool.png` });
+
+  // Labor in neuem Tab
+  await tab('Apps').click();
+  const [popup] = await Promise.all([context.waitForEvent('page'), cmd('Regelungstechnik-Labor').click()]);
+  await popup.waitForLoadState();
+  check(new URL(popup.url()).searchParams.get('openAndShow') === 'tutorials/regelungstechnik.json', `Labor öffnet ${popup.url()}`);
+} catch (e) {
+  check(false, e.message);
+} finally {
+  await browser.close();
+  await server.close();
+}
+process.exit(failed ? 1 : 0);

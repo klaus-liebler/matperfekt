@@ -32,6 +32,8 @@ export type ToWorker = { type: 'check'; id: number; source: string; base: string
 /** files: Textdateien des Projekts (data-files.ts), nur wenn das Skript Dateien liest; canWrite: ein Projektordner ist offen */
 export type Run = { type: 'run'; mode: 'script' | 'profile' | 'section' | 'command'; source: string; base: string; current: Model; csharp: string; figures: Figure[]; models?: Record<string, Model>;
   files?: Record<string, string>; canWrite?: boolean;
+  /** Befehl, der eine App startet (Ribbon „Apps“): vorher Bedienelemente und Diagramme vergessen wie bei einem Skript */
+  fresh?: boolean;
   /** vorübersetzt (Tutorial-Versuch): läuft ohne Roslyn-Übersetzung, wenn die Skript-API passt */
   compiled?: CompiledScript };
 export type FromWorker =
@@ -175,6 +177,7 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       writeFile: msg.canWrite ? (path, text) => post({ type: 'write', path, text }) : undefined,
     };
     lastIo = io;
+    if (msg.fresh) dn.ResetUi();
     const { host, figures } = createScriptHost(io, msg.figures);
     const result = await runCSharpScript(msg.source, host, text => post({ type: 'progress', text }), msg.mode === 'command' ? 'RunCommand' : msg.mode === 'profile' ? 'RunProfile' : 'RunScript', msg.compiled);
     lastFigures = figures;

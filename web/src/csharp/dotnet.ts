@@ -26,6 +26,8 @@ export interface Interop {
   ScriptApiVersion(): string;
   RunCompiled(image: string): string;
   ReportVariables(): void;
+  /** Bedienelemente und Rückrufe (Interact, Live) vergessen */
+  ResetUi(): void;
   /** Workspace übergeben (Tutorial → MatPerfekt): Variablen des letzten Laufs als JSON (Api/WorkspaceTransfer.cs) */
   ConserveVariables(): string;
   /** Gegenstück: Variablen in den Workspace legen; Antwort: ihre Namen als JSON */
