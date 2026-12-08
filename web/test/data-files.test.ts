@@ -25,6 +25,8 @@ describe('Dateien finden', () => {
   it('Lesen erkennen', () => {
     expect(readsFiles('var m = Readmatrix("a.csv");')).toBe(true);
     expect(readsFiles('Writematrix(m, "a.csv");')).toBe(false);
+    expect(readsFiles('var db = Dbc.Load("fahrzeug");')).toBe(true);
+    expect(readsFiles('var log = CanLog.Load("fahrt.log");')).toBe(true);
   });
 });
 
@@ -49,6 +51,19 @@ describe('Dateien im Skript', () => {
     expect(printed.slice(1).map(l => l.trim().split(/\s+/))).toEqual([['0', '1'], ['1.5', '2.5']]);
     expect(written).toEqual([['ergebnis/transponiert.csv', '0,1\n1.5,2.5\n']]);
     expect(files).toHaveProperty(['ergebnis/transponiert.csv']);
+  }, 60_000);
+
+  it('CAN: DBC und candump-Mitschnitt aus dem Projekt', async () => {
+    const files = {
+      'can/fahrzeug.dbc': 'BO_ 256 Motor: 8 Motor\n SG_ Drehzahl : 0|16@1+ (0.25,0) [0|16383.75] "1/min" Anzeige\n',
+      'can/fahrt.log': '(10.000) can0 100#A00F\n(10.010) can0 100#401F\n',
+    };
+    const { r, printed } = await run(`
+      var db = Dbc.Load("fahrzeug");
+      var s = db.Signals(CanLog.Load("fahrt.log"));
+      Print(s["Motor.Drehzahl"].Y);`, files);
+    expect(r.success, r.error ?? '').toBe(true);
+    expect(printed[0]).toBe('[1000 2000]');
   }, 60_000);
 
   it('Fehler: Datei fehlt, kein Projekt zum Schreiben', async () => {

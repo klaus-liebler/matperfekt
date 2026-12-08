@@ -646,6 +646,7 @@ Print(Num(Math.Round(y[y.Rows - 1, 0], 3)));
 | `loopsens(P,C)` (Robust Control Toolbox) | `var l = Loopsens(P, C);` mit `l.So`, `l.To`, `l.Lo`, `l.Si`, `l.Ti`, `l.Li`, `l.PSi`, `l.CSo`, `l.Stable`, `l.Poles` und den Robustheitsmaßen `l.Ms` = ‖S‖∞, `l.Mt` = ‖T‖∞ (1/Ms ist der kleinste Abstand der Ortskurve von −1) |
 | `k = ureal('k',2,'PlusMinus',0.5)`, `'Range'`, `'Percentage'`, `usample` | `var k = Ureal("k", 2, 0.5);`, `Ureal("k", 2, [1.5, 3])`, `UrealPercent("k", 2, 20)`; `k.Samples(5)` (gleichmäßig, Ränder eingeschlossen), `k.Random(n, seed)`; `Usample(k, 5, v => Tf([v], [1, 1]))` gibt eine Systemfamilie für `Bode`, `Step`, `Nyquist` (Namen „k = …“ für die Legende) |
 | `fis = mamfis; addInput; addMF; addRule; evalfis(fis,x)`, `plotmf`, `gensurf` (Fuzzy Logic Toolbox, Mamdani) | `var fis = Mamfis("pd").AddInput("e", -1, 1).AddMF("e", "N", "trimf", -2, -1, 0)…AddRule("if e is N then u is NB");`, `fis.Eval(e, de)`, `fis.Plotmf("e")`, `fis.Gensurf()`, `Fis.Parse(text)`/`fis.ToText()` (dasselbe Format wie im Block „Fuzzy-Regler“), `Evalmf`, `Trimf`, `Defuzz`. Siehe `docs/fuzzy.md` |
+| `db = canDatabase("f.dbc")`, `pack`/`unpack`, `canSignalTimetable` (Vehicle Network Toolbox) | `var db = Dbc.Load("f");` oder `Dbc.Parse(text)`, `db.Encode("Motor", new { Drehzahl = 1000 })` → `CanFrame`, `db.Decode(frame)`, `db.Describe(frame)`, `db.Signals(CanLog.Load("fahrt.log"))` (candump-Format) → Zeitreihe je „Botschaft.Signal“. Siehe `docs/can.md` |
 
 ### Beispiele
 
