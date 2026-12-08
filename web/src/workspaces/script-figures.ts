@@ -35,7 +35,8 @@ export class ScriptFigures extends LitElement {
   /** Zeichnungen je Diagramm (Nummer und Titel), je Teilbild */
   private drawings = new Map<string, Drawing[][]>();
   private tools = new WeakMap<Figure, DrawTools>();
-  private key(f: Figure) { return `${scripts.figures.indexOf(f)}|${f.title}`; }
+  /** Zeichnungen gehören zu Diagrammnummer, Bildtitel und den Titeln der Teilbilder (ein anderes Skript mit gleicher Nummer erbt sie nicht) */
+  private key(f: Figure) { return `${scripts.figures.indexOf(f)}|${f.title}|${f.axes.map(a => a.title).join('|')}`; }
   /** Werkzeuge des Diagramms f */
   toolsOf(f: Figure): DrawTools {
     let t = this.tools.get(f);

@@ -4,12 +4,14 @@
 // Quadrate) über das kleine Fenster [from, to]; so bleibt die Steigung bei verrauschten Messungen ruhig und ist an steilen Flanken trotzdem lokal.
 // Typischer Einsatz: Wendetangente an eine Sprungantwort, Waagerechte bei Anfangs- und Endwert, die Schnittpunkte geben
 // die Ersatztotzeit T_E und die Ausgleichszeit T_B.
-import type { Ctx2D, GuideLine, Plotted } from './scope';
+import { SERIES } from '@klaus-liebler/ui-shell/ui/colors.ts';
+import { DARK_SERIES, type Ctx2D, type GuideLine, type Plotted } from './scope';
 
 export interface Pt { x: number; y: number }
 /** Gerade durch zwei Punkte; Tangente an Linie series des Teilbilds bei at, Ausgleich über [from, to] */
 export type Drawing = { kind: 'line'; a: Pt; b: Pt } | { kind: 'tangent'; series: number; at: number; from: number; to: number };
-export interface Curve { x: ArrayLike<number>; y: ArrayLike<number> }
+/** Kurve eines Teilbilds; label und color (wie im Diagramm) kennzeichnen bei mehreren Kurven, an welcher eine Tangente liegt */
+export interface Curve { x: ArrayLike<number>; y: ArrayLike<number>; label?: string; color?: string }
 /** Unendliche Gerade: y = y0 + slope · (x − x0), senkrecht: x = x0. source: Index der Zeichnung, −1 für Hilfslinien */
 export interface InfiniteLine { x0: number; y0: number; slope: number; vertical?: boolean; source: number }
 export interface Crossing extends Pt { a: number; b: number }
@@ -239,6 +241,10 @@ export function paintDrawings(g: Ctx2D, p: Plotted, drawings: Drawing[], curves:
   const { x: L, y: T, w: W, h: H } = p.area, unit = o.xUnit ?? '';
   const ink = o.dark ? '#f472b6' : '#c026d3', sel = o.dark ? '#fde047' : '#ea580c', text = o.dark ? '#f1f5f9' : '#1e293b', halo = o.dark ? 'rgba(17,21,28,0.85)' : 'rgba(255,255,255,0.85)';
   const lines = infiniteLines(drawings, curves, o.guides);
+  // Farbe und Name der Kurve unter einer Tangente (nur nötig, wenn das Teilbild mehrere Kurven hat)
+  const palette = o.dark ? DARK_SERIES : (SERIES as readonly string[]), many = curves.length > 1;
+  const curveColor = (k: number) => curves[k]?.color ?? palette[k % palette.length];
+  const curveName = (k: number) => (many ? `${curves[k]?.label || `Kurve ${k + 1}`}: ` : '');
   g.save(); g.beginPath(); g.rect(L, T, W, H); g.clip();
   g.font = '11px system-ui';
   const label = (s: string, x: number, y: number, color = text) => {
@@ -269,7 +275,7 @@ export function paintDrawings(g: Ctx2D, p: Plotted, drawings: Drawing[], curves:
     g.fillRect(Math.min(a[0], b[0]), T, Math.abs(b[0] - a[0]), H);
     g.strokeStyle = i === o.selected ? sel : ink; g.lineWidth = 4; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
     const m = on(d.at);
-    label(`Steigung ${fmt(t.slope)}${unit ? '/s' : ''} bei ${fmt(d.at)}${unit} (Fenster ${fmt(Math.abs(d.to - d.from))}${unit})`, Math.max(a[0], b[0]) + 8, m[1] + 16);
+    label(`${curveName(d.series)}Steigung ${fmt(t.slope)}${unit ? '/s' : ''} bei ${fmt(d.at)}${unit} (Fenster ${fmt(Math.abs(d.to - d.from))}${unit})`, Math.max(a[0], b[0]) + 8, m[1] + 16);
   });
   // Schnittpunkte mit Koordinaten; auf einer Tangente zusätzlich der Abstand in x zwischen ihren Schnittpunkten (T_B)
   const cross = crossings(lines).filter(q => { const x = p.px(q.x), y = p.py(q.y); return x >= L && x <= L + W && y >= T && y <= T + H; });
@@ -293,7 +299,11 @@ export function paintDrawings(g: Ctx2D, p: Plotted, drawings: Drawing[], curves:
       const x = p.px(h.x), y = p.py(h.y);
       g.fillStyle = i === o.selected ? sel : ink; g.strokeStyle = o.dark ? '#111' : 'white'; g.lineWidth = 1.5; g.beginPath();
       // Tangente: runder Griff im Berührpunkt, Fensterränder als schmale Leisten oben am Band
-      if (d.kind === 'tangent') { if (k === 0) g.arc(x, y, 6, 0, 2 * Math.PI); else g.rect(x - 2.5, y - 8, 5, 16); }
+      // Berührpunkt bei mehreren Kurven in der Farbe seiner Kurve, mit Ring in der Farbe der Zeichnung
+      if (d.kind === 'tangent') {
+        if (k === 0) { g.arc(x, y, 6, 0, 2 * Math.PI); if (many) { g.fillStyle = curveColor(d.series); g.strokeStyle = i === o.selected ? sel : ink; g.lineWidth = 2.5; } }
+        else g.rect(x - 2.5, y - 8, 5, 16);
+      }
       else g.rect(x - 4.5, y - 4.5, 9, 9);
       g.fill(); g.stroke();
     });

@@ -122,6 +122,35 @@ try {
   const svg2 = await download(() => tools.locator('button:text-is("SVG")').click());
   check(svg2.name === 'Messung.svg' && /Steigung -?[\d,]+.*\(Fenster [\d,]+/.test(svg2.text), `SVG ${svg2.name} mit Tangente und Fenster`);
 
+  // Zwei Kurven: Wendepunkt wartet auf einen Klick auf die Kurve, Tab wechselt die Kurve der gewählten Tangente
+  const ran2 = await page.evaluate(() => window.mp.runScript(['var t = Linspace(0, 15, 1501);',
+    'Plot(t, t.Select(x => 1 - (1 + x / 0.5) * Math.Exp(-x / 0.5)).ToArray(), "schnell");',
+    'Plot(t, t.Select(x => 1 - (1 + x / 2) * Math.Exp(-x / 2)).ToArray(), "langsam");', 'Title("Zwei");'].join('\n')));
+  check(ran2, 'Skript mit zwei Kurven läuft');
+  await page.waitForFunction(() => window.mp.figures()[0]?.axes[0]?.series?.length === 2);
+  const tools2 = page.locator('script-figures .sa-fig-tools').first(), c2 = page.locator('script-figures .sa-fig canvas[data-axis]').first();
+  await tools2.locator('button:text-is("Wendepunkt")').click();
+  const waiting = await tools2.locator('button:text-is("Wendepunkt")').getAttribute('class');
+  // Klick auf die langsame Kurve bei t = 6 s (y = 1 − 4·e^−3)
+  const [cx, cy] = await page.evaluate(() => { const f = document.querySelector('script-figures'), p = f.plotted.get(window.mp.figures()[0].axes[0]), r = document.querySelector('script-figures .sa-fig canvas[data-axis]').getBoundingClientRect();
+    return [r.x + p.px(6), r.y + p.py(1 - 4 * Math.exp(-3))]; });
+  await page.mouse.click(cx, cy);
+  const two = () => page.evaluate(() => { const f = document.querySelector('script-figures'); return structuredClone(f.drawings.get(f.key(window.mp.figures()[0]))?.[0] ?? []); });
+  let t2 = (await two())[0];
+  check((waiting ?? '').split(' ').includes('on') && t2?.series === 1 && Math.abs(t2.at - 2) < 0.05, `Wendepunkt bei zwei Kurven: Klick auf „langsam“ → Kurve ${t2?.series + 1}, Wendepunkt bei ${t2?.at?.toFixed(3)} s (2 s)`);
+  await c2.focus();
+  await page.keyboard.press('Tab');
+  t2 = (await two())[0];
+  check(t2?.series === 0 && Math.abs(t2.at - 2) < 0.05, `Tab: Tangente auf Kurve ${t2?.series + 1}, Berührstelle bleibt bei ${t2?.at?.toFixed(3)} s`);
+  await tools2.locator('button:text-is("Wendepunkt")').click();
+  t2 = (await two())[0];
+  check(t2?.series === 0 && Math.abs(t2.at - 0.5) < 0.05, `Wendepunkt der gewählten Tangente auf „schnell“: ${t2?.at?.toFixed(3)} s (0,5 s)`);
+  await tools2.locator('button:text-is("Kurve ⇄")').click();
+  t2 = (await two())[0];
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/zeichnen-zwei-kurven.png` });
+  const svg3 = await download(() => tools2.locator('button:text-is("SVG")').click());
+  check(t2?.series === 1 && /langsam: Steigung/.test(svg3.text), 'Knopf „Kurve ⇄“ wechselt zurück, Beschriftung nennt die Kurve („langsam: Steigung …“)');
+
   // 3D-Bild: Ziehen mit der Maus dreht (Azimut waagrecht, Elevation senkrecht) und zeichnet neu
   const ran3 = await page.evaluate(() => window.mp.runScript(['var (X, Y) = Meshgrid(Linspace(-2, 2, 21));',
     'Surf(X, Y, Map2(X, Y, (x, y) => x * Math.Exp(-x * x - y * y)));', 'Title("Fläche");'].join('\n')));
@@ -137,7 +166,7 @@ try {
   check(v1 && Math.abs(v1[0] - (v0[0] - 30)) <= 1 && Math.abs(v1[1] - (v0[1] + 20)) <= 1 && img1 !== img0,
     `3D drehen: view [${v0}] → [${v1}] (60 px rechts, 40 px runter), Bild neu gezeichnet`);
   const d3 = await page.evaluate(() => { const f = document.querySelector('script-figures'); return [...f.drawings.values()].flat(2).length; });
-  check(d3 === 1, `Ziehen im 3D-Bild legt keine Zeichnung an (Zeichnungen insgesamt ${d3}, die Tangente von vorher)`);
+  check(d3 === 2, `Ziehen im 3D-Bild legt keine Zeichnung an (Zeichnungen insgesamt ${d3}, die zwei Tangenten von vorher)`);
 } catch (e) {
   check(false, 'Ausnahme: ' + e.message);
 } finally {

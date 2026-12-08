@@ -6,6 +6,7 @@ import { customElement, property, query, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import type { ScopeWindowState } from '../engine/model';
 import { measureTable } from './measure-table';
+import { SERIES } from '@klaus-liebler/ui-shell/ui/colors.ts';
 import { DARK_SERIES, drawPlotOn, drawStackedOn, type Ctx2D, type PlotOptions, type Plotted } from './scope';
 import { DrawTools, type DrawAxis } from './draw-tools';
 import { paintDrawings } from './drawings';
@@ -96,8 +97,8 @@ export class ScopeWindow extends LitElement {
     const stacked = !!group && new Set(group).size > 1, axes = stacked ? [...new Set(group)].sort((a, b) => a - b) : [0];
     const plots = stacked ? drawStackedOn(g, w, h, series, group!, opts) : [drawPlotOn(g, w, h, series, opts)];
     // Tangenten auf den ganzen Daten, nicht nur dem sichtbaren Ausschnitt
-    const d = this.data;
-    this.drawAxes = plots.flatMap((p, i) => (p ? [{ index: i, plotted: p, curves: d.s.flatMap((y, k) => (!stacked || group![k] === axes[i] ? [{ x: d.t, y }] : [])) }] : []));
+    const d = this.data, palette = dark ? DARK_SERIES : SERIES;
+    this.drawAxes = plots.flatMap((p, i) => (p ? [{ index: i, plotted: p, curves: d.s.flatMap((y, k) => (!stacked || group![k] === axes[i] ? [{ x: d.t, y, label: d.n[k], color: palette[k % palette.length] }] : [])) }] : []));
     return plots;
   }
 

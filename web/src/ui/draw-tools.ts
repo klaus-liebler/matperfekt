@@ -20,7 +20,7 @@ export interface DrawHost {
   redraw(): void;
 }
 
-type Tool = 'line' | 'tangent';
+type Tool = 'line' | 'tangent' | 'inflection';
 /** Nächster Griff höchstens 9 px vom Mauszeiger; keiner: −1 */
 function nearestHandle(hs: Pt[], p: Plotted, mx: number, my: number) {
   let best = -1, dist = 9;
@@ -56,29 +56,48 @@ export class DrawTools {
   }
   choose(t: Tool) { this.tool = this.tool === t ? undefined : t; this.host.redraw(); }
 
-  /** Wendepunkt: gewählte Tangente dorthin (Fensterbreite bleibt), sonst neue Tangente an die erste Kurve */
-  inflection(canvas: HTMLCanvasElement) {
+  /**
+   * Wendepunkt: gewählte Tangente dorthin (Fensterbreite bleibt). Sonst neue Wendetangente: bei einer Kurve sofort, bei
+   * mehreren wartet das Werkzeug auf einen Klick auf die gewünschte Kurve (target: Teilbild und Kurve aus diesem Klick)
+   */
+  inflection(canvas: HTMLCanvasElement, target?: { axis: number; series: number }) {
     const axes = this.host.axes(canvas), s = this.selected, d = this.all();
     const sel = s && d[s.axis]?.[s.index];
-    const ax = axes.find(a => a.index === (sel ? s!.axis : axes[0]?.index));
+    const ax = axes.find(a => a.index === (target ? target.axis : sel ? s!.axis : axes[0]?.index));
     if (!ax) return;
-    const t: Extract<Drawing, { kind: 'tangent' }> = sel?.kind === 'tangent' ? sel : { kind: 'tangent', series: 0, at: 0, from: 0, to: 0 };
+    const own = sel?.kind === 'tangent' && !target;
+    if (!own && !target && (axes.length > 1 || ax.curves.length > 1)) { this.tool = 'inflection'; this.host.redraw(); return; }
+    const t: Extract<Drawing, { kind: 'tangent' }> = own ? sel : { kind: 'tangent', series: target?.series ?? 0, at: 0, from: 0, to: 0 };
     const c = ax.curves[t.series];
     if (!c) return;
     const span = ax.plotted.xlim[1] - ax.plotted.xlim[0];
-    const width = sel?.kind === 'tangent' ? Math.min(Math.abs(t.to - t.from), maxTangentWindow(span)) : defaultTangentWindow(c, span);
+    const width = own ? Math.min(Math.abs(t.to - t.from), maxTangentWindow(span)) : defaultTangentWindow(c, span);
     const at = findInflection(c, width);
     if (at === undefined) return;
     this.remember();
     Object.assign(t, { at, from: at - width / 2, to: at + width / 2 });
-    if (sel?.kind !== 'tangent') { (d[ax.index] ??= []).push(t); this.selected = { axis: ax.index, index: d[ax.index].length - 1 }; }
+    if (!own) { (d[ax.index] ??= []).push(t); this.selected = { axis: ax.index, index: d[ax.index].length - 1 }; }
+    this.tool = undefined;
     this.host.set(d);
+  }
+
+  /** Gewählte Tangente auf die nächste (step 1) oder vorige Kurve desselben Teilbilds setzen; Berührstelle und Fenster bleiben */
+  otherCurve(canvas: HTMLCanvasElement, step = 1): boolean {
+    const s = this.selected, d = this.all(), t = s && d[s.axis]?.[s.index];
+    const ax = s && this.host.axes(canvas).find(a => a.index === s.axis);
+    if (t?.kind !== 'tangent' || !ax || ax.curves.length < 2) return false;
+    this.remember();
+    t.series = (t.series + step + ax.curves.length) % ax.curves.length;
+    this.host.set(d);
+    return true;
   }
 
   /** Taste im Diagramm; true: verarbeitet */
   key(e: KeyboardEvent): boolean {
     if ((e.key === 'Delete' || e.key === 'Backspace') && this.selected) { this.remove(); return true; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && this.canUndo) { this.undo(); return true; }
+    // Tab / Umschalt+Tab: gewählte Tangente auf die nächste / vorige Kurve
+    if (e.key === 'Tab' && !e.ctrlKey && !e.altKey && e.target instanceof HTMLCanvasElement && this.otherCurve(e.target, e.shiftKey ? -1 : 1)) return true;
     if (e.key === 'Escape' && (this.tool || this.selected)) { this.tool = undefined; this.selected = undefined; this.host.redraw(); return true; }
     return false;
   }
@@ -109,6 +128,14 @@ export class DrawTools {
         // nur geklickt: waagerechte Gerade
         if (Math.hypot(p.px(line.b.x) - p.px(line.a.x), p.py(line.b.y) - p.py(line.a.y)) < 4) line.b = { x: line.a.x + (p.xlim[1] - p.xlim[0]) / 4, y: line.a.y };
       });
+    }
+    if (this.tool === 'inflection') {
+      const k = this.nearestCurve(ax, at(e).x, my);
+      if (k < 0) return false;
+      e.preventDefault();
+      canvas.focus();
+      this.inflection(canvas, { axis: ax.index, series: k });
+      return true;
     }
     if (this.tool === 'tangent') {
       const x = at(e).x, k = this.nearestCurve(ax, x, my);
@@ -229,8 +256,9 @@ export class DrawTools {
       html`<button class=${`${cls}${on ? ' on' : ''}`} title=${title} aria-label=${title} ?disabled=${disabled} @click=${run}>${label}</button>`;
     const sel = this.selected && this.host.get()[this.selected.axis]?.[this.selected.index];
     return html`${b('Gerade', 'Gerade zeichnen: ziehen von Punkt zu Punkt, mit Umschalt waagerecht oder senkrecht; nur klicken: waagerecht', () => this.choose('line'), this.tool === 'line')}
-      ${b('Tangente', 'Tangente an eine Kurve: auf die Kurve klicken. Runder Griff = Berührpunkt (gleitet auf der Kurve, die Tangente hat dort die Steigung der Kurve); Leisten oben = Ränder des kleinen Ausgleichsfensters (blasses Band), über das die Steigung gegen Rauschen geglättet wird', () => this.choose('tangent'), this.tool === 'tangent')}
-      ${b('Wendepunkt', sel?.kind === 'tangent' ? 'Gewählte Tangente an den Wendepunkt (Punkt größter Steigung) setzen, Fensterbreite bleibt' : 'Wendetangente an die erste Kurve legen (Punkt größter Steigung); mit Waagerechten bei Anfangs- und Endwert ergeben die Schnittpunkte T_E und T_B', () => { const c = canvas(); if (c) this.inflection(c); })}
+      ${b('Tangente', 'Tangente an eine Kurve: auf die gewünschte Kurve klicken (bei mehreren die nächstgelegene; wechseln: Tab). Runder Griff = Berührpunkt (gleitet auf der Kurve, die Tangente hat dort die Steigung der Kurve); Leisten oben = Ränder des kleinen Ausgleichsfensters (blasses Band), über das die Steigung gegen Rauschen geglättet wird', () => this.choose('tangent'), this.tool === 'tangent')}
+      ${b('Wendepunkt', sel?.kind === 'tangent' ? 'Gewählte Tangente an den Wendepunkt ihrer Kurve (Punkt größter Steigung) setzen, Fensterbreite bleibt' : 'Wendetangente legen (Punkt größter Steigung); bei mehreren Kurven danach die Kurve anklicken. Mit Waagerechten bei Anfangs- und Endwert ergeben die Schnittpunkte T_E und T_B', () => { const c = canvas(); if (c) this.inflection(c); }, this.tool === 'inflection')}
+      ${b('Kurve ⇄', 'Gewählte Tangente auf die nächste Kurve setzen (Tab, zurück: Umschalt+Tab); Berührstelle und Fenster bleiben', () => { const c = canvas(); if (c) this.otherCurve(c); }, false, sel?.kind !== 'tangent')}
       ${b('Löschen', 'Gewählte Zeichnung löschen (Entf)', () => this.remove(), false, !sel)}
       ${b('↶', 'Rückgängig (Strg+Z)', () => this.undo(), false, !this.canUndo)}
       ${b('PNG', 'Als PNG-Bild speichern (mit Zeichnungen)', () => save('png'))}
