@@ -14,6 +14,6 @@ das sich direkt aus T_E und T_B einstellen lässt.
 
 **Von Hand im Diagramm:** Im Scope-Fenster und über jedem Skript-Diagramm gibt es die Werkzeuge **Gerade**, **Tangente** und
 **Wendepunkt**. Zieh Waagerechte durch Anfangs- und Endwert (Umschalt hält sie waagerecht) und lege mit **Wendepunkt** die Tangente an.
-Bei einer verrauschten Messung ziehst du die eckigen Griffe der Tangente auseinander, bis sie ruhig liegt: Ihre Steigung ist dann
-die Ausgleichsgerade über dieses Fenster. Die Schnittpunkte stehen mit Koordinaten im Bild; das Δ auf der Tangente ist T_B.
+Der runde Griff ist der Berührpunkt auf der Kurve. Bei einer verrauschten Messung ziehst du die zwei Leisten oben am blassen Band
+auseinander, bis die Tangente ruhig liegt: Ihre Steigung wird dann über die Werte in diesem Fenster ausgeglichen. Die Schnittpunkte stehen mit Koordinaten im Bild; das Δ auf der Tangente ist T_B.
 Im Skript rechnet `InflectionTangent(y, t, window: 1)` genauso.

@@ -911,15 +911,16 @@ Höhe 4: 157 Punkte, Radius 1.9996
 Über jedem Skript-Diagramm und im Scope-Fenster steht dieselbe Leiste:
 
 - **Gerade**: von Punkt zu Punkt ziehen; mit Umschalt waagerecht oder senkrecht, nur klicken gibt eine Waagerechte. Die Gerade läuft über das ganze Diagramm, die zwei eckigen Griffe bleiben ziehbar.
-- **Tangente**: auf eine Kurve klicken. Der runde Griff gleitet auf der Kurve, die eckigen Griffe links und rechts setzen das **Glättungsfenster**: Die Steigung ist die Ausgleichsgerade (kleinste Quadrate) über die Werte im Fenster, so bleibt sie auch bei verrauschten Messungen ruhig. Fensterbreite und Steigung stehen an der Tangente.
+- **Tangente**: auf eine Kurve klicken. Der **runde Griff ist der Berührpunkt**: Er gleitet beim Ziehen auf der Kurve, die Tangente geht durch diesen Kurvenpunkt und hat dort die Steigung der Kurve (Ableitung). Die zwei **Leisten oben am blassen Band** sind die Ränder des **Ausgleichsfensters**: Die Steigung kommt aus einem lokalen Ausgleichspolynom 3. Grades (kleinste Quadrate) über die Werte im Band, abgeleitet genau im Berührpunkt. Anfangs ist das Band schmal (1 % des sichtbaren Bereichs, mindestens sechs Abtastwerte), so stimmt die Steigung auch an steilen Flanken; bei verrauschten Messungen zieht man es breiter, höchstens auf ein Zehntel des sichtbaren Bereichs. Steigung, Berührstelle und Fensterbreite stehen an der Tangente; beim Überfahren eines Griffs erklärt ein Tooltip, was er tut.
 - **Wendepunkt**: legt die gewählte Tangente an die Stelle größter Steigung (Fensterbreite bleibt); ohne gewählte Tangente eine neue Wendetangente an die erste Kurve.
 - **Schnittpunkte** aller Geraden und Tangenten (auch mit Hilfslinien aus dem Skript) stehen mit Koordinaten im Bild; auf einer Tangente zusätzlich der Abstand Δ zwischen ihren Schnittpunkten.
 - **Löschen** (Entf), **↶** (Strg+Z), Esc beendet das Werkzeug. **PNG** und **SVG** speichern das Bild mit den Zeichnungen, beim Scope hell auf weißem Grund.
 
-Wendetangente von Hand (wie im Beispiel oben): Waagerechte durch Anfangs- und Endwert, **Wendepunkt**, Fenster mit den eckigen Griffen
+Wendetangente von Hand (wie im Beispiel oben): Waagerechte durch Anfangs- und Endwert, **Wendepunkt**, Fenster mit den Leisten
 verbreitern, bis die Tangente nicht mehr zittert. Der linke Schnittpunkt minus Sprungzeit ist T<sub>E</sub>, das Δ auf der Tangente ist T<sub>B</sub>.
 Im Scope bleiben die Zeichnungen im Modell gespeichert, in Skript-Diagrammen bis zum nächsten Lauf mit gleichem Diagramm. Geprüft durch
-`web/test/drawings.test.ts` (dasselbe PT2: T<sub>E</sub> und T<sub>B</sub> mit Fenster auf 5 % genau, ohne Fenster über 20 % daneben).
+`web/test/drawings.test.ts` (dasselbe PT2: T<sub>E</sub> und T<sub>B</sub> mit Fenster auf 5 % genau, ohne Fenster über 20 % daneben; steile Flanke
+y = tanh((t − 4)/0,07): Steigung mit dem Anfangsfenster auf 1 % der Ableitung, Tangente durch den Kurvenpunkt).
 
 ```csharp test
 // Wurzelortskurve von 1/(s(s+1)(s+2)): Verzweigungspunkt und Stabilitätsgrenze

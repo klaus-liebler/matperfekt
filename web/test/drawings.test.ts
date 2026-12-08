@@ -2,7 +2,7 @@
 // Schnittpunkte mit den Waagerechten bei Anfangs- und Endwert → T_E und T_B. So wird es auch im Scope von Hand gemacht
 // (Hilfe: docs/script-api.md, Abschnitt „Zeichnen in Diagrammen“).
 import { describe, expect, it } from 'vitest';
-import { crossings, findInflection, fitWindow, infiniteLines, intersect, paintDrawings, tangentLine, validDrawings, type Drawing } from '../src/ui/drawings';
+import { crossings, defaultTangentWindow, findInflection, fitWindow, handlesOf, infiniteLines, intersect, maxTangentWindow, paintDrawings, slopeAt, tangentLine, validDrawings, type Drawing } from '../src/ui/drawings';
 import { drawPlotOn } from '../src/ui/scope';
 import { SvgContext } from '../src/ui/svg-context';
 
@@ -56,7 +56,49 @@ describe('Zeichnungen: Wendetangente und Schnittpunkte', () => {
     const c = { x: [0, 1, 2, 3, 4], y: [1, 3, 5, 7, 9] };
     expect(fitWindow(c, 1, 3)).toMatchObject({ slope: 2, n: 3, xc: 2, yc: 5 });
     expect(fitWindow(c, 2.4, 2.6)).toMatchObject({ slope: 2, n: 2 });
-    expect(tangentLine({ kind: 'tangent', series: 0, at: 2.5, from: 0, to: 4 }, c)).toMatchObject({ x: 2.5, y: 6, slope: 2 });
+    const t = tangentLine({ kind: 'tangent', series: 0, at: 2.5, from: 0, to: 4 }, c)!;
+    expect(t.x).toBe(2.5); expect(t.y).toBeCloseTo(6, 10); expect(t.slope).toBeCloseTo(2, 10);
+  });
+
+  // Beispiel für die Hilfe: steile Flanke y = tanh((t − 4)/τ), τ = 0,07 s (Anstieg 10 → 90 % in rund 0,15 s), abgetastet alle
+  // 1 ms über 8 s. Die Tangente berührt die Kurve im Punkt at und hat dort die Steigung der Kurve (y' = (1 − y²)/τ).
+  describe('Tangente an eine steile Flanke', () => {
+    const tau = 0.07, x: number[] = [], y: number[] = [];
+    for (let i = 0; i <= 8000; i++) { x.push(i * 0.001); y.push(Math.tanh((i * 0.001 - 4) / tau)); }
+    const c = { x, y }, exact = (t: number) => (1 - Math.tanh((t - 4) / tau) ** 2) / tau;
+
+    it('Anfangsfenster klein: 1 % des sichtbaren Bereichs, höchstens ein Zehntel', () => {
+      expect(defaultTangentWindow(c, 8)).toBeCloseTo(0.08, 10);
+      expect(defaultTangentWindow({ x: [0, 1, 2], y: [0, 1, 2] }, 2)).toBe(maxTangentWindow(2)); // grob abgetastet: begrenzt
+    });
+
+    it('Steigung im Berührpunkt wie die Ableitung, Gerade geht durch den Kurvenpunkt', () => {
+      const w = defaultTangentWindow(c, 8);
+      for (const at of [3.9, 3.97, 4, 4.03, 4.1]) {
+        const t = tangentLine({ kind: 'tangent', series: 0, at, from: at - w / 2, to: at + w / 2 }, c)!;
+        expect(Math.abs(t.slope - exact(at)) / exact(4)).toBeLessThan(0.01);
+        expect(Math.abs(t.y - Math.tanh((at - 4) / tau))).toBeLessThan(0.002); // 0,1 % der Höhe
+      }
+    });
+
+    it('Fenster nicht mittig (nur ein Rand verschoben): Steigung trotzdem im Berührpunkt', () => {
+      const s = slopeAt(c, 3.97, 3.95, 4.05)!;
+      expect(Math.abs(s.slope - exact(3.97)) / exact(4)).toBeLessThan(0.01);
+    });
+
+    it('altes 4-%-Fenster mit Ausgleichsgerade war viel zu flach (so sah es im Scope aus)', () => {
+      const f = fitWindow(c, 4 - 0.16, 4 + 0.16)!;
+      expect(f.slope / exact(4)).toBeLessThan(0.6);
+    });
+
+    it('Wendetangente: Wendepunkt bei 4 s, Steigung 1/τ, Griffe: Berührpunkt auf der Kurve, Fensterränder unten', () => {
+      const w = defaultTangentWindow(c, 8), at = findInflection(c, w)!;
+      expect(at).toBeCloseTo(4, 3);
+      const d: Drawing = { kind: 'tangent', series: 0, at, from: at - w / 2, to: at + w / 2 };
+      expect(tangentLine(d, c)!.slope).toBeCloseTo(1 / tau, 0);
+      const [m, l, r] = handlesOf(d, [c], -1.2);
+      expect(m.y).toBeCloseTo(0, 3); expect([l.x, l.y, r.x, r.y]).toEqual([d.from, -1.2, d.to, -1.2]);
+    });
   });
 
   it('Schnittpunkte: schräg, senkrecht, parallel; Hilfslinien zählen nur mit einer Zeichnung', () => {

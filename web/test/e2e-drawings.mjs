@@ -120,7 +120,7 @@ try {
   check(s?.[0]?.[0]?.kind === 'tangent' && Math.abs(s[0][0].at - 1) < 0.4, `Wendetangente an die Messung bei t = ${s?.[0]?.[0]?.at?.toFixed(2)} s`);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/zeichnen-skript.png` });
   const svg2 = await download(() => tools.locator('button:text-is("SVG")').click());
-  check(svg2.name === 'Messung.svg' && /Fenster [\d,]+, Steigung/.test(svg2.text), `SVG ${svg2.name} mit Tangente und Fenster`);
+  check(svg2.name === 'Messung.svg' && /Steigung -?[\d,]+.*\(Fenster [\d,]+/.test(svg2.text), `SVG ${svg2.name} mit Tangente und Fenster`);
 
   // 3D-Bild: Ziehen mit der Maus dreht (Azimut waagrecht, Elevation senkrecht) und zeichnet neu
   const ran3 = await page.evaluate(() => window.mp.runScript(['var (X, Y) = Meshgrid(Linspace(-2, 2, 21));',

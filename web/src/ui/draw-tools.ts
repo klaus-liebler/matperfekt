@@ -1,10 +1,10 @@
 // Werkzeugleiste und Maus für Zeichnungen in Diagrammen, gemeinsam für Scope-Fenster und Skript-Bilder:
-// Gerade (zwei Griffe, Umschalt: waagerecht/senkrecht), Tangente (Punkt gleitet auf der Kurve, Griffe links und rechts
-// setzen das Glättungsfenster), Wendepunkt suchen, Löschen (Entf), Rückgängig (Strg+Z), Export als PNG und SVG.
+// Gerade (zwei Griffe, Umschalt: waagerecht/senkrecht), Tangente (runder Griff = Berührpunkt, gleitet auf der Kurve;
+// Leisten oben am Band = Ränder des kleinen Ausgleichsfensters für die Steigung), Wendepunkt suchen, Löschen (Entf), Rückgängig (Strg+Z), Export als PNG und SVG.
 // Die Zeichnungen gehören dem Gastgeber (Scope: Modelldatei, Skript: je Diagramm); hier nur Bedienung und Verlauf.
 import { html, type TemplateResult } from 'lit';
 import type { GuideLine, Plotted } from './scope';
-import { findInflection, handlesOf, infiniteLines, paintDrawings, type Curve, type Drawing, type PaintOptions, type Pt } from './drawings';
+import { defaultTangentWindow, edgeHandleY, findInflection, handlesOf, maxTangentWindow, infiniteLines, paintDrawings, type Curve, type Drawing, type PaintOptions, type Pt } from './drawings';
 import type { Ctx2D } from './scope';
 
 /** Ein Teilbild auf einer Canvas: Index (wie in drawings), Lage in Pixeln, Kurven für Tangenten, Hilfslinien für Schnittpunkte */
@@ -21,6 +21,12 @@ export interface DrawHost {
 }
 
 type Tool = 'line' | 'tangent';
+/** Nächster Griff höchstens 9 px vom Mauszeiger; keiner: −1 */
+function nearestHandle(hs: Pt[], p: Plotted, mx: number, my: number) {
+  let best = -1, dist = 9;
+  hs.forEach((h, k) => { const r = Math.hypot(p.px(h.x) - mx, p.py(h.y) - my); if (r <= dist) { dist = r; best = k; } });
+  return best;
+}
 const copy = (d: Drawing[][]): Drawing[][] => JSON.parse(JSON.stringify(d));
 
 export class DrawTools {
@@ -59,7 +65,8 @@ export class DrawTools {
     const t: Extract<Drawing, { kind: 'tangent' }> = sel?.kind === 'tangent' ? sel : { kind: 'tangent', series: 0, at: 0, from: 0, to: 0 };
     const c = ax.curves[t.series];
     if (!c) return;
-    const width = sel?.kind === 'tangent' ? Math.abs(t.to - t.from) : (ax.plotted.xlim[1] - ax.plotted.xlim[0]) * 0.04;
+    const span = ax.plotted.xlim[1] - ax.plotted.xlim[0];
+    const width = sel?.kind === 'tangent' ? Math.min(Math.abs(t.to - t.from), maxTangentWindow(span)) : defaultTangentWindow(c, span);
     const at = findInflection(c, width);
     if (at === undefined) return;
     this.remember();
@@ -91,7 +98,7 @@ export class DrawTools {
     // Griffe: die der gewählten Zeichnung zuerst
     const order = list.map((_, i) => i).sort((a, b) => Number(this.isSel(ax.index, b)) - Number(this.isSel(ax.index, a)));
     for (const i of order) {
-      const k = handlesOf(list[i], ax.curves).findIndex(h => Math.hypot(p.px(h.x) - mx, p.py(h.y) - my) <= 9);
+      const k = nearestHandle(handlesOf(list[i], ax.curves, edgeHandleY(p)), p, mx, my);
       if (k >= 0) return this.drag(e, canvas, ax.index, i, d, ev => this.moveHandle(list[i], k, at(ev), ev.shiftKey, p));
     }
     if (this.tool === 'line') {
@@ -106,7 +113,7 @@ export class DrawTools {
     if (this.tool === 'tangent') {
       const x = at(e).x, k = this.nearestCurve(ax, x, my);
       if (k < 0) return false;
-      const w = (p.xlim[1] - p.xlim[0]) * 0.04, t: Drawing = { kind: 'tangent', series: k, at: x, from: x - w / 2, to: x + w / 2 };
+      const w = defaultTangentWindow(ax.curves[k], p.xlim[1] - p.xlim[0]), t: Drawing = { kind: 'tangent', series: k, at: x, from: x - w / 2, to: x + w / 2 };
       list.push(t);
       this.tool = undefined;
       return this.drag(e, canvas, ax.index, list.length - 1, d, ev => this.moveHandle(t, 0, at(ev), false, p));
@@ -129,6 +136,23 @@ export class DrawTools {
     }
     if (this.selected) { this.selected = undefined; this.host.redraw(); }
     return false;
+  }
+
+  /** Erklärung für das, was unter der Maus liegt (Tooltip der Canvas); leer: nichts */
+  hint(e: MouseEvent, canvas: HTMLCanvasElement): string {
+    const r = canvas.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+    for (const ax of this.host.axes(canvas)) {
+      const p = ax.plotted, list = this.current()[ax.index] ?? [];
+      for (const d of list) {
+        const k = nearestHandle(handlesOf(d, ax.curves, edgeHandleY(p)), p, mx, my);
+        if (k < 0) continue;
+        if (d.kind === 'line') return 'Endpunkt der Geraden: ziehen (mit Umschalt waagerecht oder senkrecht)';
+        return k === 0
+          ? 'Berührpunkt: ziehen, er gleitet auf der Kurve; die Tangente geht durch diesen Kurvenpunkt und hat dort die Steigung der Kurve'
+          : 'Fensterrand (Leiste oben am Band): ziehen; die Steigung wird über die Werte zwischen den beiden Leisten (blasses Band) ausgeglichen (breiter: ruhiger bei Rauschen, schmaler: genauer an steilen Flanken; höchstens ein Zehntel des sichtbaren Bereichs)';
+      }
+    }
+    return '';
   }
 
   private isSel(axis: number, i: number) { return this.selected?.axis === axis && this.selected.index === i; }
@@ -154,11 +178,11 @@ export class DrawTools {
       if (k === 0) d.a = m; else d.b = m;
       return;
     }
-    // Tangente: Mitte verschiebt das Fenster mit, die Ränder bleiben auf ihrer Seite der Mitte
-    const gap = (p.xlim[1] - p.xlim[0]) * 1e-3;
+    // Tangente: Berührpunkt verschiebt das Fenster mit, die Ränder bleiben auf ihrer Seite und das Fenster höchstens maxTangentWindow breit
+    const gap = (p.xlim[1] - p.xlim[0]) * 1e-3, max = maxTangentWindow(p.xlim[1] - p.xlim[0]);
     if (k === 0) { const dx = m.x - d.at; d.at = m.x; d.from += dx; d.to += dx; }
-    else if (k === 1) d.from = Math.min(m.x, d.at - gap);
-    else d.to = Math.max(m.x, d.at + gap);
+    else if (k === 1) d.from = Math.max(Math.min(m.x, d.at - gap), d.to - max);
+    else d.to = Math.min(Math.max(m.x, d.at + gap), d.from + max);
   }
 
   /** Ziehen mit der Maus; gespeichert (mit Rückgängig) erst beim Loslassen, wenn sich etwas geändert hat */
@@ -191,7 +215,7 @@ export class DrawTools {
   /** Griffe einer Zeichnung in Pixeln der Canvas (Tests ziehen daran) */
   handlePixels(canvas: HTMLCanvasElement, axis: number, index: number): [number, number][] {
     const ax = this.host.axes(canvas).find(a => a.index === axis), d = this.host.get()[axis]?.[index];
-    return ax && d ? handlesOf(d, ax.curves).map(h => [ax.plotted.px(h.x), ax.plotted.py(h.y)]) : [];
+    return ax && d ? handlesOf(d, ax.curves, edgeHandleY(ax.plotted)).map(h => [ax.plotted.px(h.x), ax.plotted.py(h.y)]) : [];
   }
 
   /** Zeichnungen eines Teilbilds malen (Bildschirm: mit Griffen und Auswahl) */
@@ -205,8 +229,8 @@ export class DrawTools {
       html`<button class=${`${cls}${on ? ' on' : ''}`} title=${title} aria-label=${title} ?disabled=${disabled} @click=${run}>${label}</button>`;
     const sel = this.selected && this.host.get()[this.selected.axis]?.[this.selected.index];
     return html`${b('Gerade', 'Gerade zeichnen: ziehen von Punkt zu Punkt, mit Umschalt waagerecht oder senkrecht; nur klicken: waagerecht', () => this.choose('line'), this.tool === 'line')}
-      ${b('Tangente', 'Tangente an eine Kurve: auf die Kurve klicken; der runde Griff gleitet auf der Kurve, die eckigen links und rechts setzen das Glättungsfenster (Ausgleichsgerade)', () => this.choose('tangent'), this.tool === 'tangent')}
-      ${b('Wendepunkt', sel?.kind === 'tangent' ? 'Gewählte Tangente an den Punkt größter Steigung (Fensterbreite bleibt)' : 'Wendetangente an die erste Kurve legen (größte Steigung)', () => { const c = canvas(); if (c) this.inflection(c); })}
+      ${b('Tangente', 'Tangente an eine Kurve: auf die Kurve klicken. Runder Griff = Berührpunkt (gleitet auf der Kurve, die Tangente hat dort die Steigung der Kurve); Leisten oben = Ränder des kleinen Ausgleichsfensters (blasses Band), über das die Steigung gegen Rauschen geglättet wird', () => this.choose('tangent'), this.tool === 'tangent')}
+      ${b('Wendepunkt', sel?.kind === 'tangent' ? 'Gewählte Tangente an den Wendepunkt (Punkt größter Steigung) setzen, Fensterbreite bleibt' : 'Wendetangente an die erste Kurve legen (Punkt größter Steigung); mit Waagerechten bei Anfangs- und Endwert ergeben die Schnittpunkte T_E und T_B', () => { const c = canvas(); if (c) this.inflection(c); })}
       ${b('Löschen', 'Gewählte Zeichnung löschen (Entf)', () => this.remove(), false, !sel)}
       ${b('↶', 'Rückgängig (Strg+Z)', () => this.undo(), false, !this.canUndo)}
       ${b('PNG', 'Als PNG-Bild speichern (mit Zeichnungen)', () => save('png'))}
