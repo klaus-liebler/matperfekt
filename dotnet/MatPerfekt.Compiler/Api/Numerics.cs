@@ -331,11 +331,11 @@ namespace MatPerfekt.Scripting
         }
 
         /// <summary>
-        /// Interpolation wie MATLAB interp1. method: "linear", "nearest", "previous", "next" oder "pchip".
-        /// Außerhalb von x: NaN, bei "pchip" wird verlängert. Interp1(x, y, xq, "linear", "extrap") verlängert immer.
+        /// Interpolation wie MATLAB interp1. method: "linear", "nearest", "previous", "next", "pchip" oder "spline".
+        /// Außerhalb von x: NaN, bei "pchip" und "spline" wird verlängert. Interp1(x, y, xq, "linear", "extrap") verlängert immer.
         /// </summary>
         public static double[] Interp1(double[] x, double[] y, double[] xq, string method = "linear") =>
-            Interp1Core(x, y, xq, method, method == "pchip" ? (double?)null : double.NaN);
+            Interp1Core(x, y, xq, method, method is "pchip" or "spline" ? (double?)null : double.NaN);
         public static double[] Interp1(double[] x, double[] y, double[] xq, string method, string extrapolation) =>
             extrapolation == "extrap" ? Interp1Core(x, y, xq, method, null) : throw new ArgumentException("Interp1: Für Werte außerhalb gibt es \"extrap\" oder eine Zahl");
         /// <summary>Außerhalb von x gilt der Wert outside</summary>
@@ -350,9 +350,9 @@ namespace MatPerfekt.Scripting
             x = order.Select(i => x[i]).ToArray(); y = order.Select(i => y[i]).ToArray();
             for (int i = 1; i < x.Length; i++) if (!(x[i] > x[i - 1])) throw new ArgumentException("Interp1: Die Stützstellen müssen verschieden sein");
             int n = x.Length;
-            double[] d = method == "pchip" ? PchipSlopes(x, y) : null;
-            if (method is not ("linear" or "nearest" or "previous" or "next" or "pchip"))
-                throw new ArgumentException($"Interp1: Verfahren \"{method}\" gibt es nicht. Möglich: linear, nearest, previous, next, pchip");
+            double[] d = method == "pchip" ? PchipSlopes(x, y) : method == "spline" ? SplineSlopes(x, y) : null;
+            if (method is not ("linear" or "nearest" or "previous" or "next" or "pchip" or "spline"))
+                throw new ArgumentException($"Interp1: Verfahren \"{method}\" gibt es nicht. Möglich: linear, nearest, previous, next, pchip, spline");
             return xq.Select(v =>
             {
                 if (double.IsNaN(v)) return double.NaN;
@@ -368,6 +368,7 @@ namespace MatPerfekt.Scripting
                     case "previous": return v < x[0] ? double.NaN : v >= x[^1] ? y[^1] : y[k];
                     case "next": return v > x[^1] ? double.NaN : v <= x[0] ? y[0] : s == 0 ? y[k] : y[k + 1];
                     case "pchip":
+                    case "spline":
                         {
                             double h00 = (1 + 2 * s) * (1 - s) * (1 - s), h10 = s * (1 - s) * (1 - s), h01 = s * s * (3 - 2 * s), h11 = s * s * (s - 1);
                             return h00 * y[k] + h10 * h * d[k] + h01 * y[k + 1] + h11 * h * d[k + 1];

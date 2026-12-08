@@ -350,6 +350,13 @@ Print(K);
 | `linspace`, `logspace`, `a:h:b` | `Linspace(a, b, n)`, `Logspace(a, b, n)`, `Arange(a, b, h)` |
 | `interp1(x,y,xq)`, `interp1(x,y,xq,"pchip")`, `…,"linear","extrap")`, `…,"pchip",27)` | `Interp1(x, y, xq)`, `Interp1(x, y, xq, "pchip")`, `Interp1(x, y, xq, "linear", "extrap")`, `Interp1(x, y, xq, "pchip", 27)`; auch `"nearest"`, `"previous"`, `"next"`. Ein Wert: `Interp(t, y, x)` |
 | `trapz(y)`, `trapz(x,y)`, `trapz(x,Y,2)` | `Trapz(y)`, `Trapz(x, y)`, `Trapz(x, Y, 2)` |
+| `cumtrapz(y)`, `cumtrapz(x,y)` | `Cumtrapz(y)`, `Cumtrapz(x, y)` (erster Wert 0) |
+| `diff(x)`, `diff(x,2)`, `diff(A,1,2)`, `gradient(y,h)`, `gradient(y,x)` | `Diff(x)`, `Diff(x, 2)`, `Diff(A, 1, 2)`, `Gradient(y, h)`, `Gradient(y, x)` (innen zentrale, am Rand einseitige Differenzen) |
+| `spline(x,y,xq)`, `interp1(x,y,xq,"spline")` | `Spline(x, y, xq)`: kubischer Spline mit not-a-knot-Rand, mit zwei Werten mehr in y eingespannt (erster und letzter sind die Randsteigungen); `Interp1(x, y, xq, "spline")` |
+| `fzero(f,x0)`, `fzero(f,[a b])` | `Fzero(x => Cos(x) - x, 1)`, `Fzero(f, [a, b])`: Brent-Dekker, mit Startwert sucht es erst ein Intervall mit Vorzeichenwechsel |
+| `fminbnd(f,a,b)` | `Fminbnd(f, a, b)` (goldener Schnitt mit Parabeln nach Brent, `tolX:` Vorgabe 1e-4) |
+| `fminsearch(f,x0)`, `optimset("TolX",…,"TolFun",…)` | `Fminsearch(x => …, [x1, x2])` bzw. mit einer Variablen `Fminsearch(x => …, x0)`; `tolX:`, `tolFun:` (Vorgabe 1e-4), `maxIter:`, `maxFunEvals:` (200·n). Nelder-Mead mit denselben Schritten wie MATLAB |
+| `integral(f,a,b)`, `integral(f,0,Inf)` | `Integral(f, a, b)`, Grenzen auch `double.PositiveInfinity`/`NegativeInfinity`; `absTol:`, `relTol:` (1e-10, 1e-6). Adaptives Gauß-Kronrod 7-15 |
 | `mean`, `median`, `std`, `var` | `Mean(x)`, `Median(x)`, `Std(x)`, `Var(x)`; Matrix spaltenweise: `Std(A)`, `Std(A, 0, 2)` je Zeile, `Var(A, 1)` geteilt durch n, `Std(A, [1, 1, 0.5])` gewichtet, `Std(A, "omitnan")` ohne NaN |
 | `fft(x)`, `fft(x,n)`, `ifft(X)`, `abs(fft(x))`, `angle(X)` | `Fft(x)`, `Fft(x, n)`, `Ifft(X)`, `Abs(Fft(x))`, `Angle(X)` |
 | `y = filter(b,a,x)`, `[y,zf] = filter(b,a,x,zi)` | `Filter(b, a, x)`, `Filter(b, a, x, zi, out var zf)` (Direktform II transponiert wie MATLAB, b und a in Potenzen von z⁻¹) |
@@ -415,6 +422,44 @@ Print($"Spitze bei {Num(Math.Round(p.F[Array.IndexOf(p.Pxx, p.Pxx.Max())]))} Hz,
 [3 8 14 8 3]
 [-2 -1 0 1 2]
 Spitze bei 100 Hz, Leistung 2
+```
+
+```csharp test
+// Nullstelle, Minimum, Integral und Spline
+Print(Fzero(x => Cos(x) - x, 1));
+Print(Fminbnd(x => x * x * x - 2 * x, 0, 2));        // √(2/3)
+Print(Integral(x => Exp(-x * x), double.NegativeInfinity, double.PositiveInfinity));
+Print(Spline([0, 1, 2, 3], [0, 1, 8, 27], [1.5, 4]));  // x³ exakt
+Print(Diff([1, 4, 9, 16]));
+Print(Cumtrapz([0, 1, 2], [0, 2, 4]));
+```
+
+```text
+0.73909
+0.8165
+1.7725
+[3.375 64]
+[3 5 7]
+[0 1 4]
+```
+
+```csharp test
+// Parameteroptimierung: PI-Regler für 1/(s+1)³ nach dem Gütekriterium ISE (Integral der quadrierten Regelabweichung)
+var G = Tf([1], [1, 3, 3, 1]);
+var t = Linspace(0, 30, 601);
+double Ise(double[] p)
+{
+    if (p[0] <= 0 || p[1] <= 0) return 1e6;              // nur positive Kp, Ki zulassen
+    var T = Feedback(Tf([p[0], p[1]], [1, 0]) * G, 1);
+    var e = StepResponse(T, t).Y.Select(y => (1 - y) * (1 - y)).ToArray();
+    return Trapz(t, e);
+}
+var k = Fminsearch(Ise, [1, 0.5]);
+Print($"Kp = {Num(k[0])}, Ki = {Num(k[1])}, ISE = {Num(Ise(k))}");
+```
+
+```text
+Kp = 2.7504, Ki = 0.49982, ISE = 1.3333
 ```
 
 ```csharp test

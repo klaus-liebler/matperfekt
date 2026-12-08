@@ -1,6 +1,6 @@
 # MatPerfekt gegen MATLAB
 
-`matlab_vergleich.m` rechnet 280 Aufgaben quer durch die Skript-API in MATLAB und schreibt die Ergebnisse nach
+`matlab_vergleich.m` rechnet 420 Aufgaben quer durch die Skript-API in MATLAB und schreibt die Ergebnisse nach
 `matlab_ergebnisse.json`. `dotnet/MatPerfekt.Tests/MatlabVergleichTests.cs` rechnet dieselben Aufgaben (gleiche Kennungen)
 in MatPerfekt und vergleicht mit Toleranzen.
 
@@ -78,3 +78,15 @@ Ergebnis: 369 gleich, 8 nur Info, keine Abweichung.
 - **balred**: Vorgabe ist wie in MATLAB `matchdc` (statische Verstärkung bleibt), `"truncate"` schneidet ab.
 - canon und balreal sind nur bis auf Basis und Vorzeichen eindeutig; verglichen werden die sortierten Einträge von A, die
   Übertragungsfunktion, die Hankel-Singulärwerte und die Diagonalen der Gramschen.
+
+## Vierter Lauf (8.12.2026, 420 Aufgaben)
+
+Neu: Mehrgrößensysteme (append, series/parallel/feedback für ss, connect mit sumblk, ss aus einer Matrix von Systemen) und
+Numerik (fzero, fminbnd, fminsearch, integral, cumtrapz, diff, gradient, spline, interp1 mit "spline").
+Ergebnis: 412 gleich, 8 nur Info, keine Abweichung.
+
+- **fzero, fminbnd, fminsearch** rechnen dieselben Schritte wie MATLAB (Intervallsuche mit √2-Schritten, Brent-Dekker,
+  Brents Minimumsuche, Nelder-Mead nach Lagarias mit 5 % Startsimplex) und treffen MATLABs Ergebnis bis aufs letzte Bit,
+  obwohl sie nur auf 1e-4 genau abbrechen.
+- **integral**: Gauß-Kronrod 7-15 wie MATLAB, aber eigene Unterteilung; Abweichung höchstens 7e-11 (auch über ±∞ und mit
+  der Singularität 1/√x am Rand).

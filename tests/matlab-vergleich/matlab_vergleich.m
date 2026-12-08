@@ -516,6 +516,33 @@ R = t(R, 'sig.butter.4.03', @() nthAlle(@butter, 2, 4, 0.3));
 R = t(R, 'sig.butter.3.06.high', @() nthAlle(@butter, 2, 3, 0.6, 'high'));
 R = t(R, 'sig.filtfilt', @() auswahl(filtfilt([0.2 0.3], [1 -0.5], sin((1:50)' / 3) + (1:50)' / 50), [1 10 25 40 50]));
 
+%% ---------------- Numerik ----------------
+rosen = @(x) 100 * (x(2) - x(1)^2)^2 + (1 - x(1))^2;
+R = t(R, 'num.fzero.cos', @() fzero(@(x) cos(x) - x, 1));
+R = t(R, 'num.fzero.intervall', @() fzero(@(x) x.^3 - 2*x - 5, [2 3]));
+R = t(R, 'num.fzero.start0', @() fzero(@(x) exp(x) - 2, 0));
+R = t(R, 'num.fminbnd.cos', @() fminbnd(@cos, 3, 4));
+R = t(R, 'num.fminbnd.kubisch', @() fminbnd(@(x) x.^3 - 2*x - 5, 0, 2));
+R = t(R, 'num.fminsearch.rosen', @() fminsearch(rosen, [-1.2 1]));
+R = t(R, 'num.fminsearch.skalar', @() fminsearch(@(x) (x - 3)^2 + sin(5*x), 0));
+R = t(R, 'num.fminsearch.tol', @() fminsearch(rosen, [-1.2 1], optimset('TolX', 1e-10, 'TolFun', 1e-10)));
+R = t(R, 'num.integral.sin', @() integral(@sin, 0, pi));
+R = t(R, 'num.integral.gauss', @() integral(@(x) exp(-x.^2), -Inf, Inf));
+R = t(R, 'num.integral.halb', @() integral(@(x) 1 ./ (1 + x.^2), 0, Inf));
+R = t(R, 'num.integral.wurzel', @() integral(@(x) 1 ./ sqrt(x), 0, 1));
+R = t(R, 'num.integral.osz', @() integral(@(x) sin(10*x) .* exp(-x), 0, 5));
+R = t(R, 'num.cumtrapz', @() cumtrapz([1 4 9 16 25]));
+R = t(R, 'num.cumtrapz.x', @() cumtrapz(0:0.5:2, [1 2 0 3 1]));
+R = t(R, 'num.diff.2', @() diff([1 4 9 16 25 36], 2));
+R = t(R, 'num.diff.matrix', @() reshape(diff(magic(4)), 1, []));
+R = t(R, 'num.diff.dim2', @() reshape(diff(magic(4), 1, 2), 1, []));
+R = t(R, 'num.gradient', @() gradient([1 4 9 16 25], 0.5));
+R = t(R, 'num.gradient.x', @() gradient([1 4 9 16 25], [0 1 3 4 7]));
+R = t(R, 'num.spline', @() spline(0:5, [0 1 0 2 1 3], [0.5 1.7 2.2 4.9 5.5 -0.5]));
+R = t(R, 'num.spline.eingespannt', @() spline(0:4, [1 0 1 0 1 0 -1], [0.3 1.5 2.5 3.8]));
+R = t(R, 'num.spline.drei', @() spline([0 1 3], [1 2 0], [0.5 2 4]));
+R = t(R, 'num.interp1.spline', @() interp1(1:5, [1 4 2 5 3], [0.5 1.5 2.7 4.2 5.5], 'spline'));
+
 schreiben(datei, R);
 fprintf('%d Aufgaben, %d mit Fehler, geschrieben nach %s\n', size(R, 1), sum(~cellfun(@isempty, R(:, 3))), datei);
 end

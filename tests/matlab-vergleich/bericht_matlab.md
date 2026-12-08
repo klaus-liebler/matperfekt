@@ -1,9 +1,9 @@
 # Vergleich MatPerfekt gegen MATLAB
 
-Quelle: `matlab_ergebnisse.json`, MATLAB 25.2.0.3150157 (R2025b) Update 4, Control System Toolbox 25.2, gerechnet 2026-12-08 11:13:56. Erzeugt von `MatlabVergleichTests.Bericht`.
+Quelle: `matlab_ergebnisse.json`, MATLAB 25.2.0.3150157 (R2025b) Update 4, Control System Toolbox 25.2, gerechnet 2026-12-08 11:59:30. Erzeugt von `MatlabVergleichTests.Bericht`.
 
 - nur Info: 8
-- gleich: 388
+- gleich: 412
 
 | Kennung | Ergebnis | Abweichung | Toleranz | Hinweis |
 |---|---|---|---|---|
@@ -248,6 +248,30 @@ Quelle: `matlab_ergebnisse.json`, MATLAB 25.2.0.3150157 (R2025b) Update 4, Contr
 | `mimo.ss.k12.num` | gleich | 1.28e-14 | 1E-08 |  |
 | `mimo.ss.ordnung` | gleich | 0e+0 | 1E-09 |  |
 | `mimo.sumblk.d` | gleich | 0e+0 | 0 |  |
+| `num.cumtrapz` | gleich | 0e+0 | 1E-09 |  |
+| `num.cumtrapz.x` | gleich | 0e+0 | 1E-09 |  |
+| `num.diff.2` | gleich | 0e+0 | 1E-09 |  |
+| `num.diff.dim2` | gleich | 0e+0 | 1E-09 |  |
+| `num.diff.matrix` | gleich | 0e+0 | 1E-09 |  |
+| `num.fminbnd.cos` | gleich | 0e+0 | 1E-09 |  |
+| `num.fminbnd.kubisch` | gleich | 0e+0 | 1E-09 |  |
+| `num.fminsearch.rosen` | gleich | 0e+0 | 1E-09 |  |
+| `num.fminsearch.skalar` | gleich | 0e+0 | 1E-09 |  |
+| `num.fminsearch.tol` | gleich | 0e+0 | 1E-09 |  |
+| `num.fzero.cos` | gleich | 0e+0 | 1E-12 |  |
+| `num.fzero.intervall` | gleich | 0e+0 | 1E-12 |  |
+| `num.fzero.start0` | gleich | 0e+0 | 1E-12 |  |
+| `num.gradient` | gleich | 0e+0 | 1E-09 |  |
+| `num.gradient.x` | gleich | 0e+0 | 1E-09 |  |
+| `num.integral.gauss` | gleich | 7.06e-11 | 1E-10 |  |
+| `num.integral.halb` | gleich | 2.83e-16 | 1E-10 |  |
+| `num.integral.osz` | gleich | 1.94e-16 | 1E-10 |  |
+| `num.integral.sin` | gleich | 1.11e-16 | 1E-10 |  |
+| `num.integral.wurzel` | gleich | 6.09e-10 | 1E-08 |  |
+| `num.interp1.spline` | gleich | 1.99e-16 | 1E-12 |  |
+| `num.spline` | gleich | 3.73e-16 | 1E-12 |  |
+| `num.spline.drei` | gleich | 2.96e-16 | 1E-12 |  |
+| `num.spline.eingespannt` | gleich | 0e+0 | 1E-12 |  |
 | `ode.skalar.ende` | gleich | 1.11e-16 | 1E-07 |  |
 | `ode.vdp.ende` | gleich | 3.68e-14 | 1E-06 |  |
 | `ode.vdp.standard.anzahl` | gleich | 0e+0 | 1E-09 |  |
