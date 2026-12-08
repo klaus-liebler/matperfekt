@@ -2,6 +2,8 @@
 
 Stand: Commit e5497eb, Release-Build (`npm run build:dotnet && npm run build`). Gemessen auf dem Entwicklungsrechner mit Edge/Chromium (Playwright) gegen `vite preview`. Die Dateigrößen stammen aus `web/dist`. Die gzip-Spalte zeigt, was nginx heute ausliefert (`gzip_static` bzw. `gzip on`). Die brotli-Spalte zeigt, was mit vorkomprimierten `.br`-Dateien ginge.
 
+„Heute“ meint in den Abschnitten 1 bis 4 den Stand vor dem Umbau am 6.12.2026. Was danach umgesetzt wurde, steht ab „Nachher“. Die Zahlen sind ein Protokoll dieses Tages und werden nicht nachgeführt; ein späterer Stand der Größen steht am Ende.
+
 ## 1. Was beim ersten Öffnen geladen wird
 
 Die Webseite lädt zuerst Vite-Bundle, Monaco und die Oberfläche. Sobald ein Projekt geöffnet wird, startet die .NET-Laufzeit mit allen Assemblies, auch wenn noch kein Skript übersetzt wird.
@@ -51,7 +53,7 @@ Erwartung ohne Messung, aus der Erfahrung mit Mono-WASM, bitte am echten Build p
 
 ## 3. Cache heute
 
-- nginx (`deploy/liebler/server.sh`) setzt `Cache-Control: no-cache`. Der Browser behält die Dateien, fragt aber bei jedem Laden per ETag nach. Unveränderte Dateien kommen als 304 ohne Inhalt.
+- nginx (damals `deploy/liebler/server.sh`, heute `deploy/server/server.sh`) setzt `Cache-Control: no-cache`. Der Browser behält die Dateien, fragt aber bei jedem Laden per ETag nach. Unveränderte Dateien kommen als 304 ohne Inhalt.
 - Beim zweiten Laden fallen also etwa 190 bedingte Anfragen an, fast ohne Daten. Mit HTTP/2 geht das in Bruchteilen einer Sekunde, mit hoher Latenz (Mobilfunk) merklich länger. Dafür ist nach dem Ausrollen alles sofort aktuell.
 - Die .NET-Dateien haben feste Namen (`WasmFingerprintAssets=false`, damit `dotnet.js` direkt geladen werden kann). Lange `max-age` ist deshalb heute nicht sicher.
 - Die Vite-Dateien unter `assets/` haben schon einen Hash im Namen und könnten sofort `immutable` bekommen.
@@ -164,3 +166,19 @@ kein Fehler in MatPerfekt.
   längerer Start der ersten Simulation.
 - Bei 200 000 Schritten in unter einer Sekunde im Interpreter lohnt sich das erst bei großen Modellen oder Parameterstudien
   (`Sim(...)` in Schleifen). Deshalb erst einmal zurückstellen und wieder ansehen, wenn Parameterstudien zu langsam werden.
+
+## Nachtrag 8.12.2026: Größe der .NET-Dateien
+
+Ausgezählt im Build-Ordner `web/public/dotnet/c93467df020a/_framework` (Stand 8.12.2026, 17:28), roh und als `.br`.
+Geschwindigkeit und Ladezeiten sind nicht neu gemessen.
+
+| Teil | Dateien | roh | brotli |
+|---|---:|---:|---:|
+| .NET-Laufzeit (`dotnet.*`) | 4 | 3,6 MB | 1,1 MB |
+| BCL (`System.*` und Verwandte) | 167 | 19,5 MB | 5,7 MB |
+| Roslyn (`Microsoft.CodeAnalysis*`) | 2 | 9,9 MB | 2,7 MB |
+| Referenz-Assemblies für Roslyn | 1 | 6,3 MB | 1,2 MB |
+| MatPerfekt (Compiler mit Skript-API und Simulationskern, Wasm) | 2 | 3,2 MB | 0,9 MB |
+| **Summe** (mit `Microsoft.CSharp`, `Microsoft.VisualBasic*`, `Microsoft.Win32*`; ohne die Sprachordner) | **181** | **≈ 43 MB** | **≈ 12 MB** |
+
+Gewachsen ist vor allem MatPerfekt selbst (2,0 → 3,2 MB roh) durch die neuen Teile der Skript-API und des Simulationskerns.

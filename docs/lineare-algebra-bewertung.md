@@ -58,7 +58,7 @@ Fehlt, nach Nutzen für Regelungstechnik geordnet:
 
 ## Was lässt sich aus numpy/scipy übernehmen?
 
-**Lizenzen:** numpy und SciPy BSD-3-Clause, LAPACK modifiziertes BSD, Math.NET MIT. Alles ist mit unserer MIT-Lizenz verträglich, wenn der Copyright-Hinweis mitkommt (THIRD-PARTY.md ergänzen, Kopfkommentar in der portierten Datei).
+**Lizenzen:** numpy und SciPy BSD-3-Clause, LAPACK modifiziertes BSD, Math.NET MIT. Alles ist mit unserer Lizenz verträglich (bei der Prüfung MIT, seit 7.12.2026 EUPL-1.2), wenn der Copyright-Hinweis mitkommt (THIRD-PARTY.md ergänzen, Kopfkommentar in der portierten Datei).
 
 **Code portieren – lohnt sich:**
 - `expm` nach Higham 2005 (SciPy `_matfuncs_expm.pyx`, MATLAB nutzt dasselbe Verfahren).

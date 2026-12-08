@@ -5,7 +5,7 @@ Wie die Vehicle Network Toolbox (`canDatabase`, `canMessage`, `pack`/`unpack`, `
 dekodieren, Mitschnitte auswerten und mit einem USB-CAN-Adapter (CANable) im Monitor senden und empfangen.
 
 - Code: `dotnet/MatPerfekt.Compiler/Shared/DbcCore.cs` (DBC lesen, Bits packen), `Api/Can.cs` (Skript), `Simulation/CanBlocks.cs` (Blöcke)
-- Tests: `DbcTests.cs` (12), `CanBlockTests.cs` (7), `web/test/data-files.test.ts` (DBC und Mitschnitt aus dem Projekt), `web/test/can.test.ts` (13)
+- Tests: `DbcTests.cs`, `CanBlockTests.cs`, `web/test/data-files.test.ts` (DBC und Mitschnitt aus dem Projekt), `web/test/can.test.ts`
 - Klassisches CAN mit bis zu 8 Byte; das Datenmodell erlaubt schon 64 Byte (CAN FD), die Adapter senden es noch nicht.
 
 Die Beispiele hier laufen als Test (`npm run test:docs`).
@@ -141,9 +141,9 @@ Ende: 800 1/min, 25 °C, 5 Botschaften
 bei t = 0,03 s: 200 1/min (gesendet bei 0,02 s)
 ```
 
-**In Echtzeit** (Simulation ▸ Echtzeit) mit verbundenem CAN-Adapter kommen die Botschaften vom Bus herein, und was die
+**In Echtzeit** (Simulation mit Hardware ▸ Echtzeit) mit verbundenem CAN-Adapter kommen die Botschaften vom Bus herein, und was die
 Blöcke senden, geht auf den Bus. Die eigenen Botschaften (Echo des Adapters) gehen nicht noch einmal in den Lauf.
-Auf dem Gerät (ESP32-S3, STM32) laufen die CAN-Blöcke nicht: Das Modell rechnet im Browser.
+Auf dem Gerät (ESP32-S3, STM32G431) laufen die CAN-Blöcke nicht: Das Modell rechnet im Browser. Beispiel: `can-netz`.
 
 ## CAN-Adapter: CANable
 
@@ -151,7 +151,7 @@ Im Tab **Gerät**, Gruppe **CAN** (Chrome oder Edge):
 
 | Firmware | Befehl | Weg | Hinweis |
 |---|---|---|---|
-| candleLight (gs_usb) | CANable (candleLight) | WebUSB, 1d50:606f | CANable 1.0 (STM32F042, 48 MHz) und 2.0 (STM32G431); erkannt am CAN-Takt. Echo der gesendeten Botschaften vom Adapter |
+| candleLight (gs_usb) | CANable (candleLight) | WebUSB, 1d50:606f (auch 1209:2323) | CANable 1.0 (STM32F042, 48 MHz) und 2.0 (STM32G431); erkannt am CAN-Takt. Echo der gesendeten Botschaften vom Adapter |
 | slcan (Lawicel) | CANable (slcan) | Web Serial | Bitraten 10 k … 1 Mbit/s (S0 … S8); das Echo bildet der Treiber nach |
 
 Bitrate und „nur mithören“ (keine Bestätigung auf dem Bus, sicher an einem fremden Bus) stehen über dem Trace; eine

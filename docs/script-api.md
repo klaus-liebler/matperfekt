@@ -647,6 +647,8 @@ Print(Num(Math.Round(y[y.Rows - 1, 0], 3)));
 | `k = ureal('k',2,'PlusMinus',0.5)`, `'Range'`, `'Percentage'`, `usample` | `var k = Ureal("k", 2, 0.5);`, `Ureal("k", 2, [1.5, 3])`, `UrealPercent("k", 2, 20)`; `k.Samples(5)` (gleichmäßig, Ränder eingeschlossen), `k.Random(n, seed)`; `Usample(k, 5, v => Tf([v], [1, 1]))` gibt eine Systemfamilie für `Bode`, `Step`, `Nyquist` (Namen „k = …“ für die Legende) |
 | `fis = mamfis; addInput; addMF; addRule; evalfis(fis,x)`, `plotmf`, `gensurf` (Fuzzy Logic Toolbox, Mamdani) | `var fis = Mamfis("pd").AddInput("e", -1, 1).AddMF("e", "N", "trimf", -2, -1, 0)…AddRule("if e is N then u is NB");`, `fis.Eval(e, de)`, `fis.Plotmf("e")`, `fis.Gensurf()`, `Fis.Parse(text)`/`fis.ToText()` (dasselbe Format wie im Block „Fuzzy-Regler“), `Evalmf`, `Trimf`, `Defuzz`. Siehe `docs/fuzzy.md` |
 | `db = canDatabase("f.dbc")`, `pack`/`unpack`, `canSignalTimetable` (Vehicle Network Toolbox) | `var db = Dbc.Load("f");` oder `Dbc.Parse(text)`, `db.Encode("Motor", new { Drehzahl = 1000 })` → `CanFrame`, `db.Decode(frame)`, `db.Describe(frame)`, `db.Signals(CanLog.Load("fahrt.log"))` (candump-Format) → Zeitreihe je „Botschaft.Signal“. Siehe `docs/can.md` |
+| `mpc(plant,Ts,p,m)`, `mpcmove`, `sim(mpcobj,N,r)`, MPC Designer, `quadprog` (Model Predictive Control Toolbox, Optimization Toolbox) | `var mpc = new Mpc(G, Ts, p, m);` mit Gewichten und Grenzen (`UMin`, `UMax`, `DuMin`, `DuMax`, `YMin`, `YMax`), `mpc.Move(ym, r)`, `mpc.Sim(tEnd, r)`, `MpcDesigner(G)`; `Quadprog(H, f, A, b, Aeq, beq, lb, ub)`. Siehe `docs/mpc.md` |
+| `kalman`, `estim`, `lqg`, `extendedKalmanFilter`, `unscentedKalmanFilter`, `complementaryFilter`, `imufilter` | `Kalman(sys, Qn, Rn)`, `Estim(sys, L)`, `Lqg(sys, QXU, QWV)`, Filterobjekte `KalmanFilter`, `ExtendedKalmanFilter`, `UnscentedKalmanFilter` (`Predict`, `Correct`), `ComplementaryFilter`, `ImuFilter`, `Quaternion`. Siehe `docs/zustandsschaetzung.md` |
 
 ### Beispiele
 
@@ -1049,6 +1051,10 @@ Abweichungen davon. Angepasst wird der Ausgangsfehler (Simulation mit dem gemess
 | `compare(data,sys1,sys2)` | `Compare(d, p, G)` zeichnet Messung und Modellantworten, gibt den Fit je Modell in % zurück |
 
 Ein `ProcModel` oder `IdModel` geht überall, wo ein System gebraucht wird (`Bode(p)`, `Pidtune(p, "PI")`).
+
+Die zeitdiskreten Polynommodelle (`Arx`, `Armax`, `Oe`, `Bj`), Zustandsmodelle (`N4sid`, `Ssest`), `Greyest`, Datenaufbereitung,
+nichtparametrische Schätzung, Prüfen (`Resid`, `Aic`, `Fpe`), rekursive Schätzung (`RecursiveArx`) und das Fenster
+`SystemIdentification(d)` beschreibt `docs/systemidentifikation.md`.
 
 ### Beispiele
 

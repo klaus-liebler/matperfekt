@@ -50,13 +50,21 @@ Die Beispiele hier laufen als Test (`npm run test:docs`).
 Vor dem Lauf fasst der Kern jedes zusammenhängende Netz zu einem Block zusammen. Seine Eingänge sind die gesteuerten
 Quellen, seine Ausgänge die Sensoren. Je Hauptschritt löst dieser Block die Gleichungen des Netzes (eine DAE). Er nimmt
 dafür BDF2, im ersten Schritt Euler rückwärts, und das Newton-Verfahren. Das ist implizit und darum auch bei steifen Netzen stabil.
+In den Zwischenstufen des Solvers halten die Ausgänge des Netzes ihren Wert.
 
-- Anfangswerte (Spannung am Kondensator, Geschwindigkeit einer Masse …) gelten unmittelbar vor t = 0. Widersprechen sie
-  sich, etwa bei zwei starr verbundenen Massen mit verschiedener Geschwindigkeit, gleicht ein sehr kurzer Schritt sie aus.
-  Dabei bleiben Impuls und Ladung erhalten.
-- In einem Regelkreis über das Netz (Sensor → Regler → gesteuerte Quelle) rechnet das Netz mit den Eingängen des
-  vorigen Schritts, sonst gäbe es eine algebraische Schleife. Das ist eine Verzögerung um eine Schrittweite wie bei einem
-  Abtastregler. Hängt ein Sensor sofort von der Quelle ab (Spannungsteiler), bleibt es eine algebraische Schleife.
+- Newton rechnet erst ungedämpft (schnell, robust an Knicken wie Anschlägen). Konvergiert es nicht, rechnet es vom selben
+  Startwert noch einmal gedämpft: Der Schritt wird halbiert, solange das Residuum nicht kleiner wird. Das hilft bei steilen,
+  glatten Kennlinien (Kupplung beim Haften, Reifen). Zeilen und Spalten der Jacobi-Matrix werden in beiden Fällen skaliert.
+- Anfangswerte (Spannung am Kondensator, Geschwindigkeit einer Masse …) gelten unmittelbar vor t = 0. Ein Ausgleichsschritt
+  bei t = 0 (Euler rückwärts mit 10⁻⁶ der Schrittweite) macht sie zueinander passend. Widersprechen sie sich, etwa bei zwei
+  starr verbundenen Massen mit verschiedener Geschwindigkeit, gleicht dieser Schritt sie wie ein Stoß aus. Dabei bleiben
+  Impuls und Ladung erhalten.
+- Ohne Rückführung von den Sensoren zu den Quellen rechnet das Netz immer mit den aktuellen Eingängen (Durchgriff).
+- In einem Regelkreis über das Netz (Sensor → Regler → gesteuerte Quelle) prüft der Kern den Durchgriff je zurückgeführtem
+  Ausgang. Hängt keiner davon sofort von einem Eingang ab, rechnet das Netz mit den Eingängen des vorigen Schritts, sonst gäbe
+  es eine algebraische Schleife. Das ist eine Verzögerung um eine Schrittweite wie bei einem Abtastregler. Hängt ein
+  zurückgeführter Sensor sofort von der Quelle ab (Spannungsteiler), rechnet das Netz mit Durchgriff, und es bleibt eine
+  algebraische Schleife.
 - Genauigkeit: zweiter Ordnung in der Schrittweite. An Sprüngen der Eingänge sinkt sie auf die erste Ordnung. Die Schrittweite des
   Modells muss also zu den schnellsten Vorgängen im Netz passen (etwa ein Zehntel der kleinsten Zeitkonstante).
 - Noch nicht: Parameter während des Laufs verstellen (Tune), Signalwerte der Sensoren im Diagramm beim schrittweisen

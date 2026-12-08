@@ -1,10 +1,11 @@
 # MatPerfekt
 
 Web-basierte, Simulink-artige Modellierungs- und Simulationsumgebung als Single Page Application.
-C# statt MATLAB als Programmiersprache (Roslyn im Browser via WebAssembly, geplant),
-Monaco als Editor und Monitor & Tune echter Hardware (ESP32-S3, STM32) über WebUSB.
+C# statt MATLAB als Programmiersprache (Roslyn im Browser via WebAssembly),
+Monaco als Editor und Monitor & Tune echter Hardware: ESP32-S3 und STM32G431 über WebUSB, Arduino Mega 2560 über Web Serial.
 
-Ausrollen auf einen eigenen Server: [deploy/server/README.md](deploy/server/README.md).
+Ausrollen auf einen eigenen Server: [deploy/server/README.md](deploy/server/README.md) (`.\deploy\server\deploy.ps1`,
+`-OhneBauen` rollt `web\dist` aus, wie es liegt).
 
 ## Aufbau
 
@@ -13,8 +14,28 @@ Ausrollen auf einen eigenen Server: [deploy/server/README.md](deploy/server/READ
 | `web/` | SPA (TypeScript + Vite): Blockdiagramm-Editor, Scope, Monaco, Monitor & Tune über WebUSB |
 | `deploy/server/` | Ausrollen als statische Seite unter `/matperfekt/` (nginx), Aufruf `.\deploy\server\deploy.ps1` |
 | `dotnet/` | C#-Teil: Simulationskern für Blockdiagramme und Roslyn-Blockcompiler (`MatPerfekt.Compiler`), WebAssembly-Host (`MatPerfekt.Wasm`), Tests |
-| `firmware/` | Gerätefirmware (ESP32-S3) und transportunabhängige Protokoll-Bibliothek, siehe [firmware/README.md](firmware/README.md) |
-| `docs/` | [Binärprotokoll für Monitor & Tune](docs/protocol.md), [Roadmap](docs/roadmap.md), [MATLAB-Produkte der Hochschule und ihr Stand](docs/hs-toolboxen.md), [Lernsystem und eigene Kurse](docs/lernsystem.md) |
+| `firmware/` | Gerätefirmware (ESP32-S3, Arduino Mega 2560, STM32G431 auf rto5s) und transportunabhängige Protokoll-Bibliothek, siehe [firmware/README.md](firmware/README.md) |
+| `tools/g431-treiber/` | Treiberhelfer für Windows: WinUSB für den DFU-Bootloader des STM32G431, siehe [tools/g431-treiber/README.md](tools/g431-treiber/README.md) |
+| `examples/` | Beispielmodelle und -skripte, siehe [examples/README.md](examples/README.md) |
+| `docs/` | [Binärprotokoll für Monitor & Tune](docs/protocol.md), [Roadmap](docs/roadmap.md), [MATLAB-Produkte der Hochschule und ihr Stand](docs/hs-toolboxen.md), [Lernsystem und eigene Kurse](docs/lernsystem.md), [Entscheidungen](docs/entscheidungen.md); Themen siehe unten |
+
+### Themen in `docs/`
+
+| Thema | Datei |
+|---|---|
+| Skript-API mit MATLAB-Entsprechungen | [docs/script-api.md](docs/script-api.md) |
+| Physikalische Modellierung (Elektrik, Mechanik, Mehrkörper 3D, Hydraulik, Antriebsstrang) | [docs/physik.md](docs/physik.md) |
+| Systemidentifikation | [docs/systemidentifikation.md](docs/systemidentifikation.md) |
+| Modellprädiktive Regelung (MPC) | [docs/mpc.md](docs/mpc.md) |
+| Zustandsschätzung und Sensorfusion | [docs/zustandsschaetzung.md](docs/zustandsschaetzung.md) |
+| Fuzzy-Regler | [docs/fuzzy.md](docs/fuzzy.md) |
+| Block „Zustandsautomat“ (Stateflow-Teilmenge) | [docs/zustandsautomat.md](docs/zustandsautomat.md) |
+| Block „C#-Funktion“ | [docs/csharp-funktion.md](docs/csharp-funktion.md) |
+| CAN und DBC (Blöcke, CANable, CAN-Trace) | [docs/can.md](docs/can.md) |
+| `.m`-Import (MATLAB → C#) | [docs/m-import.md](docs/m-import.md) |
+| Tutorials (Regelungstechnik-Labor) und Animation | [docs/tutorial.md](docs/tutorial.md), [docs/animation.md](docs/animation.md) |
+| Modelle und eigene C#-Blöcke auf dem Gerät | [docs/codeerzeugung.md](docs/codeerzeugung.md) |
+| Arduino Mega 2560 (Pins, Anschlusspläne) | [docs/arduino-mega.md](docs/arduino-mega.md) |
 
 ## Entwicklung
 
@@ -44,7 +65,7 @@ npm test     # braucht vorher npm run build:dotnet (Simulationskern in C#) und c
 | `npm test` | etwa 1 Minute | Änderungen am Simulationskern, an der Firmware oder an Skripten |
 | `npm run test:full` | etwa 15 Minuten | nur auf Wunsch und vor größeren Releases: Vitest, Doku-Beispiele, .NET-Tests, Produktionsbuild, alle e2e-Läufe |
 | Firmware-Tests (protocol, device-model, vm) | in `npm test` | brauchen einen C-Compiler: `MT_CC`, cc/gcc/clang oder, ohne Installation, emcc aus dem .NET-Workload wasm-tools (`web/test/host-cc.ts`) |
-| `npm run test:hw` | 1 Minute | mit angeschlossenem Board, nach Firmware-Änderungen |
+| `npm run test:hw` | 1 Minute | mit angeschlossenem ESP32-S3, nach Firmware-Änderungen |
 | `npm run test:hw:mega` | 1 Minute | mit angeschlossenem Arduino Mega (Windows), nach Änderungen an dessen Firmware oder an Web Serial; `node test/hw-mega.mjs flash` schreibt vorher die Firmware |
 
 ### C#-Blöcke (Roslyn im Browser)
@@ -68,11 +89,11 @@ Auch die Standardblöcke rechnen in C#: Der Simulationskern (`dotnet/MatPerfekt.
 eigenen Web Worker (`web/src/engine/sim-core.ts`, `sim-worker.ts`), die Oberfläche bleibt dabei bedienbar. Neue Blöcke werden
 in `Simulation/Library.cs` gerechnet; Ports, Parameter und Hilfetexte für den Editor stehen in `web/src/engine/library.ts`.
 
-Eigene Blöcke laufen auch auf dem ESP32: Beim Kompilieren entsteht zusätzlich Bytecode für die VM der Firmware. Das geht mit
+Eigene Blöcke laufen auch auf dem Gerät (ESP32-S3, STM32G431; nicht auf dem Arduino Mega): Beim Kompilieren entsteht zusätzlich Bytecode für die VM der Firmware. Das geht mit
 Zahlen, `bool`, Feldern, `if`, `switch`, Schleifen, eigenen Methoden und `Math`, höchstens 3 Eingängen und einem Ausgang. Was nicht geht
 (Texte, Arrays, neue Objekte), nennt die Meldung beim Laden aufs Gerät. Einzelheiten: [docs/codeerzeugung.md](docs/codeerzeugung.md).
 
-WebUSB funktioniert nur in Chromium-Browsern (Chrome, Edge) und nur über `https://` oder `localhost`.
+WebUSB und Web Serial funktionieren nur in Chromium-Browsern (Chrome, Edge) und nur über `https://` oder `localhost`.
 
 ### C#-Skripte (statt MATLAB-Skripten)
 
@@ -128,14 +149,24 @@ ungespeichert, Strg+S speichert. Nach dem Neuladen sind die Tabs wieder da, soba
   danach halten, wiederholen oder 0. Läuft auch auf dem Gerät.
 - **Apps** (Ribbon-Reiter „Apps“, wie in MATLAB): PID Tuner und SISO-Tool fragen nach der Strecke (Tf/Ss-Variable im
   Workspace oder Reglerblock des offenen Modells) und starten `PidTuner(…)`/`SisoTool(…)` im Versuchsbereich;
-  „Regelungstechnik-Labor“ öffnet das Tutorial in einem neuen Tab; „Signal Editor“ wählt oder fügt einen Block
-  „Signalverlauf“ ein; „.m-Import“ übersetzt MATLAB-Skripte. Systemidentifikation steht deaktiviert da (folgt).
+  „System-Analysator“ vergleicht Systeme aus dem Workspace (Linear System Analyzer); „Systemidentifikation“ schätzt
+  Modelle aus Messdaten ([docs/systemidentifikation.md](docs/systemidentifikation.md)); „MPC Designer“ stellt einen
+  modellprädiktiven Regler ein ([docs/mpc.md](docs/mpc.md)); „Regelungstechnik-Labor“ öffnet das Tutorial in einem
+  neuen Tab; „Signal Editor“ wählt oder fügt einen Block „Signalverlauf“ ein; „.m-Import“ übersetzt MATLAB-Skripte.
   Neue Apps sind ein Eintrag in `web/src/workspaces/apps.ts`.
 - **.m-Import** (MATLAB → C#, [docs/m-import.md](docs/m-import.md)): Knopf im Projekt-Explorer, Drag & Drop von `.m`-Dateien
   auf die Dateiliste oder Apps ▸ .m-Import. Je Datei entsteht `<name>.cs`; unsichere Stellen als `#warning` (Compilerwarnung),
   nicht übersetzbare als `#error` mit dem MATLAB-Text als Kommentar (das Skript kompiliert dann absichtlich nicht).
 - **Tutorial → MatPerfekt**: „Workspace konservieren und zurück zu MatPerfekt“ im Tutorial übernimmt Skript und
-  Variablen des Versuchs (docs/tutorial.md).
+  Variablen des Versuchs ([docs/tutorial.md](docs/tutorial.md)).
+- **Physikalische Modellierung** (Simscape-artig): Netze aus Bauteilen für Elektrik, Mechanik, Mehrkörper 3D, Hydraulik
+  und Antriebsstrang, siehe [docs/physik.md](docs/physik.md). Beispiele: `motor-drehzahl-physik`, `doppelpendel-3d`,
+  `hydraulik-hubwerk`, `traktor-anfahren`.
+- **Zustandsautomat** (Logik, Stateflow-Teilmenge, [docs/zustandsautomat.md](docs/zustandsautomat.md)), **Fuzzy-Regler**
+  ([docs/fuzzy.md](docs/fuzzy.md)), **C#-Funktion** (Code direkt im Block wie MATLAB Function,
+  [docs/csharp-funktion.md](docs/csharp-funktion.md)), **MPC-Regler** ([docs/mpc.md](docs/mpc.md)), **Kalman-Filter** und
+  **Beobachter** ([docs/zustandsschaetzung.md](docs/zustandsschaetzung.md)), **Online-Identifikation (RLS)**
+  ([docs/systemidentifikation.md](docs/systemidentifikation.md)).
 - **Platz für große Modelle**: Dateiliste und Blockbibliothek lassen sich mit ◂ im Kopf, im Ribbon (Simulation ▸ Ansicht:
   „Dateiliste“, „Bibliothek“) oder mit **Strg+B** bzw. **Strg+Umschalt+B** ausblenden; eine schmale Leiste am Rand blendet sie
   wieder ein. Der Zustand bleibt gemerkt.
@@ -164,14 +195,20 @@ ungespeichert, Strg+S speichert. Nach dem Neuladen sind die Tabs wieder da, soba
   mit Hann-Fenster, in dB und erst ab einer Startzeit. Läuft auch in Echtzeit und mit dem Gerät mit.
 - **Integrator (begrenzt)** hält an Min und Max an, z. B. für einen Füllstand zwischen leer und voll.
 - **Variable Value** (Quellen): Slider und Eingabefeld im Block, auf Wunsch mit Tasten für Auf und Ab. Wirkt sofort, auch in Echtzeit.
-- **Hardware-Blöcke:** digitaler Ein- und Ausgang, analoger Eingang (0 bis 4095), PWM-Ausgang (0 bis 4095, Frequenz einstellbar), „On Board RGB LED“ (WS2812 auf der Platine, GPIO 48 oder 38 beim ESP32-S3 DevKit, beim Einschalten blitzt sie rot an 48 bzw. grün an 38, „LED testen“ prüft den Pin; Eingänge R, G, B je 0 bis 255, Farbfolge GRB/RGB und größte Helligkeit einstellbar, ohne Board zeigt der Block die Farbe), Modellbau-Servo (Winkel 0 bis 180° → Pulsbreite 1,0 bis 2,0 ms, einstellbar 0,4 bis 2,6 ms, 50 Hz).
-- **Boards:** ESP32-S3 (WebUSB, Modelle auch auf dem Gerät) und Arduino Mega 2560 (Web Serial, Ein- und Ausgänge für Echtzeit, Aufzeichnen). Das Board steht in den Einstellungen des Modells; ein verbundenes Gerät meldet seins selbst. Firmware für beide flasht die App (Gerät ▸ Firmware installieren). Anschlussplan Schwebekörper: `docs/arduino-mega.md`.
+- **Hardware-Blöcke:** digitaler Ein- und Ausgang, analoger Eingang (0 bis 4095), PWM-Ausgang (0 bis 4095, Frequenz einstellbar), „On Board RGB LED“ (WS2812 auf der Platine, GPIO 48 oder 38 beim ESP32-S3 DevKit, beim Einschalten blitzt sie rot an 48 bzw. grün an 38, „LED testen“ prüft den Pin; Eingänge R, G, B je 0 bis 255, Farbfolge GRB/RGB und größte Helligkeit einstellbar, ohne Board zeigt der Block die Farbe), Modellbau-Servo (Winkel 0 bis 180° → Pulsbreite 1,0 bis 2,0 ms, einstellbar 0,4 bis 2,6 ms, 50 Hz), Inkrementalgeber (nur ESP32-S3),
+  „Drehzahl (Pulszähler)“ (nur Arduino Mega), „CAN empfangen“ und „CAN senden“ (im Browser, mit CANable-Adapter, [docs/can.md](docs/can.md)).
+- **Boards:** ESP32-S3 (WebUSB, Modelle auch auf dem Gerät), STM32G431 auf HSOS_MiniG431 und WeAct G431 Core (WebUSB,
+  Modelle auch auf dem Gerät) und Arduino Mega 2560 (Web Serial, Ein- und Ausgänge für Echtzeit, Aufzeichnen). Das Board
+  steht im Reiter „Simulation mit Hardware“ unter „Zielhardware“; ein verbundenes Gerät meldet seins selbst. Firmware für
+  alle flasht die App (Gerät ▸ Firmware installieren; STM32G431 per WebDFU, unter Windows einmal WinUSB für den
+  Bootloader, [firmware/README.md](firmware/README.md)). Anschlussplan Schwebekörper: [docs/arduino-mega.md](docs/arduino-mega.md).
   Passt ein Pin oder eine Frequenz nicht zum Gerät, ist der Block rot umrandet. Der ESP32-S3 kann vier verschiedene PWM-Frequenzen gleichzeitig.
-- **Echtzeit** (Menü Simulation) rechnet das Modell im Takt der Uhr und verbindet die Hardware-Blöcke mit dem Gerät.
+- **Echtzeit** (Reiter „Simulation mit Hardware“) rechnet das Modell im Takt der Uhr und verbindet die Hardware-Blöcke mit dem Gerät.
   Der Regler läuft im Browser, alle 10 ms oder seltener: nur für langsame Strecken. Beim Stopp gehen die Ausgänge aus,
   ebenso 0,5 s nach einem Absturz oder abgezogenem Kabel. Wird MatPerfekt unsichtbar, endet der Lauf.
-- **Aufzeichnen** (Menü Simulation) ist für hohe Abtastraten: Das Gerät misst die analogen Eingänge in seinen Speicher, danach rechnet das Modell
-  mit diesen Werten. Die Schrittweite bestimmt die Abtastrate (bis 83 kHz, höchstens 100000 Werte). Ausgänge sind dabei aus.
+- **Aufzeichnen** (Reiter „Simulation mit Hardware“) ist für hohe Abtastraten: Das Gerät misst die analogen Eingänge in seinen Speicher, danach rechnet das Modell
+  mit diesen Werten. Die Schrittweite bestimmt die Abtastrate (ESP32-S3 bis 83 kHz, höchstens 100000 Werte; STM32G431 bis
+  1 kHz, 6000 Werte; Arduino Mega bis 1 kHz, 1500 Werte). Ausgänge sind dabei aus.
 - Ohne Gerät liefern die Eingänge ihren Testwert, und die Ausgänge werden nur aufgezeichnet.
 
 ### Command Window und Skripte
@@ -182,9 +219,11 @@ Beispiele zum Ausprobieren liegen in [examples](examples/README.md).
 
 ### Hardware
 
-**Start ▸ Gerät verbinden** verbindet nur; das offene Modell bleibt vorn, die Statusleiste zeigt das Gerät. **Start ▸ Gerätemonitor** (oder ein Klick auf die Verbindung in der Statusleiste) öffnet Monitor & Tune als eigenen Tab; nur solange er zu sehen ist, streamt das Gerät seine Signale. Ohne geladenes Modell rechnet die Firmware nichts (das frühere PI-Demo ist entfallen). Das Kabel gehört an die native USB-Buchse des Boards („USB“/„OTG“), nicht an „COM“/„UART“.
+**Start ▸ Gerät verbinden** (ESP32-S3, STM32G431 über WebUSB) bzw. **Start ▸ Arduino verbinden** (Web Serial) verbindet nur; das offene Modell bleibt vorn, die Statusleiste zeigt das Gerät. **Start ▸ Gerätemonitor** (oder ein Klick auf die Verbindung in der Statusleiste) öffnet Monitor & Tune als eigenen Tab „Gerät“; nur solange er zu sehen ist, streamt das Gerät seine Signale. Ohne geladenes Modell rechnet die Firmware nichts (das frühere PI-Demo ist entfallen). Beim ESP32-S3 gehört das Kabel an die native USB-Buchse des Boards („USB“/„OTG“), nicht an „COM“/„UART“.
 
-Der **BOOT-Taster** (GPIO 0) geht als digitaler Eingang (Pull-up immer an, gedrückt = 0); mit „Invertiert: ja (low-aktiv)“ liefert er gedrückt 1, z. B. für **Trigger Start** mit steigender Flanke.
+Im Tab „Gerät“ zeigt der **IO-Monitor** ohne Modell einzelne Pins (analog ein, digital ein, digital aus, PWM) als Verlauf und schaltet Ausgänge ([docs/protocol.md](docs/protocol.md#io-monitor-im-tab-gerät)). Dort verbindet die Gruppe **CAN** einen CANable-Adapter, darunter steht der CAN-Trace ([docs/can.md](docs/can.md)).
+
+Der **BOOT-Taster** des ESP32-S3 (GPIO 0) geht als digitaler Eingang (Pull-up immer an, gedrückt = 0); mit „Invertiert: ja (low-aktiv)“ liefert er gedrückt 1, z. B. für **Trigger Start** mit steigender Flanke.
 
 ## Lizenz
 

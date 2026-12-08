@@ -3,7 +3,8 @@
 Der Arduino Mega 2560 ist im Labor die Ein- und Ausgabe für reale Aufbauten, vor allem für den Schwebekörperversuch:
 PC-Lüfter über PWM, Modellbau-Servo an einer Störklappe, analoger Höhensensor. Das Modell rechnet im Browser (**Echtzeit**),
 der Mega liefert die Messwerte und setzt die Ausgänge. Modelle laufen auf dem Mega selbst nicht (8 KB RAM, kein FPU;
-Begründung in `entscheidungen.md`, 7.12.2026). **Aufzeichnen** (Messen in den Speicher) geht, bis 1500 Werte.
+Begründung in [entscheidungen.md](entscheidungen.md), 7.12.2026). **Aufzeichnen** (Messen in den Speicher) geht, bis 1500 Werte
+(Abtastrate 1000 Hz geteilt durch eine ganze Zahl, mal Zahl der Eingänge höchstens 4000 Hz).
 
 ## Einrichten
 
@@ -11,7 +12,7 @@ Begründung in `entscheidungen.md`, 7.12.2026). **Aufzeichnen** (Messen in den S
 2. **Gerät ▸ Firmware installieren**, Board „Arduino Mega 2560“, **Installieren**, den Port des Mega wählen.
    Die App spricht über Web Serial mit dem Arduino-Bootloader, der schon auf dem Board ist (wie „Hochladen“ in der
    Arduino-IDE): Reset, schreiben, zurücklesen und vergleichen, starten. Die Arduino-IDE muss dabei geschlossen sein.
-3. Im Modell unter **Einstellungen ▸ Board** „Arduino Mega 2560“ wählen. Die Hardware-Blöcke prüfen ihre Pins dann gegen den Mega.
+3. Im Modell im Reiter **Simulation mit Hardware** unter **Zielhardware** „Arduino Mega 2560“ wählen. Die Hardware-Blöcke prüfen ihre Pins dann gegen den Mega.
 4. **Gerät ▸ Arduino verbinden** oder gleich **Echtzeit**: Ohne Verbindung öffnet sich die Portauswahl. Der Mega startet
    beim Öffnen neu und meldet sich nach knapp einer Sekunde selbst mit seinem Board und der Fassung der Firmware
    (gemessen 0,95 s). Bis dahin schickt die App nichts: Ein Byte während des Bootloaders hielte ihn fest.
@@ -26,7 +27,7 @@ Begründung in `entscheidungen.md`, 7.12.2026). **Aufzeichnen** (Messen in den S
 | Analoger Eingang | A0 … A15 = Pin **54 … 69** | 10 Bit, auf 0 … 4095 hochgerechnet (Schritte von 4), damit Modelle auf jedem Board gleich rechnen |
 | PWM-Ausgang | 11, 12 (Timer 1) · 2, 3, 5 (Timer 3) · 6, 7, 8 (Timer 4) · 44, 45, 46 (Timer 5) | 1 Hz … 40 kHz, je Timer eine Frequenz. Eingang 0 … 4095; bei 25 kHz gut 8 Bit Auflösung |
 | Modellbau-Servo | jeder digitale Pin, höchstens 8 | Pulse aus Timer 5 (wie die Arduino-Servo-Bibliothek): Mit Servos gehen 44, 45, 46 nicht als PWM |
-| Drehzahl (Pulszähler) | 2, 3, 18, 19, 20, 21 (externe Interrupts) | Block „Drehzahl (Pulszähler)“: zählt steigende Flanken (Pull-up an), Ausgang in 1/min. Am ESP32-S3 noch nicht |
+| Drehzahl (Pulszähler) | 2, 3, 18, 19, 20, 21 (externe Interrupts) | Block „Drehzahl (Pulszähler)“: zählt steigende Flanken (Pull-up an), Ausgang in 1/min. Am ESP32-S3 und STM32G431 noch nicht |
 | Inkrementalgeber, RGB-LED | – | nur ESP32-S3 |
 
 ## Anschlussplan Schwebekörper
@@ -77,7 +78,7 @@ Der Lauf endet mit Stopp (im Original Stoppzeit inf).
 
 ## Verbindung
 
-Dieselben Nachrichten wie beim ESP32-S3 (`protocol.md`), über die serielle Schnittstelle mit 500000 Baud und mit
+Dieselben Nachrichten wie beim ESP32-S3 und STM32G431 ([protocol.md](protocol.md)), über die serielle Schnittstelle mit 500000 Baud und mit
 CRC-16 hinter jedem Rahmen. Flashen läuft mit 115200 Baud, die der Bootloader erwartet.
 
 ## Am Board prüfen

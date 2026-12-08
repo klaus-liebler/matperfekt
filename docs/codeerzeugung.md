@@ -1,6 +1,10 @@
-# Konzept: Modelle auf dem ESP32 ausführen
+# Konzept: Modelle auf dem Gerät ausführen (ESP32-S3, STM32G431)
 
-Stand: Weg A ist gebaut (Schritte 1 und 2 der Reihenfolge unten), dazu die VM für eigene C#-Blöcke (Schritt 4). Beides ist noch nicht auf einem echten ESP32 gelaufen, nur im Vergleichstest auf dem PC.
+Stand: Weg A ist gebaut (Schritte 1 und 2 der Reihenfolge unten), dazu die VM für eigene C#-Blöcke (Schritt 4). Interpreter
+und VM (`firmware/common`) laufen in der Firmware des ESP32-S3 und des STM32G431; der Arduino Mega rechnet keine Modelle
+([arduino-mega.md](arduino-mega.md)). Geprüft im Vergleichstest auf dem PC; am ESP32-S3 prüft `npm run test:hw` ein Modell
+und einen eigenen C#-Block (Prüfungen `model` und `vm`, [firmware/README.md](../firmware/README.md)). Am STM32G431 ist ein
+Modell auf dem Gerät noch nicht geprüft. Der Konzepttext unten ist zur ESP32-Planung entstanden.
 
 ## Ziel
 
@@ -66,7 +70,7 @@ So ist es gebaut:
 
 Wie in rto5s ist es eine Stack-VM, die den Code beim Laden prüft (Befehle, Sprungziele, Speicherplätze) und je Aufruf
 höchstens 20000 Befehle ausführt. Anders als dort: Sie rechnet nur mit 32-Bit-Gleitkommazahlen (auch ganze Zahlen), kennt keine
-Tasks und keine SPS-Befehle und ist C statt C++26, damit die ESP-IDF sie übersetzt. Felder, Parameter, Ein- und Ausgänge sind
+Tasks und keine SPS-Befehle und ist C statt C++26, damit die ESP-IDF sie übersetzt (die STM32G431-Firmware bindet dieselbe C-Datei ein). Felder, Parameter, Ein- und Ausgänge sind
 Speicherplätze; `ldarg.0` (das Blockobjekt) entfällt, `ldfld`/`stfld` werden zu Lade- und Speicherbefehlen. Eine eigene Methode
 bekommt Plätze für Argumente und lokale Variablen hinter denen des Aufrufers, `ret` springt hinter ihren Code.
 

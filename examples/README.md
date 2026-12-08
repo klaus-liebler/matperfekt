@@ -32,6 +32,7 @@ Ein Modell simuliert sofort nach dem Öffnen. Parameter lassen sich rechts ände
 | `schwebekoerper` | Lehrstrecke Schwebekörper: PTn nach Strejc (T_E = 0,8 s, T_B = 3,5 s) und Küpfmüller-Näherung (Totzeit + PT1) als Submodelle im Vergleich, darunter ein PID-Regelkreis nach Chien-Hrones-Reswick. Auswertung: `skripte/08-schwebekoerper-auswertung` |
 | `fuellstand` | Lehrstrecke Füllstand: Tank als Submodell mit Pumpenkennlinie (Kennlinie), Ablauf nach Torricelli q_ab = A_ab·√(2gh) und begrenztem Integrator 0 ≤ h ≤ 1 m, PI-Regler mit Stellgrößenbegrenzung. Auswertung: `skripte/09-fuellstand-auswertung` |
 | `submodell-regelkreis` | Regelkreis mit der Strecke als Submodell, beschriftet mit Text und Rechteck |
+| `maske-strecke` | Submodell mit Maske: PT1-Strecke mit den Maskenparametern Verstärkung `K` und Zeitkonstante `T`, der Blocktext zeigt die Werte |
 | `eigener-csharp-block` | Regelkreis mit Sättigung und PT2 aus eigenem C#-Code |
 | `vektorsignale` | Ein PID-Regler für drei Strecken (PT1, PT2, PTn) auf einmal: Das Signal ist ein Vektor der Breite 3. Der Regelfehler und der Regler rechnen elementweise, der Demux teilt auf die Strecken auf und der Mux fasst die Istwerte wieder zusammen. Breite Leitungen sind dicker gezeichnet, an ihnen steht die Breite. |
 | `parameter-als-eingang` | Einstellbare Parameter als Eingang: Die Verstärkung K kommt von einer Hüllkurve (Amplitudenmodulation), die obere Grenze der Sättigung von einer Rampe. Im Eigenschaftenfenster mit ⇥ neben dem Feld herausführen und zurücknehmen |
@@ -59,6 +60,7 @@ Mit F5 ausführen.
 | `14-sisotool` | `SisoTool`: Wurzelortskurve mit ziehbaren Polen und Nullstellen, Vorgaben als Bereiche; dazu `Breakaway` und `Rlocfind` am Lehrbuchbeispiel 1/(s(s+1)(s+2)) |
 | `15-praktikum-pid-pt1` | Werte für `praktikum-pid-pt1` (hier die Praktikumswerte eintragen), simuliert und plottet w und x, Gegenprobe mit `Feedback` und `LsimResponse`: ohne D-Anteil gleich, mit idealem Differenzierer nach dem Abklingen der Spitze |
 | `16-segelboot-plot` | Segelboot mit Seitenwind nur mit Diagramm-Mitteln: Rumpf als `Patch`, Kurs und Lage über `Hgtransform`/`Makehgtform`, Ruder in einer eigenen Gruppe, Kielwasser als `Animatedline`; `Drawnow` und `Pause` zeigen die Fahrt schon während des Laufs. Erst Steuern, dann Wind, dann Autopilot |
+| `17-systemanalysator` | `LinearSystemAnalyzer`: PT2 mit drei Dämpfungen und zeitdiskret in bis zu vier Diagrammen (Sprung, Bode, Pol-Nullstellen, Nyquist), Systeme ein- und ausblenden, Kennwerte und Reserven |
 
 ## C#-Blöcke (`bloecke/`)
 

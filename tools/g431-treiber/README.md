@@ -2,7 +2,8 @@
 
 `matperfekt-g431-treiber.exe` bindet einmalig den Windows-Treiber **WinUSB** an den USB-DFU-Bootloader im ROM des
 STM32G431 (USB-ID 0483:DF11). Danach flasht MatPerfekt die Firmware im Browser (WebUSB, Chrome/Edge). macOS braucht
-nichts, Linux eine udev-Regel (`firmware/README.md`).
+nichts, Linux eine udev-Regel ([firmware/README.md](../../firmware/README.md)). Die App verlinkt das Programm im Dialog
+„Firmware installieren“ (`web/public/tools/matperfekt-g431-treiber.exe`).
 
 Ablauf: Programm starten (fragt nach Administratorrechten), Board in den Bootloader schalten (WeAct: BOOT0 halten, NRST
 drücken, BOOT0 loslassen). Das Programm wartet bis 60 s auf 0483:DF11. Hat das Gerät schon WinUSB (z. B. durch den
@@ -17,7 +18,7 @@ Visual Studio mit C++ und die Quellen von libwdi 1.5.1 (GitHub-Release v1.5.1, z
 .\build.ps1 -Libwdi C:\repos\libwdi-1.5.1\libwdi-1.5.1
 ```
 
-Das Skript lädt nichts herunter. Es kopiert `libwdi/` nach `build/`, wendet `patch.ps1` an, baut Installer, Embedder,
+Das Skript lädt nichts herunter. Es kopiert den Ordner `libwdi/` der Quellen nach `build/`, wendet `patch.ps1` an, baut Installer, Embedder,
 libwdi und `main.c` mit MSVC und legt das Programm nach `web/public/tools/`.
 
 ## Änderungen an libwdi
@@ -28,7 +29,7 @@ libwdi und `main.c` mit MSVC und legt das Programm nach `web/public/tools/`.
   (Katalog nur mit der inf).
 - `embedder.h` verlangt keine der Treiberquellen mehr; `config.h` statt `msvc/config.h` (nur x64).
 
-Lizenz: LGPL-3.0-or-later wie libwdi (`THIRD-PARTY.md`).
+Lizenz: LGPL-3.0-or-later wie libwdi ([THIRD-PARTY.md](../../THIRD-PARTY.md)).
 
 ## Stand
 

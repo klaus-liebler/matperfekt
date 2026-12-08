@@ -15,6 +15,10 @@
 |---|---|---|
 | [ESP-IDF](https://github.com/espressif/esp-idf) mit [TinyUSB](https://github.com/hathach/tinyusb) (`espressif/esp_tinyusb`) | Firmware ESP32-S3 | Apache-2.0, MIT |
 | [ArduinoCore-avr](https://github.com/arduino/ArduinoCore-avr) über PlatformIO | Firmware Arduino Mega 2560 (`firmware/mega2560`) | LGPL-2.1-or-later |
+| [rto5s](https://github.com/klaus-liebler/rto5s) (eigenes Projekt, Git-Submodul `firmware/stm32g431/rto5s`) | Firmware STM32G431: RTOS, USB, Chip-Paket | MIT |
+
+rto5s holt beim Konfigurieren auch wolfSSL (GPLv3 oder kommerziell). Die MatPerfekt-Firmware linkt es nicht (SSH aus,
+`EXCLUDE_FROM_ALL` in `firmware/stm32g431/CMakeLists.txt`); im Firmware-Bild steckt kein wolfSSL.
 
 ## Werkzeuge
 

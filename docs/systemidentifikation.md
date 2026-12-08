@@ -193,6 +193,7 @@ k = 4
 | `resid(data,m)` | `Resid(d, m, maxLag)`: Auto- und Kreuzkorrelation der Residuen mit 99-%-Grenze, `r.IsWhite`, `r.IsIndependent` |
 | `aic(m1,m2,'AIC')`, `fpe(m1,m2)` | `Aic(m1, m2)`, `Fpe(m1, m2)`; kleiner ist besser |
 | `present(m)` | `Present(m)`: Parameter ± Standardabweichung, N, MSE, FPE, AIC |
+| System Identification App | Reiter „Apps“ → „Systemidentifikation“ oder `SystemIdentification(d)` bzw. `SystemIdentification(y, u)` mit zwei Signalen aus „To Workspace“: Struktur und Ordnung wählen, „Schätzen“, Modelle an Prüfdaten vergleichen; „Ins Workspace“, „Als Code“, „Als Block“ |
 
 ```csharp test
 // Ordnung wählen: FPE fällt bis zur richtigen Ordnung 2 deutlich, danach kaum noch. Prüfen mit den Residuen.

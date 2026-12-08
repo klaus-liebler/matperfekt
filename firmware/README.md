@@ -2,11 +2,11 @@
 
 | Ordner | Inhalt |
 |---|---|
-| `common/` | Geräteseite des Monitor-&-Tune-Protokolls (C, transportunabhängig, auch für STM32 gedacht), dazu `mp_model.c`, das Modelle vom Browser rechnet |
+| `common/` | Geräteseite des Monitor-&-Tune-Protokolls (C, transportunabhängig, genutzt von ESP32-S3, Arduino Mega 2560 und STM32G431), dazu `mp_model.c`, das Modelle vom Browser rechnet, und `mp_vm.c` für eigene C#-Blöcke |
 | `esp32s3/` | ESP-IDF-Projekt für ESP32-S3 (getestet mit einem ESP32-S3 DevKit, Nachbau des DevKitC-1, 8 MB Flash) |
 | `mega2560/` | PlatformIO-Projekt für den Arduino Mega 2560: nur Ein- und Ausgänge für Modelle im Browser, Web Serial mit 500000 Baud und CRC (`docs/arduino-mega.md`) |
 | `stm32g431/` | CMake-Projekt für STM32G431 auf dem RTOS rto5s (Submodul `stm32g431/rto5s`): HSOS_MiniG431 und WeAct G431 Core, WebUSB wie beim ESP32-S3 |
-| `test/` | Host-Test: kompiliert `common/` mit gcc und prüft es gegen den TypeScript-Decoder |
+| `test/` | Host-Tests (Protokoll, Modelle, VM): kompilieren `common/` mit einem C-Compiler (`MT_CC`, cc/gcc/clang oder emcc, `web/test/host-cc.ts`) und prüfen es gegen die TypeScript-Seite |
 
 ## Arduino Mega 2560 bauen
 
@@ -119,9 +119,9 @@ Flashen (sonst hängt die Firmware, siehe `board_early_init`), WinUSB für die F
 PWM an PA8 (Beispiele `g431-blink`, `g431-analog`). Offen: HSOS_MiniG431, Servo, Modell auf dem Gerät, Inkrementalgeber,
 Pulszähler und die RGB-LEDs des MiniG431 (SK6812 an PC6).
 
-## Firmware aus MatPerfekt installieren
+## ESP32-S3-Firmware aus MatPerfekt installieren
 
-Ohne ESP-IDF: **Gerät ▸ Firmware installieren** (oder Modell ▸ Hardware) flasht die mitgelieferte Firmware über Web Serial
+Ohne ESP-IDF: **Gerät ▸ Firmware installieren** (oder im Modell **Simulation mit Hardware ▸ Firmware installieren**) flasht die mitgelieferte Firmware über Web Serial
 (Chrome/Edge), wie Thonny. Läuft schon MatPerfekt-Firmware (ab 2026.12.6), schaltet die App das Board selbst in den
 Bootloader (Befehl BOOTLOADER, docs/protocol.md); sonst einmal **BOOT halten, RESET drücken, BOOT loslassen** und in der
 Auswahl die serielle Schnittstelle („USB JTAG/serial debug unit“) wählen. Nach dem Flashen startet ein Watchdog-Reset die
@@ -133,7 +133,7 @@ steht in `esp32s3/CMakeLists.txt` (`PROJECT_VER`). Test am Board (überschreibt 
 
 ## Hardware-Test am Board
 
-`npm run test:hw` (im Ordner `web`) prüft ein angeschlossenes Board mit MatPerfekt-Firmware über WebUSB, ohne Verdrahtung
+`npm run test:hw` (im Ordner `web`) prüft einen angeschlossenen ESP32-S3 mit MatPerfekt-Firmware über WebUSB, ohne Verdrahtung
 und ohne Klick: Geräteinfo, Pinliste, BOOT-Taster und ADC, Zeitlimit der Ausgänge, Aufzeichnung und Ringpuffer, ein Modell
 mit Parameteränderung im Betrieb und Rechenzeit, Abschalten ohne Lebenszeichen, Ablehnen von IO bei geladenem Modell und
 einen eigenen C#-Block als Bytecode. Ohne Board wird der Test übersprungen. Der Test öffnet Edge (`PW_CHANNEL=chrome` für
@@ -144,7 +144,8 @@ Konsole `await hw.run('info')`.
 
 ## Modelle auf dem Gerät
 
-Die Firmware enthält alle eingebauten Blöcke und wird nur einmal geflasht. Im Modell lädt **Simulation ▸ Auf Gerät** das Modell hoch und startet es. Im Browser erscheinen live die Signale mit „To Workspace“, einstellbare Parameter wirken sofort.
+Gilt für ESP32-S3 und STM32G431 (dessen Grenzen siehe oben); der Arduino Mega rechnet keine Modelle.
+Die Firmware enthält alle eingebauten Blöcke und wird nur einmal geflasht. Im Modell lädt **Simulation mit Hardware ▸ Auf Gerät** das Modell hoch und startet es. Im Browser erscheinen live die Signale mit „To Workspace“, einstellbare Parameter wirken sofort.
 
 - Schrittweite: 1 ms oder mehr, als Teiler von 1 s (1, 2, 4, 5, 8, 10, 20 … ms).
 - Eigene C#-Blöcke laufen als Bytecode in `common/mp_vm.c` (Blocktyp 39), siehe [docs/codeerzeugung.md](../docs/codeerzeugung.md).
@@ -154,9 +155,11 @@ Die Firmware enthält alle eingebauten Blöcke und wird nur einmal geflasht. Im 
 
 ## Ein- und Ausgänge
 
-`esp32s3/main/io.c` stellt die Pins bereit: GPIO 1 bis 18, 21, 38 bis 42, 47 und 48. Analog messen GPIO 1 bis 10 (ADC1, bis etwa 3,1 V). Die RGB-LED (WS2812) des DevKit sitzt an GPIO 48 (DevKitC-1 v1.0 und viele Nachbauten) oder 38 (v1.1), angesteuert über RMT. Beim Einschalten und nach RESET blitzt die Firmware sie kurz an: **rot = GPIO 48, grün = GPIO 38**. Im Block „On Board RGB LED“ prüft „LED testen“ den eingestellten Pin am verbundenen Gerät.
+ESP32-S3: `esp32s3/main/io.c` stellt die Pins bereit: GPIO 1 bis 18, 21, 38 bis 42, 47 und 48. Analog messen GPIO 1 bis 10 (ADC1, bis etwa 3,1 V). Die RGB-LED (WS2812) des DevKit sitzt an GPIO 48 (DevKitC-1 v1.0 und viele Nachbauten) oder 38 (v1.1), angesteuert über RMT. Beim Einschalten und nach RESET blitzt die Firmware sie kurz an: **rot = GPIO 48, grün = GPIO 38**. Im Block „On Board RGB LED“ prüft „LED testen“ den eingestellten Pin am verbundenen Gerät.
 
 **Zwei USB-Buchsen:** WebUSB läuft nur über die native Buchse („USB“/„OTG“, GPIO 19/20). Die Buchse „COM“/„UART“ (USB-Seriell-Wandler) taugt zum Flashen ohne BOOT-Taste und zeigt das Startprotokoll (115200 Baud), aber die App findet das Board dort nicht.
+Arduino Mega 2560: `mega2560/src/io.cpp`, Pins in [docs/arduino-mega.md](../docs/arduino-mega.md). STM32G431:
+`stm32g431/src/io.cpp` mit den Pintabellen in `stm32g431/src/board.hpp` (digital, analog, PWM, Servo).
 Für einen anderen Chip füllt eine eigene `mt_io_driver_t` dieselben Funktionen, siehe `common/mt_protocol.h`.
 
 ## VID/PID
@@ -173,4 +176,4 @@ beantragen (kostenlos für Open-Source-Projekte) und in `stm32g431/src/main.cpp`
 
 EUPL-1.2 wie das ganze Projekt (`LICENSE`). Die Mega-Firmware linkt den Arduino-AVR-Kern (LGPL-2.1-or-later) statisch;
 der vollständige Quelltext liegt hier und baut mit `pio run`, damit lässt sie sich mit einem geänderten Kern neu bauen.
-ESP32-S3: ESP-IDF und TinyUSB (Apache-2.0, MIT). Übersicht: `THIRD-PARTY.md`.
+ESP32-S3: ESP-IDF und TinyUSB (Apache-2.0, MIT). STM32G431: rto5s (MIT). Übersicht: [THIRD-PARTY.md](../THIRD-PARTY.md).

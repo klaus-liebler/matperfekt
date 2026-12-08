@@ -35,7 +35,7 @@ Alternativen stehen dort. Spalte „Wer“: **Klaus** = von Klaus vorgegeben ode
 | MPC mit eigenem QP-Löser (Goldfarb/Idnani), Block und Skript rechnen mit demselben Kern | Aufbauend auf Kalman und Identifikation; Kern darf die Skript-API nicht nutzen | Klaus |
 | Formelsatz mit eigenem Setzer (TeX-Teilmenge) statt KaTeX/MathJax; `_`/`^` gelten in Signalnamen fürs ganze Wort | Canvas und SVG müssen gleich aussehen; Namen wie `q_zu` | selbst |
 | Grafikobjekte (Patch, Hgtransform, Animatedline) als Daten, Transformationen erst beim Zeichnen | MATLAB-nahe Schreibweise, billige Animation | selbst |
-| Live-Skripte als eigenes Format `*.mplive.md`; Dateien nur CSV, kein `.mat` | – | Klaus |
+| Live-Skripte als eigenes Format `*.mplive.md` (Vorgabe); umgesetzt ist es anders: normale C#-Skripte, deren Kommentare am Abschnittsanfang als Text erscheinen (`src/script/live.ts`) – mit Klaus klären. Dateien nur CSV, kein `.mat` | – | Klaus |
 
 ## Modelleditor und Simulation
 
@@ -94,7 +94,7 @@ Alternativen stehen dort. Spalte „Wer“: **Klaus** = von Klaus vorgegeben ode
 
 | Entscheidung | Begründung | Wer |
 |---|---|---|
-| `Interact` auch im Skript-Editor, `Live`/`Strip`/`Scene` nur in Tutorials | Entwurfswerkzeuge brauchen Bedienelemente neben dem Skript | selbst |
+| `Interact` auch im Skript-Editor; seit dem gemeinsamen Versuchsbereich (8.12.) laufen auch `Live`/`Strip`/`Scene` neben dem Skript | Entwurfswerkzeuge brauchen Bedienelemente neben dem Skript; gleiche Versuche im Tutorial und im Editor | selbst |
 | Praktikumsmodell mit idealem D wie Simulink, Test vergleicht nach Abklingen der Spitze | Ideales D erzeugt einen Dirac | selbst |
 | Roadmap erweitert: Systemidentifikation, Sensorfusion & Zustandsschätzung, MPC | Lücken der Toolboxen in der Lehre | Klaus |
 | Reihenfolge P1 → P2 → P3; große Pakete (Zustandsautomat, Streckenblöcke, Fuzzy, 3D-Plots), kein symbolisches Rechnen | – | Klaus |
@@ -114,6 +114,7 @@ Alternativen stehen dort. Spalte „Wer“: **Klaus** = von Klaus vorgegeben ode
 - **CAN:** Hardwaretest mit Klaus' CANable; Umflashen auf candleLight aus der App; CAN FD; Port-Beschriftung mit Signalnamen.
 - **STM32G431:** HSOS_MiniG431 (am WeAct G431 Core bestanden: WebDFU, Bootloader-Sprung, LED, ADC, PWM, IO-Monitor);
   Servo; Modell auf dem Gerät.
+- **Modellbau-Servo am ESP32-S3:** HW-Test laut Roadmap ausstehend (am Mega ohne Last geprüft).
 - **IMU-Lage** (Komplementärfilter/ImuFilter am ESP32 mit I2C-IMU): Hardwaretest ausstehend.
 - **Digitalbausteine** (Flip-Flops, Zähler, Logikbaustein): nur in der Simulation, noch nicht auf dem Gerät.
 - **Physikalische Netze:** Parameter im Lauf verstellen (Tune), Sensorwerte im Diagramm beim Schrittbetrieb, Lauf auf dem Gerät.

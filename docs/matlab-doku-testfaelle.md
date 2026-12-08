@@ -9,6 +9,8 @@ nur bis aufs Vorzeichen der Spalte eindeutig.
 | `dotnet/MatPerfekt.Tests/MatlabDocTests.cs` | inv, det, mldivide, rank, eig, roots, expm, polyfit/polyval/conv, feedback, margin, stepinfo, step/impulse/lsim, damp, pole/zero/dcgain, ss/tf, minreal, c2d, bode, acker/ctrb/obsv |
 | `dotnet/MatPerfekt.Tests/MatlabDocTests2.cs` | alles in diesem Katalog, je Test die Doku-Seite im Kommentar |
 | `tests/beispielkatalog/` | 462 Beispiele aus dem Netz (CTMS, Moler, NIST, Rosetta Code, Hochschulübungen …) aus fünf Fachgebieten, siehe [katalog.md](../tests/beispielkatalog/katalog.md) |
+| `tests/matlab-vergleich/`, `dotnet/MatPerfekt.Tests/MatlabVergleichTests*.cs` | Aufgaben, die mit dem lokalen MATLAB R2025b nachgerechnet wurden (`matlab_ergebnisse.json`), siehe [README.md](../tests/matlab-vergleich/README.md) |
+| `web/test/doc-examples.test.ts` | Beispiele ` ```csharp test ` in `docs/*.md` mit ihrem Ausgabeblock (`npm run test:docs`) |
 | `web/test/lehrbloecke.test.ts` | FFT-Senke mit dem fft-Beispiel aus der Doku |
 | `web/test/control.test.ts` | Blöcke im Diagramm gegen step, lsim, feedback, stepinfo und c2d (Sollwerte: `web/test/fixtures/control.json`, erzeugt von `MatlabDocTests2.cs`) |
 

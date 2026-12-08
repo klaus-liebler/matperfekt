@@ -2,7 +2,9 @@
 
 Version 2 ergänzt Ein- und Ausgänge (`IO_…`), Version 3 Modelle, die auf dem Gerät rechnen (`MODEL_…`). Alles Ältere gilt unverändert.
 
-Transport: USB Vendor-Klasse (WebUSB), je ein Bulk-OUT- und Bulk-IN-Endpunkt, Full Speed (64 Byte Pakete).
+Transport: USB Vendor-Klasse (WebUSB), je ein Bulk-OUT- und Bulk-IN-Endpunkt, Full Speed (64 Byte Pakete); beim Arduino Mega
+Web Serial mit CRC (Abschnitt [Transport](#transport)).
+Geräteseite: `firmware/common/mt_protocol.h`/`.c`, Browserseite: `web/src/hw/protocol.ts`.
 Weil USB-Bulk Pakete aneinanderhängen oder aufteilen kann, ist jede Nachricht gerahmt.
 Alle Zahlen sind **Little Endian**, Gleitkommawerte **IEEE-754 float32**.
 
@@ -36,13 +38,13 @@ USB sichert die Pakete bereits per CRC ab, daher hat der Rahmen keine eigene Pr�
 | `0x0A` | MODEL_LOAD | u32 Größe des Bildes, u32 Stelle dieses Stücks, Bytes |
 | `0x0B` | MODEL_RUN | u16 Zeitlimit in ms (0: keines) |
 | `0x0C` | CAPTURE_END | – |
-| `0x0D` | BOOTLOADER | – (Neustart in den ROM-Bootloader zum Flashen über die serielle Schnittstelle; keine Antwort, ERROR 4, wenn das Gerät es nicht kann) |
+| `0x0D` | BOOTLOADER | – (Neustart in den ROM-Bootloader zum Flashen: ESP32-S3 als serielle Schnittstelle über USB-Serial/JTAG, STM32G431 als USB-DFU 0483:DF11; keine Antwort, ERROR 4, wenn das Gerät es nicht kann, z. B. Arduino Mega) |
 
 ## Gerät → Host
 
 | Typ | Name | Nutzdaten |
 |---|---|---|
-| `0x81` | INFO | u8 Protokollversion (=3), u32 Basisrate in Hz, u8 Anzahl Signale, u8 Anzahl Parameter, str Gerätename, optional str Fassung der Firmware („2026.12.6 1a2b3c4d“: Version und die ersten 4 Byte des ELF-SHA-256 des App-Bilds; fehlt bei älterer Firmware), optional str Board („esp32s3“, „mega2560“, „stm32g431-mini“, „stm32g431-weact“; fehlt oder leer: ESP32-S3) |
+| `0x81` | INFO | u8 Protokollversion (=3), u32 Basisrate in Hz, u8 Anzahl Signale, u8 Anzahl Parameter, str Gerätename, optional str Fassung der Firmware („2026.12.6 1a2b3c4d“: Version und eine Kennung aus 4 Byte SHA-256, beim ESP32-S3 über das App-Bild (ELF), beim Mega und STM32G431 über die Quellen; fehlt bei älterer Firmware), optional str Board („esp32s3“, „mega2560“, „stm32g431-mini“, „stm32g431-weact“; fehlt oder leer: ESP32-S3) |
 | `0x82` | SIGNALS | u8 Anzahl, dann je: u8 ID, str Name |
 | `0x83` | PARAMS | u8 Anzahl, dann je: u8 ID, f32 Wert, f32 Min, f32 Max, str Name |
 | `0x85` | DATA | u16 Sequenznummer, u32 Tick des ersten Samples (in Basisrate), u8 Anzahl Signale k, u8 Anzahl Samples m, dann m × k f32 (Sample-major) |
@@ -62,13 +64,20 @@ Zeitstempel eines Samples j: `(tick + j · Dezimierung) / Basisrate` Sekunden.
 
 ## Ein- und Ausgänge
 
-Fähigkeiten (Bits): 1 digitaler Eingang, 2 digitaler Ausgang, 4 analoger Eingang, 8 PWM, 16 RGB-LED (WS2812), 32 Pulszähler (Inkrementalgeber), 64 Modellbau-Servo.
-Modus: 1 digitaler Eingang, 2 digitaler Ausgang, 3 analoger Eingang, 4 PWM, 5 Eingang mit Pull-up, 6 Eingang mit Pull-down, 7/8/9 Rot/Grün/Blau einer RGB-LED, 10/11 Spur A/B eines Inkrementalgebers, 12 Modellbau-Servo.
+Fähigkeiten (Bits): 1 digitaler Eingang, 2 digitaler Ausgang, 4 analoger Eingang, 8 PWM, 16 RGB-LED (WS2812), 32 Inkrementalgeber, 64 Modellbau-Servo, 128 Pulszähler.
+Modus: 1 digitaler Eingang, 2 digitaler Ausgang, 3 analoger Eingang, 4 PWM, 5 Eingang mit Pull-up, 6 Eingang mit Pull-down, 7/8/9 Rot/Grün/Blau einer RGB-LED, 10/11 Spur A/B eines Inkrementalgebers, 12 Modellbau-Servo, 13 Pulszähler.
 Digitale Werte sind 0 oder 1, analoge Werte und PWM 0 bis 4095 (12 Bit, PWM 4095 ist dauernd an), RGB-Kanäle 0 bis 255, Servo 0 bis 180 (Grad).
+
+Welches Board was kann: ESP32-S3 digital, analog, PWM, Servo, Inkrementalgeber und RGB-LED; Arduino Mega 2560 digital,
+analog, PWM, Servo und Pulszähler; STM32G431 digital, analog, PWM und Servo. Die Pintabellen stehen in `web/src/engine/boards.ts`
+und in der Firmware (`firmware/esp32s3/main/io.c`, `firmware/mega2560/src/io.cpp`, `firmware/stm32g431/src/board.hpp`).
 
 **RGB-LED:** Die drei Kanäle stehen als eigene Einträge mit demselben Pin in der Liste, Blau zuletzt: Beim Schreiben von Blau schickt das Gerät die Farbe (nur wenn sie sich geändert hat). Statt der PWM-Frequenz steht im u32: Bit 0…7 Farbfolge (0 GRB wie WS2812, 1 RGB), Bit 8…15 größte Helligkeit in Prozent. Es geht eine RGB-LED je Gerät.
 
-**Inkrementalgeber:** Spur A (Modus 10) und gleich danach Spur B (Modus 11) stehen als zwei Einträge in der Liste. Das Gerät zählt mit dem Hardware-Pulszähler (PCNT, vierfach, Pull-ups an, Glitch-Filter 1 µs). Spur A liefert den Zählerstand als u16 (Zweierkomplement, läuft über; das Modell bildet die Differenz), Spur B liefert 0. Höchstens 4 Geber.
+**Inkrementalgeber (ESP32-S3):** Spur A (Modus 10) und gleich danach Spur B (Modus 11) stehen als zwei Einträge in der Liste. Das Gerät zählt mit dem Hardware-Pulszähler (PCNT, vierfach, Pull-ups an, Glitch-Filter 1 µs). Spur A liefert den Zählerstand als u16 (Zweierkomplement, läuft über; das Modell bildet die Differenz), Spur B liefert 0. Höchstens 4 Geber.
+
+**Pulszähler (Arduino Mega):** Modus 13 zählt steigende Flanken (Pull-up an) und liefert den Zählerstand als u16 (läuft
+über; die Drehzahl bildet das Modell aus der Differenz). Mega: die Pins mit externem Interrupt (2, 3, 18 … 21).
 
 **Servos an einem Timer (Arduino Mega):** IO_PINS endet optional mit u8 Servo-Gruppe. 0 oder fehlt: Servos teilen sich einen eigenen Timer (ESP32-S3, zählt wie eine PWM-Frequenz). Sonst die PWM-Gruppe, deren Timer die Servos belegen (Mega: 5, Pins 44…46), höchstens 8 Servos.
 
@@ -90,6 +99,8 @@ CAPTURE gibt alle Pins frei, misst die analogen Pins in den Speicher des Geräts
 **Ringpuffer** (Schalter Bit 0): Das Gerät misst weiter und überschreibt die ältesten Werte, bis CAPTURE_END kommt. Dann schickt es die neuesten Werte, die ältesten zuerst; das sind höchstens „Werte je Pin“ minus eins (eine Zeile ist beim Anhalten schon teilweise neu beschrieben).
 
 Grenzen des ESP32-S3: 100000 Werte insgesamt, Abtastrate mal Zahl der Pins zwischen 611 und 83333 Hz.
+STM32G431: 6000 Werte, Abtastrate 1000 Hz geteilt durch eine ganze Zahl, höchstens 8 Pins. Arduino Mega: 1500 Werte,
+Abtastrate 1000 Hz geteilt durch eine ganze Zahl, Abtastrate mal Zahl der Pins höchstens 4000 Hz.
 
 ## Modelle auf dem Gerät
 
@@ -156,13 +167,15 @@ Typen und Parameter stehen in `firmware/common/mp_model.c` und `web/src/engine/d
 - `bcdUSB = 0x0210`, damit der Browser den BOS-Deskriptor abfragt.
 - BOS enthält die WebUSB Platform Capability und einen Microsoft OS 2.0 Deskriptor (WinUSB),
   damit Windows ohne Treiberinstallation funktioniert.
-- Unter Linux braucht der Benutzer Zugriff auf das Gerät (udev-Regel, siehe `firmware/README.md`).
+- Unter Linux braucht der Benutzer Zugriff auf das Gerät (udev-Regel, siehe [firmware/README.md](../firmware/README.md)).
+- USB-IDs (`web/src/hw/webusb.ts`): ESP32-S3 `303A:8150` (Test-PID unter der Espressif-VID), STM32G431 `1209:0001`
+  (Test-PID von pid.codes). Der ROM-Bootloader des STM32G431 meldet sich als `0483:DF11` (DfuSe, `web/src/hw/dfuse.ts`).
 
 ## Transport
 
 | Weg | Board | Rahmen |
 |---|---|---|
-| WebUSB (Vendor-Interface, Bulk) | ESP32-S3 | wie oben; USB prüft jedes Paket selbst |
+| WebUSB (Vendor-Interface, Bulk) | ESP32-S3, STM32G431 | wie oben; USB prüft jedes Paket selbst |
 | Web Serial, 500000 Baud, 8N1 | Arduino Mega 2560 | wie oben, dahinter **CRC-16** (CCITT-FALSE: Polynom 0x1021, Start 0xFFFF, über SYNC bis Ende der Nutzdaten, little endian). Die Länge zählt den CRC nicht mit |
 
 Seriell gilt: Der Empfänger wirft Bytes weg, bis SYNC kommt, liest Typ und Länge (zu groß: ab dem nächsten Byte neu suchen),
