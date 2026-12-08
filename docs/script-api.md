@@ -12,6 +12,8 @@ Skripte und Befehle teilen sich die Variablen, sie bleiben nach dem Lauf erhalte
 |---|---|
 | `x = 3`, `x*2` im Command Window | ebenso; ohne `;` erscheint das Ergebnis (`ans = 6`) |
 | `clear`, `clear x`, `who`, `whos`, `clc`, `close all` | ebenso, nur im Command Window |
+| Befehlsform `hold on`, `grid off`, `axis tight`, `legend off`, `xlabel Zeit`, `format long` | im Command Window ebenso: die Wörter nach dem Befehl werden Texte, `hold on` ist `Hold("on")`. Gilt für jede Funktion der Skript-API mit Text-Parametern (Groß-/Kleinschreibung egal), nicht wenn das erste Wort eine Variable ist. In Skripten die Funktionsform schreiben |
+| `format long`, `format short` | `NumberFormat("long")` (15 Stellen), `NumberFormat("short")` (5 Stellen, Vorgabe); gilt bis zum nächsten Aufruf |
 | `%%` trennt Abschnitte | `//%%` trennt Abschnitte, Strg+Enter führt den aktuellen aus |
 
 Klassen und lokale Funktionen gelten nur im Skript oder Abschnitt, in dem sie stehen. Für andere Abschnitte eine Variable nehmen: `Func<double, double> f = x => x * x;`.
@@ -459,6 +461,7 @@ Funktionen ohne `Response` im Namen zeichnen in das aktuelle Diagramm und geben 
 | `controlSystemDesigner(G)`, `sisotool` | `SisoTool(G)`, `SisoTool(G, C, "Regler")` oder `SisoTool("Regler")` neben dem Skript: Wurzelortskurve mit ziehbarem Pol des Regelkreises (setzt K), Reglerpole und -nullstellen zum Hinzufügen und Ziehen (reell oder als Paar), Integrator, schraffierte Vorgaben für Überschwingen und Ausregelzeit, Bode mit Reserven, Sprungantwort. „In Block übernehmen“ als PID (`PidOf(C)` erkennt die Form) oder als Transfer Fcn (`m.Replace(id, "TransferFcn", …)`) |
 | `figure`, `subplot(m,n,p)`, `plot`, `semilogx` | `Figure()`, `Subplot(m, n, p)`, `Plot(x, y, "Name")`, `Semilogx(x, y)` |
 | `title`, `xlabel`, `ylabel`, `axis` | `Title`, `XLabel`, `YLabel`, `Axis(xmin, xmax, ymin, ymax)` |
+| `axis tight`, `axis auto`, `axis equal`, `axis normal` | `Axis("tight")` (Grenzen genau an den Daten), `Axis("auto")`, `Axis("equal")` oder `AxisEqual()`, `Axis("normal")` |
 | `stairs`, `plot(x,y,'x')` | `Plot(x, y, "Name", "stairs")`, `Plot(x, y, "Name", "x")` |
 | `hold on`, `hold off` | `Hold()`, `Hold(false)` oder `Hold("off")`: der nächste Plot ersetzt die Linien (Beschriftungen bleiben). **Anders als in MATLAB** ergänzt `Plot` ohne `Hold` (wie hold on) |
 | `legend('a','b')`, `legend off`, `legend('Location','northwest')` | `Legend("a", "b")` benennt die Linien der Reihe nach, `Legend("off")`, `Legend(true, "nw")` (Ecken ne, nw, se, sw) |

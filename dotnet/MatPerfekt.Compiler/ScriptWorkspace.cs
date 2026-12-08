@@ -60,6 +60,7 @@ public sealed partial class ScriptRunner
     {
         var text = source.Trim();
         if (BuiltIn(text, host)) return new ScriptResult(true, [], null, -1, 0, 0);
+        if (CommandSyntax(text) is { } call) return Command(call, host);
 
         // Erst als Ausdruck lesen: als Anweisung wäre "A * B;" die Deklaration eines Zeigers
         var expression = SyntaxFactory.ParseExpression(text.TrimEnd(';', ' ', '\t', '\r', '\n'), options: ParseOptions);
@@ -168,5 +169,37 @@ public sealed partial class ScriptRunner
             else foreach (var v in shown) Print(host, $"{v.Key.PadRight(shown.Max(x => x.Key.Length))}  {v.Value.Type}");
         }
         return true;
+    }
+
+    [GeneratedRegex(@"^([A-Za-z]\w*)((?:[ \t]+[A-Za-z0-9_.\-]+)*)[ \t]*;?$")]
+    private static partial Regex CommandForm();
+
+    /// <summary>Befehle ohne Argument, die in MATLAB meist so geschrieben werden</summary>
+    private static readonly Dictionary<string, string> Bare = new()
+    {
+        ["hold"] = "Hold();", ["grid"] = "Grid();", ["figure"] = "Figure();", ["format"] = "NumberFormat();", ["legend"] = "Legend(true);",
+    };
+
+    /// <summary>
+    /// Befehlsform wie in MATLAB: "hold on", "axis tight", "format long", "xlabel Zeit" wird zu Hold("on"), Axis("tight") …
+    /// Die Wörter nach dem Befehl sind Texte. Gilt nur, wenn das erste Wort keine Variable ist, die Skript-API eine Funktion
+    /// dieses Namens (Groß-/Kleinschreibung egal) mit so vielen Text-Parametern hat und ein Argument mit einem Buchstaben,
+    /// einer Ziffer oder "-" beginnt; "x - 1" bleibt also ein Ausdruck, wenn x eine Variable ist.
+    /// </summary>
+    private string? CommandSyntax(string text)
+    {
+        var m = CommandForm().Match(text);
+        if (!m.Success) return null;
+        string word = m.Groups[1].Value;
+        if (variables.ContainsKey(word)) return null;
+        var args = m.Groups[2].Value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        if (args.Length == 0) return Bare.TryGetValue(word, out var bare) ? bare : null;
+        string name = word.ToLowerInvariant() switch { "format" => "NumberFormat", _ => word };
+        var script = Api().Asm.GetType("MatPerfekt.Scripting.Script");
+        var fits = script?.GetMethods(BindingFlags.Public | BindingFlags.Static).Where(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase)
+            && x.GetParameters() is var p && (p.Length >= args.Length && p.Take(args.Length).All(q => q.ParameterType == typeof(string)) && p.Skip(args.Length).All(q => q.IsOptional)
+                || p is [{ ParameterType: var t }] && t == typeof(string[]))).ToArray();
+        if (fits is not { Length: > 0 }) return null;
+        return $"{fits[0].Name}({string.Join(", ", args.Select(a => SymbolDisplay.FormatLiteral(a, true)))});";
     }
 }
