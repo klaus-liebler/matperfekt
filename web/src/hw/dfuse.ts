@@ -185,21 +185,67 @@ export function transferSizeOf(config: Uint8Array): number {
   return 2048;
 }
 
-/** DFU-Interface des Geräts öffnen: Alternate Setting „@Internal Flash“, Speicherbeschreibung und Blockgröße */
+/** Interface-Deskriptoren (Typ 4) der Konfiguration: Nummer, Alternate Setting, Klasse, Unterklasse, Index des Namens */
+export interface InterfaceDesc { itf: number; alt: number; cls: number; sub: number; iName: number }
+export function interfacesOf(config: Uint8Array): InterfaceDesc[] {
+  const list: InterfaceDesc[] = [];
+  for (let o = 0; o + 1 < config.length && config[o] > 0; o += config[o])
+    if (config[o + 1] === 4 && config[o] >= 9) list.push({ itf: config[o + 2], alt: config[o + 3], cls: config[o + 5], sub: config[o + 6], iName: config[o + 8] });
+  return list;
+}
+
+/** String-Deskriptor (Typ 3, UTF-16LE) als Text */
+export function stringOf(desc: Uint8Array): string {
+  if (desc.length < 2 || desc[1] !== 3) return '';
+  const n = Math.min(desc[0], desc.length);
+  let t = '';
+  for (let o = 2; o + 1 < n; o += 2) t += String.fromCharCode(desc[o] | (desc[o + 1] << 8));
+  return t;
+}
+
+/**
+ * Alternate Setting des internen Flashs: nach dem Namen („@Internal Flash …“), sonst nach dem Bereich ab 0x08000000.
+ * names: Name je Alternate Setting
+ */
+export function pickFlash(names: { alt: number; name: string }[]): { alt: number; layout: MemoryLayout } | undefined {
+  const parsed = names.flatMap(n => { try { return n.name.trim().startsWith('@') ? [{ alt: n.alt, layout: parseLayout(n.name) }] : []; } catch { return []; } });
+  return parsed.find(p => /internal\s*flash/i.test(p.layout.name))
+    ?? parsed.find(p => p.layout.segments.some(sg => sg.start === FLASH_BASE));
+}
+
+/**
+ * DFU-Interface des Geräts öffnen: Alternate Setting „@Internal Flash“, Speicherbeschreibung und Blockgröße.
+ * Chrome und Edge liefern unter Windows für alternate.interfaceName oft null; dann liest die App die Namen selbst
+ * (Konfigurations- und String-Deskriptoren, wie dfu-util).
+ */
 export async function webUsbDfu(d: USBDevice): Promise<{ io: DfuTransport; layout: MemoryLayout; transferSize: number; close(): Promise<void> }> {
   await d.open();
   if (!d.configuration) await d.selectConfiguration(1);
-  let itf = -1, alt = 0, layout: MemoryLayout | undefined;
-  for (const i of d.configuration!.interfaces)
-    for (const a of i.alternates)
-      if (a.interfaceClass === 0xfe && a.interfaceSubclass === 1 && /internal flash/i.test(a.interfaceName ?? '') && !layout) {
-        itf = i.interfaceNumber; alt = a.alternateSetting; layout = parseLayout(a.interfaceName!);
-      }
-  if (itf < 0 || !layout) { await d.close(); throw new FlashError('Kein DFU-Interface für den internen Flash gefunden'); }
+  const dfuItf = d.configuration!.interfaces.find(i => i.alternates.some(a => a.interfaceClass === 0xfe && a.interfaceSubclass === 1));
+  if (!dfuItf) { await d.close(); throw new FlashError('Das Gerät hat kein DFU-Interface (ist es im Bootloader?)'); }
+  const itf = dfuItf.interfaceNumber;
   await d.claimInterface(itf);
+  const get = async (value: number, index: number, length: number) => {
+    const r = await d.controlTransferIn({ requestType: 'standard', recipient: 'device', request: 6, value, index }, length);
+    return r.data ? new Uint8Array(r.data.buffer, r.data.byteOffset, r.data.byteLength) : new Uint8Array();
+  };
+  const config = await get(0x0200, 0, 512);
+  const transferSize = transferSizeOf(config);
+  const names: { alt: number; name: string }[] = [];
+  const descs = interfacesOf(config).filter(x => x.itf === itf);
+  for (const a of dfuItf.alternates) {
+    let name = a.interfaceName ?? '';
+    const desc = descs.find(x => x.alt === a.alternateSetting);
+    if (!name && desc?.iName) { try { name = stringOf(await get(0x0300 | desc.iName, 0x0409, 255)); } catch { /* ohne Namen */ } }
+    names.push({ alt: a.alternateSetting, name });
+  }
+  const flash = pickFlash(names);
+  if (!flash) {
+    try { await d.releaseInterface(itf); await d.close(); } catch { /* egal */ }
+    throw new FlashError(`Kein DFU-Bereich für den internen Flash gefunden (gemeldet: ${names.map(n => `${n.alt}: ${n.name || '(ohne Namen)'}`).join('; ')})`);
+  }
+  const { alt, layout } = flash;
   if (alt) await d.selectAlternateInterface(itf, alt);
-  const desc = await d.controlTransferIn({ requestType: 'standard', recipient: 'device', request: 6, value: 0x0200, index: 0 }, 512);
-  const transferSize = transferSizeOf(new Uint8Array(desc.data!.buffer, desc.data!.byteOffset, desc.data!.byteLength));
   const setup = (request: number, value: number): USBControlTransferParameters => ({ requestType: 'class', recipient: 'interface', request, value, index: itf });
   const io: DfuTransport = {
     async controlOut(request, value, data = new Uint8Array()) {

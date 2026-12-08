@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
-import { Cmd, DfuSe, FLASH_BASE, FlashError, parseLayout, Req, State, transferSizeOf, type DfuTransport } from '../src/hw/dfuse';
+import { Cmd, DfuSe, FLASH_BASE, FlashError, interfacesOf, parseLayout, pickFlash, Req, State, stringOf, transferSizeOf, webUsbDfu, type DfuTransport } from '../src/hw/dfuse';
 
 const PAGE = 2048, PAGES = 64, ALT_NAME = '@Internal Flash  /0x08000000/64*02Kg';
 const errWRITE = 3, errTARGET = 1, errUNKNOWN = 14;
@@ -216,5 +216,53 @@ describe('DfuSe (STM32-ROM-Bootloader)', () => {
       expect(sp > 0x20000000 && sp <= 0x20008000).toBe(true);
       expect(reset >= FLASH_BASE && reset < FLASH_BASE + data.length && (reset & 1) === 1).toBe(true);
     }
+  });
+
+  // ROM-Bootloader des STM32G431 (AN2606): ein DFU-Interface mit vier Alternate Settings; Chrome/Edge unter Windows
+  // liefern dafür interfaceName = null, die Namen kommen dann aus den String-Deskriptoren 4…7
+  const G431_NAMES = ['@Internal Flash   /0x08000000/64*02Kg', '@Option Bytes   /0x1FFF7800/01*048 e',
+    '@OTP Memory   /0x1FFF7000/01*0001Ke', '@Device Feature/0xFFFF0000/01*004 e'];
+  const g431Config = () => {
+    const alts = G431_NAMES.flatMap((_, k) => [9, 4, 0, k, 0, 0xfe, 1, 2, 4 + k]);
+    const func = [9, 0x21, 0x0b, 0xff, 0, 0x00, 0x08, 0x1a, 0x01];   // wTransferSize 2048
+    const total = 9 + alts.length + func.length;
+    return new Uint8Array([9, 2, total & 0xff, total >> 8, 1, 1, 0, 0xc0, 50, ...alts, ...func]);
+  };
+  const utf16 = (t: string) => new Uint8Array([2 + 2 * t.length, 3, ...[...t].flatMap(c => [c.charCodeAt(0), 0])]);
+
+  it('Deskriptoren des G431: Interfaces, Namen, Flash-Bereich', () => {
+    const itfs = interfacesOf(g431Config());
+    expect(itfs.map(i => [i.itf, i.alt, i.cls, i.sub, i.iName])).toEqual([[0, 0, 0xfe, 1, 4], [0, 1, 0xfe, 1, 5], [0, 2, 0xfe, 1, 6], [0, 3, 0xfe, 1, 7]]);
+    expect(stringOf(utf16(G431_NAMES[0]))).toBe(G431_NAMES[0]);
+    expect(transferSizeOf(g431Config())).toBe(2048);
+    const pick = pickFlash(G431_NAMES.map((name, alt) => ({ alt, name })).reverse());
+    expect(pick?.alt).toBe(0);
+    expect(pick?.layout.segments[0]).toMatchObject({ start: FLASH_BASE, pages: 64, pageSize: 2048, writable: true });
+    // ohne „Internal Flash“ im Namen: der Bereich ab 0x08000000
+    expect(pickFlash([{ alt: 2, name: '@Flash /0x08000000/64*02Kg' }, { alt: 1, name: '@OTP /0x1FFF7000/01*0001Ke' }])?.alt).toBe(2);
+    expect(pickFlash([{ alt: 0, name: '' }])).toBeUndefined();
+  });
+
+  it('webUsbDfu: Namen über String-Deskriptoren, wenn der Browser keine liefert', async () => {
+    const calls: string[] = [];
+    const alternates = G431_NAMES.map((_, k) => ({ alternateSetting: k, interfaceClass: 0xfe, interfaceSubclass: 1, interfaceName: null }));
+    const device = {
+      configuration: { interfaces: [{ interfaceNumber: 0, alternates }] },
+      async open() { calls.push('open'); }, async close() { calls.push('close'); },
+      async selectConfiguration() {}, async claimInterface(i: number) { calls.push(`claim ${i}`); },
+      async releaseInterface() {}, async selectAlternateInterface(i: number, a: number) { calls.push(`alt ${i} ${a}`); },
+      async controlTransferIn(p: USBControlTransferParameters, length: number) {
+        const data = p.value === 0x0200 ? g431Config() : utf16(G431_NAMES[(p.value & 0xff) - 4]);
+        calls.push(`get ${p.value.toString(16)} ${p.index}`);
+        return { status: 'ok', data: new DataView(data.buffer, 0, Math.min(length, data.length)) };
+      },
+    } as unknown as USBDevice;
+    const r = await webUsbDfu(device);
+    expect(r.layout.name).toBe('Internal Flash');
+    expect(r.transferSize).toBe(2048);
+    expect(calls).toEqual(['open', 'claim 0', 'get 200 0', 'get 304 1033', 'get 305 1033', 'get 306 1033', 'get 307 1033']);
+    // ohne Flash-Bereich: Fehler nennt, was das Gerät gemeldet hat
+    alternates.splice(0, 1);
+    await expect(webUsbDfu(device)).rejects.toThrow(/Kein DFU-Bereich.*1: @Option Bytes/);
   });
 });
