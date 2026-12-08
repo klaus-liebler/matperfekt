@@ -410,14 +410,18 @@ Print(Num(Math.Round(y[y.Rows - 1, 0], 3)));
 |---|---|
 | `s = tf('s'); G = 4/(s^2+2*s+10)` | `var s = Tf("s"); var G = 4 / (s*s + 2*s + 10);` |
 | `tf(num,den)`, `tf(num,den,Ts)`, `zpk(z,p,k)`, `ss(A,B,C,D)` | `Tf(num, den)`, `Tf(num, den, Ts)`, `Zpk(z, p, k)`, `Ss(A, B, C, D)` |
-| `tf(sys)`, `ss(sys)`, `minreal(G)` | `Tf(sys)`, `Ss(sys)`, `Minreal(G)` |
+| `tf(sys)`, `ss(sys)`, `minreal(G)` | `Tf(sys)`, `Ss(sys)`, `Minreal(G)` (Zustandsmodell: entfernt nicht steuerbare und nicht beobachtbare Zustände, bleibt `Ss`) |
+| `ss2ss(sys,T)`, `canon(sys,'modal')`, `canon(sys,'companion')` | `Ss2ss(sys, T)` (z = T·x), `Canon(sys, "modal")` (komplexe Pole als Block [σ ω; −ω σ]), `Canon(sys, "companion")`; Transformation mit `Canon(sys, "modal", out var T)` |
+| `[sysb,g] = balreal(sys)`, `hsvd(sys)`, `balred(sys,r)` | `var b = Balreal(sys);` mit `b.Sys`, `b.G` (Hankel-Singulärwerte), `b.T`, `b.Ti`; `Hsvd(sys)`, `Balred(sys, r)` (balanciertes Abschneiden) |
+| `initial(sys,x0)` | `Initial(sys, x0)` zeichnet die Antwort auf den Anfangszustand, `InitialResponse(sys, x0, tFinal)` rechnet nur |
 | `series`, `parallel`, `feedback(G,H)` | `Series(a, b)` bzw. `a * b`, `Parallel(a, b)` bzw. `a + b`, `Feedback(G, H)` |
 | `pole`, `zero`, `dcgain`, `damp`, `isstable` | `Pole(G)`, `Zero(G)`, `DcGain(G)`, `Damp(G)`, `IsStable(G)` |
 | `G.InputDelay = 2`, `exp(-2*s)*G`, `pade(G,n)` | `G * Exp(-2 * s)` (Totzeit, in Reihe addiert), `G.InputDelay`, `Pade(G, n)`; Bode, Margin, Step, Lsim rechnen die Totzeit exakt, `Feedback` braucht `Pade` |
 | `pidstd(Kp,Ti,Td,N)` | `Pidstd(kp, ti, td, n)`: K<sub>P</sub>·(1 + 1/(T<sub>I</sub>s) + T<sub>D</sub>s/(T<sub>D</sub>/N·s + 1)), ohne ti kein I-Anteil |
 | `C = pidtune(G,type,wc)`, `[C,info] = pidtune(…)` | `var r = Pidtune(G, "PI");` mit Typ `"P"`, `"I"`, `"PI"`, `"PD"`, `"PID"`, `"PIDF"` (D-Anteil mit Filter), `wc:` Durchtrittsfrequenz in rad/s (0: automatisch, dann das wc mit dem größten Ki, höchstens etwa bis zur Bandbreite der Strecke), `phaseMargin:` (Vorgabe 60°). Ergebnis: `r.Kp`, `r.Ki`, `r.Kd`, `r.Tf`, Normalform `r.Ti`, `r.Td`, `r.C` als `Tf`, `r.CrossoverFrequency`, `r.PhaseMargin`, `r.Stable`. Bei PID/PIDF gilt T<sub>I</sub> = 4·T<sub>D</sub>, bei PIDF T<sub>f</sub> = T<sub>D</sub>/10. `Sim("modell", r.For("Regler"))` setzt die Werte in einen PID-Block
 | `pidTuner(G,type)` | `PidTuner(G, "PIDF")` neben dem Skript: Reglertyp, Durchtrittsfrequenz ω<sub>D</sub> und Phasenreserve einstellen, Führungs- und Störsprung rechnen sofort nach (gestrichelt der Startentwurf), Kennwerte darunter. `PidTuner(G, "PI", "Regler")` oder `PidTuner("Regler")` (Strecke aus dem offenen Modell per `Linearize`) mit Taster „In Block Regler übernehmen“, der die Werte in den PID-Block schreibt (Rückgängig geht) |
-| `c2d(G,Ts,'zoh')`, `c2d(G,Ts,'tustin')` | `C2d(G, Ts)`, `C2d(G, Ts, "tustin")` |
+| `c2d(G,Ts,'zoh')`, `c2d(G,Ts,'tustin')`, `'foh'`, `'matched'`, `c2d(G,Ts,opt)` mit PrewarpFrequency | `C2d(G, Ts)`, `C2d(G, Ts, "tustin")`, `"foh"` (Rampen-Halteglied), `"matched"` (Pole und Nullstellen nach z = e^(sT)), `C2d(G, Ts, "prewarp", ω)` (Tustin, bei ω exakt) |
+| `d2c(Gd)`, `d2d(Gd,Ts2)` | `D2c(Gd)`, `D2c(Gd, "tustin")`, `D2d(Gd, Ts2)` (neue Abtastzeit, `"zoh"` oder `"tustin"`) |
 | `ctrb`, `obsv`, `acker` | `Ctrb(A, B)`, `Obsv(A, C)`, `Acker(A, B, pole)` |
 | `K = place(A,B,p)` | `Place(A, B, pole)` (reell als `double[]` oder komplex als `Complex[]`): auch mit mehreren Eingängen, dann robust nach Kautsky/Nichols/Van Dooren (Eigenvektoren möglichst senkrecht); ein Pol höchstens so oft, wie B Spalten hat |
 | `[L,P,E] = lqe(A,G,C,Q,R,N)`, `[M,P,Z,E] = dlqe(A,G,C,Q,R)` | `var (L, P, E) = Lqe(A, G, C, Q, R);` (Kalman-Beobachter, stetig), `var (M, P, Z, E) = Dlqe(A, G, C, Q, R);` (zeitdiskret, Korrektur mit M) |
@@ -467,6 +471,33 @@ Print(DcGain(G));
 ```text
 [-1 - 3i  -1 + 3i]
 0.4
+```
+
+```csharp test
+// Zustandsraum-Werkzeuge: Modalform, Hankel-Singulärwerte, Reduktion, minimale Realisierung, foh
+var s = Tf("s");
+var G = (s + 3) / ((s + 1) * (s + 2) * (s + 4));
+Print(Canon(Ss(G), "modal").A);
+Print(Hsvd(G));
+var r = Balred(G, 2);
+Print($"Ordnung {r.Order}, DcGain {Num(DcGain(r))} statt {Num(DcGain(G))}");
+var nichtMinimal = Ss(Matrix.Diag(-1, -2), Matrix.Column(1, 0), Matrix.Row(1, 1), Matrix.Zeros(1, 1));
+Print(Minreal(nichtMinimal).Order);
+Print(C2d(1 / (s * s + 2 * s + 1), 0.1, "foh"));
+```
+
+```text
+  -4   0   0
+   0  -2   0
+   0   0  -1
+[0.21884 0.030765 0.00057304]
+Ordnung 2, DcGain 0.37615 statt 0.375
+1
+  0.0015858 z^2 + 0.0060353 z + 0.0014349
+  ---------------------------------------
+         z^2 - 1.8097 z + 0.81873
+
+  Ts = 0.1
 ```
 
 ```csharp test

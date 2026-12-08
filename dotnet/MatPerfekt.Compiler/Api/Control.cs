@@ -454,8 +454,11 @@ namespace MatPerfekt.Scripting
         }
 
         // ---- Diskretisieren ----
-        /// <summary>Zeitdiskretes Modell mit Abtastzeit ts: "zoh" (Halteglied, Standard) oder "tustin".</summary>
-        public static Lti C2d(Lti sys, double ts, string method = "zoh")
+        /// <summary>
+        /// Zeitdiskretes Modell mit Abtastzeit ts: "zoh" (Halteglied, Standard), "foh" (Rampen-Halteglied), "tustin",
+        /// "prewarp" (Tustin, bei der Frequenz prewarp in rad/s exakt) oder "matched" (Pole und Nullstellen nach z = e^(sT)).
+        /// </summary>
+        public static Lti C2d(Lti sys, double ts, string method = "zoh", double prewarp = 0)
         {
             if (sys.IsDiscrete) throw new ArgumentException("C2d: System ist schon zeitdiskret");
             if (ts <= 0) throw new ArgumentException("C2d: Abtastzeit muss > 0 sein");
@@ -466,7 +469,7 @@ namespace MatPerfekt.Scripting
                 if (Math.Abs(delaySteps * ts - sys.InputDelay) > 1e-9 * Math.Max(1, sys.InputDelay))
                     throw new ArgumentException($"C2d: Die Totzeit {Script.Num(sys.InputDelay)} s ist kein Vielfaches der Abtastzeit {Script.Num(ts)} s");
                 var plain = sys is Ss ss ? new Ss(ss.A, ss.B, ss.C, ss.D) { Name = sys.Name } : (Lti)new Tf(sys.ToTf().Num, sys.ToTf().Den) { Name = sys.Name };
-                var d = C2d(plain, ts, method).ToTf();
+                var d = C2d(plain, ts, method, prewarp).ToTf();
                 var z = new Tf(new[] { 1.0 }, new[] { 1.0, 0 }, ts).Pow(delaySteps);
                 Lti delayed = d * z;
                 delayed = sys is Ss ? delayed.ToSs() : delayed;
@@ -484,8 +487,25 @@ namespace MatPerfekt.Scripting
                     result = sys is Ss ? (Lti)d : d.ToTf(); // (Lti): sonst wäre der Typ Tf (Ss wandelt sich implizit in Tf)
                     break;
                 }
-                case "tustin":
+                case "foh":
                 {
+                    var d = C2dFoh(sys.ToSs(), ts);
+                    result = sys is Ss ? (Lti)d : d.ToTf();
+                    break;
+                }
+                case "matched":
+                {
+                    var d = C2dMatched(sys.ToTf(), ts);
+                    result = sys is Ss ? (Lti)d.ToSs() : d;
+                    break;
+                }
+                case "tustin":
+                case "prewarp":
+                {
+                    // s = k·(z−1)/(z+1) mit k = 2/T (Tustin) oder ω/tan(ω·T/2): dann stimmt der Frequenzgang bei ω genau
+                    bool warp = method.Equals("prewarp", StringComparison.OrdinalIgnoreCase);
+                    if (warp && !(prewarp > 0 && prewarp * ts < Math.PI)) throw new ArgumentException($"C2d: \"prewarp\" braucht eine Frequenz zwischen 0 und π/T = {Script.Num(Math.PI / ts)} rad/s, z. B. C2d(G, {Script.Num(ts)}, \"prewarp\", 10)");
+                    double kw = warp ? prewarp / Math.Tan(prewarp * ts / 2) : 2 / ts;
                     var g = sys.ToTf();
                     int n = Math.Max(g.Num.Length, g.Den.Length) - 1;
                     double[] Map(double[] p)
@@ -496,7 +516,7 @@ namespace MatPerfekt.Scripting
                         for (int i = 0; i < p.Length; i++)
                         {
                             int k = deg - i;
-                            var term = new[] { p[i] * Math.Pow(2 / ts, k) };
+                            var term = new[] { p[i] * Math.Pow(kw, k) };
                             for (int j = 0; j < k; j++) term = Poly.Mul(term, new[] { 1.0, -1 });
                             for (int j = 0; j < n - k; j++) term = Poly.Mul(term, new[] { 1.0, 1 });
                             r = Poly.Add(r, term);
@@ -509,7 +529,7 @@ namespace MatPerfekt.Scripting
                     result = sys is Ss ? (Lti)t.ToSs() : t;
                     break;
                 }
-                default: throw new ArgumentException($"C2d: Verfahren \"{method}\" unbekannt (\"zoh\" oder \"tustin\")");
+                default: throw new ArgumentException($"C2d: Verfahren \"{method}\" unbekannt (\"zoh\", \"foh\", \"tustin\", \"prewarp\" oder \"matched\")");
             }
             result.Name = sys.Name;
             return result;
