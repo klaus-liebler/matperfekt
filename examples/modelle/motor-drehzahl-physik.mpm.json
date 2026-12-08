@@ -1,0 +1,249 @@
+{
+  "format": "matperfekt-model",
+  "version": 1,
+  "name": "Drehzahlregelung eines Gleichstrommotors (physikalisch)",
+  "model": {
+    "stopTime": 1,
+    "step": 0.0005,
+    "solver": "rk4",
+    "blocks": [
+      {
+        "id": "Sollwert",
+        "type": "Step",
+        "x": 20,
+        "y": 60,
+        "params": {
+          "Zeit": 0.1,
+          "Endwert": 100,
+          "Anfangswert": 0
+        }
+      },
+      {
+        "id": "e",
+        "type": "Sum",
+        "x": 140,
+        "y": 60,
+        "params": {
+          "Vorzeichen2": -1
+        }
+      },
+      {
+        "id": "Regler",
+        "type": "PID",
+        "x": 240,
+        "y": 60,
+        "params": {
+          "Kp": 0.5,
+          "Ki": 20,
+          "D_aktiv": 0
+        }
+      },
+      {
+        "id": "Spannung",
+        "type": "ControlledVoltageSource",
+        "x": 380,
+        "y": 60,
+        "params": {}
+      },
+      {
+        "id": "Minus",
+        "type": "PhysicalNode",
+        "x": 300,
+        "y": 180,
+        "params": {}
+      },
+      {
+        "id": "Masse",
+        "type": "ElectricalReference",
+        "x": 380,
+        "y": 220,
+        "params": {}
+      },
+      {
+        "id": "Motor",
+        "type": "DCMotor",
+        "x": 540,
+        "y": 60,
+        "params": {
+          "R": 2,
+          "L": 0.01,
+          "k": 0.1,
+          "J": 0.001,
+          "b": 0.0001
+        }
+      },
+      {
+        "id": "Gehäuse",
+        "type": "RotationalReference",
+        "x": 700,
+        "y": 200,
+        "params": {}
+      },
+      {
+        "id": "Drehzahl",
+        "type": "RotationalMotionSensor",
+        "x": 700,
+        "y": 40,
+        "params": {}
+      },
+      {
+        "id": "Welle",
+        "type": "PhysicalNode",
+        "x": 860,
+        "y": 120,
+        "params": {}
+      },
+      {
+        "id": "Scope",
+        "type": "Scope",
+        "x": 900,
+        "y": 20,
+        "params": {
+          "Eingaenge": 2
+        }
+      }
+    ],
+    "lines": [
+      {
+        "from": {
+          "block": "Sollwert",
+          "port": 0
+        },
+        "to": {
+          "block": "e",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "e",
+          "port": 0
+        },
+        "to": {
+          "block": "Regler",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Regler",
+          "port": 0
+        },
+        "to": {
+          "block": "Spannung",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Spannung",
+          "port": 0
+        },
+        "to": {
+          "block": "Motor",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Minus",
+          "port": 0
+        },
+        "to": {
+          "block": "Motor",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Minus",
+          "port": 0
+        },
+        "to": {
+          "block": "Spannung",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Minus",
+          "port": 0
+        },
+        "to": {
+          "block": "Masse",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Motor",
+          "port": 1
+        },
+        "to": {
+          "block": "Gehäuse",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Motor",
+          "port": 1
+        },
+        "to": {
+          "block": "Drehzahl",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Motor",
+          "port": 0
+        },
+        "to": {
+          "block": "Welle",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Drehzahl",
+          "port": 2
+        },
+        "to": {
+          "block": "Welle",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Drehzahl",
+          "port": 0
+        },
+        "to": {
+          "block": "e",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Drehzahl",
+          "port": 0
+        },
+        "to": {
+          "block": "Scope",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Sollwert",
+          "port": 0
+        },
+        "to": {
+          "block": "Scope",
+          "port": 0
+        }
+      }
+    ]
+  }
+}

@@ -124,7 +124,8 @@ namespace MatPerfekt.Scripting
         public Model Connect(Port from, Port to)
         {
             if (!blocks.Contains(from.Block) || !blocks.Contains(to.Block)) throw new ArgumentException("Block gehört nicht zu diesem Modell");
-            if (lines.Any(l => l.To.Block == to.Block && l.To.Index == to.Index))
+            // physikalische Anschlüsse (Simscape-artig) dürfen mehrere Leitungen haben: alle derselbe Knoten
+            if (!MatPerfekt.Numerics.PhysicalPorts.IsConnector(to.Block.Type, to.Index) && lines.Any(l => l.To.Block == to.Block && l.To.Index == to.Index))
                 throw new ArgumentException($"Eingang {to.Index} von {to.Block.Id} ist schon verbunden");
             lines.Add((from, to));
             return this;

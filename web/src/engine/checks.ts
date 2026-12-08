@@ -14,6 +14,8 @@ export function openInputs(d: Diagram): { block: string; port: number }[] {
     if (!bt || OPEN_OK.has(b.type)) continue;
     let n = 0;
     try { n = inputsOf(bt, resolve(bt, b.params, b.ports)); } catch { continue; }
+    // physikalische Anschlüsse dürfen frei bleiben (kein Fluss), nur Signaleingänge rechnen offen mit 0
+    if (bt.physical) n -= bt.physical.left.length;
     for (let port = 0; port < n; port++)
       if (!d.lines.some(l => l.to.block === b.id && l.to.port === port)) out.push({ block: b.id, port });
   }

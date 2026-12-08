@@ -75,8 +75,48 @@ const pins = (ins: string[], outs: string[], h: number) => ({ w: 60,
 /** Beschriftung der Eingänge w und y eines 2-DOF-Reglers */
 const wy = (p: (name: string) => ParamValue, h: number) => (p('Eingang') === 1 ? text(8, portY(2, 0, h) + 4, 'w', 'small') + text(8, portY(2, 1, h) + 4, 'y', 'small') : '');
 
+/** Symbole der physikalischen Blöcke (60 × 40), angelehnt an die Schaltzeichen */
+const lead = '<path d="M2 20H14M46 20H58"/>';
+const PHYS_ART: Record<string, (p: (name: string) => ParamValue) => string> = {
+  ElectricalReference: () => '<path d="M2 20H30V12M18 12H42M22 18H38M26 24H34"/>',
+  RotationalReference: () => '<path d="M2 20H24M24 10V30M24 12L32 6M24 20L32 14M24 28L32 22"/>',
+  TranslationalReference: () => '<path d="M2 20H24M24 10V30M24 12L32 6M24 20L32 14M24 28L32 22"/>',
+  Resistor: p => lead + '<rect x="14" y="14" width="32" height="12"/>' + text(30, 37, shown(p('R')), 'small'),
+  Capacitor: p => '<path d="M2 20H27M33 20H58M27 10V30M33 10V30"/>' + text(30, 38, shown(p('C')), 'small'),
+  Inductor: p => lead + '<path d="M14 20a4 4 0 0 1 8 0a4 4 0 0 1 8 0a4 4 0 0 1 8 0a4 4 0 0 1 8 0"/>' + text(30, 36, shown(p('L')), 'small'),
+  VoltageSourceDC: p => lead + '<circle cx="30" cy="20" r="11"/><path d="M19 20H41"/>' + text(44, 12, '+', 'small') + text(30, 38, `${shown(p('U'))} V`, 'small'),
+  CurrentSourceDC: p => lead + '<circle cx="30" cy="20" r="11"/><path d="M24 20H36M33 17L36 20L33 23"/>' + text(30, 38, `${shown(p('I'))} A`, 'small'),
+  ControlledVoltageSource: () => lead + '<path d="M30 9L41 20L30 31L19 20Z M19 20H41"/>' + text(44, 12, '+', 'small'),
+  ControlledCurrentSource: () => lead + '<path d="M30 9L41 20L30 31L19 20Z M24 20H36M33 17L36 20L33 23"/>',
+  VoltageSensor: () => lead + '<circle cx="30" cy="20" r="11"/>' + text(30, 24, 'V'),
+  CurrentSensor: () => lead + '<circle cx="30" cy="20" r="11"/>' + text(30, 24, 'A'),
+  Diode: () => lead + '<path d="M22 12V28L36 20Z M36 12V28M14 20H22"/>',
+  ElectricalSwitch: () => '<path d="M2 20H18L40 12M42 20H58"/><circle cx="18" cy="20" r="1.5"/><circle cx="42" cy="20" r="1.5"/>',
+  Inertia: p => '<path d="M2 20H18"/><rect x="18" y="8" width="24" height="24" rx="3"/>' + text(30, 24, 'J') + text(30, 39, shown(p('J')), 'small'),
+  Mass: p => '<path d="M2 20H18"/><rect x="18" y="8" width="24" height="24"/>' + text(30, 24, 'm') + text(30, 39, shown(p('m')), 'small'),
+  RotationalSpring: p => lead + '<path d="M14 20L18 12L24 28L30 12L36 28L42 12L46 20"/>' + text(30, 38, shown(p('k')), 'small'),
+  TranslationalSpring: p => lead + '<path d="M14 20L18 12L24 28L30 12L36 28L42 12L46 20"/>' + text(30, 38, shown(p('k')), 'small'),
+  RotationalDamper: p => '<path d="M2 20H24M24 14V26M20 12H40M20 28H40M40 12V28M40 20H58"/>' + text(30, 38, shown(p('b')), 'small'),
+  TranslationalDamper: p => '<path d="M2 20H24M24 14V26M20 12H40M20 28H40M40 12V28M40 20H58"/>' + text(30, 38, shown(p('b')), 'small'),
+  RotationalFriction: () => lead + '<rect x="14" y="12" width="32" height="10"/><path d="M14 26H46" stroke-dasharray="3 2"/>',
+  TranslationalFriction: () => lead + '<rect x="14" y="12" width="32" height="10"/><path d="M14 26H46" stroke-dasharray="3 2"/>',
+  TorqueSource: () => lead + '<circle cx="30" cy="20" r="11"/>' + text(30, 24, 'τ'),
+  AngularVelocitySource: () => lead + '<circle cx="30" cy="20" r="11"/>' + text(30, 24, 'ω'),
+  ForceSource: () => lead + '<circle cx="30" cy="20" r="11"/>' + text(30, 24, 'F'),
+  VelocitySource: () => lead + '<circle cx="30" cy="20" r="11"/>' + text(30, 24, 'v'),
+  RotationalMotionSensor: () => text(30, 18, 'ω φ', 'small') + '<path d="M18 26H42"/>',
+  TranslationalMotionSensor: () => text(30, 18, 'v x', 'small') + '<path d="M18 26H42"/>',
+  TorqueSensor: () => lead + '<rect x="18" y="10" width="24" height="20"/>' + text(30, 24, 'τ'),
+  ForceSensor: () => lead + '<rect x="18" y="10" width="24" height="20"/>' + text(30, 24, 'F'),
+  Gear: p => '<circle cx="22" cy="20" r="8"/><circle cx="40" cy="20" r="12"/>' + text(30, 39, `n = ${shown(p('Uebersetzung'))}`, 'small'),
+  WheelAxle: () => '<circle cx="30" cy="18" r="11"/><circle cx="30" cy="18" r="2"/><path d="M14 31H46"/>',
+  DCMotor: () => '<circle cx="30" cy="20" r="12"/>' + text(30, 25, 'M') + text(8, 14, '+', 'small') + text(8, 34, '−', 'small'),
+  PhysicalNode: () => '<path d="M2 20H58"/><circle cx="30" cy="20" r="3" class="fill"/>',
+};
+
 /** Form und Inhalt. outline: Umriss statt des Rechtecks */
 function draw(bt: BlockType, p: (name: string) => ParamValue, h: number): { w: number; art: string; outline?: string; round?: boolean; bar?: boolean } {
+  if (bt.physical && PHYS_ART[bt.type]) return bt.type === 'PhysicalNode' ? { w: 30, art: '<circle cx="15" cy="20" r="3"/>' } : { w: 60, art: PHYS_ART[bt.type](p) };
   if (bt.type === 'Lookup') return { w: 60, art: `<g transform="translate(14,8)"><path class="axes" d="M1 23H31M1 1V23"/><path d="${curvePath(p('X'), p('Y'), 32, 24, p('Interpolation') === 1)}"/></g>` };
   if (bt.type === 'SignalEditor') {
     let d = 'M3 20L10 20L13 6L22 6L25 20H30';

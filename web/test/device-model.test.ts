@@ -59,7 +59,7 @@ describe('Modell auf dem Gerät', () => {
     // Alle Blöcke hängen an Quellen mit verschiedenen Signalen
     const skip = new Set(['Scope', 'ToWorkspace', 'DigitalOut', 'PwmOut', 'DigitalIn', 'AnalogIn', 'EncoderIn', 'PulseIn', 'Submodel', 'Mux', 'Demux', 'RecursiveArx', 'KalmanFilter', 'Luenberger', 'Mpc', 'CsFunction', 'StateChart', 'FuzzyLogic', 'TriggerStop', 'StopSimulation', 'Terminator', 'Goto', 'From',
       ...SIM_ONLY_BORIS]); // Trigger Stop: eigener Test // Vektoren, MPC, C#-Funktion: nicht auf dem Gerät
-    const all = library.filter(t => !skip.has(t.type) && !t.type.startsWith('cs:'));
+    const all = library.filter(t => !skip.has(t.type) && !t.type.startsWith('cs:') && !t.physical); // Physik: nur Simulation
     expect(all.length).toBeGreaterThan(25);
     for (const solver of ['rk4', 'heun', 'euler'] as const) for (let part = 0; part < all.length; part += 14) {
       const blocks = [block('a', 'Sine', { Frequenz_Hz: 0.7 }), block('b', 'Pulse', { Periode: 0.9 }), block('c', 'Sine', { Frequenz_Hz: 0.3, Offset: 2 })], lines: Model['lines'] = [];

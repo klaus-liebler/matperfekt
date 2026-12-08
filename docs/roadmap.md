@@ -191,7 +191,7 @@ Ziel: Monitor & Tune wie im Simulink-External-Mode, mit ESP32-S3, später STM32.
 | **Lernsystem mit Kursen** (Klaus, 5.12.2026) — **erledigt** | MATLAB/Simulink Onramp | P1 | L | Eigene Gestaltung und eigene Inhalte. Reiter „Lernen“ mit Kursübersicht und Fortschritt, Lernpanel rechts (Text, Aufgabe, Prüfen/Hinweis/Lösung), gearbeitet wird im echten Editor, Command Window und Modelleditor. Kurse als `kurs.json` + Markdown, eingebaut oder im Projekt unter `kurse/`. Prüfungen deklarativ (Workspace, Ausgabe, Diagramme, Blöcke, Leitungen, Simulationsergebnis, Gerätebild), Fortschritt im Browser mit Export. Fertig: C# für MATLAB-Umsteiger, Regelungstechnik im Skript, Einstieg Modelleditor, Regelkreis & PID mit Lehrstrecken, ESP32 (Board-Schritte freiwillig). Siehe `docs/lernsystem.md` |
 | Teilen per Link, Export als HTML/PDF-Bericht | `publish` | P2 | M | **Erledigt 8.12.2026:** Publish baut den Bericht aus denselben Abschnitten wie das Live-Skript (Diagramme als SVG, eine Datei ohne Abhängigkeiten, Druck-CSS), „Drucken/PDF“ über den Druckdialog. „Link teilen“ (Skript und Modell, wie mit Klaus am 6.12. vereinbart): Inhalt komprimiert (deflate-raw, base64url) im URL-Fragment `#/teilen?d=…`, das der Browser nicht an den Server schickt. Beim Öffnen erscheint die Datei als ungespeicherte Kopie, Speichern legt sie im Projektordner ab. Links über 32 KB lehnt die App mit Hinweis ab (`src/project/share.ts`, `test/share.test.ts`) |
 | Zustandsautomaten-Block | Stateflow (Teilmenge) | P3 | L | Für Ablaufsteuerungen. **Erledigt 8.12.2026** (Block `StateChart` „Zustandsautomat“, `Simulation/StateChart.cs`, Doku `docs/zustandsautomat.md`): Diagramm als Text mit Zuständen, `entry`/`during`/`exit`, Übergängen `A -> B [Bedingung] { Aktion }`, lokalen Daten, `after`/`before`/`et`; Aktionen in C# (Roslyn). Ein Übergang je großem Schritt, Priorität nach Reihenfolge; in Zwischenstufen des Solvers bleiben die Ausgänge stehen. Beispiel `modelle/heizung-zustandsautomat`, `StateChartTests` (7). Offen: Hierarchie, parallele Zustände, Ereignisse, grafischer Editor, Lauf auf dem Gerät (braucht Firmware mit Mehrfachausgängen und Großschritt-Kennung) |
-| Physikalische Modellierung (akausal) | Simscape | P3 | L | Sehr aufwendig, eventuell nur fertige Komponenten. **Neu 8.12.2026:** eigene Phase 8 (siehe unten) |
+| Physikalische Modellierung (akausal) | Simscape | P3 | L | Sehr aufwendig, eventuell nur fertige Komponenten. **Neu 8.12.2026:** eigene Phase 8 (siehe unten); Grundlagen Elektrik/Mechanik erledigt |
 
 ## Zweites Vorbild: WinFACT BORIS
 
@@ -332,6 +332,19 @@ entworfen werden und das Formula-Student-Team seinen Rennwagen damit steuert; da
   3. Hydraulik (isotherme Flüssigkeit: Pumpe, Ventile, Zylinder, Leitungen, Druckbegrenzung)
   4. Antriebsstrang (Getriebe, Kupplung, Reifen, Differential, Verbrennungs-/E-Motor-Kennfeld)
 - Beispiele: Hydraulik-Hubwerk und Antriebsstrang eines Traktors; Formula Student Längsdynamik und Torque Vectoring
+
+**Erledigt 8.12.2026 (Domänen-Schritt 1, Grundlagen Mechanik und Elektrik):** Akausaler Kern `Simulation/Physical.cs`.
+Jedes Netz wird vor dem Lauf zu einem Block. Der Block löst die DAE mit Knotenpotentialen und Flüssen (Kirchhoff), BDF2/Euler rückwärts, Newton und numerischer Jacobi-Matrix.
+Anfangswerte stammen aus einem kurzen Ausgleichsschritt, Impuls und Ladung bleiben dabei erhalten. Ob das Netz Durchgriff hat, folgt aus der Rückführung im Signalplan.
+Dazu 34 Bauteile in `PhysicalLibrary.cs`:
+- Elektrik: R, C, L, Quellen, gesteuerte Quellen, Sensoren, Diode, Schalter
+- Mechanik rotatorisch und translatorisch: Trägheit/Masse, Feder, Dämpfer, Reibung, Quellen, Sensoren, Getriebe
+- Wandler: Gleichstrommotor, Rad an Achse, Verbindungspunkt
+
+Editor: quadratische Anschlüsse in der Farbe der Domäne, Leitungen ohne Pfeil, mehrere Leitungen je Anschluss. Im Skript gilt `Model.Connect` auch für Anschlüsse.
+Doku `docs/physik.md`, Beispiel `modelle/motor-drehzahl-physik`. Tests: `PhysicalTests` (14, gegen analytische Lösungen und kausale Blöcke) und `web/test/physical.test.ts`.
+Eine Index-Reduktion nach Pantelides war nicht nötig: BDF löst die vorkommenden Index-2-Kopplungen (starr verbundene Massen) direkt.
+Offen: Mehrkörper 3D, Hydraulik, Antriebsstrang (Schritte 2–4), Tune physikalischer Parameter, Sensorwerte im Diagramm beim Schrittbetrieb, Lauf auf dem Gerät.
 
 ### CAN
 

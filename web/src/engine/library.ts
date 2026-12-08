@@ -3,7 +3,7 @@ import { PWM_HZ, RGB_BRIGHTNESS, RGB_PIN, SERVO_PIN, SERVO_US } from './io';
 import { EXTRAPOLATION, INTERPOLATION, lookup, lookupProblem, splineM } from './lookup';
 import { ptnOf } from './ptn';
 import { SCALES, WINDOWS } from './spectrum';
-import { type BlockType, type ParamDef, type Resolved } from './block';
+import { type BlockType, type Domain, type ParamDef, type Resolved } from './block';
 
 /** Normierte Koeffizienten einer Übertragungsfunktion Zähler/Nenner (absteigende Potenzen). */
 export function tfCoeffs(num: number[], den: number[]) {
@@ -107,6 +107,14 @@ if e is Z and de is P then u is P
 if e is P and de is N then u is Z
 if e is P and de is Z then u is P
 if e is P and de is P then u is PB`;
+
+/** Physikalischer Block: Signaleingänge zuerst, dann die linken Anschlüsse; Signalausgänge zuerst, dann die rechten */
+const phys = (type: string, category: string, label: string, left: Domain[], right: Domain[], params: ParamDef[], signalIn = 0, signalOut = 0): BlockType =>
+  ({ type, category, label, inputs: signalIn + left.length, outputs: signalOut + right.length, directFeedthrough: false, physical: { left, right }, params });
+const EL = 'Physik: Elektrik', ROT = 'Physik: Mechanik rotatorisch', TR = 'Physik: Mechanik translatorisch', WANDLER = 'Physik: Wandler';
+const SOURCE_HELP = 'Plus rechts: setzt rechts gegen links auf den Wert; mit der Referenz links treibt sie das Netz rechts';
+const FLOW_HELP = 'Fluss geht links hinein und rechts ins Netz hinaus; mit der Referenz links treibt sie das Netz rechts';
+const SENSOR_HELP = 'Misst rechts gegen links. Ausgang ist ein Signal';
 
 export const library: BlockType[] = [
   // ---- Quellen ------------------------------------------------------------------------------------
@@ -480,6 +488,48 @@ export const library: BlockType[] = [
     params: [{ name: 'Pin', default: RGB_PIN, help: 'WS2812-LED auf der Platine: GPIO 48 oder 38 beim ESP32-S3 DevKit. Beim Einschalten blitzt die LED rot, wenn sie an 48 hängt, grün bei 38' },
       { name: 'Farbfolge', default: 0, options: ['GRB (WS2812)', 'RGB'], help: 'Reihenfolge, in der die LED die Farben erwartet. Stimmen Rot und Grün nicht, umstellen' },
       { name: 'Helligkeit', default: RGB_BRIGHTNESS, help: 'Höchstens so viel Prozent der vollen Helligkeit (blendet sonst). Eingänge R, G, B je 0 bis 255' }] },
+  // ---- Physikalische Modellierung (Simscape-artig, akausal) ----------------------------------------------------
+  phys('ElectricalReference', EL, 'Elektrische Masse', ['el'], [], []),
+  phys('Resistor', EL, 'Widerstand', ['el'], ['el'], [{ name: 'R', default: 1000, help: 'Widerstand in Ω' }]),
+  phys('Capacitor', EL, 'Kondensator', ['el'], ['el'], [{ name: 'C', default: 1e-6, help: 'Kapazität in F' }, { name: 'v0', default: 0, help: 'Spannung links gegen rechts bei t = 0 in V' }]),
+  phys('Inductor', EL, 'Spule', ['el'], ['el'], [{ name: 'L', default: 1e-3, help: 'Induktivität in H' }, { name: 'i0', default: 0, help: 'Strom von links nach rechts bei t = 0 in A' }]),
+  phys('VoltageSourceDC', EL, 'Gleichspannungsquelle', ['el'], ['el'], [{ name: 'U', default: 12, help: `Spannung in V. ${SOURCE_HELP}` }]),
+  phys('CurrentSourceDC', EL, 'Gleichstromquelle', ['el'], ['el'], [{ name: 'I', default: 1, help: `Strom in A. ${FLOW_HELP}` }]),
+  phys('ControlledVoltageSource', EL, 'Gesteuerte Spannungsquelle', ['el'], ['el'], [], 1),
+  phys('ControlledCurrentSource', EL, 'Gesteuerte Stromquelle', ['el'], ['el'], [], 1),
+  phys('VoltageSensor', EL, 'Spannungssensor', ['el'], ['el'], [], 0, 1),
+  phys('CurrentSensor', EL, 'Stromsensor', ['el'], ['el'], [], 0, 1),
+  phys('Diode', EL, 'Diode', ['el'], ['el'], [{ name: 'Vf', default: 0.6, help: 'Durchlassspannung in V (Anode links)' }, { name: 'Ron', default: 0.3, help: 'Widerstand im Durchlass in Ω' },
+    { name: 'Goff', default: 1e-8, help: 'Leitwert gesperrt in S' }]),
+  phys('ElectricalSwitch', EL, 'Schalter (gesteuert)', ['el'], ['el'], [{ name: 'Schwelle', default: 0.5, help: 'Geschlossen, solange das Signal am Eingang darüber liegt' },
+    { name: 'Ron', default: 0.01, help: 'Widerstand geschlossen in Ω' }, { name: 'Goff', default: 1e-8, help: 'Leitwert offen in S' }], 1),
+  phys('RotationalReference', ROT, 'Mechanische Referenz (rot.)', ['rot'], [], []),
+  phys('Inertia', ROT, 'Trägheit', ['rot'], [], [{ name: 'J', default: 0.01, help: 'Trägheitsmoment in kg·m², gegen die Referenz' }, { name: 'w0', default: 0, help: 'Winkelgeschwindigkeit bei t = 0 in rad/s' }]),
+  phys('RotationalSpring', ROT, 'Drehfeder', ['rot'], ['rot'], [{ name: 'k', default: 10, help: 'Federsteifigkeit in N·m/rad' }, { name: 'phi0', default: 0, help: 'Verdrehung bei t = 0 in rad' }]),
+  phys('RotationalDamper', ROT, 'Drehdämpfer', ['rot'], ['rot'], [{ name: 'b', default: 0.01, help: 'Dämpfung in N·m·s/rad' }]),
+  phys('RotationalFriction', ROT, 'Reibung (rot.)', ['rot'], ['rot'], [{ name: 'Coulomb', default: 0.1, help: 'Coulombsches Reibmoment in N·m' },
+    { name: 'Viskos', default: 0, help: 'Viskose Reibung in N·m·s/rad' }, { name: 'Schwelle', default: 1e-3, help: 'Geschwindigkeit in rad/s, unter der die Coulomb-Reibung weich durch null geht (tanh)' }]),
+  phys('TorqueSource', ROT, 'Momentenquelle (gesteuert)', ['rot'], ['rot'], [], 1),
+  phys('AngularVelocitySource', ROT, 'Drehzahlquelle (gesteuert)', ['rot'], ['rot'], [], 1),
+  phys('RotationalMotionSensor', ROT, 'Drehbewegungssensor', ['rot'], ['rot'], [{ name: 'phi0', default: 0, help: 'Winkel bei t = 0 in rad. Ausgänge: ω in rad/s, φ in rad' }], 0, 2),
+  phys('TorqueSensor', ROT, 'Momentensensor', ['rot'], ['rot'], [], 0, 1),
+  phys('Gear', ROT, 'Getriebe', ['rot'], ['rot'], [{ name: 'Uebersetzung', default: 2, help: 'n = ω links / ω rechts; das Moment rechts ist n-mal so groß. Ideal, ohne Verluste' }]),
+  phys('TranslationalReference', TR, 'Mechanische Referenz (transl.)', ['tr'], [], []),
+  phys('Mass', TR, 'Masse', ['tr'], [], [{ name: 'm', default: 1, help: 'Masse in kg, gegen die Referenz' }, { name: 'v0', default: 0, help: 'Geschwindigkeit bei t = 0 in m/s' }]),
+  phys('TranslationalSpring', TR, 'Feder', ['tr'], ['tr'], [{ name: 'k', default: 100, help: 'Federsteifigkeit in N/m' }, { name: 'x0', default: 0, help: 'Auslenkung bei t = 0 in m' }]),
+  phys('TranslationalDamper', TR, 'Dämpfer', ['tr'], ['tr'], [{ name: 'b', default: 1, help: 'Dämpfung in N·s/m' }]),
+  phys('TranslationalFriction', TR, 'Reibung (transl.)', ['tr'], ['tr'], [{ name: 'Coulomb', default: 10, help: 'Coulombsche Reibkraft in N' },
+    { name: 'Viskos', default: 0, help: 'Viskose Reibung in N·s/m' }, { name: 'Schwelle', default: 1e-3, help: 'Geschwindigkeit in m/s, unter der die Coulomb-Reibung weich durch null geht (tanh)' }]),
+  phys('ForceSource', TR, 'Kraftquelle (gesteuert)', ['tr'], ['tr'], [], 1),
+  phys('VelocitySource', TR, 'Geschwindigkeitsquelle (gesteuert)', ['tr'], ['tr'], [], 1),
+  phys('TranslationalMotionSensor', TR, 'Bewegungssensor', ['tr'], ['tr'], [{ name: 'x0', default: 0, help: 'Weg bei t = 0 in m. Ausgänge: v in m/s, x in m' }], 0, 2),
+  phys('ForceSensor', TR, 'Kraftsensor', ['tr'], ['tr'], [], 0, 1),
+  phys('DCMotor', WANDLER, 'Gleichstrommotor', ['el', 'el'], ['rot', 'rot'], [{ name: 'R', default: 1, help: 'Ankerwiderstand in Ω. Links + und −, rechts Welle und Gehäuse' },
+    { name: 'L', default: 1e-3, help: 'Ankerinduktivität in H' }, { name: 'k', default: 0.05, help: 'Motorkonstante in N·m/A = V·s/rad' },
+    { name: 'J', default: 1e-5, help: 'Trägheit des Läufers in kg·m²' }, { name: 'b', default: 1e-6, help: 'Dämpfung des Läufers in N·m·s/rad' },
+    { name: 'i0', default: 0, help: 'Ankerstrom bei t = 0 in A' }, { name: 'w0', default: 0, help: 'Drehzahl bei t = 0 in rad/s' }]),
+  phys('WheelAxle', WANDLER, 'Rad an Achse', ['rot'], ['tr'], [{ name: 'Radius', default: 0.3, help: 'Radius in m: v = r·ω, Moment = r·Kraft' }]),
+  phys('PhysicalNode', WANDLER, 'Verbindungspunkt', ['any'], ['any'], []),
 ];
 
 export const byType = new Map(library.map(b => [b.type, b]));

@@ -1,7 +1,7 @@
 // Blockdiagramm: Blöcke ziehen und verbinden, Leitungen verlegen (routing.ts), Zoom und Verschieben.
 import { byType } from '../engine/library';
 import type { BlockInstance, Diagram, Line, Shape, ShapeType } from '../engine/model';
-import type { BlockType, ParamValue } from '../engine/block';
+import { physicalPort, resolve, type BlockType, type Domain, type ParamValue } from '../engine/block';
 import { GRID, junctions, manualPath, moveSegment, routeAll, routeOf, type Pt, type Wire } from './routing';
 import { bounds, drawOrder, drawShape, SHAPES } from './shapes';
 import { copySelection, deleteSelection, emptySelection, moveSelection, paste, rectOf, selectAll, selectInRect, selectionSize, snapshot, toggle, union, type Clip, type Rect, type Selection } from './selection';
@@ -62,6 +62,8 @@ export class DiagramEditor {
   /** Block heißt jetzt anders (vor onChange) */
   onBlockRenamed: (b: BlockInstance, old: string) => void = () => {};
   onZoom: () => void = () => {};
+  /** Kurzer Hinweis an den Benutzer (Statuszeile) */
+  onHint: (text: string) => void = text => console.warn(text);
   /** Fehler eines Blocks, etwa eine undefinierte Variable */
   problem: (b: BlockInstance) => string | undefined = () => undefined;
   /** Parameter mit ausgerechneten Ausdrücken */
@@ -334,6 +336,12 @@ export class DiagramEditor {
     return b && g && [snap(b.x) + (out ? g.w : 0), snap(b.y) + portY(out ? g.no : g.ni, end.port, g.h)];
   }
 
+  /** Domäne eines physikalischen Anschlusses (out: rechts), sonst undefined */
+  private domain(end: Line['to'], out: boolean): Domain | undefined {
+    const b = this.model.blocks.find(b => b.id === end.block), bt = b && byType.get(b.type);
+    return b && bt?.physical ? physicalPort(bt, resolve(bt, b.params), end.port, out) : undefined;
+  }
+
   /** Verlegt die Leitungen neu, wenn sich etwas bewegt hat. keep: diese bleiben, wie sie sind. */
   private route(keep?: (l: Line) => boolean) {
     const wires = this.model.lines.map((l): Wire | undefined => {
@@ -377,8 +385,10 @@ export class DiagramEditor {
       if (!p?.length) continue;
       const l = this.model.lines[i], width = this.width(l.from.block, l.from.port);
       const rate = this.lineRate(l);
-      const g = el('g', { class: 'line' + isSel('line', i) + (width > 1 ? ' vec' : '') + (rate ? ` ${rate}` : ''), 'data-line': i }, root);
-      el('path', { d: 'M' + p.map(q => q.join(',')).join(' L'), 'marker-end': 'url(#arr)' }, g);
+      // Physikalische Verbindung: ohne Richtung, also ohne Pfeil, in der Farbe der Domäne
+      const dom = this.domain(l.to, false) ?? this.domain(l.from, true);
+      const g = el('g', { class: 'line' + isSel('line', i) + (width > 1 ? ' vec' : '') + (rate ? ` ${rate}` : '') + (dom ? ` phys d-${dom}` : ''), 'data-line': i }, root);
+      el('path', { d: 'M' + p.map(q => q.join(',')).join(' L'), ...(dom ? {} : { 'marker-end': 'url(#arr)' }) }, g);
       if (width > 1) el('text', { x: p[0][0] + 6, y: p[0][1] - 4, class: 'width' }, g).textContent = String(width);
       p.slice(1).forEach((q, k) => {
         const [a, b] = [p[k], q];
@@ -404,6 +414,14 @@ export class DiagramEditor {
       g.addEventListener('mousedown', e => this.dragBlock(e, b));
       const port = (out: boolean, i: number) => {
         const x = out ? w : 0, y = portY(out ? no : ni, i, h), end = { block: b.id, port: i };
+        const dom = this.domain(end, out);
+        if (dom) {
+          // physikalischer Anschluss: Quadrat in der Farbe der Domäne
+          el('rect', { x: x - 4, y: y - 4, width: 8, height: 8, class: `pport d-${dom}` }, g);
+          const c = el('circle', { cx: x, cy: y, r: 7, class: 'port', [out ? 'data-out' : 'data-in']: `${b.id}:${i}`, 'data-phys': dom }, g);
+          c.addEventListener('mousedown', e => this.dragLine(e, end, out));
+          return;
+        }
         // kleine Pfeilspitze an offenen Ports
         // Offener Eingang (außer am Scope): rechnet mit 0, meist ein Versehen. Darum orange und mit Hinweis
         if (!this.model.lines.some(l => sameEnd(out ? l.from : l.to, end))) {
@@ -566,15 +584,28 @@ export class DiagramEditor {
     const [x, y] = this.port(start, out)!;
     const tmp = el('path', { class: 'tmp' }, this.svg.querySelector(':scope > g')!);
     drag(ev => { const p = this.pt(ev), m = snap((x + p.x) / 2); tmp.setAttribute('d', `M${x},${y} H${m} V${p.y} H${p.x}`); }, ev => {
-      const target = (ev.target as Element).getAttribute?.(out ? 'data-in' : 'data-out');
+      const t = ev.target as Element, target = t.getAttribute?.(out ? 'data-in' : 'data-out');
+      const same = this.domain(start, out) && t.getAttribute?.('data-phys') ? t.getAttribute(out ? 'data-out' : 'data-in') : null;
+      const parse = (s: string) => { const cut = s.lastIndexOf(':'); return { block: s.slice(0, cut), port: +s.slice(cut + 1) }; };
       if (target) {
-        const cut = target.lastIndexOf(':'), other = { block: target.slice(0, cut), port: +target.slice(cut + 1) };
+        const other = parse(target);
         const [from, to] = out ? [start, other] : [other, start];
         const name = this.model.lines.find(l => sameEnd(l.from, from))?.name;
-        this.model.lines = this.model.lines.filter(l => !sameEnd(l.to, to)); // ein Eingang = eine Leitung
-        this.model.lines.push({ from, to, ...(name && { name }) });
+        // ein Eingang = eine Leitung; physikalische Anschlüsse dürfen mehrere haben (alle derselbe Knoten)
+        if (!this.domain(to, false)) this.model.lines = this.model.lines.filter(l => !sameEnd(l.to, to));
+        if (!this.model.lines.some(l => sameEnd(l.from, from) && sameEnd(l.to, to))) this.model.lines.push({ from, to, ...(name && { name }) });
         this.sel = emptySelection();
         this.onChange();
+      } else if (same) {
+        // zwei physikalische Anschlüsse auf derselben Seite: über einen Anschluss, der schon mit einem von beiden verbunden ist
+        const other = parse(same);
+        const link = this.model.lines.find(l => (out ? [l.from] : [l.to]).some(e => sameEnd(e, other) || sameEnd(e, start)));
+        if (link) {
+          const anchor = out ? link.to : link.from, free = sameEnd(out ? link.from : link.to, start) ? other : start;
+          this.model.lines.push(out ? { from: free, to: anchor } : { from: anchor, to: free });
+          this.sel = emptySelection();
+          this.onChange();
+        } else this.onHint('Zwei Anschlüsse auf derselben Seite: erst einen davon mit etwas verbinden oder einen Verbindungspunkt (Physik: Wandler) dazwischen setzen');
       }
       this.render();
     });

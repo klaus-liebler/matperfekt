@@ -261,6 +261,8 @@ public sealed partial class Simulator
     /// <param name="create">Blocktyp nach Name, null: unbekannt (Library.Create)</param>
     public Simulator(SimModel model, Func<string, SimBlock?> create, int? probe = null)
     {
+        // Physikalische Netze werden zu je einem Block (Physical.cs)
+        (model, create) = NetworkBlock.Rewrite(model, create);
         this.model = model;
         this.probe = probe;
         if (!(model.Step > 0) || !(model.StopTime > 0)) throw new SimulationException("Stoppzeit und Schrittweite müssen größer als 0 sein");

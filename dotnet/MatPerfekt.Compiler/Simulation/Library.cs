@@ -40,6 +40,11 @@ public static class Library
     public static IEnumerable<string> Names => Types.Keys;
 
     /// <summary>Eingebauter Block; sonst fragt custom (eigene C#-Blöcke, "cs:…").</summary>
+    /// <summary>Physikalische Blocktypen mit ihrer Zahl an Signaleingängen (dahinter liegen die Anschlüsse)</summary>
+    public static IReadOnlyDictionary<string, int> PhysicalSignalInputs() => PhysicalLibrary.Types.ToDictionary(kv => kv.Key, kv => kv.Value().SignalIn);
+    /// <summary>Was Model.Connect im Skript als Anschluss ansieht (Shared/PhysicalPorts.cs)</summary>
+    public static IReadOnlyDictionary<string, int> PhysicalSignalInputsOfScript() => MatPerfekt.Numerics.PhysicalPorts.SignalInputs;
+
     public static Func<string, SimBlock?> Resolver(Func<string, SimBlock?>? custom = null) =>
         type => Types.TryGetValue(type, out var f) ? f() : custom?.Invoke(type);
 }

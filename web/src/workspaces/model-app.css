@@ -90,6 +90,10 @@ model-app.no-palette { grid-template-columns: 26px minmax(0, 1fr); }
 .blk .art { pointer-events: none; }
 #diagram .line path { shape-rendering: crispEdges; fill: none; stroke: #1f2937; stroke-width: 1.2; pointer-events: none; }
 #diagram .line.vec path { stroke-width: 2.8; } #diagram .line .width { font-size: 10px; fill: #1f2937; pointer-events: none; }
+/* Physikalische Anschlüsse und Verbindungen (ohne Richtung): Farbe je Domäne wie in Simscape */
+#diagram .pport { stroke: none; pointer-events: none; } #diagram .line.phys path { stroke-width: 2; }
+#diagram .d-el { --dom: #1d4ed8; } #diagram .d-rot { --dom: #15803d; } #diagram .d-tr { --dom: #b45309; } #diagram .d-any { --dom: #6b7280; }
+#diagram .pport { fill: var(--dom); } #diagram .line.phys path { stroke: var(--dom); }
 #diagram .line:hover path, #diagram .line.sel path { stroke: var(--ui-color-accent); } #diagram .line.sel path { stroke-width: 2.4; }
 #diagram .hit { stroke: transparent; stroke-width: 10; pointer-events: stroke; } #diagram .hit.h { cursor: ns-resize; } #diagram .hit.v { cursor: ew-resize; }
 #diagram .knob-art { display: none; }

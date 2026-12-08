@@ -28,6 +28,20 @@ export interface BlockType {
   record?: boolean;
   /** Eigener C#-Block: Bytecode für das Gerät (firmware/common/mp_vm.c) oder der Grund, warum er dort nicht läuft */
   device?: { program?: number[]; error?: string };
+  /** Physikalischer Block (Simscape-artig): Anschlüsse ohne Richtung links (hinter den Signaleingängen) und rechts
+   * (hinter den Signalausgängen), je mit ihrer Domäne. Gerechnet in dotnet/MatPerfekt.Compiler/Simulation/Physical.cs */
+  physical?: { left: Domain[]; right: Domain[] };
+}
+
+/** Domäne eines physikalischen Anschlusses; any: Verbindungspunkt, passt zu allen */
+export type Domain = 'el' | 'rot' | 'tr' | 'any';
+
+/** Domäne des Eingangs (links) bzw. Ausgangs (rechts) port, wenn er ein physikalischer Anschluss ist */
+export function physicalPort(bt: BlockType, r: Resolved, port: number, out: boolean): Domain | undefined {
+  if (!bt.physical) return undefined;
+  const side = out ? bt.physical.right : bt.physical.left;
+  const k = port - ((out ? val(bt.outputs, r, 0) : val(bt.inputs, r, 0)) - side.length);
+  return k >= 0 && k < side.length ? side[k] : undefined;
 }
 
 const val = <T>(x: PerParams<T> | undefined, r: Resolved, fallback: T): T =>

@@ -81,7 +81,7 @@ function harness(type: string, params: Params, solver: Solver): Model {
 const run = (m: Model, probe?: number) => { try { return new Simulator(m).run(probe); } catch (e) { return e as Error; } };
 
 describe('Alle Blöcke im Prüfmodell', () => {
-  for (const bt of library.filter(b => !b.type.startsWith('cs:') && b.type !== 'Submodel' && b.type !== 'Goto' && b.type !== 'From'))
+  for (const bt of library.filter(b => !b.type.startsWith('cs:') && !b.physical && b.type !== 'Submodel' && b.type !== 'Goto' && b.type !== 'From'))
     for (const params of [{}, ...(VARIANTS[bt.type] ?? [])])
       it(`${bt.type} ${JSON.stringify(params)}`, () => {
         for (const solver of Object.keys(SOLVERS) as Solver[]) {

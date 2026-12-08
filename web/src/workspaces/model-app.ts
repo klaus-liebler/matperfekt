@@ -146,6 +146,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
       for (const [k, v] of [...this.knobs]) { const n = moved(k); if (n) { this.knobs.delete(k); this.knobs.set(n, v); } }
     };
     this.editor.onZoom = () => (this.zoom = this.editor.scale);
+    this.editor.onHint = text => (this.result = { text, kind: 'warning' });
     this.editor.grid = this.grid;
     this.editor.problem = b => problemOf(b, this.values) ?? this.ioProblems().get(this.key(b)) ?? (b.type === 'VariableValue' ? knobProblem(this.knob(b)) : undefined)
       ?? (!this.path.length && b.type === 'SubIn' ? 'Gehört in ein Submodell' : undefined);
