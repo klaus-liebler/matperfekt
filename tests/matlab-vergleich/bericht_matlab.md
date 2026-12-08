@@ -1,9 +1,9 @@
 # Vergleich MatPerfekt gegen MATLAB
 
-Quelle: `matlab_ergebnisse.json`, MATLAB 25.2.0.3150157 (R2025b) Update 4, Control System Toolbox 25.2, gerechnet 2026-12-08 08:50:26. Erzeugt von `MatlabVergleichTests.Bericht`.
+Quelle: `matlab_ergebnisse.json`, MATLAB 25.2.0.3150157 (R2025b) Update 4, Control System Toolbox 25.2, gerechnet 2026-12-08 09:28:54. Erzeugt von `MatlabVergleichTests.Bericht`.
 
 - nur Info: 8
-- gleich: 302
+- gleich: 328
 
 | Kennung | Ergebnis | Abweichung | Toleranz | Hinweis |
 |---|---|---|---|---|
@@ -59,6 +59,32 @@ Quelle: `matlab_ergebnisse.json`, MATLAB 25.2.0.3150157 (R2025b) Update 4, Contr
 | `c2d.zoh.g2.den` | gleich | 1.11e-15 | 1E-09 |  |
 | `c2d.zoh.g2.num` | gleich | 7.08e-16 | 1E-09 |  |
 | `c2d.zoh.num` | gleich | 1.6e-16 | 1E-09 |  |
+| `est.ekf.jacobi` | gleich | 1.11e-16 | 1E-10 |  |
+| `est.ekf.numerisch` | gleich | 9.87e-10 | 1E-06 |  |
+| `est.estim.disk` | gleich | 0e+0 | 1E-12 |  |
+| `est.estim.known` | gleich | 0e+0 | 1E-12 |  |
+| `est.estim.kont` | gleich | 0e+0 | 1E-12 |  |
+| `est.kalman.disk.delayed` | gleich | 1.44e-15 | 1E-08 |  |
+| `est.kalman.disk.kest` | gleich | 1.44e-15 | 1E-08 |  |
+| `est.kalman.disk.l` | gleich | 1.44e-15 | 1E-08 |  |
+| `est.kalman.disk.m` | gleich | 1.44e-15 | 1E-08 |  |
+| `est.kalman.disk.nh.kest` | gleich | 3.86e-16 | 1E-08 |  |
+| `est.kalman.disk.nh.l` | gleich | 3.86e-16 | 1E-08 |  |
+| `est.kalman.disk.nh.m` | gleich | 2.22e-16 | 1E-08 |  |
+| `est.kalman.disk.nh.z` | gleich | 1.78e-15 | 1E-08 |  |
+| `est.kalman.disk.p` | gleich | 1.48e-15 | 1E-08 |  |
+| `est.kalman.disk.z` | gleich | 3.01e-15 | 1E-08 |  |
+| `est.kalman.kont.kest` | gleich | 1.11e-16 | 1E-08 |  |
+| `est.kalman.kont.l` | gleich | 1.11e-16 | 1E-08 |  |
+| `est.kalman.kont.nh.kest` | gleich | 3.33e-16 | 1E-08 |  |
+| `est.kalman.kont.nh.l` | gleich | 3.33e-16 | 1E-08 |  |
+| `est.kalman.kont.p` | gleich | 1.67e-16 | 1E-08 |  |
+| `est.kalman.mimo.l` | gleich | 7.77e-16 | 1E-08 |  |
+| `est.lqg.disk` | gleich | 1.89e-15 | 1E-08 |  |
+| `est.lqg.disk.current` | gleich | 1.17e-15 | 1E-08 |  |
+| `est.lqg.kont` | gleich | 3.63e-16 | 1E-08 |  |
+| `est.lsim.mimo` | gleich | 1.44e-16 | 1E-10 |  |
+| `est.ukf` | gleich | 1.4e-10 | 1E-06 |  |
 | `fft.auffuellen` | gleich | 3.06e-16 | 1E-09 |  |
 | `fft.betrag` | gleich | 8.9e-16 | 1E-09 |  |
 | `fft.gerade` | gleich | 1.92e-15 | 1E-09 |  |

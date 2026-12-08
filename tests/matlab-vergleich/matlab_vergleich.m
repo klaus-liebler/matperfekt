@@ -394,6 +394,38 @@ if ~exist('OCTAVE_VERSION', 'builtin')
     R = t(R, 'id.d2c.tustin', @() tfAlle(d2c(tf([0.1 0.05], [1 -1.2 0.4], 0.1), 'tustin')));
     R = t(R, 'id.d2c.ss', @() tfAlle(d2c(ss([0.9 0.1; -0.2 0.7], [0; 1], [1 0], 0, 0.5))));
 end
+%% ---------------- Zustandsschätzung: kalman, estim, lqg ----------------
+sK = ss([-1 1; 0 -2], [1 0.5; 0 1], [1 0], [0 0]);           % Eingänge [u w]
+sKh = ss([-1 1; 0 -2], [1 0.5; 0 1], [1 0], [0 0.2]);        % Rauschen auch am Ausgang (H)
+sD = ss([0.9 0.1; 0 0.8], [1 0.5; 0 1], [1 0], [0 0], 0.1);
+sDh = ss([0.9 0.1; 0 0.8], [1 0.5; 0 1], [1 0], [0 0.2], 0.1);
+s2 = ss([-1 1; 0 -2], [1 0.5; 0 1], [1 0; 0 1], zeros(2));   % zwei Messungen
+R = t(R, 'est.kalman.kont.l', @() nth(2, 3, @kalman, sK, 2, 0.5));
+R = t(R, 'est.kalman.kont.p', @() nth(3, 3, @kalman, sK, 2, 0.5));
+R = t(R, 'est.kalman.kont.kest', @() ssAlle(nth(1, 3, @kalman, sK, 2, 0.5)));
+R = t(R, 'est.kalman.kont.nh.l', @() nth(2, 3, @kalman, sKh, 2, 0.5, 0.3));
+R = t(R, 'est.kalman.kont.nh.kest', @() ssAlle(nth(1, 3, @kalman, sKh, 2, 0.5, 0.3)));
+R = t(R, 'est.kalman.mimo.l', @() nth(2, 3, @kalman, s2, 2, diag([0.5 0.2])));
+R = t(R, 'est.kalman.disk.l', @() nth(2, 5, @kalman, sD, 2, 0.5));
+R = t(R, 'est.kalman.disk.p', @() nth(3, 5, @kalman, sD, 2, 0.5));
+R = t(R, 'est.kalman.disk.m', @() nth(4, 5, @kalman, sD, 2, 0.5));
+R = t(R, 'est.kalman.disk.z', @() nth(5, 5, @kalman, sD, 2, 0.5));
+R = t(R, 'est.kalman.disk.kest', @() ssAlle(nth(1, 5, @kalman, sD, 2, 0.5)));
+R = t(R, 'est.kalman.disk.delayed', @() ssAlle(nth(1, 5, @kalman, sD, 2, 0.5, 0, 'delayed')));
+R = t(R, 'est.kalman.disk.nh.l', @() nth(2, 5, @kalman, sDh, 2, 0.5, 0.3));
+R = t(R, 'est.kalman.disk.nh.m', @() nth(4, 5, @kalman, sDh, 2, 0.5, 0.3));
+R = t(R, 'est.kalman.disk.nh.z', @() nth(5, 5, @kalman, sDh, 2, 0.5, 0.3));
+R = t(R, 'est.kalman.disk.nh.kest', @() ssAlle(nth(1, 5, @kalman, sDh, 2, 0.5, 0.3)));
+R = t(R, 'est.estim.kont', @() ssAlle(estim(ss([-1 1; 0 -2], [0; 1], [1 0], 0), [3; 2])));
+R = t(R, 'est.estim.disk', @() ssAlle(estim(ss([0.9 0.1; 0 0.8], [0; 1], [1 0], 0, 0.1), [0.5; 0.2])));
+R = t(R, 'est.estim.known', @() ssAlle(estim(ss([-1 1; 0 -2], [1 0.5; 0 1], [1 0; 0 1], [0 0.1; 0 0]), [2; 1], 1, 1)));
+R = t(R, 'est.lqg.kont', @() ssAlle(lqg(ss([-1 1; 0 -2], [0; 1], [1 0], 0), blkdiag(eye(2), 1), blkdiag(eye(2), 0.1))));
+R = t(R, 'est.lqg.disk', @() ssAlle(lqg(ss([0.9 0.1; 0 0.8], [0; 1], [1 0], 0, 0.1), blkdiag(eye(2), 1), blkdiag(eye(2), 0.1))));
+R = t(R, 'est.lqg.disk.current', @() ssAlle(lqg(ss([0.9 0.1; 0 0.8], [0; 1], [1 0], 0, 0.1), blkdiag(eye(2), 1), blkdiag(eye(2), 0.1), 'current')));
+R = t(R, 'est.lsim.mimo', @() auswahl(lsim(ss([0.9 0.1; 0 0.8], [1 0; 0 1], [1 0; 1 1], [0 0; 0 0.5], 0.1), [sin((0:49)' / 4), cos((0:49)' / 7)], (0:49)' * 0.1), [1 2 10 25 50 51 60 75 100]));
+R = t(R, 'est.ekf.jacobi', @() filterLauf('ekf', true));
+R = t(R, 'est.ekf.numerisch', @() filterLauf('ekf', false));
+R = t(R, 'est.ukf', @() filterLauf('ukf', false));
 R = t(R, 'sig.butter.4.03', @() nthAlle(@butter, 2, 4, 0.3));
 R = t(R, 'sig.butter.3.06.high', @() nthAlle(@butter, 2, 3, 0.6, 'high'));
 R = t(R, 'sig.filtfilt', @() auswahl(filtfilt([0.2 0.3], [1 -0.5], sin((1:50)' / 3) + (1:50)' / 50), [1 10 25 40 50]));
@@ -415,6 +447,33 @@ try
 catch e
     R(end + 1, :) = {id, [], e.message};
 end
+end
+
+function v = filterLauf(typ, jacobi)
+% Pendel x = [φ; ω], Messung sin(φ) + 0,5·ω; 20 Schritte Korrektur und Vorhersage; Ergebnis: x̂ und P spaltenweise
+f = @(x, u) [x(1) + 0.1 * x(2); x(2) - 0.1 * sin(x(1)) + 0.1 * u];
+h = @(x) sin(x(1)) + 0.5 * x(2);
+if strcmp(typ, 'ekf')
+    obj = extendedKalmanFilter(f, h, [0.5; 0]);
+    if jacobi
+        obj.StateTransitionJacobianFcn = @(x, u) [1 0.1; -0.1 * cos(x(1)) 1];
+        obj.MeasurementJacobianFcn = @(x) [cos(x(1)) 0.5];
+    end
+else
+    obj = unscentedKalmanFilter(f, h, [0.5; 0]);
+end
+obj.ProcessNoise = 0.01 * eye(2);
+obj.MeasurementNoise = 0.1;
+for k = 1:20
+    correct(obj, 0.4 * cos(0.3 * k));
+    predict(obj, 0.2 * sin(0.5 * k));
+end
+v = [obj.State(:); obj.StateCovariance(:)]';
+end
+
+function v = ssAlle(sys)
+% A, B, C, D spaltenweise hintereinander
+v = [sys.A(:); sys.B(:); sys.C(:); sys.D(:)]';
 end
 
 function v = nth(k, n, f, varargin)

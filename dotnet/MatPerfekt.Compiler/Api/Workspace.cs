@@ -87,7 +87,7 @@ namespace MatPerfekt.Scripting
                 case SimResult r: return $"{r.T.Length} Zeitpunkte, {string.Join(", ", r.Scopes.Keys)}";
                 case Model m: return $"{m.Blocks.Count} Blöcke";
                 case Tf t: return $"({Script.PolyString(t.Num, t.Var)}) / ({Script.PolyString(t.Den, t.Var)})" + (t.IsDiscrete ? $", Ts = {Script.Num(t.Ts)}" : "");
-                case Ss s: return $"Ordnung {s.Order}" + (s.IsDiscrete ? $", Ts = {Script.Num(s.Ts)}" : "");
+                case Ss s: return $"Ordnung {s.Order}" + (s.IsSiso ? "" : $", {s.Ny} Ausgänge × {s.Nu} Eingänge") + (s.IsDiscrete ? $", Ts = {Script.Num(s.Ts)}" : "");
                 case Delegate: return "Funktion";
             }
             if (g != null)

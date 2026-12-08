@@ -25,6 +25,7 @@ public sealed partial class ScriptRunner
         global using MatPerfekt.Scripting;
         global using static System.Math;
         global using static MatPerfekt.Scripting.Script;
+        global using Quaternion = MatPerfekt.Scripting.Quaternion;
         """;
     private static readonly CSharpParseOptions ParseOptions = new(LanguageVersion.Latest);
     private static readonly SyntaxTree GlobalUsingsTree = CSharpSyntaxTree.ParseText(GlobalUsings, ParseOptions, "GlobalUsings.cs");

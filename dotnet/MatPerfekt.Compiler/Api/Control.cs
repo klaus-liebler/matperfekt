@@ -140,27 +140,62 @@ namespace MatPerfekt.Scripting
         }
     }
 
-    /// <summary>Zustandsraummodell x' = A x + B u, y = C x + D u (diskret: x[k+1] = …).</summary>
+    /// <summary>
+    /// Zustandsraummodell x' = A x + B u, y = C x + D u (diskret: x[k+1] = …). Mehrere Ein- und Ausgänge (B n×m, C p×n,
+    /// D p×m) für Beobachter, Kalman-Filter und LQG; Übertragungsfunktion, Frequenzgang und Zeitantworten brauchen einen
+    /// Eingang und einen Ausgang: sys[i, j] wählt den Kanal von Eingang j zu Ausgang i.
+    /// </summary>
     public sealed class Ss : Lti
     {
         public Matrix A { get; } public Matrix B { get; } public Matrix C { get; } public Matrix D { get; }
+        /// <summary>Namen der Eingänge und Ausgänge (wie InputName, OutputName), sonst leer.</summary>
+        public string[] InputName { get; init; } = [];
+        public string[] OutputName { get; init; } = [];
 
         public Ss(Matrix a, Matrix b, Matrix c, Matrix d, double ts = 0)
         {
             int n = a.Rows;
             if (!a.IsSquare) throw new ArgumentException("Ss: A muss quadratisch sein");
             if (b.Rows != n || c.Cols != n) throw new ArgumentException($"Ss: Größen passen nicht (A {a.Rows}×{a.Cols}, B {b.Rows}×{b.Cols}, C {c.Rows}×{c.Cols})");
-            if (b.Cols != 1 || c.Rows != 1) throw new ArgumentException("Ss: bisher nur ein Eingang und ein Ausgang (B n×1, C 1×n)");
-            if (d.Length != 1) throw new ArgumentException("Ss: D muss 1×1 sein");
+            if (b.Cols < 1 || c.Rows < 1) throw new ArgumentException("Ss: mindestens ein Eingang (Spalte von B) und ein Ausgang (Zeile von C)");
+            // D = 0 als Zahl steht für die Nullmatrix passender Größe
+            if (d.Length == 1 && d[0, 0] == 0 && (c.Rows > 1 || b.Cols > 1)) d = Matrix.Zeros(c.Rows, b.Cols);
+            if (d.Rows != c.Rows || d.Cols != b.Cols) throw new ArgumentException($"Ss: D muss {c.Rows}×{b.Cols} sein (Ausgänge × Eingänge), nicht {d.Rows}×{d.Cols}");
+            if (ts < 0) throw new ArgumentException("Ss: Abtastzeit muss ≥ 0 sein");
             A = a; B = b; C = c; D = d; Ts = ts;
         }
 
+        private static string Names(string[] n) => n.Length > 0 ? $" ({string.Join(", ", n)})" : "";
         public int Order => A.Rows;
+        /// <summary>Zahl der Eingänge und Ausgänge.</summary>
+        public int Nu => B.Cols;
+        public int Ny => C.Rows;
+        public bool IsSiso => Nu == 1 && Ny == 1;
         public override Ss ToSs() => this;
+
+        /// <summary>Kanal von Eingang input zu Ausgang output (ab 0), wie sys(output, input) in MATLAB.</summary>
+        public Ss this[int output, int input]
+        {
+            get
+            {
+                if (output < 0 || output >= Ny || input < 0 || input >= Nu)
+                    throw new ArgumentOutOfRangeException(null, $"Ss: Kanal [{output}, {input}] gibt es nicht ({Ny} Ausgänge, {Nu} Eingänge, ab 0 gezählt)");
+                return new Ss(A, B.Sub(0, input, Order, 1), C.Sub(output, 0, 1, Order), D.Sub(output, input, 1, 1), Ts)
+                    { Name = Name, InputDelay = InputDelay };
+            }
+        }
+
+        /// <summary>Wirft bei mehreren Ein- oder Ausgängen eine verständliche Meldung.</summary>
+        internal Ss Siso(string who)
+        {
+            if (!IsSiso) throw new InvalidOperationException($"{who}: Das Zustandsmodell hat {Nu} Eingänge und {Ny} Ausgänge. sys[i, j] wählt den Kanal von Eingang j zu Ausgang i");
+            return this;
+        }
 
         /// <summary>G = D + C (sI − A)⁻¹ B über det(sI − A + BC) = det(sI − A)(1 + C (sI − A)⁻¹ B).</summary>
         public override Tf ToTf()
         {
+            Siso("Tf");
             if (Order == 0) return new Tf(new[] { D[0, 0] }, new[] { 1.0 }, Ts) { Name = Name, InputDelay = InputDelay };
             var pa = Poly.Char(A);
             var pbc = Poly.Char(A - B * C);
@@ -172,6 +207,7 @@ namespace MatPerfekt.Scripting
         }
 
         public override string ToString() =>
+            (IsSiso ? "" : $"{Nu} Eingänge{Names(InputName)}, {Ny} Ausgänge{Names(OutputName)}\n\n") +
             $"A =\n{A}\n\nB =\n{B}\n\nC =\n{C}\n\nD =\n{D}" + (IsDiscrete ? $"\n\nTs = {Script.Num(Ts)}" : "") + DelayText;
     }
 
@@ -537,6 +573,7 @@ namespace MatPerfekt.Scripting
         /// <summary>foh: Eingang zwischen den Zeitpunkten linear (sonst gehalten)</summary>
         private static double[] Run(Ss s, double[] t, double[] u, Matrix x0 = null, bool foh = false)
         {
+            s.Siso("Lsim/Step");
             int n = s.Order;
             var y = new double[t.Length];
             var x = x0 ?? Matrix.Zeros(n, 1);

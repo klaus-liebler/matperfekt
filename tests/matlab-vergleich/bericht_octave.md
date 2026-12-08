@@ -5,7 +5,7 @@ Quelle: `octave_ergebnisse.json`, Octave 8.4.0, control 4.0.1, gerechnet 2026-12
 - **Abweichung**: 7
 - gleich: 197
 - dort nicht gerechnet: 22
-- fehlt in der Datei: 84
+- fehlt in der Datei: 110
 
 | Kennung | Ergebnis | Abweichung | Toleranz | Hinweis |
 |---|---|---|---|---|
@@ -265,6 +265,32 @@ Quelle: `octave_ergebnisse.json`, Octave 8.4.0, control 4.0.1, gerechnet 2026-12
 | `bandwidth.g3` | fehlt in der Datei |  | 1E-06 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
 | `bandwidth.integrator` | fehlt in der Datei |  | 1E-06 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
 | `bandwidth.pt1` | fehlt in der Datei |  | 1E-06 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `est.ekf.jacobi` | fehlt in der Datei |  | 1E-10 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `est.ekf.numerisch` | fehlt in der Datei |  | 1E-06 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `est.estim.disk` | fehlt in der Datei |  | 1E-12 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `est.estim.known` | fehlt in der Datei |  | 1E-12 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `est.estim.kont` | fehlt in der Datei |  | 1E-12 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `est.kalman.disk.delayed` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `est.kalman.disk.kest` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `est.kalman.disk.l` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `est.kalman.disk.m` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `est.kalman.disk.nh.kest` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `est.kalman.disk.nh.l` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `est.kalman.disk.nh.m` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `est.kalman.disk.nh.z` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `est.kalman.disk.p` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `est.kalman.disk.z` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `est.kalman.kont.kest` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `est.kalman.kont.l` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `est.kalman.kont.nh.kest` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `est.kalman.kont.nh.l` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `est.kalman.kont.p` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `est.kalman.mimo.l` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `est.lqg.disk` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `est.lqg.disk.current` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `est.lqg.kont` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `est.lsim.mimo` | fehlt in der Datei |  | 1E-10 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `est.ukf` | fehlt in der Datei |  | 1E-06 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
 | `id.armax.2221` | fehlt in der Datei |  | 0.001 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
 | `id.armax.2221.fit` | fehlt in der Datei |  | 0.0001 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
 | `id.armax.2221.std` | fehlt in der Datei |  | 0.02 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
