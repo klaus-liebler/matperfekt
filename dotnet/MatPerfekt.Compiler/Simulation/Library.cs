@@ -30,7 +30,7 @@ public static class Library
         ["RelationalOperator"] = () => new Relational(false), ["CompareToConstant"] = () => new Relational(true), ["LogicalOperator"] = () => new Logical(),
         ["Quantizer"] = () => new Quantizer(), ["Backlash"] = () => new Backlash(), ["ManualSwitch"] = () => new ManualSwitch(), ["MultiportSwitch"] = () => new MultiportSwitch(),
         ["Derivative"] = () => new Derivative(), ["Terminator"] = () => new Terminator(),
-        ["ZeroPole"] = () => new ZeroPole(), ["StateSpace"] = () => new StateSpace(), ["DiscreteTransferFcn"] = () => new DiscreteTransferFcn(), ["DiscreteStateSpace"] = () => new DiscreteStateSpace(), ["RecursiveArx"] = () => new RecursiveArxBlock(),
+        ["ZeroPole"] = () => new ZeroPole(), ["StateSpace"] = () => new StateSpace(), ["DiscreteTransferFcn"] = () => new DiscreteTransferFcn(), ["DiscreteStateSpace"] = () => new DiscreteStateSpace(), ["RecursiveArx"] = () => new RecursiveArxBlock(), ["KalmanFilter"] = () => new KalmanFilterBlock(), ["Luenberger"] = () => new LuenbergerObserver(),
     };
 
     public static IEnumerable<string> Names => Types.Keys;
@@ -1317,5 +1317,155 @@ internal sealed class RecursiveArxBlock : SimBlock
         (theta, thetaN) = (thetaN, theta); (p, pN) = (pN, p); (yHist, yN) = (yN, yHist); (uHist, uN) = (uN, uHist);
         Array.Copy(theta, thetaN, n); Array.Copy(yHist, yN, na); Array.Copy(uHist, uN, uHist.Length);
         e = eN; pending = false;
+    }
+}
+/// <summary>Strecke für Beobachter und Kalman-Filter: A (n·n zeilenweise), B, C (je n), D (eine Zahl), wie der Block Zustandsraum</summary>
+internal readonly record struct ObsData(int N, double[] A, double[] B, double[] C, double D, double[] X0)
+{
+    public static ObsData Of(Ctx c, string x0Name = "Anfangszustand")
+    {
+        double[] a = c.V("A"), b = c.V("B"), cc = c.V("C"), d = c.V("D"), x0 = c.V(x0Name);
+        int n = b.Length;
+        if (n == 0) throw new Exception("B: mindestens ein Wert (Zahl der Zustände)");
+        if (a.Length != n * n) throw new Exception($"A braucht {n}·{n} = {n * n} Werte (zeilenweise), B hat {n}");
+        if (cc.Length != n) throw new Exception($"C braucht {n} Werte wie B");
+        if (d.Length > 1) throw new Exception("D: ein Wert (ein Eingang u, eine Messung y)");
+        if (x0.Length != 0 && x0.Length != n) throw new Exception($"{x0Name}: {n} Werte oder leer");
+        return new(n, a, b, cc, d.Length > 0 ? d[0] : 0, x0.Length > 0 ? x0 : new double[n]);
+    }
+    public static int States(Resolved r) => r.V.TryGetValue("B", out var b) ? b.Length : 0;
+}
+
+/// <summary>
+/// Luenberger-Beobachter x̂' = A·x̂ + B·u + L·(y − C·x̂ − D·u) für eine Strecke mit einem Eingang u und einer Messung y
+/// (wie estim bzw. der Block „State Estimator“). Eingänge u, y; Ausgang x̂ als Vektor.
+/// </summary>
+internal sealed class LuenbergerObserver : SimBlock
+{
+    private ObsData m;
+    private double[] l = [];
+    public override int Inputs(Resolved r) => 2;
+    public override int States(Resolved r) => ObsData.States(r);
+    public override bool Feedthrough(Resolved r) => false;
+    public override int[] Widths(Resolved r, int[] inputs)
+    {
+        if (inputs.Any(w => w != 1)) throw new ArgumentException("Beobachter: u und y müssen Skalare sein");
+        return [Math.Max(1, ObsData.States(r))];
+    }
+    public override void Init(Ctx c)
+    {
+        m = ObsData.Of(c);
+        l = c.V("L");
+        if (l.Length != m.N) throw new Exception($"L braucht {m.N} Werte (einen je Zustand), z. B. aus Place(A', C', Pole)'");
+        m.X0.CopyTo(c.X);
+    }
+    public override void Output(Ctx c) => c.X.CopyTo(c.Y);
+    public override void Derivative(Ctx c)
+    {
+        var x = c.X; var dx = c.Dx;
+        double u = c.U[0], e = c.U[1] - m.D * u;
+        for (int j = 0; j < m.N; j++) e -= m.C[j] * x[j];
+        for (int i = 0; i < m.N; i++)
+        {
+            double v = m.B[i] * u + l[i] * e;
+            for (int j = 0; j < m.N; j++) v += m.A[i * m.N + j] * x[j];
+            dx[i] = v;
+        }
+    }
+}
+
+/// <summary>
+/// Zeitdiskretes Kalman-Filter für x[k+1] = A·x + B·u + w, y = C·x + D·u + v (wie der Block „Kalman Filter“ mit
+/// „aktueller Messung“): je Abtastschritt Korrektur x̂[k|k] = x̂[k|k−1] + M·(y − C·x̂[k|k−1] − D·u), dann Vorhersage.
+/// Zeitvariant rechnet P mit (Anfang P0), stationär nimmt es die Verstärkung aus der Riccati-Gleichung (Grenzwert der Iteration).
+/// Eingänge u, y; Ausgänge x̂[k|k] (Vektor) und ŷ = C·x̂[k|k] + D·u.
+/// </summary>
+internal sealed class KalmanFilterBlock : SimBlock
+{
+    private ObsData m;
+    private double[] q = [], p = [], pN = [], x = [], xN = [], xOut = [], mGain = [];
+    private double r, yHat;
+    private bool stationary, pending;
+    public override int Inputs(Resolved r) => 2;
+    public override int Outputs(Resolved r) => 2;
+    public override int[] Widths(Resolved r, int[] inputs)
+    {
+        if (inputs.Any(w => w != 1)) throw new ArgumentException("Kalman-Filter: u und y müssen Skalare sein");
+        return [Math.Max(1, ObsData.States(r)), 1];
+    }
+    private static double[] Square(double[] v, int n, string name, double fallback)
+    {
+        if (v.Length == 0) v = [fallback];
+        if (v.Length == 1) { var s = new double[n * n]; for (int i = 0; i < n; i++) s[i * n + i] = v[0]; return s; }
+        if (v.Length != n * n) throw new Exception($"{name}: eine Zahl (mal Einheitsmatrix) oder {n}·{n} Werte zeilenweise");
+        return (double[])v.Clone();
+    }
+    public override void Init(Ctx c)
+    {
+        if (!(c.P("Abtastzeit") > 0)) throw new Exception("Die Abtastzeit muss größer als 0 sein");
+        m = ObsData.Of(c, "x0");
+        int n = m.N;
+        q = Square(c.V("Q"), n, "Q", 1);
+        r = c.P("R");
+        if (!(r > 0)) throw new Exception("R (Varianz des Messrauschens) muss größer als 0 sein");
+        p = Square(c.V("P0"), n, "P0", 1); pN = new double[n * n];
+        x = (double[])m.X0.Clone(); xN = new double[n]; xOut = (double[])x.Clone(); mGain = new double[n];
+        stationary = c.P("Form") == 1;
+        if (stationary)
+        {
+            // Riccati-Iteration bis zum Grenzwert: P ← A·(P − P·C'·C·P/(C·P·C' + R))·A' + Q
+            for (int it = 0; it < 100000; it++)
+            {
+                Gain();
+                double change = 0;
+                for (int i = 0; i < n * n; i++) { change = Math.Max(change, Math.Abs(pN[i] - p[i])); p[i] = pN[i]; }
+                if (change <= 1e-13 * (1 + p.Max(Math.Abs))) break;
+                if (it == 99999 || p.Any(v => !double.IsFinite(v))) throw new Exception("Kalman-Filter: Die Riccati-Iteration konvergiert nicht (ist (A, C) beobachtbar?)");
+            }
+            Gain();
+        }
+        yHat = 0; pending = false;
+    }
+    /// <summary>M = P·C'/(C·P·C' + R) aus p, und die Kovarianz nach einem Schritt nach pN</summary>
+    private void Gain()
+    {
+        int n = m.N;
+        var pc = new double[n];
+        for (int i = 0; i < n; i++) { double s = 0; for (int j = 0; j < n; j++) s += p[i * n + j] * m.C[j]; pc[i] = s; }
+        double cpc = r; for (int i = 0; i < n; i++) cpc += m.C[i] * pc[i];
+        for (int i = 0; i < n; i++) mGain[i] = pc[i] / cpc;
+        // Z = P − M·C·P, dann P⁺ = A·Z·A' + Q
+        var z = new double[n * n];
+        for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) z[i * n + j] = p[i * n + j] - mGain[i] * pc[j];
+        for (int i = 0; i < n; i++)
+            for (int j = 0; j < n; j++)
+            {
+                double s = q[i * n + j];
+                for (int a = 0; a < n; a++) { double az = 0; for (int b = 0; b < n; b++) az += z[a * n + b] * m.A[j * n + b]; s += m.A[i * n + a] * az; }
+                pN[i * n + j] = s;
+            }
+    }
+    public override void Output(Ctx c)
+    {
+        int n = m.N;
+        if (c.Major && Js.Hit(c.T, c.P("Abtastzeit")))
+        {
+            if (!stationary) Gain();
+            double u = c.U[0], e = c.U[1] - m.D * u;
+            for (int j = 0; j < n; j++) e -= m.C[j] * x[j];
+            for (int i = 0; i < n; i++) xOut[i] = x[i] + mGain[i] * e;
+            yHat = m.D * u; for (int j = 0; j < n; j++) yHat += m.C[j] * xOut[j];
+            for (int i = 0; i < n; i++) { double v = m.B[i] * u; for (int j = 0; j < n; j++) v += m.A[i * n + j] * xOut[j]; xN[i] = v; }
+            pending = true;
+        }
+        Array.Copy(xOut, c.Y, n);
+        c.Y[n] = yHat;
+    }
+    public override void Update(Ctx c)
+    {
+        if (!pending) return;
+        (x, xN) = (xN, x);
+        if (!stationary) (p, pN) = (pN, p);
+        pending = false;
     }
 }

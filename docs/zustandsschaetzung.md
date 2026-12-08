@@ -142,6 +142,40 @@ Komplementärfilter 0.35 rad, nur Kreisel 1.5 rad
 Roll 30°, Pitch 0°
 ```
 
+## Blöcke im Modell
+
+Zwei Blöcke bringen das ins Blockschaltbild: **Kalman-Filter** (Bibliothek „Diskret“, wie „Kalman Filter“ mit aktueller
+Messung) und **Beobachter (Luenberger)** (Bibliothek „Kontinuierlich“, wie „State Estimator“). Beide haben die Eingänge u und
+die Messung y und geben x̂ als Vektor aus (mit Demux auftrennen), das Kalman-Filter zusätzlich ŷ. Das Kalman-Filter rechnet
+zeitvariant mit P0 (wie `KalmanFilter` im Skript) oder stationär mit der Verstärkung von `Kalman`. Auf dem Gerät laufen sie
+noch nicht (Vektorsignale).
+
+```csharp test
+// Doppelintegrator: nur die Position wird verrauscht gemessen, das Kalman-Filter schätzt auch die Geschwindigkeit
+var m = new Model(10, 0.1);
+var u = m.Add("Sine", new { Amplitude = 1, Frequenz_Hz = 0.2 }, "u");
+var g = m.Add("DiscreteStateSpace", new { A = new[] { 1, 0.1, 0, 1 }, B = new[] { 0.005, 0.1 }, C = new[] { 1.0, 0 }, D = new[] { 0.0 }, Abtastzeit = 0.1 }, "Strecke");
+var g2 = m.Add("DiscreteStateSpace", new { A = new[] { 1, 0.1, 0, 1 }, B = new[] { 0.005, 0.1 }, C = new[] { 0.0, 1 }, D = new[] { 0.0 }, Abtastzeit = 0.1 }, "v wahr");
+var wahr = m.Add("SubOut", null, "v");
+var v = m.Add("Noise", new { Standardabweichung = 0.3, Abtastzeit = 0.1, Startwert_Zufall = 5 }, "Rauschen");
+var s = m.Add("Sum", null, "Messung");
+var kf = m.Add("KalmanFilter", new { A = new[] { 1, 0.1, 0, 1 }, B = new[] { 0.005, 0.1 }, C = new[] { 1.0, 0 }, Q = new[] { 1e-4 }, R = 0.09, Abtastzeit = 0.1 }, "Kalman");
+var dm = m.Add("Demux", new { Ausgaenge = 2 });
+var pos = m.Add("SubOut", null, "Position");
+var vel = m.Add("SubOut", null, "Geschwindigkeit");
+var mess = m.Add("SubOut", null, "y");
+m.Connect(u, g).Connect(g, s.In(0)).Connect(v, s.In(1)).Connect(u, kf.In(0)).Connect(s, kf.In(1))
+ .Connect(kf, dm).Connect(dm.Out(0), pos).Connect(dm.Out(1), vel).Connect(s, mess).Connect(u, g2).Connect(g2, wahr);
+var r = Sim(m);
+Print($"Geschwindigkeit am Ende: wahr {Num(Math.Round(r.Out["v"].Y[^1], 2))}, geschätzt {Num(Math.Round(r.Out["Geschwindigkeit"].Y[^1], 2))}");
+Plot(r.Out["y"].T, r.Out["y"].Y, "Messung");
+Plot(r.Out["Position"].T, r.Out["Position"].Y, "Kalman");
+```
+
+```text
+Geschwindigkeit am Ende: wahr 0, geschätzt 0.02
+```
+
 ## MATLAB-Vergleich
 
 `tests/matlab-vergleich/matlab_vergleich.m` rechnet dieselben Aufgaben in MATLAB (Kennungen `est.*`). Die Schätzer werden mit

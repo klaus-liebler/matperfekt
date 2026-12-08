@@ -301,6 +301,8 @@ Klaus: „Lücke bei Sensor Fusion and Tracking Toolbox schließen“. Lehrkern,
 
 Beispiele: verrauschte Füllstands-/Schwebekörpermessung filtern, Lageschätzung. Tests gegen nachgebildete Doku-Beispiele.
 
+**Erledigt 8.12.2026:** `Api/Estimation.cs` (Kalman, Estim, Lqg, Lsim für mehrere Ein-/Ausgänge; `Ss` dafür mit B n×m, C p×n), `Api/Filters.cs` (KalmanFilter, ExtendedKalmanFilter, UnscentedKalmanFilter, ComplementaryFilter, ImuFilter, Quaternion), Blöcke „Kalman-Filter“ und „Beobachter (Luenberger)“ (nur Simulation, Vektorsignale fehlen auf dem Gerät). Tests `EstimationTests`, `EstimatorBlockTests`, 26 Aufgaben im MATLAB-Vergleich; Anleitung `docs/zustandsschaetzung.md`. Offen: IMU am ESP32 mit echtem Sensor (Hardwaretest), AHRS mit Magnetometer.
+
 ### MPC: Model Predictive Control Toolbox (P2, L)
 
 Klaus: „Model Predictive Control Toolbox mit in die Roadmap aufnehmen!“ Baut auf Ss, Identifikation und Kalman-Filter auf.

@@ -25,7 +25,7 @@ Automatisierungstechnik im Bachelor. **Im Browser:** ob und wie es ohne Server g
 | C2000 Microcontroller Blockset | nicht geplant | Ersatz: generische Firmware für ESP32-S3 und Arduino Mega | mittel | nur über eigene Firmware |
 | Communications Toolbox | nicht geplant | – | gering | – |
 | Computer Vision Toolbox | nicht geplant | – | gering | – |
-| Control System Toolbox | weitgehend (SISO) | Tf/Zpk/Ss, Feedback/Series/Parallel, Step/Impulse/Lsim, Bode/Margin/Allmargin/Nyquist/Nichols/Pzmap/Rlocus, StepInfo, Damp, C2d, Pade, Acker/Place, Ctrb/Obsv/Gram, Lyap/Care/Lqr, Pidtune, Pidstd, PID Tuner und SISO-Tool als Fenster. Offen: MIMO (Roadmap P2), `d2c`, `ss2ss`/`canon`, Kalman-Filter | hoch | ja |
+| Control System Toolbox | weitgehend (SISO) | Tf/Zpk/Ss, Feedback/Series/Parallel, Step/Impulse/Lsim, Bode/Margin/Allmargin/Nyquist/Nichols/Pzmap/Rlocus, StepInfo, Damp, C2d, Pade, Acker/Place, Ctrb/Obsv/Gram, Lyap/Care/Lqr, Pidtune, Pidstd, PID Tuner und SISO-Tool als Fenster, D2c, Kalman/Estim/Lqg, EKF/UKF; Ss mit mehreren Ein-/Ausgängen (Lsim, Kalman), sonst je Kanal. Offen: MIMO-Frequenzgang, `ss2ss`/`canon` | hoch | ja |
 | Curve Fitting Toolbox | teilweise | Polyfit/Polyval, Interp1, Kennlinien mit Spline | mittel | ja |
 | DDS Blockset | nicht geplant | – | gering | – |
 | DSP HDL Toolbox | nicht geplant | – | gering | – |
@@ -84,7 +84,7 @@ Automatisierungstechnik im Bachelor. **Im Browser:** ob und wie es ohne Server g
 | Robust Control Toolbox | Roadmap | `norm` (H2/H∞), `loopsens`, `ureal`-light (Phase 2, P3); Sigma vorhanden | mittel | ja |
 | STM32 Microcontroller Blockset | Roadmap | Firmware für Nucleo-H743 über USB-OTG, gleiches Protokoll (Vorgabe 3, Phase 6, P2) | hoch | WebUSB |
 | Satellite Communications Toolbox | nicht geplant | – | gering | – |
-| Sensor Fusion and Tracking Toolbox | Roadmap | Lehrkern: Kalman/EKF/UKF, Beobachter, Komplementärfilter, IMU-Lage (Roadmap 8.12.2026); ohne Radar/Mehrziel-Tracking | mittel | ja |
+| Sensor Fusion and Tracking Toolbox | Lehrkern | Seit 8.12.2026: KalmanFilter/EKF/UKF mit Predict/Correct, ComplementaryFilter, ImuFilter (Quaternion), Blöcke „Kalman-Filter“ und „Beobachter (Luenberger)“ (docs/zustandsschaetzung.md); ohne Radar/Mehrziel-Tracking, ohne Magnetometer (AHRS) | mittel | ja |
 | SerDes Toolbox | nicht geplant | – | gering | – |
 | Signal Integrity Toolbox | nicht geplant | – | gering | – |
 | Signal Processing Toolbox | teilweise | Fft/Ifft, Filter, Hann/Hamming, Pwelch, Xcorr, Rauschquelle, Spektrum am Scope | mittel | ja |
