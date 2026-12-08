@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { runCSharpScript } from '../src/csharp/dotnet';
 import { createScriptHost, type HostIO } from '../src/script/host';
+import type { Model } from '../src/engine/model';
 import { cellsHtml, formulaSvg, liveCells, markdown, type LivePrint } from '../src/script/live';
 import { isReport, report } from '../src/script/publish';
 import './core';
@@ -24,7 +25,7 @@ Print(a[5]);`;
 
 async function live(source: string) {
   const prints: LivePrint[] = [];
-  const io: HostIO = { print: (text, line) => prints.push({ text, line: line ?? -1, kind: 'out' }), simulate: () => { throw new Error('-'); }, show: () => {}, current: () => undefined };
+  const io: HostIO = { print: (text, line) => prints.push({ text, line: line ?? -1, kind: 'out' }), simulate: () => { throw new Error('-'); }, show: () => {}, current: () => undefined as unknown as Model };
   const { host, figures } = createScriptHost(io);
   const r = await runCSharpScript(source, host, undefined, 'RunLive');
   return { prints, figures, error: r.error ?? undefined, errorLine: r.errorLine, ok: r.success };

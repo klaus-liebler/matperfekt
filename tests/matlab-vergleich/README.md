@@ -1,6 +1,6 @@
 # MatPerfekt gegen MATLAB
 
-`matlab_vergleich.m` rechnet 474 Aufgaben quer durch die Skript-API in MATLAB und schreibt die Ergebnisse nach
+`matlab_vergleich.m` rechnet 485 Aufgaben quer durch die Skript-API in MATLAB und schreibt die Ergebnisse nach
 `matlab_ergebnisse.json`. `dotnet/MatPerfekt.Tests/MatlabVergleichTests.cs` rechnet dieselben Aufgaben (gleiche Kennungen)
 in MatPerfekt und vergleicht mit Toleranzen.
 

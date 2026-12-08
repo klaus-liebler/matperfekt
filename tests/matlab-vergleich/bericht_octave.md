@@ -5,7 +5,7 @@ Quelle: `octave_ergebnisse.json`, Octave 8.4.0, control 4.0.1, gerechnet 2026-12
 - **Abweichung**: 7
 - gleich: 197
 - dort nicht gerechnet: 22
-- fehlt in der Datei: 248
+- fehlt in der Datei: 259
 
 | Kennung | Ergebnis | Abweichung | Toleranz | Hinweis |
 |---|---|---|---|---|
@@ -305,6 +305,17 @@ Quelle: `octave_ergebnisse.json`, Octave 8.4.0, control 4.0.1, gerechnet 2026-12
 | `est.lqg.kont` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
 | `est.lsim.mimo` | fehlt in der Datei |  | 1E-10 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
 | `est.ukf` | fehlt in der Datei |  | 1E-06 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `graf.contourc.1.linien` | fehlt in der Datei |  | 0 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `graf.contourc.1.n` | fehlt in der Datei |  | 0 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `graf.contourc.1.x` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `graf.contourc.1.y` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `graf.contourc.m2.x` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `graf.contourc.m2.y` | fehlt in der Datei |  | 1E-08 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `graf.contourc.n5.hoehen` | fehlt in der Datei |  | 1E-12 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `graf.meshgrid.x` | fehlt in der Datei |  | 0 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `graf.meshgrid.y` | fehlt in der Datei |  | 0 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `graf.peaks` | fehlt in der Datei |  | 1E-12 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
+| `graf.peaks.xy` | fehlt in der Datei |  | 1E-12 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
 | `id.armax.2221` | fehlt in der Datei |  | 0.001 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
 | `id.armax.2221.fit` | fehlt in der Datei |  | 0.0001 | in der Datei nicht vorhanden (m-File neu laufen lassen) |
 | `id.armax.2221.std` | fehlt in der Datei |  | 0.02 | in der Datei nicht vorhanden (m-File neu laufen lassen) |

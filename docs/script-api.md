@@ -808,6 +808,11 @@ Funktionen ohne `Response` im Namen zeichnen in das aktuelle Diagramm und geben 
 | `bar(y)`, `bar(x,y)` | `Bar(y)`, `Bar(x, y, "Name")`; mehrere `Bar` stehen nebeneinander |
 | `text(x,y,txt)` | `Text(x, y, "Text")` |
 | `exportgraphics(gcf,'bild.svg')` | `Exportgraphics("bilder/bild.svg")` schreibt die aktuelle Figure als SVG in den Projektordner; PNG und SVG (mit Zeichnungen) auch über die Knöpfe am Diagramm und im Scope-Fenster |
+| `[X,Y] = meshgrid(x,y)`, `Z = X.*exp(-X.^2-Y.^2)`, `peaks(n)` | `var (X, Y) = Meshgrid(x, y);` (beide y.Length × x.Length), `var Z = Map2(X, Y, (x, y) => x * Exp(-x*x - y*y));`, `Peaks(49)`, `Peaks(X, Y)` |
+| `surf(X,Y,Z)`, `mesh(X,Y,Z)`, `surf(Z)`, `plot3(x,y,z)` | `Surf(X, Y, Z)` (Vierecke nach z eingefärbt), `Mesh(X, Y, Z)` (nur Kanten), `Surf(Z)`, `Surf(x, y, Z)` mit Vektoren, `Plot3(x, y, z, "Name", style)`; gezeichnet in Parallelprojektion von hinten nach vorn (Maleralgorithmus, keine sich durchdringenden Flächen). Ziehen mit der Maus dreht wie `rotate3d` |
+| `view(az,el)`, `view(2)`, `view(3)`, `zlabel`, `zlim` | `View(30, 45)`, `View(2)` (Draufsicht), `View(3)` (−37,5°, 30°, Vorgabe), `ZLabel("z")`, `Zlim(-1, 1)` |
+| `colormap jet`, `colorbar` | `Colormap("jet")` (parula, jet, turbo, viridis, hot, cool, gray), `Colorbar()` |
+| `contour(X,Y,Z)`, `contour(Z,n)`, `contour(X,Y,Z,levels)`, `C = contourc(x,y,Z,levels)` | `Contour(X, Y, Z)` (etwa zehn runde Höhen), `Contour(Z, n)` (n Höhen gleichmäßig zwischen Minimum und Maximum, wie MATLAB), `Contour(X, Y, Z, new[] { 0.5, 1.0 })`, Farben aus der Colormap; `Contourc(x, y, Z, levels)` rechnet nur. Ergebnis: Linienzüge mit `Level`, `X`, `Y` (geschlossen: letzter Punkt = erster) |
 
 ### Beispiele
 
@@ -860,6 +865,22 @@ Print($"ohne Fenster: T_B = {Num(Math.Round(roh.TB, 2))} s");
 ```text
 geglättet: T_E = 0.27 s, T_B = 2.78 s
 ohne Fenster: T_B = 0.33 s
+```
+
+```csharp test
+// 3D: Fläche, Blickrichtung, Farbskala; Höhenlinien eines Paraboloids sind Kreise mit Radius √h
+var (X, Y) = Meshgrid(Linspace(-2, 2, 41));
+var Z = Map2(X, Y, (x, y) => x * x + y * y);
+Surf(X, Y, Z); View(30, 40); Colorbar(); ZLabel("x² + y²");
+foreach (var l in Contourc(Linspace(-2, 2, 41), Linspace(-2, 2, 41), Z, [1.0, 4.0]))
+    Print($"Höhe {Num(l.Level)}: {l.X.Length} Punkte, Radius {Num(Math.Sqrt(l.X[0] * l.X[0] + l.Y[0] * l.Y[0]))}");
+Print(Num(Peaks(49)[24, 24]));
+```
+
+```text
+Höhe 1: 77 Punkte, Radius 0.99889
+Höhe 4: 157 Punkte, Radius 1.9996
+0.98101
 ```
 
 #### Zeichnen in Diagrammen: Geraden, Tangenten, Schnittpunkte

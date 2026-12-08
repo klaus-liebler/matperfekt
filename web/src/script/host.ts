@@ -14,6 +14,7 @@ import type { Interpreter } from '../ui/mathtext';
 import { applyMasks, applyQuery, findModel, type SimQuery } from './sim-request';
 import { findFile, targetPath } from './data-files';
 import { figureSvg } from '../ui/figure-render';
+import { colormapColor, type Line3, type Surface3 } from '../ui/plot3d';
 import type { LinSpec } from '../engine/sim-core';
 
 /** Meldung eines interaktiven Skripts an die Oberfläche (Api/Ui.cs, Ui.Send): op und je nach op weitere Felder */
@@ -48,13 +49,16 @@ export interface Axes {
   hold?: boolean;
   /** Formelsatz je Beschriftung (Title(…, interpreter: "latex")), Vorgabe "tex" */
   interpreters?: Interpreters;
+  /** 3D (Api/Graphics3D.cs): Flächen, Raumkurven, Blickrichtung [az, el] in Grad, z-Achse, Farbtabelle, Farbskala */
+  surfaces?: Surface3[]; lines3?: Line3[]; view?: [number, number]; zlabel?: string; zlim?: [number | null, number | null];
+  colormap?: string; colorbar?: boolean;
 }
 export interface Figure { title: string; rows: number; cols: number; axes: Axes[]; interpreter?: Interpreter;
   /** Live-Skript: Zeile (0-basiert) der letzten Anweisung, die das Diagramm geändert hat */
   line?: number }
 
 /** Ops, die Diagramme ändern */
-export const DRAW_OPS = new Set(['figure', 'subplot', 'redraw', 'guide', 'band', 'fill', 'point', 'handle', 'labels', 'hold', 'yyaxis', 'legend', 'plot', 'patch', 'hgtransform', 'hg-set', 'al-add', 'al-clear', 'sgtitle']);
+export const DRAW_OPS = new Set(['figure', 'subplot', 'redraw', 'guide', 'band', 'fill', 'point', 'handle', 'labels', 'hold', 'yyaxis', 'legend', 'plot', 'patch', 'hgtransform', 'hg-set', 'al-add', 'al-clear', 'sgtitle', 'surf', 'plot3', 'contour']);
 
 const newAxes = (row = 0, col = 0, rowSpan = 1, colSpan = 1): Axes =>
   ({ row, col, rowSpan, colSpan, title: '', xlabel: '', ylabel: '', xlim: [null, null], ylim: [null, null], xscale: 'linear', series: [] });
@@ -157,6 +161,7 @@ export function describeBlocks(): string {
 function clearAxes(a: Axes) {
   a.series = a.series.filter(s => (s.axis ?? 'left') !== (a.yaxis ?? 'left'));
   delete a.lines; delete a.bands; delete a.fills; delete a.points; delete a.handles; delete a.patches; delete a.groups;
+  delete a.surfaces; delete a.lines3;
 }
 
 /** figures: vorhandene Diagramme. Der erste Plot ersetzt sie, Figure() und Subplot() ergänzen sie, Title() usw. beschriften sie. */
@@ -336,6 +341,29 @@ export function createScriptHost(io: HostIO, figures: Figure[] = []): { host: Sc
         const files = (io.files ??= {}), f = targetPath(files, q.name, /\.svg$/i);
         if (!('path' in f)) return JSON.stringify(f);
         io.writeFile(f.path, figureSvg(figure(), q.width, q.height));
+        return 'null';
+      }
+      case 'surf': case 'plot3': {
+        fresh();
+        const a = currentAxes(), n = (v: (number | null)[]) => v.map(e => e ?? NaN);
+        if (a.hold === false) clearAxes(a);
+        changes++;
+        if (op === 'surf') {
+          const q = JSON.parse(json) as Omit<Surface3, 'x' | 'y' | 'z'> & { x: (number | null)[]; y: (number | null)[]; z: (number | null)[] };
+          (a.surfaces ??= []).push({ ...q, x: n(q.x), y: n(q.y), z: n(q.z) });
+        } else {
+          const q = JSON.parse(json) as Omit<Line3, 'x' | 'y' | 'z'> & { x: (number | null)[]; y: (number | null)[]; z: (number | null)[] };
+          (a.lines3 ??= []).push({ ...q, x: n(q.x), y: n(q.y), z: n(q.z) });
+        }
+        return 'null';
+      }
+      case 'contour': {
+        fresh();
+        const q = JSON.parse(json) as { lo: number; hi: number; lines: { level: number; x: (number | null)[]; y: (number | null)[] }[] };
+        const a = currentAxes(), n = (v: (number | null)[]) => v.map(e => e ?? NaN);
+        if (a.hold === false) clearAxes(a);
+        changes++;
+        for (const l of q.lines) a.series.push({ x: n(l.x), y: n(l.y), label: '', nolegend: true, width: 1.5, color: colormapColor(a.colormap, l.level, q.lo, q.hi) });
         return 'null';
       }
       case 'plot': {

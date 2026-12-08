@@ -40,6 +40,9 @@ export function seriesOf(a: Axes): PlotSeries[] {
   return placed<Series>(a, a.series, (s, m) => ({ ...s, ...apply(m, s.x, s.y) }))!;
 }
 
+/** 3D-Diagramm (Surf, Mesh, Plot3)? */
+export const is3d = (a: Axes) => !!(a.surfaces?.length || a.lines3?.length);
+
 /** Optionen für drawPlot aus einem Teilbild; extra: z. B. Messlinien */
 export function axesOptions(a: Axes, extra: PlotOptions = {}): PlotOptions {
   return {
@@ -48,7 +51,12 @@ export function axesOptions(a: Axes, extra: PlotOptions = {}): PlotOptions {
     patches: placed(a, a.patches, (p, m) => ({ ...p, ...apply(m, p.x, p.y) })),
     points: placed(a, a.points, (q, m) => { const r = apply(m, [q.x], [q.y]); return { ...q, x: r.x[0], y: r.y[0] }; }),
     grid: a.grid, legend: a.legend, ylabel2: a.ylabel2, ylim2: a.ylim2,
-    interpreters: { title: 'tex', xlabel: 'tex', ylabel: 'tex', ylabel2: 'tex', legend: 'tex', text: 'tex', ...a.interpreters }, ...extra,
+    interpreters: { title: 'tex', xlabel: 'tex', ylabel: 'tex', ylabel2: 'tex', legend: 'tex', text: 'tex', ...a.interpreters },
+    ...(is3d(a) ? { three: {
+      view: a.view ?? [-37.5, 30], surfaces: a.surfaces ?? [], lines: a.lines3 ?? [], title: a.title, xlabel: a.xlabel, ylabel: a.ylabel, zlabel: a.zlabel,
+      xlim: a.xlim, ylim: a.ylim, zlim: a.zlim, colormap: a.colormap, colorbar: a.colorbar, grid: a.grid,
+      interpreters: { title: a.interpreters?.title ?? 'tex', xlabel: a.interpreters?.xlabel ?? 'tex', ylabel: a.interpreters?.ylabel ?? 'tex', zlabel: 'tex' },
+    } } : {}), ...extra,
   };
 }
 

@@ -680,7 +680,7 @@ namespace MatPerfekt.Scripting
         private static void Label(string key, string text, string interpreter) => Ask("labels", w =>
         {
             w.WriteString(key, text ?? "");
-            if (interpreter != null) w.WriteString("interpreter", CheckInterpreter(interpreter, key switch { "title" => "Title", "xlabel" => "XLabel", _ => "YLabel" }));
+            if (interpreter != null) w.WriteString("interpreter", CheckInterpreter(interpreter, key switch { "title" => "Title", "xlabel" => "XLabel", "zlabel" => "ZLabel", _ => "YLabel" }));
         });
 
         /// <summary>"tex", "latex" oder "none" (Groß-/Kleinschreibung egal)</summary>

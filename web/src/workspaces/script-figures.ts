@@ -12,7 +12,7 @@ import { scripts } from '../script/engine';
 import type { Axes, Figure } from '../script/host';
 import { measureTable } from '../ui/measure-table';
 import { drawPlot, type Plotted } from '../ui/scope';
-import { axesOptions, figureTop, paintFigure, seriesOf } from '../ui/figure-render';
+import { axesOptions, figureTop, is3d, paintFigure, seriesOf } from '../ui/figure-render';
 import { isPlain, richBox } from '../ui/mathtext';
 import { DrawTools } from '../ui/draw-tools';
 import { paintDrawings, type Drawing } from '../ui/drawings';
@@ -118,6 +118,7 @@ export class ScriptFigures extends LitElement {
 
   /** Zieht einen Griff (Interact) oder die nähere Messlinie im Teilbild a. */
   private grab(e: MouseEvent, a: Axes) {
+    if (is3d(a) && !e.button) { this.rotate(e, a); return; }
     const c = this.cursors.get(a), p = this.plotted.get(a), canvas = e.currentTarget as HTMLCanvasElement;
     if (p && !e.button && a.handles?.length && this.drag(e, a, p, canvas)) return;
     const f = scripts.figures.find(x => x.axes.includes(a));
@@ -130,6 +131,19 @@ export class ScriptFigures extends LitElement {
     set(e);
     const w = canvas.ownerDocument.defaultView!, up = () => { w.removeEventListener('mousemove', set); w.removeEventListener('mouseup', up); };
     w.addEventListener('mousemove', set);
+    w.addEventListener('mouseup', up);
+  }
+
+  /** 3D-Diagramm drehen (wie rotate3d): waagrecht der Azimut, senkrecht die Elevation */
+  private rotate(e: MouseEvent, a: Axes) {
+    e.preventDefault();
+    const [az0, el0] = a.view ?? [-37.5, 30], x0 = e.clientX, y0 = e.clientY;
+    const move = (ev: MouseEvent) => {
+      a.view = [Math.round(az0 - (ev.clientX - x0) * 0.5), Math.round(Math.max(-90, Math.min(90, el0 + (ev.clientY - y0) * 0.5)))];
+      this.draw();
+    };
+    const w = (e.currentTarget as HTMLElement).ownerDocument.defaultView!, up = () => { w.removeEventListener('mousemove', move); w.removeEventListener('mouseup', up); };
+    w.addEventListener('mousemove', move);
     w.addEventListener('mouseup', up);
   }
 

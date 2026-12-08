@@ -1,9 +1,9 @@
 # Vergleich MatPerfekt gegen MATLAB
 
-Quelle: `matlab_ergebnisse.json`, MATLAB 25.2.0.3150157 (R2025b) Update 4, Control System Toolbox 25.2, gerechnet 2026-12-08 13:06:02. Erzeugt von `MatlabVergleichTests.Bericht`.
+Quelle: `matlab_ergebnisse.json`, MATLAB 25.2.0.3150157 (R2025b) Update 4, Control System Toolbox 25.2, gerechnet 2026-12-08 13:16:28. Erzeugt von `MatlabVergleichTests.Bericht`.
 
 - nur Info: 8
-- gleich: 466
+- gleich: 477
 
 | Kennung | Ergebnis | Abweichung | Toleranz | Hinweis |
 |---|---|---|---|---|
@@ -107,6 +107,17 @@ Quelle: `matlab_ergebnisse.json`, MATLAB 25.2.0.3150157 (R2025b) Update 4, Contr
 | `fft.winkel` | gleich | 1.45e-15 | 1E-09 |  |
 | `freqresp.diskret` | gleich | 2.23e-15 | 1E-09 |  |
 | `freqresp.g2` | gleich | 1.62e-16 | 1E-09 |  |
+| `graf.contourc.1.linien` | gleich | 0e+0 | 0 |  |
+| `graf.contourc.1.n` | gleich | 0e+0 | 0 |  |
+| `graf.contourc.1.x` | gleich | 0e+0 | 1E-08 |  |
+| `graf.contourc.1.y` | gleich | 0e+0 | 1E-08 |  |
+| `graf.contourc.m2.x` | gleich | 0e+0 | 1E-08 |  |
+| `graf.contourc.m2.y` | gleich | 0e+0 | 1E-08 |  |
+| `graf.contourc.n5.hoehen` | gleich | 1.22e-15 | 1E-12 |  |
+| `graf.meshgrid.x` | gleich | 0e+0 | 0 |  |
+| `graf.meshgrid.y` | gleich | 0e+0 | 0 |  |
+| `graf.peaks` | gleich | 0e+0 | 1E-12 |  |
+| `graf.peaks.xy` | gleich | 0e+0 | 1E-12 |  |
 | `id.armax.2221` | gleich | 3.93e-4 | 0.001 |  |
 | `id.armax.2221.fit` | gleich | 6.37e-8 | 0.0001 |  |
 | `id.armax.2221.std` | gleich | 7.31e-6 | 0.02 |  |

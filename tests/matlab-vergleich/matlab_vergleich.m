@@ -614,6 +614,22 @@ R = t(R, 'rob.loopsens.mimo.so', @() lsens(Sg, RbCm, 'So'));
 R = t(R, 'rob.loopsens.mimo.ti', @() lsens(Sg, RbCm, 'Ti'));
 R = t(R, 'rob.loopsens.mimo.stabil', @() lsens(Sg, RbCm, 'Stable'));
 
+%% ---------------- 3D-Grafik: meshgrid, peaks, contourc ----------------
+[GrX, GrY] = meshgrid(1:4, [10 20 30]);
+GrV = linspace(-3, 3, 25);
+GrZ = peaks(25);
+R = t(R, 'graf.meshgrid.x', @() GrX);
+R = t(R, 'graf.meshgrid.y', @() GrY);
+R = t(R, 'graf.peaks', @() peaks(5));
+R = t(R, 'graf.peaks.xy', @() peaks([0 0.5; 1 -1], [0 0.5; -2 2]));
+R = t(R, 'graf.contourc.1.n', @() kontur(GrV, GrV, GrZ, 1, 'n'));
+R = t(R, 'graf.contourc.1.x', @() kontur(GrV, GrV, GrZ, 1, 'x'));
+R = t(R, 'graf.contourc.1.y', @() kontur(GrV, GrV, GrZ, 1, 'y'));
+R = t(R, 'graf.contourc.1.linien', @() kontur(GrV, GrV, GrZ, 1, 'linien'));
+R = t(R, 'graf.contourc.m2.x', @() kontur(GrV, GrV, GrZ, -2, 'x'));
+R = t(R, 'graf.contourc.m2.y', @() kontur(GrV, GrV, GrZ, -2, 'y'));
+R = t(R, 'graf.contourc.n5.hoehen', @() konturHoehen(GrZ, 5));
+
 schreiben(datei, R);
 fprintf('%d Aufgaben, %d mit Fehler, geschrieben nach %s\n', size(R, 1), sum(~cellfun(@isempty, R(:, 3))), datei);
 end
@@ -764,6 +780,29 @@ switch feld
     case 'Poles', v = pole(feedback(P, C));
 end
 if ~isnumeric(v), v = norm(v, inf, 1e-12); end
+end
+
+function v = kontur(x, y, Z, h, feld)
+% contourc für eine Höhe: Zahl der verschiedenen Punkte, ihre x- bzw. y-Werte (sortiert, gerundet), Zahl der Linienzüge
+C = contourc(x, y, Z, [h h]);
+P = zeros(0, 2); n = 0; k = 1;
+while k < size(C, 2)
+    m = C(2, k); P = [P; C(:, k + 1:k + m)']; n = n + 1; k = k + m + 1; %#ok<AGROW>
+end
+P = unique(round(P * 1e9) / 1e9, 'rows');
+switch feld
+    case 'n', v = size(P, 1);
+    case 'x', v = sort(P(:, 1))';
+    case 'y', v = sort(P(:, 2))';
+    case 'linien', v = n;
+end
+end
+
+function v = konturHoehen(Z, n)
+% die Höhen, die contourc(Z, n) wählt
+C = contourc(Z, n); v = []; k = 1;
+while k < size(C, 2), v(end + 1) = C(1, k); k = k + C(2, k) + 1; end %#ok<AGROW>
+v = unique(v);
 end
 
 function schreiben(datei, R)

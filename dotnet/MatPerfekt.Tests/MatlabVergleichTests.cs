@@ -341,6 +341,7 @@ public partial class MatlabVergleichTests
         .. NumerikAufgaben,
         .. StatistikAufgaben,
         .. RobustAufgaben,
+        .. GrafikAufgaben,
     ];
 
     // margin rechnet MATLAB auf etwa 1e-4 genau (siehe margin.*), allmargin ebenso. Totzeit: unendlich viele

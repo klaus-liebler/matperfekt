@@ -1,5 +1,6 @@
 import { SERIES } from '@klaus-liebler/ui-shell/ui/colors.ts';
 import { fillRich, richBox, type Interpreter } from './mathtext';
+import { drawPlot3On, type Three } from './plot3d';
 /** Linienfarben auf dunklem Grund (Scope-Fenster) */
 export const DARK_SERIES = ['#facc15', '#38bdf8', '#fb7185', '#4ade80', '#c084fc', '#fb923c', '#2dd4bf', '#e2e8f0'];
 const LIGHT = { grid: '#e3e6ec', fine: '#f0f2f5', label: '#667', text: '#334', empty: '#99a', legend: 'rgba(255,255,255,0.85)', series: SERIES as readonly string[] };
@@ -75,6 +76,8 @@ export interface PlotOptions {
   ylabel2?: string; ylim2?: [number | null, number | null];
   /** Formelsatz je Beschriftung wie MATLABs Interpreter (Vorgabe "tex"); text: Hilfslinien, Text, Griffe */
   interpreters?: Interpreters;
+  /** 3D-Diagramm (plot3d.ts): ersetzt alles Zweidimensionale */
+  three?: Omit<Three, 'colors'>;
 }
 export interface Interpreters { title?: Interpreter; xlabel?: Interpreter; ylabel?: Interpreter; ylabel2?: Interpreter; legend?: Interpreter; text?: Interpreter }
 
@@ -151,6 +154,7 @@ const grow = (r: Range, v: number) => { if (Number.isFinite(v)) { if (v < r.lo) 
 /** Liniendiagramm in einen Zeichenkontext der Größe w × h (Canvas oder SvgContext). */
 export function drawPlotOn(g: Ctx2D, w: number, h: number, input: PlotSeries[], opts: PlotOptions = {}): Plotted | undefined {
   const c = opts.dark ? DARK : LIGHT;
+  if (opts.three) return drawPlot3On(g, w, h, { ...opts.three, colors: c.series });
   const logX = opts.xscale === 'log', gridOn = opts.grid !== false;
   // Bei log. Achse wird intern mit log10(x) gerechnet; x ≤ 0 fällt weg
   const series = logX ? input.map(s => ({ ...s, x: Array.from(s.x, v => (v > 0 ? Math.log10(v) : NaN)) })) : input;

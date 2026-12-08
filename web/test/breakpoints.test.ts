@@ -40,8 +40,8 @@ describe('Haltepunkte', () => {
     expect(Math.abs(r.t[hit.step] - 0.8)).toBeLessThanOrEqual(0.01 + 1e-9); // erster Schritt ab der Zeitkonstante
     // das ursprüngliche Modell bleibt unverändert, der Haltepunkt wird mit gespeichert
     expect(m.blocks).toHaveLength(3);
-    const back = parse(serialize({ name: 'h', model: m })).model;
+    const back = parse(serialize({ name: 'h', model: m, csharp: '' })).model;
     expect(back.lines[1].halt).toEqual(m.lines[1].halt);
-    expect(() => parse(serialize({ name: 'h', model: { ...m, lines: [{ ...m.lines[1], halt: { op: '=' as '>', value: 1 } }] } }))).toThrow(/Ungültige Linie/);
+    expect(() => parse(serialize({ name: 'h', csharp: '', model: { ...m, lines: [{ ...m.lines[1], halt: { op: '=' as '>', value: 1 } }] } }))).toThrow(/Ungültige Linie/);
   });
 });
