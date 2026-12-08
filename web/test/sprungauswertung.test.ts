@@ -36,7 +36,7 @@ describe('Sprungantwort auswerten (Strejc)', () => {
   beforeAll(async () => {
     const src = readFileSync(resolve(import.meta.dirname, '../tutorials/regelungstechnik/sprungauswertung.cs'), 'utf8');
     const r = await runCSharpScript(src, createScriptHost(io).host);
-    expect(r.success, r.error).toBe(true);
+    expect(r.success, r.error ?? undefined).toBe(true);
     await send({ Messrauschen: false, a: [TE, 110], b: [TE + TB, 180] });
   }, 120_000);
 

@@ -33,7 +33,7 @@ describe('Tutorial-Versuche', () => {
     expect(b, `public/tutorials/${dir}.json fehlt`).toBeDefined();
     expect(b!.api, 'Skript-API geändert: node scripts/tutorial.mjs neu ausführen').toBe(dn.ScriptApiVersion());
     for (const x of b!.chapters.flatMap(c => c.experiments)) {
-      expect(x.script, `${x.id}: Quelltext geändert, neu bündeln`).toBe(readFileSync(join(root, dir, `${x.id}.cs`), 'utf8'));
+      expect(x.script, `${x.id}: Quelltext geändert, neu bündeln`).toBe(readFileSync(join(root, dir, `${x.id}.cs`), 'utf8').replace(/\r\n/g, '\n'));
       expect(x.compiled, x.id).toBeTruthy();
     }
   });

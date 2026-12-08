@@ -62,9 +62,9 @@ describe('Lage eines Blocks', () => {
 
   it('im Modell gespeichert; ungültige Angaben werden beim Laden abgewiesen', () => {
     const model = { blocks: [{ id: 'G', type: 'Gain', x: 0, y: 0, params: { K: 2 }, size: [60, 50] as [number, number], rot: 90 as const, flip: true }], lines: [], stopTime: 1, step: 0.01, solver: 'rk4' as const };
-    const back = parse(serialize({ name: 'M', model })).model.blocks[0];
+    const back = parse(serialize({ name: 'M', model, csharp: '' })).model.blocks[0];
     expect([back.size, back.rot, back.flip]).toEqual([[60, 50], 90, true]);
-    const bad = (b: object) => () => parse(serialize({ name: 'M', model: { ...model, blocks: [{ ...model.blocks[0], ...b }] } as never }));
+    const bad = (b: object) => () => parse(serialize({ name: 'M', model: { ...model, blocks: [{ ...model.blocks[0], ...b }] } as never, csharp: '' }));
     expect(bad({ rot: 45 })).toThrow(ModelFileError);
     expect(bad({ size: [10] })).toThrow(ModelFileError);
     expect(bad({ flip: 'ja' })).toThrow(ModelFileError);

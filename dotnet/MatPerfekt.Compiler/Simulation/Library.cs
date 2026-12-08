@@ -1519,7 +1519,7 @@ internal sealed class KalmanFilterBlock : SimBlock
 /// </summary>
 internal sealed class MpcBlock : SimBlock
 {
-    private MatPerfekt.Numerics.MpcCore core;
+    private MatPerfekt.Numerics.MpcCore core = null!; // in Init gesetzt
     private double u, lastHit = double.NaN;
     public override int Inputs(Resolved r) => 2;
     public override int Outputs(Resolved r) => 1;

@@ -11,13 +11,13 @@ jobs:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: ui-shell (klaus-liebler/npm-packages) als Nachbarordner holen
         working-directory: .
         run: |
           git clone --depth 1 https://github.com/klaus-liebler/npm-packages "$GITHUB_WORKSPACE/../npm-packages"
           cd "$GITHUB_WORKSPACE/../npm-packages/@klaus-liebler/ui-shell" && npm install --no-audit --no-fund
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -29,14 +29,14 @@ jobs:
   csharp:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
       - run: dotnet workload install wasm-tools
       - name: Unit-Tests (Roslyn-Blockcompiler)
         run: dotnet test dotnet/MatPerfekt.Tests
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -59,7 +59,7 @@ jobs:
         run: |
           npx playwright install --with-deps chromium
           npm run test:e2e
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: matperfekt-web
           path: web/dist
@@ -68,7 +68,7 @@ jobs:
   firmware-esp32s3:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: espressif/esp-idf-ci-action@v1
         with:
           esp_idf_version: v5.4

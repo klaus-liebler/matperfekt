@@ -26,7 +26,7 @@ describe('Laplace: DGL in den Bildbereich', () => {
   beforeAll(async () => {
     const src = readFileSync(resolve(import.meta.dirname, '../tutorials/regelungstechnik/laplace.cs'), 'utf8');
     const r = await runCSharpScript(src, createScriptHost(io).host);
-    expect(r.success, r.error).toBe(true);
+    expect(r.success, r.error ?? undefined).toBe(true);
   }, 120_000);
 
   it('allgemeine DGL: Rechenweg mit Anfangswerten, Modell = Rücktransformation', async () => {

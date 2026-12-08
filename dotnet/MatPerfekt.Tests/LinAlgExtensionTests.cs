@@ -173,7 +173,7 @@ public class LinAlgExtensionTests
 
     // ================= Riccati: CAREX / DAREX aus SciPy =================
 
-    private sealed record AreCase(string Name, char Kind, Matrix A, Matrix B, Matrix Q, Matrix R, double? Tol, string KnownFailure);
+    private sealed record AreCase(string Name, char Kind, Matrix A, Matrix B, Matrix Q, Matrix R, double? Tol, string? KnownFailure);
 
     private static List<AreCase> LoadAre()
     {
@@ -187,7 +187,7 @@ public class LinAlgExtensionTests
             return m;
         }
         return doc.RootElement.EnumerateArray().Select(c => new AreCase(
-            c.GetProperty("name").GetString(), c.GetProperty("kind").GetString()[0],
+            c.GetProperty("name").GetString()!, c.GetProperty("kind").GetString()![0],
             M(c.GetProperty("a")), M(c.GetProperty("b")), M(c.GetProperty("q")), M(c.GetProperty("r")),
             c.GetProperty("tol").ValueKind == JsonValueKind.Null ? null : c.GetProperty("tol").GetDouble(),
             c.GetProperty("knownFailure").ValueKind == JsonValueKind.Null ? null : c.GetProperty("knownFailure").GetString())).ToList();

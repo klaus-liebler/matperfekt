@@ -431,7 +431,7 @@ public class MatlabDocTests2
     public void WritesControlReferencesForTheDiagramTest()
     {
         var cases = new List<object>();
-        void Add(string name, Lti sys, double stop, Func<double, double> u = null)
+        void Add(string name, Lti sys, double stop, Func<double, double>? u = null)
         {
             const int every = 20; const double fine = 0.01 / every;
             var t = Enumerable.Range(0, (int)Math.Round(stop / fine) + 1).Select(k => k * fine).ToArray();

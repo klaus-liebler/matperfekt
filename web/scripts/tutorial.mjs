@@ -15,7 +15,7 @@ const [dir, out] = args.filter(a => !a.startsWith('--'));
 if (!dir || !out) { console.error('Aufruf: node scripts/tutorial.mjs <ordner> <ausgabe.json>'); process.exit(2); }
 const toc = JSON.parse(readFileSync(join(dir, 'tutorial.json'), 'utf8'));
 const missing = [];
-const read = (name) => { const p = join(dir, name); if (!existsSync(p)) { missing.push(name); return ''; } return readFileSync(p, 'utf8'); };
+const read = (name) => { const p = join(dir, name); if (!existsSync(p)) { missing.push(name); return ''; } return readFileSync(p, 'utf8').replace(/\r\n/g, '\n'); }; // Zeilenenden neutral (Windows-Checkout CRLF, CI LF)
 const tutorial = {
   format: 'matperfekt-tutorial', version: 1, title: toc.title, description: toc.description,
   chapters: toc.chapters.map(c => ({ title: c.title, experiments: c.experiments.filter(x => !partial || existsSync(join(dir, `${x.id}.cs`))).map(x => ({ id: x.id, title: x.title, text: read(`${x.id}.html`).trim(), tasks: x.tasks ?? [], script: read(`${x.id}.cs`) })) })),
