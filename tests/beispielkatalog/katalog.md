@@ -38,7 +38,11 @@ aras-labs/Modern_Control (MIT). MATLAB Cody ist laut Nutzungsbedingungen ausgesc
 
 - 462 Fälle: Regelungstechnik 147, Numerik 96, Signal/Statistik 89, Mechanik/E-Technik 80, Grundkurse 50.
   Davon haben 460 einen Sollwert, gut 60 % direkt von der Quelle.
-- Alle Fälle bestehen gegen die Quelle. Der MATLAB-Lauf steht noch aus.
+- Alle Fälle bestehen gegen die Quelle.
+- MATLAB R2025b Update 4 (Control, Signal, Optimization, System Identification) hat alle 462 Aufgaben gerechnet
+  (`matlab_ergebnisse.json`, 8.12.2026): 446 gleich, 16 nur Info. Die Info-Fälle sind die Abweichungen unten, MATLAB bestätigt
+  dort jeweils den Sollwert der Quelle (z. B. Überschwingen 8.0966 % statt 7.39 %, Ausregelzeit 0.65 s an Abtastzeitpunkten).
+  margin/allmargin vergleichen gegen MATLAB mit 1e-3, weil MATLAB selbst nur auf etwa 1e-4 genau rechnet.
 - Gegenprobe mit GNU Octave 8.4 (control 3.6, signal): `octave_ergebnisse.json`. Von 462 Aufgaben rechnet Octave 415
   (es fehlen stepinfo, pidtune, allmargin, InputDelay, count u. a.), davon stimmen 404 mit MatPerfekt überein. Die übrigen
   11 sind Octave-Eigenheiten: `rlocus(sys, k)` gibt in Octave die ganze Kurve zurück, `cov(a, b)` rechnet dort anders,

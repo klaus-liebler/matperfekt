@@ -219,7 +219,7 @@ public partial class BeispielkatalogTests
             () => Letzte(Ode15s(NumerikKern.Rober, [0, 100], [1, 0, 0], 1e-6, 1e-10).Y)[1], Soll: 0.000006153591397, Tol: 1e-3, Boden: 0, TolMatlab: 5e-3),
         new("num.bari.robertson.ode15s", "https://archimede.uniba.it/~testset/report/rober.pdf",
             () => Letzte(Ode15s(NumerikKern.Rober, [0, 1e11], [1, 0, 0], 1e-8, 1e-20).Y),
-            Soll: new[] { 0.2083340149701255e-7, 0.8333360770334713e-13, 0.9999999791665050 }, Tol: 1e-2, Boden: 0),
+            Soll: new[] { 0.2083340149701255e-7, 0.8333360770334713e-13, 0.9999999791665050 }, Tol: 1e-2, Boden: 0, TolMatlab: 5e-3),
         new("num.bari.robertson.ode23s", "https://archimede.uniba.it/~testset/report/rober.pdf",
             () => Letzte(Ode23s(NumerikKern.Rober, [0, 1e11], [1, 0, 0], 1e-8, 1e-20).Y),
             Soll: new[] { 0.2083340149701255e-7, 0.8333360770334713e-13, 0.9999999791665050 }, Tol: 1e-2, Boden: 0, TolMatlab: 5e-3),

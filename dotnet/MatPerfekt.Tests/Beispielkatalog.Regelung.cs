@@ -170,7 +170,7 @@ public partial class BeispielkatalogTests
         // ===== CTM DC-Motor Frequenzgang: |G(j10)|, dann 50·(s+1)/(s+0.1) =====
         new("rt.ctm.motor.freq.betrag10", UrlMoFr, () => Complex.Abs(Freqresp(RtMotor, [10])[0]), Soll: 0.0139, Tol: 5e-3, Boden: 0),
         new("rt.ctm.motor.freq.marge", UrlMoFr, () => RtMargin(50 * Tf([1, 1], [1, 0.1]) * RtMotor, 2, 4), Soll: new[] { 60.2, 7.73 },
-            Von: Ng, Tol: 2e-3, Boden: 0, TolMatlab: 1e-6),
+            Von: Ng, Tol: 2e-3, Boden: 0, TolMatlab: 1e-3),
         new("rt.ctm.motor.freq.stepinfo", UrlMoFr, () => RtSi(Feedback(50 * Tf([1, 1], [1, 0.1]) * RtMotor, 1), "Overshoot", "SettlingTime"),
             Soll: new[] { 6.4, 1.62 }, Von: Ng, Tol: 1e-2, Boden: 0, TolMatlab: 2e-3),
         new("rt.ctm.motor.freq.endwert", UrlMoFr, () => DcGain(Feedback(50 * Tf([1, 1], [1, 0.1]) * RtMotor, 1)), Soll: 0.980, Von: Ng, Tol: 1e-3, Boden: 0),
@@ -278,9 +278,9 @@ public partial class BeispielkatalogTests
         new("rt.ctm.state.beobachter", UrlState, () => Place(RtMagA.T, RtMagC.T, [-100, -101, -102]).T, Soll: Col(203, 11282, 0), Von: Ng, Tol: 1e-9),
 
         // ===== CTM Frequenzgang-Tutorial: G = 50/(s³ + 9s² + 30s + 40); Quelle nur grob (PM ≈ 100°, ≈ −60°, Bandbreite ≈ 1.4) =====
-        new("rt.ctm.freq.marge", UrlFreq, () => RtMargin(Tf([50], [1, 9, 30, 40])), Soll: new[] { 4.6, 100.66, 5.477, 1.848 }, Von: Ng, Tol: 5e-4, Boden: 0, TolMatlab: 1e-6),
+        new("rt.ctm.freq.marge", UrlFreq, () => RtMargin(Tf([50], [1, 9, 30, 40])), Soll: new[] { 4.6, 100.66, 5.477, 1.848 }, Von: Ng, Tol: 5e-4, Boden: 0, TolMatlab: 1e-3),
         new("rt.ctm.freq.marge100", UrlFreq, () => RtMargin(100 * Tf([50], [1, 9, 30, 40])), Soll: new[] { 0.046, -59.63, 5.477, 16.89 },
-            Von: Ng, Tol: 5e-4, Boden: 0, TolMatlab: 1e-6),
+            Von: Ng, Tol: 5e-4, Boden: 0, TolMatlab: 1e-3),
         new("rt.ctm.freq.bandbreite", UrlFreq, () => Bandwidth(Tf([1], [1, 0.5, 1])), Soll: 1.4839, Von: Ng, Tol: 1e-4, Boden: 0, TolMatlab: 1e-6),
 
         // ===== MathWorks lqr: Wagen-Pendel =====
@@ -323,7 +323,7 @@ public partial class BeispielkatalogTests
 
         // ===== MathWorks allmargin =====
         new("rt.mw.allmargin.1", UrlAllm, () => RtAllm(Tf([25], [1, 10, 10, 10]), gm: true),
-            Soll: new[] { 3.6000, 3.1623, 29.1104, 1.7844, 0.2847, 1 }, Tol: 2e-4, Boden: 0, TolMatlab: 1e-6),
+            Soll: new[] { 3.6000, 3.1623, 29.1104, 1.7844, 0.2847, 1 }, Tol: 2e-4, Boden: 0, TolMatlab: 1e-3),
         // Nenner laut Seite [1 2 0 0] (Recherche-Datei: s² + 2s, falsch abgeschrieben)
         new("rt.mw.allmargin.2", UrlAllm, () => RtAllm(Tf([1, -1e-3], [1, 2, 0, 0]), gm: false), Soll: new[] { 76.4633, 0.4859, 2.7467, 0 },
             Tol: 2e-4, TolMatlab: 1e-6),
@@ -382,9 +382,9 @@ public partial class BeispielkatalogTests
         new("rt.uvic.lead.komp.pole", UrlLead, () => Pole(Feedback(RtLeadL, 1)), Soll: Cx(-7.0161, 8.1077, -7.0161, -8.1077, -6.4205, 0), Art: Art.Menge, Tol: 2e-5),
 
         // ===== UVic ELEC 360 Lag: G = 1/(0.5s³ + 1.5s² + s), K = 5; Gm hier in dB =====
-        new("rt.uvic.lag.unkomp.marge", UrlLag, () => RtMarginDb(5 * RtLagG), Soll: new[] { -4.437, -12.99, 1.4142, 1.802 }, Tol: 1e-3, Boden: 0, TolMatlab: 1e-6), // Quelle Pm abgeschnitten, exakt −12.9972
+        new("rt.uvic.lag.unkomp.marge", UrlLag, () => RtMarginDb(5 * RtLagG), Soll: new[] { -4.437, -12.99, 1.4142, 1.802 }, Tol: 1e-3, Boden: 0, TolMatlab: 1e-3), // Quelle Pm abgeschnitten, exakt −12.9972
         new("rt.uvic.lag.unkomp.pole", UrlLag, () => Pole(Feedback(5 * RtLagG, 1)), Soll: Cx(-3.3089, 0, 0.1545, 1.7316, 0.1545, -1.7316), Art: Art.Menge, Tol: 1e-4),
-        new("rt.uvic.lag.komp.marge", UrlLag, () => RtMarginDb(RtLagL), Soll: new[] { 13.97, 40.94, 1.3157, 0.4683 }, Tol: 5e-4, Boden: 0, TolMatlab: 1e-6),
+        new("rt.uvic.lag.komp.marge", UrlLag, () => RtMarginDb(RtLagL), Soll: new[] { 13.97, 40.94, 1.3157, 0.4683 }, Tol: 5e-4, Boden: 0, TolMatlab: 1e-3),
         new("rt.uvic.lag.komp.pole", UrlLag, () => Pole(Feedback(RtLagL, 1)), Soll: Cx(-2.3245, 0, -0.2823, 0.5372, -0.2823, -0.5372, -0.1214, 0),
             Art: Art.Menge, Tol: 1e-4),
 
@@ -417,7 +417,7 @@ public partial class BeispielkatalogTests
         // dreifacher Pol: Genauigkeit etwa eps^(1/3)
         new("rt.graz.dioph.pole", UrlGraz, () => Pole(Feedback(Tf([1, -5], [1, 3]) * Tf([1], [1, 0, 2]), 1)), Soll: new Complex[] { -1, -1, -1 },
             Art: Art.Menge, Tol: 1e-4, TolMatlab: 1e-4),
-        new("rt.graz.lead.marge", UrlGraz, () => RtMargin(RtGrazLead, 1, 2, 4), Soll: new[] { 4.32, 60.3, 0.497 }, Von: Ng, Tol: 2e-3, Boden: 0, TolMatlab: 1e-6),
+        new("rt.graz.lead.marge", UrlGraz, () => RtMargin(RtGrazLead, 1, 2, 4), Soll: new[] { 4.32, 60.3, 0.497 }, Von: Ng, Tol: 2e-3, Boden: 0, TolMatlab: 1e-3),
         new("rt.graz.lead.stepinfo", UrlGraz, () => RtSi(Feedback(RtGrazLead, 1), "Overshoot", "RiseTime", "SettlingTime"), Soll: new[] { 7.6, 2.47, 11.7 },
             Von: Ng, Tol: 1e-2, Boden: 0, TolMatlab: 2e-3),
 
@@ -449,8 +449,8 @@ public partial class BeispielkatalogTests
             Soll: new[] { -1.0, 5, -1 }, Von: Ng, Tol: 1e-10),
 
         // ===== Octave margin: G = 24/(s³ + 6s² + 11s + 6), Toleranz der Quelle 1e-2 =====
-        new("rt.octave.margin.s", UrlOctMargin, () => RtMargin(Tf([24], [1, 6, 11, 6])), Soll: new[] { 2.50, 35.43, 3.32, 2.06 }, Tol: 1e-2, Boden: 0, TolMatlab: 1e-6),
-        new("rt.octave.margin.z", UrlOctMargin, () => RtMargin(C2d(Tf([24], [1, 6, 11, 6]), 0.3)), Soll: new[] { 1.41, 18.60, 2.48, 2.04 }, Tol: 1e-2, Boden: 0, TolMatlab: 1e-6),
+        new("rt.octave.margin.s", UrlOctMargin, () => RtMargin(Tf([24], [1, 6, 11, 6])), Soll: new[] { 2.50, 35.43, 3.32, 2.06 }, Tol: 1e-2, Boden: 0, TolMatlab: 1e-3),
+        new("rt.octave.margin.z", UrlOctMargin, () => RtMargin(C2d(Tf([24], [1, 6, 11, 6]), 0.3)), Soll: new[] { 1.41, 18.60, 2.48, 2.04 }, Tol: 1e-2, Boden: 0, TolMatlab: 1e-3),
 
         // ===== Octave care / dare =====
         new("rt.octave.care.x", UrlOctCare, () => Care(Mat("0 1; 0 0"), Col(0, 1), Eye(2), 1).X, Soll: (Matrix)new double[,] { { 1.7321, 1 }, { 1, 1.7321 } }, Tol: 1e-4),

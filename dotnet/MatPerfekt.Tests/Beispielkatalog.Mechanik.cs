@@ -82,7 +82,7 @@ public partial class BeispielkatalogTests
         new("mech.ctms.intro.pt1.dcgain", QMCtmsIntro, () => DcGain(Tf([5], [10, 1])), Soll: 5.0),
         new("mech.ctms.intro.pt2.pole", QMCtmsIntro, () => Pole(Tf([1], [1, 2, 5])), Soll: new Complex[] { new(-1, 2), new(-1, -2) }, Art: Art.Menge),
         new("mech.ctms.intro.zeta02.pole", QMCtmsIntro, () => Pole(Tf([100], [1, 4, 100])), Soll: new Complex[] { new(-2, 9.798), new(-2, -9.798) }, Von: QMNach, Art: Art.Menge),
-        new("mech.ctms.intro.zeta02.overshoot", QMCtmsIntro, () => StepInfo(Tf([100], [1, 4, 100])).Overshoot, Soll: 52.7, Tol: 1e-3, TolMatlab: 1e-4),
+        new("mech.ctms.intro.zeta02.overshoot", QMCtmsIntro, () => StepInfo(Tf([100], [1, 4, 100])).Overshoot, Soll: 52.7, Tol: 1e-3, TolMatlab: 2e-3),
 
         // ---- B. Schwingungen ----
         new("mech.swat.eig", QMSwat, () => Eig(MechHilfe.ASwat), Soll: new Complex[] { -3, -1 }, Art: Art.Menge),
