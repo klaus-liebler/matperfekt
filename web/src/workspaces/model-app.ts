@@ -1176,7 +1176,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   /** Gruppe „Hardware“: Zielhardware (danach richten sich die Pins und der Weg der Verbindung), Ende der Läufe, Speicher */
   private renderBoard() {
     const endless = this.hwStop() === Infinity || model.stopTime === Infinity;
-    return html`<label title="Board für die Hardware-Blöcke: Danach richten sich die erlaubten Pins und der Weg der Verbindung (ESP32-S3: WebUSB, Arduino: Web Serial). Ein verbundenes Gerät meldet sein Board selbst"><span>Zielhardware</span>
+    return html`<label title="Board für die Hardware-Blöcke: Danach richten sich die erlaubten Pins und der Weg der Verbindung (ESP32-S3 und STM32G431: WebUSB, Arduino: Web Serial). Ein verbundenes Gerät meldet sein Board selbst"><span>Zielhardware</span>
       <select ?disabled=${!this.doc} .value=${live(model.board ?? DEFAULT_BOARD)} @change=${(e: Event) => { const v = (e.target as HTMLSelectElement).value as BoardId; model.board = v === DEFAULT_BOARD ? undefined : v; this.commit(); }}>
       ${Object.values(BOARDS).map(x => html`<option value=${x.id}>${x.name}</option>`)}</select></label>
       <label class="ma-check" title="Echtzeit, Auf Gerät und Aufzeichnen laufen, bis Stopp gedrückt wird oder ein Block „Trigger Stop“ bzw. „Simulation beenden“ auslöst. Aus: Sie enden nach der Stoppzeit. Die Simulation im Browser rechnet immer bis zur Stoppzeit">

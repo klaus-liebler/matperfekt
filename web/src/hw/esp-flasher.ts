@@ -84,8 +84,8 @@ export async function deflate(data: Uint8Array): Promise<Uint8Array> {
 // ---- Firmware-Bilder ---------------------------------------------------------------
 /** Ein Teil der Firmware: an diese Stelle im Flash */
 export interface FlashPart { offset: number; name: string; data: Uint8Array }
-/** Beschreibung der mitgelieferten Firmware (scripts/copy-firmware.mjs) */
-export interface FirmwareManifest { chip: string; version: string; id: string; firmware: string; files: { offset: number; name: string; size: number; md5: string }[] }
+/** Beschreibung der mitgelieferten Firmware (scripts/copy-firmware*.mjs). board: Datei nur für dieses Board (STM32G431: ein Bild je Board) */
+export interface FirmwareManifest { chip: string; version: string; id: string; firmware: string; files: { offset: number; name: string; size: number; md5: string; board?: string }[] }
 
 /**
  * Fassung aus dem App-Bild (esp_app_desc_t nach Bild- und Segmentkopf): Version und die ersten 4 Byte des
@@ -254,12 +254,12 @@ export async function serialTransport(port: SerialPortLike): Promise<Transport &
   };
 }
 
-/** Mitgelieferte Firmware laden (Teile in der Reihenfolge des Manifests) */
-export async function loadFirmware(manifestUrl: string): Promise<{ manifest: FirmwareManifest; parts: FlashPart[] }> {
+/** Mitgelieferte Firmware laden (Teile in der Reihenfolge des Manifests; mit board nur die Teile ohne oder mit diesem Board) */
+export async function loadFirmware(manifestUrl: string, board?: string): Promise<{ manifest: FirmwareManifest; parts: FlashPart[] }> {
   const res = await fetch(manifestUrl);
   if (!res.ok) throw new Error('Firmware nicht gefunden: ' + manifestUrl);
   const manifest = await res.json() as FirmwareManifest;
-  const parts = await Promise.all(manifest.files.map(async f => {
+  const parts = await Promise.all(manifest.files.filter(f => !f.board || !board || f.board === board).map(async f => {
     const data = new Uint8Array(await (await fetch(new URL(f.name, new URL(manifestUrl, document.baseURI)))).arrayBuffer());
     if (data.length !== f.size || md5(data) !== f.md5) throw new Error(`Firmware-Datei ${f.name} ist beschädigt`);
     return { offset: f.offset, name: f.name, data };

@@ -1,0 +1,3 @@
+[submodule "firmware/stm32g431/rto5s"]
+	path = firmware/stm32g431/rto5s
+	url = https://github.com/klaus-liebler/rto5s.git

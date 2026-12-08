@@ -2,8 +2,13 @@
 #pragma once
 #include "mt_protocol.h"
 
+// Kleine Geräte (STM32G431, 32 KB RAM) setzen kleinere Grenzen beim Übersetzen; das Bildformat bleibt gleich
+#ifndef MP_MAX_IMAGE
 #define MP_MAX_IMAGE 65535
+#endif
+#ifndef MP_MAX_MEMORY
 #define MP_MAX_MEMORY 150000
+#endif
 
 typedef struct {
     uint16_t step_ms;

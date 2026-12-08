@@ -42,7 +42,7 @@ USB sichert die Pakete bereits per CRC ab, daher hat der Rahmen keine eigene Pr�
 
 | Typ | Name | Nutzdaten |
 |---|---|---|
-| `0x81` | INFO | u8 Protokollversion (=3), u32 Basisrate in Hz, u8 Anzahl Signale, u8 Anzahl Parameter, str Gerätename, optional str Fassung der Firmware („2026.12.6 1a2b3c4d“: Version und die ersten 4 Byte des ELF-SHA-256 des App-Bilds; fehlt bei älterer Firmware), optional str Board („esp32s3“, „mega2560“; fehlt oder leer: ESP32-S3) |
+| `0x81` | INFO | u8 Protokollversion (=3), u32 Basisrate in Hz, u8 Anzahl Signale, u8 Anzahl Parameter, str Gerätename, optional str Fassung der Firmware („2026.12.6 1a2b3c4d“: Version und die ersten 4 Byte des ELF-SHA-256 des App-Bilds; fehlt bei älterer Firmware), optional str Board („esp32s3“, „mega2560“, „stm32g431-mini“, „stm32g431-weact“; fehlt oder leer: ESP32-S3) |
 | `0x82` | SIGNALS | u8 Anzahl, dann je: u8 ID, str Name |
 | `0x83` | PARAMS | u8 Anzahl, dann je: u8 ID, f32 Wert, f32 Min, f32 Max, str Name |
 | `0x85` | DATA | u16 Sequenznummer, u32 Tick des ersten Samples (in Basisrate), u8 Anzahl Signale k, u8 Anzahl Samples m, dann m × k f32 (Sample-major) |

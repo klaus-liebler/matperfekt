@@ -5,6 +5,7 @@
 | `common/` | Geräteseite des Monitor-&-Tune-Protokolls (C, transportunabhängig, auch für STM32 gedacht), dazu `mp_model.c`, das Modelle vom Browser rechnet |
 | `esp32s3/` | ESP-IDF-Projekt für ESP32-S3 (getestet mit einem ESP32-S3 DevKit, Nachbau des DevKitC-1, 8 MB Flash) |
 | `mega2560/` | PlatformIO-Projekt für den Arduino Mega 2560: nur Ein- und Ausgänge für Modelle im Browser, Web Serial mit 500000 Baud und CRC (`docs/arduino-mega.md`) |
+| `stm32g431/` | CMake-Projekt für STM32G431 auf dem RTOS rto5s (Submodul `stm32g431/rto5s`): HSOS_MiniG431 und WeAct G431 Core, WebUSB wie beim ESP32-S3 |
 | `test/` | Host-Test: kompiliert `common/` mit gcc und prüft es gegen den TypeScript-Decoder |
 
 ## Arduino Mega 2560 bauen
@@ -47,6 +48,72 @@ Danach `sudo udevadm control --reload && sudo udevadm trigger`.
 ### Windows
 
 Kein Treiber nötig: Die Firmware meldet per Microsoft-OS-2.0-Deskriptor WinUSB an.
+
+## STM32G431 bauen und flashen
+
+Zwei Boards, ein Chip (STM32G431CB, 128 KB Flash, 32 KB RAM): **HSOS_MiniG431** (Klaus' Board, ohne Quarz, ohne
+BOOT0-Taster) und **WeAct G431 Core**. Die Firmware läuft auf dem RTOS rto5s (Submodul `stm32g431/rto5s`, fester Stand),
+ohne CMSIS und ohne STM32Cube: Takt 170 MHz aus HSI16 über die PLL, USB aus HSI48 mit CRS (kein Quarz nötig, auch beim
+WeAct nicht). Ein Bild je Board, beide aus denselben Quellen; die Pins stehen in `stm32g431/src/board.hpp`, die App hat
+dieselben Tabellen in `web/src/engine/boards.ts` (ein Test vergleicht beide).
+
+Voraussetzung: GCC 16 für arm-none-eabi (C++26) unter `C:/opt/msys64/ucrt64` wie bei rto5s, CMake ≥ 3.28 und Ninja.
+
+```bash
+git submodule update --init firmware/stm32g431/rto5s
+cd firmware/stm32g431
+export MP_WOLFSSL_SRC=…/wolfssl-src   # siehe unten
+cmake --preset g431
+cmake --build --preset g431
+cd ../../web && npm run copy:firmware:g431
+```
+
+Ergebnis in `stm32g431/build`: `matperfekt_mini.elf/.bin` und `matperfekt_weact.elf/.bin`, die Fassung in
+`build/gen/firmware.txt` (Version aus `CMakeLists.txt`, Kennung = SHA-256 über Quellen und rto5s-Stand).
+`copy:firmware:g431` legt beide Bilder mit `manifest.json` nach `web/public/firmware/stm32g431/<Kennung>/`.
+
+**wolfSSL:** rto5s bindet wolfSSL per FetchContent immer ein, auch wenn MatPerfekt es nicht nutzt (SSH ist aus). Damit
+beim Konfigurieren nichts heruntergeladen wird, zeigt `MP_WOLFSSL_SRC` auf einen vorhandenen Quellbaum, z. B. den aus
+einem rto5s-Build (`rto5s/build/arm-g431/_deps/wolfssl-src`). Ist die Variable leer, lädt CMake wolfSSL einmal herunter.
+
+Grenzen gegenüber dem ESP32-S3 (RAM): Modellbild höchstens 6 KB (`MP_MAX_IMAGE`), Speicher der Blöcke 10 KB
+(`MP_MAX_MEMORY`), Heap 14 KB, Aufzeichnung 6000 Messwerte, höchstens 32 Pins. Ein zu großes Modell lehnt das Gerät
+beim Laden mit Fehlermeldung ab. Abtastung 1 kHz aus TIM7; gerechnet wird im Steuer-Thread, nicht im Interrupt
+(Begründung in `src/main.cpp`).
+
+### Erstes Flashen
+
+- **HSOS_MiniG431:** kein BOOT0-Taster (PB8 ist BOOT0 und zugleich FDCAN1_RX). Entweder über SWD (Stecker STDC14,
+  STM32CubeProgrammer: `STM32_Programmer_CLI -c port=SWD -w build/matperfekt_mini.bin 0x08000000 -v -rst`) oder PB8
+  beim Einstecken mit 3,3 V verbinden: Dann startet der ROM-Bootloader (USB-DFU), und die App flasht wie unten.
+- **WeAct G431 Core:** BOOT0 gedrückt halten, NRST drücken, BOOT0 loslassen.
+
+Danach geht jedes Update aus der App (**Gerät ▸ Firmware installieren**, Board „HSOS MiniG431“ bzw. „WeAct G431 Core“):
+Läuft MatPerfekt-Firmware, schickt die App den Befehl BOOTLOADER. Die Firmware merkt sich das in einem RAM-Wort, startet
+neu und springt vor allem anderen in den System-Speicher (0x1FFF0000); die Option-Bytes bleiben unverändert. Die App
+spricht dann mit dem ROM-Bootloader („STM32 BOOTLOADER“, USB-ID 0483:DF11) über WebUSB und DfuSe (`web/src/hw/dfuse.ts`):
+Seiten löschen, ab 0x08000000 schreiben, zurücklesen, Firmware starten.
+
+### Treiber und Rechte
+
+- **Windows:** Die Firmware meldet WinUSB selbst an (Microsoft-OS-2.0-Deskriptor), dafür ist nichts zu tun. Der
+  ROM-Bootloader dagegen hat keinen Treiber, den Chrome öffnen darf: Einmal WinUSB für 0483:DF11 installieren, mit dem
+  Treiberhelfer von MatPerfekt (kommt) oder bis dahin mit Zadig (Board im Bootloader anschließen, „STM32 BOOTLOADER“
+  wählen, Treiber „WinUSB“, „Install Driver“). Ohne das erscheint der Bootloader nicht in der Auswahl der App.
+- **macOS:** nichts nötig, Chrome spricht Firmware und Bootloader direkt an.
+- **Linux:** udev-Regel für Firmware und Bootloader:
+
+```
+# /etc/udev/rules.d/50-matperfekt.rules (zusätzlich zur Zeile für den ESP32-S3)
+SUBSYSTEM=="usb", ATTR{idVendor}=="1209", ATTR{idProduct}=="0001", MODE="0660", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTR{idVendor}=="0483", ATTR{idProduct}=="df11", MODE="0660", TAG+="uaccess"
+```
+
+### Stand
+
+Gebaut und gegen Nachbildungen getestet (DfuSe-Bootloader, Pintabellen, Protokoll auf dem Host), **am Board noch nicht
+geprüft**. Offen: Test an beiden Boards (USB-Aufzählung, DFU-Sprung, ADC, PWM/Servo, Modell), die Pins des WeAct
+(aus dem CubeMX-Projekt, LED an PC6), Inkrementalgeber, Pulszähler und die RGB-LEDs des MiniG431 (SK6812 an PC6).
 
 ## Firmware aus MatPerfekt installieren
 
@@ -93,6 +160,10 @@ Für einen anderen Chip füllt eine eigene `mt_io_driver_t` dieselben Funktionen
 `0x303A:0x8150` ist eine Test-PID unter der Espressif-VID. Für eine Veröffentlichung eine eigene PID
 bei Espressif beantragen (kostenlos für ESP-Kunden) und in `esp32s3/main/usb_descriptors.h` sowie
 `web/src/hw/webusb.ts` eintragen.
+
+STM32G431: `0x1209:0x0001` ist die Test-PID von pid.codes (offene VID für freie Hardware). Die Espressif-VID darf
+nicht auf einen STM32, die VID von ST nur mit einer PID von ST. Vor einer Veröffentlichung bei pid.codes eine eigene PID
+beantragen (kostenlos für Open-Source-Projekte) und in `stm32g431/src/main.cpp` sowie `web/src/hw/webusb.ts` eintragen.
 
 ## Lizenz
 

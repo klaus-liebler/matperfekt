@@ -122,10 +122,10 @@ export class StudioApp extends LitElement implements WorkspaceApp {
         ...favorites.list.map((x): RibbonCommand => ({ id: `fav-${x.name}`, label: x.name, icon: 'run', size: 'small', title: x.command, run: () => favorites.run(x) })),
       ] },
       { label: 'Hardware', commands: [
-        { id: 'device', label: 'Gerät verbinden', icon: 'device', title: 'ESP32-S3 über WebUSB verbinden (Chrome/Edge). Das offene Modell bleibt vorn', run: () => this.connectDevice('usb') },
+        { id: 'device', label: 'Gerät verbinden', icon: 'device', title: 'ESP32-S3 oder STM32G431 über WebUSB verbinden (Chrome/Edge). Das offene Modell bleibt vorn', run: () => this.connectDevice('usb') },
         { id: 'device-serial', label: 'Arduino verbinden', icon: 'device', title: 'Arduino Mega 2560 über Web Serial verbinden (Chrome/Edge). Das offene Modell bleibt vorn', run: () => this.connectDevice('serial') },
         { id: 'monitor', label: 'Gerätemonitor', icon: 'device', title: 'Signale des Geräts live, Parameter verstellen (Monitor & Tune)', run: () => this.openDevice() },
-        { id: 'firmware', label: 'Firmware installieren', icon: 'download-run', title: 'MatPerfekt-Firmware auf einen ESP32-S3 oder Arduino Mega 2560 flashen (Web Serial, Chrome/Edge), auch zum Aktualisieren', run: () => void this.monitor.installFirmware() },
+        { id: 'firmware', label: 'Firmware installieren', icon: 'download-run', title: 'MatPerfekt-Firmware auf einen ESP32-S3, Arduino Mega 2560 (Web Serial) oder STM32G431 (WebUSB) flashen (Chrome/Edge), auch zum Aktualisieren', run: () => void this.monitor.installFirmware() },
       ] },
     ] };
   }

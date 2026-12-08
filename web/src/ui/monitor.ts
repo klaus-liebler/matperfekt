@@ -55,7 +55,7 @@ export class Monitor implements Hardware, DeviceLink {
   get deviceName() { return this.info?.name; }
   /** Board des verbundenen Geräts (aus INFO; ältere Firmware: ESP32-S3) */
   get board(): Board | undefined { return this.info ? boardOf(this.info.board) : undefined; }
-  /** Weg der Verbindung (usb: ESP32-S3, serial: Arduino) */
+  /** Weg der Verbindung (usb: ESP32-S3, STM32G431; serial: Arduino) */
   get transport(): Transport | undefined { return this.dev?.transport; }
   /** Fassung der Firmware („2026.12.6 1a2b3c4d“), fehlt bei älterer Firmware */
   get firmware() { return this.info?.firmware; }
@@ -268,7 +268,7 @@ export class Monitor implements Hardware, DeviceLink {
         this.info = m.info;
         this.onChange();
         if (!first) break;
-        const shipped = FIRMWARES[boardOf(m.info.board).id].firmware;
+        const shipped = FIRMWARES[boardOf(m.info.board).firmware].firmware;
         if (shipped && ['missing', 'older'].includes(firmwareState(m.info.firmware, shipped)))
           this.log(`Für das Gerät gibt es neuere Firmware (${shipped}, auf dem Gerät: ${m.info.firmware || 'ältere Fassung'}). Gerät ▸ Firmware installieren`, 'warn');
         if (m.info.version >= 2) void this.dev?.send(encode.ioList());

@@ -1,0 +1,36 @@
+{
+  "version": 6,
+  "configurePresets": [
+    {
+      "name": "gcc16",
+      "hidden": true,
+      "generator": "Ninja",
+      "cacheVariables": {
+        "RTOS_GCC_ROOT": "C:/opt/msys64/ucrt64",
+        "FETCHCONTENT_SOURCE_DIR_WOLFSSL": "$env{MP_WOLFSSL_SRC}"
+      },
+      "environment": {
+        "PATH": "C:/opt/msys64/ucrt64/bin;$penv{PATH}"
+      }
+    },
+    {
+      "name": "g431",
+      "inherits": "gcc16",
+      "displayName": "MatPerfekt-Firmware STM32G431 (HSOS_MiniG431 und WeAct G431 Core)",
+      "binaryDir": "${sourceDir}/build",
+      "toolchainFile": "${sourceDir}/rto5s/cmake/arm-none-eabi.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "MinSizeRel",
+        "RTOS_CHIP": "stm32g431",
+        "RTOS_STM32G431_PACKAGE": "UFQFPN48",
+        "RTOS_CONTRACT_SEMANTIC": "quick_enforce"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "g431",
+      "configurePreset": "g431"
+    }
+  ]
+}

@@ -1,7 +1,8 @@
-// WebUSB-Transport für das Monitor-&-Tune-Protokoll (ESP32-S3; nur Chromium-Browser, https oder localhost).
+// WebUSB-Transport für das Monitor-&-Tune-Protokoll (ESP32-S3, STM32G431; nur Chromium-Browser, https oder localhost).
 import { MtLink } from './link';
 
-export const USB_FILTERS: USBDeviceFilter[] = [{ vendorId: 0x303a, productId: 0x8150 }];
+// ESP32-S3 (Espressif-VID, MatPerfekt-PID) und STM32G431 (pid.codes, firmware/stm32g431/src/main.cpp)
+export const USB_FILTERS: USBDeviceFilter[] = [{ vendorId: 0x303a, productId: 0x8150 }, { vendorId: 0x1209, productId: 0x0001 }];
 
 export class MtDevice extends MtLink {
   readonly transport = 'usb' as const;

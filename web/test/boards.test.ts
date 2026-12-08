@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BOARDS, boardOf, MEGA2560, MEGA_PWM } from '../src/engine/boards';
+import { BOARDS, boardOf, G431_CAPTURE_VALUES, MEGA2560, MEGA_PWM, stmPin, stmPinName } from '../src/engine/boards';
 import { Cap, ESP32S3, ioPins, ioProblems, MAX_TIMER_SERVOS } from '../src/engine/io';
 import { parse as parseModel, serialize } from '../src/model-io';
 import type { BlockInstance } from '../src/engine/model';
@@ -101,5 +101,67 @@ describe('Board-Profile', () => {
     expect(parseModel(serialize(doc)).model.board).toBe('mega2560');
     expect(parseModel(serialize({ ...doc, model: { ...doc.model, board: 'esp32s3' } })).model.board).toBeUndefined();
     expect(() => parseModel(serialize({ ...doc, model: { ...doc.model, board: 'uno' } }))).toThrow('Board uno gibt es nicht');
+  });
+});
+
+// STM32G431: Pintabellen der App (engine/boards.ts) und der Firmware (firmware/stm32g431/src/board.hpp) gleich
+const FREE_GROUP = 255;   // Pin ohne Timer (FREE in engine/boards.ts)
+const hpp = readFileSync(resolve(__dirname, '../../firmware/stm32g431/src/board.hpp'), 'utf8');
+const fwPins = (table: string) => {
+  const start = hpp.indexOf(`inline constexpr std::array ${table}{`), body = hpp.slice(start, hpp.indexOf('};', start));
+  return [...body.matchAll(/pin\(([A-G]), (\d+), ([A-Z |]+), (?:MP_TIM\((\d+), \d\)|MP_NO_TIM), (?:MP_ADC\(\d, \d+\)|MP_NO_ADC)(, true)?\)/g)].map(m => ({
+    pin: stmPin(m[1], +m[2]), caps: m[3].split('|').map(c => c.trim()), timer: m[4] ? +m[4] : 0, outputOnly: !!m[5] }));
+};
+
+describe('Board-Profile STM32G431', () => {
+  for (const [id, table] of [['stm32g431-mini', 'mini_pins'], ['stm32g431-weact', 'weact_pins']] as const) {
+    it(`${id}: dieselben Pins, Fähigkeiten und PWM-Timer wie in der Firmware`, () => {
+      const fw = fwPins(table), caps = BOARDS[id].caps;
+      expect(fw.length).toBeGreaterThan(20);
+      expect(caps.pins.map(p => p.pin)).toEqual(fw.map(p => p.pin));
+      for (const p of fw) {
+        const c = caps.pins.find(x => x.pin === p.pin)!, name = BOARDS[id].pinName(p.pin);
+        expect(!!(c.caps & Cap.DI), `${name} DI`).toBe(p.caps.includes('DI'));
+        expect(!!(c.caps & Cap.DO), `${name} DO`).toBe(p.caps.includes('DO'));
+        expect(!!(c.caps & Cap.AI), `${name} AI`).toBe(p.caps.includes('AI'));
+        expect(!!(c.caps & Cap.PWM) && !!(c.caps & Cap.SERVO), `${name} PWM`).toBe(p.caps.includes('PWM'));
+        expect(c.group === FREE_GROUP ? 0 : c.group, `${name} Timer`).toBe(p.timer);
+      }
+      expect(caps.timers).toBe(new Set(fw.filter(p => p.timer).map(p => p.timer)).size);
+      expect(caps.channels).toBe(fw.filter(p => p.timer).length);
+      // Grenzen wie io_driver in firmware/stm32g431/src/io.cpp
+      expect([caps.minHz, caps.maxHz]).toEqual([1, 40000]);
+    });
+  }
+
+  it('Pinnummern, Namen, Weg, Flasher, Firmware-Ordner und Hinweise', () => {
+    expect([stmPin('A', 0), stmPin('B', 0), stmPin('C', 13), stmPin('F', 1)]).toEqual([0, 16, 45, 81]);
+    expect([stmPinName(0), stmPinName(27), stmPinName(45), stmPinName(81)]).toEqual(['PA0', 'PB11', 'PC13', 'PF1']);
+    for (const id of ['stm32g431-mini', 'stm32g431-weact'] as const) {
+      const b = BOARDS[id];
+      expect([b.id, b.transport, b.flasher, b.firmware, b.models, b.captureValues]).toEqual([id, 'usb', 'dfu', 'stm32g431', true, G431_CAPTURE_VALUES]);
+      expect(boardOf(id)).toBe(b);
+      expect(b.captureRate(1000, 8)).toBeUndefined();
+      expect(b.captureRate(300, 1)).toContain('1000 Hz geteilt');
+      expect(b.captureRate(100, 9)).toContain('höchstens 8');
+    }
+    expect([BOARDS.esp32s3.flasher, BOARDS.mega2560.flasher, BOARDS.esp32s3.firmware, BOARDS.mega2560.firmware]).toEqual(['esp', 'stk500', 'esp32s3', 'mega2560']);
+    const mini = BOARDS['stm32g431-mini'], weact = BOARDS['stm32g431-weact'];
+    expect(mini.pinNote(stmPin('B', 14))).toContain('Servo-Ausgang 1');
+    expect(mini.pinNote(stmPin('B', 11))).toContain('Motorspannung');
+    expect(mini.pinNote(stmPin('B', 5))).toContain('Timer 17');
+    expect(weact.pinNote(stmPin('C', 6))).toContain('LED');
+    expect(weact.pinNote(stmPin('B', 8))).toContain('BOOT0');
+    // Ausgänge über Treiber: kein Eingang; PB8 am WeAct nur Eingang
+    expect(ioProblems([blk('T', 'DigitalIn', { Pin: stmPin('B', 14) })], mini.caps).get('T')).toMatch(/^Pin 30 geht nicht/);
+    expect(ioProblems([blk('S', 'Servo', { Pin: stmPin('B', 14) }), blk('M', 'PwmOut', { Pin: stmPin('A', 6), Frequenz: 20000 })], mini.caps).size).toBe(0);
+    expect(ioProblems([blk('L', 'DigitalOut', { Pin: stmPin('B', 8) })], weact.caps).get('L')).toMatch(/^Pin 24 geht nicht/);
+  });
+
+  it('Firmware meldet dieselben Board-Kennungen und hat dieselbe Grenze fürs Aufzeichnen', () => {
+    expect(hpp).toContain('"stm32g431-mini"');
+    expect(hpp).toContain('"stm32g431-weact"');
+    const cmake = readFileSync(resolve(__dirname, '../../firmware/stm32g431/CMakeLists.txt'), 'utf8');
+    expect(cmake).toMatch(new RegExp(`MP_CAPTURE_VALUES=${G431_CAPTURE_VALUES}(?!\\d)`));
   });
 });

@@ -15,6 +15,7 @@
     "test:e2e": "node test/e2e-csharp.mjs && node test/e2e-loading.mjs && node test/e2e-offline.mjs && node test/e2e-model.mjs && node test/e2e-hardware.mjs && node test/e2e-firmware.mjs && node test/e2e-examples.mjs && node test/e2e-learn.mjs && node test/e2e-simcore.mjs && node test/e2e-drawings.mjs && node test/e2e-panels.mjs && node test/e2e-signal.mjs && node test/e2e-handover.mjs && node test/e2e-apps.mjs",
     "copy:firmware": "node scripts/copy-firmware.mjs",
     "copy:firmware:mega": "node scripts/copy-firmware-mega.mjs",
+    "copy:firmware:g431": "node scripts/copy-firmware-g431.mjs",
     "test:hw": "node test/hw-board.mjs",
     "test:hw:flash": "node test/hw-flash.mjs",
     "test:hw:mega": "node test/hw-mega.mjs",

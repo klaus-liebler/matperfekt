@@ -9,7 +9,7 @@ export const Msg = {
 } as const;
 
 /** firmware: Fassung der Firmware mit Kennung des App-Bilds ("2026.12.6 1a2b3c4d"), fehlt bei älterer Firmware */
-/** board: Kennung des Boards ("esp32s3", "mega2560"), fehlt bei älterer Firmware (dann ESP32-S3) */
+/** board: Kennung des Boards ("esp32s3", "mega2560", "stm32g431-mini", "stm32g431-weact"), fehlt bei älterer Firmware (dann ESP32-S3) */
 export interface Info { version: number; baseRateHz: number; nSignals: number; nParams: number; name: string; firmware?: string; board?: string }
 export interface SignalDesc { id: number; name: string }
 export interface ParamDesc { id: number; value: number; min: number; max: number; name: string }
