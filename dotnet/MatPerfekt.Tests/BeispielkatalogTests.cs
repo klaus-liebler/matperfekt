@@ -128,7 +128,7 @@ public partial class BeispielkatalogTests
             string hinweis = string.Join("; ", new[] { s?.Text, m?.Text }.Where(t => !string.IsNullOrEmpty(t))).Replace("|", "\\|").Replace("\n", " ");
             sb.AppendLine($"| `{f.Id}` | [{Host(f.Quelle)}]({f.Quelle}) | {(s == null ? "–" : Kurz(s.Status) + (f.Von == Herkunft.Nachgerechnet ? " (nachgerechnet)" : ""))} | {(m == null ? "–" : Kurz(m.Status))} | {hinweis} |");
         }
-        File.WriteAllText(Path.Combine(Ordner(), "bericht.md"), sb.ToString());
+        TestFiles.WriteIfChanged(Path.Combine(Ordner(), "bericht.md"), sb.ToString());
         output.WriteLine(sb.ToString());
 
         static string Host(string url) => Uri.TryCreate(url, UriKind.Absolute, out var u) ? u.Host.Replace("www.", "") : url;

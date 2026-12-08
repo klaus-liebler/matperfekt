@@ -211,7 +211,7 @@ public class DeviceCodeTests
             }
         var file = Path.Combine(RepoRoot(), "web", "test", "fixtures", "cs-device.json");
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        File.WriteAllText(file, JsonSerializer.Serialize(new { comment = "Erzeugt von dotnet/MatPerfekt.Tests/DeviceCodeTests.cs", cases }) + "\n");
+        TestFiles.WriteIfChanged(file, JsonSerializer.Serialize(new { comment = "Erzeugt von dotnet/MatPerfekt.Tests/DeviceCodeTests.cs", cases }) + "\n");
     }
 
     private static string RepoRoot()

@@ -1,0 +1,4 @@
+# Textdateien mit LF im Repo und im Arbeitsordner, unabhängig von core.autocrlf (das Repo ist schon durchgehend LF);
+# Binärdateien erkennt git selbst, .mat ausdrücklich
+* text=auto eol=lf
+*.mat binary

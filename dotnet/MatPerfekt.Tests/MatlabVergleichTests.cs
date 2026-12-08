@@ -434,7 +434,7 @@ public partial class MatlabVergleichTests
             sb.AppendLine("\n| Kennung | Ergebnis | Abweichung | Toleranz | Hinweis |\n|---|---|---|---|---|");
             foreach (var (a, e) in zeilen.OrderBy(z => z.e.Status).ThenBy(z => z.a.Id, StringComparer.Ordinal))
                 sb.AppendLine($"| `{a.Id}` | {StatusText(e.Status)} | {(double.IsNaN(e.Abweichung) ? "" : e.Abweichung.ToString("0.##e+0", CultureInfo.InvariantCulture))} | {a.Tol.ToString(CultureInfo.InvariantCulture)} | {e.Text.Replace("|", "\\|").Replace("\n", " ")} |");
-            File.WriteAllText(Path.Combine(Ordner(), $"bericht_{name}.md"), sb.ToString());
+            TestFiles.WriteIfChanged(Path.Combine(Ordner(), $"bericht_{name}.md"), sb.ToString());
             output.WriteLine($"{name}: " + string.Join(", ", zeilen.GroupBy(z => z.e.Status).Select(g => $"{StatusText(g.Key)} {g.Count()}")));
             foreach (var (a, e) in zeilen.Where(z => z.e.Status == Status.Abweichung)) output.WriteLine($"  {a.Id}: {e.Text}");
         }

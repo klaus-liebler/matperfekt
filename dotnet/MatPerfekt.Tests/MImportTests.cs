@@ -195,7 +195,7 @@ public class MImportTests(ITestOutputHelper log)
         var erwartet = File.ReadAllLines(Path.Combine(dir, name + ".erwartet.txt")).Where(l => l.Length > 0);
         foreach (var zeile in erwartet) Assert.Contains(zeile, r.Printed);
         // Übersetzung zum Nachlesen ablegen (ohne Datum, damit sie nur bei echten Änderungen wechselt)
-        File.WriteAllText(Path.Combine(dir, name + ".cs"), string.Join("\n", r.Import.Code.Split('\n').Where(l => !l.StartsWith("// Aus MATLAB übersetzt:"))));
+        TestFiles.WriteIfChanged(Path.Combine(dir, name + ".cs"), string.Join("\n", r.Import.Code.Split('\n').Where(l => !l.StartsWith("// Aus MATLAB übersetzt:"))));
     }
     /// <summary>docs/m-import.md: Jeder Block ```matlab wird übersetzt; der nächste Block ```csharp muss genau diese Übersetzung
     /// zeigen (ohne die beiden Kopfzeilen). Mit MIMPORT_DOC_UPDATE=1 trägt der Test die Übersetzung ein.</summary>

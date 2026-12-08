@@ -456,7 +456,7 @@ public class MatlabDocTests2
         var td = Enumerable.Range(0, 21).Select(k => k * 0.1).ToArray();
         cases.Add(new { name = "Diskreter Integrator", step = 0.1, y = StepResponse(d, td).Y });
         var file = Path.Combine(RepoRoot(), "web", "test", "fixtures", "control.json");
-        File.WriteAllText(file, JsonSerializer.Serialize(new
+        TestFiles.WriteIfChanged(file, JsonSerializer.Serialize(new
         {
             comment = "Erzeugt von dotnet/MatPerfekt.Tests/MatlabDocTests2.cs",
             cases,

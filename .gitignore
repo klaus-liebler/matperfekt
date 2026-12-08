@@ -8,3 +8,5 @@ managed_components/
 web/test/hw/ergebnis.json
 web/test/hw/ergebnis-mega.json
 .pio/
+# Publish-Berichte, wenn der Beispielordner als Projekt offen ist
+examples/html/
