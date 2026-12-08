@@ -9,7 +9,7 @@ import { axesOptions } from '../ui/figure-render';
 import type { Axes, Figure } from '../script/host';
 import type { Model } from '../engine/model';
 import { Experiment, type ControlState, type StripState } from './experiment';
-import { allExperiments, type Tutorial, type TutorialExperiment } from './tutorial';
+import { allExperiments, pageHtml, type Tutorial, type TutorialExperiment } from './tutorial';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 /** K_PR → K mit tiefgestelltem PR (wie in rt_labor) */
@@ -75,7 +75,7 @@ export class TutorialApp {
     if (x === this.current) return;
     this.current = x;
     document.title = `${x.title} – ${this.tutorial.title}`;
-    this.text.innerHTML = `<h1>${esc(x.title)}</h1>${x.text}${x.tasks.length ? `<div class="tut-tasks"><h2>Ausprobieren</h2><ol>${x.tasks.map(a => `<li>${a}</li>`).join('')}</ol></div>` : ''}`;
+    this.text.innerHTML = `<h1>${esc(x.title)}</h1>${pageHtml(x)}`;
     for (const a of this.nav.querySelectorAll('a')) {
       const here = a.hash === `#${x.id}`;
       if (here) { a.setAttribute('aria-current', 'page'); a.closest('details')!.open = true; a.scrollIntoView({ block: 'nearest' }); }

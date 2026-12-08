@@ -1,4 +1,4 @@
-// Tutorial-Datei: Kapitel mit Versuchen, je Versuch Erklärtext (HTML, Formeln schon als MathML), Aufgaben und ein
+// Tutorial-Datei: Kapitel mit Versuchen, je Versuch Erklärtext (HTML, Formeln schon als MathML, Aufgaben als <ol class="aufgaben">) und ein
 // C#-Skript, das den Versuch aufbaut (Ui.cs: Slider, Interact, Live, Scene …). Eine Datei, z. B. tutorials/regelungstechnik.json,
 // gebaut aus einem Ordner mit scripts/tutorial.mjs. Format: docs/tutorial.md.
 
@@ -7,7 +7,7 @@ export interface TutorialExperiment {
   title: string;
   /** HTML (vertrauenswürdig: Tutorials liegen auf demselben Server wie MatPerfekt) */
   text: string;
-  /** „Ausprobieren“: kurze Aufgaben, HTML */
+  /** Veraltet: Aufgaben „Ausprobieren“ stehen heute als <ol class="aufgaben"> im Text. Nur noch für ältere Dateien. */
   tasks: string[];
   /** C#-Skript des Versuchs */
   script: string;
@@ -18,6 +18,26 @@ export interface TutorialChapter { title: string; experiments: TutorialExperimen
 export interface Tutorial { format: 'matperfekt-tutorial'; version: 1; title: string; description?: string; chapters: TutorialChapter[];
   /** Kennung der Skript-API, gegen die compiled übersetzt ist; passt sie nicht, wird der Quelltext übersetzt */
   api?: string }
+
+const aufgabenListe = /<ol\s[^>]*class\s*=\s*"(?:[^"]*\s)?aufgaben(?:\s[^"]*)?"[^>]*>[\s\S]*?<\/ol>/i;
+
+/**
+ * Text einer Seite mit den Aufgaben: Die Liste <ol class="aufgaben"> im Erklärtext bekommt die Überschrift „Ausprobieren“
+ * und den Rahmen .tut-tasks. Altform: Aufgaben im Feld tasks werden angehängt, wenn der Text keine solche Liste hat;
+ * hat er beide, gilt der Text (Warnung in der Konsole).
+ */
+export function pageHtml(x: Pick<TutorialExperiment, 'id' | 'text'> & { tasks?: string[] }): string {
+  const box = (ol: string) => `<div class="tut-tasks"><h2>Ausprobieren</h2>${ol}</div>`;
+  const tasks = x.tasks ?? [];
+  if (aufgabenListe.test(x.text)) {
+    if (tasks.length) console.warn(`Tutorial-Seite ${x.id}: Aufgaben im HTML und in "tasks", es gilt das HTML`);
+    return x.text.replace(aufgabenListe, box);
+  }
+  return tasks.length ? `${x.text}${box(`<ol class="aufgaben">${tasks.map(a => `<li>${a}</li>`).join('')}</ol>`)}` : x.text;
+}
+
+/** Wie oft eine Seite die Liste <ol class="aufgaben"> enthält (scripts/tutorial.mjs erlaubt höchstens eine) */
+export const countAufgaben = (html: string) => html.match(new RegExp(aufgabenListe.source, 'gi'))?.length ?? 0;
 
 /** Prüft eine Tutorial-Datei und nennt den ersten Fehler mit Ort */
 export function parseTutorial(json: string): Tutorial {

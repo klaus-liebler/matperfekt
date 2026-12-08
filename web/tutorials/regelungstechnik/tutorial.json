@@ -7,23 +7,11 @@
    "experiments": [
     {
      "id": "boot",
-     "title": "Steuern oder regeln?",
-     "tasks": [
-      "Fahren Sie ohne Wind mit „Steuerung“. Das Boot hält den Kurs.",
-      "Geben Sie Wind dazu. Was passiert mit dem Kurs?",
-      "Schalten Sie auf „Regelung“ um. Das Boot kehrt zur Sollroute zurück, auch wenn Sie den Wind weiter ändern.",
-      "Übernehmen Sie selbst das Ruder. Sie sind jetzt der Regler."
-     ]
+     "title": "Steuern oder regeln?"
     },
     {
      "id": "dusche",
-     "title": "Regelschwingungen unter der Dusche",
-     "tasks": [
-      "Bringen Sie das Wasser auf 38 °C (grünes Band) und halten Sie es dort.",
-      "Erhöhen Sie die Laufzeit im Rohr auf 5 s. Wird es schwerer?",
-      "Drücken Sie „Jemand spült“ und fangen Sie die Störung ab.",
-      "Reagieren Sie absichtlich heftig. Beobachten Sie die Schwingung."
-     ]
+     "title": "Regelschwingungen unter der Dusche"
     }
    ]
   },
@@ -32,13 +20,7 @@
    "experiments": [
     {
      "id": "wirkungsplan",
-     "title": "Der Regelkreis als Wirkungsplan",
-     "tasks": [
-      "Klicken Sie auf Kästen und Buchstaben. Darunter steht, was sie bedeuten.",
-      "Wechseln Sie das Beispiel. Der Plan bleibt gleich, nur die Dinge ändern sich.",
-      "Stellen Sie auf „Abfragen“ und finden Sie die gesuchten Elemente.",
-      "Schalten Sie auf „Steuerkette“. Welche Teile entfallen?"
-     ]
+     "title": "Der Regelkreis als Wirkungsplan"
     }
    ]
   },
@@ -47,30 +29,15 @@
    "experiments": [
     {
      "id": "einheitssignal",
-     "title": "Größe und Einheitssignal",
-     "tasks": [
-      "−20 bis 80 °C werden mit 4 bis 20 mA übertragen. Wie warm ist es bei 13 mA? Rechnen Sie zuerst selbst und stellen Sie dann 13 mA ein.",
-      "0 bis 50 °C werden mit 0 bis 10 V übertragen. Welche Spannung gehört zu 25 °C?"
-     ]
+     "title": "Größe und Einheitssignal"
     },
     {
      "id": "lti",
-     "title": "Prüfstand: linear und zeitinvariant?",
-     "tasks": [
-      "Prüfen Sie das RC-Glied mit allen drei Tests.",
-      "Die Kennlinie v = 2·u + 1 ist eine Gerade. Ist das Glied auch linear? Was hilft dagegen?",
-      "Die Begrenzung besteht manche Tests bei kleinen Signalen. Was heißt das für die Praxis?",
-      "Welches Glied fällt nur beim Verschiebungsprinzip durch?"
-     ]
+     "title": "Prüfstand: linear und zeitinvariant?"
     },
     {
      "id": "ausgleich",
-     "title": "Mit und ohne Ausgleich",
-     "tasks": [
-      "Verdoppeln Sie die Ventilöffnung. Was verdoppelt sich links, was rechts?",
-      "Schließen Sie das Ventil nach 20 min. Welche Größe kehrt zurück, welche nicht?",
-      "Verlängern Sie die Beobachtung. Welche Kurve fände ohne Überlauf kein Ende?"
-     ]
+     "title": "Mit und ohne Ausgleich"
     }
    ]
   },
@@ -79,21 +46,11 @@
    "experiments": [
     {
      "id": "wegweiser",
-     "title": "Wegweiser: Wie komme ich zum Modell?",
-     "tasks": [
-      "Ein Ventilantrieb braucht 5 s, der Raum eine Stunde. Welches Modell für den Antrieb?",
-      "Ein Pizzaofen, den Sie nicht aufschrauben dürfen: Wohin führt der Weg?",
-      "Eine Badewanne: Welcher Versuch scheidet aus?"
-     ]
+     "title": "Wegweiser: Wie komme ich zum Modell?"
     },
     {
      "id": "statisch",
-     "title": "Wann genügt ein statisches Modell?",
-     "tasks": [
-      "Ventil 1 min, Raum 30 min: Wie groß ist der Fehler des vereinfachten Modells?",
-      "Machen Sie das Ventil langsamer. Ab welchem Verhältnis stört Sie der Fehler?",
-      "Stimmen die Endwerte beider Modelle immer überein? Warum?"
-     ]
+     "title": "Wann genügt ein statisches Modell?"
     }
    ]
   },
@@ -102,22 +59,11 @@
    "experiments": [
     {
      "id": "fuellstand",
-     "title": "Füllstandsstrecke mit Torricelli",
-     "tasks": [
-      "Drücken Sie „Arbeitspunkt hier setzen“. Beide Modelle starten im Beharrungszustand.",
-      "Ändern Sie die Pumpenspannung um 0,3 V. Beide Modelle decken sich fast.",
-      "Ändern Sie sie um 2 V. Warum liegt das lineare Modell nun daneben?",
-      "Ab welcher Spannung läuft der Tank über?"
-     ]
+     "title": "Füllstandsstrecke mit Torricelli"
     },
     {
      "id": "pendel",
-     "title": "Fliehkraftpendel",
-     "tasks": [
-      "Erhöhen Sie ω langsam von 0. Ab wann hebt sich die Kugel?",
-      "Ändern Sie ω sprunghaft und beobachten Sie das Einschwingen.",
-      "Verringern Sie die Reibung. Was bedeutet das für eine Regelung?"
-     ]
+     "title": "Fliehkraftpendel"
     }
    ]
   },
@@ -126,24 +72,11 @@
    "experiments": [
     {
      "id": "baukasten",
-     "title": "Baukasten der Übertragungsglieder",
-     "tasks": [
-      "Gehen Sie alle Glieder mit dem Sprung durch und merken Sie sich die Form.",
-      "P-T1: Verändern Sie T und K. Was ändert sich am Verlauf, was am Endwert?",
-      "P-T2: Ab welcher Dämpfung d schwingt nichts mehr über?",
-      "P-Tn: Erhöhen Sie n. Der Verlauf ähnelt immer mehr einer Totzeit.",
-      "Geben Sie einen Sinus auf alle Glieder. Welche Frequenz hat der Ausgang?"
-     ]
+     "title": "Baukasten der Übertragungsglieder"
     },
     {
      "id": "kennfeld",
-     "title": "Linearisieren im Kennlinienfeld",
-     "tasks": [
-      "Ziehen Sie den schwarzen Arbeitspunkt auf 5 m³/h und 40 kPa. Welche Drehzahl ist nötig?",
-      "Erhöhen Sie die Drehzahl um 100 1/min. Vergleichen Sie Kennfeld und lineares Modell.",
-      "Wie groß darf die Abweichung werden, bis der Fehler 10 % übersteigt?",
-      "Verschieben Sie den Arbeitspunkt nach links. Ändern sich die Beiwerte?"
-     ]
+     "title": "Linearisieren im Kennlinienfeld"
     }
    ]
   },
@@ -152,24 +85,11 @@
    "experiments": [
     {
      "id": "kennlinie",
-     "title": "Kennlinie eines Ventilators aufnehmen",
-     "tasks": [
-      "Nehmen Sie Punkte von 0 bis 10 V in Schritten von 1 V auf.",
-      "Notieren Sie einen Wert absichtlich zu früh. Wo liegt der Punkt?",
-      "Wo sind flacher Anlauf und technische Grenze?",
-      "Grenzen Sie den linearen Bereich ein und lesen Sie <i>K</i><sub>P</sub> ab."
-     ]
+     "title": "Kennlinie eines Ventilators aufnehmen"
     },
     {
      "id": "sprungauswertung",
-     "title": "Sprungantwort auswerten",
-     "tasks": [
-      "Ziehen Sie die Griffe so, dass die Gerade den Wendepunkt der Kurve berührt. Wo weicht das Küpfmüller-Modell ab?",
-      "Wechseln Sie zu P-Tn (Strejc). Welches n folgt aus T<sub>E</sub>/T<sub>B</sub>, und wie gut passt das Modell jetzt?",
-      "Stellen Sie auch Ormanns ein und schalten Sie „Alle Modelle vergleichen“ ein. Welches Modell hat den kleinsten Fehler?",
-      "Lassen Sie sich die wahre Strecke verraten. Wie hängt n mit der Zahl und Verteilung ihrer Zeitkonstanten zusammen?",
-      "Holen Sie eine neue Strecke und entscheiden Sie selbst, welches Verfahren passt."
-     ]
+     "title": "Sprungantwort auswerten"
     }
    ]
   },
@@ -178,43 +98,19 @@
    "experiments": [
     {
      "id": "laplace",
-     "title": "Eine DGL in den Bildbereich transformieren",
-     "tasks": [
-      "Gehen Sie die allgemeine DGL mit „Nächster Schritt“ durch. Woher kommen die Terme mit <i>y</i>(0) und <i>ẏ</i>(0)?",
-      "Setzen Sie beide Anfangswerte auf null. Welcher Teil von <i>Y</i>(<i>s</i>) verschwindet, und welche Kurve wird zur Nulllinie?",
-      "Wechseln Sie zu „LTI-DGL → Übertragungsfunktion“. Schreiben Sie <i>G</i>(<i>s</i>) selbst aus der DGL ab, bevor Sie die Schritte aufdecken.",
-      "Verstellen Sie <i>b</i><sub>1</sub>. Was ändert sich am Zähler, was an den Polen?",
-      "Stellen Sie <i>a</i><sub>1</sub> klein. Wann werden die Pole komplex, und wie sieht man das an der Antwort?"
-     ]
+     "title": "Eine DGL in den Bildbereich transformieren"
     },
     {
      "id": "pole",
-     "title": "Pole verraten das Verhalten",
-     "tasks": [
-      "Ziehen Sie den Pol nach links und rechts. Wann wird die Antwort schneller?",
-      "Ziehen Sie ihn auf die reelle Achse. Was geschieht mit der Schwingung?",
-      "Ziehen Sie ihn über die imaginäre Achse nach rechts.",
-      "Schalten Sie die Nullstelle ein und ziehen Sie sie nach rechts. Wohin bewegt sich die Antwort zuerst?"
-     ]
+     "title": "Pole verraten das Verhalten"
     },
     {
      "id": "schaltungen",
-     "title": "Glieder zusammenschalten",
-     "tasks": [
-      "Schalten Sie zwei P-T1 in Reihe, parallel und im Kreis. Vergleichen Sie Endwert und Tempo.",
-      "Setzen Sie ein I-Glied als G₁ in den Kreis mit einem P-Glied als G₂. Welches Glied entsteht?",
-      "Bauen Sie im Kreis etwas Schwingendes, obwohl kein Einzelglied schwingt."
-     ]
+     "title": "Glieder zusammenschalten"
     },
     {
      "id": "hurwitz",
-     "title": "Schneller mit Hurwitz",
-     "tasks": [
-      "Senken Sie <i>a</i><sub>1</sub> langsam. Welche Bedingung kippt, und wo liegen dann die Pole?",
-      "Setzen Sie <i>a</i><sub>4</sub> auf null. Nun gilt die Regel für den dritten Grad.",
-      "Setzen Sie <i>a</i><sub>4</sub> und <i>a</i><sub>3</sub> auf null. Reicht jetzt die Vorzeichenprüfung?",
-      "Finden Sie Werte, die alle positiv sind und trotzdem instabil."
-     ]
+     "title": "Schneller mit Hurwitz"
     }
    ]
   },
@@ -223,31 +119,15 @@
    "experiments": [
     {
      "id": "guete",
-     "title": "Wie gut regelt der Kreis?",
-     "tasks": [
-      "Erhöhen Sie <i>K</i><sub>PR</sub>. Welche Gütemaße werden besser, welche schlechter?",
-      "Schalten Sie den I-Anteil ab. Was bleibt am Ende übrig?",
-      "Finden Sie Werte mit höchstens 10 % Überschwingen und kleinster Ausregelzeit.",
-      "Wechseln Sie zur Störung. Passen Ihre Werte auch hier?"
-     ]
+     "title": "Wie gut regelt der Kreis?"
     },
     {
      "id": "stoerorte",
-     "title": "Wo greift die Störung an?",
-     "tasks": [
-      "Lassen Sie die Störung nacheinander an allen vier Stellen angreifen.",
-      "Welche Störungen regelt der PI-Regler ganz aus, welche nie?",
-      "Erhöhen Sie <i>K</i><sub>PR</sub>. Bei welcher Störung hilft das nicht?"
-     ]
+     "title": "Wo greift die Störung an?"
     },
     {
      "id": "kaskade",
-     "title": "Kaskadenregelung",
-     "tasks": [
-      "Lassen Sie die Vorlauftemperatur absinken. Vergleichen Sie beide Kurven.",
-      "Öffnen Sie stattdessen das Fenster. Wie viel nützt die Kaskade jetzt?",
-      "Verringern Sie die Verstärkung des Folgereglers. Wann verschwindet der Vorteil?"
-     ]
+     "title": "Kaskadenregelung"
     }
    ]
   },
@@ -256,22 +136,11 @@
    "experiments": [
     {
      "id": "lichtregelung",
-     "title": "P-Regler im Kennlinienbild",
-     "tasks": [
-      "Lesen Sie ohne Störung den Arbeitspunkt ab.",
-      "Durch das Fenster kommt Sonne, so viel wie 500 W Lampenleistung. Wie hell wird es?",
-      "Erhöhen Sie <i>K</i><sub>PR</sub>. Wird die Regeldifferenz jemals null?",
-      "Gleichen Sie die Sonne mit y₀ aus. Was müsste ein Regler dafür selbst tun?"
-     ]
+     "title": "P-Regler im Kennlinienbild"
     },
     {
      "id": "loetkolben",
-     "title": "P-Regler am Lötkolben",
-     "tasks": [
-      "Erhöhen Sie <i>K</i><sub>PR</sub> von 1 auf 10 W/K. Vergleichen Sie die Regeldifferenz.",
-      "Heben Sie die Grenze auf. Welche Leistung bräuchte der Kolben am Anfang?",
-      "Wird der Kolben mit Grenze wirklich so schnell, wie T* verspricht?"
-     ]
+     "title": "P-Regler am Lötkolben"
     }
    ]
   },
@@ -280,31 +149,15 @@
    "experiments": [
     {
      "id": "pid",
-     "title": "Der PID-Regler allein",
-     "tasks": [
-      "Sprung, nur P und I: Die gestrichelte Gerade trifft die Zeitachse bei −<i>T</i><sub>N</sub>. Prüfen Sie es.",
-      "Rampe, nur P und D: Der Regler ist dem reinen P-Regler um <i>T</i><sub>V</sub> voraus.",
-      "Wie machen Sie aus dem PID-Regler einen P-, PI- oder PD-Regler?"
-     ]
+     "title": "Der PID-Regler allein"
     },
     {
      "id": "pidkreis",
-     "title": "PID-Regler im Regelkreis",
-     "tasks": [
-      "Beginnen Sie mit dem reinen P-Regler. Was bleibt übrig?",
-      "Schalten Sie I dazu. Welcher Anteil trägt am Ende die ganze Stellgröße?",
-      "Schalten Sie D dazu und erhöhen Sie dann <i>K</i><sub>PR</sub>.",
-      "Schalten Sie das Rauschen ein. Was muss das Stellglied jetzt aushalten?"
-     ]
+     "title": "PID-Regler im Regelkreis"
     },
     {
      "id": "windup",
-     "title": "Wind-up: Tempomat am Berg",
-     "tasks": [
-      "Wie schnell wird das Auto nach der Kuppe?",
-      "Probieren Sie die drei Gegenmaßnahmen durch.",
-      "Machen Sie den Berg flacher. Ab wann tritt kein Wind-up mehr auf?"
-     ]
+     "title": "Wind-up: Tempomat am Berg"
     }
    ]
   },
@@ -313,24 +166,11 @@
    "experiments": [
     {
      "id": "schwingversuch",
-     "title": "Schwingversuch nach Ziegler und Nichols",
-     "tasks": [
-      "Erhöhen Sie <i>K</i><sub>PR</sub>, bis die Schwingung weder ab- noch zunimmt.",
-      "Ziehen Sie die Griffe auf zwei benachbarte Höchstwerte.",
-      "Drücken Sie „Werte übernehmen“ und probieren Sie P, PI und PID.",
-      "Holen Sie eine neue Strecke und führen Sie den Versuch allein durch."
-     ]
+     "title": "Schwingversuch nach Ziegler und Nichols"
     },
     {
      "id": "einstellregeln",
-     "title": "Einstellregeln im Vergleich",
-     "tasks": [
-      "Vergleichen Sie zwei Regeln beim Sollwertsprung und bei der Störung nach 80 s.",
-      "Erhöhen Sie die Totzeit. Wie ändert sich der Schwierigkeitsgrad?",
-      "Wählen Sie Samal, PID und 20 % Überschwingen. Vergleichen Sie die Totzeiten 0 s und 1 s.",
-      "Welche Regel fordert die größte Stellgröße?",
-      "Wählen Sie bei Chien, Hrones und Reswick andere Ziele. Was ändert sich?"
-     ]
+     "title": "Einstellregeln im Vergleich"
     }
    ]
   },
@@ -339,13 +179,7 @@
    "experiments": [
     {
      "id": "zweipunkt",
-     "title": "Zweipunktregler",
-     "tasks": [
-      "Verkleinern Sie die Schaltdifferenz. Was muss der Schalter nun aushalten?",
-      "Setzen Sie sie beim P-T3 auf null. Warum funktioniert das hier trotzdem?",
-      "Erhöhen Sie den Leistungsüberschuss auf 300 %. Wie ändern sich Anlaufzeit und Schwankung?",
-      "Fügen Sie eine Totzeit hinzu. Warum schwankt x nun über die Schwellen hinaus?"
-     ]
+     "title": "Zweipunktregler"
     }
    ]
   },
@@ -354,23 +188,11 @@
    "experiments": [
     {
      "id": "frequenzgang",
-     "title": "Mit dem Sinus messen",
-     "tasks": [
-      "Stellen Sie eine Frequenz ein und lesen Sie Amplitude und Phase am Schrieb ab.",
-      "Nehmen Sie Messpunkte von 0,1 bis 50 1/s auf.",
-      "Blenden Sie die berechnete Kurve ein. Liegen Ihre Punkte darauf?",
-      "P-T2: Bei welcher Frequenz kommt mehr heraus, als hineingeht?"
-     ]
+     "title": "Mit dem Sinus messen"
     },
     {
      "id": "bode",
-     "title": "Bode-Diagramm zusammensetzen",
-     "tasks": [
-      "Beginnen Sie nur mit dem P-T1. Wie groß ist der Fehler der Geraden am Knick?",
-      "Schalten Sie das I-Glied dazu. Welche Neigung hat die Summe links und rechts vom Knick?",
-      "Schalten Sie das PD-Glied dazu und legen Sie seine Eckfrequenz auf die des P-T1.",
-      "Verringern Sie die Dämpfung des P-T2. Was können die Geraden nicht zeigen?"
-     ]
+     "title": "Bode-Diagramm zusammensetzen"
     }
    ]
   },
@@ -379,22 +201,11 @@
    "experiments": [
     {
      "id": "nyquist",
-     "title": "Wie weit ist es bis zur Instabilität?",
-     "tasks": [
-      "Erhöhen Sie <i>K</i><sub>PR</sub>, bis die Ortskurve durch −1 läuft. Wie groß ist <i>K</i><sub>krit</sub>?",
-      "Halbieren Sie diesen Wert. Welche Amplitudenreserve haben Sie jetzt?",
-      "Stellen Sie 50° Phasenreserve ein und betrachten Sie die Sprungantwort.",
-      "Welche der beiden Bode-Kurven ändert sich mit <i>K</i><sub>PR</sub> gar nicht?"
-     ]
+     "title": "Wie weit ist es bis zur Instabilität?"
     },
     {
      "id": "leadlag",
-     "title": "Lead und Lag",
-     "tasks": [
-      "Setzen Sie <i>T</i><sub>D</sub> auf 5 s und <i>T</i><sub>1</sub> auf 0,5 s. Um wie viel wächst die Phasenreserve?",
-      "Erhöhen Sie jetzt <i>K</i><sub>PR</sub>, bis Sie wieder bei 30° sind. Was haben Sie gewonnen?",
-      "Bauen Sie ein Lag-Glied mit <i>T</i><sub>D</sub> = 10 s und <i>T</i><sub>1</sub> = 40 s. Wie groß darf <i>K</i><sub>PR</sub> werden?"
-     ]
+     "title": "Lead und Lag"
     }
    ]
   },
@@ -403,22 +214,11 @@
    "experiments": [
     {
      "id": "ventil",
-     "title": "Linear oder gleichprozentig?",
-     "tasks": [
-      "Wählen Sie das lineare Ventil. Wie viel Wärme kommt schon bei 20 % Hub?",
-      "Wechseln Sie auf gleichprozentig und vergleichen Sie rechts.",
-      "Wie stark schwankt die Steigung der Kette? Was bedeutet das für den Regler?"
-     ]
+     "title": "Linear oder gleichprozentig?"
     },
     {
      "id": "thermostat",
-     "title": "Das Thermostatventil",
-     "tasks": [
-      "Lesen Sie den Hub bei −10 °C Außentemperatur ab.",
-      "Lassen Sie es draußen 10 °C werden. Um wie viel steigt die Raumtemperatur?",
-      "Sechs Gäste bringen 600 W mit. Was macht das Ventil?",
-      "Vergrößern Sie die Auslegungsregeldifferenz. Regelt das Ventil besser oder schlechter?"
-     ]
+     "title": "Das Thermostatventil"
     }
    ]
   }

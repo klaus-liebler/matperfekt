@@ -1,5 +1,6 @@
-// Baut eine Tutorial-Datei aus einem Ordner: tutorial.json (Titel, Kapitel, Versuche mit id, title, tasks),
-// je Versuch <id>.html (Erklärtext) und <id>.cs (C#-Skript). Ergebnis: eine JSON-Datei (Format: docs/tutorial.md).
+// Baut eine Tutorial-Datei aus einem Ordner: tutorial.json (Titel, Kapitel, Versuche mit id und title),
+// je Versuch <id>.html (Erklärtext, Aufgaben „Ausprobieren“ als <ol class="aufgaben">) und <id>.cs (C#-Skript).
+// "tasks" im Manifest ist die veraltete Form der Aufgaben und wird noch mitgenommen. Ergebnis: eine JSON-Datei (Format: docs/tutorial.md).
 //   node scripts/tutorial.mjs tutorials/regelungstechnik public/tutorials/regelungstechnik.json
 // --partial: Versuche ohne Skript weglassen (beim Portieren)
 // Die Skripte werden dabei vorübersetzt (dotnet/MatPerfekt.Tool, braucht das .NET-SDK): Die Web-App führt die Assembly
@@ -21,6 +22,9 @@ const tutorial = {
 };
 tutorial.chapters = tutorial.chapters.filter(c => c.experiments.length);
 if (missing.length) { console.error(`Fehlt: ${missing.join(', ')}`); process.exit(1); }
+const aufgaben = /<ol\s[^>]*class\s*=\s*"(?:[^"]*\s)?aufgaben(?:\s[^"]*)?"[^>]*>/gi; // wie countAufgaben in src/tutorial/tutorial.ts
+const doppelt = tutorial.chapters.flatMap(c => c.experiments).filter(x => (x.text.match(aufgaben)?.length ?? 0) > 1).map(x => `${x.id}.html`);
+if (doppelt.length) { console.error(`Mehr als eine Liste <ol class="aufgaben">: ${doppelt.join(', ')}`); process.exit(1); }
 if (!sourceOnly) {
   const experiments = tutorial.chapters.flatMap(c => c.experiments);
   const tool = resolve(import.meta.dirname, '../../dotnet/MatPerfekt.Tool');

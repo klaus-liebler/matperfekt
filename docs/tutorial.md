@@ -19,8 +19,13 @@ rechts der Versuch (Diagramme/Animation oben, Messwerte, Bedienelemente unten). 
 
 Quellordner `web/tutorials/<name>/`:
 
-- `tutorial.json`: `title`, `description`, `chapters[]` mit `title` und `experiments[]` (`id`, `title`, `tasks[]`)
-- `<id>.html`: Erklärtext (HTML-Ausschnitt, Formeln mit `<i>`, `<sub>`, Klasse `formel` für abgesetzte Formeln)
+- `tutorial.json`: `title`, `description`, `chapters[]` mit `title` und `experiments[]` (`id`, `title`)
+- `<id>.html`: Erklärtext (HTML-Ausschnitt, Formeln mit `<i>`, `<sub>`, Klasse `formel` für abgesetzte Formeln) mit den
+  Aufgaben „Ausprobieren“ als `<ol class="aufgaben">` (höchstens eine je Seite, der Bündler prüft das). Die App setzt
+  die Überschrift „Ausprobieren“ davor und rahmt die Liste (`pageHtml` in `web/src/tutorial/tutorial.ts`); die Liste darf
+  an beliebiger Stelle im Text stehen.
+- Altform: `tasks[]` (Aufgaben als HTML-Texte) im Manifest oder in der gebündelten Datei wird noch gelesen und hinter den
+  Text gehängt. Hat eine Seite beides, gilt das HTML (Warnung in der Konsole).
 - `<id>.cs`: C#-Skript des Versuchs
 
 Gebündelt wird mit
