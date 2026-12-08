@@ -134,6 +134,7 @@ function draw(bt: BlockType, p: (name: string) => ParamValue, h: number): { w: n
     case 'StateSpace': return { w: 70, art: text(35, 17, 'ẋ=Ax+Bu', 'small') + text(35, 31, 'y=Cx+Du', 'small') };
     case 'DiscreteStateSpace': return { w: 90, art: text(45, 17, 'x(k+1)=Ax+Bu', 'small') + text(45, 31, 'y(k)=Cx+Du', 'small') };
     case 'KalmanFilter': return { w: 80, art: text(40, 17, 'Kalman', 'small') + text(40, 31, 'x̂[k|k]', 'small') };
+    case 'Mpc': return { w: 80, art: text(40, 17, 'MPC', 'small') + text(40, 31, 'min J(Δu)', 'small') };
     case 'Luenberger': return { w: 80, art: text(40, 17, 'Beobachter', 'small') + text(40, 31, 'x̂′=Ax̂+Bu+L·e', 'small') };
     case 'RecursiveArx': return { w: 80, art: text(40, 17, 'RLS', 'small') + text(40, 31, `ARX ${p('na')}·${p('nb')}·${p('nk')}`, 'small') };
     case 'DiscreteTransferFcn': return fraction(poly(p('Zaehler'), '0', 'z'), poly(p('Nenner'), '0', 'z'));

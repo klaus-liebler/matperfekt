@@ -244,6 +244,57 @@ namespace MatPerfekt.Numerics
             return uk;
         }
 
+        /// <summary>
+        /// Zeitdiskretes Zustandsmodell aus Zähler und Nenner (absteigende Potenzen), streng proper. Zeitkontinuierlich
+        /// (continuous) mit Halteglied diskretisiert: [Ad Bd; 0 1] = exp([A B; 0 0]·Ts).
+        /// </summary>
+        public static (double[,] A, double[] B, double[] C) FromTransferFunction(double[] num, double[] den, double ts, bool continuous)
+        {
+            int lead = 0; while (lead < den.Length && den[lead] == 0) lead++;
+            if (lead == den.Length) throw new ArgumentException("MPC: Der Nenner ist 0");
+            den = den[lead..];
+            int zn = 0; while (zn < num.Length - 1 && num[zn] == 0) zn++;
+            num = num[zn..];
+            int n = den.Length - 1;
+            if (n < 1) throw new ArgumentException("MPC: Die Strecke braucht mindestens einen Pol");
+            if (num.Length > n || num.Length == n + 1 && num[0] != 0) throw new ArgumentException("MPC: Die Strecke darf keinen Durchgriff haben (Zählergrad kleiner als Nennergrad)");
+            double a0 = den[0];
+            // Regelungsnormalform: x' = A·x + B·u, y = C·x
+            var a = new double[n, n]; var b = new double[n]; var c = new double[n];
+            for (int i = 0; i < n - 1; i++) a[i, i + 1] = 1;
+            for (int j = 0; j < n; j++) a[n - 1, j] = -den[n - j] / a0;
+            b[n - 1] = 1;
+            for (int k = 0; k < num.Length; k++) c[num.Length - 1 - k] = num[k] / a0;
+            if (!continuous) return (a, b, c);
+            // Halteglied: exp der erweiterten Matrix, Skalieren und Quadrieren mit Taylorreihe
+            int m = n + 1;
+            var e = new double[m, m];
+            for (int i = 0; i < n; i++) { for (int j = 0; j < n; j++) e[i, j] = a[i, j] * ts; e[i, n] = b[i] * ts; }
+            double norm = 0;
+            for (int i = 0; i < m; i++) { double r = 0; for (int j = 0; j < m; j++) r += Math.Abs(e[i, j]); norm = Math.Max(norm, r); }
+            int sq = norm > 0.5 ? (int)Math.Ceiling(Math.Log2(norm / 0.5)) : 0;
+            double sc = Math.Pow(2, -sq);
+            for (int i = 0; i < m; i++) for (int j = 0; j < m; j++) e[i, j] *= sc;
+            var res = new double[m, m]; var term = new double[m, m];
+            for (int i = 0; i < m; i++) { res[i, i] = 1; term[i, i] = 1; }
+            for (int k = 1; k <= 20; k++)
+            {
+                term = Mul(term, e, m);
+                for (int i = 0; i < m; i++) for (int j = 0; j < m; j++) { term[i, j] /= k; res[i, j] += term[i, j]; }
+            }
+            for (int s = 0; s < sq; s++) res = Mul(res, res, m);
+            var ad = new double[n, n]; var bd = new double[n];
+            for (int i = 0; i < n; i++) { for (int j = 0; j < n; j++) ad[i, j] = res[i, j]; bd[i] = res[i, n]; }
+            return (ad, bd, c);
+        }
+
+        private static double[,] Mul(double[,] x, double[,] y, int m)
+        {
+            var r = new double[m, m];
+            for (int i = 0; i < m; i++) for (int k = 0; k < m; k++) { double v = x[i, k]; if (v == 0) continue; for (int j = 0; j < m; j++) r[i, j] += v * y[k, j]; }
+            return r;
+        }
+
         private double[] Fill(double r) { var v = new double[P]; for (int i = 0; i < P; i++) v[i] = r; return v; }
     }
 }

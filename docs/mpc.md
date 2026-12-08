@@ -103,3 +103,29 @@ Print($"vorhergesagt {string.Join(" ", mpc.PredictedY.Select(v => Num(Math.Round
 u = 2.307, geplant 2.31 0.55 0.55 0.55 0.55
 vorhergesagt 0.92 0.96 0.99 1.01 1.03
 ```
+
+## Block „MPC-Regler“
+
+Im Blockschaltbild steht der Regler in der Bibliothek „Diskret“ (wie „MPC Controller“): Eingänge Messung y und Sollwert r,
+Ausgang u. Das Streckenmodell kommt als Zähler und Nenner in s (wird mit Halteglied diskretisiert) oder in z; leere Grenzen
+gelten als „keine“. Block und `Mpc` im Skript benutzen denselben Rechenkern und rechnen dasselbe. Auf dem Gerät läuft der
+Block noch nicht.
+
+```csharp test
+// PT2-Strecke 2/(s² + 3s + 2) im Regelkreis, Sollwertsprung bei t = 1 s, Stellgröße höchstens 1,2
+var m = new Model(6, 0.01);
+var r = m.Add("Step", new { Zeit = 1, Endwert = 1 }, "r");
+var mpc = m.Add("Mpc", new { Zaehler = new[] { 2.0 }, Nenner = new[] { 1.0, 3, 2 }, p = 20, m = 3, UMax = new[] { 1.2 }, Abtastzeit = 0.1 }, "MPC");
+var g = m.Add("TransferFcn", new { Zaehler = new[] { 2.0 }, Nenner = new[] { 1.0, 3, 2 } }, "Strecke");
+var y = m.Add("SubOut", null, "y");
+var u = m.Add("SubOut", null, "u");
+m.Connect(g, mpc.In(0)).Connect(r, mpc.In(1)).Connect(mpc, g).Connect(g, y).Connect(mpc, u);
+var e = Sim(m);
+Print($"u höchstens {Num(Math.Round(e.Out["u"].Y.Max(), 3))}, y am Ende {Num(Math.Round(e.Out["y"].Y[^1], 3))}");
+Plot(e.Out["y"].T, e.Out["y"].Y, "y");
+Plot(e.Out["u"].T, e.Out["u"].Y, "u");
+```
+
+```text
+u höchstens 1.2, y am Ende 1
+```

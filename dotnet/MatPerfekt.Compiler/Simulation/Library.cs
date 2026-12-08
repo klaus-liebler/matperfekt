@@ -30,7 +30,7 @@ public static class Library
         ["RelationalOperator"] = () => new Relational(false), ["CompareToConstant"] = () => new Relational(true), ["LogicalOperator"] = () => new Logical(),
         ["Quantizer"] = () => new Quantizer(), ["Backlash"] = () => new Backlash(), ["ManualSwitch"] = () => new ManualSwitch(), ["MultiportSwitch"] = () => new MultiportSwitch(),
         ["Derivative"] = () => new Derivative(), ["Terminator"] = () => new Terminator(),
-        ["ZeroPole"] = () => new ZeroPole(), ["StateSpace"] = () => new StateSpace(), ["DiscreteTransferFcn"] = () => new DiscreteTransferFcn(), ["DiscreteStateSpace"] = () => new DiscreteStateSpace(), ["RecursiveArx"] = () => new RecursiveArxBlock(), ["KalmanFilter"] = () => new KalmanFilterBlock(), ["Luenberger"] = () => new LuenbergerObserver(),
+        ["ZeroPole"] = () => new ZeroPole(), ["StateSpace"] = () => new StateSpace(), ["DiscreteTransferFcn"] = () => new DiscreteTransferFcn(), ["DiscreteStateSpace"] = () => new DiscreteStateSpace(), ["RecursiveArx"] = () => new RecursiveArxBlock(), ["KalmanFilter"] = () => new KalmanFilterBlock(), ["Mpc"] = () => new MpcBlock(), ["Luenberger"] = () => new LuenbergerObserver(),
     };
 
     public static IEnumerable<string> Names => Types.Keys;
@@ -1467,5 +1467,46 @@ internal sealed class KalmanFilterBlock : SimBlock
         (x, xN) = (xN, x);
         if (!stationary) (p, pN) = (pN, p);
         pending = false;
+    }
+}
+
+/// <summary>
+/// MPC-Regler (wie der Block „MPC Controller“): Eingänge Messung y und Sollwert r, Ausgang Stellgröße u. Streckenmodell als
+/// Übertragungsfunktion in s (mit Halteglied diskretisiert) oder in z; Rechenkern MatPerfekt.Numerics.MpcCore wie Mpc im Skript.
+/// </summary>
+internal sealed class MpcBlock : SimBlock
+{
+    private MatPerfekt.Numerics.MpcCore core;
+    private double u, lastHit = double.NaN;
+    public override int Inputs(Resolved r) => 2;
+    public override int Outputs(Resolved r) => 1;
+    public override bool Feedthrough(Resolved r) => true;
+    private static double Limit(Ctx c, string name, double none)
+    {
+        var v = c.V(name);
+        if (v.Length > 1) throw new Exception($"{name}: eine Zahl oder leer (keine Grenze)");
+        return v.Length == 0 || double.IsNaN(v[0]) ? none : v[0];
+    }
+    public override void Init(Ctx c)
+    {
+        double ts = c.P("Abtastzeit");
+        if (!(ts > 0)) throw new Exception("Die Abtastzeit muss größer als 0 sein");
+        var (a, b, cc) = MatPerfekt.Numerics.MpcCore.FromTransferFunction(c.V("Zaehler"), c.V("Nenner"), ts, c.P("Modell") == 0);
+        core = new MatPerfekt.Numerics.MpcCore(a, b, cc, ts, (int)Math.Round(c.P("p")), (int)Math.Round(c.P("m")))
+        {
+            WeightY = c.P("GewichtY"), WeightDu = c.P("GewichtDu"), WeightU = c.P("GewichtU"),
+            UMin = Limit(c, "UMin", double.NegativeInfinity), UMax = Limit(c, "UMax", double.PositiveInfinity),
+            DuMin = Limit(c, "DuMin", double.NegativeInfinity), DuMax = Limit(c, "DuMax", double.PositiveInfinity),
+            YMin = Limit(c, "YMin", double.NegativeInfinity), YMax = Limit(c, "YMax", double.PositiveInfinity),
+        };
+        if (core.WeightY < 0 || core.WeightDu < 0 || core.WeightU < 0) throw new Exception("Gewichte müssen ≥ 0 sein");
+        if (core.UMin > core.UMax || core.DuMin > core.DuMax || core.YMin > core.YMax) throw new Exception("Untere Grenze größer als obere");
+        u = 0; lastHit = double.NaN;
+    }
+    public override void Output(Ctx c)
+    {
+        // Move verändert die Schätzung: je Abtastzeitpunkt genau einmal
+        if (c.Major && Js.Hit(c.T, c.P("Abtastzeit")) && c.T != lastHit) { u = core.Move(c.U[0], c.U[1]); lastHit = c.T; }
+        c.Y[0] = u;
     }
 }
