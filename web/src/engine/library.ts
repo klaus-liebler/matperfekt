@@ -146,9 +146,18 @@ if e is P and de is P then u is PB`;
 /** Physikalischer Block: Signaleingänge zuerst, dann die linken Anschlüsse; Signalausgänge zuerst, dann die rechten */
 const phys = (type: string, category: string, label: string, left: Domain[], right: Domain[], params: ParamDef[], signalIn = 0, signalOut = 0): BlockType =>
   ({ type, category, label, inputs: signalIn + left.length, outputs: signalOut + right.length, directFeedthrough: false, physical: { left, right }, params });
-const MB = 'Physik: Mehrkörper';
+const MB = 'Physik: Mehrkörper', HY = 'Physik: Hydraulik';
 /** Farben der Körper in der 3D-Ansicht (ui/mechanics-view.ts) */
 export const MB_COLORS: [string, string][] = [['Grau', '#94a3b8'], ['Blau', '#3b82f6'], ['Rot', '#ef4444'], ['Grün', '#22c55e'], ['Gelb', '#eab308'], ['Orange', '#f97316']];
+/** Blende: Q = Cd·A·√(2Δp/ρ), unter dem Übergangsdruck linear */
+const HY_ORIFICE: ParamDef[] = [{ name: 'Flaeche', default: 10, help: 'Öffnungsfläche in mm² (verstellbar: bei Eingang 1)' }, { name: 'Cd', default: 0.7, help: 'Durchflusszahl' },
+  { name: 'Dichte', default: 850, help: 'in kg/m³' }, { name: 'Uebergang', default: 0.1, help: 'Druckdifferenz in bar, unter der die Blende laminar (linear) rechnet' }];
+const HY_CYLINDER: ParamDef[] = [{ name: 'Kolbenflaeche', default: 20, help: 'Fläche der Kolbenseite A in cm². Links die Kammern, rechts Stange und Gehäuse' },
+  { name: 'Hub', default: 0.5, help: 'in m; an beiden Enden ein Anschlag' }, { name: 'x0', default: 0, help: 'Ausfahrweg bei t = 0 in m' },
+  { name: 'Totvolumen', default: 0.05, help: 'Ölvolumen je Kammer bei eingefahrenem bzw. ausgefahrenem Kolben in L' },
+  { name: 'Kompressionsmodul', default: 14000, help: 'β in bar' }, { name: 'Anschlagsteifigkeit', default: 1e8, help: 'in N/m' }, { name: 'Anschlagdaempfung', default: 1e5, help: 'in N·s/m' }];
+const HY_MACHINE = (ports: string): ParamDef[] => [{ name: 'Foerdervolumen', default: 10, help: `in cm³ je Umdrehung; ${ports}` },
+  { name: 'Leckleitwert', default: 0.01, help: 'innere Leckage in (L/min)/bar' }, { name: 'Wirkungsgrad', default: 1, help: 'hydraulisch-mechanisch, 0 bis 1' }];
 /** Gelenk: Eingang Moment bzw. Kraft (frei lassen: 0), Ausgänge q und q̇, Feder und Dämpfer im Gelenk */
 const MB_JOINT = (q: string, qd: string, k: string, b: string): ParamDef[] => [
   { name: 'q0', default: 0, help: `Gelenkkoordinate bei t = 0 in ${q}. Gelenke drehen bzw. schieben um bzw. längs z des Basisrahmens (links). Eingang: Moment bzw. Kraft, Ausgänge: q in ${q} und q̇ in ${qd}` },
@@ -584,6 +593,32 @@ export const library: BlockType[] = [
     { name: 'i0', default: 0, help: 'Ankerstrom bei t = 0 in A' }, { name: 'w0', default: 0, help: 'Drehzahl bei t = 0 in rad/s' }]),
   phys('WheelAxle', WANDLER, 'Rad an Achse', ['rot'], ['tr'], [{ name: 'Radius', default: 0.3, help: 'Radius in m: v = r·ω, Moment = r·Kraft' }]),
   phys('PhysicalNode', WANDLER, 'Verbindungspunkt', ['any'], ['any'], []),
+  // ---- Hydraulik (dotnet/MatPerfekt.Compiler/Simulation/Hydraulics.cs): Druck in bar gegen den Tank, Volumenstrom in L/min ----
+  phys('HydraulicReference', HY, 'Tank', ['hy'], [], []),
+  phys('HydraulicPressureSource', HY, 'Druckquelle', ['hy'], ['hy'], [{ name: 'p', default: 100, help: 'Druck rechts gegen links in bar (links meist der Tank)' }]),
+  phys('ControlledPressureSource', HY, 'Druckquelle (gesteuert)', ['hy'], ['hy'], [], 1),
+  phys('HydraulicFlowSource', HY, 'Volumenstromquelle', ['hy'], ['hy'], [{ name: 'Q', default: 10, help: 'Volumenstrom in L/min, links hinein, rechts ins Netz' }]),
+  phys('ControlledHydraulicFlowSource', HY, 'Volumenstromquelle (gesteuert)', ['hy'], ['hy'], [], 1),
+  phys('PressureSensor', HY, 'Drucksensor', ['hy'], ['hy'], [], 0, 1),
+  phys('HydraulicFlowSensor', HY, 'Durchflusssensor', ['hy'], ['hy'], [], 0, 1),
+  phys('Orifice', HY, 'Blende', ['hy'], ['hy'], HY_ORIFICE),
+  phys('VariableOrifice', HY, 'Drossel (verstellbar)', ['hy'], ['hy'], [...HY_ORIFICE, { name: 'Leckleitwert', default: 1e-4, help: 'Leckage bei geschlossener Drossel in (L/min)/bar' }], 1),
+  phys('HydraulicPipe', HY, 'Leitung (laminar)', ['hy'], ['hy'], [{ name: 'Durchmesser', default: 10, help: 'Innendurchmesser in mm' }, { name: 'Laenge', default: 1, help: 'Länge in m' },
+    { name: 'Viskositaet', default: 46, help: 'kinematische Viskosität in mm²/s (HLP 46 bei 40 °C)' }, { name: 'Dichte', default: 850, help: 'in kg/m³' }]),
+  phys('HydraulicVolume', HY, 'Volumen', ['hy'], [], [{ name: 'Volumen', default: 1, help: 'Ölvolumen in L, gegen den Tank: Q = V/β·dp/dt' },
+    { name: 'Kompressionsmodul', default: 14000, help: 'β in bar (Öl mit etwas Luft und Schläuchen: 7 000 bis 16 000)' }, { name: 'p0', default: 0, help: 'Druck bei t = 0 in bar' }]),
+  phys('ReliefValve', HY, 'Druckbegrenzungsventil', ['hy'], ['hy'], [{ name: 'Einstelldruck', default: 100, help: 'Öffnungsdruck in bar (links P, rechts T)' },
+    { name: 'Regelbereich', default: 5, help: 'Druckanstieg in bar vom Öffnen bis zum Nennvolumenstrom' }, { name: 'Nennvolumenstrom', default: 50, help: 'in L/min' },
+    { name: 'Leckleitwert', default: 1e-4, help: 'Leckage geschlossen in (L/min)/bar' }]),
+  phys('CheckValve', HY, 'Rückschlagventil', ['hy'], ['hy'], [{ name: 'Oeffnungsdruck', default: 0.5, help: 'in bar; durchlässig von links nach rechts' },
+    { name: 'Leitwert', default: 10, help: 'offen in (L/min)/bar' }, { name: 'Leckleitwert', default: 1e-4, help: 'gesperrt in (L/min)/bar' }]),
+  phys('DirectionalValve43', HY, '4/3-Wegeventil', ['hy', 'hy'], ['hy', 'hy'], [{ name: 'Nennvolumenstrom', default: 40, help: 'je Steuerkante bei voller Öffnung in L/min. Eingang u von −1 bis 1: u > 0 P→A und B→T, u < 0 P→B und A→T, 0 gesperrt' },
+    { name: 'Nenndruck', default: 35, help: 'Druckdifferenz je Kante in bar, bei der der Nennvolumenstrom fließt' },
+    { name: 'Uebergang', default: 0.1, help: 'Druckdifferenz in bar, unter der die Kanten laminar (linear) rechnen' }, { name: 'Leckleitwert', default: 1e-4, help: 'je Kante in (L/min)/bar' }], 1),
+  phys('DoubleActingCylinder', HY, 'Zylinder (doppeltwirkend)', ['hy', 'hy'], ['tr', 'tr'], [...HY_CYLINDER.slice(0, 1), { name: 'Ringflaeche', default: 10, help: 'Fläche der Stangenseite B in cm²' }, ...HY_CYLINDER.slice(1)]),
+  phys('SingleActingCylinder', HY, 'Zylinder (einfachwirkend)', ['hy'], ['tr', 'tr'], HY_CYLINDER),
+  phys('HydraulicPump', HY, 'Konstantpumpe', ['rot', 'hy'], ['hy'], HY_MACHINE('links Welle (gegen die Referenz) und Saugseite, rechts Druckseite')),
+  phys('HydraulicMotor', HY, 'Konstantmotor', ['hy'], ['hy', 'rot'], HY_MACHINE('links Zulauf A, rechts Ablauf B und Welle')),
   // ---- Mehrkörper 3D (dotnet/MatPerfekt.Compiler/Simulation/Multibody.cs): Rahmen-Anschlüsse, je Welt ein Baum -------------
   phys('MbWorld', MB, 'Welt', [], ['fr'], [{ name: 'Schwerkraft', default: [0, 0, -9.81], help: 'Erdbeschleunigung in m/s² als [x y z] in Weltkoordinaten (z nach oben)' }]),
   phys('MbTransform', MB, 'Starre Verschiebung', ['fr'], ['fr'], [{ name: 'Verschiebung', default: [0, 0, 0], help: 'Lage des Folgerahmens (rechts) im Basisrahmen (links) in m, [x y z]' },

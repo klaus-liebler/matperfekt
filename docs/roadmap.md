@@ -344,7 +344,7 @@ Dazu 34 Bauteile in `PhysicalLibrary.cs`:
 Editor: quadratische Anschlüsse in der Farbe der Domäne, Leitungen ohne Pfeil, mehrere Leitungen je Anschluss. Im Skript gilt `Model.Connect` auch für Anschlüsse.
 Doku `docs/physik.md`, Beispiel `modelle/motor-drehzahl-physik`. Tests: `PhysicalTests` (14, gegen analytische Lösungen und kausale Blöcke) und `web/test/physical.test.ts`.
 Eine Index-Reduktion nach Pantelides war nicht nötig: BDF löst die vorkommenden Index-2-Kopplungen (starr verbundene Massen) direkt.
-Offen: Hydraulik, Antriebsstrang (Schritte 3–4), Tune physikalischer Parameter, Sensorwerte im Diagramm beim Schrittbetrieb, Lauf auf dem Gerät.
+Offen: Antriebsstrang (Schritt 4), Tune physikalischer Parameter, Sensorwerte im Diagramm beim Schrittbetrieb, Lauf auf dem Gerät.
 
 **Erledigt 8.12.2026 (Domänen-Schritt 2, Mehrkörper 3D):** `Simulation/Multibody.cs`. Rahmen-Anschlüsse (Domäne `fr`, violett);
 vor dem Lauf wird je Welt der Baum aus Verschiebungen und Gelenken zu einem Block mit den Zuständen q, q̇ der Gelenke
@@ -355,6 +355,17 @@ Doku `docs/physik.md` (Abschnitt Mehrkörper, Pendel als laufendes Beispiel), Be
 Tests: `MultibodyTests` (8: Pendelperiode, Doppelpendel gegen die Lagrange-Gleichungen, Kegelpendel mit Kreiselkräften,
 Feder-Masse im Schubgelenk, Antriebsmoment, äußere Kraft, Ansicht, Fehler) und `web/test/multibody.test.ts` (9).
 Noch nicht: geschlossene kinematische Ketten (Viergelenk, Fehlermeldung), Kugel- und Kardangelenk, Kontakt, CAD-Import.
+
+**Erledigt 8.12.2026 (Domänen-Schritt 3, Hydraulik):** `Simulation/Hydraulics.cs`, Domäne `hy` (türkis) im bestehenden Netzlöser.
+Einheiten bar und L/min (gut konditioniert für Newton), Wandler rechnen in N, m/s und N·m um. 18 Bauteile: Tank, Druck- und
+Volumenstromquelle (fest, gesteuert), Druck- und Durchflusssensor, Blende, verstellbare Drossel, laminare Leitung, Volumen,
+Druckbegrenzungs- und Rückschlagventil, 4/3-Wegeventil (gesperrte Mitte, Kanten nach Datenblatt), Zylinder doppelt- und
+einfachwirkend (kompressible Kammern, Anschläge), Konstantpumpe und -motor. Doku `docs/physik.md` (Abschnitt Hydraulik mit
+laufendem Beispiel), Beispiel `modelle/hydraulik-hubwerk`. Tests: `HydraulicsTests` (8: Torricelli, Hagen-Poiseuille,
+Rückschlagventil, Druckaufbau bis zum DBV, Zylinder mit Last und Anschlag, Wegeventil mit Zylinder analytisch, Pumpe treibt Motor,
+falsche Domäne) und `web/test/hydraulics.test.ts`. Dabei behoben: Rechtecke in Blocksymbolen waren schwarz gefüllt
+(Widerstand, Masse, Trägheit, Sensoren).
+Noch nicht: Verstellpumpe, Proportional-/Servoventil mit Dynamik, Speicher, Temperatur, Kavitation.
 
 ### CAN
 

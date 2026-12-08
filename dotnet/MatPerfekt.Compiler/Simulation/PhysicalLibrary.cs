@@ -7,7 +7,7 @@ namespace MatPerfekt.Simulation;
 
 internal static class PhysicalLibrary
 {
-    private static readonly Domain El = Domain.Electrical, Rot = Domain.Rotational, Tr = Domain.Translational;
+    private static readonly Domain El = Domain.Electrical, Rot = Domain.Rotational, Tr = Domain.Translational, Hy = Domain.Hydraulic;
 
     public static readonly Dictionary<string, Func<PhysComponent>> Types = new()
     {
@@ -45,6 +45,25 @@ internal static class PhysicalLibrary
         ["VelocitySource"] = () => new EffortSource(Tr, "", controlled: true),
         ["TranslationalMotionSensor"] = () => new EffortSensor(Tr, integrate: true),
         ["ForceSensor"] = () => new FlowSensor(Tr),
+        // Hydraulik (Hydraulics.cs): Druck in bar, Volumenstrom in L/min
+        ["HydraulicReference"] = () => new PhysicalReference(Hy),
+        ["HydraulicPressureSource"] = () => new EffortSource(Hy, "p", controlled: false, fallback: 100),
+        ["ControlledPressureSource"] = () => new EffortSource(Hy, "", controlled: true),
+        ["HydraulicFlowSource"] = () => new FlowSource(Hy, "Q", controlled: false, fallback: 10),
+        ["ControlledHydraulicFlowSource"] = () => new FlowSource(Hy, "", controlled: true),
+        ["PressureSensor"] = () => new EffortSensor(Hy, integrate: false),
+        ["HydraulicFlowSensor"] = () => new FlowSensor(Hy),
+        ["Orifice"] = () => new HydraulicOrifice(variable: false),
+        ["VariableOrifice"] = () => new HydraulicOrifice(variable: true),
+        ["HydraulicPipe"] = () => new HydraulicPipe(),
+        ["HydraulicVolume"] = () => new HydraulicVolume(),
+        ["ReliefValve"] = () => new ReliefValve(),
+        ["CheckValve"] = () => new CheckValve(),
+        ["DirectionalValve43"] = () => new DirectionalValve43(),
+        ["DoubleActingCylinder"] = () => new HydraulicCylinder(doubleActing: true),
+        ["SingleActingCylinder"] = () => new HydraulicCylinder(doubleActing: false),
+        ["HydraulicPump"] = () => new HydraulicMachine(motor: false),
+        ["HydraulicMotor"] = () => new HydraulicMachine(motor: true),
         // Wandler und Verbinder
         ["DCMotor"] = () => new DcMotor(),
         ["WheelAxle"] = () => new WheelAxle(),
@@ -124,14 +143,14 @@ internal sealed class Mass(Domain d, string name, double fallback, string initNa
 }
 
 /// <summary>Quelle der Potentialgröße (Spannung, Drehzahl, Geschwindigkeit): E(rechts) − E(links) = Wert</summary>
-internal sealed class EffortSource(Domain d, string name, bool controlled) : PhysComponent
+internal sealed class EffortSource(Domain d, string name, bool controlled, double fallback = 1) : PhysComponent
 {
     private double value;
     public override int SignalIn => controlled ? 1 : 0;
     public override Domain[] Left => [d];
     public override Domain[] Right => [d];
     public override int Internal => 1;
-    public override void Setup(Resolved r) { if (!controlled) value = P(r, name, 1); }
+    public override void Setup(Resolved r) { if (!controlled) value = P(r, name, fallback); }
     public override void Eval(PhysEval e)
     {
         var w = controlled ? e.Input(0) : value;
@@ -141,13 +160,13 @@ internal sealed class EffortSource(Domain d, string name, bool controlled) : Phy
 }
 
 /// <summary>Quelle der Flussgröße (Strom, Moment, Kraft): geht links hinein und rechts ins Netz hinaus</summary>
-internal sealed class FlowSource(Domain d, string name, bool controlled) : PhysComponent
+internal sealed class FlowSource(Domain d, string name, bool controlled, double fallback = 1) : PhysComponent
 {
     private double value;
     public override int SignalIn => controlled ? 1 : 0;
     public override Domain[] Left => [d];
     public override Domain[] Right => [d];
-    public override void Setup(Resolved r) { if (!controlled) value = P(r, name, 1); }
+    public override void Setup(Resolved r) { if (!controlled) value = P(r, name, fallback); }
     public override void Eval(PhysEval e)
     {
         var f = controlled ? e.Input(0) : value;

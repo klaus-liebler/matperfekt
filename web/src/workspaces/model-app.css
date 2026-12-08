@@ -72,8 +72,9 @@ model-app.no-palette { grid-template-columns: 26px minmax(0, 1fr); }
 /* Raster: ein Punkt alle zwei Rastereinheiten, Größe und Lage setzt diagram.ts */
 #diagram.grid { background-image: radial-gradient(circle, #c3c9d4 1px, transparent 1.2px); }
 #diagram .blk:hover .body { stroke: var(--ui-color-accent); }
-.blk .art path, .blk .art circle, .blk .screen { fill: none; stroke: #1f2937; stroke-width: 1.3; stroke-linejoin: round; }
+.blk .art path, .blk .art circle, .blk .art rect, .blk .art ellipse, .blk .screen { fill: none; stroke: #1f2937; stroke-width: 1.3; stroke-linejoin: round; }
 .blk .art .axes { stroke: #cbd5e1; stroke-width: 1; }
+.blk .art .fill { fill: #1f2937; }
 .blk text { font: 12px system-ui, sans-serif; pointer-events: none; fill: #111827; }
 .blk text.small { font-size: 10px; } .blk text.big { font-size: 20px; } .blk text.sign { font-size: 14px; }
 .blk text.tiny { font-size: 7px; font-weight: 600; } .blk path.stop { fill: #d33; stroke: #d33; } .blk path.stop + text { fill: #fff; }
@@ -92,7 +93,7 @@ model-app.no-palette { grid-template-columns: 26px minmax(0, 1fr); }
 #diagram .line.vec path { stroke-width: 2.8; } #diagram .line .width { font-size: 10px; fill: #1f2937; pointer-events: none; }
 /* Physikalische Anschlüsse und Verbindungen (ohne Richtung): Farbe je Domäne wie in Simscape */
 #diagram .pport { stroke: none; pointer-events: none; } #diagram .line.phys path { stroke-width: 2; }
-#diagram .d-el { --dom: #1d4ed8; } #diagram .d-rot { --dom: #15803d; } #diagram .d-tr { --dom: #b45309; } #diagram .d-fr { --dom: #7c3aed; } #diagram .d-any { --dom: #6b7280; }
+#diagram .d-el { --dom: #1d4ed8; } #diagram .d-rot { --dom: #15803d; } #diagram .d-tr { --dom: #b45309; } #diagram .d-hy { --dom: #0891b2; } #diagram .d-fr { --dom: #7c3aed; } #diagram .d-any { --dom: #6b7280; }
 #diagram .pport { fill: var(--dom); } #diagram .line.phys path { stroke: var(--dom); }
 #diagram .line:hover path, #diagram .line.sel path { stroke: var(--ui-color-accent); } #diagram .line.sel path { stroke-width: 2.4; }
 #diagram .hit { stroke: transparent; stroke-width: 10; pointer-events: stroke; } #diagram .hit.h { cursor: ns-resize; } #diagram .hit.v { cursor: ew-resize; }

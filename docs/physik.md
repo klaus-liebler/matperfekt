@@ -3,11 +3,13 @@
 Netze aus Bauteilen statt Signalflusspläne. Die Bauteile werden mit ihren Anschlüssen verbunden und nicht
 mit Signalen, wie bei Simscape. Der Kern stellt die Gleichungen selbst auf: An jedem Knoten summieren sich die Flüsse zu null.
 Es gibt Elektrik, Mechanik rotatorisch und translatorisch, die Wandler zwischen den Domänen und Mehrkörpersysteme in 3D
-(wie Simscape Multibody, Abschnitt [Mehrkörper](#mehrkörper-3d)). Hydraulik und Antriebsstrang folgen (Roadmap, Phase 8).
+(wie Simscape Multibody, Abschnitt [Mehrkörper](#mehrkörper-3d)) und Hydraulik ([Abschnitt](#hydraulik)). Der Antriebsstrang
+folgt (Roadmap, Phase 8).
 
 - Code: `dotnet/MatPerfekt.Compiler/Simulation/Physical.cs` (Netz, Löser), `PhysicalLibrary.cs` (Bauteile)
 - Tests: `PhysicalTests.cs` (gegen analytische Lösungen und gleiche Systeme aus kausalen Blöcken), `web/test/physical.test.ts`
 - Bibliothek: „Physik: Elektrik“, „Physik: Mechanik rotatorisch“, „Physik: Mechanik translatorisch“, „Physik: Wandler“,
+  „Physik: Hydraulik“ (Code `Hydraulics.cs`, Tests `HydraulicsTests.cs` und `web/test/hydraulics.test.ts`),
   „Physik: Mehrkörper“ (Code `Multibody.cs`, Tests `MultibodyTests.cs` und `web/test/multibody.test.ts`)
 
 Die Beispiele hier laufen als Test (`npm run test:docs`).
@@ -19,6 +21,7 @@ Die Beispiele hier laufen als Test (`npm run test:docs`).
 | Elektrik | Spannung in V | Strom in A | blau |
 | Mechanik rotatorisch | Winkelgeschwindigkeit in rad/s | Moment in N·m | grün |
 | Mechanik translatorisch | Geschwindigkeit in m/s | Kraft in N | braun |
+| Hydraulik | Druck in bar (gegen den Tank) | Volumenstrom in L/min | türkis |
 
 - Physikalische Anschlüsse sind kleine Quadrate. Links liegen sie hinter den Signaleingängen, rechts hinter den
   Signalausgängen. Verbindungen haben keine Richtung (kein Pfeil). An einem Anschluss dürfen beliebig viele Leitungen hängen.
@@ -176,4 +179,68 @@ Plot(y.T, y.Y, "q in rad");
 ```text
 Periode 1.4222 s, 2π·√(l/g)·(1 + θ₀²/16) = 1.4220 s
 z am Anfang -0.4900 m = −l·cos θ₀
+```
+
+## Hydraulik
+
+Isotherme Flüssigkeit (Öl) wie die Bibliothek „Isothermal Liquid“ von Simscape, aber in den Einheiten der Praxis: **Druck in bar**
+gegen den Tank, **Volumenstrom in L/min**, Flächen in cm² bzw. mm², Volumen in L, Fördervolumen in cm³/U. Diese Einheiten halten
+die Zahlen im Newton-Verfahren ähnlich groß (in Pa und m³/s lägen sie zwölf Zehnerpotenzen auseinander). Die Wandler zur Mechanik
+rechnen um: F = 10⁵·p·A, Q = 60 000·A·v, M = V·Δp/(20π).
+
+| Simscape (Isothermal Liquid) | MatPerfekt | Kennlinie |
+|---|---|---|
+| Reservoir | Tank | Druck 0 (Referenz) |
+| Pressure Source, Flow Rate Source (auch gesteuert) | Druckquelle, Volumenstromquelle | wie die elektrischen Quellen, Plus rechts |
+| Pressure Sensor, Flow Rate Sensor | Drucksensor, Durchflusssensor | p rechts − links, Q von links nach rechts |
+| Orifice, Variable Orifice | Blende, Drossel (Eingang 0…1) | Q = Cd·A·√(2Δp/ρ), unter dem Übergangsdruck linear |
+| Pipe (laminar) | Leitung | Hagen-Poiseuille Q = π d⁴ Δp / (128 ν ρ L) |
+| Constant Volume Chamber | Volumen | Q = V/β·dp/dt gegen den Tank |
+| Pressure Relief Valve | Druckbegrenzungsventil | ab Einstelldruck linear bis zum Nennvolumenstrom |
+| Check Valve | Rückschlagventil | ab Öffnungsdruck Leitwert, rückwärts nur Leckage |
+| 4-Way Directional Valve | 4/3-Wegeventil (gesperrte Mitte) | Eingang u: +1 P→A, B→T; −1 P→B, A→T; je Kante eine Blende nach Datenblatt (Q bei Δp) |
+| Double-/Single-Acting Actuator | Zylinder doppelt-/einfachwirkend | kompressible Kammern, Anschläge an beiden Enden |
+| Fixed-Displacement Pump/Motor | Konstantpumpe, Konstantmotor | Q = V·n, M = V·Δp/(20π), Leckage, Wirkungsgrad |
+
+- Jeder Zylinder braucht eine **Mechanische Referenz** am Gehäuse (rechts der zweite Anschluss), die Stange (rechts der erste)
+  treibt eine Masse oder eine Mechanik. Der Ausfahrweg beginnt bei x0 und bleibt zwischen 0 und dem Hub.
+- Ein abgeschlossenes Ölvolumen ohne Kompressibilität ist starr; ein **Volumen** an Druckleitungen macht den Druckaufbau sichtbar
+  und das Netz gutmütiger. Zylinderkammern sind schon kompressibel (Totvolumen, β).
+- Beispiel: `examples/modelle/hydraulik-hubwerk.mpm.json` (Pumpe, Druckbegrenzung, 4/3-Ventil, Zylinder hebt 500 kg).
+
+Ein einfachwirkender Zylinder (20 cm², Hub 0,3 m) hebt 2000 N mit 12 L/min. Er fährt mit v = 12/(60 000 · 0,002) = 0,1 m/s aus,
+der Druck ist F/A = 10 bar. Am Anschlag steigt der Druck, bis das Druckbegrenzungsventil bei 50 bar den ganzen Strom abnimmt.
+
+```csharp test
+var m = new Model(5, 1e-3);
+var tank = m.Add("HydraulicReference", null, "Tank");
+var n = m.Add("PhysicalNode", null, "T");
+var pumpe = m.Add("HydraulicFlowSource", new { Q = 12 }, "Pumpe");
+var dbv = m.Add("ReliefValve", new { Einstelldruck = 50, Regelbereich = 2, Nennvolumenstrom = 60 }, "DBV");
+var tank2 = m.Add("HydraulicReference", null, "Tank2");
+var zyl = m.Add("SingleActingCylinder", new { Kolbenflaeche = 20, Hub = 0.3 }, "Zylinder");
+var last = m.Add("Mass", new { m = 50 }, "Last");
+var gestell = m.Add("PhysicalNode", null, "Gestell");
+var fest = m.Add("TranslationalReference", null, "Fest");
+var g = m.Add("Constant", new { Wert = -2000 }, "Gewicht");
+var f = m.Add("ForceSource", null, "Kraft");
+var weg = m.Add("TranslationalMotionSensor", null, "Weg");
+var druck = m.Add("PressureSensor", null, "Druck");
+var x = m.Add("SubOut", null, "x");
+var p = m.Add("SubOut", null, "p");
+m.Connect(n, tank).Connect(n, pumpe).Connect(n, druck)                 // Tankseite der Pumpe und des Sensors
+ .Connect(pumpe, zyl).Connect(pumpe, dbv).Connect(dbv, tank2).Connect(druck.Out(1), zyl)
+ .Connect(zyl.Out(0), last).Connect(zyl.Out(1), gestell).Connect(gestell, fest)  // Stange an die Last, Gehäuse fest
+ .Connect(g, f).Connect(gestell, f.In(1)).Connect(f, last)                       // Gewichtskraft auf die Last
+ .Connect(gestell, weg).Connect(weg.Out(2), last)
+ .Connect(weg.Out(1), x).Connect(druck, p);
+var r = Sim(m);
+Print($"nach 2 s: x = {r.Out["x"].Y[2000]:F3} m, p = {r.Out["p"].Y[2000]:F2} bar");
+Print($"am Ende: x = {r.Out["x"].Y[^1]:F4} m, p = {r.Out["p"].Y[^1]:F2} bar (50 + 2·12/60 = 50,4)");
+Plot(r.Out["p"].T, r.Out["p"].Y, "p in bar");
+```
+
+```text
+nach 2 s: x = 0.200 m, p = 10.00 bar
+am Ende: x = 0.3001 m, p = 50.40 bar (50 + 2·12/60 = 50,4)
 ```

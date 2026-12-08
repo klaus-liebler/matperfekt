@@ -1,0 +1,564 @@
+{
+  "format": "matperfekt-model",
+  "version": 1,
+  "name": "Hydraulisches Hubwerk",
+  "model": {
+    "stopTime": 10,
+    "step": 0.001,
+    "solver": "rk4",
+    "blocks": [
+      {
+        "id": "Drehzahl",
+        "type": "Constant",
+        "x": 20,
+        "y": 60,
+        "params": {
+          "Wert": 151.8
+        }
+      },
+      {
+        "id": "Antrieb",
+        "type": "AngularVelocitySource",
+        "x": 120,
+        "y": 60,
+        "params": {}
+      },
+      {
+        "id": "Welle",
+        "type": "PhysicalNode",
+        "x": 80,
+        "y": 160,
+        "params": {}
+      },
+      {
+        "id": "Fundament",
+        "type": "RotationalReference",
+        "x": 60,
+        "y": 220,
+        "params": {}
+      },
+      {
+        "id": "Pumpe",
+        "type": "HydraulicPump",
+        "x": 260,
+        "y": 60,
+        "params": {
+          "Foerdervolumen": 20,
+          "Leckleitwert": 0.01
+        }
+      },
+      {
+        "id": "Saug",
+        "type": "PhysicalNode",
+        "x": 220,
+        "y": 160,
+        "params": {}
+      },
+      {
+        "id": "Tank1",
+        "type": "HydraulicReference",
+        "x": 200,
+        "y": 220,
+        "params": {}
+      },
+      {
+        "id": "P",
+        "type": "PhysicalNode",
+        "x": 380,
+        "y": 70,
+        "params": {}
+      },
+      {
+        "id": "DBV",
+        "type": "ReliefValve",
+        "x": 600,
+        "y": 220,
+        "params": {
+          "Einstelldruck": 150,
+          "Regelbereich": 5,
+          "Nennvolumenstrom": 60
+        }
+      },
+      {
+        "id": "Tank2",
+        "type": "HydraulicReference",
+        "x": 720,
+        "y": 220,
+        "params": {}
+      },
+      {
+        "id": "Leitung",
+        "type": "HydraulicVolume",
+        "x": 600,
+        "y": 300,
+        "params": {
+          "Volumen": 0.5
+        }
+      },
+      {
+        "id": "Druck",
+        "type": "PressureSensor",
+        "x": 600,
+        "y": 380,
+        "params": {}
+      },
+      {
+        "id": "Mess",
+        "type": "PhysicalNode",
+        "x": 520,
+        "y": 400,
+        "params": {}
+      },
+      {
+        "id": "Tank3",
+        "type": "HydraulicReference",
+        "x": 500,
+        "y": 460,
+        "params": {}
+      },
+      {
+        "id": "Zeit",
+        "type": "Clock",
+        "x": 360,
+        "y": -60,
+        "params": {}
+      },
+      {
+        "id": "Hebel",
+        "type": "Lookup",
+        "x": 460,
+        "y": -60,
+        "params": {
+          "X": [
+            0,
+            0.5,
+            0.7,
+            4,
+            4.2,
+            6,
+            6.2,
+            8,
+            8.2,
+            10
+          ],
+          "Y": [
+            0,
+            0,
+            1,
+            1,
+            0,
+            0,
+            -1,
+            -1,
+            0,
+            0
+          ]
+        }
+      },
+      {
+        "id": "Ventil",
+        "type": "DirectionalValve43",
+        "x": 560,
+        "y": 40,
+        "params": {
+          "Nennvolumenstrom": 40,
+          "Nenndruck": 35
+        }
+      },
+      {
+        "id": "Ruecklauf",
+        "type": "PhysicalNode",
+        "x": 480,
+        "y": 140,
+        "params": {}
+      },
+      {
+        "id": "Tank4",
+        "type": "HydraulicReference",
+        "x": 460,
+        "y": 200,
+        "params": {}
+      },
+      {
+        "id": "Zylinder",
+        "type": "DoubleActingCylinder",
+        "x": 720,
+        "y": 40,
+        "params": {
+          "Kolbenflaeche": 50,
+          "Ringflaeche": 25,
+          "Hub": 0.8,
+          "Totvolumen": 0.1
+        }
+      },
+      {
+        "id": "Last",
+        "type": "Mass",
+        "x": 900,
+        "y": 40,
+        "params": {
+          "m": 500
+        }
+      },
+      {
+        "id": "Boden",
+        "type": "PhysicalNode",
+        "x": 820,
+        "y": 160,
+        "params": {}
+      },
+      {
+        "id": "Gestell",
+        "type": "TranslationalReference",
+        "x": 800,
+        "y": 220,
+        "params": {}
+      },
+      {
+        "id": "Gewicht",
+        "type": "Constant",
+        "x": 760,
+        "y": -60,
+        "params": {
+          "Wert": -4905
+        }
+      },
+      {
+        "id": "Schwerkraft",
+        "type": "ForceSource",
+        "x": 880,
+        "y": -60,
+        "params": {}
+      },
+      {
+        "id": "Weg",
+        "type": "TranslationalMotionSensor",
+        "x": 980,
+        "y": 160,
+        "params": {}
+      },
+      {
+        "id": "Verlauf",
+        "type": "Scope",
+        "x": 1100,
+        "y": 40,
+        "params": {
+          "Eingaenge": 3,
+          "Achsen": 1
+        }
+      }
+    ],
+    "lines": [
+      {
+        "from": {
+          "block": "Drehzahl",
+          "port": 0
+        },
+        "to": {
+          "block": "Antrieb",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Welle",
+          "port": 0
+        },
+        "to": {
+          "block": "Antrieb",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Welle",
+          "port": 0
+        },
+        "to": {
+          "block": "Fundament",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Antrieb",
+          "port": 0
+        },
+        "to": {
+          "block": "Pumpe",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Saug",
+          "port": 0
+        },
+        "to": {
+          "block": "Pumpe",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Saug",
+          "port": 0
+        },
+        "to": {
+          "block": "Tank1",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Pumpe",
+          "port": 0
+        },
+        "to": {
+          "block": "P",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "P",
+          "port": 0
+        },
+        "to": {
+          "block": "DBV",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "P",
+          "port": 0
+        },
+        "to": {
+          "block": "Ventil",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "P",
+          "port": 0
+        },
+        "to": {
+          "block": "Leitung",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "DBV",
+          "port": 0
+        },
+        "to": {
+          "block": "Tank2",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Mess",
+          "port": 0
+        },
+        "to": {
+          "block": "Druck",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Mess",
+          "port": 0
+        },
+        "to": {
+          "block": "Tank3",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Druck",
+          "port": 1
+        },
+        "to": {
+          "block": "P",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Zeit",
+          "port": 0
+        },
+        "to": {
+          "block": "Hebel",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Hebel",
+          "port": 0
+        },
+        "to": {
+          "block": "Ventil",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Ruecklauf",
+          "port": 0
+        },
+        "to": {
+          "block": "Ventil",
+          "port": 2
+        }
+      },
+      {
+        "from": {
+          "block": "Ruecklauf",
+          "port": 0
+        },
+        "to": {
+          "block": "Tank4",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Ventil",
+          "port": 0
+        },
+        "to": {
+          "block": "Zylinder",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Ventil",
+          "port": 1
+        },
+        "to": {
+          "block": "Zylinder",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Zylinder",
+          "port": 0
+        },
+        "to": {
+          "block": "Last",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Zylinder",
+          "port": 1
+        },
+        "to": {
+          "block": "Boden",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Boden",
+          "port": 0
+        },
+        "to": {
+          "block": "Gestell",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Gewicht",
+          "port": 0
+        },
+        "to": {
+          "block": "Schwerkraft",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Boden",
+          "port": 0
+        },
+        "to": {
+          "block": "Schwerkraft",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Schwerkraft",
+          "port": 0
+        },
+        "to": {
+          "block": "Last",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Boden",
+          "port": 0
+        },
+        "to": {
+          "block": "Weg",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Weg",
+          "port": 2
+        },
+        "to": {
+          "block": "Last",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Weg",
+          "port": 1
+        },
+        "to": {
+          "block": "Verlauf",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Druck",
+          "port": 0
+        },
+        "to": {
+          "block": "Verlauf",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Hebel",
+          "port": 0
+        },
+        "to": {
+          "block": "Verlauf",
+          "port": 2
+        }
+      }
+    ]
+  }
+}

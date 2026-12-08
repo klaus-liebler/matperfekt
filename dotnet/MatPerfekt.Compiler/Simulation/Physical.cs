@@ -18,7 +18,7 @@ using System.Globalization;
 
 namespace MatPerfekt.Simulation;
 
-internal enum Domain { Any, Electrical, Rotational, Translational }
+internal enum Domain { Any, Electrical, Rotational, Translational, Hydraulic }
 
 /// <summary>Bauteil eines physikalischen Netzes</summary>
 internal abstract class PhysComponent
@@ -456,6 +456,7 @@ internal sealed class NetworkBlock : SimBlock
         Domain.Electrical => "Elektrischer Anschluss",
         Domain.Rotational => "Drehender Anschluss (rotatorisch)",
         Domain.Translational => "Verschiebender Anschluss (translatorisch)",
+        Domain.Hydraulic => "Hydraulischer Anschluss",
         _ => "Anschluss",
     };
 

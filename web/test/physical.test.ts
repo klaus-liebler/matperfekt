@@ -15,7 +15,7 @@ describe('Physikalische Blöcke', () => {
   const phys = library.filter(b => b.physical && ![...b.physical.left, ...b.physical.right].includes('fr')); // Mehrkörper: test/multibody.test.ts
 
   it('stehen in der Bibliothek mit Domänen an den richtigen Ports', () => {
-    expect(phys.length).toBe(34);
+    expect(phys.length).toBe(52); // 34 Elektrik/Mechanik/Wandler, 18 Hydraulik
     const bt = byType.get('DCMotor')!, r = resolve(bt, {});
     expect([inputsOf(bt, r), outputsOf(bt, r)]).toEqual([2, 2]);
     expect([physicalPort(bt, r, 0, false), physicalPort(bt, r, 1, true)]).toEqual(['el', 'rot']);
@@ -27,8 +27,8 @@ describe('Physikalische Blöcke', () => {
 
   it('jeder Block mit Standardparametern: Kern kennt ihn, die Ports stimmen', () => {
     // Je Domäne ein Grundnetz: Referenz links, Block in der Mitte, rechts über eine Masse/Trägheit/Widerstand zur Referenz
-    const load: Record<string, string> = { el: 'Resistor', rot: 'Inertia', tr: 'Mass', any: 'Resistor' };
-    const ref: Record<string, string> = { el: 'ElectricalReference', rot: 'RotationalReference', tr: 'TranslationalReference', any: 'ElectricalReference' };
+    const load: Record<string, string> = { el: 'Resistor', rot: 'Inertia', tr: 'Mass', hy: 'Orifice', any: 'Resistor' };
+    const ref: Record<string, string> = { el: 'ElectricalReference', rot: 'RotationalReference', tr: 'TranslationalReference', hy: 'HydraulicReference', any: 'ElectricalReference' };
     for (const bt of phys) {
       if (/Reference$|^PhysicalNode$/.test(bt.type)) continue;
       const r = resolve(bt, {}), ni = inputsOf(bt, r), no = outputsOf(bt, r), { left, right } = bt.physical!;
@@ -45,7 +45,7 @@ describe('Physikalische Blöcke', () => {
         const l = load[d];
         blocks.push(block(`L${k}`, l), block(`S${k}`, ref[d]));
         lines.push(line('B', no - right.length + k, `L${k}`, 0));
-        if (l === 'Resistor') lines.push(line(`L${k}`, 0, `S${k}`, 0));
+        if (l === 'Resistor' || l === 'Orifice') lines.push(line(`L${k}`, 0, `S${k}`, 0));
       });
       const res = new Simulator({ stopTime: 0.05, step: 0.001, solver: 'rk4', blocks, lines }).run();
       for (let o = 0; o < no - right.length; o++) expect(res.recorded.get(`W${o}`)!.every(Number.isFinite), bt.type).toBe(true);

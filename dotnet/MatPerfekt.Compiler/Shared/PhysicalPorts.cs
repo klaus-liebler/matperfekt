@@ -14,6 +14,11 @@ namespace MatPerfekt.Numerics
             ["Gear"] = 0, ["TranslationalReference"] = 0, ["Mass"] = 0, ["TranslationalSpring"] = 0, ["TranslationalDamper"] = 0,
             ["TranslationalFriction"] = 0, ["ForceSource"] = 1, ["VelocitySource"] = 1, ["TranslationalMotionSensor"] = 0, ["ForceSensor"] = 0,
             ["DCMotor"] = 0, ["WheelAxle"] = 0, ["PhysicalNode"] = 0,
+            // Hydraulik (Simulation/Hydraulics.cs)
+            ["HydraulicReference"] = 0, ["HydraulicPressureSource"] = 0, ["ControlledPressureSource"] = 1, ["HydraulicFlowSource"] = 0,
+            ["ControlledHydraulicFlowSource"] = 1, ["PressureSensor"] = 0, ["HydraulicFlowSensor"] = 0, ["Orifice"] = 0, ["VariableOrifice"] = 1,
+            ["HydraulicPipe"] = 0, ["HydraulicVolume"] = 0, ["ReliefValve"] = 0, ["CheckValve"] = 0, ["DirectionalValve43"] = 1,
+            ["DoubleActingCylinder"] = 0, ["SingleActingCylinder"] = 0, ["HydraulicPump"] = 0, ["HydraulicMotor"] = 0,
             // Mehrkörper (Simulation/Multibody.cs): Rahmen-Anschlüsse hinter den Signaleingängen
             ["MbWorld"] = 0, ["MbTransform"] = 0, ["MbSolid"] = 0, ["MbRevolute"] = 1, ["MbPrismatic"] = 1, ["MbSensor"] = 0, ["MbForce"] = 3,
         };
