@@ -26,6 +26,10 @@ export interface Interop {
   ScriptApiVersion(): string;
   RunCompiled(image: string): string;
   ReportVariables(): void;
+  /** Workspace übergeben (Tutorial → MatPerfekt): Variablen des letzten Laufs als JSON (Api/WorkspaceTransfer.cs) */
+  ConserveVariables(): string;
+  /** Gegenstück: Variablen in den Workspace legen; Antwort: ihre Namen als JSON */
+  RestoreVariables(json: string): string;
   // Simulationskern (dotnet/MatPerfekt.Compiler/Simulation), benutzt von engine/sim-worker.ts
   Simulate(model: string, probe: number, recording: string): string;
   SimData(): number[];
@@ -169,6 +173,18 @@ export async function storeSeries(t: number[], series: Record<string, number[]>,
   for (const [name, y] of Object.entries(series)) dn.SetSeries(name, t, y);
   scriptHost = host;
   try { dn.ReportVariables(); } finally { scriptHost = () => { throw new Error('Kein Skript aktiv'); }; }
+}
+
+/** Variablen des letzten Laufs für die Übergabe an MatPerfekt (ohne Roslyn, auch für vorübersetzte Skripte). */
+export const conserveVariables = async () => (await loadDotnet()).ConserveVariables();
+
+/** Variablen aus einer Übergabe in den Workspace legen und die Workspace-Anzeige melden. Antwort: ihre Namen. */
+export async function restoreVariables(json: string, host: ScriptHost): Promise<string[]> {
+  const dn = await withRoslyn();
+  const names = JSON.parse(dn.RestoreVariables(json)) as string[];
+  scriptHost = host;
+  try { dn.ReportVariables(); } finally { scriptHost = () => { throw new Error('Kein Skript aktiv'); }; }
+  return names;
 }
 
 /** Antwort der Codehilfe (ScriptAssist.cs); je nach Art sind andere Felder gefüllt. */

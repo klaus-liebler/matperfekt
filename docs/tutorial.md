@@ -15,6 +15,21 @@ Der Pfad ist relativ zur App oder eine URL mit gleichem Ursprung. Der Teil nach 
 im Browser funktionieren. Aufbau der Seite wie in rt_labor: links Navigation, in der Mitte Erklärung und Aufgaben,
 rechts der Versuch (Diagramme/Animation oben, Messwerte, Bedienelemente unten). „Nur Versuch“ blendet die Mitte aus.
 
+## Workspace konservieren und zurück zu MatPerfekt
+
+Der Knopf unten in der Navigation hält den Versuch an (Live), nimmt seine Variablen und sein Skript mit und öffnet im
+selben Tab MatPerfekt (`index.html` ohne `openAndShow`, `web/src/tutorial/handover.ts`). Dort steht das Skript als neue
+Datei `<id>.cs` im offenen Ordner (`boot 2.cs`, wenn es `boot.cs` schon gibt; ohne Ordner als ungespeicherter Tab) und
+ist in der Skript-Ansicht offen; die Variablen liegen im Workspace, das Command Window nennt sie.
+
+- Übertragbar: `double`, `int`, `bool`, `string`, `double[]`, `Matrix`, `Tf`, `Ss` (mit Name und Totzeit),
+  `TimeSeries` (Signale, auch aus To-Workspace-Blöcken) und `SimResult` (`Api/WorkspaceTransfer.cs`).
+- Nicht übertragbar sind Modelle, Bedienelemente, Funktionen und eigene Typen: Das Command Window nennt sie mit Typ;
+  das Skript erzeugt sie neu. Mehr als etwa 2 MB (lange Simulationsergebnisse) gehen ebenfalls nicht mit.
+- Übergeben wird der aktuelle Stand, auch was `Live` oder die Bedienung seit dem Start geändert hat: Die Versuchsskripte
+  sind mit Variablenbeobachtung (`Workspace.Watched`) vorübersetzt, wie Skripte im Editor.
+- Jeder Versuch beginnt weiter mit leerem Workspace; übergeben wird nur der gerade angezeigte.
+
 ## Quellen und Bündeln
 
 Quellordner `web/tutorials/<name>/`:
@@ -79,5 +94,8 @@ In Beschriftungen setzt `T_E` den Index automatisch.
 
 - `web/test/tutorial-scripts.test.ts` (vitest, mit dem echten Simulationskern): jedes Skript unter `web/tutorials`
   übersetzt, startet, übersteht das Verstellen jedes Bedienelements und (bei `Live`) Takte; kein Messwert ist NaN.
+- `web/test/workspace-handover.test.ts` und `dotnet/MatPerfekt.Tests/WorkspaceTransferTests.cs`: Variablen konservieren
+  und wiederherstellen; `web/test/e2e-handover.mjs` (Browser, `--dev` ohne Build): Knopf im Versuch `#pole` bis zur
+  Variablen im Command Window.
 - `dotnet/MatPerfekt.Tests/ControlDelayTests.cs`: Totzeit, Pidstd und Wendetangente gegen Referenzzahlen aus control-sim.
 - Im Browser: jeden Versuch über `#id` öffnen, keine Konsolenfehler, Messwerte plausibel, Bildschirmfoto prüfen.

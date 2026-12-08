@@ -12,7 +12,7 @@ import { log, logEntries } from './log';
 import { simulate } from './engine/sim-core';
 import { deviceModel } from './engine/device-model';
 import { csharp, model } from './model-store';
-import { documents } from './project/documents';
+import { TextDoc, documents } from './project/documents';
 import { guarded } from './project/editors';
 import { loadSession, saveSession } from './project/session';
 import { project } from './project/project';
@@ -25,6 +25,7 @@ import { autoLayout } from './script/host';
 import { serialize, usesCSharp } from './model-io';
 import { openProjectFile } from './project/editors';
 import { registerServiceWorker, watchStaleVersion } from './sw-client';
+import { skippedText, takeHandover, type Handover } from './tutorial/handover';
 
 const shell = document.querySelector('app-shell') as AppShell;
 const studio = document.createElement('studio-app') as StudioApp;
@@ -150,7 +151,31 @@ void shell.updateComplete.then(async () => {
   };
 
   await guarded('Projekt öffnen', () => project.start());
+  // Aus einem Tutorial zurück (Knopf „Workspace konservieren …“): dessen Skript und Variablen übernehmen
+  const handover = takeHandover();
+  if (handover) await guarded('Workspace übernehmen', () => adoptHandover(handover));
 });
+
+/**
+ * Übergabe aus einem Tutorial (tutorial/handover.ts): das Skript des Versuchs als neue Datei <id>.cs öffnen (ohne offenen
+ * Ordner als ungespeicherten Tab), seine Variablen in den Workspace legen, nicht übertragbare nennen.
+ */
+async function adoptHandover(h: Handover) {
+  const text = h.script;
+  if (project.ready) {
+    const taken = (f: string) => project.files.some(x => x.toLowerCase() === f.toLowerCase());
+    let file = `${project.folder}${h.id}.cs`;
+    for (let n = 2; taken(file); n++) file = `${project.folder}${h.id} ${n}.cs`;
+    await project.write(file, text);
+    await openProjectFile(file);
+  } else documents.activate(new TextDoc('script', h.id, text, false));
+  output.start(`── Workspace aus „${h.title}“ ──`);
+  if (h.workspace.vars.length) {
+    const names = await scripts.restore(JSON.stringify(h.workspace));
+    output.print(`Übernommen: ${names.join(', ')}`, 'info');
+  } else output.print('Der Versuch hatte keine übertragbaren Variablen.', 'info');
+  if (h.workspace.skipped.length) output.print(`Nicht übertragbar (bitte neu erzeugen, z. B. mit dem Skript): ${skippedText(h.workspace)}`, 'info');
+}
 
 registerServiceWorker();
 watchStaleVersion();

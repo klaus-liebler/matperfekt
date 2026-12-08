@@ -10,7 +10,7 @@ using System.Numerics;
 
 namespace MatPerfekt.Scripting
 {
-    public static class Workspace
+    public static partial class Workspace
     {
         private const int MaxRows = 1000, MaxCols = 50, MaxText = 20000;
         public static readonly List<(string Name, Func<object> Get)> Watched = new();

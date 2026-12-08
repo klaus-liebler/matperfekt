@@ -81,6 +81,17 @@ public sealed partial class ScriptRunner
         Assign(name, Activator.CreateInstance(type, t, y)!);
     }
 
+    /// <summary>
+    /// Variablen aus einem Tutorial übernehmen (JSON von CompiledScript.Conserve, web/src/tutorial/handover.ts).
+    /// Gleichnamige Variablen werden ersetzt. Antwort: die Namen.
+    /// </summary>
+    public string[] Restore(string json)
+    {
+        var list = (List<(string Name, string Type, string Code, object Value)>)Api().Asm.GetType("MatPerfekt.Scripting.Workspace")!.GetMethod("Restore")!.Invoke(null, [json])!;
+        foreach (var (name, type, code, value) in list) variables[name] = new Variable(type, code, value);
+        return [.. list.Select(v => v.Name)];
+    }
+
     private void Assign(string name, object series)
     {
         variables[name] = new Variable("TimeSeries", "global::MatPerfekt.Scripting.TimeSeries", series);

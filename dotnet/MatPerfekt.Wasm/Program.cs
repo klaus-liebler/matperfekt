@@ -89,6 +89,11 @@ namespace MatPerfekt.Wasm
         [JSExport] public static void SetSeries(string name, double[] t, double[] y) => Runner.SetSeries(name, t, y);
         [JSExport] public static void ReportVariables() => Runner.Report(HostCall);
 
+        /// <summary>Workspace übergeben (Tutorial → MatPerfekt): Variablen des letzten Laufs als JSON, ohne Roslyn.</summary>
+        [JSExport] public static string ConserveVariables() => CompiledScript.Conserve();
+        /// <summary>Gegenstück: Variablen in den Workspace legen. Antwort: ihre Namen als JSON.</summary>
+        [JSExport] public static string RestoreVariables(string json) => JsonSerializer.Serialize(Runner.Restore(json), Json.Default.StringArray);
+
         // ---- Simulationskern (Simulation/*.cs), läuft im Worker web/src/engine/sim-worker.ts ----
         private static Simulator? session;
         private static double[] simData = [];

@@ -196,6 +196,21 @@ class ScriptEngine {
     worker.postMessage({ type: 'evaluate', id, expressions, base: document.baseURI } satisfies ToWorker);
   }
 
+  /** Legt Variablen aus einer Übergabe (Tutorial → MatPerfekt, tutorial/handover.ts) in den Workspace. Antwort: ihre Namen. */
+  restore(json: string): Promise<string[]> {
+    const id = ++this.requests, worker = this.getWorker();
+    return this.await(new Promise((resolve, reject) => {
+      const answer = (e: MessageEvent<FromWorker>) => {
+        const m = e.data;
+        if (m.type !== 'restored' || m.id !== id) return;
+        worker.removeEventListener('message', answer);
+        if (m.error) reject(new Error(m.error)); else resolve(m.names);
+      };
+      worker.addEventListener('message', answer);
+      worker.postMessage({ type: 'restore', id, json, base: document.baseURI } satisfies ToWorker);
+    }));
+  }
+
   /** Speichert Signale einer Simulation als Variablen. */
   store(t: number[], series: Record<string, number[]>) {
     // Nur Modelle mit To-Workspace-Blöcken liefern Signale; erst dann startet der Skript-Worker
@@ -224,7 +239,7 @@ class ScriptEngine {
           const m = e.data;
           switch (m.type) {
             case 'progress': this.setStatus(m.text, 'busy'); break;
-            case 'print': case 'vars': case 'checked': case 'evaluated': case 'assisted': case 'compiled': case 'loading': case 'ui': case 'dispatched': case 'write': break; // siehe getWorker, check, evaluate, assist, compile
+            case 'print': case 'vars': case 'checked': case 'evaluated': case 'assisted': case 'compiled': case 'loading': case 'ui': case 'dispatched': case 'write': case 'conserved': case 'restored': break; // siehe getWorker, check, evaluate, assist, compile, restore
             case 'profile': {
               const code = source.split('\n');
               this.profile = m.lines.map(([line, count, ms]) => ({ line, count, ms, code: code[line]?.trim() ?? '' })).sort((a, b) => b.ms - a.ms);

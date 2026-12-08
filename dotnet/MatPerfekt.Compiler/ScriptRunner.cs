@@ -150,15 +150,22 @@ public sealed partial class ScriptRunner
 
     /// <summary>
     /// Übersetzt ein Skript im Voraus (z. B. Tutorial-Versuche beim Bündeln), mit Zeilenmarken für Fehlermeldungen,
-    /// ohne Workspace. Ergebnis: Assembly oder null und die Meldungen.
+    /// ohne Workspace, aber mit Variablenbeobachtung (für CompiledScript.Conserve). Ergebnis: Assembly oder null und die Meldungen.
     /// </summary>
     public static (byte[]? Image, Diagnostic[] Diagnostics) Precompile(string source, string name)
     {
         var runner = new ScriptRunner();
-        var (tree, _, fieldsTree, _, diagnostics) = runner.Analyze(source);
+        var (tree, _, fieldsTree, original, diagnostics) = runner.Analyze(source);
         if (diagnostics.Any(d => d.Severity == "error")) return (null, diagnostics);
-        using var pe = new MemoryStream();
-        var emit = runner.CreateCompilation(tree.WithRootAndOptions(new LineMarker([], false).Visit(tree.GetRoot())!, tree.Options), fieldsTree, name).Emit(pe);
+        // Mit Variablenbeobachtung (Workspace.Watched): "Workspace konservieren" im Tutorial liest die Variablen darüber
+        var pe = new MemoryStream();
+        var emit = Emit(WatchableVariables(original.GetSemanticModel(tree), tree, []));
+        if (!emit.Success) emit = Emit([]);
+        Microsoft.CodeAnalysis.Emit.EmitResult Emit(Dictionary<int, List<StatementSyntax>> watches)
+        {
+            pe = new MemoryStream();
+            return runner.CreateCompilation(tree.WithRootAndOptions(new LineMarker(watches, false).Visit(tree.GetRoot())!, tree.Options), fieldsTree, name).Emit(pe);
+        }
         return emit.Success ? (pe.ToArray(), diagnostics)
             : (null, [.. emit.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Select(d => BlockCompiler.ToDiagnostic(d, ScriptFile))]);
     }
@@ -189,7 +196,8 @@ public sealed partial class ScriptRunner
             if (Field(name).FieldType.IsInstanceOfType(variables[name].Value)) Field(name).SetValue(null, variables[name].Value);
             else fields = [.. fields.Where(f => f != name)];
         };
-        workspace.GetField("Assign")!.SetValue(null, (Action<string, object>)Assign);
+        CompiledScript.BeginRun();
+        workspace.GetField("Assign")!.SetValue(null, (Action<string, object>)((name, value) => { CompiledScript.Remember(name, value); Assign(name, value); }));
 
         var oldOut = Console.Out;
         var oldCulture = System.Globalization.CultureInfo.CurrentCulture;
@@ -230,7 +238,8 @@ public sealed partial class ScriptRunner
                 host("profile", $"[{string.Join(",", profile.Select(p => FormattableString.Invariant($"[{p.Key},{p.Value.Count},{Stopwatch.GetElapsedTime(0, p.Value.Ticks).TotalMilliseconds}]")))}]");
             }
             StoreValues();
-            watched.Clear(); // Werte des Laufs freigeben
+            CompiledScript.Keep(watched); // für CompiledScript.Conserve (Tutorial → MatPerfekt)
+            watched.Clear();
             Report(host);
         }
 

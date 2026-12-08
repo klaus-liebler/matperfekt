@@ -33,9 +33,6 @@ export class Experiment extends ExperimentSession {
     return this.worker;
   }
 
-  /** Worker für weitere Anfragen (Workspace übergeben, tutorial/handover.ts) */
-  get scriptWorker() { return this.worker; }
-
   /** Beginnt einen Versuch: alles Bisherige vergessen, Skript übersetzen und ausführen */
   start(source: string, compiled?: CompiledScript) {
     const gen = ++this.generation;
@@ -75,6 +72,23 @@ export class Experiment extends ExperimentSession {
       case 'failed': this.running = false; this.error = m.message; this.changed(); break;
       case 'dispatched': this.answered(m.error, m.figures); break;
     }
+  }
+
+  /** Variablen des laufenden Versuchs als JSON (Workspace übergeben, tutorial/handover.ts) */
+  conserve(): Promise<string> {
+    const worker = this.worker;
+    if (!worker || this.running) return Promise.reject(new Error(this.running ? 'Der Versuch startet noch' : 'Es läuft kein Versuch'));
+    const id = ++this.ids;
+    return new Promise((resolve, reject) => {
+      const answer = (e: MessageEvent<FromWorker>) => {
+        const m = e.data;
+        if (m.type !== 'conserved' || m.id !== id) return;
+        worker.removeEventListener('message', answer);
+        if (m.json !== undefined) resolve(m.json); else reject(new Error(m.error ?? 'Keine Antwort'));
+      };
+      worker.addEventListener('message', answer);
+      worker.postMessage({ type: 'conserve', id } satisfies ToWorker);
+    });
   }
 
   /** Bricht alles ab (Worker beenden), z. B. bei einem hängenden Skript */

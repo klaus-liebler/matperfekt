@@ -5,6 +5,7 @@ import './tutorial.css';
 import { ExperimentArea, indices } from '../experiment/area';
 import { Experiment } from './experiment';
 import { allExperiments, pageHtml, type Tutorial, type TutorialExperiment } from './tutorial';
+import { appUrl, storeHandover, type Conserved } from './handover';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 export { indices };
@@ -27,7 +28,8 @@ export class TutorialApp {
       <ol class="tut-toc">${tutorial.chapters.map(c => `<li><details name="kapitel"><summary>${esc(c.title)}</summary><ul>${
         c.experiments.map(x => `<li><a href="#${x.id}">${esc(x.title)}</a></li>`).join('')}</ul></details></li>`).join('')}</ol>
       <footer><button type="button" data-go="-1">Zurück</button><button type="button" data-go="1">Weiter</button>
-      <button type="button" class="tut-only" aria-pressed="false">Nur Versuch</button></footer>`;
+      <button type="button" class="tut-only" aria-pressed="false">Nur Versuch</button>
+      <button type="button" class="tut-handover" title="Versuch anhalten, seine Variablen und sein Skript in MatPerfekt öffnen">Workspace konservieren und zurück zu MatPerfekt</button></footer>`;
     const menu = this.nav.querySelector('.tut-menu')!;
     menu.addEventListener('click', () => this.fold(!this.nav.classList.contains('open')));
     this.nav.querySelectorAll<HTMLButtonElement>('[data-go]').forEach(b => b.addEventListener('click', () => {
@@ -36,6 +38,8 @@ export class TutorialApp {
     }));
     const only = this.nav.querySelector('.tut-only')!;
     only.addEventListener('click', () => only.setAttribute('aria-pressed', String(this.el.classList.toggle('tut-no-text'))));
+    const handover = this.nav.querySelector<HTMLButtonElement>('.tut-handover')!;
+    handover.addEventListener('click', () => { handover.disabled = true; void this.handOver().finally(() => { handover.disabled = false; }); });
     this.stage.append(this.message, this.area.el);
     this.page.append(this.text, this.stage);
     this.el.append(this.nav, this.page);
@@ -65,6 +69,20 @@ export class TutorialApp {
     this.area.clear();
     this.exp.start(x.script, this.tutorial.api && x.compiled ? { api: this.tutorial.api, image: x.compiled } : undefined);
     this.loop();
+  }
+
+  /**
+   * Workspace konservieren und zurück zu MatPerfekt: Live anhalten, Variablen über sessionStorage an die App im selben Tab
+   * geben (handover.ts). Läuft der Versuch nicht (Fehler, startet noch), geht wenigstens das Skript mit.
+   */
+  async handOver() {
+    const x = this.current;
+    if (!x) return;
+    this.exp.halt();
+    let workspace: Conserved = { vars: [], skipped: [] };
+    try { workspace = JSON.parse(await this.exp.conserve()) as Conserved; } catch (e) { console.info('Workspace nicht übertragbar:', (e as Error).message); }
+    storeHandover({ id: x.id, title: x.title, script: x.script, workspace });
+    location.href = appUrl();
   }
 
   /** Meldung über dem Versuchsbereich (Laden, Fehler); den Bereich selbst hält ExperimentArea aktuell */

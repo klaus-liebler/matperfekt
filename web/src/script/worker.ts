@@ -5,7 +5,7 @@
 (globalThis as { dotnetSidecar?: boolean }).dotnetSidecar = true;
 
 import { advanceIn, linearizeIn, simulateIn, startIn, tuneIn } from '../engine/sim-core';
-import { dispatchUi, loadDotnet, assistCSharp, checkCSharpScript, compileCSharp, CS_PREFIX, evaluateCSharp, runCSharpScript, setDotnetBase, setLoadReporter, storeSeries, type LoadState, type CompileResult, syncEvaluator, type Assist, type AssistKind, type ScriptResult, type CompiledScript } from '../csharp/dotnet';
+import { conserveVariables, restoreVariables, dispatchUi, loadDotnet, assistCSharp, checkCSharpScript, compileCSharp, CS_PREFIX, evaluateCSharp, runCSharpScript, setDotnetBase, setLoadReporter, storeSeries, type LoadState, type CompileResult, syncEvaluator, type Assist, type AssistKind, type ScriptResult, type CompiledScript } from '../csharp/dotnet';
 import { replaceBlocks } from '../engine/library';
 import type { Values } from '../engine/expressions';
 import type { Model } from '../engine/model';
@@ -23,7 +23,11 @@ export type ToWorker = { type: 'check'; id: number; source: string; base: string
   /** C#-Blöcke übersetzen (Code-Editor); die Blöcke gelten danach auch für Skripte */
   | { type: 'compile'; id: number; source: string; base: string }
   /** Bedienung eines interaktiven Skripts (Ui.Dispatch): {"values": …, "press": …, "tick": dt} */
-  | { type: 'dispatch'; id: number; json: string };
+  | { type: 'dispatch'; id: number; json: string }
+  /** Workspace übergeben (Tutorial → MatPerfekt): Variablen des letzten Laufs als JSON */
+  | { type: 'conserve'; id: number }
+  /** Variablen einer Übergabe in den Workspace legen */
+  | { type: 'restore'; id: number; json: string; base: string };
 /** models: Modelle des Projekts nach Pfad, nur wenn das Skript Sim(…) oder Linearize(…) aufruft */
 /** files: Textdateien des Projekts (data-files.ts), nur wenn das Skript Dateien liest; canWrite: ein Projektordner ist offen */
 export type Run = { type: 'run'; mode: 'script' | 'profile' | 'section' | 'command'; source: string; base: string; current: Model; csharp: string; figures: Figure[]; models?: Record<string, Model>;
@@ -52,7 +56,11 @@ export type FromWorker =
   | { type: 'ui'; updates: UiUpdate[] }
   /** Antwort auf dispatch; figures nur, wenn neu gezeichnet wurde */
   | { type: 'dispatched'; id: number; error?: string; figures?: Figure[] }
-  | { type: 'failed'; message: string; stack?: string };
+  | { type: 'failed'; message: string; stack?: string }
+  /** Antwort auf conserve: JSON (Api/WorkspaceTransfer.cs) oder Fehlermeldung */
+  | { type: 'conserved'; id: number; json?: string; error?: string }
+  /** Antwort auf restore: Namen der übernommenen Variablen */
+  | { type: 'restored'; id: number; names: string[]; error?: string };
 
 const post = (m: FromWorker) => (self as unknown as Worker).postMessage(m);
 setLoadReporter(state => post({ type: 'loading', state }));
@@ -117,6 +125,17 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
     setDotnetBase(msg.base);
     await storeSeries(msg.t, msg.series, (op, json) => { if (op === 'vars') post({ type: 'vars', vars: JSON.parse(json).vars }); return 'null'; })
       .catch(err => post({ type: 'print', kind: 'error', text: `To Workspace: ${(err as Error).message}` }));
+    return;
+  }
+  if (msg.type === 'conserve') {
+    try { post({ type: 'conserved', id: msg.id, json: await conserveVariables() }); }
+    catch (err) { post({ type: 'conserved', id: msg.id, error: (err as Error).message }); }
+    return;
+  }
+  if (msg.type === 'restore') {
+    setDotnetBase(msg.base);
+    try { post({ type: 'restored', id: msg.id, names: await restoreVariables(msg.json, (op, json) => { if (op === 'vars') post({ type: 'vars', vars: JSON.parse(json).vars }); return 'null'; }) }); }
+    catch (err) { post({ type: 'restored', id: msg.id, names: [], error: (err as Error).message }); }
     return;
   }
   if (msg.type === 'dispatch') {

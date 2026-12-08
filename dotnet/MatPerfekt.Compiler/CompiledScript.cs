@@ -91,9 +91,10 @@ public static class CompiledScript
         lineField.SetValue(null, -1);
         ((System.Collections.IDictionary)hostType.GetField("Profile")!.GetValue(null)!).Clear();
         var workspace = Api.GetType("MatPerfekt.Scripting.Workspace")!;
-        var watched = (System.Collections.IList)workspace.GetField("Watched")!.GetValue(null)!;
+        var watched = (List<(string Name, Func<object> Get)>)workspace.GetField("Watched")!.GetValue(null)!;
         watched.Clear();
-        workspace.GetField("Assign")!.SetValue(null, (Action<string, object>)((_, _) => { }));
+        BeginRun();
+        workspace.GetField("Assign")!.SetValue(null, (Action<string, object>)Remember);
         var entry = asm.EntryPoint ?? throw new InvalidOperationException("Skript hat keine Anweisungen");
         var sw = Stopwatch.StartNew();
         try
@@ -104,7 +105,33 @@ public static class CompiledScript
                 return new ScriptResult(true, [], null, -1, 0, sw.Elapsed.TotalMilliseconds);
             }, ex => new ScriptResult(false, [], $"{ex.GetType().Name}: {ex.Message}", (int)lineField.GetValue(null)!, 0, sw.Elapsed.TotalMilliseconds, ex.ToString()));
         }
-        finally { watched.Clear(); }
+        finally { Keep(watched); watched.Clear(); }
+    }
+
+    // ---- Workspace übergeben (Tutorial → MatPerfekt): Variablen des letzten Laufs mit ihrem aktuellen Wert ----
+    // Die Closures der Variablenbeobachtung (ScriptRunner.WatchableVariables) bleiben nach dem Lauf erhalten,
+    // so sieht Conserve auch Werte, die Live/Interact seitdem geändert haben.
+    private static List<(string Name, Func<object> Get)> kept = [];
+    private static readonly List<(string Name, object Value)> assigned = [];
+
+    internal static void BeginRun() { kept = []; assigned.Clear(); }
+    internal static void Keep(List<(string Name, Func<object> Get)> watched) => kept = [.. watched];
+    /// <summary>Block "To Workspace": Signal unter seinem Namen merken.</summary>
+    internal static void Remember(string name, object value) { assigned.RemoveAll(a => a.Name == name); assigned.Add((name, value)); }
+
+    /// <summary>JSON der Variablen des letzten Laufs (Workspace.Conserve): übertragbare mit Wert, die übrigen mit Typ.</summary>
+    public static string Conserve()
+    {
+        var list = new List<(string Name, object Value)>();
+        foreach (var (name, get) in kept)
+        {
+            object value;
+            try { value = get(); } catch { continue; }
+            list.RemoveAll(v => v.Name == name);
+            list.Add((name.StartsWith("__neu_") ? name[6..] : name, value));
+        }
+        foreach (var a in assigned) { list.RemoveAll(v => v.Name == a.Name); list.Add(a); }
+        return (string)Api.GetType("MatPerfekt.Scripting.Workspace")!.GetMethod("Conserve")!.Invoke(null, [list])!;
     }
 
     /// <summary>Host, Ausgabe und Zahlenformat (0.5 statt 0,5, wie in MATLAB) für die Dauer von f setzen.</summary>
