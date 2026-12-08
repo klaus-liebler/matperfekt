@@ -1,5 +1,6 @@
 // Ribbon-Reiter „Apps“ im echten Browser: Symbole, deaktivierte Apps mit „folgt“, PID Tuner für eine Workspace-Variable,
-// SISO-Tool für den PID-Block eines offenen Modells, Regelungstechnik-Labor in neuem Tab.
+// SISO-Tool für den PID-Block eines offenen Modells, Signal Editor (Block „Signalverlauf“ einfügen/wählen),
+// Regelungstechnik-Labor in neuem Tab.
 // Voraussetzung: npm run build:dotnet && npm run build. Mit --dev gegen den Vite-Entwicklungsserver (ohne Build).
 import { launch } from './browser.mjs';
 import { createServer, preview } from 'vite';
@@ -22,8 +23,8 @@ try {
   await page.click('start-page .sp-main');
   await page.waitForSelector('.pe-root');
   await tab('Apps').click();
-  for (const name of ['PID Tuner', 'SISO-Tool', 'Regelungstechnik-Labor']) check(await cmd(name).isEnabled(), `${name} bereit`);
-  for (const name of ['System­identifikation', 'Signal Editor', '.m-Import']) {
+  for (const name of ['PID Tuner', 'SISO-Tool', 'Signal Editor', 'Regelungstechnik-Labor']) check(await cmd(name).isEnabled(), `${name} bereit`);
+  for (const name of ['System­identifikation', '.m-Import']) {
     const c = cmd(name);
     check(await c.isDisabled() && (await c.getAttribute('title')).includes('folgt'), `${name.replace('\u00ad', '')} deaktiviert, Tooltip „folgt“`);
   }
@@ -35,6 +36,12 @@ try {
   await cmd('PID Tuner').click();
   await page.waitForSelector('dialog[open]');
   check((await page.textContent('dialog[open]')).includes('noch keine Strecke'), 'ohne Strecke ein Hinweis');
+  await page.click('dialog[open] button:text-is("OK")');
+
+  // Signal Editor ohne Modell: Hinweis
+  await cmd('Signal Editor').click();
+  await page.waitForSelector('dialog[open]');
+  check((await page.textContent('dialog[open]')).includes('kein Modell offen'), 'Signal Editor ohne Modell: Hinweis');
   await page.click('dialog[open] button:text-is("OK")');
 
   // PID Tuner für G aus dem Workspace
@@ -74,6 +81,24 @@ try {
   check(!(await page.evaluate(() => [...document.querySelectorAll('.exp-control')].some(c => c.textContent.includes('Reglertyp')))), 'Bedienelemente des PID Tuners sind weg');
   await page.waitForTimeout(3000);
   if (shots) await page.screenshot({ path: `${shots}/apps-sisotool.png` });
+
+  // Signal Editor im offenen Modell: erst neuer Block, beim zweiten Mal Auswahl
+  await tab('Apps').click();
+  await cmd('Signal Editor').click();
+  await page.waitForFunction(() => document.querySelector('.ma-props.open svg.ma-signal'), null, { timeout: 10_000 });
+  const added = await page.evaluate(() => document.querySelector('model-app').editor.model.blocks.filter(b => b.type === 'SignalEditor').map(b => b.id));
+  check(added.length === 1, `Signal Editor fügt einen Block „Signalverlauf“ ein und zeigt die Zeichenfläche (${added.join(', ')})`);
+  await page.evaluate(() => document.querySelector('model-app').editor.select(null));
+  await tab('Apps').click();
+  await cmd('Signal Editor').click();
+  await page.waitForSelector('dialog[open] [role=listbox]');
+  const choice = await page.$$eval('dialog[open] [role=listbox] [role=option]', o => o.map(x => x.textContent));
+  check(choice.some(t => t.includes(added[0])) && choice.some(t => t.includes('Neuer Signalverlauf')), `Auswahl: ${choice.join(' | ')}`);
+  await page.click(`dialog[open] [role=listbox] >> text=${added[0]}`);
+  await page.click('dialog[open] button:text-is("Bearbeiten")');
+  await page.waitForFunction(() => document.querySelector('.ma-props.open svg.ma-signal'), null, { timeout: 10_000 });
+  const count = await page.evaluate(() => document.querySelector('model-app').editor.model.blocks.filter(b => b.type === 'SignalEditor').length);
+  check(count === 1, 'vorhandenen Signalverlauf gewählt, kein zweiter Block');
 
   // Labor in neuem Tab
   await tab('Apps').click();

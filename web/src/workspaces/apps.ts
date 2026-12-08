@@ -9,6 +9,7 @@ import { documents } from '../project/documents';
 import { model } from '../model-store';
 import { scripts } from '../script/engine';
 import { output } from './output-panel';
+import type { DiagramEditor } from '../ui/diagram';
 
 export interface MatApp {
   id: string;
@@ -52,6 +53,34 @@ async function runApp(command: string) {
   await scripts.command(command, true);
 }
 
+/** Signal Editor: Block „Signalverlauf“ der angezeigten Ebene auswählen oder neu einfügen; sein Eigenschaftenfenster
+ *  ist der Zeichenbereich (Klick setzt Punkte, Ziehen verschiebt, Doppelklick löscht). */
+async function signalEditor() {
+  const doc = documents.active('model');
+  if (!doc) {
+    await messageDialog({ title: 'Signal Editor', message: [
+      'Es ist kein Modell offen.',
+      'Ein Modell öffnen oder anlegen; der Signal Editor zeichnet den Verlauf eines Blocks „Signalverlauf“ darin.'] });
+    return;
+  }
+  documents.activate(doc);
+  const app = document.querySelector<HTMLElement & { editor?: DiagramEditor; updateComplete?: Promise<unknown> }>('model-app');
+  await app?.updateComplete;
+  const editor = app?.editor;
+  if (!editor) return;
+  const NEW = '\u0000neu';
+  const existing = editor.model.blocks.filter(b => b.type === 'SignalEditor');
+  let id: string | null = NEW;
+  if (existing.length) {
+    id = await listDialog({ title: 'Signal Editor', message: 'Welchen Signalverlauf bearbeiten?', confirm: 'Bearbeiten',
+      items: [...existing.map(b => ({ id: b.id, label: b.id, detail: `${(b.params.Zeiten as number[] | undefined)?.length ?? 0} Punkte`, group: 'Im Modell' })),
+        { id: NEW, label: 'Neuer Signalverlauf', detail: 'Block einfügen', group: 'Neu' }] });
+    if (id === null) return;
+  }
+  if (id === NEW) editor.addBlockInView('SignalEditor');
+  else editor.select({ kind: 'block', id });
+}
+
 export const APPS: MatApp[] = [
   {
     id: 'pidtuner', title: 'PID Tuner', group: 'Regelungstechnik', available: true,
@@ -78,10 +107,10 @@ export const APPS: MatApp[] = [
     start() {},
   },
   {
-    id: 'signal-editor', title: 'Signal Editor', group: 'Signale', available: false,
-    description: 'Signalverläufe zeichnen und verwalten (bis dahin: Block „Signalverlauf“ im Modell)',
+    id: 'signal-editor', title: 'Signal Editor', group: 'Signale', available: true,
+    description: 'Signalverlauf im offenen Modell zeichnen: vorhandenen Block „Signalverlauf“ wählen oder einen neuen einfügen',
     icon: `${axes}<path d="M5 22h6l5-12h6l3 8h4" fill="none" stroke="${B}" stroke-width="2.5" stroke-linejoin="round"/><g fill="#fff" stroke="${OD}" stroke-width="1.5"><rect x="9" y="20" width="4" height="4"/><rect x="14" y="8" width="4" height="4"/><rect x="20" y="8" width="4" height="4"/><rect x="23" y="16" width="4" height="4"/></g>`,
-    start() {},
+    start: signalEditor,
   },
   {
     id: 'rt-labor', title: 'Regelungstechnik-Labor', group: 'Lernen', available: true,
