@@ -12,7 +12,7 @@ const block = (id: string, type: string, params = {}): BlockInstance => ({ id, t
 const line = (from: string, fromPort: number, to: string, toPort: number) => ({ from: { block: from, port: fromPort }, to: { block: to, port: toPort } });
 
 describe('Physikalische Blöcke', () => {
-  const phys = library.filter(b => b.physical);
+  const phys = library.filter(b => b.physical && ![...b.physical.left, ...b.physical.right].includes('fr')); // Mehrkörper: test/multibody.test.ts
 
   it('stehen in der Bibliothek mit Domänen an den richtigen Ports', () => {
     expect(phys.length).toBe(34);
@@ -27,8 +27,8 @@ describe('Physikalische Blöcke', () => {
 
   it('jeder Block mit Standardparametern: Kern kennt ihn, die Ports stimmen', () => {
     // Je Domäne ein Grundnetz: Referenz links, Block in der Mitte, rechts über eine Masse/Trägheit/Widerstand zur Referenz
-    const load = { el: 'Resistor', rot: 'Inertia', tr: 'Mass', any: 'Resistor' } as const;
-    const ref = { el: 'ElectricalReference', rot: 'RotationalReference', tr: 'TranslationalReference', any: 'ElectricalReference' } as const;
+    const load: Record<string, string> = { el: 'Resistor', rot: 'Inertia', tr: 'Mass', any: 'Resistor' };
+    const ref: Record<string, string> = { el: 'ElectricalReference', rot: 'RotationalReference', tr: 'TranslationalReference', any: 'ElectricalReference' };
     for (const bt of phys) {
       if (/Reference$|^PhysicalNode$/.test(bt.type)) continue;
       const r = resolve(bt, {}), ni = inputsOf(bt, r), no = outputsOf(bt, r), { left, right } = bt.physical!;

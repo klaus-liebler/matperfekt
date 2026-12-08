@@ -14,6 +14,8 @@ namespace MatPerfekt.Numerics
             ["Gear"] = 0, ["TranslationalReference"] = 0, ["Mass"] = 0, ["TranslationalSpring"] = 0, ["TranslationalDamper"] = 0,
             ["TranslationalFriction"] = 0, ["ForceSource"] = 1, ["VelocitySource"] = 1, ["TranslationalMotionSensor"] = 0, ["ForceSensor"] = 0,
             ["DCMotor"] = 0, ["WheelAxle"] = 0, ["PhysicalNode"] = 0,
+            // Mehrkörper (Simulation/Multibody.cs): Rahmen-Anschlüsse hinter den Signaleingängen
+            ["MbWorld"] = 0, ["MbTransform"] = 0, ["MbSolid"] = 0, ["MbRevolute"] = 1, ["MbPrismatic"] = 1, ["MbSensor"] = 0, ["MbForce"] = 3,
         };
 
         public static bool IsConnector(string type, int input) => SignalInputs.TryGetValue(type, out var n) && input >= n;

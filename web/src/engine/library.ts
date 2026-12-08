@@ -146,6 +146,15 @@ if e is P and de is P then u is PB`;
 /** Physikalischer Block: Signaleingänge zuerst, dann die linken Anschlüsse; Signalausgänge zuerst, dann die rechten */
 const phys = (type: string, category: string, label: string, left: Domain[], right: Domain[], params: ParamDef[], signalIn = 0, signalOut = 0): BlockType =>
   ({ type, category, label, inputs: signalIn + left.length, outputs: signalOut + right.length, directFeedthrough: false, physical: { left, right }, params });
+const MB = 'Physik: Mehrkörper';
+/** Farben der Körper in der 3D-Ansicht (ui/mechanics-view.ts) */
+export const MB_COLORS: [string, string][] = [['Grau', '#94a3b8'], ['Blau', '#3b82f6'], ['Rot', '#ef4444'], ['Grün', '#22c55e'], ['Gelb', '#eab308'], ['Orange', '#f97316']];
+/** Gelenk: Eingang Moment bzw. Kraft (frei lassen: 0), Ausgänge q und q̇, Feder und Dämpfer im Gelenk */
+const MB_JOINT = (q: string, qd: string, k: string, b: string): ParamDef[] => [
+  { name: 'q0', default: 0, help: `Gelenkkoordinate bei t = 0 in ${q}. Gelenke drehen bzw. schieben um bzw. längs z des Basisrahmens (links). Eingang: Moment bzw. Kraft, Ausgänge: q in ${q} und q̇ in ${qd}` },
+  { name: 'qd0', default: 0, help: `Geschwindigkeit bei t = 0 in ${qd}` },
+  { name: 'Federsteifigkeit', default: 0, help: `Feder im Gelenk in ${k}` }, { name: 'Ruhelage', default: 0, help: `Lage der entspannten Feder in ${q}` },
+  { name: 'Daempfung', default: 0, help: `Dämpfung im Gelenk in ${b}` }];
 const EL = 'Physik: Elektrik', ROT = 'Physik: Mechanik rotatorisch', TR = 'Physik: Mechanik translatorisch', WANDLER = 'Physik: Wandler';
 const SOURCE_HELP = 'Plus rechts: setzt rechts gegen links auf den Wert; mit der Referenz links treibt sie das Netz rechts';
 const FLOW_HELP = 'Fluss geht links hinein und rechts ins Netz hinaus; mit der Referenz links treibt sie das Netz rechts';
@@ -575,6 +584,18 @@ export const library: BlockType[] = [
     { name: 'i0', default: 0, help: 'Ankerstrom bei t = 0 in A' }, { name: 'w0', default: 0, help: 'Drehzahl bei t = 0 in rad/s' }]),
   phys('WheelAxle', WANDLER, 'Rad an Achse', ['rot'], ['tr'], [{ name: 'Radius', default: 0.3, help: 'Radius in m: v = r·ω, Moment = r·Kraft' }]),
   phys('PhysicalNode', WANDLER, 'Verbindungspunkt', ['any'], ['any'], []),
+  // ---- Mehrkörper 3D (dotnet/MatPerfekt.Compiler/Simulation/Multibody.cs): Rahmen-Anschlüsse, je Welt ein Baum -------------
+  phys('MbWorld', MB, 'Welt', [], ['fr'], [{ name: 'Schwerkraft', default: [0, 0, -9.81], help: 'Erdbeschleunigung in m/s² als [x y z] in Weltkoordinaten (z nach oben)' }]),
+  phys('MbTransform', MB, 'Starre Verschiebung', ['fr'], ['fr'], [{ name: 'Verschiebung', default: [0, 0, 0], help: 'Lage des Folgerahmens (rechts) im Basisrahmen (links) in m, [x y z]' },
+    { name: 'Drehachse', default: [0, 0, 1], help: 'Achse [x y z] im Basisrahmen, um die der Folgerahmen gedreht ist' }, { name: 'Winkel', default: 0, help: 'Drehung um die Drehachse in Grad (rechte Hand)' }]),
+  phys('MbSolid', MB, 'Körper', ['fr'], [], [{ name: 'Form', default: 0, options: ['Quader', 'Zylinder', 'Kugel'], help: 'Mittelpunkt im Rahmen; Zylinder längs z' },
+    { name: 'Abmessungen', default: [0.1, 0.1, 0.1], help: 'Quader: Kantenlängen [x y z]; Zylinder: [Radius Länge 0]; Kugel: [Radius 0 0], in m' },
+    { name: 'Masse', default: 1, help: 'in kg; Trägheit aus Form und Abmessungen (homogen)' },
+    { name: 'Farbe', default: 0, options: MB_COLORS.map(c => c[0]), help: 'nur für die 3D-Ansicht' }]),
+  phys('MbRevolute', MB, 'Drehgelenk', ['fr'], ['fr'], [...MB_JOINT('rad', 'rad/s', 'N·m/rad', 'N·m·s/rad')], 1, 2),
+  phys('MbPrismatic', MB, 'Schubgelenk', ['fr'], ['fr'], [...MB_JOINT('m', 'm/s', 'N/m', 'N·s/m')], 1, 2),
+  phys('MbSensor', MB, 'Lagesensor', ['fr'], [], [], 0, 3),
+  phys('MbForce', MB, 'Äußere Kraft', ['fr'], [], [], 3),
 ];
 
 export const byType = new Map(library.map(b => [b.type, b]));

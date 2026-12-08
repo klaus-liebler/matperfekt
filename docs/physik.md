@@ -2,12 +2,13 @@
 
 Netze aus Bauteilen statt Signalflusspläne. Die Bauteile werden mit ihren Anschlüssen verbunden und nicht
 mit Signalen, wie bei Simscape. Der Kern stellt die Gleichungen selbst auf: An jedem Knoten summieren sich die Flüsse zu null.
-Bisher gibt es Elektrik, Mechanik rotatorisch und translatorisch sowie die Wandler zwischen den Domänen. Mehrkörper,
-Hydraulik und Antriebsstrang folgen (Roadmap, Phase 8).
+Es gibt Elektrik, Mechanik rotatorisch und translatorisch, die Wandler zwischen den Domänen und Mehrkörpersysteme in 3D
+(wie Simscape Multibody, Abschnitt [Mehrkörper](#mehrkörper-3d)). Hydraulik und Antriebsstrang folgen (Roadmap, Phase 8).
 
 - Code: `dotnet/MatPerfekt.Compiler/Simulation/Physical.cs` (Netz, Löser), `PhysicalLibrary.cs` (Bauteile)
 - Tests: `PhysicalTests.cs` (gegen analytische Lösungen und gleiche Systeme aus kausalen Blöcken), `web/test/physical.test.ts`
-- Bibliothek: „Physik: Elektrik“, „Physik: Mechanik rotatorisch“, „Physik: Mechanik translatorisch“, „Physik: Wandler“
+- Bibliothek: „Physik: Elektrik“, „Physik: Mechanik rotatorisch“, „Physik: Mechanik translatorisch“, „Physik: Wandler“,
+  „Physik: Mehrkörper“ (Code `Multibody.cs`, Tests `MultibodyTests.cs` und `web/test/multibody.test.ts`)
 
 Die Beispiele hier laufen als Test (`npm run test:docs`).
 
@@ -116,4 +117,63 @@ Plot(om.T, om.Y, "ω in rad/s");
 
 ```text
 ω(0,3 s) = 92.7 rad/s, ω(1 s) = 100.00 rad/s, höchstens 136.8 rad/s
+```
+
+## Mehrkörper (3D)
+
+Starre Körper, verbunden über Gelenke, in drei Dimensionen wie Simscape Multibody. Die Anschlüsse sind hier **Rahmen**
+(Koordinatensysteme, violett): Eine Leitung zwischen zwei Rahmen-Anschlüssen heißt, dass beide Rahmen zusammenfallen.
+
+| Block | Simscape Multibody | Anschlüsse und Parameter |
+|---|---|---|
+| Welt | World Frame, Mechanism Configuration | rechts der Weltrahmen (z nach oben); Schwerkraft [x y z] in m/s² |
+| Starre Verschiebung | Rigid Transform | links Basis, rechts Folgerahmen; Verschiebung [x y z] in m, Drehung um Drehachse um Winkel in Grad |
+| Körper | Solid (Brick, Cylinder, Sphere) | Quader, Zylinder (längs z) oder Kugel, Mittelpunkt im Rahmen; Masse, Trägheit aus der Form; Farbe für die 3D-Ansicht |
+| Drehgelenk | Revolute Joint | dreht den Folgerahmen um z des Basisrahmens; Eingang Moment, Ausgänge q in rad und q̇; q0, qd0, Feder, Ruhelage, Dämpfung |
+| Schubgelenk | Prismatic Joint | schiebt längs z; Eingang Kraft, Ausgänge q in m und q̇ |
+| Lagesensor | Transform Sensor | Ausgänge x, y, z des Rahmens in der Welt |
+| Äußere Kraft | External Force and Torque | Eingänge Fx, Fy, Fz in Weltkoordinaten, greift im Ursprung des Rahmens an |
+
+- Von jeder Welt aus muss ein **Baum** entstehen: jedes Gelenk und jede Verschiebung höchstens einmal auf dem Weg von der Welt.
+  Geschlossene Ketten (Viergelenk) sind noch ein Fehler. Ein Rahmen darf viele Leitungen haben (Verzweigung).
+- Ein Gelenk ohne Antrieb (Eingang frei) läuft frei, das ist keine Warnung.
+- Gerechnet wird in Gelenkkoordinaten (Featherstone): Bewegungsgleichung H(q)·q̈ + C(q, q̇) = τ mit dem rekursiven
+  Newton-Euler-Verfahren für C und dem Composite-Rigid-Body-Verfahren für H. Die Zustände q, q̇ integriert der Solver
+  des Modells wie jeden anderen Zustand (am besten Runge-Kutta).
+- **3D-Ansicht**: Doppelklick auf die Welt öffnet sie. Ziehen dreht, das Mausrad zoomt, Iso/Vorn/Seite/Oben stellen die
+  Blickrichtung ein (wie `view(az, el)`). Der Schieber wählt den Zeitpunkt, „Abspielen“ zeigt die Bewegung in Echtzeit.
+  Beim schrittweisen Simulieren und in Echtzeit zeigt sie den aktuellen Stand.
+- Beispiel: `examples/modelle/doppelpendel-3d.mpm.json` (Doppelpendel aus zwei Stäben mit Kugel, XY-Graph der Bahn).
+
+Ein Pendel: Die Welt zieht nach −z, das Gelenk dreht um z. Darum dreht eine Verschiebung vor dem Gelenk den Basisrahmen um
+90° um x, dann zeigt dessen z waagrecht und das Pendel schwingt in der x-z-Ebene. Der Arm geht im gedrehten Rahmen
+längs −y, das ist in der Welt nach unten.
+
+```csharp test
+var m = new Model(4, 1e-3);
+var welt = m.Add("MbWorld", null, "Welt");
+var achse = m.Add("MbTransform", new { Drehachse = new[] { 1.0, 0, 0 }, Winkel = 90 }, "Achse");
+var g = m.Add("MbRevolute", new { q0 = 0.2 }, "Gelenk");
+var arm = m.Add("MbTransform", new { Verschiebung = new[] { 0, -0.5, 0 } }, "Arm");
+var kugel = m.Add("MbSolid", new { Form = 2, Abmessungen = new[] { 0.01, 0, 0 }, Masse = 1 }, "Kugel");
+var s = m.Add("MbSensor", null, "Lage");
+var q = m.Add("SubOut", null, "q");
+var z = m.Add("SubOut", null, "z");
+m.Connect(welt, achse).Connect(achse, g.In(1))              // Rahmen: Welt → Achse → Gelenk (Basis links, Eingang 2)
+ .Connect(g.Out(2), arm).Connect(arm, kugel).Connect(arm, s) // Folgerahmen (Ausgang 3) → Arm → Kugel und Sensor
+ .Connect(g.Out(0), q).Connect(s.Out(2), z);
+var res = Sim(m);
+var y = res.Out["q"];
+// Periode aus den Nulldurchgängen von + nach −
+var nd = new List<double>();
+for (int k = 1; k < y.Y.Length; k++) if (y.Y[k - 1] > 0 && y.Y[k] <= 0) nd.Add(y.T[k - 1] + y.Y[k - 1] / (y.Y[k - 1] - y.Y[k]) * 1e-3);
+var T = (nd[^1] - nd[0]) / (nd.Count - 1);
+Print($"Periode {T:F4} s, 2π·√(l/g)·(1 + θ₀²/16) = {2 * Math.PI * Math.Sqrt(0.5 / 9.81) * (1 + 0.04 / 16):F4} s");
+Print($"z am Anfang {res.Out["z"].Y[0]:F4} m = −l·cos θ₀");
+Plot(y.T, y.Y, "q in rad");
+```
+
+```text
+Periode 1.4222 s, 2π·√(l/g)·(1 + θ₀²/16) = 1.4220 s
+z am Anfang -0.4900 m = −l·cos θ₀
 ```

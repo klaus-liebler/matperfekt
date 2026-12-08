@@ -3,8 +3,8 @@ import { inputsOf, resolve } from './block';
 import { byType } from './library';
 import type { Diagram } from './model';
 
-/** Diese Blöcke dürfen freie Eingänge haben: Scopes zeigen nur, was angeschlossen ist */
-const OPEN_OK = new Set(['Scope']);
+/** Diese Blöcke dürfen freie Eingänge haben: Scopes zeigen nur, was angeschlossen ist; Gelenke ohne Antrieb laufen frei */
+const OPEN_OK = new Set(['Scope', 'MbRevolute', 'MbPrismatic']);  // Gelenk ohne Antrieb: frei
 
 /** Eingänge ohne Leitung. Sie rechnen mit 0, was meist ein Versehen ist (etwa die vergessene Rückführung). */
 export function openInputs(d: Diagram): { block: string; port: number }[] {

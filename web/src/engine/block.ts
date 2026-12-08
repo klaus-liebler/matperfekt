@@ -34,8 +34,8 @@ export interface BlockType {
   physical?: { left: Domain[]; right: Domain[] };
 }
 
-/** Domäne eines physikalischen Anschlusses; any: Verbindungspunkt, passt zu allen */
-export type Domain = 'el' | 'rot' | 'tr' | 'any';
+/** Domäne eines physikalischen Anschlusses; fr: Rahmen (Mehrkörper); any: Verbindungspunkt, passt zu allen */
+export type Domain = 'el' | 'rot' | 'tr' | 'fr' | 'any';
 
 /** Domäne des Eingangs (links) bzw. Ausgangs (rechts) port, wenn er ein physikalischer Anschluss ist */
 export function physicalPort(bt: BlockType, r: Resolved, port: number, out: boolean): Domain | undefined {

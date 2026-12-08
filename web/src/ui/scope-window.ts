@@ -71,7 +71,7 @@ export class ScopeWindow extends LitElement {
     this.addEventListener('mousedown', () => { if (!this.popup) this.front(); });
   }
   /** Über die anderen Scope-Fenster legen. Umhängen mitten im Klick würde ihn verschlucken. */
-  front() { this.style.zIndex = String(1 + Math.max(0, ...[...this.ownerDocument.querySelectorAll<HTMLElement>('scope-window')].filter(w => w !== this).map(w => +w.style.zIndex))); }
+  front() { this.style.zIndex = String(1 + Math.max(0, ...[...this.ownerDocument.querySelectorAll<HTMLElement>('scope-window, mechanics-window')].filter(w => w !== this).map(w => +w.style.zIndex))); }
   close() { this.ro.disconnect(); this.remove(); const p = this.popup; this.popup = undefined; p?.close(); }
 
   protected updated() { this.draw(); }

@@ -9,7 +9,7 @@ import { firstHit, haltText, parseHalt, withHaltProbes } from '../engine/breakpo
 import type { WorkspaceApp } from '@klaus-liebler/ui-shell/shell/workspace-app.ts';
 import { setAppStatus } from '@klaus-liebler/ui-shell/shell/status-bar.ts';
 import { setAppRibbon } from '@klaus-liebler/ui-shell/shell/ribbon.ts';
-import { library, byType, onLibraryChange } from '../engine/library';
+import { library, byType, onLibraryChange, MB_COLORS } from '../engine/library';
 import { expressionsOf, numericParams, problemOf, withValues, workspaceSignals, type Values } from '../engine/expressions';
 import { BUFFER_S, SOLVERS, type BlockInstance, type Diagram, type Line, type Shape, type ShapeType, type Solver } from '../engine/model';
 import { ioPins, ioProblems, isIo, SERVO_PIN, type Recording } from '../engine/io';
@@ -22,6 +22,7 @@ import type { SimResult } from '../engine/simulator';
 import { simulate, validate } from '../engine/sim-core';
 import { DiagramEditor } from '../ui/diagram';
 import { ScopeWindow, type ScopeData } from '../ui/scope-window';
+import { MechanicsWindow, type MbData } from '../ui/mechanics-view';
 import { knobWidget, toggleWidget } from '../ui/knob';
 import { displayWidget } from '../ui/displays';
 import { DISPLAYS, WINDOWED } from '../engine/displays';
@@ -109,7 +110,8 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   private recording?: Recording;
   /** true: das Gerät misst, 'fetch': Werte kommen */
   @state() private capturing: boolean | 'fetch' = false;
-  private windows = new Map<string, ScopeWindow>();
+  /** Offene Fenster: Scopes und 3D-Ansichten der Mehrkörper-Welten */
+  private windows = new Map<string, ScopeWindow | MechanicsWindow>();
   @query('.ma-center') private center!: HTMLElement;
   /** Ausgerechnete Ausdrücke in Blockparametern */
   private values: Values = new Map();
@@ -137,7 +139,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     };
     this.editor.onChange = () => this.commit();
     this.editor.onLineMenu = (line, x, y) => { this.editor.select({ kind: 'line', id: this.editor.model.lines.indexOf(line) }); this.menu = { line, x, y }; };
-    this.editor.onOpen = b => { if (b.type === 'Submodel') this.enter([...this.path, b.id]); else if (b.type === 'ManualSwitch') this.setParam(b, 'Stellung', Number(b.params.Stellung ?? 0) === 1 ? 0 : 1); else if (WINDOWED.has(b.type)) this.openScope(this.key(b)); else void this.updateComplete.then(() => this.querySelector<HTMLInputElement>('.ma-param')?.select()); };
+    this.editor.onOpen = b => { if (b.type === 'Submodel') this.enter([...this.path, b.id]); else if (b.type === 'ManualSwitch') this.setParam(b, 'Stellung', Number(b.params.Stellung ?? 0) === 1 ? 0 : 1); else if (WINDOWED.has(b.type) || b.type === 'MbWorld') this.openScope(this.key(b)); else void this.updateComplete.then(() => this.querySelector<HTMLInputElement>('.ma-param')?.select()); };
     this.editor.onRename = l => void this.rename(l);
     this.editor.onBlockRenamed = (b, old) => {
       // Auch die Blöcke im Inneren eines umbenannten Submodells heißen jetzt anders
@@ -846,6 +848,10 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     for (const [id, w] of this.windows) {
       const placed = allBlocks(model).find(p => p.key === id);
       if (!placed) { w.close(); this.windows.delete(id); continue; }
+      if (w instanceof MechanicsWindow) {
+        Object.assign(w, { data: this.mechanicsData(id), stepping: this.at !== undefined || !!this.live, status: this.result.text });
+        continue;
+      }
       const fft = placed.block.type === 'Spectrum', xy = placed.block.type === 'XYGraph';
       const data = fft ? this.spectrumData(id, placed.block) : xy ? this.xyData(id, placed.block, w) : this.scopeData(id);
       w.xUnit = fft ? ' Hz' : xy ? '' : ' s';
@@ -854,12 +860,22 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     }
   }
 
+  /** 3D-Ansicht der Welt id: verborgener Scope des Mehrkörperblocks, Formen und Farben aus den Körpern (Reihenfolge wie im Kern) */
+  private mechanicsData(id: string): MbData {
+    const until = this.at === undefined || this.live ? undefined : this.at + 1, view = this.sim?.scopes.get(`~mehrkoerper:ansicht:${id}`) ?? [];
+    const shapes = this.flat().blocks.filter(b => b.type === 'MbSolid').map(b => {
+      const p = this.displayParams(b), dim = Array.isArray(p.Abmessungen) ? (p.Abmessungen as number[]).map(Number) : [0.1, 0.1, 0.1];
+      return { form: Number(p.Form) || 0, dim, color: MB_COLORS[Number(p.Farbe) || 0]?.[1] ?? MB_COLORS[0][1] };
+    });
+    return { t: (this.sim?.t ?? []).slice(0, until), view: view.map(c => c.slice(0, until)), shapes };
+  }
+
   openScope(id: string) {
     const b = allBlocks(model).find(p => p.key === id)?.block, n = this.windows.size, old = this.windows.get(id);
     if (!b) return;
     if (old) { old.front(); return; }
-    const w = new ScopeWindow();
-    w.name = id;
+    const w = b.type === 'MbWorld' ? new MechanicsWindow() : new ScopeWindow();
+    w.name = b.type === 'MbWorld' ? `${id}: 3D-Ansicht` : id;
     const remember = (s: BlockInstance['window']) => {
       const block = allBlocks(model).find(p => p.key === id)?.block;
       if (!block || !this.doc) return;

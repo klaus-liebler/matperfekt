@@ -265,7 +265,8 @@ public sealed partial class Simulator
     /// <param name="create">Blocktyp nach Name, null: unbekannt (Library.Create)</param>
     public Simulator(SimModel model, Func<string, SimBlock?> create, int? probe = null)
     {
-        // Physikalische Netze werden zu je einem Block (Physical.cs)
+        // Mehrkörpersysteme und physikalische Netze werden zu je einem Block (Multibody.cs, Physical.cs)
+        (model, create) = MultibodyBlock.Rewrite(model, create);
         (model, create) = NetworkBlock.Rewrite(model, create);
         this.model = model;
         this.probe = probe;

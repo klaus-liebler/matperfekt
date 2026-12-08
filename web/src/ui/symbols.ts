@@ -114,8 +114,33 @@ const PHYS_ART: Record<string, (p: (name: string) => ParamValue) => string> = {
   PhysicalNode: () => '<path d="M2 20H58"/><circle cx="30" cy="20" r="3" class="fill"/>',
 };
 
+/** Mehrkörper: Beschriftung an den Ports (Höhe h), Mitte eines Blocks der Breite w */
+const mbPins = (ins: string[], outs: string[], h: number, w: number) =>
+  ins.map((s, i) => (s ? text(9, portY(ins.length, i, h) + 4 - (h - 40) / 2, s, 'small') : '')).join('')
+  + outs.map((s, i) => (s ? text(w - 9, portY(outs.length, i, h) + 4 - (h - 40) / 2, s, 'small') : '')).join('');
+const MB_FILL = ['#94a3b8', '#3b82f6', '#ef4444', '#22c55e', '#eab308', '#f97316']; // wie MB_COLORS in engine/library.ts
+const MB_ART: Record<string, (p: (name: string) => ParamValue, h: number) => { w: number; art: string }> = {
+  MbWorld: () => ({ w: 60, art: '<path d="M24 6V34M24 8L16 2M24 16L16 10M24 24L16 18M24 32L16 26M24 20H58"/>' + text(42, 36, 'Welt', 'small') }),
+  MbTransform: p => {
+    const v = p('Verschiebung'), deg = Number(p('Winkel')) || 0, ax = p('Drehachse');
+    return { w: 80, art: '<path d="M8 28L22 12M22 12L16 13M22 12L21 18"/>' + text(50, deg ? 17 : 24, cut(shown(v), 13), 'small') + (deg ? text(50, 32, cut(`${shown(deg)}° um ${shown(ax)}`, 13), 'small') : '') };
+  },
+  MbSolid: p => {
+    const f = Number(p('Form')) || 0, c = MB_FILL[Number(p('Farbe')) || 0] ?? MB_FILL[0], st = `style="fill:${c};fill-opacity:.55"`;
+    const art = f === 2 ? `<circle cx="30" cy="20" r="11" ${st}/>`
+      : f === 1 ? `<path ${st} d="M21 12V28A9 3.5 0 0 0 39 28V12A9 3.5 0 0 0 21 12Z"/><ellipse cx="30" cy="12" rx="9" ry="3.5"/>`
+        : `<path ${st} d="M19 15H35V31H19ZM19 15L25 9H41V25L35 31M35 15L41 9"/>`;
+    return { w: 60, art };
+  },
+  MbRevolute: (_p, h) => ({ w: 60, art: mbPins(['τ', ''], ['q', 'q̇', ''], h, 60) + '<circle cx="30" cy="20" r="7"/><path d="M38 12A11 11 0 1 1 22 12M22 12L22 7M22 12L17 12"/>' }),
+  MbPrismatic: (_p, h) => ({ w: 60, art: mbPins(['F', ''], ['q', 'q̇', ''], h, 60) + '<rect x="18" y="14" width="24" height="12"/><path d="M14 20H46M42 16L46 20L42 24"/>' }),
+  MbSensor: (_p, h) => ({ w: 60, art: mbPins([''], ['x', 'y', 'z'], h, 60) + '<circle cx="26" cy="20" r="6"/><path d="M26 10V30M16 20H36"/>' }),
+  MbForce: (_p, h) => ({ w: 60, art: mbPins(['Fx', 'Fy', 'Fz', ''], [], h, 60) + '<path d="M28 20H50M44 15L50 20L44 25"/>' }),
+};
+
 /** Form und Inhalt. outline: Umriss statt des Rechtecks */
 function draw(bt: BlockType, p: (name: string) => ParamValue, h: number): { w: number; art: string; outline?: string; round?: boolean; bar?: boolean } {
+  if (MB_ART[bt.type]) return MB_ART[bt.type](p, h);
   if (bt.physical && PHYS_ART[bt.type]) return bt.type === 'PhysicalNode' ? { w: 30, art: '<circle cx="15" cy="20" r="3"/>' } : { w: 60, art: PHYS_ART[bt.type](p) };
   if (bt.type === 'Lookup') return { w: 60, art: `<g transform="translate(14,8)"><path class="axes" d="M1 23H31M1 1V23"/><path d="${curvePath(p('X'), p('Y'), 32, 24, p('Interpolation') === 1)}"/></g>` };
   if (bt.type === 'SignalEditor') {

@@ -344,7 +344,17 @@ Dazu 34 Bauteile in `PhysicalLibrary.cs`:
 Editor: quadratische Anschlüsse in der Farbe der Domäne, Leitungen ohne Pfeil, mehrere Leitungen je Anschluss. Im Skript gilt `Model.Connect` auch für Anschlüsse.
 Doku `docs/physik.md`, Beispiel `modelle/motor-drehzahl-physik`. Tests: `PhysicalTests` (14, gegen analytische Lösungen und kausale Blöcke) und `web/test/physical.test.ts`.
 Eine Index-Reduktion nach Pantelides war nicht nötig: BDF löst die vorkommenden Index-2-Kopplungen (starr verbundene Massen) direkt.
-Offen: Mehrkörper 3D, Hydraulik, Antriebsstrang (Schritte 2–4), Tune physikalischer Parameter, Sensorwerte im Diagramm beim Schrittbetrieb, Lauf auf dem Gerät.
+Offen: Hydraulik, Antriebsstrang (Schritte 3–4), Tune physikalischer Parameter, Sensorwerte im Diagramm beim Schrittbetrieb, Lauf auf dem Gerät.
+
+**Erledigt 8.12.2026 (Domänen-Schritt 2, Mehrkörper 3D):** `Simulation/Multibody.cs`. Rahmen-Anschlüsse (Domäne `fr`, violett);
+vor dem Lauf wird je Welt der Baum aus Verschiebungen und Gelenken zu einem Block mit den Zuständen q, q̇ der Gelenke
+(Featherstone: rekursives Newton-Euler für die Kräfte, Composite Rigid Body für die Massenmatrix). Blöcke: Welt, Starre
+Verschiebung, Körper (Quader, Zylinder, Kugel), Dreh- und Schubgelenk (Moment/Kraft, Feder, Dämpfer), Lagesensor, Äußere Kraft.
+3D-Ansicht (`ui/mechanics-view.ts`, Doppelklick auf die Welt): drehen, zoomen, Blickrichtungen, Zeitschieber, Abspielen in Echtzeit.
+Doku `docs/physik.md` (Abschnitt Mehrkörper, Pendel als laufendes Beispiel), Beispiel `modelle/doppelpendel-3d`.
+Tests: `MultibodyTests` (8: Pendelperiode, Doppelpendel gegen die Lagrange-Gleichungen, Kegelpendel mit Kreiselkräften,
+Feder-Masse im Schubgelenk, Antriebsmoment, äußere Kraft, Ansicht, Fehler) und `web/test/multibody.test.ts` (9).
+Noch nicht: geschlossene kinematische Ketten (Viergelenk, Fehlermeldung), Kugel- und Kardangelenk, Kontakt, CAD-Import.
 
 ### CAN
 

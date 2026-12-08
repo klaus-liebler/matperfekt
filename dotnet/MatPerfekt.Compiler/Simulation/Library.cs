@@ -41,7 +41,8 @@ public static class Library
 
     /// <summary>Eingebauter Block; sonst fragt custom (eigene C#-Blöcke, "cs:…").</summary>
     /// <summary>Physikalische Blocktypen mit ihrer Zahl an Signaleingängen (dahinter liegen die Anschlüsse)</summary>
-    public static IReadOnlyDictionary<string, int> PhysicalSignalInputs() => PhysicalLibrary.Types.ToDictionary(kv => kv.Key, kv => kv.Value().SignalIn);
+    public static IReadOnlyDictionary<string, int> PhysicalSignalInputs() =>
+        PhysicalLibrary.Types.Select(kv => (kv.Key, kv.Value().SignalIn)).Concat(MultibodyParts.Ports.Select(kv => (kv.Key, kv.Value.In))).ToDictionary(x => x.Key, x => x.Item2);
     /// <summary>Was Model.Connect im Skript als Anschluss ansieht (Shared/PhysicalPorts.cs)</summary>
     public static IReadOnlyDictionary<string, int> PhysicalSignalInputsOfScript() => MatPerfekt.Numerics.PhysicalPorts.SignalInputs;
 

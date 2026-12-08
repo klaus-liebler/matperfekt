@@ -92,7 +92,7 @@ model-app.no-palette { grid-template-columns: 26px minmax(0, 1fr); }
 #diagram .line.vec path { stroke-width: 2.8; } #diagram .line .width { font-size: 10px; fill: #1f2937; pointer-events: none; }
 /* Physikalische Anschlüsse und Verbindungen (ohne Richtung): Farbe je Domäne wie in Simscape */
 #diagram .pport { stroke: none; pointer-events: none; } #diagram .line.phys path { stroke-width: 2; }
-#diagram .d-el { --dom: #1d4ed8; } #diagram .d-rot { --dom: #15803d; } #diagram .d-tr { --dom: #b45309; } #diagram .d-any { --dom: #6b7280; }
+#diagram .d-el { --dom: #1d4ed8; } #diagram .d-rot { --dom: #15803d; } #diagram .d-tr { --dom: #b45309; } #diagram .d-fr { --dom: #7c3aed; } #diagram .d-any { --dom: #6b7280; }
 #diagram .pport { fill: var(--dom); } #diagram .line.phys path { stroke: var(--dom); }
 #diagram .line:hover path, #diagram .line.sel path { stroke: var(--ui-color-accent); } #diagram .line.sel path { stroke-width: 2.4; }
 #diagram .hit { stroke: transparent; stroke-width: 10; pointer-events: stroke; } #diagram .hit.h { cursor: ns-resize; } #diagram .hit.v { cursor: ew-resize; }
@@ -151,20 +151,20 @@ model-app.no-palette { grid-template-columns: 26px minmax(0, 1fr); }
 .ma-props input.bad { border-color: var(--ui-color-error); background: var(--ui-color-error-soft); }
 .ma-props small.hint { display: block; font-size: 11px; }
 .ma-center { position: relative; overflow: hidden; }
-scope-window { position: absolute; display: flex !important; flex-direction: column; box-sizing: border-box; overflow: hidden; border: 1px solid #475569; border-radius: 6px; background: #1c212b; color: #e5e7eb; box-shadow: 0 8px 28px #0005; font: 12px system-ui, sans-serif; }
-scope-window header { display: flex; align-items: center; gap: 2px; padding: 3px 4px 3px 10px; background: #2b3240; cursor: move; user-select: none; }
-scope-window header b { flex: 1; font-size: 13px; }
-scope-window button { min-width: 26px; padding: 3px 7px; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; cursor: pointer; }
-scope-window button:hover:not(:disabled), scope-window button.on { background: #475569; } scope-window button:disabled { opacity: .35; cursor: default; }
-scope-window nav { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 3px 6px; border-bottom: 1px solid #3b4252; }
-scope-window nav i { width: 1px; height: 16px; margin: 0 4px; background: #475569; }
+:is(scope-window, mechanics-window) { position: absolute; display: flex !important; flex-direction: column; box-sizing: border-box; overflow: hidden; border: 1px solid #475569; border-radius: 6px; background: #1c212b; color: #e5e7eb; box-shadow: 0 8px 28px #0005; font: 12px system-ui, sans-serif; }
+:is(scope-window, mechanics-window) header { display: flex; align-items: center; gap: 2px; padding: 3px 4px 3px 10px; background: #2b3240; cursor: move; user-select: none; }
+:is(scope-window, mechanics-window) header b { flex: 1; font-size: 13px; }
+:is(scope-window, mechanics-window) button { min-width: 26px; padding: 3px 7px; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; cursor: pointer; }
+:is(scope-window, mechanics-window) button:hover:not(:disabled), :is(scope-window, mechanics-window) button.on { background: #475569; } :is(scope-window, mechanics-window) button:disabled { opacity: .35; cursor: default; }
+:is(scope-window, mechanics-window) nav { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 3px 6px; border-bottom: 1px solid #3b4252; }
+:is(scope-window, mechanics-window) nav i { width: 1px; height: 16px; margin: 0 4px; background: #475569; }
 .sw-axes { display: flex; flex-wrap: wrap; gap: 10px; padding: 5px 10px; border-bottom: 1px solid #3b4252; }
 .sw-axes input { width: 64px; margin-left: 5px; padding: 2px 5px; border: 1px solid #475569; border-radius: 3px; background: #11151c; color: inherit; font: inherit; }
 .sw-span { display: flex; align-items: center; gap: 4px; margin: 0 4px; font-size: 12px; } .sw-span select { padding: 1px 3px; border: 1px solid #475569; border-radius: 3px; background: #11151c; color: inherit; font: inherit; }
 .sw-plot { flex: 1; min-height: 60px; position: relative; background: #11151c; }
 .sw-plot canvas { position: absolute; inset: 0; width: 100%; height: 100%; } .sw-plot canvas.measure { cursor: ew-resize; }
 /* Messtabelle (Scope und Skript-Diagramme): feste Spalten, gleich breite Zahlen, nie breiter als das Diagramm; wird es eng, wird die Schrift kleiner */
-:is(scope-window footer, .sa-fig-measure) { container-type: inline-size; overflow: hidden; }
+:is(scope-window footer, mechanics-window footer, .sa-fig-measure) { container-type: inline-size; overflow: hidden; }
 .sw-measure { border-collapse: collapse; table-layout: fixed; width: 100%; font-size: clamp(8px, 1.6cqi, 12px); font-variant-numeric: tabular-nums; }
 /* Zahlen nie abschneiden (rechtsbündig würde das Vorzeichen verschwinden): sie dürfen höchstens in den Abstand der Nachbarspalte ragen */
 .sw-measure :is(th, td) { padding: 2px 0.6em; text-align: right; font-weight: 400; white-space: nowrap; }
@@ -172,8 +172,9 @@ scope-window nav i { width: 1px; height: 16px; margin: 0 4px; background: #47556
 .sw-measure :is(th, td):first-child { text-align: left; } .sw-measure col.sw-name { width: 16%; }
 @container (width < 440px) { .sw-measure { font-size: 7px; } .sw-measure :is(th, td) { padding: 1px 0.15em; } .sw-measure col.sw-name { width: 10%; } }
 .sw-measure thead tr:first-child th { text-align: left; }
-scope-window .sw-measure th { color: #aeb6c4; }
-scope-window footer { padding: 3px 10px; border-top: 1px solid #3b4252; color: #aeb6c4; }
+:is(scope-window, mechanics-window) .sw-measure th { color: #aeb6c4; }
+:is(scope-window, mechanics-window) footer { padding: 3px 10px; border-top: 1px solid #3b4252; color: #aeb6c4; }
+mechanics-window .mw-time { flex: 1; min-width: 80px; } mechanics-window .mw-t { min-width: 90px; font-variant-numeric: tabular-nums; } mechanics-window canvas { cursor: grab; }
 .sw-grip { position: absolute; right: 0; bottom: 0; width: 16px; height: 16px; cursor: nwse-resize; background: linear-gradient(135deg, transparent 55%, #94a3b8 55%, #94a3b8 62%, transparent 62%, transparent 75%, #94a3b8 75%, #94a3b8 82%, transparent 82%); }
 
 .ma-out { font-variant-numeric: tabular-nums; padding: 2px 4px; color: var(--ui-color-text-muted); }
