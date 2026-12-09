@@ -37,8 +37,8 @@
           "D_aktiv": 0,
           "Tv": 0,
           "AntiWindup": 2,
-          "u_min": 0,
-          "u_max": 4095
+          "u_min": -100,
+          "u_max": 100
         }
       },
       {
