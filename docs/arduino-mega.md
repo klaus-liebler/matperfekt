@@ -93,8 +93,8 @@ Unterschiede zur bisherigen Annahme (nach 21b, bis 9.12.):
 
 Ergänzt gegenüber 26a, von Klaus bestätigt (9.12.2026): Tasten (↑/↓, Bild↑/Bild↓) und Schritte von 1 % bzw. 1° an den
 Schiebern, „Kalibrierung Klappe“ als Schieber 0 … 180° (26a: Konstante 90), Scope „Verlauf“, in den Kennlinien Stufen von 10 %,
-T_Σ 4 s, Mittelung 1 s, Abstand 5 cm. **y_Max = 65 cm** (Klaus, 9.12.2026; Messbereich des Rohrs bis 65 cm): Mit dem Abstand
-5 cm erhöhen die Kennlinien u ab etwa 60 cm nicht weiter. Das alte Beispiel `kennlinie-schwebekoerper` (PWM 0 … 4095 → A0 in %)
+T_Σ 4 s, Mittelung 1 s, Abstand 5 cm. **y_Max = 69 cm** (Klaus, 9.12.2026; zuerst 65 cm genannt, korrigiert): Mit dem Abstand
+5 cm erhöhen die Kennlinien u ab etwa 64 cm nicht weiter. 69 cm ist zugleich das Ende des Messbereichs (1023 · 0,0674 = 68,95 cm). Das alte Beispiel `kennlinie-schwebekoerper` (PWM 0 … 4095 → A0 in %)
 ist gelöscht; es ersetzt `kennlinie-luefter`.
 
 `schwebekoerper-mega` (PI-Regler im Browser) bleibt bei der Höhe in Prozent, weil der Regler darauf eingestellt ist; Relais,
