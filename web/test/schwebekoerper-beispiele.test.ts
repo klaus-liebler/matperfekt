@@ -63,6 +63,17 @@ describe('Schwebekörper-Beispiele (examples/schwebekörper)', () => {
     expect(param(m, 'Ventilator 20 %', 'Wert')).toBe(S26A.uStart);
   });
 
+  it('PI-Regler am Mega: Ausgang in % (−100 … +100), Arbeitspunkt dazu, Verstärkung 4095/100 vor dem PWM-Ausgang D5 (Klaus, 9.12.2026)', () => {
+    for (const f of ['regelkreis', 'schwebekoerper-mega']) {
+      const m = models[`${S}${f}.mpm.json`], pid = byType(m, 'PID')[0], pwm = byType(m, 'PwmOut')[0];
+      expect([pid.params.u_min, pid.params.u_max, pid.params.AntiWindup], f).toEqual([-100, 100, 2]);
+      const into = (id: string) => m.lines.find(l => l.to.block === id)!.from.block;
+      const gain = m.blocks.find(b => b.id === into(pwm.id))!;
+      expect([gain.type, gain.params.K, pwm.params.Pin], f).toEqual(['Gain', '4095/100', 5]);
+      expect(m.blocks.find(b => b.id === into(gain.id))!.type, f).toBe('Sum');
+    }
+  });
+
   it('alle Mega-Modelle im Ordner schalten das Relais D4 ein (sonst läuft der Ventilator nicht)', () => {
     for (const [f, m] of Object.entries(models).filter(([f, m]) => f.startsWith(S) && m.board === 'mega2560'))
       expect(byType(m, 'DigitalOut').map(b => b.params.Pin), f).toEqual([4]);

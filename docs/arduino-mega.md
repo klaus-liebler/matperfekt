@@ -98,7 +98,8 @@ T_Σ 4 s, Mittelung 1 s, Abstand 5 cm. **y_Max = 69 cm** (Klaus, 9.12.2026; zuer
 ist gelöscht; es ersetzt `kennlinie-luefter`.
 
 `schwebekoerper-mega` (PI-Regler im Browser) bleibt bei der Höhe in Prozent, weil der Regler darauf eingestellt ist; Relais,
-Servo und Kalibrierung wie oben.
+Servo und Kalibrierung wie oben. Der Reglerausgang ist wie in `regelkreis` in Prozent (−100 … +100), Arbeitspunkt 20 % dazu, die Verstärkung
+4095/100 macht daraus den PWM-Wert für D5.
 
 ```text
                     Arduino Mega 2560

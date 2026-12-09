@@ -24,7 +24,7 @@
       {
         "id": "Höhe",
         "type": "AnalogIn",
-        "x": 770,
+        "x": 810,
         "y": 80,
         "params": {
           "Pin": 54,
@@ -47,19 +47,19 @@
         "y": 90,
         "params": {
           "Struktur": 1,
-          "Kp": 40,
-          "Tn": 3.5,
+          "Kp": 0.2,
+          "Tn": 2,
           "D_aktiv": 0,
           "Tv": 0,
           "AntiWindup": 2,
-          "u_min": 0,
-          "u_max": 4095
+          "u_min": -100,
+          "u_max": 100
         }
       },
       {
         "id": "Lüfter",
         "type": "PwmOut",
-        "x": 680,
+        "x": 725,
         "y": 80,
         "params": {
           "Pin": 5
@@ -148,6 +148,15 @@
         "params": {
           "Vorzeichen2": 1,
           "Vorzeichen3": 0
+        }
+      },
+      {
+        "id": "Verstärkung",
+        "type": "Gain",
+        "x": 655,
+        "y": 80,
+        "params": {
+          "K": "4095/100"
         }
       },
       {
@@ -315,7 +324,7 @@
           "port": 0
         },
         "to": {
-          "block": "Lüfter",
+          "block": "Verstärkung",
           "port": 0
         }
       },
@@ -346,6 +355,16 @@
         },
         "to": {
           "block": "Relais D4",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Verstärkung",
+          "port": 0
+        },
+        "to": {
+          "block": "Lüfter",
           "port": 0
         }
       }
