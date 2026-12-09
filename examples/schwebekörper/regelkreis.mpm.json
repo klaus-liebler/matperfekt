@@ -1,0 +1,488 @@
+{
+  "format": "matperfekt-model",
+  "version": 1,
+  "name": "regelkreis",
+  "model": {
+    "stopTime": 120,
+    "step": 0.01,
+    "blocks": [
+      {
+        "id": "Höhe",
+        "type": "AnalogIn",
+        "x": 790,
+        "y": 80,
+        "params": {
+          "Pin": 54,
+          "Min": 0,
+          "Max": 100,
+          "Testwert": 0
+        }
+      },
+      {
+        "id": "Diff",
+        "type": "SumRound",
+        "x": 350,
+        "y": 90,
+        "params": {}
+      },
+      {
+        "id": "PI-Regler",
+        "type": "PID",
+        "x": 420,
+        "y": 90,
+        "params": {
+          "Struktur": 1,
+          "Kp": 0.2,
+          "Tn": 2,
+          "D_aktiv": 0,
+          "Tv": 0,
+          "AntiWindup": 2,
+          "u_min": 0,
+          "u_max": 4095
+        }
+      },
+      {
+        "id": "Lüfter",
+        "type": "PwmOut",
+        "x": 710,
+        "y": 80,
+        "params": {
+          "Pin": 5
+        }
+      },
+      {
+        "id": "Klappe",
+        "type": "VariableValue",
+        "x": 30,
+        "y": 215,
+        "params": {
+          "Startwert": 0,
+          "Min": 0,
+          "Max": 90,
+          "Skalierung": 0,
+          "Schrittweite": 15,
+          "TasteAuf": "PageUp",
+          "TasteAb": "PageDown"
+        }
+      },
+      {
+        "id": "Störklappe",
+        "type": "Servo",
+        "x": 680,
+        "y": 290,
+        "params": {
+          "Pin": 9,
+          "MinPuls": 544,
+          "MaxPuls": 2400
+        }
+      },
+      {
+        "id": "Verlauf",
+        "type": "Scope",
+        "x": 950,
+        "y": 200,
+        "params": {
+          "Eingaenge": 4
+        },
+        "window": {
+          "x": 30,
+          "y": 30,
+          "w": 560,
+          "h": 380
+        }
+      },
+      {
+        "id": "h",
+        "type": "ToWorkspace",
+        "x": 950,
+        "y": 80,
+        "params": {
+          "Variable": "h"
+        }
+      },
+      {
+        "id": "u",
+        "type": "ToWorkspace",
+        "x": 950,
+        "y": 20,
+        "params": {
+          "Variable": "u"
+        }
+      },
+      {
+        "id": "Kalibrierung Klappe",
+        "type": "VariableValue",
+        "x": 30,
+        "y": 320,
+        "params": {
+          "Startwert": 90,
+          "Min": 0,
+          "Max": 180,
+          "Skalierung": 0,
+          "Schrittweite": 1
+        }
+      },
+      {
+        "id": "Klappe + Kalibrierung",
+        "type": "Sum",
+        "x": 230,
+        "y": 290,
+        "params": {
+          "Vorzeichen2": 1
+        }
+      },
+      {
+        "id": "Summe",
+        "type": "Sum",
+        "x": 550,
+        "y": 80,
+        "params": {
+          "Vorzeichen2": 1,
+          "Vorzeichen3": 0
+        }
+      },
+      {
+        "id": "AP",
+        "type": "Constant",
+        "x": 500,
+        "y": 40,
+        "params": {
+          "Wert": 20
+        },
+        "rot": 90,
+        "size": [
+          30,
+          40
+        ]
+      },
+      {
+        "id": "Ventilator ein",
+        "type": "Constant",
+        "x": 660,
+        "y": 190,
+        "params": {
+          "Wert": 1
+        }
+      },
+      {
+        "id": "Relais D4",
+        "type": "DigitalOut",
+        "x": 770,
+        "y": 190,
+        "params": {
+          "Pin": 4
+        }
+      },
+      {
+        "id": "Verstärkung",
+        "type": "Gain",
+        "x": 650,
+        "y": 80,
+        "params": {
+          "K": "4095/100"
+        }
+      },
+      {
+        "id": "Handschalter",
+        "type": "ManualSwitch",
+        "x": 140,
+        "y": 90,
+        "params": {
+          "Stellung": 1
+        }
+      },
+      {
+        "id": "Konstante",
+        "type": "Constant",
+        "x": 50,
+        "y": 70,
+        "params": {
+          "Wert": 10
+        }
+      },
+      {
+        "id": "Konstante1",
+        "type": "Constant",
+        "x": 50,
+        "y": 130,
+        "params": {
+          "Wert": 40
+        }
+      }
+    ],
+    "lines": [
+      {
+        "from": {
+          "block": "Höhe",
+          "port": 0
+        },
+        "to": {
+          "block": "Diff",
+          "port": 1
+        },
+        "name": "h"
+      },
+      {
+        "from": {
+          "block": "Diff",
+          "port": 0
+        },
+        "to": {
+          "block": "PI-Regler",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "PI-Regler",
+          "port": 0
+        },
+        "to": {
+          "block": "u",
+          "port": 0
+        },
+        "route": [
+          490,
+          10,
+          930
+        ]
+      },
+      {
+        "from": {
+          "block": "Höhe",
+          "port": 0
+        },
+        "to": {
+          "block": "Verlauf",
+          "port": 1
+        },
+        "name": "h"
+      },
+      {
+        "from": {
+          "block": "Höhe",
+          "port": 0
+        },
+        "to": {
+          "block": "h",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Klappe",
+          "port": 0
+        },
+        "to": {
+          "block": "Klappe + Kalibrierung",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Kalibrierung Klappe",
+          "port": 0
+        },
+        "to": {
+          "block": "Klappe + Kalibrierung",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Klappe + Kalibrierung",
+          "port": 0
+        },
+        "to": {
+          "block": "Störklappe",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "PI-Regler",
+          "port": 0
+        },
+        "to": {
+          "block": "Verlauf",
+          "port": 2
+        },
+        "name": "u"
+      },
+      {
+        "from": {
+          "block": "Klappe + Kalibrierung",
+          "port": 0
+        },
+        "to": {
+          "block": "Verlauf",
+          "port": 3
+        }
+      },
+      {
+        "from": {
+          "block": "PI-Regler",
+          "port": 0
+        },
+        "to": {
+          "block": "Summe",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "AP",
+          "port": 0
+        },
+        "to": {
+          "block": "Summe",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Ventilator ein",
+          "port": 0
+        },
+        "to": {
+          "block": "Relais D4",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Summe",
+          "port": 0
+        },
+        "to": {
+          "block": "Verstärkung",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Verstärkung",
+          "port": 0
+        },
+        "to": {
+          "block": "Lüfter",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Handschalter",
+          "port": 0
+        },
+        "to": {
+          "block": "Diff",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Konstante",
+          "port": 0
+        },
+        "to": {
+          "block": "Handschalter",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Konstante1",
+          "port": 0
+        },
+        "to": {
+          "block": "Handschalter",
+          "port": 1
+        }
+      }
+    ],
+    "shapes": [
+      {
+        "type": "rect",
+        "x": 0,
+        "y": 0,
+        "w": 300,
+        "h": 410,
+        "color": "#16a34a",
+        "width": 1.5,
+        "dash": "dashed",
+        "fill": "#f0fdf4",
+        "title": "Eingabe"
+      },
+      {
+        "type": "rect",
+        "x": 320,
+        "y": 0,
+        "w": 300,
+        "h": 200,
+        "color": "#2563eb",
+        "width": 1.5,
+        "dash": "dashed",
+        "fill": "#eff6ff",
+        "title": "Regler"
+      },
+      {
+        "type": "rect",
+        "x": 640,
+        "y": 0,
+        "w": 250,
+        "h": 410,
+        "color": "#d97706",
+        "width": 1.5,
+        "dash": "dashed",
+        "fill": "#fffbeb",
+        "title": "Regelstrecke (Arduino Mega)"
+      },
+      {
+        "type": "rect",
+        "x": 920,
+        "y": 0,
+        "w": 200,
+        "h": 410,
+        "color": "#9333ea",
+        "width": 1.5,
+        "dash": "dashed",
+        "fill": "#faf5ff",
+        "title": "Ausgabe"
+      },
+      {
+        "type": "text",
+        "x": 20,
+        "y": -60,
+        "w": 0,
+        "h": 0,
+        "text": "Schwebekörper am Arduino Mega 2560: PI-Regler im Browser, Lüfter, Störklappe, Höhensensor",
+        "size": 16,
+        "color": "#111827",
+        "bold": true
+      },
+      {
+        "type": "text",
+        "x": 20,
+        "y": -34,
+        "w": 0,
+        "h": 0,
+        "text": "Anschluss wie DFRS_Strecke_26a.slx: Lüfter-PWM an D5 (Timer 3, 490 Hz) · Relais des Lüfters an D4 (hier fest ein) · Servo-Signal an D9 (544 … 2400 µs) · Höhensensor an A0 · Lüfter 12 V und Servo 5 V extern, GND gemeinsam",
+        "size": 12,
+        "color": "#475569"
+      },
+      {
+        "type": "text",
+        "x": 20,
+        "y": 430,
+        "w": 0,
+        "h": 0,
+        "text": "Board ▸ Arduino Mega 2560, Gerät ▸ Arduino verbinden, dann Echtzeit. Sollwert mit ↑/↓, Störklappe mit Bild↑/Bild↓ (0 … 90°); „Kalibrierung Klappe“ (Start 90° wie in 26a) gleicht die Nullstellung der Mechanik aus",
+        "size": 12,
+        "color": "#475569"
+      }
+    ],
+    "solver": "rk4",
+    "board": "mega2560"
+  },
+  "csharp": ""
+}
