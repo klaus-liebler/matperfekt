@@ -266,6 +266,7 @@ export class ScopeWindow extends LitElement {
         </nav>
         ${this.axes ? html`<div class="sw-axes">${this.limit('xlim', 0, 't von')}${this.limit('xlim', 1, 'bis')}${this.limit('ylim', 0, 'y von')}${this.limit('ylim', 1, 'bis')}</div>` : nothing}
         <div class="sw-plot"><canvas tabindex="0" class=${this.cursors ? 'measure' : ''} @mousedown=${(e: MouseEvent) => { if (!this.tools.down(e, this.canvas!)) this.grab(e); }}
+          @dblclick=${(e: MouseEvent) => this.tools.dblclick(e, this.canvas!)}
           @mousemove=${(e: MouseEvent) => { const c = e.currentTarget as HTMLCanvasElement; c.title = this.tools.hint(e, c); }}
           @keydown=${(e: KeyboardEvent) => { if (this.tools.key(e)) { e.preventDefault(); e.stopPropagation(); } }} @wheel=${(e: WheelEvent) => this.wheel(e)}></canvas></div>
         ${this.renderMeasure()}

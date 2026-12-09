@@ -142,6 +142,36 @@ try {
   await page.keyboard.up('Shift');
   const snapped = (await drawings())[0][hIdx];
   check(Math.abs(snapped.y - 2 * (1 - 5 * Math.exp(-4))) < 0.01, `Umschalt-Ziehen: Waagrechte rastet auf dem Kurvenwert bei t = 5 s ein (y = ${snapped.y.toFixed(4)})`);
+  // Wert per Tastatur (Klaus, 9.12.2026): Doppelklick auf „y = …“, „0,632“ eingeben, Enter. Esc bricht ab, Strg+Z nimmt zurück
+  const labelAt = i => page.evaluate(i => { const w = document.querySelector('scope-window'); w.requestUpdate(); return w.tools.labelPixels(0, i); }, i);
+  let lb = await labelAt(hIdx);
+  await page.mouse.dblclick(box.x + lb.x + lb.w / 2, box.y + lb.y + lb.h / 2);
+  const field = page.locator('input.draw-value');
+  const shown = await field.inputValue();
+  await field.fill('0,632'); await field.press('Enter');
+  const typed = (await drawings())[0][hIdx];
+  // Schnitt der Kurve 2 (1 − (1 + τ) e^−τ) mit 0,632, τ = t − 1 (Bisektion)
+  let lo = 0, hi = 5;
+  for (let k = 0; k < 60; k++) { const m = (lo + hi) / 2; if (2 * (1 - (1 + m) * Math.exp(-m)) < 0.632) lo = m; else hi = m; }
+  const tCross = 1 + lo;
+  const svgTyped = await download(() => sw.locator('button:text-is("SVG")').click());
+  const crossTyped = [...svgTyped.text.matchAll(/\((-?[\d,]+) s \| (-?[\d,]+)\)/g)].map(m => [Number(m[1].replace(',', '.')), Number(m[2].replace(',', '.'))])
+    .find(([x, y]) => Math.abs(y - 0.632) < 1e-3);
+  check(shown === snapped.y.toPrecision(4).replace(/\.?0+$/, '').replace('.', ',') && typed.y === 0.632 && !(await field.count()) && /y = 0,632/.test(svgTyped.text) && crossTyped && Math.abs(crossTyped[0] - tCross) < 0.02,
+    `Doppelklick auf „y = ${shown}“, Eingabe „0,632“ + Enter: Waagrechte bei ${typed.y}, Schnittpunkt t = ${crossTyped?.[0]} s (Kurve: ${tCross.toFixed(3)} s)`);
+  lb = await labelAt(hIdx);
+  await page.mouse.dblclick(box.x + lb.x + lb.w / 2, box.y + lb.y + lb.h / 2);
+  await field.fill('9'); await field.press('Escape');
+  const escaped = (await drawings())[0][hIdx].y;
+  const vIdx = (await drawings())[0].findIndex(q => q.kind === 'vline');
+  lb = await labelAt(vIdx);
+  await page.mouse.dblclick(box.x + lb.x + lb.w / 2, box.y + lb.y + lb.h / 2);
+  await field.fill('t = 4.5 s'); await field.press('Enter');
+  const vTyped = (await drawings())[0][vIdx].x;
+  await sw.locator('canvas').focus();
+  await page.keyboard.press('Control+z');
+  const vBack = (await drawings())[0][vIdx].x;
+  check(escaped === 0.632 && vTyped === 4.5 && Math.abs(vBack - 5) < 0.05, `Esc bricht ab (y bleibt ${escaped}); Senkrechte „t = 4.5 s“ → ${vTyped} s, Strg+Z → ${vBack.toFixed(3)} s`);
   // schmales Fenster: Knöpfe zeigen nur ihr Symbol, Name und Bedienung stehen im Tooltip
   const wide = await sw.locator('button:text-is("Waagrechte")').evaluate(b => [getComputedStyle(b).fontSize, !!b.querySelector('svg.ti')]);
   await page.evaluate(() => { const w = document.querySelector('scope-window'); w.change({ w: 520 }); });
@@ -187,6 +217,17 @@ try {
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/zeichnen-skript.png` });
   const svg2 = await download(() => tools.locator('button:text-is("SVG")').click());
   check(svg2.name === 'Messung.svg' && /Steigung -?[\d,]+.*\(Fenster [\d,]+/.test(svg2.text), `SVG ${svg2.name} mit Tangente und Fenster`);
+  // Skript-Bild: Waagrechte setzen, Doppelklick auf ihren Wert, „1,5“ + Enter
+  await tools.locator('button:text-is("Waagrechte")').click();
+  const sc = page.locator('script-figures .sa-fig canvas[data-axis]').first(), sbox = await sc.boundingBox();
+  await page.mouse.click(sbox.x + sbox.width * 0.6, sbox.y + sbox.height * 0.4);
+  const sIdx = (await fig())[0].findIndex(q => q.kind === 'hline');
+  const slb = await page.evaluate(i => { const f = document.querySelector('script-figures'); return f.toolsOf(window.mp.figures()[0]).labelPixels(0, i); }, sIdx);
+  await page.mouse.dblclick(sbox.x + slb.x + slb.w / 2, sbox.y + slb.y + slb.h / 2);
+  await page.locator('input.draw-value').fill('1,5'); await page.locator('input.draw-value').press('Enter');
+  const sY = (await fig())[0][sIdx]?.y;
+  check(sIdx >= 0 && sY === 1.5, `Skript-Bild: Waagrechte per Doppelklick auf den Wert auf y = ${sY} gesetzt`);
+  await sc.focus(); await page.keyboard.press('Delete');   // wieder weg: später zählt der Test die Zeichnungen
 
   // Zwei Kurven: Wendepunkt wartet auf einen Klick auf die Kurve, Tab wechselt die Kurve der gewählten Tangente
   const ran2 = await page.evaluate(() => window.mp.runScript(['var t = Linspace(0, 15, 1501);',

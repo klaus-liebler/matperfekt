@@ -5,7 +5,7 @@
 import { html, type TemplateResult } from 'lit';
 import { toolIcon } from './tool-icons';
 import type { GuideLine, Plotted } from './scope';
-import { valueAt, defaultTangentWindow, edgeHandleY, findInflection, handlesOf, maxTangentWindow, infiniteLines, paintDrawings, type Curve, type Drawing, type PaintOptions, type Pt } from './drawings';
+import { valueAt, defaultTangentWindow, edgeHandleY, findInflection, fmt, handlesOf, maxTangentWindow, infiniteLines, paintDrawings, type Curve, type Drawing, type LabelBox, type PaintOptions, type Pt } from './drawings';
 import type { Ctx2D } from './scope';
 
 /** Ein Teilbild auf einer Canvas: Index (wie in drawings), Lage in Pixeln, Kurven für Tangenten, Hilfslinien für Schnittpunkte */
@@ -29,6 +29,16 @@ function nearestHandle(hs: Pt[], p: Plotted, mx: number, my: number) {
   return best;
 }
 const copy = (d: Drawing[][]): Drawing[][] => JSON.parse(JSON.stringify(d));
+/** Eingabe im Wertfeld: „0,632“, „0.632“, „y = 0,632“, „1,5 s“, „-2e-3“; nichts Lesbares: undefined */
+export function parseValue(s: string): number | undefined {
+  const m = /[-+−]?\s*\d[\d.,]*(?:[eE][-+]?\d+)?|[-+−]?\s*[.,]\d+(?:[eE][-+]?\d+)?/.exec(s.slice(s.indexOf('=') + 1));
+  if (!m) return undefined;
+  let t = m[0].replace(/\s/g, '').replace('−', '-');
+  // Komma als Dezimalzeichen; mit Komma und Punkt zusammen: der Punkt trennt Tausender
+  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+  const v = Number(t);
+  return Number.isFinite(v) ? v : undefined;
+}
 
 export class DrawTools {
   tool?: Tool;
@@ -268,9 +278,75 @@ export class DrawTools {
     return ax && d ? handlesOf(d, ax.curves, edgeHandleY(ax.plotted), ax.plotted).map(h => [ax.plotted.px(h.x), ax.plotted.py(h.y)]) : [];
   }
 
-  /** Zeichnungen eines Teilbilds malen (Bildschirm: mit Griffen und Auswahl) */
+  /** Zeichnungen eines Teilbilds malen (Bildschirm: mit Griffen und Auswahl); die Beschriftungen merken für den Doppelklick */
   paint(g: Ctx2D, axis: number, p: Plotted, curves: Curve[], o: PaintOptions = {}) {
-    paintDrawings(g, p, this.current()[axis] ?? [], curves, { ...o, handles: true, selected: this.selected?.axis === axis ? this.selected.index : undefined });
+    this.labels.set(axis, paintDrawings(g, p, this.current()[axis] ?? [], curves, { ...o, handles: true, selected: this.selected?.axis === axis ? this.selected.index : undefined }));
+  }
+  /** Beschriftungen je Teilbild vom letzten Malen (Pixel der Canvas) */
+  private labels = new Map<number, LabelBox[]>();
+
+  /** Wertbeschriftung („y = …“, „t = …“) einer Waagrechten oder Senkrechten in Pixeln der Canvas (Tests doppelklicken darauf) */
+  labelPixels(axis: number, index: number): { x: number; y: number; w: number; h: number } | undefined {
+    const b = this.labels.get(axis)?.find(l => l.source === index);
+    return b && { x: b.x, y: b.y, w: b.w, h: b.h };
+  }
+
+  /**
+   * Doppelklick auf die Wertbeschriftung einer Waagrechten oder Senkrechten (Klaus, 9.12.2026): kleines Eingabefeld an der
+   * Beschriftung, Enter übernimmt (Komma oder Punkt, Einheit und „y =“ dürfen stehen bleiben), Esc oder Klick daneben bricht ab.
+   * true: Beschriftung getroffen
+   */
+  dblclick(e: MouseEvent, canvas: HTMLCanvasElement): boolean {
+    const r = canvas.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+    for (const ax of this.host.axes(canvas)) {
+      const b = this.labels.get(ax.index)?.find(l => l.source !== undefined && mx >= l.x - 3 && mx <= l.x + l.w + 3 && my >= l.y - 3 && my <= l.y + l.h + 3);
+      const d = b && this.host.get()[ax.index]?.[b.source!];
+      if (!b || !d || (d.kind !== 'hline' && d.kind !== 'vline')) continue;
+      e.preventDefault();
+      this.selected = { axis: ax.index, index: b.source! };
+      this.host.redraw();
+      this.openEditor(canvas, ax.index, b.source!, b, d.kind === 'hline' ? d.y : d.x, d.kind === 'hline' ? 'y' : 'x');
+      return true;
+    }
+    return false;
+  }
+
+  /** Wert einer Waagrechten (y) bzw. Senkrechten (x) setzen, mit Rückgängig */
+  setValue(axis: number, index: number, v: number) {
+    const d = this.all(), item = d[axis]?.[index];
+    if (!item || !Number.isFinite(v) || (item.kind !== 'hline' && item.kind !== 'vline')) return;
+    this.remember();
+    if (item.kind === 'hline') item.y = v; else item.x = v;
+    this.selected = { axis, index };
+    this.host.set(d);
+  }
+
+  private openEditor(canvas: HTMLCanvasElement, axis: number, index: number, b: LabelBox, value: number, name: 'x' | 'y') {
+    const doc = canvas.ownerDocument, r = canvas.getBoundingClientRect(), inp = doc.createElement('input');
+    inp.className = 'draw-value';
+    inp.value = fmt(value);
+    inp.title = `${name === 'y' ? 'y-Wert der Waagrechten' : 'Lage der Senkrechten'}: Enter übernimmt (Komma oder Punkt), Esc bricht ab`;
+    inp.setAttribute('aria-label', inp.title);
+    Object.assign(inp.style, { position: 'fixed', left: `${r.left + b.x}px`, top: `${r.top + b.y - 2}px`, width: `${Math.max(70, b.w + 16)}px`, height: `${b.h + 4}px`,
+      zIndex: '1000', font: '12px system-ui, sans-serif', padding: '0 4px', boxSizing: 'border-box' });
+    let done = false;
+    const close = (apply: boolean) => {
+      if (done) return;
+      done = true;
+      const v = parseValue(inp.value);
+      inp.remove();
+      if (apply && v !== undefined) this.setValue(axis, index, v);
+      canvas.focus();
+    };
+    inp.addEventListener('keydown', ev => {
+      ev.stopPropagation();
+      if (ev.key === 'Enter') { ev.preventDefault(); close(true); }
+      else if (ev.key === 'Escape') { ev.preventDefault(); close(false); }
+    });
+    inp.addEventListener('blur', () => close(false));
+    inp.addEventListener('mousedown', ev => ev.stopPropagation());
+    doc.body.append(inp);
+    inp.focus(); inp.select();
   }
 
   /** Knöpfe: Gerade, Tangente, Wendepunkt, Löschen, Rückgängig, PNG, SVG. canvas: für den Wendepunkt (erstes Teilbild) */

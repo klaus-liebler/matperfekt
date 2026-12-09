@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { crossings, curveCrossings, defaultTangentWindow, findInflection, fitWindow, handlesOf, infiniteLines, intersect, maxTangentWindow, paintDrawings, slopeAt, tangentLine, validDrawings, type Drawing } from '../src/ui/drawings';
 import { drawPlotOn } from '../src/ui/scope';
+import { parseValue } from '../src/ui/draw-tools';
 import { SvgContext } from '../src/ui/svg-context';
 import { EXAMPLE_STYLES, resolveAnnotations, type PlotStyle } from '../src/ui/plot-style';
 
@@ -190,5 +191,13 @@ describe('Zeichnungen im Plot-Stil', () => {
       const a = boxes[i], b = boxes[j];
       expect(a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h, `${a.text} überlappt ${b.text}`).toBe(false);
     }
+  });
+});
+
+describe('Wert per Tastatur (Doppelklick auf „y = …“ an Waagrechte und Senkrechte)', () => {
+  it('liest Komma und Punkt, „y =“ davor und eine Einheit dahinter; Unlesbares: undefined', () => {
+    expect(['0,632', '0.632', 'y = 0,632', 't = 4.5 s', '1,5 s', '-2e-3', '−3,25', '1.234,5', ',5'].map(parseValue)).toEqual([0.632, 0.632, 0.632, 4.5, 1.5, -0.002, -3.25, 1234.5, 0.5]);
+    expect(parseValue('')).toBeUndefined();
+    expect(parseValue('abc')).toBeUndefined();
   });
 });

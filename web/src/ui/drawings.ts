@@ -259,7 +259,8 @@ export interface PaintOptions {
 }
 
 /** Kästchen einer Beschriftung in Pixeln */
-export interface LabelBox { x: number; y: number; w: number; h: number; text: string }
+/** source: Zeichnung (Index), deren Wert die Beschriftung zeigt (Waagrechte, Senkrechte): Doppelklick darauf ändert ihn */
+export interface LabelBox { x: number; y: number; w: number; h: number; text: string; source?: number }
 
 const overlaps = (a: LabelBox, b: LabelBox) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
@@ -281,7 +282,7 @@ export function paintDrawings(g: Ctx2D, p: Plotted, drawings: Drawing[], curves:
   g.font = a.font;
   const lh = Math.round(a.size * 1.2) + 1;
   /** Beschriftung bei (x, y) (Grundlinie); anchor: Punkt, zu dem sie gehört (Ausweichen auf die andere Seite, Führungslinie) */
-  const label = (s: string, x: number, y: number, color = a.text, anchor?: { x: number; y: number }) => {
+  const label = (s: string, x: number, y: number, color = a.text, anchor?: { x: number; y: number }, source?: number) => {
     const w = g.measureText(s).width;
     const fit = (cx: number, cy: number): LabelBox => {
       const bx = Math.min(Math.max(cx, L + 2), L + W - w - 2), by = Math.min(Math.max(cy, T + a.size + 1), T + H - 3);
@@ -299,7 +300,7 @@ export function paintDrawings(g: Ctx2D, p: Plotted, drawings: Drawing[], curves:
       const ex = Math.min(Math.max(anchor.x, box.x), box.x + box.w), ey = Math.min(Math.max(anchor.y, box.y), box.y + box.h);
       g.strokeStyle = color; g.lineWidth = 0.75; g.setLineDash([]); g.beginPath(); g.moveTo(anchor.x, anchor.y); g.lineTo(ex, ey); g.stroke();
     }
-    boxes.push(box);
+    boxes.push(source === undefined ? box : { ...box, source });
     g.fillStyle = a.halo; g.fillRect(box.x, box.y, box.w, box.h); g.fillStyle = color; g.fillText(s, box.x + 2, box.y + a.size - 1);
   };
   for (const l of lines) {
@@ -334,8 +335,8 @@ export function paintDrawings(g: Ctx2D, p: Plotted, drawings: Drawing[], curves:
   const curveCross: Pt[] = [];
   drawings.forEach((d, i) => {
     if (d.kind !== 'hline' && d.kind !== 'vline') return;
-    if (d.kind === 'hline') label(`y = ${fmt(d.y)}`, L + 4, p.py(d.y) - 4, inkOf(i));
-    else label(`${unit ? 't' : 'x'} = ${fmt(d.x)}${unit}`, p.px(d.x) + 4, T + 12, inkOf(i));
+    if (d.kind === 'hline') label(`y = ${fmt(d.y)}`, L + 4, p.py(d.y) - 4, inkOf(i), undefined, i);
+    else label(`${unit ? 't' : 'x'} = ${fmt(d.x)}${unit}`, p.px(d.x) + 4, T + 12, inkOf(i), undefined, i);
     curves.forEach(c => curveCross.push(...curveCrossings(d, c).slice(0, 5)));
   });
   const dot = (x: number, y: number, fill: string) => { g.fillStyle = fill; g.strokeStyle = a.halo; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 4, 0, 2 * Math.PI); g.fill(); g.stroke(); };
