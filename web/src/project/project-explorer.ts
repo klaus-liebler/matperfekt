@@ -70,10 +70,12 @@ export class ProjectExplorer extends LitElement {
   private onDragLeave = () => this.classList.remove('pe-drop');
   private onDrop = (e: DragEvent) => {
     this.classList.remove('pe-drop');
-    const files = [...e.dataTransfer?.files ?? []].filter(isMFile);
-    if (!files.length) return;
+    const all = [...e.dataTransfer?.files ?? []], m = all.filter(isMFile), other = all.filter(f => !isMFile(f));
+    if (!all.length) return;
     e.preventDefault();
-    void guarded('.m-Import', () => importMFiles(files).then(() => {}));
+    // .m-Dateien nach C# übersetzen, alle anderen in den gezeigten Ordner kopieren (vorhandene: fragen)
+    if (m.length) void guarded('.m-Import', () => importMFiles(m).then(() => {}));
+    if (other.length && project.ready && !project.readOnly) void guarded('Dateien importieren', () => project.importFiles(other).then(() => {}));
   };
   disconnectedCallback() { super.disconnectedCallback(); this.unsubscribe?.(); }
 
@@ -96,7 +98,8 @@ export class ProjectExplorer extends LitElement {
       title=${kind ? f : `${f} – Doppelklick: in einem neuen Tab ansehen`} data-file=${f}
       @click=${() => (this.selected = f)} @dblclick=${() => void guarded(f, () => openProjectFile(f))} @keydown=${(e: KeyboardEvent) => this.onKey(e, f)}>
       ${icon(kind ? KIND_ICON[kind] : otherIcon(f), 16)}<span class="pe-name">${fileName(f)}${open?.dirty ? ' *' : ''}</span>
-      <span class="pe-act"><button title="Umbenennen (F2)" @click=${() => void guarded(f, () => renameFile(f))} @dblclick=${(e: Event) => e.stopPropagation()} @keydown=${(e: Event) => e.stopPropagation()}>✎</button>
+      <span class="pe-act"><button class="pe-dl" title="Herunterladen" @click=${() => void guarded(f, () => project.downloadFile(f))} @dblclick=${(e: Event) => e.stopPropagation()} @keydown=${(e: Event) => e.stopPropagation()}>⤓</button>
+      <button title="Umbenennen (F2)" @click=${() => void guarded(f, () => renameFile(f))} @dblclick=${(e: Event) => e.stopPropagation()} @keydown=${(e: Event) => e.stopPropagation()}>✎</button>
       <button title="Löschen (Entf)" @click=${() => void guarded(f, () => deleteFile(f))} @dblclick=${(e: Event) => e.stopPropagation()} @keydown=${(e: Event) => e.stopPropagation()}>✕</button></span>
     </div>`;
   }
@@ -128,7 +131,7 @@ export class ProjectExplorer extends LitElement {
     this.style.width = this.collapsed ? '' : `${this.width}px`;
     if (this.collapsed) return html`<button class="pe-strip" title="Dateiliste einblenden (Strg+B)" @click=${() => this.toggle()}>▸ Projekt</button>`;
     const head = html`<div class="pe-head"><b>Projekt</b><button title="Dateiliste ausblenden (Strg+B)" @click=${() => this.toggle()}>◂</button></div>`;
-    if (!project.ready) return html`${head}<div class="pe-none"><p class="hint">Kein Ordner geöffnet</p>${project.canOpenFolder ? folderButtons() : nothing}</div>`;
+    if (!project.ready) return html`${head}<div class="pe-none"><p class="hint">Kein Ordner geöffnet</p>${folderButtons()}</div>`;
     // Ordner umbenannt oder leer geworden: wieder alles zeigen
     if (!project.files.some(f => f.startsWith(project.folder))) project.folder = '';
     const tree = project.folder.split('/').filter(Boolean).reduce((d, p) => d.folders.get(p)!, buildTree(project.files));
@@ -139,11 +142,13 @@ export class ProjectExplorer extends LitElement {
         <button title="Neue Datei" @click=${() => void guarded('Datei anlegen', newFile)}>${icon('add', 18)}</button>
         <button title="Aktualisieren" @click=${() => void guarded('Aktualisieren', () => project.refresh())}>${icon('refresh', 18)}</button>
         <button class="pe-mimport" title=".m-Datei importieren: MATLAB-Skript nach C# übertragen (auch per Drag &amp; Drop auf die Liste)" @click=${() => void guarded('.m-Import', () => pickAndImportM().then(() => {}))}>${icon('import', 18)}</button>
-        ${project.kind !== 'browser' ? html`<button class="pe-close" @click=${() => void guarded('Ordner schließen', closeProject)}>Ordner schließen</button>` : nothing}
+        ${project.readOnly ? nothing : html`<button class="pe-upload" title="Dateien vom Rechner hierher kopieren (auch per Drag &amp; Drop auf die Liste)" @click=${() => void guarded('Dateien importieren', () => project.pickImportFiles().then(() => {}))}>${icon('open', 18)}</button>`}
+        <button class="pe-zip" title="Ganzen Ordner als ZIP herunterladen (Sicherung, Weitergabe)" @click=${() => void guarded('ZIP', () => project.downloadZip())}>${icon('download', 18)}</button>
+        <button class="pe-close" @click=${() => void guarded('Ordner schließen', closeProject)}>Ordner schließen</button>
       </div>
       ${this.renderPath()}
       ${project.readOnly ? html`<p class="hint pe-note pe-readonly">Schreibgeschützt: die mitgelieferten Beispiele. Speichern kopiert alle Beispiele in einen Arbeitsordner und speichert dort.</p>` : nothing}
-      ${project.kind === 'browser' ? html`<p class="hint pe-note">Dieser Browser kann keine lokalen Ordner öffnen. Die Dateien liegen nur in diesem Browser; mit Chrome oder Edge arbeitest du direkt im Ordner.</p>` : nothing}
+      ${project.kind === 'browser' ? html`<p class="hint pe-note pe-browser">Arbeitsordner „${project.workFolder}“ im Browser-Speicher: Dateien liegen nur in diesem Browser. Regelmäßig als ZIP sichern (Download-Knopf oben); mit Chrome oder Edge arbeitest du direkt in einem Ordner.</p>` : nothing}
       <div class="pe-tree" role="tree">${this.renderFolder(tree, project.folder)}
         ${project.files.length ? nothing : html`<p class="hint">Noch keine Dateien. Mit + eine anlegen.</p>`}
         ${project.truncated ? html`<p class="hint">Sehr großer Ordner: nicht alle Dateien werden angezeigt.</p>` : nothing}

@@ -82,10 +82,13 @@ export async function readFile(root: FileSystemDirectoryHandle, path: string): P
   return (await dir.getFileHandle(name)).getFile();
 }
 
-export async function writeText(root: FileSystemDirectoryHandle, path: string, text: string): Promise<void> {
+export async function writeText(root: FileSystemDirectoryHandle, path: string, text: string): Promise<void> { await writeData(root, path, text); }
+
+/** Text oder Blob (Bilder, PDF, importierte Dateien) schreiben; Ordner entstehen dabei */
+export async function writeData(root: FileSystemDirectoryHandle, path: string, data: string | Blob): Promise<void> {
   const { dir, name } = await locate(root, path, true);
   const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
-  await w.write(text);
+  await w.write(data);
   await w.close();
 }
 

@@ -132,7 +132,23 @@ Skripte laufen in einem Web Worker mit eigener .NET-Laufzeit (`web/src/script/wo
 
 Zuerst wird ein Ordner auf dem eigenen Rechner geöffnet (Chrome, Edge). Darin liegen Modelle (`.mpm.json`), Skripte (`.cs`) und
 C#-Blöcke (`.blocks.cs`); der Projekt-Explorer links zeigt sie. Auch neue Dateien und Beispiele entstehen dort. Browser ohne
-Zugriff auf lokale Ordner (Firefox, Safari) speichern ersatzweise im Browser.
+Zugriff auf lokale Ordner (Firefox, Safari) arbeiten in **Arbeitsordnern im Browser-Speicher** (Origin Private File System);
+erkannt wird das am fehlenden `showDirectoryPicker`, nicht am Browsernamen:
+
+- **Ordner öffnen** zeigt die Arbeitsordner (öffnen, löschen), legt einen neuen an oder **importiert einen Ordner vom
+  Rechner** (Ordnerauswahl, nur lesend: die Dateien werden in einen gleichnamigen Arbeitsordner kopiert).
+- **Beispiele zum Bearbeiten** (Startfenster) kopiert alle Beispiele in den Arbeitsordner „Beispiele“.
+- Im Projekt-Explorer: Dateien vom Rechner hinzufügen (Knopf oder Drag & Drop auf die Liste), eine Datei herunterladen (⤓),
+  den ganzen Ordner als **ZIP** herunterladen. Bei vorhandenen Dateien fragt der Import: behalten oder überschreiben.
+  Import, Download und ZIP gibt es auch in Chrome und Edge.
+- Die Dateien liegen nur in diesem Browser; ein Hinweis im Explorer erinnert an die ZIP-Sicherung, und die App bittet den
+  Browser, den Speicher dauerhaft zu behalten (`navigator.storage.persist`). Ein früherer Ordner „projekt“ im
+  Browser-Speicher wird einmalig zum Arbeitsordner „Projekt“.
+- Hardware (WebUSB, Web Serial, Firmware flashen) geht nur in Chrome und Edge; in Firefox zeigen die Knöpfe im Reiter
+  „Hardware“ einen Hinweis statt eines Fehlers. Modelle, Skripte, Simulation und Diagramme laufen auch in Firefox.
+
+Tests: `web/test/browser-folders.test.ts` (OPFS im Speicher, ZIP), `web/test/e2e-firefox-folders.mjs` (Chromium ohne
+`showDirectoryPicker`, WebUSB und Web Serial).
 
 Geöffnete Dateien sind Tabs, je mit eigenem Rückgängig-Verlauf. Die Menüs richten sich nach der sichtbaren Datei. `*` heißt
 ungespeichert, Strg+S speichert. Nach dem Neuladen sind die Tabs wieder da, sobald der Ordner wieder freigegeben ist.

@@ -28,6 +28,7 @@ import '../learn/learn-panel';
 import type { Transport } from '../hw/link';
 import { APPS, appCommand, appsTab, installAppIcons } from './apps';
 import { openStartWindow } from '../ui/start-window';
+import { messageDialog } from '@klaus-liebler/ui-shell/shell/dialogs.ts';
 import { withIcon } from './ribbon-icons';
 import { model } from '../model-store';
 import { boardOf } from '../engine/boards';
@@ -119,8 +120,8 @@ export class StudioApp extends LitElement implements WorkspaceApp {
         ...KINDS.map((k): RibbonCommand => ({ id: `new-${k}`, label: KIND_LABEL[k], icon: KIND_ICON[k], size: 'small', disabled: closed, title: `${KIND_LABEL[k]} als neue Datei im Projekt`,
           run: () => void guarded('Datei anlegen', () => createFile(k)) })),
         { id: 'save', label: 'Speichern', icon: 'save', disabled: !file, title: 'Im Projekt speichern (Strg+S)', run: () => this.save() },
-        { id: 'open', label: 'Ordner öffnen', icon: 'open', size: 'small', disabled: !closed || !project.canOpenFolder, title: closed ? 'Ordner auf diesem Rechner öffnen' : 'Erst den offenen Ordner schließen', run: () => void guarded('Ordner öffnen', () => project.openFolder()) },
-        withIcon({ id: 'close', label: 'Ordner schließen', icon: 'open', size: 'small', title: 'alle Dateien zu, zurück zur Startseite', disabled: closed || project.kind === 'browser', run: () => void guarded('Ordner schließen', closeProject) }),
+        { id: 'open', label: 'Ordner öffnen', icon: 'open', size: 'small', disabled: !closed, title: !closed ? 'Erst den offenen Ordner schließen' : project.canOpenFolder ? 'Ordner auf diesem Rechner öffnen' : 'Arbeitsordner im Browser-Speicher öffnen, neu anlegen oder vom Rechner importieren (dieser Browser kann keine Ordner auf dem Rechner öffnen)', run: () => void guarded('Ordner öffnen', () => project.openFolder()) },
+        withIcon({ id: 'close', label: 'Ordner schließen', icon: 'open', size: 'small', title: 'alle Dateien zu, zurück zur Startseite', disabled: closed, run: () => void guarded('Ordner schließen', closeProject) }),
       ] },
       { label: 'Importieren', commands: [
         { id: 'import', label: 'Modell importieren', icon: 'import', size: 'small', disabled: closed, title: 'Modelldatei von außerhalb ins Projekt übernehmen', run: () => void guarded('Importieren', () => this.model.importFile()) },
@@ -151,15 +152,21 @@ export class StudioApp extends LitElement implements WorkspaceApp {
   private hardwareTab(hw?: RibbonTab): RibbonTab {
     const isModel = hw?.id === 'model-hw', on = !!connectedDevice(), board = isModel ? boardOf(model.board) : undefined, busy = isModel && this.model.running;
     const way = (t: Transport) => t === 'serial' ? 'Web Serial' : 'WebUSB';
+    // Ohne WebUSB/Web Serial (Firefox, Safari): Hinweis statt Fehler, Hardware nur mit Chrome oder Edge
+    const usb = 'usb' in navigator, serial = 'serial' in navigator, can = (t: Transport) => (t === 'serial' ? serial : usb);
+    const noHw = (t: Transport) => () => void messageDialog({ title: 'Hardware nur mit Chrome oder Edge',
+      message: [`Dieser Browser kann kein ${way(t)}. Verbinden, Gerätemonitor und Firmware installieren gehen nur mit Chrome oder Edge (über https:// oder localhost).`,
+        'Modelle, Skripte, Simulation und Diagramme funktionieren hier ganz normal.'] });
+    const only = (t: Transport) => (can(t) ? '' : ' – nur mit Chrome oder Edge, dieser Browser kann kein ' + way(t));
     const connect: RibbonCommand[] = board
-      ? [{ id: 'hw-connect', label: 'Verbinden', icon: 'network', disabled: on, title: `${board.name} verbinden (${way(board.transport)}, Chrome/Edge): das Board unter „Zielhardware“`, run: () => this.connectDevice(board.transport) }]
-      : [{ id: 'hw-connect', label: 'USB verbinden', icon: 'network', disabled: on, title: 'ESP32-S3 oder STM32G431 über WebUSB verbinden (Chrome/Edge)', run: () => this.connectDevice('usb') },
-         { id: 'hw-connect-serial', label: 'Arduino verbinden', icon: 'network', size: 'small', disabled: on, title: 'Arduino Mega 2560 über Web Serial verbinden (Chrome/Edge)', run: () => this.connectDevice('serial') }];
+      ? [{ id: 'hw-connect', label: 'Verbinden', icon: 'network', disabled: on, title: `${board.name} verbinden (${way(board.transport)}, Chrome/Edge): das Board unter „Zielhardware“${only(board.transport)}`, run: can(board.transport) ? () => this.connectDevice(board.transport) : noHw(board.transport) }]
+      : [{ id: 'hw-connect', label: 'USB verbinden', icon: 'network', disabled: on, title: `ESP32-S3 oder STM32G431 über WebUSB verbinden (Chrome/Edge)${only('usb')}`, run: usb ? () => this.connectDevice('usb') : noHw('usb') },
+         { id: 'hw-connect-serial', label: 'Arduino verbinden', icon: 'network', size: 'small', disabled: on, title: `Arduino Mega 2560 über Web Serial verbinden (Chrome/Edge)${only('serial')}`, run: serial ? () => this.connectDevice('serial') : noHw('serial') }];
     const device: RibbonGroup = { label: 'Gerät', commands: [
       ...connect,
       withIcon({ id: 'hw-disconnect', label: 'Trennen', icon: 'power', size: 'small', disabled: !on || !!busy, title: busy ? 'Erst den Lauf stoppen' : 'Verbindung zum Gerät trennen', run: () => this.monitor.disconnect() }),
-      { id: 'monitor', label: 'Gerätemonitor', icon: 'hmi', size: 'small', title: 'Signale des Geräts live, Parameter verstellen (Monitor & Tune); verbindet auch', run: () => this.openDevice() },
-      { id: 'firmware', label: 'Firmware installieren', icon: 'download', size: 'small', title: board ? `MatPerfekt-Firmware auf ${board.name} (Zielhardware) flashen, auch zum Aktualisieren` : 'MatPerfekt-Firmware auf einen ESP32-S3, Arduino Mega 2560 (Web Serial) oder STM32G431 (WebUSB) flashen (Chrome/Edge), auch zum Aktualisieren', run: () => void this.monitor.installFirmware(board?.id) },
+      { id: 'monitor', label: 'Gerätemonitor', icon: 'hmi', size: 'small', title: `Signale des Geräts live, Parameter verstellen (Monitor & Tune); verbindet auch${usb || serial ? '' : only('usb')}`, run: usb || serial ? () => this.openDevice() : noHw('usb') },
+      { id: 'firmware', label: 'Firmware installieren', icon: 'download', size: 'small', title: board ? `MatPerfekt-Firmware auf ${board.name} (Zielhardware) flashen, auch zum Aktualisieren` : `MatPerfekt-Firmware auf einen ESP32-S3, Arduino Mega 2560 (Web Serial) oder STM32G431 (WebUSB) flashen (Chrome/Edge), auch zum Aktualisieren${usb || serial ? '' : only('usb')}`, run: usb || serial ? () => void this.monitor.installFirmware(board?.id) : noHw(board?.transport ?? 'usb') },
     ] };
     const g = hw?.groups ?? [];
     return { id: 'hardware', label: 'Hardware', groups: isModel ? [g[0], device, ...g.slice(1)] : [device, ...g] };

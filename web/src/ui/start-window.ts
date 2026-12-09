@@ -58,7 +58,8 @@ export function openStartWindow(actions: StartActions): HTMLDialogElement {
   d.className = 'start-window';
   d.innerHTML = `<h2>Willkommen bei MatPerfekt</h2><p class="sw-sub">Womit möchtest du anfangen?</p>
     <div class="sw-tiles">${TILES.map(t => `<button class="sw-tile" data-action="${t.id}"><svg viewBox="0 0 40 40" aria-hidden="true">${t.icon}</svg>
-      <span class="sw-title">${t.title}</span><span class="sw-text">${t.text}</span></button>`).join('')}</div>
+      <span class="sw-title">${t.title}</span><span class="sw-text">${t.id === 'copyExamples' && !('showDirectoryPicker' in window)
+        ? 'Alle Beispiele in den Arbeitsordner „Beispiele“ im Browser-Speicher kopieren und ihn öffnen' : t.text}</span></button>`).join('')}</div>
     <label class="sw-again"><input type="checkbox" class="sw-show"${startWindowWanted() ? ' checked' : ''}> Beim nächsten Start wieder anzeigen</label>`;
   const tiles = [...d.querySelectorAll<HTMLButtonElement>('.sw-tile')];
   const close = () => { d.close(); d.remove(); };
