@@ -442,8 +442,8 @@ w = Abs(Fft([1, 2, 3, 4]))[0] + Eig(A)[0].Real`));
   await page.keyboard.press('Delete');
   await page.evaluate(() => window.mp.undo());
   check(JSON.parse(await shapes()).length === 3 && await page.evaluate(() => { window.mp.undo(); window.mp.undo(); return true; }), 'Entf löscht, Rückgängig holt die Grafik zurück');
-  // Eigenschaftenfenster: nur mit markiertem Block; schwebt über dem Diagramm (kein Sprung im Layout); Esc und ein Klick ins Leere schließen es
-  const settle = () => page.waitForTimeout(300); // Einblenden dauert 180 ms
+  // Eigenschaftenfenster: nur mit markiertem Block, rechts angedockt (die Zeichenfläche wird schmaler, Klaus 9.12.); Esc und ein Klick ins Leere schließen es
+  const settle = () => page.waitForTimeout(700); // erst nach der Doppelklickzeit (400 ms), Einblenden 180 ms
   await page.evaluate(() => window.mp.editor.select(null));
   await settle();
   const dw = () => page.$eval('#diagram', d => Math.round(d.getBoundingClientRect().width));
@@ -452,18 +452,44 @@ w = Abs(Fft([1, 2, 3, 4]))[0] + Eig(A)[0].Real`));
   await settle();
   const head = await page.evaluate(() => ({ name: document.querySelector('.ma-head .ma-name')?.value, type: document.querySelector('.ma-head .ma-type')?.textContent,
     icon: !!document.querySelector('.ma-head svg.ma-icon'), secs: [...document.querySelectorAll('.ma-sec h4')].map(h => h.textContent.trim()).join('/') }));
-  check(closed0 && await page.isVisible('.ma-props') && dw0 === await dw() && head.name === 'Verstärkung' && head.icon && head.type === 'Verstärkung'
-    && head.secs === 'Im Betrieb einstellbar', `Eigenschaften erst nach Klick auf den Block, ohne Layoutsprung (${dw0} px), Kopf mit Symbol, Name und Typ, Abschnitte: ${head.secs}`);
+  const pw = await page.$eval('.ma-props', p => Math.round(p.getBoundingClientRect().width)), dw1 = await dw();
+  check(closed0 && await page.isVisible('.ma-props') && Math.abs(dw0 - pw - dw1) <= 2 && head.name === 'Verstärkung' && head.icon && head.type === 'Verstärkung'
+    && head.secs === 'Im Betrieb einstellbar', `Eigenschaften erst nach Klick auf den Block, angedockt (Zeichenfläche ${dw0} → ${dw1} px, Fenster ${pw} px), Kopf mit Symbol, Name und Typ, Abschnitte: ${head.secs}`);
   await page.keyboard.press('Escape');
   await settle();
   const escClosed = !(await page.isVisible('.ma-props'));
   await page.click('[data-block="Verstärkung"] .body');
   await settle();
   const dbox = await page.locator('#diagram').boundingBox();
-  await page.mouse.click(dbox.x + 8, dbox.y + dbox.height - 8);
+  await page.mouse.click(dbox.x + 8, dbox.y + dbox.height - 24); // unten liegt jetzt die waagerechte Scrollleiste
   // Ausblenden: unter Last mehr als die 180 ms der Animation
   const clickClosed = await page.waitForSelector('.ma-props', { state: 'hidden', timeout: 2000 }).then(() => true, () => false);
-  check(escClosed && clickClosed, 'Esc und Klick ins Leere schließen die Eigenschaften');
+  check(escClosed && clickClosed, `Esc (${escClosed}) und Klick ins Leere (${clickClosed}) schließen die Eigenschaften`);
+  // Scope ganz am rechten Rand (Klaus, 9.12.): Der erste Klick eines Doppelklicks öffnet die Eigenschaften nicht mehr sofort,
+  // der zweite trifft also den Block und öffnet den Plot. Ein einfacher Klick dockt die Eigenschaften an, der Block bleibt sichtbar
+  const toRight = () => page.evaluate(() => {
+    const d = document.querySelector('#diagram').getBoundingClientRect(), b = document.querySelector('[data-block="Scope"]').getBoundingClientRect();
+    const e = window.mp.editor; e.view = { ...e.view, x: e.view.x - (b.right - d.right + 6) }; e.place(); // Scope 6 px vor dem rechten Rand
+    const r = document.querySelector('[data-block="Scope"] .body').getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2, right: d.right - r.right };
+  });
+  const scopeInside = () => page.evaluate(() => { const d = document.querySelector('#diagram').getBoundingClientRect(), b = document.querySelector('[data-block="Scope"]').getBoundingClientRect();
+    return b.left >= d.left && b.right <= d.right + 0.5 && b.top >= d.top && b.bottom <= d.bottom; });
+  const nWin = (await page.$$('scope-window')).length;
+  let at = await toRight();
+  await page.mouse.dblclick(at.x, at.y);
+  await settle();
+  check((await page.$$('scope-window')).length > nWin && !(await page.isVisible('.ma-props')),
+    `Scope am rechten Rand (${Math.round(at.right)} px): Doppelklick öffnet den Plot, Eigenschaftenfenster bleibt zu`);
+  await page.evaluate(n => [...document.querySelectorAll('scope-window')].slice(n).forEach(w => w.close()), nWin); // Zustand wie vorher
+  await page.evaluate(() => window.mp.editor.select(null));
+  await settle();
+  at = await toRight();
+  await page.mouse.click(at.x, at.y);
+  await settle();
+  check(await page.isVisible(".ma-props") && await scopeInside(), 'Einfacher Klick auf Scope am rechten Rand: Eigenschaften angedockt, Scope verschoben und ganz zu sehen');
+  await page.evaluate(() => window.mp.editor.select(null));
+  await settle();
   // Breite ziehen; die Tune-Markierung steht immer da (kein Schalter mehr)
   await page.evaluate(() => window.mp.editor.select({ kind: 'block', id: 'Verstärkung' }));
   await settle();

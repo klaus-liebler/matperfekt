@@ -9,10 +9,12 @@ model-app.no-palette { grid-template-columns: 26px minmax(0, 1fr); }
 .ma-palette-head button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; padding: 3px 5px; border-radius: var(--ui-radius-sm); }
 .ma-palette, .ma-props { padding: 8px 10px; overflow: auto; background: var(--ui-color-bg-subtle); }
 .ma-palette { border-right: 1px solid var(--ui-color-border); min-width: 0; box-sizing: border-box; overflow-x: hidden; }
-/* Eigenschaften: schwebt rechts über dem Diagramm und erscheint nur mit einem markierten Block oder einer Grafik */
-.ma-props { position: absolute; top: 8px; right: 8px; bottom: 8px; z-index: 6; max-width: calc(100% - 16px); display: flex; padding: 0; overflow: hidden; box-sizing: border-box;
-  background: var(--ui-color-bg-surface); border: 1px solid var(--ui-color-border); border-radius: var(--ui-radius-lg, 10px); box-shadow: var(--ui-shadow-popup, 0 8px 28px rgba(0, 0, 0, .18));
+/* Eigenschaften: rechts angedockt, erscheint nur mit einem markierten Block oder einer Grafik. Offen wird die Zeichenfläche
+   schmaler (props-open), statt überdeckt zu werden: Blöcke am rechten Rand bleiben klickbar (Klaus, 9.12.) */
+.ma-props { position: absolute; top: 0; right: 0; bottom: 0; z-index: 6; max-width: calc(100% - 16px); display: flex; padding: 0; overflow: hidden; box-sizing: border-box;
+  background: var(--ui-color-bg-surface); border-left: 1px solid var(--ui-color-border);
   transition: transform .18s ease, opacity .18s ease, visibility 0s linear 0s; }
+model-app.props-open > .ma-center { margin-right: min(var(--props-w, 260px), calc(100% - 16px)); }
 .ma-props:not(.open) { transform: translateX(calc(100% + 16px)); opacity: 0; visibility: hidden; transition: transform .18s ease, opacity .18s ease, visibility 0s linear .18s; }
 @media (prefers-reduced-motion: reduce) { .ma-props, .ma-props:not(.open) { transition: none; } }
 .ma-split { flex: none; width: 5px; margin-right: -5px; position: relative; z-index: 1; cursor: col-resize; }

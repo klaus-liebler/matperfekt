@@ -20,7 +20,7 @@ import { Realtime, type LiveRun } from '../engine/realtime';
 import { startTicker, type StopTicker } from '../engine/ticker';
 import type { SimResult } from '../engine/simulator';
 import { simulate, validate } from '../engine/sim-core';
-import { DiagramEditor } from '../ui/diagram';
+import { DiagramEditor, DBL_CLICK_MS } from '../ui/diagram';
 import { ScopeWindow, type ScopeData } from '../ui/scope-window';
 import { MechanicsWindow, type MbData } from '../ui/mechanics-view';
 import { CharacteristicWindow } from '../ui/characteristic-window';
@@ -82,6 +82,9 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   @state() private selectedLine = false;
   /** Fenster eines Blocks (Scope, XY-Graph, 3D-Welt) per Doppelklick geöffnet: Eigenschaften zu, bis wieder etwas markiert wird */
   @state() private propsHidden = false;
+  /** Nach einem Klick auf einen Block: Eigenschaften erst, wenn kein zweiter Klick (Doppelklick) folgt (Klaus, 9.12.) */
+  @state() private propsWait = false;
+  private waitTimer = 0;
   /** Mehrere Elemente markiert: so viele, sonst 0 */
   @state() private multi = 0;
   /** Geöffnetes Submodell: Namen der Submodell-Blöcke von außen nach innen */
@@ -139,6 +142,24 @@ export class ModelApp extends LitElement implements WorkspaceApp {
 
   protected createRenderRoot() { return this; }
 
+  /** Eigenschaftenfenster offen: rechts angedockt, die Zeichenfläche wird schmaler (model-app.css, Klasse props-open) */
+  private get propsOpen() { return !!(this.selected || this.shape || this.multi) && !this.propsHidden && !this.propsWait; }
+
+
+  /** Block nach dem Andocken des Eigenschaftenfensters wieder ganz sichtbar machen: sanft verschieben, Zoom bleibt */
+  private keepVisible(id: string) {
+    const g = this.svg.querySelector(`[data-block="${CSS.escape(id)}"]`);
+    if (!g || !this.propsOpen) return;
+    const b = g.getBoundingClientRect(), s = this.svg.getBoundingClientRect(), m = 24;
+    const dx = b.right > s.right - m ? Math.min(b.right - s.right + m, b.left - s.left - m) : b.left < s.left + m ? b.left - s.left - m : 0;
+    const dy = b.bottom > s.bottom - m ? Math.min(b.bottom - s.bottom + m, b.top - s.top - m) : 0;
+    if (!dx && !dy) return;
+    let done = 0;
+    const steps = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 8;
+    const step = () => { done++; this.editor.scrollBy(dx / steps, dy / steps); if (done < steps) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }
+
   protected firstUpdated() {
     this.editor = new DiagramEditor(this.svg, model);
     this.editor.onSelect = b => {
@@ -149,11 +170,27 @@ export class ModelApp extends LitElement implements WorkspaceApp {
       this.draw();
     };
     this.editor.onChange = () => this.commit();
-    this.editor.onBlockClick = () => { this.propsHidden = false; };
+    // Klick auf einen Block: Ist das Eigenschaftenfenster zu, dockt es erst nach der Doppelklickzeit an (Klaus, 9.12.), sonst
+    // verschöbe sich die Zeichenfläche zwischen den beiden Klicks. Ist es schon offen, zeigt es gleich den neuen Block
+    this.editor.onBlockClick = b => {
+      clearTimeout(this.waitTimer);
+      if (this.propsOpen) { this.propsHidden = false; return; }
+      this.propsHidden = false; this.propsWait = true;
+      // Wird der Block noch gezogen, erst beim Loslassen andocken: Die Zeichenfläche ändert sich nicht unter der Maus
+      const show = () => { this.propsWait = false; void this.updateComplete.then(() => this.keepVisible(b.id)); };
+      let held = true;
+      const up = () => { held = false; };
+      window.addEventListener('mouseup', up, { once: true, capture: true });
+      this.waitTimer = window.setTimeout(() => {
+        if (!held) { show(); return; }
+        window.removeEventListener('mouseup', up, { capture: true });
+        window.addEventListener('mouseup', () => { if (this.propsWait) show(); }, { once: true, capture: true });
+      }, DBL_CLICK_MS);
+    };
     this.editor.onLineMenu = (line, x, y) => { this.editor.select({ kind: 'line', id: this.editor.model.lines.indexOf(line) }); this.menu = { line, x, y }; };
     // Doppelklick auf einen Block. Regel (Klaus, 8.12.): öffnet er ein eigenes Fenster, schließt das Eigenschaftenfenster,
     // das der erste Klick geöffnet hat; ein einfacher Klick auf einen Block zeigt die Eigenschaften wieder
-    this.editor.onOpen = b => { if (this.openBlock(b) === 'window') this.propsHidden = true; };
+    this.editor.onOpen = b => { clearTimeout(this.waitTimer); this.propsWait = false; if (this.openBlock(b) === 'window') this.propsHidden = true; };
     this.editor.onRename = l => void this.rename(l);
     this.editor.onBlockRenamed = (b, old) => {
       // Auch die Blöcke im Inneren eines umbenannten Submodells heißen jetzt anders
@@ -1334,7 +1371,9 @@ export class ModelApp extends LitElement implements WorkspaceApp {
           if (ok) { model.buffer = v === BUFFER_S ? undefined : v; this.commit(); }
         }}><span class="ma-unit">s</span></label>` : nothing}`;
   }
-  protected updated() { render(this.renderSettings(), this.settings); render(this.renderSettings(true), this.settingsHw); render(this.renderBoard(), this.boardField); }
+  protected updated() {
+    this.classList.toggle('props-open', this.propsOpen); this.style.setProperty('--props-w', `${this.propsWidth}px`);
+    render(this.renderSettings(), this.settings); render(this.renderSettings(true), this.settingsHw); render(this.renderBoard(), this.boardField); }
   /** Läuft das Modell gerade in Echtzeit oder auf dem Gerät? (Hardware ▸ Trennen ist dann gesperrt) */
   get running() { return !!this.live; }
 
@@ -1384,7 +1423,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
         <svg id="diagram" class=${this.rates ? 'rates' : ''}></svg>
         ${this.rates && this.doc ? html`<ul class="ma-rates" aria-label="Abtastzeiten">${this.rateInfo().legend.map(x => html`<li class=${x.cls}><i></i>${x.text}</li>`)}</ul>` : nothing}
       </section>
-      <aside class="ma-props ${(this.selected || this.shape || this.multi) && !this.propsHidden ? 'open' : ''}" style="width:${this.propsWidth}px" aria-label="Eigenschaften" ?inert=${!(this.selected || this.shape || this.multi) || this.propsHidden}>
+      <aside class="ma-props ${this.propsOpen ? 'open' : ''}" style="width:${this.propsWidth}px" aria-label="Eigenschaften" ?inert=${!this.propsOpen}>
         <div class="ma-split" title="Breite ziehen, Doppelklick: Standard" @mousedown=${(e: MouseEvent) => this.resize(e)}
           @dblclick=${() => { this.propsWidth = 260; localStorage.removeItem('matperfekt.propsWidth'); }}></div>
         <div class="ma-props-body">${this.renderProps()}</div>

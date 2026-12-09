@@ -10,6 +10,9 @@ import { look, portY, type Look } from './symbols';
 import { wrapText } from './wrap-text';
 import { clampSize, frameOf, rotated, type Frame } from './block-frame';
 
+/** Zwei Klicks auf denselben Block innerhalb dieser Zeit sind ein Doppelklick (Modelleditor) */
+export const DBL_CLICK_MS = 400;
+
 const NS = 'http://www.w3.org/2000/svg';
 const el = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number>, parent?: Element) => {
   const e = document.createElementNS(NS, tag);
@@ -681,7 +684,7 @@ export class DiagramEditor {
     // Doppelklick selbst erkennen: der erste Klick zeichnet den Block neu, dann zählt der Browser nicht weiter
     if (adding(e)) { this.lastDown = undefined; this.setSelection(toggle(this.sel, 'block', b.id)); return; }
     if (this.sel.blocks.has(b.id) && this.count > 1) { this.lastDown = undefined; this.dragGroup(e); return; }
-    const again = this.lastDown?.id === b.id && e.timeStamp - this.lastDown.at < 400;
+    const again = this.lastDown?.id === b.id && e.timeStamp - this.lastDown.at < DBL_CLICK_MS;
     this.lastDown = again ? undefined : { id: b.id, at: e.timeStamp };
     if (!again) this.onBlockClick(b);
     this.select({ kind: 'block', id: b.id });
