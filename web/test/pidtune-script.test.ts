@@ -1,17 +1,13 @@
 // Pidtune aus Skripten: Doku-Beispiel aus MATLAB und Übergabe des Entwurfs an den PID-Block eines Projektmodells.
-import { readdirSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { exampleModels } from './example-models';
 import { describe, expect, it } from 'vitest';
 import { runCSharpScript, syncEvaluator } from '../src/csharp/dotnet';
 import { createScriptHost, type HostIO } from '../src/script/host';
 import { linearizeIn, simulateIn } from '../src/engine/sim-core';
-import { parse } from '../src/model-io';
 import type { Model } from '../src/engine/model';
 import { dn } from './core';
 
-const dir = resolve(import.meta.dirname, '../../examples/modelle');
-const models: Record<string, Model> = Object.fromEntries(readdirSync(dir).filter(f => f.endsWith('.mpm.json'))
-  .map(f => [`modelle/${f}`, parse(readFileSync(join(dir, f), 'utf8')).model]));
+const models: Record<string, Model> = exampleModels();
 const evaluate = await syncEvaluator();
 
 async function run(source: string) {

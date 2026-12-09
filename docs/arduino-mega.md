@@ -71,7 +71,7 @@ Klappe: Die Mechanik hat nicht immer eine genaue Nullstellung. In beiden Schwebe
 (Schieber, −30 … +90°, Start 0) einen festen Winkel vor dem Servo; einmal am Aufbau einstellen, dann Modell speichern.
 
 
-Beispiel `modelle/schwebekoerper-mega`: PI-Regler im Browser, Höhe in Prozent, Störklappe von Hand. Pins wie an der
+Beispiel `schwebekörper/schwebekoerper-mega` (weitere im Ordner `examples/schwebekörper`: Kennlinien, Handbetrieb, Auswertung): PI-Regler im Browser, Höhe in Prozent, Störklappe von Hand. Pins wie an der
 DFRS-Strecke (`DFRS_Strecke_21b_red.slx`, unten): Lüfter D5, Höhe A0, Klappe D9.
 
 ```text
@@ -99,7 +99,7 @@ stehen, statt gegen den Anschlag zu fahren.
 
 ## Anschlussplan DFRS-Strecke (Verdichter, Praktikum)
 
-Beispiel `modelle/praktikum-dfrs-strecke` (Nachbau von `DFRS_Strecke_21b_red.slx`, alles auf einer Ebene):
+Beispiel `schwebekörper/praktikum-dfrs-strecke` (Nachbau von `DFRS_Strecke_21b_red.slx`, alles auf einer Ebene):
 
 | Pin | Block | Signal | Umrechnung wie im Original |
 |---|---|---|---|

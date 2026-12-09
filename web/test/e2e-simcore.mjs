@@ -64,7 +64,7 @@ try {
 
   // Rechenzeiten: dasselbe Modell mit vielen Schritten, jeweils der beste von drei Läufen. Währenddessen zählt die Seite
   // ihre Bilder: Rechnet der Kern im Worker, bleibt die längste Pause zwischen zwei Bildern kurz.
-  for (const [path, stop] of [['modelle/pid-regelkreis.mpm.json', 2000], ['modelle/schwebekoerper.mpm.json', 2000], ['modelle/eigener-csharp-block.mpm.json', 200]]) {
+  for (const [path, stop] of [['modelle/pid-regelkreis.mpm.json', 2000], ['schwebekörper/schwebekoerper.mpm.json', 2000], ['modelle/eigener-csharp-block.mpm.json', 200]]) {
     await open(path);
     await page.waitForFunction(() => window.mp.scope().t.length > 0, null, { timeout: 60000 });
     const r = await page.evaluate(async stop => {

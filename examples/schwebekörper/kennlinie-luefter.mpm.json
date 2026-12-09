@@ -1,0 +1,286 @@
+{
+  "format": "matperfekt-model",
+  "version": 1,
+  "name": "kennlinie-luefter",
+  "model": {
+    "stopTime": 10,
+    "step": 0.01,
+    "solver": "rk4",
+    "board": "mega2560",
+    "blocks": [
+      {
+        "id": "A0",
+        "type": "AnalogIn",
+        "x": 40,
+        "y": 120,
+        "params": {
+          "Pin": 54,
+          "Min": 0,
+          "Max": 1023,
+          "Testwert": 0
+        }
+      },
+      {
+        "id": "A0 in V",
+        "type": "Gain",
+        "x": 170,
+        "y": 120,
+        "params": {
+          "K": 0.004887585532746823
+        }
+      },
+      {
+        "id": "y in cm ×13.8",
+        "type": "Gain",
+        "x": 300,
+        "y": 120,
+        "params": {
+          "K": 13.8
+        }
+      },
+      {
+        "id": "Kennlinie Lüfter",
+        "type": "CharacteristicSweep",
+        "x": 470,
+        "y": 120,
+        "params": {
+          "Startwert": 0,
+          "u_Start": 0,
+          "u_Ende": 100,
+          "Schrittweite": 10,
+          "Rueckweg": 1,
+          "T_Summe": 4,
+          "Mittelung": 1,
+          "y_Min": "",
+          "y_Max": "",
+          "Abstand": 5,
+          "Intelligent": 1
+        }
+      },
+      {
+        "id": "u ×2.55",
+        "type": "Gain",
+        "x": 630,
+        "y": 120,
+        "params": {
+          "K": 2.55
+        }
+      },
+      {
+        "id": "0…255 → 0…4095",
+        "type": "Gain",
+        "x": 760,
+        "y": 120,
+        "params": {
+          "K": 16.058824
+        }
+      },
+      {
+        "id": "PWM Lüfter D5",
+        "type": "PwmOut",
+        "x": 910,
+        "y": 120,
+        "params": {
+          "Pin": 5
+        }
+      },
+      {
+        "id": "Klappe 0°",
+        "type": "Constant",
+        "x": 470,
+        "y": 300,
+        "params": {
+          "Wert": 0
+        }
+      },
+      {
+        "id": "Trimmung Klappe",
+        "type": "VariableValue",
+        "x": 630,
+        "y": 380,
+        "params": {
+          "Startwert": 0,
+          "Min": -30,
+          "Max": 90,
+          "Skalierung": 0,
+          "Schrittweite": 1
+        }
+      },
+      {
+        "id": "Klappe + Trimmung",
+        "type": "Sum",
+        "x": 780,
+        "y": 300,
+        "params": {
+          "Vorzeichen2": 1
+        }
+      },
+      {
+        "id": "Servo Klappe D9",
+        "type": "Servo",
+        "x": 910,
+        "y": 300,
+        "params": {
+          "Pin": 9
+        }
+      },
+      {
+        "id": "Verlauf",
+        "type": "Scope",
+        "x": 630,
+        "y": 440,
+        "params": {
+          "Eingaenge": 2
+        }
+      }
+    ],
+    "lines": [
+      {
+        "from": {
+          "block": "A0",
+          "port": 0
+        },
+        "to": {
+          "block": "A0 in V",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "A0 in V",
+          "port": 0
+        },
+        "to": {
+          "block": "y in cm ×13.8",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "y in cm ×13.8",
+          "port": 0
+        },
+        "to": {
+          "block": "Kennlinie Lüfter",
+          "port": 0
+        },
+        "name": "y"
+      },
+      {
+        "from": {
+          "block": "Kennlinie Lüfter",
+          "port": 0
+        },
+        "to": {
+          "block": "u ×2.55",
+          "port": 0
+        },
+        "name": "u"
+      },
+      {
+        "from": {
+          "block": "u ×2.55",
+          "port": 0
+        },
+        "to": {
+          "block": "0…255 → 0…4095",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "0…255 → 0…4095",
+          "port": 0
+        },
+        "to": {
+          "block": "PWM Lüfter D5",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Klappe 0°",
+          "port": 0
+        },
+        "to": {
+          "block": "Klappe + Trimmung",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Trimmung Klappe",
+          "port": 0
+        },
+        "to": {
+          "block": "Klappe + Trimmung",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Klappe + Trimmung",
+          "port": 0
+        },
+        "to": {
+          "block": "Servo Klappe D9",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Kennlinie Lüfter",
+          "port": 0
+        },
+        "to": {
+          "block": "Verlauf",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "y in cm ×13.8",
+          "port": 0
+        },
+        "to": {
+          "block": "Verlauf",
+          "port": 1
+        }
+      }
+    ],
+    "shapes": [
+      {
+        "type": "text",
+        "x": 20,
+        "y": -60,
+        "w": 0,
+        "h": 0,
+        "text": "Kennlinie Lüfter: u in % (D5) → Abstand y in cm (A0), Klappe fest 0°",
+        "size": 18,
+        "color": "#111827",
+        "bold": true
+      },
+      {
+        "type": "text",
+        "x": 20,
+        "y": -36,
+        "w": 0,
+        "h": 0,
+        "text": "Pins und Umrechnungen wie DFRS_Strecke_21b_red.slx. Hardware ▸ Verbinden, Doppelklick auf „Kennlinie Lüfter“, Start. Ergebnis: Tabelle, CSV, Workspace oder Block „Kennlinie“.",
+        "size": 12,
+        "color": "#475569"
+      },
+      {
+        "type": "text",
+        "x": 20,
+        "y": 520,
+        "w": 0,
+        "h": 0,
+        "text": "Nicht aus der DFRS-Vorlage, bitte prüfen: Stufen 0 … 100 % in 10 %, T_Σ 4 s, Mittelung 1 s, Abstand 5 cm.\ny Max (knapp unter dem Rohrende) fehlt in der Vorlage: bitte eintragen.",
+        "size": 12,
+        "color": "#b45309"
+      }
+    ]
+  },
+  "csharp": ""
+}

@@ -1,4 +1,4 @@
-// Auswertung zu modelle/schwebekoerper.mpm.json: erst das Modell öffnen, dann F5.
+// Auswertung zu schwebekörper/schwebekoerper.mpm.json: erst das Modell öffnen, dann F5.
 // Misst die Sprungantworten über die Wendetangente aus (Ersatztotzeit T_E, Ausgleichszeit T_B),
 // vergleicht PTn nach Strejc mit der Küpfmüller-Näherung (Totzeit + PT1) und bewertet den Regelkreis.
 var r = Simulate(CurrentModel());

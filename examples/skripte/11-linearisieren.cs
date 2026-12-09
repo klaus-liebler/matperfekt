@@ -27,7 +27,7 @@ Plot(sim.T, sim["Scope"][1], "Simulation");
 Plot(sim.T.Select(t => t + 1).ToArray(), lin.Y, "StepResponse(Linearize(…)), Sprung bei 1 s");
 XLabel("t in s");
 
-// 3. Schwebekörper (modelle/schwebekoerper.mpm.json): Totzeit der Küpfmüller-Näherung bleibt exakt (InputDelay),
+// 3. Schwebekörper (schwebekörper/schwebekoerper.mpm.json): Totzeit der Küpfmüller-Näherung bleibt exakt (InputDelay),
 //    im geschlossenen Kreis nähert Padé die Totzeit des PTn-Glieds (mit Hinweis).
 var kuepf = Linearize("schwebekoerper", "Lüfter", "Küpfmüller/PT1");
 Print("Küpfmüller-Näherung:"); Print(Tf(kuepf));

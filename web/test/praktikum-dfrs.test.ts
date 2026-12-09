@@ -1,4 +1,4 @@
-// Beispiel aus dem Praktikum (examples/modelle/praktikum-dfrs-strecke.mpm.json, Nachbau von DFRS_Strecke_21b_red.slx):
+// Beispiel aus dem Praktikum (examples/schwebekörper/praktikum-dfrs-strecke.mpm.json, Nachbau von DFRS_Strecke_21b_red.slx):
 // Verdichter-Strecke am Arduino Mega, alles auf einer Ebene. Ohne Gerät rechnet das Modell mit den Testwerten der
 // Eingänge: Damit prüft der Test die Signalanpassung (A0 → y in cm, A1/A2 → p in Pa, A3 → m1 über die HFM5-Kennlinie,
 // Klappe in den drei Stellungen 0°, 30°, 60°) und dass alle Pins am Mega gehen. Den Tacho wertet das Praktikum nicht aus. HW-Test am Aufbau ausstehend.
@@ -12,7 +12,7 @@ import { parse } from '../src/model-io';
 import type { Model } from '../src/engine/model';
 import { dn } from './core';
 
-const model = parse(readFileSync(resolve(import.meta.dirname, '../../examples/modelle/praktikum-dfrs-strecke.mpm.json'), 'utf8')).model;
+const model = parse(readFileSync(resolve(import.meta.dirname, '../../examples/schwebekörper/praktikum-dfrs-strecke.mpm.json'), 'utf8')).model;
 /** Testwert eines Eingangs setzen: Analogeingang als Spannung in V (Messwert 0…4095 ↔ 0…5 V); Klappenstellung 1, 2, 3 */
 const withInputs = (inputs: Record<string, number>): Model => ({ ...model, stopTime: 2, blocks: model.blocks.map(b => (b.id in inputs
   ? { ...b, params: { ...b.params, ...(b.type === 'AnalogIn' ? { Testwert: inputs[b.id] / 5 * 4095 } : { Startwert: inputs[b.id] }) } } : b)) });

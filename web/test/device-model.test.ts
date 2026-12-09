@@ -1,6 +1,7 @@
 // Rechnet der Interpreter der Firmware (C) wie der Simulator? Den C-Compiler sucht host-cc.ts (cc, MT_CC oder emcc aus .NET).
+import { exampleModels } from './example-models';
 import { boardOf } from '../src/engine/boards';
-import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { hostCc } from './host-cc';
@@ -228,10 +229,8 @@ describe('Modell auf dem Gerät', () => {
   });
 
   it('nimmt die Beispielmodelle an', () => {
-    const dir = resolve(__dirname, '../../examples/modelle');
     let ok = 0;
-    for (const f of readdirSync(dir)) {
-      const m = parse(readFileSync(join(dir, f), 'utf8')).model;
+    for (const [f, m] of Object.entries(exampleModels())) {
       if (!boardOf(m.board).models) continue;   // Arduino Mega: Modelle nur im Browser
       let image;
       try { image = deviceModel(m, boardOf(m.board).caps).image; } catch (e) { expect((e as Error).message).toMatch(/C#-Blöcke|Schrittweite|nicht auf dem Gerät/); continue; }

@@ -101,7 +101,7 @@ try {
       check(await page.evaluate(() => window.mp.compile()), `${path} übersetzt`);
     } else {
       // Auswerteskripte nennen ihr Modell im Kopf, sonst reicht irgendeins
-      if (text.includes('CurrentModel()')) await open(text.match(/modelle\/[\w-]+\.mpm\.json/)?.[0] ?? 'modelle/pid-regelkreis.mpm.json');
+      if (text.includes('CurrentModel()')) await open(text.match(/[\p{L}\w-]+\/[\w-]+\.mpm\.json/u)?.[0] ?? 'modelle/pid-regelkreis.mpm.json');
       await open(path);
       const ok = await page.evaluate(() => window.mp.runScript());
       const figs = await page.$$eval('script-app .sa-fig', e => e.length);

@@ -44,6 +44,21 @@ public class FilesTests
     }
 
     [Fact]
+    public void TextspalteWieKennlinieMessen()
+    {
+        // CSV aus „Kennlinie messen“: Spalte Richtung mit auf/ab ist Text, wird NaN; die Zeilen bleiben Daten
+        files["k.csv"] = "u;y;Streuung;Wartezeit_s;Richtung;eingeschwungen\n0;40;0.2;3;auf;1\n50;30;0.3;3;auf;1\n0;41;0.2;3;ab;1\n";
+        var t = Readtable("k.csv");
+        Assert.Equal(new[] { "u", "y", "Streuung", "Wartezeit_s", "Richtung", "eingeschwungen" }, t.Names);
+        Assert.Equal(new[] { 0.0, 50, 0 }, t["u"]);
+        Assert.Equal(new[] { 40.0, 30, 41 }, t["y"]);
+        Assert.All(t["Richtung"], v => Assert.True(double.IsNaN(v)));
+        // Eine Titelzeile mit Text in einer Zahlenspalte bleibt Kopfzeile
+        files["t.csv"] = "Messung vom 3.12.;x\na;b\n1;2\n";
+        Assert.Equal(1, Readmatrix("t.csv").Rows);
+    }
+
+    [Fact]
     public void DeutschesExcelMitSemikolonUndDezimalkomma()
     {
         files["excel.csv"] = "Messung vom 6.12.2026\nt in s;U in V\n0;1,25\n0,5;2,5\r\n1;-3,75E-1\r\n";

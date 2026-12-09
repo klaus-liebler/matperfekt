@@ -2,6 +2,7 @@
 // ```text gleichen. Dieselben Beispiele zeigt der Editor als Hilfe (src/script/doc-examples.ts). Offenes Modell ist
 // examples/modelle/pid-regelkreis.mpm.json, als Projektdateien gibt es messung.csv (MESSUNG) und die Plot-Stile aus examples/stile unter stile/. Neue Beispiele: Ausgabe als Block ```text mit „?“ hinschreiben, dann
 // trägt `npm run test:docs:update` die tatsächliche Ausgabe ein (danach von Hand prüfen!).
+import { exampleModels } from './example-models';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -14,8 +15,7 @@ import { dn } from './core';
 
 const regelkreis = () => parse(readFileSync(resolve(import.meta.dirname, '../../examples/modelle/pid-regelkreis.mpm.json'), 'utf8')).model;
 /** Beispielmodelle als Projekt: Sim("tank"), Sim("maske-strecke") … */
-const dir = resolve(import.meta.dirname, '../../examples/modelle');
-const models = Object.fromEntries(readdirSync(dir).filter(f => f.endsWith('.mpm.json')).map(f => [`modelle/${f}`, parse(readFileSync(resolve(dir, f), 'utf8')).model]));
+const models = exampleModels();
 const NL = '\n';
 /** Liegt in den Beispielen als Projektdatei messung.csv vor (deutsches Excel: Semikolon, Dezimalkomma) */
 const MESSUNG = 't in s;y in V\n0;0\n0,5;0,39\n1;0,63\n1,5;0,78\n2;0,86\n';

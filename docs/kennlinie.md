@@ -10,7 +10,7 @@ Misst die statische Kennlinie y(u) einer realen Strecke, z. B. Lüfter-PWM → H
    - Eingang **y** kommt vom Messglied, z. B. *Analoger Eingang*.
    - Ausgang **u** geht ans Stellglied, z. B. *PWM-Ausgang*.
 
-   Beispiel: `examples/modelle/kennlinie-schwebekoerper` (Arduino Mega, Lüfter D11, Höhe A0).
+   Beispiele: `examples/schwebekörper/kennlinie-luefter` (u in % → Abstand y in cm, Klappe fest) und `kennlinie-klappe` (Klappenwinkel → y, Lüfter fest), Pins und Umrechnungen wie die DFRS-Strecke (Lüfter D5, Klappe D9, UB800 an A0); älter: `kennlinie-schwebekoerper` (PWM 0…4095 → A0 in %).
 2. Gerät verbinden (**Hardware ▸ Verbinden**, das Board unter „Zielhardware“).
 3. **Doppelklick** auf den Block, oder **Apps ▸ Kennlinie erstellen**. Fehlt der Block, fügt die App ihn ein.
 4. Links einstellen:

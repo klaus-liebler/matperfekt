@@ -1,8 +1,7 @@
 // Jeder Block der Bibliothek in einem kleinen Prüfmodell, mit allen Solvern und den wichtigen Parametervarianten,
 // dazu die Beispielmodelle und typische Fehler, gerechnet im C#-Simulationskern. Aufgezeichnet mit dem früheren
 // TypeScript-Simulator waren diese Läufe die Referenzen in test/fixtures/sim (dotnet/MatPerfekt.Tests/SimulationParityTests.cs).
-import { readFileSync, readdirSync } from 'node:fs';
-import { join, resolve as resolvePath } from 'node:path';
+import { exampleModels } from './example-models';
 import { describe, expect, it } from 'vitest';
 import { inputsOf, outputsOf, resolve, type ParamValue } from '../src/engine/block';
 import { expressionsOf } from '../src/engine/expressions';
@@ -10,7 +9,6 @@ import { library } from '../src/engine/library';
 import { SOLVERS, type BlockInstance, type Model, type Solver } from '../src/engine/model';
 import { Simulator } from './core';
 import { flatten } from '../src/engine/submodel';
-import { parse } from '../src/model-io';
 
 type Params = Record<string, ParamValue>;
 const VARIANTS: Record<string, Params[]> = {
@@ -98,9 +96,8 @@ describe('Alle Blöcke im Prüfmodell', () => {
 });
 
 describe('Beispielmodelle', () => {
-  const dir = resolvePath(__dirname, '../../examples/modelle');
-  for (const f of readdirSync(dir).filter(f => f.endsWith('.mpm.json'))) {
-    const m = flatten(parse(readFileSync(join(dir, f), 'utf8')).model);
+  for (const [f, model] of Object.entries(exampleModels())) {
+    const m = flatten(model);
     // Ausdrücke mit Workspace-Variablen und eigene C#-Blöcke prüft der Browser-Test
     it.skipIf(expressionsOf(m).length > 0 || m.blocks.some(b => b.type.startsWith('cs:')))(f, () => {
       const r = run(m, 3);

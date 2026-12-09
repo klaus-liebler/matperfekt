@@ -353,7 +353,7 @@ Skripte lesen und schreiben Dateien im Projektordner (`.csv`, `.txt`, `.dat`, `.
 | MATLAB | MatPerfekt |
 |---|---|
 | `M = readmatrix("m.csv")` | `var M = Readmatrix("m.csv");` Trenner (Komma, Semikolon mit Dezimalkomma wie deutsches Excel, Tabulator, Leerzeichen) und Kopfzeilen werden erkannt, leere Felder werden NaN; `delimiter:`, `headerLines:` erzwingen |
-| `T = readtable("m.csv")`, `T.Zeit` | `var T = Readtable("m.csv");` mit `T["Zeit"]` (Spalte nach Name aus der Kopfzeile, sonst `Var1` …), `T[0]`, `T.Data`, `T.Names`, `T.Height` |
+| `T = readtable("m.csv")`, `T.Zeit` | `var T = Readtable("m.csv");` mit `T["Zeit"]` (Spalte nach Name aus der Kopfzeile, sonst `Var1` …), `T[0]`, `T.Data`, `T.Names`, `T.Height`. Textspalten (z. B. „Richtung“ auf/ab in der CSV von „Kennlinie messen“) werden NaN, die Zeilen bleiben Daten (Test: `FilesTests.TextspalteWieKennlinieMessen`) |
 | `writematrix(M, "m.csv")` | `Writematrix(M, "m.csv")`, `Writematrix(M, "m.csv", ";")` (Semikolon schreibt Dezimalkomma) |
 | `writetable(table(t, y), "m.csv")` | `Writetable(Table(("t", t), ("y", y)), "m.csv")` mit Kopfzeile |
 | `readlines`, `writelines` | `Readlines("log.txt")`, `Writelines(zeilen, "log.txt")` |

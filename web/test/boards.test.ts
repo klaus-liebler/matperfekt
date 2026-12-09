@@ -81,7 +81,7 @@ describe('Board-Profile', () => {
   });
 
   it('Beispiel schwebekoerper-mega: Lüfter, Störklappe und Höhensensor passen zum Mega, nicht zum ESP32-S3', () => {
-    const doc = parseModel(readFileSync(resolve(__dirname, '../../examples/modelle/schwebekoerper-mega.mpm.json'), 'utf8'));
+    const doc = parseModel(readFileSync(resolve(__dirname, '../../examples/schwebekörper/schwebekoerper-mega.mpm.json'), 'utf8'));
     expect(doc.model.board).toBe('mega2560');
     const types = doc.model.blocks.map(b => b.type);
     expect(types).toEqual(expect.arrayContaining(['PwmOut', 'Servo', 'AnalogIn', 'PID']));

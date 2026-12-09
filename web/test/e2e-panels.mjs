@@ -16,8 +16,8 @@ const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
 let failed = false;
 const check = (ok, msg) => { console.log(`${ok ? '✓' : '✗'} ${msg}`); if (!ok) failed = true; };
 page.on('pageerror', e => check(false, `Fehler auf der Seite: ${e.message}`));
-const dfrs = readFileSync(resolve(import.meta.dirname, '../../examples/modelle/praktikum-dfrs-strecke.mpm.json'), 'utf8');
-const schwebe = readFileSync(resolve(import.meta.dirname, '../../examples/modelle/schwebekoerper-mega.mpm.json'), 'utf8');
+const dfrs = readFileSync(resolve(import.meta.dirname, '../../examples/schwebekörper/praktikum-dfrs-strecke.mpm.json'), 'utf8');
+const schwebe = readFileSync(resolve(import.meta.dirname, '../../examples/schwebekörper/schwebekoerper-mega.mpm.json'), 'utf8');
 /** Elemente, die waagerecht scrollen (außer der Bibliothek, die senkrecht scrollt) */
 const sideways = () => page.evaluate(() => [...document.querySelectorAll('*')].filter(e => e.scrollWidth > e.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(e).overflowX))
   .map(e => `${e.tagName.toLowerCase()}.${[...e.classList].join('.')}`));
@@ -108,10 +108,12 @@ try {
   check(v2.x < v1.x && v2.y === v1.y, `Umschalt+Mausrad scrollt waagerecht (x ${v1.x} → ${v2.x})`);
   for (let i = 0; i < 20; i++) await page.mouse.wheel(600, 600);
   await page.waitForTimeout(200);
+  // Rechte und untere Kante des Modells: Blöcke und Grafik (lange Texte reichen oft weiter als die Blöcke)
   const ends = await page.evaluate(() => {
-    const s = document.querySelector('#diagram').getBoundingClientRect(), r = b => document.querySelector(`#diagram [data-block="${CSS.escape(b.id)}"]`).getBoundingClientRect();
-    const bs = window.mp.model.blocks, right = [...bs].sort((a, b) => r(b).right - r(a).right)[0], low = [...bs].sort((a, b) => r(b).bottom - r(a).bottom)[0];
-    return { right: right.id, low: low.id, ok: r(right).right <= s.right && r(right).left >= s.left && r(low).bottom <= s.bottom && r(low).top >= s.top };
+    const s = document.querySelector('#diagram').getBoundingClientRect();
+    const els = [...document.querySelectorAll('#diagram [data-block], #diagram [data-shape]')].map(e => ({ id: e.dataset.block ?? `Grafik ${e.dataset.shape}`, r: e.getBoundingClientRect() }));
+    const right = [...els].sort((a, b) => b.r.right - a.r.right)[0], low = [...els].sort((a, b) => b.r.bottom - a.r.bottom)[0];
+    return { right: right.id, low: low.id, ok: right.r.right <= s.right + 1 && low.r.bottom <= s.bottom + 1 };
   });
   check(ends.ok, `ganz nach rechts unten gescrollt: rechte Kante („${ends.right}“) und untere Kante („${ends.low}“) des Modells zu sehen`);
   const v3 = await view();

@@ -144,9 +144,14 @@ namespace MatPerfekt.Scripting
             }
             if (headerLines < 0)
             {
-                // Kopfzeilen: führende Zeilen, in denen ein nicht leeres Feld keine Zahl ist
+                // Kopfzeilen: führende Zeilen, in denen ein nicht leeres Feld keine Zahl ist. Ausnahme Textspalten (wie
+                // „Richtung“ auf/ab aus „Kennlinie messen“): Spalten mit Text in der letzten Zeile zählen nicht, sie werden NaN
+                bool Text(string f) { Parse(f, out bool ok); return !ok && f.Trim() != ""; }
+                var textCols = rows[^1].Select((f, j) => (f, j)).Where(x => Text(x.f)).Select(x => x.j).ToHashSet();
+                if (textCols.Count == rows[^1].Length) textCols.Clear();
+                bool Header(string[] r) => r.All(f => Text(f) || f.Trim() == "") || r.Where((f, j) => !textCols.Contains(j)).Any(Text);
                 headerLines = 0;
-                while (headerLines < rows.Count && rows[headerLines].Any(f => { Parse(f, out bool ok); return !ok && f.Trim() != ""; })) headerLines++;
+                while (headerLines < rows.Count && Header(rows[headerLines])) headerLines++;
                 if (headerLines == rows.Count) throw new ArgumentException($"{fn}: Keine Zeile mit Zahlen gefunden");
             }
             int cols = rows.Skip(headerLines).Max(r => r.Length);

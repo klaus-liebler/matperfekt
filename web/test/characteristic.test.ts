@@ -151,7 +151,7 @@ describe('Kennlinie messen an simulierter Strecke', () => {
 
 describe('Beispiel kennlinie-schwebekoerper', () => {
   it('Höhe (A0) → Kennlinie messen → Lüfter (D11) am Arduino Mega, Grenze y_Max = 90 % mit 5 % Abstand, Rückweg', () => {
-    const doc = parseModel(readFileSync(resolve(__dirname, '../../examples/modelle/kennlinie-schwebekoerper.mpm.json'), 'utf8'));
+    const doc = parseModel(readFileSync(resolve(__dirname, '../../examples/schwebekörper/kennlinie-schwebekoerper.mpm.json'), 'utf8'));
     expect(ioProblems(doc.model.blocks, boardOf(doc.model.board).caps)).toEqual(new Map());
     const k = doc.model.blocks.find(b => b.type === 'CharacteristicSweep')!, s = settingsOf(k.params);
     expect(settingsProblem(s)).toBeUndefined();

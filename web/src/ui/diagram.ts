@@ -175,7 +175,13 @@ export class DiagramEditor {
   private box?: { x0: number; y0: number; x1: number; y1: number };
   private bars: { h: HTMLDivElement; v: HTMLDivElement };
   private extent() {
-    const pts = [...this.paths.flat(), ...this.model.blocks.flatMap(b => { const g = this.frames.get(b.id)!; return [[snap(b.x), snap(b.y)], [snap(b.x) + g.w, snap(b.y) + g.h + 18]] as Pt[]; }),
+    // Block samt Beschriftung: gezeichnete Ausdehnung (mehrzeilige Namen, Namen über oder neben dem Block), mindestens der Rahmen
+    const drawn = new Map<string, DOMRect>();
+    for (const g of this.svg.querySelectorAll<SVGGElement>('g.blk[data-block]')) { try { const r = g.getBBox(); if (r.width || r.height) drawn.set(g.dataset.block!, r); } catch { /* nicht gezeichnet */ } }
+    const pts = [...this.paths.flat(), ...this.model.blocks.flatMap(b => {
+      const g = this.frames.get(b.id)!, x = snap(b.x), y = snap(b.y), r = drawn.get(b.id);
+      return [[x + Math.min(0, r?.x ?? 0), y + Math.min(0, r?.y ?? 0)], [x + Math.max(g.w, r ? r.x + r.width : 0), y + Math.max(g.h + 18, r ? r.y + r.height : 0)]] as Pt[];
+    }),
       ...(this.model.shapes ?? []).flatMap(s => { const b = bounds(s); return [[b.x, b.y], [b.x + b.w, b.y + b.h]] as Pt[]; })];
     if (!pts.length) return undefined;
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
