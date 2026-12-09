@@ -9,7 +9,8 @@
 ## Hardware-Pins
 - Pins in Beispielen, Tests und Doku nie ohne Vorlage erfinden (Klaus, 8.12.2026). Vorlage: Klaus' Simulink-Modell,
   Schaltplan oder seine Angabe; Pins fest auf der Platine (LED, Taster) sind belegt. Ohne Vorlage nachfragen.
-  Schwebekörper/DFRS am Mega: Pins wie `DFRS_Strecke_21b_red.slx` (Anschlussplan in docs/arduino-mega.md).
+  Schwebekörper/DFRS am Mega: Pins wie `DFRS_Strecke_26a.slx` (Klaus, 9.12.2026; Ventilator D5 + Relais D4, Servo D9 mit
+  Kalibrierung 90°, Höhe A0 · 0,0674). Die .slx liegt ungetrackt im Repo-Wurzelordner, nicht committen. Tabelle in docs/arduino-mega.md.
 
 ## Firmware
 - Die App setzt auf allen Boards (ESP32-S3, STM32G431, Arduino Mega) die mitgelieferte Firmware voraus (Klaus, 8.12.2026).

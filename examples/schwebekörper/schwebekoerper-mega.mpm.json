@@ -87,8 +87,8 @@
         "y": 290,
         "params": {
           "Pin": 9,
-          "MinPuls": 1000,
-          "MaxPuls": 2000
+          "MinPuls": 544,
+          "MaxPuls": 2400
         }
       },
       {
@@ -119,20 +119,20 @@
         }
       },
       {
-        "id": "Trimmung Klappe",
+        "id": "Kalibrierung Klappe",
         "type": "VariableValue",
         "x": 30,
         "y": 320,
         "params": {
-          "Startwert": 0,
-          "Min": -30,
-          "Max": 90,
+          "Startwert": 90,
+          "Min": 0,
+          "Max": 180,
           "Skalierung": 0,
           "Schrittweite": 1
         }
       },
       {
-        "id": "Klappe + Trimmung",
+        "id": "Klappe + Kalibrierung",
         "type": "Sum",
         "x": 230,
         "y": 290,
@@ -163,6 +163,24 @@
           30,
           40
         ]
+      },
+      {
+        "id": "Ventilator ein",
+        "type": "Constant",
+        "x": 660,
+        "y": 190,
+        "params": {
+          "Wert": 1
+        }
+      },
+      {
+        "id": "Relais D4",
+        "type": "DigitalOut",
+        "x": 770,
+        "y": 190,
+        "params": {
+          "Pin": 4
+        }
       }
     ],
     "lines": [
@@ -246,23 +264,23 @@
           "port": 0
         },
         "to": {
-          "block": "Klappe + Trimmung",
+          "block": "Klappe + Kalibrierung",
           "port": 0
         }
       },
       {
         "from": {
-          "block": "Trimmung Klappe",
+          "block": "Kalibrierung Klappe",
           "port": 0
         },
         "to": {
-          "block": "Klappe + Trimmung",
+          "block": "Klappe + Kalibrierung",
           "port": 1
         }
       },
       {
         "from": {
-          "block": "Klappe + Trimmung",
+          "block": "Klappe + Kalibrierung",
           "port": 0
         },
         "to": {
@@ -283,7 +301,7 @@
       },
       {
         "from": {
-          "block": "Klappe + Trimmung",
+          "block": "Klappe + Kalibrierung",
           "port": 0
         },
         "to": {
@@ -318,6 +336,16 @@
         },
         "to": {
           "block": "Summe",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Ventilator ein",
+          "port": 0
+        },
+        "to": {
+          "block": "Relais D4",
           "port": 0
         }
       }
@@ -388,7 +416,7 @@
         "y": -34,
         "w": 0,
         "h": 0,
-        "text": "Anschluss: Lüfter-PWM (4-Pin-Lüfter, blaue Ader) an D5 (PE3, Timer 3, Arduino-Standard 490 Hz; Pins wie DFRS_Strecke_21b_red.slx) · Servo-Signal an D9 · Höhensensor an A0 (PF0) · Lüfter 12 V und Servo 5 V extern, GND gemeinsam",
+        "text": "Anschluss wie DFRS_Strecke_26a.slx: Lüfter-PWM an D5 (Timer 3, 490 Hz) · Relais des Lüfters an D4 (hier fest ein) · Servo-Signal an D9 (544 … 2400 µs) · Höhensensor an A0 · Lüfter 12 V und Servo 5 V extern, GND gemeinsam",
         "size": 12,
         "color": "#475569"
       },
@@ -398,7 +426,7 @@
         "y": 430,
         "w": 0,
         "h": 0,
-        "text": "Board ▸ Arduino Mega 2560, Gerät ▸ Arduino verbinden, dann Echtzeit. Sollwert mit ↑/↓, Störklappe mit Bild↑/Bild↓ (0 … 90°); „Trimmung Klappe“ (−30 … +90°) gleicht die Nullstellung der Mechanik aus",
+        "text": "Board ▸ Arduino Mega 2560, Gerät ▸ Arduino verbinden, dann Echtzeit. Sollwert mit ↑/↓, Störklappe mit Bild↑/Bild↓ (0 … 90°); „Kalibrierung Klappe“ (Start 90° wie in 26a) gleicht die Nullstellung der Mechanik aus",
         "size": 12,
         "color": "#475569"
       }

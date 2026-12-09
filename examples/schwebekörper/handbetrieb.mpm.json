@@ -4,17 +4,17 @@
   "name": "handbetrieb",
   "model": {
     "stopTime": 60,
-    "step": 0.01,
+    "step": 0.1,
     "solver": "rk4",
     "board": "mega2560",
     "blocks": [
       {
-        "id": "Lüfter u in %",
+        "id": "Ventilatorleistung u in %",
         "type": "VariableValue",
         "x": 40,
         "y": 120,
         "params": {
-          "Startwert": 0,
+          "Startwert": 20,
           "Min": 0,
           "Max": 100,
           "Skalierung": 0,
@@ -26,7 +26,7 @@
       {
         "id": "u ×2.55",
         "type": "Gain",
-        "x": 240,
+        "x": 300,
         "y": 120,
         "params": {
           "K": 2.55
@@ -35,30 +35,66 @@
       {
         "id": "0…255 → 0…4095",
         "type": "Gain",
-        "x": 370,
+        "x": 430,
         "y": 120,
         "params": {
           "K": 16.058824
         }
       },
       {
-        "id": "PWM Lüfter D5",
+        "id": "PWM Ventilator D5",
         "type": "PwmOut",
-        "x": 520,
+        "x": 580,
         "y": 120,
         "params": {
           "Pin": 5
         }
       },
       {
-        "id": "Klappe φ in °",
+        "id": "Ein",
+        "type": "Constant",
+        "x": 300,
+        "y": 200,
+        "params": {
+          "Wert": 1
+        }
+      },
+      {
+        "id": "Aus",
+        "type": "Constant",
+        "x": 300,
+        "y": 260,
+        "params": {
+          "Wert": 0
+        }
+      },
+      {
+        "id": "Schalter Ventilator Ein/Aus",
+        "type": "ManualSwitch",
+        "x": 430,
+        "y": 220,
+        "params": {
+          "Stellung": 0
+        }
+      },
+      {
+        "id": "Relais Ventilator D4",
+        "type": "DigitalOut",
+        "x": 580,
+        "y": 220,
+        "params": {
+          "Pin": 4
+        }
+      },
+      {
+        "id": "Klappenposition φ in °",
         "type": "VariableValue",
         "x": 40,
-        "y": 300,
+        "y": 360,
         "params": {
-          "Startwert": 0,
+          "Startwert": 30,
           "Min": 0,
-          "Max": 60,
+          "Max": 90,
           "Skalierung": 0,
           "Schrittweite": 1,
           "TasteAuf": "PageUp",
@@ -66,23 +102,23 @@
         }
       },
       {
-        "id": "Trimmung Klappe",
+        "id": "Kalibrierung Klappe",
         "type": "VariableValue",
-        "x": 240,
-        "y": 380,
+        "x": 300,
+        "y": 440,
         "params": {
-          "Startwert": 0,
-          "Min": -30,
-          "Max": 90,
+          "Startwert": 90,
+          "Min": 0,
+          "Max": 180,
           "Skalierung": 0,
           "Schrittweite": 1
         }
       },
       {
-        "id": "Klappe + Trimmung",
+        "id": "Klappe + Kalibrierung",
         "type": "Sum",
-        "x": 390,
-        "y": 300,
+        "x": 450,
+        "y": 360,
         "params": {
           "Vorzeichen2": 1
         }
@@ -90,17 +126,19 @@
       {
         "id": "Servo Klappe D9",
         "type": "Servo",
-        "x": 520,
-        "y": 300,
+        "x": 580,
+        "y": 360,
         "params": {
-          "Pin": 9
+          "Pin": 9,
+          "MinPuls": 544,
+          "MaxPuls": 2400
         }
       },
       {
         "id": "A0",
         "type": "AnalogIn",
         "x": 40,
-        "y": 500,
+        "y": 560,
         "params": {
           "Pin": 54,
           "Min": 0,
@@ -109,38 +147,39 @@
         }
       },
       {
-        "id": "A0 in V",
+        "id": "A0 → cm ×0.0674",
         "type": "Gain",
-        "x": 170,
-        "y": 500,
+        "x": 180,
+        "y": 560,
         "params": {
-          "K": 0.004887585532746823
+          "K": 0.0674
         }
       },
       {
-        "id": "y in cm ×13.8",
-        "type": "Gain",
-        "x": 300,
-        "y": 500,
-        "params": {
-          "K": 13.8
-        }
-      },
-      {
-        "id": "y in cm",
+        "id": "Höhe h in cm",
         "type": "Display",
-        "x": 470,
-        "y": 500,
+        "x": 330,
+        "y": 560,
         "params": {
           "Stellen": 1,
           "Einheit": "cm"
         }
       },
       {
-        "id": "Klappe in °",
+        "id": "Ventilatorleistung u",
         "type": "Display",
-        "x": 560,
-        "y": 400,
+        "x": 300,
+        "y": 40,
+        "params": {
+          "Stellen": 0,
+          "Einheit": "%"
+        }
+      },
+      {
+        "id": "Klappenposition φ",
+        "type": "Display",
+        "x": 720,
+        "y": 440,
         "params": {
           "Stellen": 0,
           "Einheit": "°"
@@ -149,16 +188,25 @@
       {
         "id": "Verlauf",
         "type": "Scope",
-        "x": 620,
-        "y": 500,
+        "x": 720,
+        "y": 560,
         "params": {
           "Eingaenge": 3
         }
       },
       {
+        "id": "To Workspace h",
+        "type": "ToWorkspace",
+        "x": 470,
+        "y": 640,
+        "params": {
+          "Variable": "h"
+        }
+      },
+      {
         "id": "To Workspace u",
         "type": "ToWorkspace",
-        "x": 420,
+        "x": 470,
         "y": 40,
         "params": {
           "Variable": "u"
@@ -167,32 +215,24 @@
       {
         "id": "To Workspace phi",
         "type": "ToWorkspace",
-        "x": 560,
-        "y": 240,
+        "x": 860,
+        "y": 440,
         "params": {
           "Variable": "phi"
-        }
-      },
-      {
-        "id": "To Workspace y",
-        "type": "ToWorkspace",
-        "x": 470,
-        "y": 600,
-        "params": {
-          "Variable": "y"
         }
       }
     ],
     "lines": [
       {
         "from": {
-          "block": "Lüfter u in %",
+          "block": "Ventilatorleistung u in %",
           "port": 0
         },
         "to": {
           "block": "u ×2.55",
           "port": 0
-        }
+        },
+        "name": "u"
       },
       {
         "from": {
@@ -210,33 +250,64 @@
           "port": 0
         },
         "to": {
-          "block": "PWM Lüfter D5",
+          "block": "PWM Ventilator D5",
           "port": 0
         }
       },
       {
         "from": {
-          "block": "Klappe φ in °",
+          "block": "Ein",
           "port": 0
         },
         "to": {
-          "block": "Klappe + Trimmung",
+          "block": "Schalter Ventilator Ein/Aus",
           "port": 0
         }
       },
       {
         "from": {
-          "block": "Trimmung Klappe",
+          "block": "Aus",
           "port": 0
         },
         "to": {
-          "block": "Klappe + Trimmung",
+          "block": "Schalter Ventilator Ein/Aus",
           "port": 1
         }
       },
       {
         "from": {
-          "block": "Klappe + Trimmung",
+          "block": "Schalter Ventilator Ein/Aus",
+          "port": 0
+        },
+        "to": {
+          "block": "Relais Ventilator D4",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Klappenposition φ in °",
+          "port": 0
+        },
+        "to": {
+          "block": "Klappe + Kalibrierung",
+          "port": 0
+        },
+        "name": "φ"
+      },
+      {
+        "from": {
+          "block": "Kalibrierung Klappe",
+          "port": 0
+        },
+        "to": {
+          "block": "Klappe + Kalibrierung",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Klappe + Kalibrierung",
           "port": 0
         },
         "to": {
@@ -250,66 +321,34 @@
           "port": 0
         },
         "to": {
-          "block": "A0 in V",
+          "block": "A0 → cm ×0.0674",
           "port": 0
         }
       },
       {
         "from": {
-          "block": "A0 in V",
+          "block": "A0 → cm ×0.0674",
           "port": 0
         },
         "to": {
-          "block": "y in cm ×13.8",
+          "block": "Höhe h in cm",
+          "port": 0
+        },
+        "name": "h"
+      },
+      {
+        "from": {
+          "block": "A0 → cm ×0.0674",
+          "port": 0
+        },
+        "to": {
+          "block": "To Workspace h",
           "port": 0
         }
       },
       {
         "from": {
-          "block": "y in cm ×13.8",
-          "port": 0
-        },
-        "to": {
-          "block": "y in cm",
-          "port": 0
-        },
-        "name": "y"
-      },
-      {
-        "from": {
-          "block": "Klappe + Trimmung",
-          "port": 0
-        },
-        "to": {
-          "block": "Klappe in °",
-          "port": 0
-        }
-      },
-      {
-        "from": {
-          "block": "Lüfter u in %",
-          "port": 0
-        },
-        "to": {
-          "block": "Verlauf",
-          "port": 0
-        },
-        "name": "u"
-      },
-      {
-        "from": {
-          "block": "Klappe + Trimmung",
-          "port": 0
-        },
-        "to": {
-          "block": "Verlauf",
-          "port": 1
-        },
-        "name": "φ"
-      },
-      {
-        "from": {
-          "block": "y in cm ×13.8",
+          "block": "A0 → cm ×0.0674",
           "port": 0
         },
         "to": {
@@ -319,7 +358,17 @@
       },
       {
         "from": {
-          "block": "Lüfter u in %",
+          "block": "Ventilatorleistung u in %",
+          "port": 0
+        },
+        "to": {
+          "block": "Ventilatorleistung u",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Ventilatorleistung u in %",
           "port": 0
         },
         "to": {
@@ -329,7 +378,27 @@
       },
       {
         "from": {
-          "block": "Klappe + Trimmung",
+          "block": "Ventilatorleistung u in %",
+          "port": 0
+        },
+        "to": {
+          "block": "Verlauf",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Klappe + Kalibrierung",
+          "port": 0
+        },
+        "to": {
+          "block": "Klappenposition φ",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Klappe + Kalibrierung",
           "port": 0
         },
         "to": {
@@ -339,12 +408,12 @@
       },
       {
         "from": {
-          "block": "y in cm ×13.8",
+          "block": "Klappe + Kalibrierung",
           "port": 0
         },
         "to": {
-          "block": "To Workspace y",
-          "port": 0
+          "block": "Verlauf",
+          "port": 1
         }
       }
     ],
@@ -355,7 +424,7 @@
         "y": -60,
         "w": 0,
         "h": 0,
-        "text": "Handbetrieb: Lüfter und Klappe mit Schiebern, Abstand y live",
+        "text": "Handbetrieb: Ventilator und Klappe mit Schiebern, Höhe h live (wie DFRS_Strecke_26a)",
         "size": 18,
         "color": "#111827",
         "bold": true
@@ -366,17 +435,17 @@
         "y": -36,
         "w": 0,
         "h": 0,
-        "text": "Pins und Umrechnungen wie DFRS_Strecke_21b_red.slx (Lüfter D5, Klappe D9, UB800 an A0). Hardware ▸ Verbinden, dann Echtzeit; läuft bis Stopp.\nLüfter mit ↑/↓, Klappe mit Bild↑/Bild↓. Stopp gibt die Pins frei: Lüfter aus, Servo ohne Pulse.",
+        "text": "Pins und Umrechnungen wie DFRS_Strecke_26a.slx: Ventilator PWM D5 (u · 2,55) und Relais D4, Klappe Servo D9 (φ + Kalibrierung 90°), Höhensensor A0 · 0,0674 → cm.\nHardware ▸ Verbinden, dann Echtzeit; läuft bis Stopp. Ventilator mit ↑/↓, Klappe mit Bild↑/Bild↓, Doppelklick auf den Schalter: Ventilator aus/ein. Stopp: alle Ausgänge aus.",
         "size": 12,
         "color": "#475569"
       },
       {
         "type": "text",
         "x": 20,
-        "y": 680,
+        "y": 740,
         "w": 0,
         "h": 0,
-        "text": "Nicht aus der DFRS-Vorlage, bitte prüfen: Schieber in Schritten von 1 % bzw. 1°, Klappe stufenlos 0 … 60° (Vorlage: Stellungen 0/30/60°).",
+        "text": "Nicht aus 26a: Tasten, Schieber in Schritten von 1 % bzw. 1°, Scope „Verlauf“. Kalibrierung als Schieber (26a: Konstante 90), damit sie sich am Aufbau einstellen lässt.",
         "size": 12,
         "color": "#b45309"
       }

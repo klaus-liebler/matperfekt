@@ -18,8 +18,16 @@ describe('Modellbau-Servo', () => {
     expect(servoUs(2000, 1000, 1)).toBe(1994);        // umgekehrte Richtung
   });
 
-  it('Pins am Gerät: Modus 12, Ausgang, Pulsbreiten im Feld freq; Standard Pin 2, 1000 … 2000 µs', () => {
-    expect(ioPins([servo('Klappe')])).toEqual([{ block: 'Klappe', pin: 2, mode: SERVO_MODE, freq: 1000 + 2000 * 65536, output: true }]);
+  it('Standard wie Arduino Servo.write und Simulink „Standard Servo Write“: 0° = 544 µs, 90° = 1472 µs, 180° = 2400 µs', () => {
+    const f = ioPins([servo('Klappe')])[0].freq, lo = f % 65536, hi = Math.floor(f / 65536);
+    expect([lo, hi]).toEqual([544, 2400]);
+    expect([0, 90, 180].map(d => servoUs(lo, hi, d))).toEqual([544, 1472, 2400]);
+    // Arduino: map(angle, 0, 180, 544, 2400) rechnet ganzzahlig abgeschnitten, hier gerundet: höchstens 1 µs Unterschied
+    for (let d = 0; d <= 180; d++) expect(Math.abs(servoUs(lo, hi, d) - (544 + Math.trunc((2400 - 544) * d / 180)))).toBeLessThanOrEqual(1);
+  });
+
+  it('Pins am Gerät: Modus 12, Ausgang, Pulsbreiten im Feld freq; Standard Pin 2', () => {
+    expect(ioPins([servo('Klappe')])).toEqual([{ block: 'Klappe', pin: 2, mode: SERVO_MODE, freq: 544 + 2400 * 65536, output: true }]);
     expect(ioPins([servo('K', { Pin: 5, MinPuls: 500, MaxPuls: 2500 })])[0].freq).toBe(servoConfig(500, 2500));
     expect(servoConfig(500, 2500) % 65536).toBe(500);
   });

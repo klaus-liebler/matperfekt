@@ -40,16 +40,23 @@ describe('Praktikum: DFRS-Strecke am Arduino Mega', () => {
     expect(last(r, 'To Workspace y')).toBe(Math.floor(volt(2.5) * 13.8));
   });
 
-  it('Klappe: Stellung 1, 2, 3 (Bild auf/ab) gibt 0°, 30°, 60° an den Servo, Start 0°', () => {
-    expect([1, 2, 3].map(k => last(simulateIn(dn, withInputs({ Klappenstellung: k })), 'Klappe in °'))).toEqual([0, 30, 60]);
+  it('Klappe: Stellung 1, 2, 3 (Bild auf/ab) gibt 0°, 30°, 60° plus Kalibrierung 90° an den Servo, Start 0°', () => {
+    expect([1, 2, 3].map(k => last(simulateIn(dn, withInputs({ Klappenstellung: k })), 'Klappe in °'))).toEqual([90, 120, 150]);
     expect(model.blocks.find(b => b.id === 'Klappenstellung')!.params.Startwert).toBe(1);
   });
 
-  it('Trimmung Klappe (−30…+90°, Start 0) gleicht die Nullstellung aus; Bereiche Eingabe, Regelstrecke, Ausgabe', () => {
-    const trim = model.blocks.find(b => b.id === 'Trimmung Klappe')!;
-    expect([trim.type, trim.params.Startwert, trim.params.Min, trim.params.Max]).toEqual(['VariableValue', 0, -30, 90]);
-    expect(last(simulateIn(dn, withInputs({ Klappenstellung: 2, 'Trimmung Klappe': -5 })), 'Klappe in °')).toBe(25);
+  it('Kalibrierung Klappe (0…180°, Start 90° wie DFRS_Strecke_26a) gleicht die Nullstellung aus; Bereiche Eingabe, Regelstrecke, Ausgabe', () => {
+    const cal = model.blocks.find(b => b.id === 'Kalibrierung Klappe')!;
+    expect([cal.type, cal.params.Startwert, cal.params.Min, cal.params.Max]).toEqual(['VariableValue', 90, 0, 180]);
+    expect(last(simulateIn(dn, withInputs({ Klappenstellung: 2, 'Kalibrierung Klappe': 85 })), 'Klappe in °')).toBe(115);
+    expect(model.blocks.find(b => b.id === 'Servo Klappe D9')!.params).toMatchObject({ MinPuls: 544, MaxPuls: 2400 });
     expect(model.shapes!.filter(s => s.title).map(s => s.title!.split(':')[0])).toEqual(['Eingabe', 'Regelstrecke', 'Regelstrecke', 'Ausgabe']);
+  });
+
+  it('Relais Motor D4 startet eingeschaltet wie in DFRS_Strecke_26a (Handschalter auf der Konstanten 1); Doppelklick schaltet aus', () => {
+    expect(simulateIn(dn, withInputs({})).recorded.get('Relais_Motor D4')!.every(v => v === 1)).toBe(true);
+    const off = { ...model, blocks: model.blocks.map(b => b.id === 'Switch Ein/Aus' ? { ...b, params: { ...b.params, Stellung: 0 } } : b) };
+    expect(simulateIn(dn, off).recorded.get('Relais_Motor D4')!.every(v => v === 0)).toBe(true);
   });
 
   it('Kennlinie HFM5 hält die Ränder (Clip wie im Original)', async () => {

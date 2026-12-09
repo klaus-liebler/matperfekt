@@ -41,7 +41,7 @@ enum { MT_CAP_DI = 1, MT_CAP_DO = 2, MT_CAP_AI = 4, MT_CAP_PWM = 8, MT_CAP_RGB =
 /** MT_IO_COUNT: Pulszähler, zählt steigende Flanken (Pull-up an); gelesen wird der Zählerstand mod 65536 (Drehzahl aus der Differenz).
  *  Fähigkeit MT_CAP_CNT, Arduino Mega: die Pins mit externem Interrupt (2, 3, 18…21). */
 /** MT_IO_SERVO: Modellbau-Servo, Wert = Winkel in ganzen Grad 0…180, Puls alle 20 ms (50 Hz).
-    Im Feld freq_hz: Bit 0…15 Pulsbreite bei 0° in µs, Bit 16…31 bei 180° (Standard 1000 und 2000). Wert 0…180 linear dazwischen. */
+    Im Feld freq_hz: Bit 0…15 Pulsbreite bei 0° in µs, Bit 16…31 bei 180° (App-Standard 544 und 2400 wie die Arduino-Servo-Bibliothek). Wert 0…180 linear dazwischen. */
 enum { MT_IO_DI = 1, MT_IO_DO = 2, MT_IO_AI = 3, MT_IO_PWM = 4, MT_IO_DI_PULLUP = 5, MT_IO_DI_PULLDOWN = 6,
        MT_IO_RGB_R = 7, MT_IO_RGB_G = 8, MT_IO_RGB_B = 9, MT_IO_ENC_A = 10, MT_IO_ENC_B = 11, MT_IO_SERVO = 12, MT_IO_COUNT = 13 };
 static inline bool mt_io_rgb(uint8_t mode) { return mode >= MT_IO_RGB_R && mode <= MT_IO_RGB_B; }

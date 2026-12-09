@@ -10,7 +10,9 @@ export const ENC_MODES = [10, 11];
 export const SERVO_MODE = 12;
 /** Pulszähler (steigende Flanken); gelesen wird der Zählerstand modulo 65536 */
 export const COUNT_MODE = 13;
-export const SERVO_US = { min: 1000, max: 2000, lo: 400, hi: 2600 };
+/** Pulsbreiten des Servos in µs: Standard wie die Arduino-Servo-Bibliothek und der Simulink-Block „Standard Servo Write“
+ *  (MIN_PULSE_WIDTH 544, MAX_PULSE_WIDTH 2400; Klaus, 9.12.2026: mit 1000 … 2000 µs drehte das Servo zu wenig). lo/hi: erlaubter Bereich */
+export const SERVO_US = { min: 544, max: 2400, lo: 400, hi: 2600 };
 /** Feld freq des Servos: Bit 0…15 Pulsbreite bei 0° in µs, Bit 16…31 bei 180° */
 export const servoConfig = (min: number, max: number) => (Math.round(min) & 0xFFFF) + (Math.round(max) & 0xFFFF) * 65536;
 /** Pulsbreite in µs für den Winkel in Grad, wie die Firmware (mt_servo_us in firmware/common/mt_protocol.h) */

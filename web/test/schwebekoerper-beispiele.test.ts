@@ -1,5 +1,5 @@
-// Beispiele im Ordner examples/schwebekörper: Pins und Umrechnungen wie die DFRS-Strecke (praktikum-dfrs-strecke,
-// Nachbau von DFRS_Strecke_21b_red.slx), Rechnen ohne Board, Skript-Vorlage „auswertung“ mit Mess- und Beispieldaten.
+// Beispiele im Ordner examples/schwebekörper: Pins, Umrechnungen und Relais wie DFRS_Strecke_26a.slx (Klaus' aktuelles
+// Simulink-Modell), Rechnen ohne Board, Skript-Vorlage „auswertung“ mit Mess- und Beispieldaten.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -23,37 +23,50 @@ describe('Schwebekörper-Beispiele (examples/schwebekörper)', () => {
     expect(Object.keys(models).filter(f => /schwebe|dfrs|kennlinie-(luefter|klappe)|handbetrieb/.test(f) && !f.startsWith(S))).toEqual([]);
   });
 
+  // Werte aus DFRS_Strecke_26a.slx (Klaus, 9.12.2026; die Datei liegt nicht im Repo):
+  //   A0 (0…1023) · 0,0674 → Höhe h in cm; Schieber u 0…100 % (Start 20) · 2,55 → PWM D5; Handschalter 1/0 → Digitaler Ausgang
+  //   D4 (Relais Ventilator, Start ein); Schieber φ 0…90° (Start 30) + Kalibrierung 90 → Standard Servo Write D9; Abtastzeit 0,1 s
+  const S26A = { cm: 0.0674, pwm: 2.55, uStart: 20, phiMax: 90, phiStart: 30, kalibrierung: 90, step: 0.1 };
   for (const name of ['handbetrieb', 'kennlinie-luefter', 'kennlinie-klappe']) {
-    it(`${name}: Pins und Umrechnungen wie die DFRS-Strecke`, () => {
+    it(`${name}: Pins, Umrechnungen und Relais wie DFRS_Strecke_26a`, () => {
       const m = models[`${S}${name}.mpm.json`];
-      expect(m.board).toBe('mega2560');
-      // Lüfter D5 mit u in % · 2,55 · 4095/255, Klappe D9 (+ Trimmung), UB800 an A0 · 5/1023 · 13,8 → cm
+      expect([m.board, m.step]).toEqual(['mega2560', S26A.step]);
       expect(byType(m, 'PwmOut').map(b => b.params.Pin)).toEqual([5]);
-      expect(byType(m, 'Servo').map(b => b.params.Pin)).toEqual([9]);
+      expect(byType(m, 'DigitalOut').map(b => b.params.Pin)).toEqual([4]);
+      expect(byType(m, 'Servo').map(b => [b.params.Pin, b.params.MinPuls, b.params.MaxPuls])).toEqual([[9, 544, 2400]]);
       expect(byType(m, 'AnalogIn').map(b => [b.params.Pin, b.params.Max])).toEqual([[54, 1023]]);
-      for (const [id, p] of [['u ×2.55', 'K'], ['0…255 → 0…4095', 'K'], ['A0 in V', 'K'], ['y in cm ×13.8', 'K']] as const)
-        expect(param(m, id, p), `${name}: ${id}`).toBe(param(dfrs, id, p));
-      expect(m.blocks.find(b => b.id === 'Trimmung Klappe')?.params).toEqual(dfrs.blocks.find(b => b.id === 'Trimmung Klappe')?.params);
+      expect([param(m, 'A0 → cm ×0.0674', 'K'), param(m, 'u ×2.55', 'K'), param(m, '0…255 → 0…4095', 'K')]).toEqual([S26A.cm, S26A.pwm, 16.058824]);
+      expect([param(m, 'Kalibrierung Klappe', 'Startwert'), param(m, 'Kalibrierung Klappe', 'Min'), param(m, 'Kalibrierung Klappe', 'Max')]).toEqual([S26A.kalibrierung, 0, 180]);
     });
   }
 
-  it('Kennlinie Klappe: Stellungen 0/30/60° und Lüfter 50 % wie im Praktikum', () => {
-    const m = models[`${S}kennlinie-klappe.mpm.json`], k = m.blocks.find(b => b.type === 'CharacteristicSweep')!.params;
-    expect([k.u_Start, k.u_Ende, k.Schrittweite]).toEqual([0, 60, 30]);
-    expect([param(dfrs, '0°', 'Wert'), param(dfrs, '30°', 'Wert'), param(dfrs, '60°', 'Wert')]).toEqual([0, 30, 60]);
-    expect(param(m, 'Lüfter 50 %', 'Wert')).toBe(param(dfrs, 'Step', 'Anfangswert'));
-  });
-
-  it('Handbetrieb: läuft bis Stopp, Schieber 0 … 100 % und 0 … 60°, schreibt u, phi, y', async () => {
+  it('Ohne Board: Relais D4 ein, Servo bekommt φ + 90°, PWM = u · 2,55 · 4095/255, h = A0 · 0,0674', async () => {
     const m = models[`${S}handbetrieb.mpm.json`];
     expect(m.untilStop).not.toBe(false);   // Hardware-Läufe enden mit Stopp (Vorgabe)
-    expect([param(m, 'Lüfter u in %', 'Min'), param(m, 'Lüfter u in %', 'Max'), param(m, 'Klappe φ in °', 'Max')]).toEqual([0, 100, 60]);
-    // Ohne Board: Eingänge liefern den Testwert, gerechnet wird trotzdem
-    const r = await simulateIn(dn, { ...m, untilStop: false, stopTime: 1 });
-    expect([...r.recorded.keys()]).toEqual(expect.arrayContaining(['To Workspace u', 'To Workspace phi', 'To Workspace y', 'PWM Lüfter D5', 'Servo Klappe D9']));
-    expect(r.recorded.get('To Workspace y')!.every(v => v === 0)).toBe(true);   // Testwert 0
-    expect(r.recorded.get('PWM Lüfter D5')!.every(v => v === 0)).toBe(true);    // Schieber auf 0 %: Lüfter aus
+    expect([param(m, 'Ventilatorleistung u in %', 'Startwert'), param(m, 'Ventilatorleistung u in %', 'Max'), param(m, 'Klappenposition φ in °', 'Startwert'), param(m, 'Klappenposition φ in °', 'Max')])
+      .toEqual([S26A.uStart, 100, S26A.phiStart, S26A.phiMax]);
+    const withA0 = { ...m, untilStop: false, stopTime: 1, blocks: m.blocks.map(b => b.id === 'A0' ? { ...b, params: { ...b.params, Testwert: 2048 } } : b) };
+    const r = await simulateIn(dn, withA0), last = (id: string) => r.recorded.get(id)!.at(-1)!;
+    expect(last('Relais Ventilator D4')).toBe(1);
+    expect(last('Servo Klappe D9')).toBe(S26A.phiStart + S26A.kalibrierung);
+    expect(last('PWM Ventilator D5')).toBeCloseTo(S26A.uStart * 2.55 * 4095 / 255, 3);
+    expect(last('To Workspace h')).toBeCloseTo(Math.round(2048 / 4095 * 1023) * S26A.cm, 1);   // Testwert 0…4095 → 0…1023
+    expect([...r.recorded.keys()]).toEqual(expect.arrayContaining(['To Workspace u', 'To Workspace phi', 'To Workspace h']));
+    // Handschalter auf „Aus“: Relais aus
+    const off = { ...withA0, blocks: withA0.blocks.map(b => b.id === 'Schalter Ventilator Ein/Aus' ? { ...b, params: { Stellung: 1 } } : b) };
+    expect((await simulateIn(dn, off)).recorded.get('Relais Ventilator D4')!.every(v => v === 0)).toBe(true);
   }, 60_000);
+
+  it('Kennlinie Klappe: 0 … 90° in Schritten von 30° bei Ventilator 20 % (Schieberbereich und Startwert in 26a)', () => {
+    const m = models[`${S}kennlinie-klappe.mpm.json`], k = m.blocks.find(b => b.type === 'CharacteristicSweep')!.params;
+    expect([k.u_Start, k.u_Ende, k.Schrittweite]).toEqual([0, S26A.phiMax, 30]);
+    expect(param(m, 'Ventilator 20 %', 'Wert')).toBe(S26A.uStart);
+  });
+
+  it('alle Mega-Modelle im Ordner schalten das Relais D4 ein (sonst läuft der Ventilator nicht)', () => {
+    for (const [f, m] of Object.entries(models).filter(([f, m]) => f.startsWith(S) && m.board === 'mega2560'))
+      expect(byType(m, 'DigitalOut').map(b => b.params.Pin), f).toEqual([4]);
+  });
 });
 
 describe('Skript-Vorlage auswertung.cs', () => {
@@ -82,10 +95,10 @@ describe('Skript-Vorlage auswertung.cs', () => {
 
   it('mit Kennlinien-CSV aus „Kennlinie messen“: Messpunkte statt Beispiel', async () => {
     const csv = 'u;y;Streuung;Wartezeit_s;Richtung;eingeschwungen\n0;40;0.2;3;auf;1\n50;30;0.3;3;auf;1\n100;20;0.4;3;auf;1\n';
-    const r = await run({ 'Kennlinie_Lüfter-kennlinie.csv': csv });
+    const r = await run({ 'Kennlinie_Ventilator-kennlinie.csv': csv });
     expect(r.ok, r.error).toBe(true);
-    expect(r.printed.join('\n')).not.toMatch(/Keine Kennlinie „Kennlinie_Lüfter/);
+    expect(r.printed.join('\n')).not.toMatch(/Keine Kennlinie „Kennlinie_Ventilator/);
     expect(r.printed.join('\n')).toMatch(/Keine Kennlinie „Kennlinie_Klappe/);
-    expect(r.figures[2].axes[0].title).toBe('Lüfter → Abstand (Klappe 0°)');
+    expect(r.figures[2].axes[0].title).toBe('Ventilator → Höhe (Klappe 0°)');
   }, 120_000);
 });

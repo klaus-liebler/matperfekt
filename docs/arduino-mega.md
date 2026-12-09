@@ -65,37 +65,55 @@ Teiler 64, 8 Bit):
   meldet es, wenn ein anderer Block am selben Timer etwas anderes will.
 - Test als Beispiel: `web/test/mega-pins.test.ts` (Pinnamen, Timer und Frequenzen, Rundung 0/255).
 
-## Anschlussplan Schwebekörper
+## Anschlussplan Schwebekörper (DFRS_Strecke_26a)
 
-Klappe: Die Mechanik hat nicht immer eine genaue Nullstellung. In beiden Schwebekörper-Beispielen addiert „Trimmung Klappe“
-(Schieber, −30 … +90°, Start 0) einen festen Winkel vor dem Servo; einmal am Aufbau einstellen, dann Modell speichern.
+Vorlage ist Klaus' Simulink-Modell `DFRS_Strecke_26a.slx` (9.12.2026; ersetzt `DFRS_Strecke_21b_red.slx` als Quelle für die
+Pins). Ausgelesen ohne MATLAB (die `.slx` ist ein ZIP, Blöcke in `simulink/systems/system_root.xml`):
 
+| Simulink 26a | Pin | MatPerfekt (`examples/schwebekörper/handbetrieb`) |
+|---|---|---|
+| Analog Input, uint16 → Gain 0,0674 → Display „Höhe h [cm]“, To Workspace `h` | A0 | Analoger Eingang (Max 1023) → Gain 0,0674 → „Höhe h in cm“, `h` |
+| Slider Gain „Ventilatorleistung [%]“ 0 … 100, Start 20 → Gain 2,55 → PWM (490,2 Hz) | D5 | Schieber 0 … 100 %, Start 20 → · 2,55 → · 4095/255 → PWM-Ausgang (Standardfrequenz 490 Hz) |
+| Constant 1 / Constant 0 → Manual Switch „Schalter Ventilator Ein/Aus“ (oben, also 1) → Digital Output | **D4** | Konstanten 1/0 → Handschalter (Start oben = ein) → Digitaler Ausgang „Relais Ventilator D4“ |
+| Slider Gain „Klappenposition [°]“ 0 … 90, Start 30 + Constant „Kalibrierung“ 90 → Standard Servo Write | D9 | Schieber 0 … 90°, Start 30 + „Kalibrierung Klappe“ (Schieber 0 … 180°, Start 90) → Modellbau-Servo 544 … 2400 µs |
+| Abtastzeit 0,1 s, Stoppzeit inf | – | Schrittweite 0,1 s, „Endzeit unbestimmt“ |
 
-Beispiel `schwebekörper/schwebekoerper-mega` (weitere im Ordner `examples/schwebekörper`: Kennlinien, Handbetrieb, Auswertung): PI-Regler im Browser, Höhe in Prozent, Störklappe von Hand. Pins wie an der
-DFRS-Strecke (`DFRS_Strecke_21b_red.slx`, unten): Lüfter D5, Höhe A0, Klappe D9.
+Unterschiede zur bisherigen Annahme (nach 21b, bis 9.12.):
+
+- **Relais D4:** Der Ventilator bekommt nur Strom, wenn D4 = 1 ist. In 26a steht der Schalter beim Start auf Ein. In
+  `handbetrieb`, `kennlinie-luefter`, `kennlinie-klappe` fehlte das Relais, in `praktikum-dfrs-strecke` stand der Schalter auf Aus:
+  Darum lief der Ventilator nicht. Jetzt schalten alle Mega-Beispiele D4 ein (Test prüft es); Stopp schaltet es wieder aus.
+- **Servo:** Simulink „Standard Servo Write“ und die Arduino-Servo-Bibliothek setzen 0 … 180° auf 544 … 2400 µs um
+  (`map(Winkel, 0, 180, 544, 2400)`). MatPerfekt nahm 1000 … 2000 µs, das Servo drehte nur gut die Hälfte. Neuer Standard des
+  Blocks: 544 … 2400 µs (MinPuls/MaxPuls), 90° = 1472 µs. Die Firmware bekommt die Pulsbreiten von der App, sie bleibt gleich.
+- **Kalibrierung:** Die Klappe sitzt bei Servo 90°: 26a addiert 90° zur Klappenposition. Statt „Trimmung Klappe“ (−30 … +90°,
+  Start 0) heißt der Schieber jetzt „Kalibrierung Klappe“, 0 … 180°, Start 90. Die Anzeige „Klappenposition φ“ und `phi` zeigen
+  wie in 26a den Winkel am Servo (90 … 180°).
+- **Sensor:** 26a nennt das Signal Höhe h und rechnet mit 0,0674 cm je Stufe (vorher 5/1023 · 13,8 = 0,06745 als „Abstand y“).
+
+`schwebekoerper-mega` (PI-Regler im Browser) bleibt bei der Höhe in Prozent, weil der Regler darauf eingestellt ist; Relais,
+Servo und Kalibrierung wie oben.
 
 ```text
                     Arduino Mega 2560
                  +---------------------+
  Höhensensor --->| A0 (PF0)            |   Sensor 0 … 5 V, Versorgung 5 V vom Mega
  (Analogausgang) |                     |
-                 | D5 (PE3, Timer 3) ->|---> PWM-Eingang des 4-Pin-Lüfters (blaue Ader), 490 Hz
+                 | D4 (PG5) ---------->|---> Relais des Ventilators (1 = Strom ein)
+                 | D5 (PE3, Timer 3) ->|---> PWM-Eingang des Ventilators, 490 Hz
                  | D9  ----------------|---> Signal des Servos (gelb/weiß)
-                 | GND ----------------|---+--- GND Lüfter-Netzteil (12 V)
+                 | GND ----------------|---+--- GND Ventilator-Netzteil (12 V)
                  +---------------------+   +--- GND Servo-Versorgung (5 V, mind. 1 A)
 ```
 
-- Lüfter mit 12 V aus eigenem Netzteil; nur das PWM-Signal und GND gehen an den Mega. Der PWM-Eingang von 4-Pin-Lüftern
-  hat einen eigenen Pull-up und verträgt die 5 V des Mega.
+- Ventilator mit 12 V aus eigenem Netzteil über das Relais an D4; PWM-Signal und GND gehen an den Mega.
 - Servo aus eigener 5-V-Quelle (zieht beim Anlaufen über 500 mA, der USB-Anschluss bricht sonst ein). GND gemeinsam.
-- PWM wie beim Arduino mit 490 Hz. Die Spezifikation für 4-Pin-Lüfter nennt 21 … 28 kHz; viele Lüfter regeln auch mit
-  490 Hz, manche pfeifen dabei oder laufen unten nicht sauber. Dann am Block „Lüfter“ die Frequenz auf 25000 stellen
-  (geht an D5, Timer 3; D2 und D3 laufen dann mit derselben Frequenz).
-- Lüfter mit 3-Pin-Anschluss: über einen Logic-Level-MOSFET schalten; 490 Hz passt.
+- PWM wie beim Arduino mit 490 Hz (wie in 26a). Pfeift ein 4-Pin-Lüfter oder läuft er unten nicht sauber, am PWM-Block die
+  Frequenz auf 25000 stellen (geht an D5, Timer 3; D2 und D3 laufen dann mit derselben Frequenz).
 
-Der Servo-Block nimmt den Winkel 0 … 180° (im Beispiel 0 … 90° am Schieberegler „Klappe“) und macht daraus Pulse von
-1,0 … 2,0 ms alle 20 ms. Bis zum ersten Wert und wenn der Browser schweigt (0,5 s), kommen keine Pulse: Die Klappe bleibt
-stehen, statt gegen den Anschlag zu fahren.
+Der Servo-Block nimmt den Winkel 0 … 180° und macht daraus Pulse von 0,544 … 2,4 ms alle 20 ms (wie die Arduino-Servo-Bibliothek).
+Bis zum ersten Wert und wenn der Browser schweigt (0,5 s), kommen keine Pulse: Die Klappe bleibt stehen, statt gegen den
+Anschlag zu fahren. **Stopp** gibt alle Pins frei: Relais und PWM aus, Servo ohne Pulse.
 
 ## Anschlussplan DFRS-Strecke (Verdichter, Praktikum)
 
@@ -108,9 +126,9 @@ Beispiel `schwebekörper/praktikum-dfrs-strecke` (Nachbau von `DFRS_Strecke_21b_
 | A2 (56) | Analoger Eingang, Max 1023 | Druck p1 vor dem Verdichter | wie p2, dann · (−1): Saugseite negativ |
 | A3 (57) | Analoger Eingang, Max 1023 | Luftmassenstrom m1 (HFM5) | · 5/1023 V → Kennlinie → kg/h |
 | D2 | – | Tacho | im Praktikum bewusst nicht ausgewertet (Block „Drehzahl (Pulszähler)“ ginge an D2) |
-| D4 | Digitaler Ausgang | Relais Motor (Ein/Aus) | Handschalter |
+| D4 | Digitaler Ausgang | Relais Motor (Ein/Aus) | Handschalter, startet auf Ein wie in 26a (Doppelklick: aus) |
 | D5 | PWM-Ausgang, 490 Hz | Lüfter/Verdichter u in % | · 2,55 (0…255) · 4095/255 |
-| D9 | Modellbau-Servo | Klappe φ in Grad | Praktikumsstellungen 0°, 30°, 60° (Bild auf/ab), Start 0° |
+| D9 | Modellbau-Servo, 544 … 2400 µs | Klappe φ in Grad | Praktikumsstellungen 0°, 30°, 60° (Bild auf/ab), Start 0°, plus Kalibrierung 90° wie in 26a |
 
 Im Reiter **Hardware**: Zielhardware Arduino Mega, **Verbinden**, dann **Echtzeit**. „Endzeit unbestimmt“ ist an:
 Der Lauf endet mit Stopp (im Original Stoppzeit inf).

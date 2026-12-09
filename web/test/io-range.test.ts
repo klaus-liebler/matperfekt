@@ -23,7 +23,7 @@ describe('Wertebereiche der Hardware-Blöcke', () => {
     expect(byType.get('DigitalOut')!.range).toContain('0,5');
     // Servo: der Text folgt den eingestellten Pulsbreiten
     const servo = byType.get('Servo')!;
-    expect(rangeOf(servo, {})).toContain('0 … 180° → 1,0 … 2,0 ms');
+    expect(rangeOf(servo, {})).toContain('0 … 180° → 0,544 … 2,4 ms');   // wie die Arduino-Servo-Bibliothek
     expect(rangeOf(servo, { MinPuls: 500, MaxPuls: 2500 })).toContain('0,5 … 2,5 ms');
     expect(rangeOf(servo, { MinPuls: 2000, MaxPuls: 1250 })).toContain('2,0 … 1,25 ms');
     // Analoger Eingang: Max steht standardmäßig auf dem größten Messwert

@@ -541,7 +541,7 @@ export const library: BlockType[] = [
   { type: 'Servo', category: 'Hardware', label: 'Modellbau-Servo', inputs: 1, outputs: 0, directFeedthrough: true, record: true,
     range: r => `0 … 180° → ${ms(r.p.MinPuls)} … ${ms(r.p.MaxPuls)} ms, alle 20 ms (50 Hz); auf ganze Grad gerundet, begrenzt`,
     params: [{ name: 'Pin', default: SERVO_PIN, help: 'Signalleitung des Servos (meist gelb oder weiß). Versorgung (rot, 5 V) besser nicht vom Board: Servos ziehen beim Anlaufen über 500 mA' },
-      { name: 'MinPuls', default: SERVO_US.min, help: `Pulsbreite in µs bei 0°. Viele Servos fahren mit ${SERVO_US.lo + 100} … ${SERVO_US.hi - 100} µs weiter als mit 1000 … 2000 µs; am Anschlag brummt das Servo` },
+      { name: 'MinPuls', default: SERVO_US.min, help: `Pulsbreite in µs bei 0°. Standard ${SERVO_US.min} … ${SERVO_US.max} µs wie die Arduino-Servo-Bibliothek (write(Winkel)) und Simulink. Brummt das Servo am Anschlag, den Bereich verkleinern (oft 1000 … 2000 µs für ±45°)` },
       { name: 'MaxPuls', default: SERVO_US.max, help: 'Pulsbreite in µs bei 180°. Kleiner als MinPuls dreht die Richtung um' }] },
   // CAN (Simulation/CanBlocks.cs): Ohne Adapter kommt beim Empfangen an, was im selben Modell gesendet wird; in Echtzeit
   // bringt ein CAN-Adapter (CANable, hw/can.ts) die Botschaften vom Bus. Läuft nur in der Simulation, nicht auf dem Gerät.

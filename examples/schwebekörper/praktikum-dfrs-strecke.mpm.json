@@ -82,7 +82,7 @@
         "x": 340,
         "y": 270,
         "params": {
-          "Stellung": 0
+          "Stellung": 1
         }
       },
       {
@@ -193,20 +193,20 @@
         }
       },
       {
-        "id": "Trimmung Klappe",
+        "id": "Kalibrierung Klappe",
         "type": "VariableValue",
         "x": 620,
         "y": 318,
         "params": {
-          "Startwert": 0,
-          "Min": -30,
-          "Max": 90,
+          "Startwert": 90,
+          "Min": 0,
+          "Max": 180,
           "Skalierung": 0,
           "Schrittweite": 1
         }
       },
       {
-        "id": "Klappe + Trimmung",
+        "id": "Klappe + Kalibrierung",
         "type": "Sum",
         "x": 770,
         "y": 420,
@@ -229,7 +229,9 @@
         "x": 960,
         "y": 420,
         "params": {
-          "Pin": 9
+          "Pin": 9,
+          "MinPuls": 544,
+          "MaxPuls": 2400
         }
       },
       {
@@ -691,24 +693,24 @@
           "port": 0
         },
         "to": {
-          "block": "Klappe + Trimmung",
+          "block": "Klappe + Kalibrierung",
           "port": 0
         },
         "name": "phi_flap"
       },
       {
         "from": {
-          "block": "Trimmung Klappe",
+          "block": "Kalibrierung Klappe",
           "port": 0
         },
         "to": {
-          "block": "Klappe + Trimmung",
+          "block": "Klappe + Kalibrierung",
           "port": 1
         }
       },
       {
         "from": {
-          "block": "Klappe + Trimmung",
+          "block": "Klappe + Kalibrierung",
           "port": 0
         },
         "to": {
@@ -728,7 +730,7 @@
       },
       {
         "from": {
-          "block": "Klappe + Trimmung",
+          "block": "Klappe + Kalibrierung",
           "port": 0
         },
         "to": {

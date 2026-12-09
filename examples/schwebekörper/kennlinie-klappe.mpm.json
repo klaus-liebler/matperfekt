@@ -4,7 +4,7 @@
   "name": "kennlinie-klappe",
   "model": {
     "stopTime": 10,
-    "step": 0.01,
+    "step": 0.1,
     "solver": "rk4",
     "board": "mega2560",
     "blocks": [
@@ -12,7 +12,7 @@
         "id": "A0",
         "type": "AnalogIn",
         "x": 40,
-        "y": 300,
+        "y": 320,
         "params": {
           "Pin": 54,
           "Min": 0,
@@ -21,30 +21,21 @@
         }
       },
       {
-        "id": "A0 in V",
+        "id": "A0 → cm ×0.0674",
         "type": "Gain",
-        "x": 170,
-        "y": 300,
+        "x": 180,
+        "y": 320,
         "params": {
-          "K": 0.004887585532746823
+          "K": 0.0674
         }
       },
       {
-        "id": "y in cm ×13.8",
-        "type": "Gain",
-        "x": 300,
-        "y": 300,
-        "params": {
-          "K": 13.8
-        }
-      },
-      {
-        "id": "Lüfter 50 %",
+        "id": "Ventilator 20 %",
         "type": "Constant",
         "x": 470,
         "y": 120,
         "params": {
-          "Wert": 50
+          "Wert": 20
         }
       },
       {
@@ -66,7 +57,7 @@
         }
       },
       {
-        "id": "PWM Lüfter D5",
+        "id": "PWM Ventilator D5",
         "type": "PwmOut",
         "x": 910,
         "y": 120,
@@ -75,14 +66,32 @@
         }
       },
       {
+        "id": "Ventilator ein",
+        "type": "Constant",
+        "x": 630,
+        "y": 220,
+        "params": {
+          "Wert": 1
+        }
+      },
+      {
+        "id": "Relais Ventilator D4",
+        "type": "DigitalOut",
+        "x": 910,
+        "y": 220,
+        "params": {
+          "Pin": 4
+        }
+      },
+      {
         "id": "Kennlinie Klappe",
         "type": "CharacteristicSweep",
         "x": 470,
-        "y": 300,
+        "y": 320,
         "params": {
           "Startwert": 0,
           "u_Start": 0,
-          "u_Ende": 60,
+          "u_Ende": 90,
           "Schrittweite": 30,
           "Rueckweg": 1,
           "T_Summe": 4,
@@ -94,23 +103,23 @@
         }
       },
       {
-        "id": "Trimmung Klappe",
+        "id": "Kalibrierung Klappe",
         "type": "VariableValue",
         "x": 630,
-        "y": 380,
+        "y": 400,
         "params": {
-          "Startwert": 0,
-          "Min": -30,
-          "Max": 90,
+          "Startwert": 90,
+          "Min": 0,
+          "Max": 180,
           "Skalierung": 0,
           "Schrittweite": 1
         }
       },
       {
-        "id": "Klappe + Trimmung",
+        "id": "Klappe + Kalibrierung",
         "type": "Sum",
         "x": 780,
-        "y": 300,
+        "y": 320,
         "params": {
           "Vorzeichen2": 1
         }
@@ -119,16 +128,18 @@
         "id": "Servo Klappe D9",
         "type": "Servo",
         "x": 910,
-        "y": 300,
+        "y": 320,
         "params": {
-          "Pin": 9
+          "Pin": 9,
+          "MinPuls": 544,
+          "MaxPuls": 2400
         }
       },
       {
         "id": "Verlauf",
         "type": "Scope",
         "x": 630,
-        "y": 440,
+        "y": 480,
         "params": {
           "Eingaenge": 2
         }
@@ -141,29 +152,20 @@
           "port": 0
         },
         "to": {
-          "block": "A0 in V",
+          "block": "A0 → cm ×0.0674",
           "port": 0
         }
       },
       {
         "from": {
-          "block": "A0 in V",
-          "port": 0
-        },
-        "to": {
-          "block": "y in cm ×13.8",
-          "port": 0
-        }
-      },
-      {
-        "from": {
-          "block": "Lüfter 50 %",
+          "block": "Ventilator 20 %",
           "port": 0
         },
         "to": {
           "block": "u ×2.55",
           "port": 0
-        }
+        },
+        "name": "u"
       },
       {
         "from": {
@@ -181,20 +183,30 @@
           "port": 0
         },
         "to": {
-          "block": "PWM Lüfter D5",
+          "block": "PWM Ventilator D5",
           "port": 0
         }
       },
       {
         "from": {
-          "block": "y in cm ×13.8",
+          "block": "Ventilator ein",
+          "port": 0
+        },
+        "to": {
+          "block": "Relais Ventilator D4",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "A0 → cm ×0.0674",
           "port": 0
         },
         "to": {
           "block": "Kennlinie Klappe",
           "port": 0
         },
-        "name": "y"
+        "name": "h"
       },
       {
         "from": {
@@ -202,24 +214,24 @@
           "port": 0
         },
         "to": {
-          "block": "Klappe + Trimmung",
+          "block": "Klappe + Kalibrierung",
           "port": 0
         },
         "name": "φ"
       },
       {
         "from": {
-          "block": "Trimmung Klappe",
+          "block": "Kalibrierung Klappe",
           "port": 0
         },
         "to": {
-          "block": "Klappe + Trimmung",
+          "block": "Klappe + Kalibrierung",
           "port": 1
         }
       },
       {
         "from": {
-          "block": "Klappe + Trimmung",
+          "block": "Klappe + Kalibrierung",
           "port": 0
         },
         "to": {
@@ -239,7 +251,7 @@
       },
       {
         "from": {
-          "block": "y in cm ×13.8",
+          "block": "A0 → cm ×0.0674",
           "port": 0
         },
         "to": {
@@ -255,7 +267,7 @@
         "y": -60,
         "w": 0,
         "h": 0,
-        "text": "Kennlinie Klappe: Winkel φ in ° (D9) → Abstand y in cm (A0), Lüfter fest 50 %",
+        "text": "Kennlinie Klappe: φ in ° (D9) → Höhe h in cm (A0), Ventilator 20 %",
         "size": 18,
         "color": "#111827",
         "bold": true
@@ -266,17 +278,17 @@
         "y": -36,
         "w": 0,
         "h": 0,
-        "text": "Pins, Umrechnungen, Klappenstellungen 0/30/60° und Lüfter 50 % (Anfangswert des Sprungs) wie DFRS_Strecke_21b_red.slx. Doppelklick auf „Kennlinie Klappe“, Start.",
+        "text": "Pins und Umrechnungen wie DFRS_Strecke_26a.slx: Ventilator PWM D5 (u · 2,55) und Relais D4, Klappe Servo D9 (φ + Kalibrierung 90°), Höhensensor A0 · 0,0674 → cm.\nKlappe 0 … 90° in Schritten von 30° und Ventilator 20 % wie Bereich und Startwerte der Schieber in 26a. Doppelklick auf „Kennlinie Klappe“, Start.",
         "size": 12,
         "color": "#475569"
       },
       {
         "type": "text",
         "x": 20,
-        "y": 520,
+        "y": 560,
         "w": 0,
         "h": 0,
-        "text": "Nicht aus der DFRS-Vorlage, bitte prüfen: T_Σ 4 s, Mittelung 1 s, Abstand 5 cm. y Max fehlt in der Vorlage: bitte eintragen.",
+        "text": "Nicht aus 26a, bitte prüfen: T_Σ 4 s, Mittelung 1 s, Abstand 5 cm. y Max fehlt in der Vorlage: bitte eintragen.\nHebt 20 % den Schwebekörper nicht an, „Ventilator 20 %“ erhöhen.",
         "size": 12,
         "color": "#b45309"
       }

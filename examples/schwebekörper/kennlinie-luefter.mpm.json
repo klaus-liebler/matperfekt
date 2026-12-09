@@ -4,7 +4,7 @@
   "name": "kennlinie-luefter",
   "model": {
     "stopTime": 10,
-    "step": 0.01,
+    "step": 0.1,
     "solver": "rk4",
     "board": "mega2560",
     "blocks": [
@@ -21,25 +21,16 @@
         }
       },
       {
-        "id": "A0 in V",
+        "id": "A0 → cm ×0.0674",
         "type": "Gain",
-        "x": 170,
+        "x": 180,
         "y": 120,
         "params": {
-          "K": 0.004887585532746823
+          "K": 0.0674
         }
       },
       {
-        "id": "y in cm ×13.8",
-        "type": "Gain",
-        "x": 300,
-        "y": 120,
-        "params": {
-          "K": 13.8
-        }
-      },
-      {
-        "id": "Kennlinie Lüfter",
+        "id": "Kennlinie Ventilator",
         "type": "CharacteristicSweep",
         "x": 470,
         "y": 120,
@@ -76,7 +67,7 @@
         }
       },
       {
-        "id": "PWM Lüfter D5",
+        "id": "PWM Ventilator D5",
         "type": "PwmOut",
         "x": 910,
         "y": 120,
@@ -85,32 +76,50 @@
         }
       },
       {
+        "id": "Ventilator ein",
+        "type": "Constant",
+        "x": 630,
+        "y": 220,
+        "params": {
+          "Wert": 1
+        }
+      },
+      {
+        "id": "Relais Ventilator D4",
+        "type": "DigitalOut",
+        "x": 910,
+        "y": 220,
+        "params": {
+          "Pin": 4
+        }
+      },
+      {
         "id": "Klappe 0°",
         "type": "Constant",
         "x": 470,
-        "y": 300,
+        "y": 320,
         "params": {
           "Wert": 0
         }
       },
       {
-        "id": "Trimmung Klappe",
+        "id": "Kalibrierung Klappe",
         "type": "VariableValue",
         "x": 630,
-        "y": 380,
+        "y": 400,
         "params": {
-          "Startwert": 0,
-          "Min": -30,
-          "Max": 90,
+          "Startwert": 90,
+          "Min": 0,
+          "Max": 180,
           "Skalierung": 0,
           "Schrittweite": 1
         }
       },
       {
-        "id": "Klappe + Trimmung",
+        "id": "Klappe + Kalibrierung",
         "type": "Sum",
         "x": 780,
-        "y": 300,
+        "y": 320,
         "params": {
           "Vorzeichen2": 1
         }
@@ -119,16 +128,18 @@
         "id": "Servo Klappe D9",
         "type": "Servo",
         "x": 910,
-        "y": 300,
+        "y": 320,
         "params": {
-          "Pin": 9
+          "Pin": 9,
+          "MinPuls": 544,
+          "MaxPuls": 2400
         }
       },
       {
         "id": "Verlauf",
         "type": "Scope",
         "x": 630,
-        "y": 440,
+        "y": 480,
         "params": {
           "Eingaenge": 2
         }
@@ -141,34 +152,24 @@
           "port": 0
         },
         "to": {
-          "block": "A0 in V",
+          "block": "A0 → cm ×0.0674",
           "port": 0
         }
       },
       {
         "from": {
-          "block": "A0 in V",
+          "block": "A0 → cm ×0.0674",
           "port": 0
         },
         "to": {
-          "block": "y in cm ×13.8",
+          "block": "Kennlinie Ventilator",
           "port": 0
-        }
+        },
+        "name": "h"
       },
       {
         "from": {
-          "block": "y in cm ×13.8",
-          "port": 0
-        },
-        "to": {
-          "block": "Kennlinie Lüfter",
-          "port": 0
-        },
-        "name": "y"
-      },
-      {
-        "from": {
-          "block": "Kennlinie Lüfter",
+          "block": "Kennlinie Ventilator",
           "port": 0
         },
         "to": {
@@ -193,7 +194,17 @@
           "port": 0
         },
         "to": {
-          "block": "PWM Lüfter D5",
+          "block": "PWM Ventilator D5",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Ventilator ein",
+          "port": 0
+        },
+        "to": {
+          "block": "Relais Ventilator D4",
           "port": 0
         }
       },
@@ -203,23 +214,24 @@
           "port": 0
         },
         "to": {
-          "block": "Klappe + Trimmung",
+          "block": "Klappe + Kalibrierung",
           "port": 0
-        }
+        },
+        "name": "φ"
       },
       {
         "from": {
-          "block": "Trimmung Klappe",
+          "block": "Kalibrierung Klappe",
           "port": 0
         },
         "to": {
-          "block": "Klappe + Trimmung",
+          "block": "Klappe + Kalibrierung",
           "port": 1
         }
       },
       {
         "from": {
-          "block": "Klappe + Trimmung",
+          "block": "Klappe + Kalibrierung",
           "port": 0
         },
         "to": {
@@ -229,7 +241,7 @@
       },
       {
         "from": {
-          "block": "Kennlinie Lüfter",
+          "block": "Kennlinie Ventilator",
           "port": 0
         },
         "to": {
@@ -239,7 +251,7 @@
       },
       {
         "from": {
-          "block": "y in cm ×13.8",
+          "block": "A0 → cm ×0.0674",
           "port": 0
         },
         "to": {
@@ -255,7 +267,7 @@
         "y": -60,
         "w": 0,
         "h": 0,
-        "text": "Kennlinie Lüfter: u in % (D5) → Abstand y in cm (A0), Klappe fest 0°",
+        "text": "Kennlinie Ventilator: u in % (D5) → Höhe h in cm (A0), Klappe 0°",
         "size": 18,
         "color": "#111827",
         "bold": true
@@ -266,17 +278,17 @@
         "y": -36,
         "w": 0,
         "h": 0,
-        "text": "Pins und Umrechnungen wie DFRS_Strecke_21b_red.slx. Hardware ▸ Verbinden, Doppelklick auf „Kennlinie Lüfter“, Start. Ergebnis: Tabelle, CSV, Workspace oder Block „Kennlinie“.",
+        "text": "Pins und Umrechnungen wie DFRS_Strecke_26a.slx: Ventilator PWM D5 (u · 2,55) und Relais D4, Klappe Servo D9 (φ + Kalibrierung 90°), Höhensensor A0 · 0,0674 → cm.\nHardware ▸ Verbinden, Doppelklick auf „Kennlinie Ventilator“, Start. Ergebnis: Tabelle, CSV, Workspace oder Block „Kennlinie“.",
         "size": 12,
         "color": "#475569"
       },
       {
         "type": "text",
         "x": 20,
-        "y": 520,
+        "y": 560,
         "w": 0,
         "h": 0,
-        "text": "Nicht aus der DFRS-Vorlage, bitte prüfen: Stufen 0 … 100 % in 10 %, T_Σ 4 s, Mittelung 1 s, Abstand 5 cm.\ny Max (knapp unter dem Rohrende) fehlt in der Vorlage: bitte eintragen.",
+        "text": "Nicht aus 26a, bitte prüfen: Stufen 0 … 100 % in 10 %, T_Σ 4 s, Mittelung 1 s, Abstand 5 cm.\ny Max (knapp unter dem Rohrende) fehlt in der Vorlage: bitte eintragen.",
         "size": 12,
         "color": "#b45309"
       }

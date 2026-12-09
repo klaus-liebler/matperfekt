@@ -56,6 +56,24 @@
         "params": {
           "Eingaenge": 2
         }
+      },
+      {
+        "id": "Ventilator ein",
+        "type": "Constant",
+        "x": 60,
+        "y": 320,
+        "params": {
+          "Wert": 1
+        }
+      },
+      {
+        "id": "Relais D4",
+        "type": "DigitalOut",
+        "x": 210,
+        "y": 320,
+        "params": {
+          "Pin": 4
+        }
       }
     ],
     "lines": [
@@ -99,6 +117,16 @@
         "to": {
           "block": "Scope",
           "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Ventilator ein",
+          "port": 0
+        },
+        "to": {
+          "block": "Relais D4",
+          "port": 0
         }
       }
     ],
