@@ -228,6 +228,27 @@ export function crossings(lines: InfiniteLine[]): Crossing[] {
   return out;
 }
 
+/**
+ * Strecke einer unendlichen Geraden im Zeichenbereich in Pixeln [x1, y1, x2, y2], von Rand zu Rand des sichtbaren Bereichs
+ * (Achsgrenzen, Zoom); liegt sie ganz außerhalb: undefined. Gerechnet an den Rändern selbst, nicht von einem Punkt der Geraden
+ * aus: der kann bei eingeschränkten Achsen beliebig weit weg liegen (Klaus, 9.12.2026: Waagrechte reichte dann nicht über die Breite)
+ */
+export function lineInArea(l: InfiniteLine, p: Pick<Plotted, 'area' | 'px' | 'py' | 'x'>): [number, number, number, number] | undefined {
+  const { x: L, y: T, w: W, h: H } = p.area;
+  if (l.vertical) { const x = p.px(l.x0); return Number.isFinite(x) && x >= L - 1 && x <= L + W + 1 ? [x, T, x, T + H] : undefined; }
+  const yAt = (px: number) => p.py(l.y0 + l.slope * (p.x(px) - l.x0));
+  const y1 = yAt(L), y2 = yAt(L + W);
+  if (!Number.isFinite(y1) || !Number.isFinite(y2)) return undefined;
+  // auf die Höhe des Bereichs (mit 1 px Rand) kürzen: Parameter t von links (0) nach rechts (1)
+  let t0 = 0, t1 = 1;
+  if (y1 !== y2) {
+    const ta = (T - 1 - y1) / (y2 - y1), tb = (T + H + 1 - y1) / (y2 - y1);
+    t0 = Math.max(0, Math.min(ta, tb)); t1 = Math.min(1, Math.max(ta, tb));
+  } else if (y1 < T - 1 || y1 > T + H + 1) return undefined;
+  if (t0 > t1) return undefined;
+  return [L + t0 * W, y1 + t0 * (y2 - y1), L + t1 * W, y1 + t1 * (y2 - y1)];
+}
+
 /** Zahl mit vier gültigen Ziffern und Dezimalkomma */
 export const fmt = (v: number) => (Number.isFinite(v) ? String(+v.toPrecision(4)).replace('.', ',') : '—');
 
@@ -305,15 +326,10 @@ export function paintDrawings(g: Ctx2D, p: Plotted, drawings: Drawing[], curves:
   };
   for (const l of lines) {
     if (l.source < 0) continue;
-    const big = 4 * (W + H);
+    const seg = lineInArea(l, p);
+    if (!seg) continue;
     g.strokeStyle = inkOf(l.source); g.lineWidth = a.width; g.setLineDash(drawings[l.source].kind === 'tangent' ? a.tangentDash : a.lineDash);
-    g.beginPath();
-    if (l.vertical) { const x = p.px(l.x0); g.moveTo(x, T); g.lineTo(x, T + H); }
-    else {
-      // Richtung in Pixeln: eine Einheit x weiter
-      const x1 = p.px(l.x0), y1 = p.py(l.y0), dx = p.px(l.x0 + 1) - x1, dy = p.py(l.y0 + l.slope) - y1, len = Math.hypot(dx, dy) || 1;
-      g.moveTo(x1 - (dx / len) * big, y1 - (dy / len) * big); g.lineTo(x1 + (dx / len) * big, y1 + (dy / len) * big);
-    }
+    g.beginPath(); g.moveTo(seg[0], seg[1]); g.lineTo(seg[2], seg[3]);
     g.stroke(); g.setLineDash([]);
   }
   // Tangenten: Ausgleichsfenster (Bedienhilfe, nur am Bildschirm) als blasses Band, auf der Tangente dick; Steigung und Fenster als Text

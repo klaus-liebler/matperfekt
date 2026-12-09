@@ -172,6 +172,29 @@ try {
   await page.keyboard.press('Control+z');
   const vBack = (await drawings())[0][vIdx].x;
   check(escaped === 0.632 && vTyped === 4.5 && Math.abs(vBack - 5) < 0.05, `Esc bricht ab (y bleibt ${escaped}); Senkrechte „t = 4.5 s“ → ${vTyped} s, Strg+Z → ${vBack.toFixed(3)} s`);
+  // Achsen eingeschränkt (Klaus, 9.12.2026): die Waagrechte reicht trotzdem vom linken bis zum rechten Rand des Zeichenbereichs
+  const inkAlong = () => sw.evaluate((w, i) => {
+    const a = w.drawAxes[0], p = a.plotted, c = w.querySelector('canvas'), g = c.getContext('2d'), k = c.width / c.clientWidth;
+    const row = Math.round(p.py(w.tools.current()[0][i].y) * k), { x: L, w: W } = p.area;
+    // Anteil der Abschnitte (je 12 px) über die Breite, in denen die gestrichelte Linie Farbe hat
+    let hit = 0, n = 0;
+    for (let x = L + 30; x + 12 <= L + W - 2; x += 12, n++) {
+      const d = g.getImageData(Math.round(x * k), row - 1, Math.round(12 * k), 3).data;
+      for (let q = 0; q < d.length; q += 4) if (d[q + 3] > 200 && d[q] + d[q + 1] + d[q + 2] < 600) { hit++; break; }
+    }
+    return [hit / n, p.xlim];
+  }, hIdx);
+  const full = await inkAlong();
+  await page.evaluate(() => document.querySelector('scope-window').change({ xlim: [9, 10], ylim: [0, 2.2] }));
+  await page.waitForTimeout(300);
+  const zoomed = await inkAlong();
+  await page.evaluate(() => document.querySelector('scope-window').change({ xlim: [-50, 60], ylim: [0, 2.2] }));
+  await page.waitForTimeout(300);
+  const wider = await inkAlong();
+  await page.evaluate(() => document.querySelector('scope-window').change({ xlim: undefined, ylim: undefined }));
+  await page.waitForTimeout(300);
+  check(full[0] > 0.4 && zoomed[0] > 0.4 && wider[0] > 0.4,
+    `Waagrechte über die ganze Breite: ganz ${(full[0] * 100).toFixed(0)} %, t 9…10 s ${(zoomed[0] * 100).toFixed(0)} %, t −50…60 s ${(wider[0] * 100).toFixed(0)} % der Abschnitte mit Linie (xlim ${zoomed[1]} / ${wider[1]})`);
   // schmales Fenster: Knöpfe zeigen nur ihr Symbol, Name und Bedienung stehen im Tooltip
   const wide = await sw.locator('button:text-is("Waagrechte")').evaluate(b => [getComputedStyle(b).fontSize, !!b.querySelector('svg.ti')]);
   await page.evaluate(() => { const w = document.querySelector('scope-window'); w.change({ w: 520 }); });

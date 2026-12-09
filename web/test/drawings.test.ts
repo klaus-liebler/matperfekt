@@ -2,7 +2,7 @@
 // Schnittpunkte mit den Waagerechten bei Anfangs- und Endwert → T_E und T_B. So wird es auch im Scope von Hand gemacht
 // (Hilfe: docs/script-api.md, Abschnitt „Zeichnen in Diagrammen“).
 import { describe, expect, it } from 'vitest';
-import { crossings, curveCrossings, defaultTangentWindow, findInflection, fitWindow, handlesOf, infiniteLines, intersect, maxTangentWindow, paintDrawings, slopeAt, tangentLine, validDrawings, type Drawing } from '../src/ui/drawings';
+import { crossings, curveCrossings, lineInArea, defaultTangentWindow, findInflection, fitWindow, handlesOf, infiniteLines, intersect, maxTangentWindow, paintDrawings, slopeAt, tangentLine, validDrawings, type Drawing } from '../src/ui/drawings';
 import { drawPlotOn } from '../src/ui/scope';
 import { parseValue } from '../src/ui/draw-tools';
 import { SvgContext } from '../src/ui/svg-context';
@@ -199,5 +199,21 @@ describe('Wert per Tastatur (Doppelklick auf „y = …“ an Waagrechte und Sen
     expect(['0,632', '0.632', 'y = 0,632', 't = 4.5 s', '1,5 s', '-2e-3', '−3,25', '1.234,5', ',5'].map(parseValue)).toEqual([0.632, 0.632, 0.632, 4.5, 1.5, -0.002, -3.25, 1234.5, 0.5]);
     expect(parseValue('')).toBeUndefined();
     expect(parseValue('abc')).toBeUndefined();
+  });
+});
+
+describe('Geraden im Zeichenbereich bei eingeschränkten Achsen (lineInArea)', () => {
+  // Zeichenbereich 50…650 × 20…320 px für x in [x0, x1] und y in [0, 2]
+  const plot = (x0: number, x1: number) => ({ area: { x: 50, y: 20, w: 600, h: 300 },
+    px: (x: number) => 50 + (x - x0) / (x1 - x0) * 600, x: (px: number) => x0 + (px - 50) / 600 * (x1 - x0), py: (y: number) => 320 - y / 2 * 300 });
+  it('Waagrechte reicht von Rand zu Rand, auch weit weg vom Ursprung (x 1000 … 1001)', () => {
+    for (const [a, b] of [[0, 10], [1000, 1001], [-1e6, 1e6]]) expect(lineInArea({ x0: 0, y0: 1, slope: 0, source: 0 }, plot(a, b))).toEqual([50, 170, 650, 170]);
+  });
+  it('schräge Gerade wird oben und unten gekürzt, Senkrechte und Waagrechte außerhalb fallen weg', () => {
+    const s = lineInArea({ x0: 5, y0: 1, slope: 1, source: 0 }, plot(0, 10))!;   // y = x − 4: y 0 bei x 4, y 2 bei x 6
+    expect(s.map(v => Math.round(v))).toEqual([290, 321, 410, 19]);   // 1 px Rand über und unter dem Bereich
+    expect(lineInArea({ x0: 0, y0: 5, slope: 0, source: 0 }, plot(0, 10))).toBeUndefined();
+    expect(lineInArea({ x0: 20, y0: 0, slope: 0, vertical: true, source: 0 }, plot(0, 10))).toBeUndefined();
+    expect(lineInArea({ x0: 2.5, y0: 0, slope: 0, vertical: true, source: 0 }, plot(0, 10))).toEqual([200, 20, 200, 320]);
   });
 });
