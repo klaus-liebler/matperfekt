@@ -91,6 +91,12 @@ Unterschiede zur bisherigen Annahme (nach 21b, bis 9.12.):
   wie in 26a den Winkel am Servo (90 … 180°).
 - **Sensor:** 26a nennt das Signal Höhe h und rechnet mit 0,0674 cm je Stufe (vorher 5/1023 · 13,8 = 0,06745 als „Abstand y“).
 
+Ergänzt gegenüber 26a, von Klaus bestätigt (9.12.2026): Tasten (↑/↓, Bild↑/Bild↓) und Schritte von 1 % bzw. 1° an den
+Schiebern, „Kalibrierung Klappe“ als Schieber 0 … 180° (26a: Konstante 90), Scope „Verlauf“, in den Kennlinien Stufen von 10 %,
+T_Σ 4 s, Mittelung 1 s, Abstand 5 cm. **y_Max** (Höhe knapp unter dem Rohrende) steht nicht in 26a: Das Feld bleibt leer, also
+ohne Grenze, bis der Wert am Aufbau eingetragen ist. Das alte Beispiel `kennlinie-schwebekoerper` (PWM 0 … 4095 → A0 in %)
+ist gelöscht; es ersetzt `kennlinie-luefter`.
+
 `schwebekoerper-mega` (PI-Regler im Browser) bleibt bei der Höhe in Prozent, weil der Regler darauf eingestellt ist; Relais,
 Servo und Kalibrierung wie oben.
 

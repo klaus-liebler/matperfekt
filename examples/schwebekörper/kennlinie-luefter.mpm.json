@@ -288,7 +288,7 @@
         "y": 560,
         "w": 0,
         "h": 0,
-        "text": "Nicht aus 26a, bitte prüfen: Stufen 0 … 100 % in 10 %, T_Σ 4 s, Mittelung 1 s, Abstand 5 cm.\ny Max (knapp unter dem Rohrende) fehlt in der Vorlage: bitte eintragen.",
+        "text": "Ergänzt gegenüber 26a (von Klaus bestätigt, 9.12.2026): Stufen 0 … 100 % in 10 %, T_Σ 4 s, Mittelung 1 s, Abstand 5 cm.\ny Max (knapp unter dem Rohrende) fehlt in der Vorlage, ohne Wert keine Grenze: bitte eintragen.",
         "size": 12,
         "color": "#b45309"
       }

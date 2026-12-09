@@ -445,7 +445,7 @@
         "y": 740,
         "w": 0,
         "h": 0,
-        "text": "Nicht aus 26a: Tasten, Schieber in Schritten von 1 % bzw. 1°, Scope „Verlauf“. Kalibrierung als Schieber (26a: Konstante 90), damit sie sich am Aufbau einstellen lässt.",
+        "text": "Ergänzt gegenüber 26a (von Klaus bestätigt, 9.12.2026): Tasten, Schieber in Schritten von 1 % bzw. 1°, Scope „Verlauf“, Kalibrierung als Schieber 0 … 180° (26a: Konstante 90).",
         "size": 12,
         "color": "#b45309"
       }
