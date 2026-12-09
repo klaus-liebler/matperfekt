@@ -19,7 +19,7 @@ describe('Schwebekörper-Beispiele (examples/schwebekörper)', () => {
   it('alle Schwebekörper-Modelle liegen im Ordner schwebekörper', () => {
     const here = Object.keys(models).filter(f => f.startsWith(S)).map(f => f.slice(S.length));
     expect(here).toEqual(['handbetrieb.mpm.json', 'kennlinie-klappe.mpm.json', 'kennlinie-luefter.mpm.json',
-      'praktikum-dfrs-strecke.mpm.json', 'schwebekoerper-mega.mpm.json', 'schwebekoerper.mpm.json']);
+      'praktikum-dfrs-strecke.mpm.json', 'regelkreis.mpm.json', 'schwebekoerper-mega.mpm.json', 'schwebekoerper.mpm.json']);
     expect(Object.keys(models).filter(f => /schwebe|dfrs|kennlinie-(luefter|klappe)|handbetrieb/.test(f) && !f.startsWith(S))).toEqual([]);
   });
 

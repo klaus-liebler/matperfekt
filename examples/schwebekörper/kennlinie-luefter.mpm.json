@@ -43,7 +43,7 @@
           "T_Summe": 4,
           "Mittelung": 1,
           "y_Min": "",
-          "y_Max": "",
+          "y_Max": 65,
           "Abstand": 5,
           "Intelligent": 1
         }
@@ -288,7 +288,7 @@
         "y": 560,
         "w": 0,
         "h": 0,
-        "text": "Ergänzt gegenüber 26a (von Klaus bestätigt, 9.12.2026): Stufen 0 … 100 % in 10 %, T_Σ 4 s, Mittelung 1 s, Abstand 5 cm.\ny Max (knapp unter dem Rohrende) fehlt in der Vorlage, ohne Wert keine Grenze: bitte eintragen.",
+        "text": "Ergänzt gegenüber 26a (von Klaus bestätigt, 9.12.2026): Stufen 0 … 100 % in 10 %, T_Σ 4 s, Mittelung 1 s, Abstand 5 cm.\ny Max 65 cm (Klaus, 9.12.2026): mit Abstand 5 cm wird u ab etwa 60 cm nicht weiter erhöht.",
         "size": 12,
         "color": "#b45309"
       }

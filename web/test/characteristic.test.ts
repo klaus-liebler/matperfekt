@@ -150,13 +150,13 @@ describe('Kennlinie messen an simulierter Strecke', () => {
 });
 
 describe('Beispiel schwebekörper/kennlinie-luefter', () => {
-  it('Höhe (A0 · 0,0674) → Kennlinie messen → Ventilator (D5, Relais D4 ein) am Arduino Mega, 0 … 100 % in 10 % mit Rückweg, y_Max leer', () => {
+  it('Höhe (A0 · 0,0674) → Kennlinie messen → Ventilator (D5, Relais D4 ein) am Arduino Mega, 0 … 100 % in 10 % mit Rückweg, y_Max 65 cm', () => {
     const doc = parseModel(readFileSync(resolve(__dirname, '../../examples/schwebekörper/kennlinie-luefter.mpm.json'), 'utf8'));
     expect(ioProblems(doc.model.blocks, boardOf(doc.model.board).caps)).toEqual(new Map());
     const k = doc.model.blocks.find(b => b.type === 'CharacteristicSweep')!, s = settingsOf(k.params);
     expect(settingsProblem(s)).toBeUndefined();
-    // Stufen, T_Σ, Mittelung, Abstand von Klaus bestätigt (9.12.2026); y_Max hat er nicht genannt: leer, also ohne Grenze
-    expect(s).toMatchObject({ uStart: 0, uEnd: 100, step: 10, back: true, yMin: undefined, yMax: undefined, margin: 5, smart: true });
+    // Stufen, T_Σ, Mittelung, Abstand und y_Max = 65 cm von Klaus (9.12.2026)
+    expect(s).toMatchObject({ uStart: 0, uEnd: 100, step: 10, back: true, yMin: undefined, yMax: 65, margin: 5, smart: true });
     expect(sweepPlan(s)).toHaveLength(11 + 10);
     const from = (id: string) => doc.model.lines.filter(l => l.to.block === id).map(l => l.from.block);
     expect([from('Kennlinie Ventilator'), from('u ×2.55')]).toEqual([['A0 → cm ×0.0674'], ['Kennlinie Ventilator']]);
