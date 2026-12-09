@@ -89,6 +89,7 @@ function checkDiagram(m: Diagram, depth = 0) {
     if (b.size !== undefined && !(Array.isArray(b.size) && b.size.length === 2 && b.size.every(v => isNum(v) && v > 0 && v <= 2000))) throw new ModelFileError(`Ungültige Blockgröße: ${b.id}`);
     if (b.rot !== undefined && ![0, 90, 180, 270].includes(b.rot)) throw new ModelFileError(`Ungültige Drehung (0, 90, 180 oder 270): ${b.id}`);
     if (b.flip !== undefined && typeof b.flip !== 'boolean') throw new ModelFileError(`Ungültiges Spiegeln: ${b.id}`);
+    if (b.hideName !== undefined && b.hideName !== true) throw new ModelFileError(`Ungültiges hideName: ${b.id}`);
     if (ids.has(b.id)) throw new ModelFileError(`Block-ID ${b.id} kommt doppelt vor.`);
     for (const [k, v] of Object.entries(b.params))
       // Textparameter dürfen leer sein (Einheit der Anzeige, Grenzen der Kennlinie), Ausdrücke nicht

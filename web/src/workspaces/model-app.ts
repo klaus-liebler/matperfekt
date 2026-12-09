@@ -1142,7 +1142,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
       </div>`;
     if (!b) return nothing;
     const bt = byType.get(b.type);
-    const name = html`<input type="text" spellcheck="false" class="ma-name" aria-label="Name" title="Name: Beschriftung unter dem Block" .value=${this.field(b.id)}
+    const name = html`<input type="text" spellcheck="false" class="ma-name" aria-label="Name" title="Name: Beschriftung am Block; leer lassen für keine Beschriftung (intern heißt der Block weiter so wie bisher)" placeholder=${`ohne Namen (intern „${b.id}“)`} .value=${this.field(b.hideName ? '' : b.id)}
       @input=${(e: Event) => (e.target as HTMLInputElement).setCustomValidity('')}
       @change=${(e: Event) => {
         const inp = e.target as HTMLInputElement, error = this.editor.renameBlock(b, inp.value.trim());

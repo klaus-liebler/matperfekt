@@ -12,7 +12,9 @@ export interface MaskParam { name: string; label?: string }
 export interface Mask { params: MaskParam[]; text?: string }
 export interface BlockInstance { id: string; type: string; x: number; y: number; params: Record<string, ParamValue>; /** Submodell mit Maske */ mask?: Mask; /** Einstellbare Parameter als zusätzliche Eingänge (nach den eigenen, in dieser Reihenfolge); ihr Wert in params bleibt als Vorgabe */ ports?: string[]; window?: ScopeWindowState; /** Inhalt eines Submodells */ sub?: Diagram;
   /** Gezogene Größe [Breite, Höhe] des ungedrehten Blocks (ohne: natürliche), Drehung im Uhrzeigersinn, gespiegelt (ui/block-frame.ts) */
-  size?: [number, number]; rot?: 0 | 90 | 180 | 270; flip?: boolean }
+  size?: [number, number]; rot?: 0 | 90 | 180 | 270; flip?: boolean;
+  /** Ohne Beschriftung (Name leer gelassen, Klaus 9.12.2026): id bleibt die interne Kennung für Leitungen, Skripte und Parameter */
+  hideName?: true }
 export interface Line {
   from: { block: string; port: number }; to: { block: string; port: number };
   /** Signalname, gleich für alle Leitungen desselben Ausgangs */

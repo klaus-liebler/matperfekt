@@ -60,7 +60,7 @@ try {
   check(!(await shown('project-explorer')) && await page.isVisible('.pe-strip'), 'Strg+B blendet die Dateiliste aus, Leiste „▸ Projekt“ bleibt');
   const width = () => page.evaluate(() => Math.round(document.querySelector('#diagram').getBoundingClientRect().width));
   check(await width() > 1920 - 2 * 26 - 20, `Zeichenfläche fast so breit wie das Fenster: ${await width()} px`);
-  await page.click('.rb-tab:text-is("Start")'); // Start › Datei › Dateiliste
+  await page.click('.rb-tab:text-is("Ansicht")'); // Ansicht › Seiten › Dateiliste
   await page.click('.rb-cmd:has-text("Dateiliste"), button:has-text("Dateiliste")');
   check(await shown('project-explorer'), 'Ribbon „Dateiliste“ blendet sie wieder ein');
   await page.click('.rb-cmd:has-text("Dateiliste"), button:has-text("Dateiliste")');

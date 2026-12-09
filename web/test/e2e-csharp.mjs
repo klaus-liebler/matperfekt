@@ -37,8 +37,8 @@ const tabs = () => page.$$eval('.dt > span', e => e.map(x => x.textContent));
 const tab = name => page.locator('.dt', { has: page.locator(`span:text-is("${name}")`) });
 /** Legt über das Menü Start eine Datei an und wartet auf ihren Tab. */
 const create = async (command, name, file) => {
-  await menu('Start');
-  await cmd(command).click();
+  if (['Regelkreis', 'Simulation', 'Regelung', 'Beispielblöcke'].includes(command)) await page.evaluate(n => void window.mp.example(n), command);   // eingebautes Beispiel
+  else { await menu('Start'); await cmd(command).click(); }
   await dialog(name, 'Anlegen');
   await page.waitForFunction(f => document.querySelector('.dt.active > span')?.textContent === f, file);
 };

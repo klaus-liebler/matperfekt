@@ -400,11 +400,20 @@ export class DiagramEditor {
     this.onChange();
   }
 
-  /** Benennt einen Block um. Gibt zurück, was dagegen spricht. */
+  /**
+   * Benennt einen Block um. Gibt zurück, was dagegen spricht. Leer: keine Beschriftung, die bisherige Kennung (id) bleibt
+   * intern für Leitungen, Skripte und Parameter (wie „Show Name“ aus in Simulink).
+   */
   renameBlock(b: BlockInstance, name: string): string | undefined {
     const old = b.id;
-    if (name === old) return undefined;
-    if (!name) return 'Ein Block braucht einen Namen';
+    if (!name || name === old) {
+      if (!name === !!b.hideName) return undefined;
+      if (name) delete b.hideName; else b.hideName = true;
+      this.render();
+      this.onChange();
+      return undefined;
+    }
+    delete b.hideName;
     if (name.includes('/')) return 'Der Schrägstrich trennt die Namen von Submodell und Block';
     if (this.model.blocks.some(o => o.id === name)) return `Im Modell gibt es schon einen Block "${name}"`;
     b.id = name;
@@ -417,7 +426,7 @@ export class DiagramEditor {
 
   /** Eingabefeld über der Beschriftung. Enter übernimmt, Escape bricht ab. */
   private editName(b: BlockInstance, label: Element) {
-    const r = label.getBoundingClientRect(), inp = Object.assign(document.createElement('input'), { className: 'ma-rename', value: b.id, spellcheck: false });
+    const r = label.getBoundingClientRect(), inp = Object.assign(document.createElement('input'), { className: 'ma-rename', value: b.hideName ? '' : b.id, spellcheck: false });
     const w = Math.max(90, r.width + 24);
     Object.assign(inp.style, { left: `${r.x + r.width / 2 - w / 2}px`, top: `${r.y - 4}px`, width: `${w}px` });
     let open = true;
@@ -559,9 +568,11 @@ export class DiagramEditor {
       const spots = this.looks.get(b.id)!.ports ? [...Array(ni).keys()].map(i => f.port(false, i)) : [];
       const below = spots.some(q => q.dy > 0), above = spots.some(q => q.dy < 0);
       const side = b.rot === 90 || b.rot === 270 || (below && above), top = below && !side, lx = side ? w + 8 : w / 2;
+      // Lange Namen umbrechen (an _, Binnenmajuskeln oder nach Silben), damit sie nicht in Nachbarn laufen. Über dem Block wächst
+      // der Text nach oben (letzte Zeile fest über der Oberkante), daneben mittig, darunter nach unten: nie in den Block hinein
+      const lines = b.hideName ? [] : wrapText(b.id, Math.max(w + 30, 70), labelWidth), up = side ? (lines.length - 1) / 2 : top ? lines.length - 1 : 0;
       const name = el('text', { x: lx, y: side ? h / 2 + 4 : top ? -6 : h + 13, 'text-anchor': side ? 'start' : 'middle', class: 'lbl' }, g);
-      // Lange Namen unter dem Block umbrechen (an _, Binnenmajuskeln oder nach Silben), damit sie nicht in Nachbarn laufen
-      wrapText(b.id, Math.max(w + 30, 70), labelWidth).forEach((l, i) => { el('tspan', { x: lx, dy: i ? '1.15em' : 0 }, name).textContent = l; });
+      lines.forEach((l, i) => { el('tspan', { x: lx, dy: `${i ? 1.15 : -1.15 * up}em` }, name).textContent = l; });
       name.addEventListener('mousedown', e => { if (e.detail === 2) { e.stopPropagation(); e.preventDefault(); this.editName(b, name); } });
       g.addEventListener('mousedown', e => this.dragBlock(e, b));
       const port = (out: boolean, i: number) => {

@@ -22,7 +22,7 @@ const openScript = async () => {
   if (!(await page.$('.pe-root'))) { await page.click('start-page .sp-main'); await page.waitForSelector('.pe-root'); }
   if (await page.$('script-app .monaco-editor')) return;
   if (await page.$('.pe-file[data-file="Offline.cs"]')) await page.dblclick('.pe-file[data-file="Offline.cs"] .pe-name');
-  else { await cmd('Simulation').click(); await page.fill('dialog[open] input', 'Offline'); await page.click('dialog[open] button:text-is("Anlegen")'); }
+  else { await page.evaluate(() => void window.mp.example('Simulation')); await page.fill('dialog[open] input', 'Offline'); await page.click('dialog[open] button:text-is("Anlegen")'); }
   await page.waitForSelector('script-app .monaco-editor', { timeout: 30000 });
 };
 

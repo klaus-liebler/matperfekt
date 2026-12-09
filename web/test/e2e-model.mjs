@@ -173,6 +173,30 @@ try {
   await page.fill('.ma-name', 'K2'); await page.press('.ma-name', 'Tab');
   check(!!(await page.$('[data-block="K2"]')), 'Umbenennen im Feld "Name"');
   await page.evaluate(() => window.mp.undo());
+  // Name ist keine Pflicht (Klaus, 9.12.2026): leer → keine Beschriftung, intern bleibt die Kennung für die Leitungen
+  await page.click('[data-block="Verstärkung"] .body');
+  await page.fill('.ma-name', ''); await page.press('.ma-name', 'Tab');
+  const noName = await page.evaluate(() => ({ text: document.querySelector('[data-block="Verstärkung"] .lbl')?.textContent, hide: window.mp.model.blocks.find(b => b.id === 'Verstärkung')?.hideName, ph: document.querySelector('.ma-head .ma-name')?.placeholder }));
+  check(noName.text === '' && noName.hide === true && noName.ph.includes('Verstärkung') && (await lines()).filter(l => l.from.block === 'Verstärkung').length === 3, `Leerer Name erlaubt: keine Beschriftung, Leitungen bleiben (${JSON.stringify(noName)})`);
+  const ranNoName = await page.evaluate(() => window.mp.run());
+  check(!/Fehler/i.test(String(ranNoName?.error ?? '')), 'Modell mit unbenanntem Block rechnet');
+  await page.fill('.ma-name', 'Verstärkung'); await page.press('.ma-name', 'Tab');
+  check((await page.textContent('[data-block="Verstärkung"] .lbl')) === 'Verstärkung' && !(await page.evaluate(() => window.mp.model.blocks.find(b => b.id === 'Verstärkung')?.hideName)), 'Name wieder eingetragen: Beschriftung wieder da');
+  // Langer Name: mehrzeilig, aber nie in den Block hinein (unter dem Block nach unten, über ihm nach oben)
+  await page.fill('.ma-name', 'Sehr_langer_Verstaerkungsname_mit_vielen_Silben_fuer_mindestens_drei_Zeilen_unter_dem_Block'); await page.press('.ma-name', 'Tab');
+  const long = await page.evaluate(() => { const g = document.querySelector('[data-block="Sehr_langer_Verstaerkungsname_mit_vielen_Silben_fuer_mindestens_drei_Zeilen_unter_dem_Block"]'), b = g.querySelector('.hitbox').getBoundingClientRect(), t = g.querySelector('.lbl').getBoundingClientRect();
+    return { lines: g.querySelectorAll('.lbl tspan').length, txt: [...g.querySelectorAll('.lbl tspan')].map(t => t.textContent).join('|'), overlap: !(t.top >= b.bottom || t.bottom <= b.top || t.left >= b.right || t.right <= b.left) }; });
+  check(long.lines >= 3 && !long.overlap, `Langer Name ${long.lines}-zeilig, ragt nicht in den Block (${long.txt})`);
+  await page.evaluate(() => window.mp.undo());
+  // Runder Summierer (− unten): Name steht über dem Block und wächst nach oben
+  const over = await page.evaluate(() => {
+    const ed = window.mp.editor; ed.addBlock('SumRound', 400, 380); const b = window.mp.model.blocks.at(-1);
+    ed.renameBlock(b, 'Summierer_mit_sehr_langem_Namen_ueber_drei_Zeilen_hinweg');
+    const g = document.querySelector(`[data-block="${b.id}"]`), r = g.querySelector('.hitbox').getBoundingClientRect(), t = g.querySelector('.lbl').getBoundingClientRect();
+    return { lines: g.querySelectorAll('.lbl tspan').length, above: t.bottom <= r.top, gap: Math.round(r.top - t.bottom) };
+  });
+  check(over.lines >= 3 && over.above, `Name über dem Block ${over.lines}-zeilig, endet ${over.gap} px über der Oberkante`);
+  await page.evaluate(() => { window.mp.undo(); window.mp.undo(); });
 
   // Einstellungen im Ribbon
   const field = i => page.locator('.ma-settings input').nth(i);

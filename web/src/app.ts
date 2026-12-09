@@ -13,13 +13,15 @@ import { simulate } from './engine/sim-core';
 import { deviceModel } from './engine/device-model';
 import { csharp, model } from './model-store';
 import { TextDoc, documents } from './project/documents';
-import { guarded } from './project/editors';
+import { EXAMPLES, createFile, guarded } from './project/editors';
+import { KINDS } from './project/files';
 import { loadSession, saveSession } from './project/session';
 import { project } from './project/project';
 import { scripts } from './script/engine';
 import { sampleControl } from './script/sample-control';
 import logoSvg from './assets/logo.svg?raw';
 import { learn } from './learn/learn';
+import { startWindowWanted } from './ui/start-window';
 import { output } from './workspaces/output-panel';
 import { autoLayout } from './script/host';
 import { serialize, usesCSharp } from './model-io';
@@ -135,6 +137,12 @@ void shell.updateComplete.then(async () => {
     device: () => { try { return deviceModel(model).image.length; } catch (e) { return (e as Error).message; } },
     /** Verbundenes Gerät (Tests: Pins einrichten, Firmware-Prüfung) */
     hw: () => connectedDevice(),
+    /** Eingebautes Beispiel als neue Datei anlegen (fragt den Namen; früher Ribbon „Beispiele“, jetzt Startseite ohne Datei) */
+    example: (name: string) => {
+      const k = KINDS.find(k => EXAMPLES[k].some(x => x.name === name));
+      if (!k) throw new Error(`Kein Beispiel „${name}“`);
+      return guarded('Beispiel anlegen', () => createFile(k, EXAMPLES[k].find(x => x.name === name)!.text(), name));
+    },
     compile: () => codeApp.compile(),
     runScript: (src?: string) => { if (src !== undefined) scriptApp.source = src; return scriptApp.run(); },
     stopScript: () => scriptApp.stop(),
@@ -160,7 +168,10 @@ void shell.updateComplete.then(async () => {
   // Aus einem Tutorial zurück (Knopf „Workspace konservieren …“): dessen Skript und Variablen übernehmen
   const handover = takeHandover();
   if (handover) await guarded('Workspace übernehmen', () => adoptHandover(handover));
+  const shared = location.hash.startsWith('#/teilen');
   await guarded('Geteilten Link öffnen', () => openShared());
+  // Startfenster (ui/start-window.ts), nicht bei Deep-Links: Rücksprung aus einem Tutorial, geteilter Link
+  if (!handover && !shared && startWindowWanted()) studio.startWindow();
 });
 
 /**

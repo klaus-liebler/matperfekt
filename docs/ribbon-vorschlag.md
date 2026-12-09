@@ -9,7 +9,8 @@ Reiterfolge: **Start · [Reiter des Dokuments] · Hardware · Apps · Lernen · 
 
 | Reiter | Gruppen (Befehle) |
 |---|---|
-| Start | Datei (Modell, Skript, C#-Blöcke, Plot-Style, Speichern Strg+S, Ordner öffnen, Ordner schließen, Dateiliste Strg+B) · Beispiele · Importieren (Modell importieren, .m-Import) · Favoriten |
+| Start | Datei (Modell, Skript, C#-Blöcke, Plot-Style, Speichern Strg+S, Ordner öffnen, Ordner schließen) · Importieren (Modell importieren, .m-Import) · Favoriten |
+| Ansicht (immer, ui-shell) | Seiten (Startseite, Dateiliste Strg+B; aus MatPerfekt über die Reiter-Id `shell-view`) · Navigation · Darstellung · Fenster |
 | Simulation (Modell) | Vorbereiten (Felder Zeit/Solver) · Simulieren (Simulieren F5, Stopp Umschalt+F5) · Schrittweise (Schritt zurück, Schritt vor, Bis Haltepunkt) · Ergebnisse (Daten-Inspektor, Diagramme) |
 | Modellieren (Modell) | Bibliothek (Bibliothek, C#-Code) · Bearbeiten (Rückgängig, Wiederholen, Löschen, Kopieren, Einfügen, Duplizieren) · Block (Drehen, Spiegeln) · Signale (Signalname, Haltepunkt, Automatisch verlegen) · Modell (Exportieren, Link teilen) |
 | Format (Modell) | Zoom (Einpassen, Vergrößern, Verkleinern, 100 %) · Anzeige (Raster, Abtastzeiten) |
@@ -25,11 +26,11 @@ Gruppe **Gerät** im Reiter Hardware: mit offenem Modell ein **Verbinden** für 
 
 Abweichungen vom Vorschlag:
 - Klaus (08.12.): Die Gruppe „Gerät“ steht nicht in Start, sondern im Reiter **Hardware**, und der ist immer sichtbar. Dadurch gibt es „Verbinden“ nur einmal; der Gerätemonitor hat keinen eigenen Reiter mehr, seine CAN-Gruppe geht im Reiter Hardware auf (`studio-app.ts` `hardwareTab`, Reiter-IDs `model-hw` und `device-hw`).
-- Dateiliste steht in Start ▸ Datei (für alle Dokumente), nicht in Format.
+- Dateiliste und Startseite stehen in Ansicht ▸ Seiten (für alle Dokumente, seit 9.12.2026), nicht in Format. Die Gruppe „Beispiele“ entfiel: Beispiele gibt es im Startfenster.
 - Kein eigener Reiter PLOTS: „Diagramme“ steht in Editor ▸ Ausgabe, der Daten-Inspektor nur im Modell (Simulation ▸ Ergebnisse).
 - „Ausrichten“ und „Subsystem aus Auswahl“ bleiben für später.
 
-Geprüft: `e2e-csharp` (Reiterfolge je Dokumentart, Hardware ohne Modell, Gerätemonitor mit CAN), `e2e-model` (Felder in Vorbereiten, Zielhardware, Zeit und Solver), `e2e-apps` (.m-Import unter Start, Labor unter Lernen), `e2e-panels` (Dateiliste in Start), `e2e-firmware`.
+Geprüft: `e2e-csharp` (Reiterfolge je Dokumentart, Hardware ohne Modell, Gerätemonitor mit CAN), `e2e-model` (Felder in Vorbereiten, Zielhardware, Zeit und Solver), `e2e-apps` (.m-Import unter Start, Labor unter Lernen), `e2e-panels` (Dateiliste in Ansicht), `e2e-start-window`, `e2e-firmware`.
 
 ## 0 Rahmen: Was ui-shell kann
 
@@ -70,7 +71,6 @@ Es **fehlen**: Zoom (Lupe +/−), Einpassen, Drehen, Spiegeln, Rückgängig/Wied
 | Neu | Modell / Skript / C#-Blöcke / Plot-Style | simulator / terminal / build / theme | groß | je Dateiart (`KIND_LABEL`, `KIND_ICON`) |
 | Datei | Speichern | save | groß | Strg+S |
 | | Importieren | import | groß | ruft `model.importFile()`, also nur Modelle |
-| Beispiele | Regelkreis, Simulation, Regelung, Beispielblöcke, n Plot-Styles | example | klein | wächst mit `EXAMPLES` |
 | Favoriten | Favorit anlegen | add | klein | |
 | | Favorit entfernen | clear | klein | |
 | | je Favorit | run | klein | wächst dynamisch |

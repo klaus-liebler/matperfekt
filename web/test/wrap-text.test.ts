@@ -23,6 +23,10 @@ describe('Beschriftungen umbrechen', () => {
     expect(lines.join('').replaceAll('-', '')).toBe('Frequenzumrichter');
     expect(lines.some(l => /c-$|q-$/.test(l))).toBe(false);
   });
+  it('langes Teilwort zwischen _ wird zusätzlich nach Silben getrennt (Blocknamen)', () => {
+    expect(wrapText('Sehr_langer_Verstaerkungsname', 12, m)).toEqual(['Sehr_langer_', 'Verstaer-', 'kungsname']);
+  });
+
   it('lässt ein untrennbares Wort stehen', () => {
     expect(wrapText('xyz', 2, m)).toEqual(['xyz']);
   });

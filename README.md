@@ -7,6 +7,17 @@ Monaco als Editor und Monitor & Tune echter Hardware: ESP32-S3 und STM32G431 üb
 Ausrollen auf einen eigenen Server: [deploy/server/README.md](deploy/server/README.md) (`.\deploy\server\deploy.ps1`,
 `-OhneBauen` rollt `web\dist` aus, wie es liegt).
 
+## Startfenster
+
+Beim Start zeigt die App ein Startfenster mit fünf Knöpfen: **RT-Labor öffnen** (Tutorial in neuem Tab), **Lernprogramme**
+(Kursübersicht), **Direkt zur Oberfläche** (Esc), **Beispielordner öffnen** (die Beispiele aus `examples/` schreibgeschützt;
+Speichern kopiert sie erst in einen Arbeitsordner) und **Beispiele zum Bearbeiten** (alle Beispiele in einen Ordner deiner
+Wahl kopieren, vorhandene Dateien nur nach Rückfrage überschreiben, dann den Ordner öffnen). Ohne Häkchen „Beim nächsten
+Start wieder anzeigen“ merkt sich der Browser, es nicht mehr zu zeigen; wieder aufrufbar über **Ansicht ▸ Startseite**.
+Nicht gezeigt wird es bei Deep-Links (geteilter Link `#/teilen…`, Rücksprung aus einem Tutorial, `?openAndShow=…`).
+Ein zuletzt geöffneter Ordner wird trotzdem wieder geöffnet und liegt hinter dem Fenster. Pfeiltasten wählen, Enter öffnet.
+Test: `web/test/e2e-start-window.mjs`.
+
 ## Aufbau
 
 | Ordner | Inhalt |

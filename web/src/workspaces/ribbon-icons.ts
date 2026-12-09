@@ -41,6 +41,7 @@ export const RIBBON_ICONS: Record<string, string> = {
   'Favorit entfernen': `<path d="M16 3l3.5 7.5 8 .8-6 5.4 1.8 8-7.3-4.3-7.3 4.3 1.8-8-6-5.4 8-.8z" fill="${Y}" stroke="${OD}" stroke-linejoin="round"/><circle cx="24" cy="24" r="6" fill="${R}" stroke="${RD}"/><path d="M21 24h6" stroke="#fff" stroke-width="2.2"/>`,
 };
 RIBBON_ICONS['CAN trennen'] = RIBBON_ICONS['Trennen'];
+RIBBON_ICONS['Startseite'] = `<path d="M4 15L16 5l12 10" fill="none" stroke="${SD}" stroke-width="2.2" stroke-linejoin="round"/><path d="M7 13v15h18V13" fill="${B}" stroke="${BD}" stroke-width="1.5"/><rect x="13" y="19" width="6" height="9" fill="#fff" stroke="${BD}"/>`;
 
 /** Befehl mit eigenem Symbol: Tooltip beginnt mit „Beschriftung:“ (daran hängt die Stilregel) */
 export function withIcon(c: RibbonCommand): RibbonCommand {

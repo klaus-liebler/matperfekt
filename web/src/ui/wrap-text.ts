@@ -18,6 +18,12 @@ function breaks(word: string): { at: number; dash: boolean }[] {
     else if (/\p{Ll}/u.test(a) && /\p{Lu}/u.test(b)) out.push({ at: i, dash: false });
   }
   if (out.length) return out;
+  return syllables(plain);
+}
+
+/** Silbenregel: vor dem letzten Konsonanten vor einem Vokal trennen (Ven-ti-la-tor), ch, ck, sch, qu nicht zerreißen */
+function syllables(plain: string): { at: number; dash: boolean }[] {
+  const out: { at: number; dash: boolean }[] = [];
   // Silbenregel: vor dem letzten Konsonanten vor einem Vokal trennen (Ven-ti-la-tor), ch, ck, sch, qu nicht zerreißen
   for (let i = 2; i <= plain.length - 3; i++) {
     const a = plain[i - 1], b = plain[i], c = plain[i + 1];
@@ -40,7 +46,10 @@ function splitWord(word: string, maxWidth: number, measure: (t: string) => numbe
   while (measure(plain.slice(start)) > maxWidth) {
     // längstes Stück, das samt Trennstrich passt
     let best: { at: number; dash: boolean } | undefined;
-    for (const c of cuts) if (c.at > start && c.at < plain.length && measure(plain.slice(start, c.at) + (c.dash ? '-' : '')) <= maxWidth) best = c;
+    const fits = (c: { at: number; dash: boolean }) => c.at > start && c.at < plain.length && measure(plain.slice(start, c.at) + (c.dash ? '-' : '')) <= maxWidth;
+    for (const c of cuts) if (fits(c)) best = c;
+    // Kein Trennzeichen passt (langes Teilwort zwischen _): nach Silben; geht auch das nicht, bleibt der Rest stehen
+    if (!best) for (const c of syllables(plain)) if (fits(c)) best = c;
     if (!best) break;
     parts.push(plain.slice(start, best.at) + (best.dash ? '-' : ''));
     start = best.at;

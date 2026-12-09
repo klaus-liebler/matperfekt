@@ -12,7 +12,7 @@
     "build:dotnet": "dotnet publish ../dotnet/MatPerfekt.Wasm -c Release -o ../dotnet/out && node scripts/copy-dotnet.mjs",
     "test:quick": "node scripts/test-quick.mjs",
     "test:full": "vitest run && npm run test:docs && dotnet test ../dotnet && npm run build && npm run test:e2e",
-    "test:e2e": "node test/e2e-csharp.mjs && node test/e2e-loading.mjs && node test/e2e-offline.mjs && node test/e2e-model.mjs && node test/e2e-hardware.mjs && node test/e2e-firmware.mjs && node test/e2e-examples.mjs && node test/e2e-learn.mjs && node test/e2e-simcore.mjs && node test/e2e-drawings.mjs && node test/e2e-block-frame.mjs && node test/e2e-panels.mjs && node test/e2e-signal.mjs && node test/e2e-handover.mjs && node test/e2e-apps.mjs && node test/e2e-plot-style.mjs && node test/e2e-characteristic.mjs",
+    "test:e2e": "node test/e2e-csharp.mjs && node test/e2e-loading.mjs && node test/e2e-offline.mjs && node test/e2e-model.mjs && node test/e2e-hardware.mjs && node test/e2e-firmware.mjs && node test/e2e-examples.mjs && node test/e2e-learn.mjs && node test/e2e-simcore.mjs && node test/e2e-drawings.mjs && node test/e2e-block-frame.mjs && node test/e2e-panels.mjs && node test/e2e-signal.mjs && node test/e2e-handover.mjs && node test/e2e-apps.mjs && node test/e2e-plot-style.mjs && node test/e2e-characteristic.mjs && node test/e2e-start-window.mjs",
     "copy:firmware": "node scripts/copy-firmware.mjs",
     "copy:firmware:mega": "node scripts/copy-firmware-mega.mjs",
     "copy:firmware:g431": "node scripts/copy-firmware-g431.mjs",

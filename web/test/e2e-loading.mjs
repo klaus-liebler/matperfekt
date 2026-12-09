@@ -31,7 +31,7 @@ try {
 
   // Monaco schlägt fehl: Meldung mit „Erneut versuchen“, danach klappt es
   await page.route(/monaco-setup-.*\.js$/, r => r.abort());
-  await cmd('Simulation').click();
+  await page.evaluate(() => void window.mp.example('Simulation'));
   await page.fill('dialog[open] input', 'Laden');
   await page.click('dialog[open] button:text-is("Anlegen")');
   await page.waitForSelector('dialog.mp-loading[open] .ml-retry', { timeout: 30000 });

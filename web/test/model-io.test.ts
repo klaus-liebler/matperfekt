@@ -5,6 +5,16 @@ import { exampleModel } from '../src/model-store';
 import { area, AREAS } from '../src/ui/shapes';
 
 describe('Modelldatei', () => {
+  it('Block ohne Namen (hideName): Kennung bleibt, Rundreise und Simulation wie mit Namen', () => {
+    const model = exampleModel(), b = model.blocks[1];
+    b.hideName = true;
+    const doc = parse(serialize({ name: 'ohne Namen', model, csharp: '' }));
+    expect(doc.model.blocks.find(x => x.id === b.id)!.hideName).toBe(true);
+    // Für die Simulation zählt nur die Kennung: dasselbe Kernmodell wie mit Namen (gerechnet wird in e2e-model)
+    expect(JSON.stringify(coreModel(doc.model))).toBe(JSON.stringify(coreModel(exampleModel())));
+    expect(() => parse(serialize({ name: 'x', model: { ...model, blocks: [{ ...b, hideName: false as unknown as true }] }, csharp: '' }))).toThrow(/hideName/);
+  });
+
   it('Rundreise: serialisieren und wieder lesen', () => {
     const model = exampleModel();
     const doc = parse(serialize({ name: 'Regelkreis', model, csharp: 'class X {}' }));

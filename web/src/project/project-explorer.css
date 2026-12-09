@@ -4,8 +4,8 @@ studio-app > * { grid-area: view; min-width: 0; min-height: 0; }
 studio-app > [hidden] { display: none !important; }
 studio-app > output-panel { grid-area: out; }
 studio-app > learn-panel { grid-area: learn; }
-/* Die ui-shell kann mehrere Arbeitsbereiche; hier gibt es nur einen. */
-.rb-switcher, .tb-quick, .rb-groups[aria-label="Ansicht"] > .rb-group:first-child { display: none !important; }
+/* Die ui-shell kann mehrere Arbeitsbereiche; hier gibt es nur einen (ohne Umschalter und ohne Gruppe „Navigation“ in Ansicht). */
+.rb-switcher, .tb-quick, .rb-groups[aria-label="Ansicht"] > .rb-group:has(.rb-cmd[title="Zurück"]) { display: none !important; }
 project-explorer { position: relative; width: 210px; height: 100%; box-sizing: border-box; border-right: 1px solid var(--ui-color-border); background: var(--ui-color-bg-subtle); font-size: 13px; }
 studio-app > project-explorer { grid-area: ex; display: flex; flex-direction: column; min-height: 0; }
 project-explorer.collapsed { width: 26px; }

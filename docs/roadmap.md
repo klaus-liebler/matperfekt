@@ -288,6 +288,16 @@ des Boards) und erlaubt Echtzeit, Auf Gerät, Aufzeichnen und IO-Monitor erst da
 Regel auch in CLAUDE.md. Tests: je Board „alte Fassung → Update-Aufforderung“. Für die Mega-PWM (Frequenz 0 = Arduino-Standard)
 gibt es bereits keinen Rückfall: Mega bitte mit Firmware 267ba2a3 neu flashen.
 
+### Erledigt 9.12.2026 (Klaus, 9.12.2026): Startfenster, Blocknamen optional
+
+- **Startfenster** beim Start (`web/src/ui/start-window.ts`): RT-Labor, Lernprogramme, Direkt zur Oberfläche, Beispielordner
+  (schreibgeschützt), Beispiele in einen Arbeitsordner kopieren. Häkchen „Beim nächsten Start wieder anzeigen“ im Browser
+  gespeichert, wieder aufrufbar über **Ansicht ▸ Seiten ▸ Startseite**. Die Ribbon-Gruppe „Beispiele“ entfällt.
+  Test: `web/test/e2e-start-window.mjs`.
+- **Blocknamen sind keine Pflicht:** leer gelassen zeigt der Block keine Beschriftung (`hideName`), intern bleibt die
+  Kennung für Leitungen, Skripte und Parameter. Lange Namen wachsen vom Block weg (über dem Block nach oben, darunter nach
+  unten), lange Teilwörter werden zusätzlich nach Silben getrennt. Tests: `model-io.test.ts`, `wrap-text.test.ts`, `e2e-model`.
+
 ### Systemidentifikation: Lehrkern der System Identification Toolbox (P1, L)
 
 Klaus: „Lücken bei System Identification Toolbox schließen.“ Erweitert den Punkt aus Phase 7.

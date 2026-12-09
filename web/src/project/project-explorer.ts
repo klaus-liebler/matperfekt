@@ -139,9 +139,10 @@ export class ProjectExplorer extends LitElement {
         <button title="Neue Datei" @click=${() => void guarded('Datei anlegen', newFile)}>${icon('add', 18)}</button>
         <button title="Aktualisieren" @click=${() => void guarded('Aktualisieren', () => project.refresh())}>${icon('refresh', 18)}</button>
         <button class="pe-mimport" title=".m-Datei importieren: MATLAB-Skript nach C# übertragen (auch per Drag &amp; Drop auf die Liste)" @click=${() => void guarded('.m-Import', () => pickAndImportM().then(() => {}))}>${icon('import', 18)}</button>
-        ${project.kind === 'folder' ? html`<button class="pe-close" @click=${() => void guarded('Ordner schließen', closeProject)}>Ordner schließen</button>` : nothing}
+        ${project.kind !== 'browser' ? html`<button class="pe-close" @click=${() => void guarded('Ordner schließen', closeProject)}>Ordner schließen</button>` : nothing}
       </div>
       ${this.renderPath()}
+      ${project.readOnly ? html`<p class="hint pe-note pe-readonly">Schreibgeschützt: die mitgelieferten Beispiele. Speichern kopiert alle Beispiele in einen Arbeitsordner und speichert dort.</p>` : nothing}
       ${project.kind === 'browser' ? html`<p class="hint pe-note">Dieser Browser kann keine lokalen Ordner öffnen. Die Dateien liegen nur in diesem Browser; mit Chrome oder Edge arbeitest du direkt im Ordner.</p>` : nothing}
       <div class="pe-tree" role="tree">${this.renderFolder(tree, project.folder)}
         ${project.files.length ? nothing : html`<p class="hint">Noch keine Dateien. Mit + eine anlegen.</p>`}

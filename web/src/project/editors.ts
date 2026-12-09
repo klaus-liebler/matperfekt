@@ -66,6 +66,16 @@ export async function copyShareLink(d: FileDoc): Promise<void> {
 }
 
 export async function save(d: FileDoc): Promise<boolean> {
+  // Beispielordner (schreibgeschützt): „Speichern unter“ in einen Arbeitsordner mit allen Beispielen
+  if (project.readOnly) {
+    if (!(await confirmDialog({ title: 'Beispielordner ist schreibgeschützt', confirm: 'Arbeitsordner wählen',
+      message: 'Alle Beispiele werden in einen Ordner deiner Wahl kopiert, die Datei dort gespeichert und der Ordner geöffnet.' }))) return false;
+    const path = d.file ?? project.folder + d.name + EXT[d.kind];
+    if (!(await project.copyExamples({ path, text: d.fileText(stem(path)) }))) return false;
+    await openProjectFile(path);
+    log('Projekt', `„${path}“ im Arbeitsordner „${project.name}“ gespeichert`);
+    return true;
+  }
   let file = d.file;
   if (file) {
     const disk = (await project.exists(file)) ? await project.read(file) : undefined;

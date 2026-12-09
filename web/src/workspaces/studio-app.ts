@@ -26,7 +26,8 @@ import { learn } from '../learn/learn';
 import { progress } from '../learn/progress';
 import '../learn/learn-panel';
 import type { Transport } from '../hw/link';
-import { appCommand, appsTab, installAppIcons } from './apps';
+import { APPS, appCommand, appsTab, installAppIcons } from './apps';
+import { openStartWindow } from '../ui/start-window';
 import { withIcon } from './ribbon-icons';
 import { model } from '../model-store';
 import { boardOf } from '../engine/boards';
@@ -102,7 +103,7 @@ export class StudioApp extends LitElement implements WorkspaceApp {
       // „Hardware“, „Apps“ und „Lernen“ stehen hinten: der erste Reiter des Dokuments bleibt der zweite (siehe sync).
       // Der Hardware-Teil eines Modells (model-hw) bzw. des Gerätemonitors (device-hw, CAN) geht im immer sichtbaren Reiter „Hardware“ auf.
       const hw = tabs?.find(t => t.id === 'model-hw' || t.id === 'device-hw'), rest = (tabs ?? []).filter(t => t !== hw);
-      setAppRibbon(this, [this.start(), ...rest, this.hardwareTab(hw), appsTab(), this.learnTab()]);
+      setAppRibbon(this, [this.start(), ...rest, this.hardwareTab(hw), appsTab(), this.learnTab(), this.viewTab()]);
     }
     const status = this.view ? appStatusOf(this.view) : { text: project.ready ? 'Keine Datei geöffnet' : 'Kein Ordner geöffnet', kind: 'idle' as const };
     if (status && (status !== this.status) && !(status.text === this.status?.text && status.kind === this.status.kind && !status.extra && !this.status.extra)) {
@@ -119,11 +120,8 @@ export class StudioApp extends LitElement implements WorkspaceApp {
           run: () => void guarded('Datei anlegen', () => createFile(k)) })),
         { id: 'save', label: 'Speichern', icon: 'save', disabled: !file, title: 'Im Projekt speichern (Strg+S)', run: () => this.save() },
         { id: 'open', label: 'Ordner öffnen', icon: 'open', size: 'small', disabled: !closed || !project.canOpenFolder, title: closed ? 'Ordner auf diesem Rechner öffnen' : 'Erst den offenen Ordner schließen', run: () => void guarded('Ordner öffnen', () => project.openFolder()) },
-        withIcon({ id: 'close', label: 'Ordner schließen', icon: 'open', size: 'small', title: 'alle Dateien zu, zurück zur Startseite', disabled: closed || project.kind !== 'folder', run: () => void guarded('Ordner schließen', closeProject) }),
-        withIcon({ id: 'explorer', label: 'Dateiliste', icon: 'page', size: 'small', active: explorerShown(), title: 'Projekt-Explorer links ein- oder ausblenden (Strg+B)', run: () => toggleExplorer() }),
+        withIcon({ id: 'close', label: 'Ordner schließen', icon: 'open', size: 'small', title: 'alle Dateien zu, zurück zur Startseite', disabled: closed || project.kind === 'browser', run: () => void guarded('Ordner schließen', closeProject) }),
       ] },
-      { label: 'Beispiele', commands: KINDS.flatMap(k => EXAMPLES[k].map((x): RibbonCommand => ({ id: `example-${x.name}`, label: x.name, icon: 'example', size: 'small', disabled: closed,
-        title: `Beispiel als neue Datei anlegen (${KIND_LABEL[k]})`, run: () => void guarded('Beispiel anlegen', () => createFile(k, x.text(), x.name)) }))) },
       { label: 'Importieren', commands: [
         { id: 'import', label: 'Modell importieren', icon: 'import', size: 'small', disabled: closed, title: 'Modelldatei von außerhalb ins Projekt übernehmen', run: () => void guarded('Importieren', () => this.model.importFile()) },
         appCommand('m-import', 'small'),
@@ -134,6 +132,14 @@ export class StudioApp extends LitElement implements WorkspaceApp {
         ...favorites.list.map((x): RibbonCommand => ({ id: `fav-${x.name}`, label: x.name, icon: 'run', size: 'small', title: x.command, run: () => favorites.run(x) })),
       ] },
     ] };
+  }
+
+  /** Gruppe „Seiten“ vorn im Reiter „Ansicht“ der ui-shell (Id shell-view: die Shell hängt ihre Gruppen dahinter) */
+  private viewTab(): RibbonTab {
+    return { id: 'shell-view', label: 'Ansicht', groups: [{ label: 'Seiten', commands: [
+      withIcon({ id: 'start-window', label: 'Startseite', icon: 'home', title: 'Startfenster: RT-Labor, Lernprogramme, Beispiele (nur lesbar oder als Arbeitsordner)', run: () => this.startWindow() }),
+      withIcon({ id: 'explorer', label: 'Dateiliste', icon: 'page', size: 'small', active: explorerShown(), title: 'Projekt-Explorer links ein- oder ausblenden (Strg+B)', run: () => toggleExplorer() }),
+    ] }] };
   }
 
   /**
@@ -189,6 +195,16 @@ export class StudioApp extends LitElement implements WorkspaceApp {
     const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.json,application/json' });
     input.onchange = () => { const f = input.files?.[0]; if (f) void guarded('Lernfortschritt importieren', async () => progress.import(await f.text())); };
     input.click();
+  }
+
+  /** Startfenster (ui/start-window.ts); beim App-Start aus app.ts */
+  startWindow() {
+    return openStartWindow({
+      labor: () => APPS.find(a => a.id === 'rt-labor')!.start(),
+      learn: () => learn.overview(),
+      examples: () => guarded('Beispielordner öffnen', () => project.openExamples()),
+      copyExamples: () => guarded('Beispiele kopieren', async () => { await project.copyExamples(); }),
+    });
   }
 
   /** Verbindet nur, ohne den Gerätemonitor zu öffnen */
