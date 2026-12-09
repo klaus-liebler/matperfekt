@@ -279,7 +279,7 @@ Stand 8.12.2026: Punkte 1 bis 5 sind weitgehend erledigt (Reste stehen in den Ze
 Reihenfolge (Klaus, 8.12.2026): Tutorial-Umbau → `.m`-Übersetzer → Systemidentifikation → Sensorfusion & Zustandsschätzung
 → MPC → C#-Funktionsblock → übrige P2/P3 → Phase 8 (physikalische Modellierung & CAN).
 
-### Offen (Klaus, 8.12.2026 abends): Neueste Firmware ist Pflicht, auf allen Boards gleich
+### Erledigt 9.12.2026 (Klaus, 8.12.2026 abends): Neueste Firmware ist Pflicht, auf allen Boards gleich
 
 Keine Rückfälle für ältere Firmware. Meldet ein Gerät (ESP32-S3, STM32G431, Arduino Mega) eine andere Fassung als die
 mitgelieferte, fordert die App einheitlich zum Update auf (ein Dialog, Knopf „Firmware aktualisieren“ startet den Flash-Weg

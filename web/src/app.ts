@@ -7,7 +7,7 @@ import type { AppShell } from '@klaus-liebler/ui-shell/shell/app-shell.ts';
 import './workspaces/workspaces.css';
 import type { StudioApp } from './workspaces/studio-app';
 import './workspaces/studio-app';
-import { deviceConnection } from './workspaces/monitor-app';
+import { connectedDevice, deviceConnection } from './workspaces/monitor-app';
 import { log, logEntries } from './log';
 import { simulate } from './engine/sim-core';
 import { deviceModel } from './engine/device-model';
@@ -133,6 +133,8 @@ void shell.updateComplete.then(async () => {
     scope: () => modelApp.scope,
     /** Größe des Binärbilds für das Gerät oder die Fehlermeldung */
     device: () => { try { return deviceModel(model).image.length; } catch (e) { return (e as Error).message; } },
+    /** Verbundenes Gerät (Tests: Pins einrichten, Firmware-Prüfung) */
+    hw: () => connectedDevice(),
     compile: () => codeApp.compile(),
     runScript: (src?: string) => { if (src !== undefined) scriptApp.source = src; return scriptApp.run(); },
     stopScript: () => scriptApp.stop(),

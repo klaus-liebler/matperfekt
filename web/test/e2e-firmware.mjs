@@ -106,18 +106,16 @@ try {
   await page.click('.rb-tab:text-is("Hardware")'); // Reiter Hardware: ohne Modell „USB verbinden“ und „Arduino verbinden“
   await cmd('USB verbinden').waitFor();
 
-  // Gerät mit alter Firmware verbinden: Hinweis auf neuere Firmware
+  // Gerät mit alter Firmware verbinden: gleich der Dialog „Firmware aktualisieren“ (hw/firmware-check.ts, alle Boards gleich)
   await cmd('USB verbinden').click();
-  await until(() => /Meldungen \(\d/.test(document.body.textContent));
-  await page.locator('text=/^Meldungen/').first().click();
-  await until(() => /neuere Firmware/.test(document.body.textContent));
-  check(true, 'Beim Verbinden mit alter Firmware weist die App auf die neuere Firmware hin');
-
-  await cmd('Firmware installieren').click();
-  await page.waitForSelector('dialog.fw-dialog[open]');
+  await page.waitForSelector('dialog.fw-dialog[open] .fw-reason');
   const text = await page.textContent('dialog.fw-dialog');
-  check(text.includes(manifest.firmware) && /BOOT.*RESET/.test(text), `Dialog zeigt die mitgelieferte Fassung ${manifest.firmware} und erklärt BOOT/RESET (alte Firmware kann nicht selbst umschalten)`);
-  await page.click('dialog.fw-dialog button:text-is("Installieren")');
+  check(/^Firmware aktualisieren/.test(text.trim()) && /nicht die aktuelle/.test(text) && text.includes(manifest.firmware) && /BOOT.*RESET/.test(text),
+    `Beim Verbinden mit alter Firmware öffnet sich „Firmware aktualisieren“ mit der Fassung ${manifest.firmware} und BOOT/RESET (alte Firmware kann nicht selbst umschalten)`);
+  // Ohne aktuelle Firmware geht nichts außer Flashen
+  const refused = await page.evaluate(() => window.mp.hw().configure([]).then(() => '', e => e.message));
+  check(/nicht die aktuelle/.test(refused), `Echtzeit mit alter Firmware abgelehnt (${refused.slice(0, 60)}…)`);
+  await page.click('dialog.fw-dialog button:text-is("Firmware aktualisieren")');
   // Ergebnis abwarten (der Hinweis während des Flashens nennt „installiert“ auch schon)
   await until(() => !!document.querySelector('dialog.fw-dialog .ok, dialog.fw-dialog .bad'), undefined, 60000);
   const flashed = await page.evaluate(() => window.fake.booted === 1);

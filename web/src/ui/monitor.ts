@@ -10,12 +10,10 @@ import { Recording, type IoCaps, type IoPin } from '../engine/io';
 import type { DeviceLink, ModelEvents } from '../engine/device-run';
 import type { Hardware } from '../engine/realtime';
 import { drawScope } from './scope';
-import { firmwareState } from '../hw/esp-flasher';
-import { FIRMWARES } from '../hw/firmware-dir';
+import { firmwareProblem } from '../hw/firmware-check';
 
 const WINDOW_S = 10;
 const TARGET_RATE_HZ = 200;
-const OLD_FIRMWARE = 'Die Firmware des Geräts kennt noch keine Ein- und Ausgänge. Bitte unter Hardware ▸ Firmware installieren aktualisieren.';
 const NO_IO_ANSWER = 'Das Gerät hat seine Ein- und Ausgänge nicht gemeldet. Bitte Gerät trennen und neu verbinden.';
 
 /** Steht in der Geräteauswahl nichts: meist die falsche Buchse */
@@ -26,7 +24,6 @@ const NO_SIGNALS = ['Das Gerät sendet gerade keine Signale.',
   'Ein Modell mit Ein- und Ausgangsblöcken öffnen (z. B. Beispiel g431-blink) und dort in Echtzeit starten.'];
 const NOT_CONNECTED = 'Nicht verbunden. Board per USB anschließen (ESP32-S3 an der nativen Buchse „USB“/„OTG“, STM32G431 an seiner USB-C-Buchse) und im Ribbon „Verbinden“ wählen.';
 const NO_PARAMS = 'Keine Parameter: Das Gerät rechnet gerade kein Modell. Parameter erscheinen hier, sobald ein Modell auf dem Gerät läuft.';
-const NO_MODELS = 'Die Firmware des Geräts kann noch keine Modelle rechnen. Bitte unter Hardware ▸ Firmware installieren aktualisieren.';
 /** So lange rechnet das Gerät ohne Browser weiter. */
 const MODEL_TIMEOUT_MS = 3000;
 
@@ -79,12 +76,21 @@ export class Monitor implements Hardware, DeviceLink {
    * Verbinden in einem Klick): früher kam dann fälschlich „Firmware kennt keine Ein- und Ausgänge“.
    */
   private async ioCaps(ms = 3000) {
-    for (const end = performance.now() + ms; !this.io && this.dev && performance.now() < end;) {
-      if (this.info && this.info.version < 2) break; // alte Firmware ohne IO_LIST
-      await new Promise(r => setTimeout(r, 20));
-    }
+    this.requireCurrent();
+    for (const end = performance.now() + ms; !this.io && this.dev && performance.now() < end;) await new Promise(r => setTimeout(r, 20));
     if (this.io) return this.io;
-    throw new Error(this.info && this.info.version < 2 ? OLD_FIRMWARE : NO_IO_ANSWER);
+    throw new Error(NO_IO_ANSWER);
+  }
+
+  /** Meldung, wenn das verbundene Gerät nicht die aktuelle Firmware hat (hw/firmware-check.ts) */
+  outdated?: string;
+  /** Die App fordert zum Update auf (Dialog „Firmware aktualisieren“) */
+  onOutdated?: (message: string) => void;
+  /** Alles außer Flashen braucht die aktuelle Firmware */
+  private requireCurrent() {
+    if (!this.outdated) return;
+    this.onOutdated?.(this.outdated);
+    throw new Error(this.outdated);
   }
 
   // ---- für Modelle in Echtzeit ----
@@ -116,7 +122,7 @@ export class Monitor implements Hardware, DeviceLink {
   // ---- für Modelle auf dem Gerät ----
   async runModel(image: Uint8Array, events: ModelEvents) {
     await this.settled;
-    if ((this.info?.version ?? 0) < 3) throw new Error(NO_MODELS);
+    this.requireCurrent();
     try {
       await this.ask('modelState', encode.modelLoad(image));
       this.model = events; // ab jetzt gehören die Daten dem Modell
@@ -225,7 +231,7 @@ export class Monitor implements Hardware, DeviceLink {
       dev.onClose = () => { if (this.dev === dev) this.closed(); }; // eine frühere Verbindung darf die neue nicht beenden
       // Erst zurück, wenn das Gerät sich gemeldet hat (Fassung, Pins): wer gleich danach startet, braucht beides.
       // Ein Arduino startet beim Öffnen neu: greet() wartet seinen Bootloader ab
-      await dev.greet(() => this.dev !== dev || !!(this.info && (this.io || this.info.version < 2)));
+      await dev.greet(() => this.dev !== dev || !!(this.info && (this.io || this.outdated)));
       if (this.dev === dev && !this.info && dev.resetsOnOpen) {
         this.log('Das Gerät an der seriellen Schnittstelle antwortet nicht. Ist die MatPerfekt-Firmware drauf? Hardware ▸ Firmware installieren', 'error');
         await this.disconnect();
@@ -270,7 +276,7 @@ export class Monitor implements Hardware, DeviceLink {
     this.dev = undefined;
     cancelAnimationFrame(this.raf);
     this.looping = false;
-    this.info = undefined;
+    this.info = undefined; this.outdated = undefined;
     this.model = undefined;
     this.ready?.fail(new Error('Verbindung zum Gerät verloren'));
     this.io = undefined; this.pins = [];
@@ -289,12 +295,16 @@ export class Monitor implements Hardware, DeviceLink {
         this.info = m.info;
         this.onChange();
         if (!first) break;
-        const shipped = FIRMWARES[boardOf(m.info.board).firmware].firmware;
-        if (shipped && ['missing', 'older'].includes(firmwareState(m.info.firmware, shipped)))
-          this.log(`Für das Gerät gibt es neuere Firmware (${shipped}, auf dem Gerät: ${m.info.firmware || 'ältere Fassung'}). Hardware ▸ Firmware installieren`, 'warn');
-        if (m.info.version >= 2) void this.dev?.send(encode.ioList());
+        this.outdated = firmwareProblem(m.info);
+        if (this.outdated) {
+          // Nur noch Flashen: keine Pins, kein Modell, bis die aktuelle Firmware drauf ist
+          this.log(this.outdated, 'error');
+          this.onOutdated?.(this.outdated);
+          break;
+        }
+        void this.dev?.send(encode.ioList());
         // Ein altes Modell ist vielleicht noch geladen. Geräte ohne Modelle (Arduino Mega) lehnen MODEL_LOAD als Fehler ab
-        if (m.info.version >= 3 && boardOf(m.info.board).models) this.stopModel(); else void this.dev?.list();
+        if (boardOf(m.info.board).models) this.stopModel(); else void this.dev?.list();
         this.log(`Verbunden mit „${m.info.name}“ (Protokoll v${m.info.version}, ${m.info.baseRateHz} Hz, ${m.info.nSignals} Signale, ${m.info.nParams} Parameter)`);
         break;
       }
@@ -418,6 +428,7 @@ export class Monitor implements Hardware, DeviceLink {
   /** IO-Monitor starten (oder mit geänderter Liste neu einrichten) */
   async startWatch() {
     if (!this.dev || !this.watch.list.length) return;
+    if (this.outdated) { this.onOutdated?.(this.outdated); return; }
     if (this.busy) { this.log('Das Gerät ist gerade belegt (Modell oder Aufzeichnung). Erst beenden, dann den IO-Monitor starten.', 'warn'); return; }
     this.watch.clear();
     const base = this.info?.baseRateHz ?? 1000;

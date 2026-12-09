@@ -61,6 +61,8 @@ export class MonitorApp extends LitElement implements WorkspaceApp {
     onCanFrame(f => this.trace.add(f));
     this.monitor = new Monitor(this.canvas, this.panel, (s, level = 'info') => log('Hardware', s, level), () => this.visible);
     device = this.monitor;
+    // Alle Boards gleich: ohne aktuelle Firmware gleich der Dialog „Firmware aktualisieren“ mit dem Flash-Weg des Boards
+    this.monitor.onOutdated = reason => void this.installFirmware(this.monitor?.board?.id, reason);
     this.monitor.onChange = () => {
       connState = this.monitor!.connected ? 'open' : 'closed';
       listeners.forEach(l => l());
@@ -77,14 +79,14 @@ export class MonitorApp extends LitElement implements WorkspaceApp {
   disconnect() { if (this.monitor?.connected) void this.monitor.disconnect(); }
   /** Dialog „Firmware installieren“ (wird erst jetzt geladen) */
   /** board: im Dialog vorgewählt (Zielhardware des Modells) */
-  async installFirmware(board?: BoardId) {
+  async installFirmware(board?: BoardId, reason = '') {
     const m = this.monitor;
     const { openFirmwareDialog } = await import('../ui/firmware-dialog');
     openFirmwareDialog(m && {
       get connected() { return m.connected; }, get firmware() { return m.firmware; },
       get board() { return m.board?.id; }, get transport() { return m.transport; },
       bootloader: () => m.bootloader(), reconnect: t => m.connect(true, t), disconnect: () => m.disconnect(),
-    }, board);
+    }, board, reason);
   }
 
   /** CANable verbinden: candleLight (gs_usb, WebUSB) oder slcan (Web Serial). Aus dem Klick-Handler aufrufen. */

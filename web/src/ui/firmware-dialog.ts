@@ -43,6 +43,8 @@ export class FirmwareDialog extends LitElement {
   @state() private message = '';
   @state() private lines: string[] = [];
   device?: DeviceSide;
+  /** Warum der Dialog aufgeht: Gerät hat nicht die aktuelle Firmware (hw/firmware-check.ts) */
+  @state() reason = '';
   @state() board: BoardId = 'esp32s3';
   manifestUrl = FIRMWARE_MANIFEST;
   shipped = FIRMWARE;
@@ -183,7 +185,7 @@ export class FirmwareDialog extends LitElement {
           Ist der STM32CubeProgrammer installiert, ist WinUSB meist schon da.`
         : os === 'mac' ? 'macOS: Chrome spricht direkt mit dem Bootloader, kein Treiber nötig.'
         : html`Linux: Chrome braucht Zugriff auf den Bootloader (0483:DF11) und das Gerät (1209:0001), einmalig per udev-Regel (firmware/README.md).`}</p>
-      <div class="fw-buttons"><button class="primary" ?disabled=${!this.shipped} @click=${() => this.flash()}>Installieren</button>
+      <div class="fw-buttons"><button class="primary" ?disabled=${!this.shipped} @click=${() => this.flash()}>${this.reason ? 'Firmware aktualisieren' : 'Installieren'}</button>
         <button @click=${() => this.close()}>Abbrechen</button></div>`;
   }
 
@@ -201,7 +203,7 @@ export class FirmwareDialog extends LitElement {
         <li>„Installieren“ und in der Auswahl den Port des Mega wählen (z. B. „Arduino Mega 2560“ oder „USB-SERIAL CH340“).</li>
         <li>Klappt es nicht: Arduino-IDE und andere Programme schließen, die den Port offen halten, und noch einmal.</li>
       </ol>
-      <div class="fw-buttons"><button class="primary" ?disabled=${!this.shipped} @click=${() => this.flash()}>Installieren</button>
+      <div class="fw-buttons"><button class="primary" ?disabled=${!this.shipped} @click=${() => this.flash()}>${this.reason ? 'Firmware aktualisieren' : 'Installieren'}</button>
         <button @click=${() => this.close()}>Abbrechen</button></div>`;
     return html`${boards}
       <p>Mitgeliefert: MatPerfekt-Firmware <b>${this.shipped || '–'}</b> für den ESP32-S3.</p>
@@ -212,13 +214,14 @@ export class FirmwareDialog extends LitElement {
         <li>Download-Modus: <b>BOOT</b> gedrückt halten, <b>RESET</b> kurz drücken, BOOT loslassen.</li>
         <li>„Installieren“ und in der Auswahl die serielle Schnittstelle wählen (z. B. „USB JTAG/serial debug unit“).</li>
       </ol>` : nothing}
-      <div class="fw-buttons"><button class="primary" ?disabled=${!this.shipped} @click=${() => this.flash()}>Installieren</button>
+      <div class="fw-buttons"><button class="primary" ?disabled=${!this.shipped} @click=${() => this.flash()}>${this.reason ? 'Firmware aktualisieren' : 'Installieren'}</button>
         <button @click=${() => this.close()}>Abbrechen</button></div>`;
   }
 
   render() {
     return html`<dialog class="fw-dialog" @cancel=${(e: Event) => { e.preventDefault(); this.close(); }}>
-      <h3>Firmware installieren${this.board === 'esp32s3' ? '' : ` (${BOARDS[this.board].name})`}</h3>
+      <h3>${this.reason ? 'Firmware aktualisieren' : 'Firmware installieren'}${this.board === 'esp32s3' ? '' : ` (${BOARDS[this.board].name})`}</h3>
+      ${this.reason && this.step === 'start' ? html`<p class="bad fw-reason">${this.reason}</p>` : nothing}
       ${this.step === 'start' ? this.renderStart() : nothing}
       ${this.step === 'flashing' ? html`<p>${this.what} …</p><progress max="1" .value=${this.progress}></progress>
         <p class="hint">Nicht abziehen, bis „installiert“ erscheint.</p>` : nothing}
@@ -233,8 +236,11 @@ export class FirmwareDialog extends LitElement {
 }
 
 /** Dialog öffnen */
-export function openFirmwareDialog(device?: DeviceSide, board?: BoardId) {
+export function openFirmwareDialog(device?: DeviceSide, board?: BoardId, reason = '') {
+  const open = document.querySelector<FirmwareDialog>('firmware-dialog');
+  if (reason && open) return open;   // schon offen: nicht doppelt
   const d = new FirmwareDialog();
+  d.reason = reason;
   d.device = device;
   d.pick(board ?? device?.board ?? (device?.transport === 'serial' ? 'mega2560' : 'esp32s3'));
   document.body.append(d);

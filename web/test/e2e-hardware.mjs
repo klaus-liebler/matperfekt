@@ -2,6 +2,10 @@
 // Voraussetzung: npm run build:dotnet && npm run build
 import { launch } from './browser.mjs';
 import { preview } from 'vite';
+import { readdirSync, readFileSync } from 'node:fs';
+
+/** Mitgelieferte Fassung der ESP32-S3-Firmware: Das nachgebildete Gerät meldet sie, sonst verlangt die App ein Update */
+const shipped = (() => { const d = 'public/firmware/esp32s3'; return JSON.parse(readFileSync(`${d}/${readdirSync(d)[0]}/manifest.json`, 'utf8')).firmware; })();
 
 const server = await preview({ preview: { port: 4177, strictPort: true } });
 const browser = await launch();
@@ -46,7 +50,7 @@ function fakeUsb() {
     async transferOut(_, f) {
       const v = new DataView(f.buffer);
       const m = dev.model;
-      if (f[1] === 1) send(0x81, [dev.version ?? 3, ...u32(m ? 100 : 1000), m ? 1 : 0, m ? 1 : 0, ...str('Testgeraet')]);
+      if (f[1] === 1) send(0x81, [dev.version ?? 3, ...u32(m ? 100 : 1000), m ? 1 : 0, m ? 1 : 0, ...str('Testgeraet'), ...str(dev.firmware ?? window.shippedFirmware)]);
       if (f[1] === 2) {
         send(0x82, m ? [1, 0, ...str('y')] : [0]);
         send(0x83, m ? [1, 0, ...f32(m.value), ...f32(0), ...f32(10), ...str('Regler')] : [0]);
@@ -98,6 +102,7 @@ function fakeUsb() {
 }
 
 try {
+  await page.addInitScript(f => { window.shippedFirmware = f; }, shipped);
   await page.addInitScript(fakeUsb);
   await page.addInitScript(() => { window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('Hardware', { create: true }); });
   await page.goto('http://localhost:4177/');
