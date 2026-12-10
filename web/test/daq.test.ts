@@ -1,0 +1,71 @@
+// Messkarte: Blöcke des Messstroms aus firmware/common/mt_daq.c (über test/daq_harness.c) mit hw/daq.ts entpacken.
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { hostCc } from './host-cc';
+import { DAQ_BLOCK_PAIRS, DaqFlag, DaqMeter, parseDaqBlock, testPatternErrors } from '../src/hw/daq';
+
+const fw = resolve(__dirname, '../../firmware');
+let blocks: Uint8Array[] = [];
+
+beforeAll(() => {
+  const dir = mkdtempSync(join(tmpdir(), 'mt-daq-'));
+  const exe = hostCc().build(join(dir, 'daq'), ['-std=c11', '-Wall', '-Wextra', '-Werror', '-I', join(fw, 'common'),
+    join(fw, 'test/daq_harness.c'), join(fw, 'common/mt_daq.c')]);
+  const out = hostCc().run(exe, [], Buffer.alloc(0));
+  blocks = [];
+  for (let o = 0; o < out.length;) {
+    const n = out[o] | (out[o + 1] << 8);
+    blocks.push(new Uint8Array(out.subarray(o + 2, o + 2 + n)));
+    o += 2 + n;
+  }
+}, 180000);
+
+describe('Messkarte: Blöcke des Messstroms', () => {
+  it('Testmuster: voller Block mit 168 Wertepaaren in 512 Byte, Umlauf bei 4096', () => {
+    expect(blocks[0].length).toBe(512);
+    const b = parseDaqBlock(blocks[0]);
+    expect(b).toMatchObject({ first: 4000, count: DAQ_BLOCK_PAIRS, flags: 0, format: 0 });
+    expect(testPatternErrors(b)).toBe(0);
+    expect(b.in1[95]).toBe(4095);
+    expect(b.in1[96]).toBe(0);   // 4096 mod 4096
+    expect(b.in2[96]).toBe(4095);
+  });
+
+  it('letzter Block ist kürzer und trägt den Schalter', () => {
+    const b = parseDaqBlock(blocks[1]);
+    expect(blocks[1].length).toBe(8 + 15);
+    expect(b).toMatchObject({ first: 4168, count: 5, flags: DaqFlag.Last });
+    expect(testPatternErrors(b)).toBe(0);
+  });
+
+  it('packt die Registerwörter von ADC1/ADC2 (je 12 Bit, Rest abgeschnitten)', () => {
+    const b = parseDaqBlock(blocks[2]);
+    expect(b).toMatchObject({ first: 77, count: 100, flags: DaqFlag.Lost });
+    for (let i = 0; i < 100; i++) {
+      expect(b.in1[i]).toBe((37 * i) & 0xfff);
+      expect(b.in2[i]).toBe((4095 - ((11 * i) % 4096)) & 0xfff);
+    }
+    expect(testPatternErrors(b)).toBeGreaterThan(0);
+  });
+
+  it('weist unstimmige Blöcke zurück', () => {
+    expect(() => parseDaqBlock(blocks[1].subarray(0, 20))).toThrow(/erwartet/);
+    expect(() => parseDaqBlock(new Uint8Array(4))).toThrow(/zu kurz/);
+  });
+
+  it('Messer zählt Durchsatz, Lücken und Musterfehler', () => {
+    const m = new DaqMeter(true);
+    m.feed(blocks[0], 0);      // ab 4000, der Messer erwartet aber 0: eine Lücke
+    m.feed(blocks[1], 10);     // schließt lückenlos an
+    expect(m.gaps).toBe(1);
+    expect(m.errors).toBe(0);
+    expect(m.last).toBe(true);
+    expect(m.pairs).toBe(173);
+    expect(m.bytesPerSecond).toBeCloseTo((535 - 535 / 2) / 0.01, 6);
+    m.feed(blocks[2], 20);     // Verlust gemeldet, Muster passt nicht
+    expect(m.gaps).toBe(2);
+    expect(m.errors).toBeGreaterThan(0);
+  });
+});

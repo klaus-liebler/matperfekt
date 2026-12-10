@@ -5,7 +5,8 @@ export const SYNC = 0xa5;
 export const MAX_PAYLOAD = 1024;
 export const Msg = {
   Hello: 0x01, List: 0x02, Start: 0x03, Stop: 0x04, SetParam: 0x05, IoList: 0x06, IoConfig: 0x07, IoWrite: 0x08, Capture: 0x09, ModelLoad: 0x0a, ModelRun: 0x0b, CaptureEnd: 0x0c, Bootloader: 0x0d,
-  Info: 0x81, Signals: 0x82, Params: 0x83, Data: 0x85, ParamValue: 0x86, IoPins: 0x87, IoValues: 0x88, CaptureData: 0x89, ModelState: 0x8a, Error: 0xee,
+  DaqConfig: 0x0e, DaqStart: 0x10, DaqStop: 0x11,
+  Info: 0x81, Signals: 0x82, Params: 0x83, Data: 0x85, ParamValue: 0x86, IoPins: 0x87, IoValues: 0x88, CaptureData: 0x89, ModelState: 0x8a, DaqState: 0x8b, Error: 0xee,
 } as const;
 
 /** firmware: Fassung der Firmware mit Kennung des App-Bilds ("2026.12.6 1a2b3c4d"), fehlt bei älterer Firmware */
@@ -13,6 +14,13 @@ export const Msg = {
 export interface Info { version: number; baseRateHz: number; nSignals: number; nParams: number; name: string; firmware?: string; board?: string }
 export interface SignalDesc { id: number; name: string }
 export interface ParamDesc { id: number; value: number; min: number; max: number; name: string }
+/** Messkarte: Art der Messung (firmware/common/mt_protocol.h, MT_DAQ_…) */
+export const DaqMode = { Stream: 0, Block: 1, Test: 2 } as const;
+export const DaqRun = { Off: 0, Ready: 1, Running: 2, Overflow: 3 } as const;
+/** rateHz 0 beim Testmuster: so schnell wie möglich; pairs 0: bis daqStop */
+export interface DaqConfig { rateHz: number; inputs: number; outputs: number; mode: number; pairs: number; oversampling: number; sampleTime: number }
+/** clockPpm: Abweichung des Gerätetakts gegen den Rechner; fillPermille: höchster Füllstand des Sendepuffers seit der letzten Meldung */
+export interface DaqState { state: number; rateHz: number; clockPpm: number; pairs: number; fillPermille: number }
 export interface DataFrame { seq: number; tick: number; nSignals: number; nSamples: number; values: Float32Array }
 
 export type DeviceMessage =
@@ -26,6 +34,7 @@ export type DeviceMessage =
   | { type: 'capture'; total: number; offset: number; values: number[] }
   /** us: längste Rechenzeit eines Schritts seit der letzten Meldung */
   | { type: 'modelState'; running: boolean; tick: number; us: number; message: string }
+  | { type: 'daqState'; daq: DaqState }
   | { type: 'error'; code: number; message: string }
   | { type: 'unknown'; msgType: number; payload: Uint8Array };
 
@@ -84,6 +93,16 @@ export const encode = {
   },
   /** Startet das geladene Modell. Danach Lebenszeichen: bleibt es timeoutMs lang aus, hält das Gerät an. */
   modelRun(timeoutMs: number) { return frame(Msg.ModelRun, new Uint8Array([timeoutMs & 255, timeoutMs >> 8])); },
+  /** Messkarte einrichten (noch nicht starten); Antwort daqState oder error */
+  daqConfig(c: DaqConfig) {
+    const p = new DataView(new ArrayBuffer(13));
+    p.setUint32(0, c.rateHz, true); p.setUint8(4, c.inputs); p.setUint8(5, c.outputs); p.setUint8(6, c.mode);
+    p.setUint32(7, c.pairs, true); p.setUint8(11, c.oversampling); p.setUint8(12, c.sampleTime);
+    return frame(Msg.DaqConfig, new Uint8Array(p.buffer));
+  },
+  /** outputFromTable: Ausgänge aus der Kurventabelle */
+  daqStart(outputFromTable = false) { return frame(Msg.DaqStart, new Uint8Array([outputFromTable ? 1 : 0])); },
+  daqStop: () => frame(Msg.DaqStop),
   ioWrite(values: number[]) {
     const p = new DataView(new ArrayBuffer(1 + 2 * values.length));
     p.setUint8(0, values.length);
@@ -131,6 +150,10 @@ export function decodePayload(type: number, p: Uint8Array): DeviceMessage {
     case Msg.IoValues: { const tick = r.u32(), n = r.u8(); return { type: 'ioValues', tick, values: Array.from({ length: n }, () => r.u16()) }; }
     case Msg.CaptureData: return { type: 'capture', total: r.u32(), offset: r.u32(), values: Array.from({ length: (p.length - 8) / 2 }, () => r.u16()) };
     case Msg.ModelState: return { type: 'modelState', running: r.u8() !== 0, tick: r.u32(), us: r.u32(), message: r.str() };
+    case Msg.DaqState: {
+      const state = r.u8(), rateHz = r.f32(), clockPpm = r.u32() | 0, pairs = r.u32(), fillPermille = r.u16();
+      return { type: 'daqState', daq: { state, rateHz, clockPpm, pairs, fillPermille } };
+    }
     case Msg.Error: return { type: 'error', code: r.u8(), message: r.str() };
     default: return { type: 'unknown', msgType: type, payload: p };
   }

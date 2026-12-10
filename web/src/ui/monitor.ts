@@ -5,7 +5,8 @@ import type { MtLink, Transport } from '../hw/link';
 import { boardOf, pinChoices, type Board } from '../engine/boards';
 import { Cap } from '../engine/io';
 import { IoWatch, WATCH_MODES, type WatchMode } from './io-watch';
-import { encode, type DeviceMessage, type Info, type ParamDesc, type SignalDesc } from '../hw/protocol';
+import { DaqMode, encode, type DaqState, type DeviceMessage, type Info, type ParamDesc, type SignalDesc } from '../hw/protocol';
+import { DaqMeter } from '../hw/daq';
 import { Recording, type IoCaps, type IoPin } from '../engine/io';
 import type { DeviceLink, ModelEvents } from '../engine/device-run';
 import type { Hardware } from '../engine/realtime';
@@ -41,6 +42,9 @@ export class Monitor implements Hardware, DeviceLink {
   private inputs = new Map<number, number>();
   private sent = { key: '', at: 0, busy: false };
   private onCapture?: (m: DeviceMessage) => void;
+  /** Messkarte: Zustandsmeldungen und Fehler während einer Messung */
+  private onDaq?: (s: DaqState | Error) => void;
+  private daqBusy = false;
   private ready?: { type: DeviceMessage['type']; done: () => void; fail: (e: Error) => void };
   private model?: ModelEvents;
   private settled: Promise<void> = Promise.resolve();
@@ -283,6 +287,8 @@ export class Monitor implements Hardware, DeviceLink {
     if (this.watching) { clearInterval(this.watching); this.watching = 0; }
     this.view = undefined;
     this.looping = false;
+    this.onDaq?.(new Error('Verbindung zum Gerät verloren'));
+    this.panel.querySelector('.daq')?.remove();
     this.renderParams([]);
     this.log('Hardware getrennt.');
     this.onChange();
@@ -348,7 +354,7 @@ export class Monitor implements Hardware, DeviceLink {
         const io: IoCaps = std ? { ...m.caps, std } : m.caps;
         this.io = io;
         try { this.watch.load(localStorage.getItem(this.watchKey), io); } catch { this.watch.load(null, io); }
-        this.renderWatch(); this.renderPins(); this.startLoop(); this.onChange();
+        this.renderWatch(); this.renderDaq(); this.renderPins(); this.startLoop(); this.onChange();
         break;
       }
       case 'ioValues': {
@@ -360,12 +366,13 @@ export class Monitor implements Hardware, DeviceLink {
         break;
       }
       case 'capture': this.onCapture?.(m); break;
+      case 'daqState': this.onDaq?.(m.daq); break;
       case 'modelState':
         this.answered('modelState');
         this.model?.onState(m.running, m.tick, m.us, m.message);
         if (m.running && this.model) void this.dev?.send(encode.modelRun(MODEL_TIMEOUT_MS)).catch(() => {}); // Lebenszeichen
         break;
-      case 'error': this.onCapture?.(m); this.ready?.fail(new Error(m.message)); this.log(`Gerätefehler ${m.code}: ${m.message}`, 'error'); break;
+      case 'error': this.onCapture?.(m); this.onDaq?.(new Error(m.message)); this.ready?.fail(new Error(m.message)); this.log(`Gerätefehler ${m.code}: ${m.message}`, 'error'); break;
       default: this.log(`Unbekannte Nachricht 0x${m.msgType.toString(16)}`, 'warn');
     }
   }
@@ -448,6 +455,63 @@ export class Monitor implements Hardware, DeviceLink {
     this.watching = 0;
     if (release) this.dev?.send(encode.ioConfig([], 1, 0)).catch(() => {});
     this.renderWatch();
+  }
+
+  /** Bereich „Messkarte“ (nur Geräte mit Strom-Endpunkt, STM32G431). Schritt 1: USB-Durchsatz mit Testmuster messen. */
+  private renderDaq() {
+    this.panel.querySelector('.daq')?.remove();
+    const dev = this.dev;
+    if (!(dev instanceof MtDevice) || !dev.hasStream) return;
+    const box = document.createElement('div');
+    box.className = 'daq';
+    const head = Object.assign(document.createElement('h3'), { textContent: 'Messkarte' });
+    const hint = Object.assign(document.createElement('p'), {
+      className: 'hint',
+      textContent: 'USB-Durchsatz messen: Das Gerät sendet 5 s lang ein Testmuster (2 × 12 Bit) so schnell es kann. Die Pins bleiben dabei unbenutzt.',
+    });
+    const run = Object.assign(document.createElement('button'), { textContent: 'Durchsatz messen', className: 'daq-run' });
+    const out = Object.assign(document.createElement('p'), { className: 'daq-result' });
+    run.disabled = this.daqBusy;
+    run.onclick = async () => {
+      run.disabled = true;
+      try { out.textContent = await this.measureThroughput(5000, t => { out.textContent = t; }); }
+      catch (e) { out.textContent = `Fehler: ${(e as Error).message}`; }
+      finally { run.disabled = false; }
+    };
+    box.append(head, hint, run, out);
+    this.panel.appendChild(box);
+  }
+
+  /** Testmuster über den Strom-Endpunkt: Durchsatz, Lücken und Fehler. Ergebnis als Text. */
+  async measureThroughput(ms: number, progress: (text: string) => void = () => {}) {
+    const dev = this.dev;
+    if (!(dev instanceof MtDevice) || !dev.hasStream) throw new Error('Das Gerät hat keine Messkarte');
+    if (this.daqBusy) throw new Error('Es läuft schon eine Messung');
+    this.stopWatch();
+    this.daqBusy = true;
+    const meter = new DaqMeter(true), sleep = (t: number) => new Promise(r => setTimeout(r, t));
+    let failed: Error | undefined, state: DaqState | undefined;
+    dev.onStreamBlock = b => { try { meter.feed(b, performance.now()); } catch { meter.errors++; } };
+    this.onDaq = s => { if (s instanceof Error) failed = s; else state = s; };
+    try {
+      await dev.send(encode.daqConfig({ rateHz: 0, inputs: 3, outputs: 0, mode: DaqMode.Test, pairs: 0, oversampling: 0, sampleTime: 0 }));
+      await dev.send(encode.daqStart());
+      const t0 = performance.now();
+      while (performance.now() - t0 < ms && !failed) {
+        await sleep(250);
+        progress(`läuft … ${(meter.bytesPerSecond / 1000).toFixed(0)} kB/s`);
+      }
+      await dev.send(encode.daqStop());
+      await sleep(300);   // letzte Blöcke
+      if (failed) throw failed;
+      const fill = state ? `, Sendepuffer höchstens ${(state.fillPermille / 10).toFixed(0)} %` : '';
+      return `${(meter.bytesPerSecond / 1000).toFixed(0)} kB/s = ${(meter.pairsPerSecond / 1000).toFixed(1)} kHz je Kanal `
+        + `(2 × 12 Bit), ${meter.blocks} Blöcke, Lücken: ${meter.gaps}, Fehler im Muster: ${meter.errors}${fill}`;
+    } finally {
+      dev.onStreamBlock = () => {};
+      this.onDaq = undefined;
+      this.daqBusy = false;
+    }
   }
 
   /** Bereich „IO-Monitor“: Pin wählen, Liste mit Werten und Bedienelementen */

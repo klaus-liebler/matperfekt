@@ -72,9 +72,12 @@ static void start(uint16_t dec, uint32_t mask) {
 
 static void io_tick(uint32_t tick);
 
+static void daq_tick(void);
+
 void mt_sample(uint32_t tick) {
     if (!cfg) return;   // noch kein mt_init
     if (cfg->io) io_tick(tick);
+    if (cfg->daq) daq_tick();
     if (!streaming) return;
     if (dec_count++ % decimation) return;
     if (batch_n == 0) batch_tick = tick;
@@ -200,6 +203,41 @@ static void io_tick(uint32_t tick) {
     if (++io_count >= io_period) { io_count = 0; io_send(tick); }
 }
 
+// ---- Messkarte ---------------------------------------------------------------------
+static bool daq_on;            // eingerichtet (bereit oder läuft)
+static uint32_t daq_count;
+
+static void daq_state(void) {
+    mt_daq_state_t s = {0};
+    own->daq->state(&s);
+    tx_begin(MT_DAQ_STATE);
+    put_u8(s.state); put_f32(s.rate_hz); put_u32((uint32_t)s.clock_ppm); put_u32(s.pairs); put_u16(s.fill_permille);
+    tx_end();
+}
+
+/** Hält die Messkarte an (vor Modell, IO-Monitor, Aufzeichnen und beim Trennen) */
+static void daq_release(void) {
+    if (!daq_on) return;
+    own->daq->stop();
+    daq_on = false;
+}
+
+static void daq_config(const uint8_t *p, uint16_t n) {
+    if (n != 13) { send_error(MT_ERR_LENGTH, "DAQ_CONFIG erwartet 13 Byte"); return; }
+    daq_release();
+    if (own->io) { io_release(); capture_stop(); }
+    mt_daq_config_t c = { get_u32(p), p[4], p[5], p[6], get_u32(p + 7), p[11], p[12] };
+    const char *error = own->daq->configure(&c);
+    if (error) { send_error(MT_ERR_ARG, error); return; }
+    daq_on = true; daq_count = 0;
+    daq_state();
+}
+
+static void daq_tick(void) {
+    if (!daq_on) return;
+    if (++daq_count >= cfg->base_rate_hz / 5) { daq_count = 0; daq_state(); }   // etwa alle 200 ms
+}
+
 // ---- Modelle vom Browser ---------------------------------------------------------
 #ifndef MT_NO_MODELS
 static uint8_t *image;
@@ -239,6 +277,7 @@ static void model_load(const uint8_t *p, uint16_t n) {
     n -= 8;
     if (!offset) {
         model_unload();
+        daq_release();
         if (own->io) { io_release(); capture_stop(); }
         if (!total) { model_state(""); return; }
         if (total > MP_MAX_IMAGE || !(image = malloc(total))) { send_error(MT_ERR_MODEL, "Modell ist zu groß für das Gerät"); return; }
@@ -350,9 +389,9 @@ static void handle(uint8_t type, const uint8_t *p, uint16_t n) {
     case MT_IO_LIST: case MT_IO_CONFIG: case MT_IO_WRITE: case MT_CAPTURE: case MT_CAPTURE_END:
         if (cfg != own) { send_error(MT_ERR_IO, "Auf dem Gerät ist ein Modell geladen"); break; }
         if (!cfg->io) { send_error(MT_ERR_IO, "Gerät hat keine Ein- und Ausgänge"); break; }
-        if (type == MT_CAPTURE) { capture(p, n); break; }
+        if (type == MT_CAPTURE) { daq_release(); capture(p, n); break; }
         if (type == MT_CAPTURE_END) { cap_end = true; break; }
-        if (type == MT_IO_CONFIG) { capture_stop(); io_config(p, n); break; }
+        if (type == MT_IO_CONFIG) { daq_release(); capture_stop(); io_config(p, n); break; }
         if (type == MT_IO_WRITE) { io_write(p, n); break; }
         tx_begin(MT_IO_PINS);
         put_u8(cfg->io->pwm_timers); put_u8(cfg->io->pwm_channels);
@@ -360,6 +399,15 @@ static void handle(uint8_t type, const uint8_t *p, uint16_t n) {
         for (uint8_t i = 0; i < cfg->io->n_pins; i++) { put_u8(cfg->io->pins[i].pin); put_u8(cfg->io->pins[i].caps); put_u8(cfg->io->pins[i].pwm_group); }
         put_u8(cfg->io->servo_group);
         tx_end();
+        break;
+    case MT_DAQ_CONFIG: case MT_DAQ_START: case MT_DAQ_STOP:
+        if (!own->daq) { send_error(MT_ERR_ARG, "Dieses Gerät hat keine Messkarte"); break; }
+        if (cfg != own) { send_error(MT_ERR_IO, "Auf dem Gerät ist ein Modell geladen"); break; }
+        if (type == MT_DAQ_CONFIG) { daq_config(p, n); break; }
+        if (type == MT_DAQ_STOP) { daq_release(); daq_state(); break; }
+        if (n != 1) { send_error(MT_ERR_LENGTH, "DAQ_START erwartet 1 Byte"); break; }
+        if (!daq_on) { send_error(MT_ERR_ARG, "Messkarte erst mit DAQ_CONFIG einrichten"); break; }
+        { const char *error = own->daq->start(p[0]); if (error) send_error(MT_ERR_ARG, error); else daq_state(); }
         break;
 #ifndef MT_NO_MODELS
     case MT_MODEL_LOAD: model_load(p, n); break;
@@ -402,6 +450,7 @@ void mt_rx_idle(void) { rx_len = 0; }
 void mt_announce(void) { handle(MT_HELLO, NULL, 0); }
 
 void mt_init(const mt_config_t *c) {
+    daq_release();
     if (cfg) model_unload();
     if (cfg && cfg->io) { io_release(); capture_stop(); }   // USB getrennt: Ausgänge aus
     cfg = own = c;

@@ -45,7 +45,7 @@ add_custom_command(
 add_custom_target(mp_version DEPENDS ${gen}/mp_version.h)
 
 # ---- firmware/common (C, wie bei ESP32-S3 und Mega) ------------------------------------------------------------
-add_library(mp_common STATIC ${common}/mt_protocol.c ${common}/mp_model.c ${common}/mp_vm.c)
+add_library(mp_common STATIC ${common}/mt_protocol.c ${common}/mt_daq.c ${common}/mp_model.c ${common}/mp_vm.c)
 target_include_directories(mp_common PUBLIC ${common})
 target_compile_definitions(mp_common PUBLIC ${MP_LIMITS})
 target_compile_options(mp_common PRIVATE -Wall -Wextra -Werror -Os)
@@ -54,7 +54,7 @@ target_compile_options(mp_common PRIVATE -Wall -Wextra -Werror -Os)
 foreach(board mini weact)
     string(TOUPPER ${board} BOARD)
     rtos_add_firmware(matperfekt_${board}
-        SOURCES src/main.cpp src/io.cpp src/heap.cpp
+        SOURCES src/main.cpp src/io.cpp src/heap.cpp src/daq.cpp
         LIBRARIES rtos_stm32g431 mp_common)
     target_compile_definitions(matperfekt_${board} PRIVATE MP_BOARD_${BOARD})
     target_include_directories(matperfekt_${board} PRIVATE src ${gen})

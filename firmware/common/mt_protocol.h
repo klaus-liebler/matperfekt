@@ -24,8 +24,10 @@ enum {
     MT_HELLO = 0x01, MT_LIST = 0x02, MT_START = 0x03, MT_STOP = 0x04, MT_SET_PARAM = 0x05,
     MT_IO_LIST = 0x06, MT_IO_CONFIG = 0x07, MT_IO_WRITE = 0x08, MT_CAPTURE = 0x09,
     MT_MODEL_LOAD = 0x0A, MT_MODEL_RUN = 0x0B, MT_CAPTURE_END = 0x0C, MT_BOOTLOADER = 0x0D,
+    MT_DAQ_CONFIG = 0x0E, MT_DAQ_START = 0x10, MT_DAQ_STOP = 0x11,
     MT_INFO = 0x81, MT_SIGNALS = 0x82, MT_PARAMS = 0x83, MT_DATA = 0x85, MT_PARAM_VALUE = 0x86,
-    MT_IO_PINS = 0x87, MT_IO_VALUES = 0x88, MT_CAPTURE_DATA = 0x89, MT_MODEL_STATE = 0x8A, MT_ERROR = 0xEE,
+    MT_IO_PINS = 0x87, MT_IO_VALUES = 0x88, MT_CAPTURE_DATA = 0x89, MT_MODEL_STATE = 0x8A, MT_DAQ_STATE = 0x8B,
+    MT_ERROR = 0xEE,
 };
 enum { MT_ERR_UNKNOWN_TYPE = 1, MT_ERR_LENGTH = 2, MT_ERR_PARAM_ID = 3, MT_ERR_ARG = 4, MT_ERR_IO = 5, MT_ERR_MODEL = 6 };
 
@@ -82,6 +84,35 @@ typedef struct {
     uint8_t servo_group;
 } mt_io_driver_t;
 
+// ---- Messkarte (docs/protocol.md, „Messkarte“) --------------------------------------
+/** Art der Messung: Strom über den Strom-Endpunkt, Block in den RAM, Testmuster statt ADC (Durchsatz messen) */
+enum { MT_DAQ_STREAM = 0, MT_DAQ_BLOCK = 1, MT_DAQ_TEST = 2 };
+enum { MT_DAQ_OFF = 0, MT_DAQ_READY = 1, MT_DAQ_RUNNING = 2, MT_DAQ_OVERFLOW = 3 };
+typedef struct {
+    uint32_t rate_hz;          // 0 beim Testmuster: so schnell wie möglich
+    uint8_t inputs, outputs;   // Bitmasken der Ein- und Ausgänge der Messkarte
+    uint8_t mode;              // MT_DAQ_…
+    uint32_t pairs;            // Wertepaare insgesamt, 0: bis DAQ_STOP
+    uint8_t oversampling;      // Zweierpotenz 0…8
+    uint8_t sample_time;       // Stufe der Abtastzeit des ADC
+} mt_daq_config_t;
+typedef struct {
+    uint8_t state;             // MT_DAQ_OFF…
+    float rate_hz;             // tatsächliche Rate
+    int32_t clock_ppm;         // gemessene Abweichung des eigenen Takts gegen den Rechner
+    uint32_t pairs;            // gesendete Wertepaare
+    uint16_t fill_permille;    // höchster Füllstand des Sendepuffers seit der letzten Meldung
+} mt_daq_state_t;
+typedef struct {
+    /** Richtet die Messung ein (Pins, Speicher), startet sie noch nicht. Ergebnis: NULL oder Fehlermeldung */
+    const char *(*configure)(const mt_daq_config_t *c);
+    /** Startet Ein- und Ausgabe; flags Bit 0: Ausgabe aus der Kurventabelle */
+    const char *(*start)(uint8_t flags);
+    /** Hält an, Ausgänge auf 0, Pins frei */
+    void (*stop)(void);
+    void (*state)(mt_daq_state_t *s);
+} mt_daq_driver_t;
+
 typedef struct {
     const char *device_name;
     uint32_t base_rate_hz;
@@ -95,6 +126,7 @@ typedef struct {
     const char *firmware;       // Fassung der Firmware für INFO (z. B. "2026.12.6 1a2b3c4d"), NULL: leer
     void (*bootloader)(void);   // Neustart in den Bootloader zum Flashen (kehrt nicht zurück), NULL: geht nicht
     const char *board;          // Kennung des Boards für INFO ("esp32s3", "mega2560"), NULL: leer (gilt als ESP32-S3)
+    const mt_daq_driver_t *daq; // Messkarte, NULL: keine
 } mt_config_t;
 
 void mt_init(const mt_config_t *cfg);
