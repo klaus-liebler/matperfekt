@@ -14,12 +14,8 @@ beforeAll(() => {
   const exe = hostCc().build(join(dir, 'daq'), ['-std=c11', '-Wall', '-Wextra', '-Werror', '-I', join(fw, 'common'),
     join(fw, 'test/daq_harness.c'), join(fw, 'common/mt_daq.c')]);
   const out = hostCc().run(exe, [], Buffer.alloc(0));
-  blocks = [];
-  for (let o = 0; o < out.length;) {
-    const n = out[o] | (out[o + 1] << 8);
-    blocks.push(new Uint8Array(out.subarray(o + 2, o + 2 + n)));
-    o += 2 + n;
-  }
+  // je Block eine Zeile Hex-Text (daq_harness.c)
+  blocks = out.toString('latin1').split(/\r?\n/).filter(l => l.trim()).map(l => new Uint8Array(Buffer.from(l.trim(), 'hex')));
 }, 180000);
 
 describe('Messkarte: Blöcke des Messstroms', () => {

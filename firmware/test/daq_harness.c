@@ -1,4 +1,5 @@
 // Host-Harness für common/mt_daq.c: schreibt Blöcke des Messstroms nach stdout, die web/test/daq.test.ts entpackt.
+// Je Block eine Zeile mit Hex-Text: Binärdaten über stdout verfälschen MinGW (Textmodus, \n → \r\n) und Emscripten (UTF-8).
 //   1. Testmuster, voller Block ab Wertepaar 4000 (überschreitet 4095: Umlauf)
 //   2. Testmuster, 5 Wertepaare ab 4168, letzter Block
 //   3. gepackte Registerwörter (Eingang 1 = 37·i mod 4096, Eingang 2 = 4095 - 11·i mod 4096), 100 Paare, mit Verlust davor
@@ -6,9 +7,8 @@
 #include "mt_daq.h"
 
 static void out(const uint8_t *b, size_t n) {
-    uint8_t len[2] = {(uint8_t)n, (uint8_t)(n >> 8)};
-    fwrite(len, 1, 2, stdout);   // Länge davor: der Test trennt die Blöcke wie die Übertragungen
-    fwrite(b, 1, n, stdout);
+    for (size_t i = 0; i < n; i++) printf("%02x", b[i]);
+    printf("\n");
 }
 
 int main(void) {
