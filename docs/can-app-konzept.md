@@ -1,6 +1,6 @@
 # Konzept: CAN-Analyse, OBD-2 und ISOBUS in MatPerfekt
 
-Stand 11.12.2026, Umsetzung läuft (B1 CAN-Hub, B2 App CAN-Analyse fertig). Vorbild ist [CANgaroo](https://github.com/Schildkroet/CANgaroo), ein
+Stand 11.12.2026, Umsetzung läuft (B1 CAN-Hub, B2 App CAN-Analyse, B3 CANopen ohne C#-Teil fertig). Vorbild ist [CANgaroo](https://github.com/Schildkroet/CANgaroo), ein
 quelloffener CAN-Analysator (Qt, Desktop). Ziel: dieselben Funktionen als App in MatPerfekt, im Browser, mit den
 Adaptern, die MatPerfekt schon über WebUSB und Web Serial anspricht, und mit C# statt Python als Skriptsprache.
 Dazu vollständige Diagnose und Einstellmöglichkeit für **OBD-2** (Fahrzeug) und **ISOBUS** (Landtechnik), beide mit
@@ -525,7 +525,21 @@ Es werden keine neuen Pins oder Geräte erfunden. Bezug:
 7. ISOBUS: Task Controller und Diagnose zuerst, Virtual Terminal danach.
 8. Reihenfolge wie in Abschnitt 14: OBD-2 und ISOBUS direkt nach dem Hub.
 9. **CANopen** (Nachtrag 11.12.2026): kommt vorgezogen **vor** OBD-2 und ISOBUS, direkt nach Hub und Trace (Abschnitt 15,
-   Stufe B3). Klaus setzt CANopen parallel in einem anderen Projekt um; Abgleich folgt, sobald klar ist, welches.
+   Stufe B3). Klaus setzt CANopen parallel in einem anderen Projekt um: der Factory Control Unit (Abgleich in 15.5).
+
+Entscheidungen bei der Umsetzung (Claude, 11.12.2026; ändern Klaus' Ziel nicht, daher ohne Rückfrage):
+
+10. **Abgleich mit der FCU:** Node-ID 20h, 500 kbit/s, Identität und Anwendungsindizes wie die FCU; die FCU hat noch keine
+    EDS, deshalb erzeugt `tools/fcu-eds.mjs` eine Vorschau aus ihrem CoE-Objektverzeichnis (Abschnitt 15.5).
+11. **B3 geteilt:** B3 ist der TypeScript-Teil (Protokoll, SDO, EDS/DCF, PDO, virtueller Knoten, Master, App, Trace-Spalte).
+    B3b bringt die C#-Seite: Blöcke „CANopen PDO empfangen/senden“ und „CANopen SDO lesen“ sowie die Teile von `CanOpen`
+    im Skript, die ohne Warten auskommen (`Eds.Load`, PDO zerlegen). Alles, was im Skript auf eine Antwort vom Bus wartet
+    (`Sdo.Read/Write`, `OnPdo`, `OnEmcy`, `OnHeartbeat`), kommt mit der ereignisgesteuerten `Can`-API in B8
+    (Entscheidung 1), damit es nur einen Mechanismus gibt.
+12. **Kein eigener Dateityp:** Das CANopen-Netz steht im Abschnitt `canopen` der CAN-Messung (Kanal, SYNC-Zyklus, Knoten
+    mit EDS, virtuell, Überwachungszeit); die App „CANopen“ ist eine Ansicht der App CAN-Analyse.
+13. **SYNC-Erzeuger** über einen Zeitgeber im Hauptthread statt `clock-worker.ts`: Für Beobachten und Lehre reicht die
+    Genauigkeit (einige ms Schwankung); für harte Zyklen ist die Hardware zuständig. Bei Bedarf später in den Worker.
 
 ## 14. Ausbaustufen
 
@@ -533,7 +547,8 @@ Es werden keine neuen Pins oder Geräte erfunden. Bezug:
 |---|---|---|
 | B1 | CAN-Hub mit Kanälen, virtueller Kanal, Blöcke mit Parameter Kanal | Grundlage, alles Vorhandene läuft weiter |
 | B2 | Dokument CAN-Messung, App-Eintrag, Ribbon, Trace mit beiden Modi, Filter | erste nutzbare App |
-| B3 | **CANopen** (Abschnitt 15): App „CANopen“, NMT, Heartbeat/Node Guarding, EMCY, SYNC, SDO-Client, EDS/DCF, PDO als Signale, `CanOpen` im Skript, Blöcke, virtueller Knoten | CANopen-Netze einrichten und beobachten |
+| B3 | **CANopen** (Abschnitt 15): App „CANopen“, NMT, Heartbeat/Node Guarding, EMCY, SYNC, SDO-Client, EDS/DCF, PDOs im Trace und in der Ansicht, virtueller Knoten und virtuelle FCU | CANopen-Netze einrichten und beobachten (fertig) |
+| B3b | CANopen in C#: Blöcke „CANopen PDO empfangen/senden“, „CANopen SDO lesen“, `CanOpen.Eds.Load` und PDO zerlegen im Skript | CANopen im Modell und Echtzeitlauf |
 | B4 | Diagnoseschicht: ISO-TP, J1939-TP, Adressvergabe, J1939-Ansicht im Trace, virtuelle Steuergeräte | Grundlage für OBD und ISOBUS |
 | B5 | App OBD-Diagnose: Live-Daten (Dienst 01), Fehlerspeicher (03/07/0A/04), Fahrzeugdaten (09), `Obd` im Skript, Block „OBD-PID lesen“ | OBD-2 vollständig im genormten Teil |
 | B6 | App ISOBUS-Diagnose: Teilnehmerliste, DM1/DM2/DM3/DM11, Identifikation, `Isobus` im Skript, Maschinendaten als Signale | ISOBUS-Diagnose |
@@ -596,3 +611,41 @@ Worten, keine CiA-Texte kopiert. Die Kennungen im Trace benennt ein CANopen-Deco
 
 SDO (alle drei Transferarten, Abbruch, Zeitgrenze), NMT-Zustände, Heartbeat-Ausfall, EDS-Leser mit eigener Beispiel-EDS,
 PDO-Mapping und Dekodierung, alles gegen den virtuellen Knoten; C#-API mit `dotnet test` und Doku-Beispielen.
+
+### 15.5 Abgleich mit der Factory Control Unit
+
+Quelle: `factory_in_a_box/firmware_factory_control_unit/docs/canopen-konzept.md` (Stand 11.12.2026, Commit 1554fde4) und
+das CoE-Objektverzeichnis `generated/register_map_ethercat.hpp`, nur gelesen. Die FCU hat bisher nur das Konzept, noch
+keinen CANopen-Code und keine EDS. Benutzerdoku: `docs/canopen.md`, Abschnitt „Factory Control Unit“.
+
+**Übernommen (gleiche Namen, gleiches Verhalten):** Node-ID 20h; 500 kbit/s, klassisches CAN (Transceiver SIT3051, kein
+FD); Identität 1018h (Hersteller 0, Produkt 00464355h, Revision 1), 1000h = 0, 1008h „Factory Control Unit“, 1009h
+Platinenrevision; Anwendungsbereich 2000h–8FFFh mit denselben Indizes und Namen wie bei EtherCAT (2xxxh Befehle, 6xxxh
+Eingänge, 7xxxh Ausgänge, 8xxxh Parameter); Kommunikationsbereich nach Konzept 3.2 (1005h, 1006h, 1014h, 1016h, 1017h,
+1029h, 1400h/1600h, 1800h/1A00h, 1010h/1011h, 1003h); PDOs als 8-Byte-Häppchen je Region, an Registergrenzen geteilt,
+4 + 4 gültig, die übrigen mit Bit 31; SDO beschleunigt und segmentiert; Ausgänge nur in OPERATIONAL, beim Verlassen von
+OPERATIONAL und bei Heartbeat-Ausfall des Masters (1016h) auf 0, dazu EMCY; Abbruchcodes wie CoE.
+
+**Annahmen von MatPerfekt, im FCU-Konzept noch offen** (in der EDS-Vorschau im Kopf markiert):
+
+| Punkt | Annahme hier | Offen bei der FCU |
+|---|---|---|
+| Welche vier PDOs je Richtung gültig sind | die ersten vier nach Index: TPDO 1/2 Diagnostik (6000h), TPDO 3/4 CAN-Bus (6032h), RPDO 1/2 Pneumatikventile (7014h), RPDO 3 Motor-PWM (7028h), RPDO 4 Stepper (703Ch) | Auswahl über ein neues Schema-Attribut (`[CanOpenPdo]`) |
+| Übertragungsart der TPDOs | 254 (ereignisgesteuert), Ereignis-Timer 100 ms, keine Sperrzeit | „synchron und ereignisgesteuert mit Inhibit-/Event-Timer“, ohne Werte |
+| Heartbeat 1017h | 1000 ms | kein Wert |
+| Größe 1003h / 1016h | 8 Einträge / 4 Einträge | kein Wert |
+| EMCY beim Verlassen von OPERATIONAL und bei Bus-off | keine EMCY beim Verlassen per NMT (gewollter Befehl), nur 8130h bei Heartbeat-Ausfall; Bus-off gibt es am virtuellen Bus nicht | „erzeugen EMCY“, ohne Code |
+| Takt von TIMER_TICK (6000h:06) | 100 ms in der virtuellen FCU | Bedeutung des Takts steht nicht im Konzept |
+| CHIP_ID (6000h:02) | OCTET_STRING ohne Länge, leer | Länge im CoE-Verzeichnis offen |
+| Firmware 100Ah | „0.1.0“ (firmware-version.json) | wird aus git erzeugt |
+
+**Unterschiede, die bleiben dürfen:** MatPerfekt kann Block-SDO als Client und im virtuellen Knoten; die FCU erst später
+(Schritt 7) – der Client nutzt Block nur auf Wunsch. Die „Feldbus-Hoheit“ (EtherCAT oder CANopen) der FCU bildet die
+virtuelle FCU nicht nach. LSS haben beide nicht. Synchrone RPDOs übernimmt der virtuelle Knoten sofort, nicht erst mit
+der nächsten SYNC. 6000h–9FFFh ist bei CiA der Bereich der Geräteprofile; die FCU nutzt ihn ohne Profil (Entscheidung
+der FCU vom 11.12.2026), die EDS führt die Objekte deshalb unter `[OptionalObjects]`.
+
+**Zu tun, sobald die FCU so weit ist:** die erzeugte `FactoryControlUnit.eds` der FCU statt der Vorschau nach
+`examples/canopen/` übernehmen (Herkunft und Commit im Kopf vermerken), die Tests in `canopen.test.ts` („Factory Control
+Unit“) auf deren PDO-Auswahl anpassen und den Test mit einer echten FCU am CANable wiederholen (Boot-up, 1018h, 1008h
+segmentiert, Parameter schreiben, PDO-Zyklus, Heartbeat-Ausfall → Ausgänge 0), wie im Testaufbau der FCU beschrieben.

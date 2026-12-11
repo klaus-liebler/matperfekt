@@ -43,6 +43,7 @@ Test: `web/test/e2e-start-window.mjs`.
 | Block „Zustandsautomat“ (Stateflow-Teilmenge) | [docs/zustandsautomat.md](docs/zustandsautomat.md) |
 | Block „C#-Funktion“ | [docs/csharp-funktion.md](docs/csharp-funktion.md) |
 | CAN und DBC (Blöcke, CANable, App CAN-Analyse) | [docs/can.md](docs/can.md) |
+| CANopen (App CANopen, EDS/DCF, SDO, virtuelle Factory Control Unit) | [docs/canopen.md](docs/canopen.md) |
 | `.m`-Import (MATLAB → C#) | [docs/m-import.md](docs/m-import.md) |
 | Tutorials (Regelungstechnik-Labor) und Animation | [docs/tutorial.md](docs/tutorial.md), [docs/animation.md](docs/animation.md) |
 | Modelle und eigene C#-Blöcke auf dem Gerät | [docs/codeerzeugung.md](docs/codeerzeugung.md) |

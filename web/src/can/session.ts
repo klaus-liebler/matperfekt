@@ -4,6 +4,7 @@ import type { CanAdapter, CanFrame } from '../hw/can';
 import { hub as appHub, VirtualCanAdapter, VirtualCanBus, type CanHub } from '../hw/can-hub';
 import type { Measurement, MeasurementChannel } from './measurement';
 import { AggregatedTrace, RollingTrace, TraceDbc, traceFilter, type FramePredicate } from './trace';
+import { CanopenNetwork } from './canopen/network';
 
 export type ChannelState = 'verbunden' | 'nicht verbunden' | 'läuft';
 
@@ -21,12 +22,18 @@ export class CanSession {
   filterError?: string;
   /** Meldungen für das Protokoll der App */
   onLog?: (text: string, level?: 'info' | 'warn' | 'error') => void;
+  /** Ansicht der App: Trace (CAN-Analyse) oder Netz (CANopen) */
+  view: 'trace' | 'canopen' = 'trace';
+  /** CANopen-Netz der Messung (Abschnitt canopen) */
+  readonly canopen: CanopenNetwork;
   private buses = new Map<string, VirtualCanBus>();
   private off?: () => void;
   private listeners = new Set<() => void>();
 
   constructor(readonly hub: CanHub = appHub, private now: () => number = () => performance.now()) {
     this.rolling = new RollingTrace(hub.ring);
+    this.canopen = new CanopenNetwork(this);
+    this.canopen.onChange(() => this.changed());
   }
 
   onChange(l: () => void) { this.listeners.add(l); return () => { this.listeners.delete(l); }; }
@@ -43,6 +50,7 @@ export class CanSession {
     }
     for (const c of m.kanaele) if (c.adapter === 'virtuell') this.ensureVirtual(c);
     this.setFilter();
+    if (await this.canopen.apply(m, read) && this.running) this.canopen.start();
     this.changed();
   }
 
@@ -118,10 +126,12 @@ export class CanSession {
     if (missing.length) this.onLog?.(`Nicht verbunden: ${missing.join(', ')} (Adapter verbinden)`, 'warn');
     this.off = this.hub.subscribe(f => this.receive(f));
     this.running = true;
+    this.canopen.start();
     this.changed();
   }
 
   stopMeasurement() {
+    this.canopen.stop();
     this.off?.(); this.off = undefined;
     this.running = false;
     this.changed();
@@ -145,6 +155,7 @@ export class CanSession {
   /** Messung schließen: Trace abmelden, virtuelle Kanäle der Messung entfernen (echte Adapter bleiben verbunden) */
   close() {
     this.stopMeasurement();
+    this.canopen.close();
     for (const c of this.m?.kanaele ?? []) if (c.adapter === 'virtuell' && this.hub.channel(c.name)?.adapter.kind === 'virtual') this.hub.remove(c.name);
     this.m = undefined;
     this.changed();

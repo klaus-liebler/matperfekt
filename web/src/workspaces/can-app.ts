@@ -5,7 +5,7 @@ import { LitElement, html, nothing } from 'lit';
 import { customElement, query, state } from 'lit/decorators.js';
 import type { WorkspaceApp } from '@klaus-liebler/ui-shell/shell/workspace-app.ts';
 import { setAppStatus } from '@klaus-liebler/ui-shell/shell/status-bar.ts';
-import { setAppRibbon } from '@klaus-liebler/ui-shell/shell/ribbon.ts';
+import { setAppRibbon, type RibbonTab } from '@klaus-liebler/ui-shell/shell/ribbon.ts';
 import { log } from '../log';
 import { project } from '../project/project';
 import type { TextDoc } from '../project/documents';
@@ -15,6 +15,8 @@ import { parseFrameText } from '../ui/can-trace';
 import { ADAPTER_LABEL, freeChannelName, measurementText, parseMeasurement, type AdapterKind, type Measurement, type MeasurementChannel } from '../can/measurement';
 import { canSession } from '../can/session';
 import { candumpText, changedBytes, dataText, idText, timeText, type TimeMode } from '../can/trace';
+import './canopen-view';
+import type { CanopenView } from './canopen-view';
 
 const ROW_H = 22;
 
@@ -23,6 +25,7 @@ export class CanApp extends LitElement implements WorkspaceApp {
   @state() private tick = 0;
   @state() private listTop = 0;
   @query('.ca-rolling') private list?: HTMLElement;
+  @query('canopen-view') private coView?: CanopenView;
   private doc?: TextDoc;
   private seen = '';
   private visible = false;
@@ -148,10 +151,29 @@ export class CanApp extends LitElement implements WorkspaceApp {
           timeCmd('delta', 'Abstand', 'Abstand zur vorigen Botschaft gleicher Kennung'),
           { id: 'can-changed', label: 'Geänderte Bytes', icon: 'watch', size: 'small', active: !!m?.trace.geaenderteBytes, disabled: !m, title: 'Bytes hervorheben, die sich gegenüber der vorigen Botschaft gleicher Kennung geändert haben', run: () => void this.edit(x => { x.trace.geaenderteBytes = !x.trace.geaenderteBytes; }) },
         ] },
+        { label: 'Netz', commands: [
+          { id: 'can-view-trace', label: 'Trace', icon: 'log', size: 'small', active: s.view === 'trace', disabled: !m, title: 'Trace der Botschaften', run: () => { s.view = 'trace'; this.tick++; } },
+          { id: 'can-view-canopen', label: 'CANopen', icon: 'registers', size: 'small', active: s.view === 'canopen', disabled: !m, title: 'CANopen-Netz: Knoten, NMT, Objektverzeichnis, PDOs, EMCY', run: () => { s.view = 'canopen'; this.tick++; } },
+        ] },
         { label: 'Aufzeichnung', commands: [
           { id: 'can-save-log', label: 'Mitschnitt speichern', icon: 'save', disabled: !m || !s.hub.ring.size, title: 'Botschaften der Messung (mit Filter) als candump-Log (.log) ins Projekt; im Skript mit CanLog.Load lesen', run: () => void this.saveLog() },
         ] },
       ] },
+      ...(s.view === 'canopen' ? [<RibbonTab>{ id: 'canopen', label: 'CANopen', groups: [
+        { label: 'Netz', commands: [
+          { id: 'co-add', label: 'Knoten', icon: 'add', disabled: !m, title: 'Knoten mit Node-ID ins Netz der Messung (EDS danach im Feld eds)', run: () => void this.coView?.addNode() },
+          { id: 'co-add-fcu', label: 'Virtuelle FCU', icon: 'add', size: 'small', disabled: !m, title: 'Factory Control Unit als virtuellen Knoten (Node 20h, EDS mitgeliefert) am virtuellen Kanal', run: () => void this.coView?.addNode(true) },
+        ] },
+        { label: 'NMT an alle', commands: [
+          { id: 'co-nmt-start', label: 'Start', icon: 'run', size: 'small', disabled: !s.canopen.active, title: 'Alle Knoten nach OPERATIONAL', run: () => void this.coView?.nmt('start') },
+          { id: 'co-nmt-pre', label: 'Pre-Operational', icon: 'pause', size: 'small', disabled: !s.canopen.active, title: 'Alle Knoten nach PRE-OPERATIONAL', run: () => void this.coView?.nmt('preOperational') },
+          { id: 'co-nmt-stop', label: 'Stopp', icon: 'stop', size: 'small', disabled: !s.canopen.active, title: 'Alle Knoten nach STOPPED', run: () => void this.coView?.nmt('stop') },
+          { id: 'co-nmt-reset', label: 'Reset', icon: 'clear', size: 'small', disabled: !s.canopen.active, title: 'Alle Knoten zurücksetzen (Reset Node)', run: () => void this.coView?.nmt('resetNode') },
+        ] },
+        { label: 'Takt', commands: [
+          { id: 'co-sync', label: s.canopen.master?.syncRunning ? 'SYNC aus' : 'SYNC', icon: 'delay', active: !!s.canopen.master?.syncRunning, disabled: !s.canopen.active, title: 'SYNC-Erzeuger (Zyklus canopen.syncMs der Messung, sonst 100 ms)', run: () => void this.coView?.toggleSync() },
+        ] },
+      ] }] : []),
     ]);
   }
 
@@ -191,20 +213,20 @@ export class CanApp extends LitElement implements WorkspaceApp {
   }
 
   private aggregated() {
-    const s = this.session, rows = s.trace.rows(s.filter), zeit = this.m!.trace.zeit, start = s.start ?? 0, dbc = !s.dbc.empty;
+    const s = this.session, rows = s.trace.rows(s.filter), zeit = this.m!.trace.zeit, start = s.start ?? 0, dbc = !s.dbc.empty, co = s.canopen.active;
     return html`<div class="ca-rows"><table class="log-table ca-table">
-      <thead><tr><th>Zeit</th><th>Kanal</th><th></th><th>Kennung</th>${dbc ? html`<th>Name</th>` : nothing}<th>Anzahl</th><th>Abstand</th><th>Länge</th><th>Daten</th>${dbc ? html`<th>Bedeutung</th>` : nothing}</tr></thead>
+      <thead><tr><th>Zeit</th><th>Kanal</th><th></th><th>Kennung</th>${dbc ? html`<th>Name</th>` : nothing}<th>Anzahl</th><th>Abstand</th><th>Länge</th><th>Daten</th>${dbc ? html`<th>Bedeutung</th>` : nothing}${co ? html`<th>CANopen</th>` : nothing}</tr></thead>
       <tbody>${rows.map(r => html`<tr class=${r.tx ? 'can-tx' : ''}>
         <td>${timeText(zeit, r.last.t, start, r.prevT)}</td><td>${r.ch}</td><td>${r.last.tx ? '↑' : '↓'}</td><td class="can-data">${idText(r)}</td>
         ${dbc ? html`<td>${s.dbc.name(r.last)}</td>` : nothing}
         <td>${r.count}</td><td>${r.period ? `${r.period.toFixed(1)} ms` : ''}</td><td>${r.last.data.length}</td>
         <td class="can-data">${this.bytesHtml(r.last.data, r.prev, !!r.last.fd, dataText(r.last))}</td>
-        ${dbc ? html`<td>${s.dbc.meaning(r.last)}</td>` : nothing}</tr>`)}</tbody></table></div>`;
+        ${dbc ? html`<td>${s.dbc.meaning(r.last)}</td>` : nothing}${co ? html`<td>${s.canopen.describe(r.last)}</td>` : nothing}</tr>`)}</tbody></table></div>`;
   }
 
   /** Fortlaufend: nur die sichtbaren Zeilen zeichnen (virtuelle Liste über dem Ringpuffer) */
   private rolling() {
-    const s = this.session, r = s.rolling, zeit = this.m!.trace.zeit, start = s.start ?? 0, dbc = !s.dbc.empty;
+    const s = this.session, r = s.rolling, zeit = this.m!.trace.zeit, start = s.start ?? 0, dbc = !s.dbc.empty, co = s.canopen.active;
     const height = this.list?.clientHeight || 400, first = Math.max(0, Math.floor(this.listTop / ROW_H) - 5), count = Math.ceil(height / ROW_H) + 10;
     const rows = r.slice(first, count);
     return html`<div class="ca-rolling" @scroll=${(e: Event) => {
@@ -214,11 +236,11 @@ export class CanApp extends LitElement implements WorkspaceApp {
       }}>
       <div style=${`height:${r.length * ROW_H + ROW_H}px;position:relative`}>
         <table class="log-table ca-table" style=${`position:absolute;top:${first * ROW_H}px;left:0;right:0`}>
-          <thead><tr><th>Nr.</th><th>Zeit</th><th>Kanal</th><th></th><th>Kennung</th>${dbc ? html`<th>Name</th>` : nothing}<th>Länge</th><th>Daten</th>${dbc ? html`<th>Bedeutung</th>` : nothing}</tr></thead>
+          <thead><tr><th>Nr.</th><th>Zeit</th><th>Kanal</th><th></th><th>Kennung</th>${dbc ? html`<th>Name</th>` : nothing}<th>Länge</th><th>Daten</th>${dbc ? html`<th>Bedeutung</th>` : nothing}${co ? html`<th>CANopen</th>` : nothing}</tr></thead>
           <tbody>${rows.map(({ f, prevT, index }) => html`<tr class=${f.tx ? 'can-tx' : ''} style=${`height:${ROW_H}px`}>
             <td>${index + 1}</td><td>${timeText(zeit, f.t, start, prevT)}</td><td>${f.ch}</td><td>${f.tx ? '↑' : '↓'}</td><td class="can-data">${idText(f)}</td>
             ${dbc ? html`<td>${s.dbc.name(f)}</td>` : nothing}<td>${f.data.length}</td><td class="can-data">${dataText(f)}</td>
-            ${dbc ? html`<td>${s.dbc.meaning(f)}</td>` : nothing}</tr>`)}</tbody>
+            ${dbc ? html`<td>${s.dbc.meaning(f)}</td>` : nothing}${co ? html`<td>${s.canopen.describe(f)}</td>` : nothing}</tr>`)}</tbody>
         </table>
       </div></div>`;
   }
@@ -227,11 +249,17 @@ export class CanApp extends LitElement implements WorkspaceApp {
     void this.tick;
     const m = this.m;
     if (!m) return html`<div class="ca-empty">Keine CAN-Messung offen. Start ▸ Neu ▸ CAN-Messung oder Apps ▸ CAN-Analyse.</div>`;
-    const f = m.filter;
     return html`<section class="ca">
       <div class="ca-channels"><table class="log-table">
         <thead><tr><th>Kanal</th><th>Adapter</th><th>Bitrate</th><th>CAN FD</th><th colspan="2">Rechte</th><th>DBC</th><th>Zustand</th><th></th></tr></thead>
         <tbody>${m.kanaele.map(c => this.channelRow(c))}</tbody></table></div>
+      ${this.session.view === 'canopen' ? html`<canopen-view .session=${this.session} .edit=${(c: (m: Measurement) => void) => this.edit(c)}></canopen-view>` : this.traceView(m)}
+    </section>`;
+  }
+
+  private traceView(m: Measurement) {
+    const f = m.filter;
+    return html`
       <div class="can-bar ca-filter">
         <label>Filter <input class="ca-filter-text" .value=${f.text} placeholder="z. B. 100-1FF, 18DA00F1/1FFF00FF, Motor, !7DF"
           title="Kennung (hex), Bereich, Kennung/Maske oder Name aus der DBC; mehrere mit Komma; ! davor schließt aus; = davor erzwingt einen Namen"
@@ -250,7 +278,6 @@ export class CanApp extends LitElement implements WorkspaceApp {
         <input class="can-send" .value=${this.sendText} title="Botschaft wie candump: Kennung#Daten, 29 Bit mit 8 Ziffern, 123#R, CAN FD 123##1Daten"
           @input=${(e: Event) => { this.sendText = (e.target as HTMLInputElement).value; }} @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter') void this.send(); }}>
         <button class="ui-btn" @click=${() => void this.send()}>Senden</button>
-      </div>
-    </section>`;
+      </div>`;
   }
 }

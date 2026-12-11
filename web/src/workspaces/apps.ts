@@ -12,6 +12,7 @@ import { output } from './output-panel';
 import { pickAndImportM } from '../project/m-import';
 import { createFile, openProjectFile } from '../project/editors';
 import { kindOf } from '../project/files';
+import { canSession } from '../can/session';
 import { project } from '../project/project';
 import type { DiagramEditor } from '../ui/diagram';
 import { iconStyles, ribbonIconStyles } from './ribbon-icons';
@@ -166,7 +167,8 @@ async function characteristicApp() {
 }
 
 /** Bussysteme: offene CAN-Messung zeigen, sonst eine aus dem Projekt wählen oder neu anlegen (Dialog wie beim Signal Editor) */
-async function canMeasurement(app: string) {
+async function canMeasurement(app: string, view: 'trace' | 'canopen' = 'trace') {
+  canSession.view = view;
   const open = documents.active('can');
   if (open) { documents.activate(open); return; }
   if (!project.ready) {
@@ -241,10 +243,10 @@ export const APPS: MatApp[] = [
     start: () => canMeasurement('CAN-Analyse'),
   },
   {
-    id: 'canopen', title: 'CANopen', group: 'Bussysteme', available: false,
+    id: 'canopen', title: 'CANopen', group: 'Bussysteme', available: true,
     description: 'CANopen-Netz einrichten und beobachten: Knoten, NMT, Heartbeat, EMCY, SDO, Objektverzeichnis aus EDS, PDOs als Signale',
     icon: `${BUS}<circle cx="16" cy="8" r="5" fill="${B}" stroke="${BD}"/><text x="16" y="10.5" text-anchor="middle" font-family="Arial, sans-serif" font-size="7" font-weight="700" fill="#fff">CO</text><path d="M16 13v3" stroke="${SD}" stroke-width="2"/><circle cx="7" cy="26" r="3" fill="${O}" stroke="${OD}"/><circle cx="25" cy="26" r="3" fill="${G}" stroke="${GD}"/><path d="M7 20v3M25 20v3" stroke="${SD}" stroke-width="2"/>`,
-    start: () => canMeasurement('CANopen'),
+    start: () => canMeasurement('CANopen', 'canopen'),
   },
   {
     id: 'obd', title: 'OBD-Diagnose', group: 'Bussysteme', available: false,

@@ -236,6 +236,9 @@ wie Modelle gespeichert (Strg+S, Rückgängig):
 - **Mitschnitt speichern** legt die Botschaften der Messung (mit Filter) als `can-….log` (candump-Format, Kanalname je
   Zeile) ins Projekt; im Skript liest sie `CanLog.Load` (Abschnitt oben).
 
+- **CANopen**: Mit einem Abschnitt `canopen` in der Messung zeigt der Trace die Spalte CANopen, und **CAN ▸ Netz ▸
+  CANopen** schaltet auf die Netzansicht (Knoten, NMT, SDO, PDOs, EMCY): [docs/canopen.md](canopen.md).
+
 Im Tab **Gerät** bleibt nur das Verbinden des Adapters mit Bitrate, FD und „nur mithören“.
 
 - Code: `web/src/can/measurement.ts` (Datei), `can/trace.ts` (Trace, Filter), `can/session.ts` (laufende Messung),

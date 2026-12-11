@@ -82,3 +82,10 @@ Mit F5 ausführen.
 ## C#-Blöcke (`bloecke/`)
 
 `saettigung-pt2`: Quelltext der Blöcke aus `eigener-csharp-block`. Nach dem Kompilieren stehen sie in der Bibliothek.
+
+## CANopen (`canopen/`)
+
+| Datei | Inhalt |
+|---|---|
+| `FactoryControlUnit.eds` | EDS der Factory Control Unit (FCU v3) als **Vorschau**: erzeugt mit `tools/fcu-eds.mjs` aus dem CoE-Objektverzeichnis der FCU (Stand 11.12.2026), Node-ID 20h, 500 kbit/s. In einer CAN-Messung unter `canopen.knoten[].eds` eintragen oder **Apps ▸ CANopen ▸ Virtuelle FCU** nehmen (`docs/canopen.md`) |
+| `fcu-netz.mpcan.json` | CAN-Messung mit einem virtuellen Kanal und der FCU (aus der EDS oben) als virtuellem Knoten 20h, Heartbeat überwacht. Öffnen, **CAN ▸ Netz ▸ CANopen**, **Start**: Boot-up, dann NMT, SDO lesen/schreiben, PDO-Werte |

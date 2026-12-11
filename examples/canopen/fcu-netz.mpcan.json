@@ -1,0 +1,38 @@
+{
+  "format": "matperfekt-can/1",
+  "kanaele": [
+    {
+      "name": "virtuell0",
+      "adapter": "virtuell",
+      "bitrate": 500000,
+      "datenbitrate": 0,
+      "nurMithoeren": false,
+      "sendenGesperrt": false,
+      "dbc": []
+    }
+  ],
+  "filter": {
+    "text": "",
+    "kanal": "",
+    "richtung": "alle"
+  },
+  "trace": {
+    "modus": "kennung",
+    "zeit": "relativ",
+    "geaenderteBytes": true
+  },
+  "puffer": 100000,
+  "canopen": {
+    "kanal": "virtuell0",
+    "syncMs": 0,
+    "knoten": [
+      {
+        "id": 32,
+        "name": "FCU",
+        "eds": "canopen/FactoryControlUnit.eds",
+        "virtuell": true,
+        "ueberwachungMs": 1500
+      }
+    ]
+  }
+}

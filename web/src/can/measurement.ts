@@ -28,6 +28,27 @@ export interface TraceFilterDef {
   richtung: 'alle' | 'rx' | 'tx';
 }
 
+/** Knoten im CANopen-Netz der Messung (App „CANopen“, docs/canopen.md) */
+export interface CanopenNodeDef {
+  /** Node-ID 1 … 127 */
+  id: number;
+  name: string;
+  /** EDS/DCF im Projekt (Pfad), „FCU“ für die mitgelieferte EDS der Factory Control Unit, leer: ohne */
+  eds: string;
+  /** Als virtuellen Knoten am Bus des Kanals simulieren (nur virtuelle Kanäle) */
+  virtuell: boolean;
+  /** Heartbeat überwachen: Ausfall nach so vielen ms (0 = nicht) */
+  ueberwachungMs: number;
+}
+
+export interface CanopenDef {
+  /** Kanal des Netzes (leer: der erste der Messung) */
+  kanal: string;
+  /** SYNC-Zyklus in ms beim Start der Messung (0 = keine SYNC) */
+  syncMs: number;
+  knoten: CanopenNodeDef[];
+}
+
 export interface Measurement {
   format: 'matperfekt-can/1';
   kanaele: MeasurementChannel[];
@@ -35,6 +56,8 @@ export interface Measurement {
   trace: { modus: 'kennung' | 'fortlaufend'; zeit: 'absolut' | 'relativ' | 'delta'; geaenderteBytes: boolean };
   /** Größe des Ringpuffers in Botschaften */
   puffer: number;
+  /** CANopen-Netz (fehlt: kein CANopen) */
+  canopen?: CanopenDef;
   [more: string]: unknown;
 }
 
@@ -87,8 +110,34 @@ export function parseMeasurement(text: string): { m: Measurement; errors: string
     seen.add(ch.name);
     m.kanaele.push(ch);
   });
+  if (raw.canopen !== undefined) m.canopen = parseCanopen(raw.canopen, errors);
   return { m, errors };
 }
+
+export const NEW_CANOPEN: CanopenDef = { kanal: '', syncMs: 0, knoten: [] };
+
+function parseCanopen(raw: unknown, errors: string[]): CanopenDef {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) { errors.push('canopen: Objekt erwartet'); return structuredClone(NEW_CANOPEN); }
+  const r = raw as Partial<CanopenDef>, c: CanopenDef = { ...structuredClone(NEW_CANOPEN), ...r, knoten: [] };
+  if (typeof c.kanal !== 'string') { errors.push('canopen.kanal: Text erwartet'); c.kanal = ''; }
+  if (!(Number.isFinite(c.syncMs) && c.syncMs >= 0)) { errors.push('canopen.syncMs: Zahl ≥ 0 erwartet'); c.syncMs = 0; }
+  const seen = new Set<number>();
+  (Array.isArray(r.knoten) ? r.knoten : []).forEach((k: Partial<CanopenNodeDef>, i: number) => {
+    const n: CanopenNodeDef = { id: 0, name: '', eds: '', virtuell: false, ueberwachungMs: 0, ...k };
+    if (!Number.isInteger(n.id) || n.id < 1 || n.id > 127) { errors.push(`canopen.knoten[${i}].id: 1 … 127`); return; }
+    if (seen.has(n.id)) { errors.push(`canopen.knoten[${i}].id: ${n.id} doppelt`); return; }
+    seen.add(n.id);
+    c.knoten.push(n);
+  });
+  if (r.knoten !== undefined && !Array.isArray(r.knoten)) errors.push('canopen.knoten: Liste erwartet');
+  return c;
+}
+
+/** Beispiel: virtueller Kanal mit einer virtuellen Factory Control Unit (Node 20h), Heartbeat überwacht */
+export const CANOPEN_EXAMPLE: Measurement = {
+  ...NEW_MEASUREMENT,
+  canopen: { kanal: 'virtuell0', syncMs: 0, knoten: [{ id: 0x20, name: 'FCU', eds: 'FCU', virtuell: true, ueberwachungMs: 1500 }] },
+};
 
 /** Nächster freier Kanalname mit diesem Anfang */
 export function freeChannelName(m: Measurement, prefix: string) {
