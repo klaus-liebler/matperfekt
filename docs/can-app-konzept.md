@@ -627,7 +627,8 @@ das CoE-Objektverzeichnis `generated/register_map_ethercat.hpp`, nur gelesen. **
 hat jetzt CANopen in der Firmware (Commit e9cd96d5) und erzeugt ihre EDS selbst (Builder 49ce30e8: Knoten 20h,
 500 kbit/s, Heartbeat 1000 ms, 4 + 4 PDOs Übertragungsart 254, 100 ms). MatPerfekt nutzt deren Kopie in
 `examples/canopen/`; sie stimmt im Objektverzeichnis mit der früheren Vorschau überein (nur Kopf und Kommentar anders),
-die Annahmen unten sind damit bestätigt. Benutzerdoku: `docs/canopen.md`, Abschnitt „Factory Control Unit“.
+die Annahmen unten sind damit bestätigt. Auf Klaus’ Wunsch erzeugt der Generator (universal_register_access 1202585) für die
+Kommunikationsobjekte deutsche Namen statt der englischen CiA-Begriffe; MatPerfekt zeigt sie unverändert an. Benutzerdoku: `docs/canopen.md`, Abschnitt „Factory Control Unit“.
 
 **Übernommen (gleiche Namen, gleiches Verhalten):** Node-ID 20h; 500 kbit/s, klassisches CAN (Transceiver SIT3051, kein
 FD); Identität 1018h (Hersteller 0, Produkt 00464355h, Revision 1), 1000h = 0, 1008h „Factory Control Unit“, 1009h

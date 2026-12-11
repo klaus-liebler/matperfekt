@@ -1,5 +1,5 @@
-; Kopie aus factory_in_a_box: firmware_factory_control_unit/generated/FactoryControlUnit.eds (Stand Commit e9cd96d5,
-; 11.12.2026), erzeugt vom CanOpenGenerator des Builders der FCU. Nicht hier bearbeiten, sondern neu kopieren.
+; Kopie aus factory_in_a_box: firmware_factory_control_unit/generated/FactoryControlUnit.eds (FCU-Commit e9cd96d5,
+; Generator universal_register_access 1202585, 11.12.2026). Nicht hier bearbeiten, sondern dort erzeugen und neu kopieren.
 ; GENERIERT von UniversalRegisterAccess -- nicht von Hand editieren. Aenderungen gehoeren in
 ; die jeweilige Schema-*.cs-Datei, anschliessend die Codegenerierung erneut ausfuehren.
 ; EDS (CiA 306) of the register map (universal_register_access CanOpenGenerator): the application
@@ -283,7 +283,7 @@ SupportedObjects=9
 9=0x223A
 
 [1000]
-ParameterName=Device type
+ParameterName=Geraetetyp (Profilnummer, 0 = kein Profil)
 ObjectType=0x7
 DataType=0x0007
 AccessType=ro
@@ -291,7 +291,7 @@ DefaultValue=0x00000000
 PDOMapping=0
 
 [1001]
-ParameterName=Error register
+ParameterName=Fehlerregister (ein Bit je Fehlerart, 0 = kein Fehler)
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -299,12 +299,12 @@ DefaultValue=0x00
 PDOMapping=1
 
 [1003]
-ParameterName=Pre-defined error field
+ParameterName=Fehlerspeicher (letzte EMCY-Codes, neuester zuerst)
 ObjectType=0x8
 SubNumber=9
 
 [1003sub0]
-ParameterName=Number of errors
+ParameterName=Anzahl Fehler (0 schreiben loescht)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -312,7 +312,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1003sub1]
-ParameterName=Standard error field 1
+ParameterName=Fehler 1 (neuester)
 ObjectType=0x7
 DataType=0x0007
 AccessType=ro
@@ -320,7 +320,7 @@ DefaultValue=0x00000000
 PDOMapping=0
 
 [1003sub2]
-ParameterName=Standard error field 2
+ParameterName=Fehler 2
 ObjectType=0x7
 DataType=0x0007
 AccessType=ro
@@ -328,7 +328,7 @@ DefaultValue=0x00000000
 PDOMapping=0
 
 [1003sub3]
-ParameterName=Standard error field 3
+ParameterName=Fehler 3
 ObjectType=0x7
 DataType=0x0007
 AccessType=ro
@@ -336,7 +336,7 @@ DefaultValue=0x00000000
 PDOMapping=0
 
 [1003sub4]
-ParameterName=Standard error field 4
+ParameterName=Fehler 4
 ObjectType=0x7
 DataType=0x0007
 AccessType=ro
@@ -344,7 +344,7 @@ DefaultValue=0x00000000
 PDOMapping=0
 
 [1003sub5]
-ParameterName=Standard error field 5
+ParameterName=Fehler 5
 ObjectType=0x7
 DataType=0x0007
 AccessType=ro
@@ -352,7 +352,7 @@ DefaultValue=0x00000000
 PDOMapping=0
 
 [1003sub6]
-ParameterName=Standard error field 6
+ParameterName=Fehler 6
 ObjectType=0x7
 DataType=0x0007
 AccessType=ro
@@ -360,7 +360,7 @@ DefaultValue=0x00000000
 PDOMapping=0
 
 [1003sub7]
-ParameterName=Standard error field 7
+ParameterName=Fehler 7
 ObjectType=0x7
 DataType=0x0007
 AccessType=ro
@@ -368,7 +368,7 @@ DefaultValue=0x00000000
 PDOMapping=0
 
 [1003sub8]
-ParameterName=Standard error field 8
+ParameterName=Fehler 8
 ObjectType=0x7
 DataType=0x0007
 AccessType=ro
@@ -384,7 +384,7 @@ DefaultValue=0x00000080
 PDOMapping=0
 
 [1006]
-ParameterName=Communication cycle period
+ParameterName=SYNC-Zykluszeit in us (0 = sendet kein SYNC)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -392,7 +392,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1008]
-ParameterName=Device name
+ParameterName=Geraetename
 ObjectType=0x7
 DataType=0x0009
 AccessType=const
@@ -400,7 +400,7 @@ DefaultValue=Factory Control Unit
 PDOMapping=0
 
 [1009]
-ParameterName=Hardware version
+ParameterName=Hardware-Version
 ObjectType=0x7
 DataType=0x0009
 AccessType=const
@@ -408,7 +408,7 @@ DefaultValue=3
 PDOMapping=0
 
 [100A]
-ParameterName=Software version
+ParameterName=Software-Version
 ObjectType=0x7
 DataType=0x0009
 AccessType=const
@@ -416,12 +416,12 @@ DefaultValue=0.1.0
 PDOMapping=0
 
 [1010]
-ParameterName=Store parameters
+ParameterName=Parameter speichern
 ObjectType=0x8
 SubNumber=2
 
 [1010sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -429,7 +429,7 @@ DefaultValue=1
 PDOMapping=0
 
 [1010sub1]
-ParameterName=Save all parameters
+ParameterName=Alle speichern ('save' schreiben)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -437,12 +437,12 @@ DefaultValue=0x00000001
 PDOMapping=0
 
 [1011]
-ParameterName=Restore default parameters
+ParameterName=Werkseinstellung laden
 ObjectType=0x8
 SubNumber=2
 
 [1011sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -450,7 +450,7 @@ DefaultValue=1
 PDOMapping=0
 
 [1011sub1]
-ParameterName=Restore all default parameters
+ParameterName=Alle zuruecksetzen ('load' schreiben, wirkt nach Neustart)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -458,7 +458,7 @@ DefaultValue=0x00000001
 PDOMapping=0
 
 [1014]
-ParameterName=COB-ID EMCY
+ParameterName=COB-ID EMCY (Fehlerbotschaft)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -466,12 +466,12 @@ DefaultValue=$NODEID+0x80
 PDOMapping=0
 
 [1016]
-ParameterName=Consumer heartbeat time
+ParameterName=Heartbeat-Ueberwachung anderer Knoten
 ObjectType=0x8
 SubNumber=5
 
 [1016sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -479,7 +479,7 @@ DefaultValue=4
 PDOMapping=0
 
 [1016sub1]
-ParameterName=Consumer heartbeat time 1
+ParameterName=Ueberwachung 1: Node-ID (Bit 16-23), Hoechstabstand in ms (Bit 0-15)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -487,7 +487,7 @@ DefaultValue=0x00000000
 PDOMapping=0
 
 [1016sub2]
-ParameterName=Consumer heartbeat time 2
+ParameterName=Ueberwachung 2: Node-ID (Bit 16-23), Hoechstabstand in ms (Bit 0-15)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -495,7 +495,7 @@ DefaultValue=0x00000000
 PDOMapping=0
 
 [1016sub3]
-ParameterName=Consumer heartbeat time 3
+ParameterName=Ueberwachung 3: Node-ID (Bit 16-23), Hoechstabstand in ms (Bit 0-15)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -503,7 +503,7 @@ DefaultValue=0x00000000
 PDOMapping=0
 
 [1016sub4]
-ParameterName=Consumer heartbeat time 4
+ParameterName=Ueberwachung 4: Node-ID (Bit 16-23), Hoechstabstand in ms (Bit 0-15)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -511,7 +511,7 @@ DefaultValue=0x00000000
 PDOMapping=0
 
 [1017]
-ParameterName=Producer heartbeat time
+ParameterName=Heartbeat-Abstand in ms (0 = aus)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -519,12 +519,12 @@ DefaultValue=1000
 PDOMapping=0
 
 [1018]
-ParameterName=Identity
+ParameterName=Identitaet
 ObjectType=0x9
 SubNumber=5
 
 [1018sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -532,7 +532,7 @@ DefaultValue=4
 PDOMapping=0
 
 [1018sub1]
-ParameterName=Vendor-ID
+ParameterName=Hersteller-ID
 ObjectType=0x7
 DataType=0x0007
 AccessType=ro
@@ -540,7 +540,7 @@ DefaultValue=0x00000000
 PDOMapping=0
 
 [1018sub2]
-ParameterName=Product code
+ParameterName=Produktcode
 ObjectType=0x7
 DataType=0x0007
 AccessType=ro
@@ -548,7 +548,7 @@ DefaultValue=0x00464355
 PDOMapping=0
 
 [1018sub3]
-ParameterName=Revision number
+ParameterName=Revisionsnummer
 ObjectType=0x7
 DataType=0x0007
 AccessType=ro
@@ -556,7 +556,7 @@ DefaultValue=0x00000001
 PDOMapping=0
 
 [1018sub4]
-ParameterName=Serial number
+ParameterName=Seriennummer
 ObjectType=0x7
 DataType=0x0007
 AccessType=ro
@@ -564,12 +564,12 @@ DefaultValue=0x00000000
 PDOMapping=0
 
 [1029]
-ParameterName=Error behavior
+ParameterName=Fehlerverhalten
 ObjectType=0x8
 SubNumber=2
 
 [1029sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -577,7 +577,7 @@ DefaultValue=1
 PDOMapping=0
 
 [1029sub1]
-ParameterName=Communication error
+ParameterName=Bei Kommunikationsfehler (0 = Pre-Operational)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -585,12 +585,12 @@ DefaultValue=0
 PDOMapping=0
 
 [1200]
-ParameterName=SDO server parameter
+ParameterName=SDO-Server
 ObjectType=0x9
 SubNumber=3
 
 [1200sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -598,7 +598,7 @@ DefaultValue=2
 PDOMapping=0
 
 [1200sub1]
-ParameterName=COB-ID client to server
+ParameterName=COB-ID Anfrage (Client an Server)
 ObjectType=0x7
 DataType=0x0007
 AccessType=ro
@@ -606,7 +606,7 @@ DefaultValue=$NODEID+0x600
 PDOMapping=0
 
 [1200sub2]
-ParameterName=COB-ID server to client
+ParameterName=COB-ID Antwort (Server an Client)
 ObjectType=0x7
 DataType=0x0007
 AccessType=ro
@@ -614,12 +614,12 @@ DefaultValue=$NODEID+0x580
 PDOMapping=0
 
 [1400]
-ParameterName=RPDO communication parameter 1
+ParameterName=RPDO 1 Kommunikation: Pneumatikventile
 ObjectType=0x9
 SubNumber=3
 
 [1400sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -627,7 +627,7 @@ DefaultValue=2
 PDOMapping=0
 
 [1400sub1]
-ParameterName=COB-ID used by RPDO
+ParameterName=COB-ID
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -635,7 +635,7 @@ DefaultValue=$NODEID+0x200
 PDOMapping=0
 
 [1400sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = wirkt sofort)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -643,12 +643,12 @@ DefaultValue=254
 PDOMapping=0
 
 [1600]
-ParameterName=RPDO mapping parameter 1 (Pneumatikventile (outputs))
+ParameterName=RPDO 1 Abbildung: Pneumatikventile
 ObjectType=0x9
 SubNumber=5
 
 [1600sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -656,7 +656,7 @@ DefaultValue=4
 PDOMapping=0
 
 [1600sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: VALVE1
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -664,7 +664,7 @@ DefaultValue=0x70140110
 PDOMapping=0
 
 [1600sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: VALVE2
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -672,7 +672,7 @@ DefaultValue=0x70140210
 PDOMapping=0
 
 [1600sub3]
-ParameterName=Mapped object 3
+ParameterName=Wert 3: VALVE3
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -680,7 +680,7 @@ DefaultValue=0x70140310
 PDOMapping=0
 
 [1600sub4]
-ParameterName=Mapped object 4
+ParameterName=Wert 4: VACUUM_VALVE
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -688,12 +688,12 @@ DefaultValue=0x70140410
 PDOMapping=0
 
 [1401]
-ParameterName=RPDO communication parameter 2
+ParameterName=RPDO 2 Kommunikation: Pneumatikventile
 ObjectType=0x9
 SubNumber=3
 
 [1401sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -701,7 +701,7 @@ DefaultValue=2
 PDOMapping=0
 
 [1401sub1]
-ParameterName=COB-ID used by RPDO
+ParameterName=COB-ID
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -709,7 +709,7 @@ DefaultValue=$NODEID+0x300
 PDOMapping=0
 
 [1401sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = wirkt sofort)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -717,12 +717,12 @@ DefaultValue=254
 PDOMapping=0
 
 [1601]
-ParameterName=RPDO mapping parameter 2 (Pneumatikventile (outputs))
+ParameterName=RPDO 2 Abbildung: Pneumatikventile
 ObjectType=0x9
 SubNumber=2
 
 [1601sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -730,7 +730,7 @@ DefaultValue=1
 PDOMapping=0
 
 [1601sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: VACUUM_PUMP
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -738,12 +738,12 @@ DefaultValue=0x70140510
 PDOMapping=0
 
 [1402]
-ParameterName=RPDO communication parameter 3
+ParameterName=RPDO 3 Kommunikation: Motor-PWM
 ObjectType=0x9
 SubNumber=3
 
 [1402sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -751,7 +751,7 @@ DefaultValue=2
 PDOMapping=0
 
 [1402sub1]
-ParameterName=COB-ID used by RPDO
+ParameterName=COB-ID
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -759,7 +759,7 @@ DefaultValue=$NODEID+0x400
 PDOMapping=0
 
 [1402sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = wirkt sofort)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -767,12 +767,12 @@ DefaultValue=254
 PDOMapping=0
 
 [1602]
-ParameterName=RPDO mapping parameter 3 (Motor-PWM (outputs))
+ParameterName=RPDO 3 Abbildung: Motor-PWM
 ObjectType=0x9
 SubNumber=3
 
 [1602sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -780,7 +780,7 @@ DefaultValue=2
 PDOMapping=0
 
 [1602sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: CONVEYOR_PWM
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -788,7 +788,7 @@ DefaultValue=0x70280110
 PDOMapping=0
 
 [1602sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: COMPRESSOR_PWM
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -796,12 +796,12 @@ DefaultValue=0x70280210
 PDOMapping=0
 
 [1403]
-ParameterName=RPDO communication parameter 4
+ParameterName=RPDO 4 Kommunikation: Stepper-Steuerung
 ObjectType=0x9
 SubNumber=3
 
 [1403sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -809,7 +809,7 @@ DefaultValue=2
 PDOMapping=0
 
 [1403sub1]
-ParameterName=COB-ID used by RPDO
+ParameterName=COB-ID
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -817,7 +817,7 @@ DefaultValue=$NODEID+0x500
 PDOMapping=0
 
 [1403sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = wirkt sofort)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -825,12 +825,12 @@ DefaultValue=254
 PDOMapping=0
 
 [1603]
-ParameterName=RPDO mapping parameter 4 (Stepper-Steuerung (outputs))
+ParameterName=RPDO 4 Abbildung: Stepper-Steuerung
 ObjectType=0x9
 SubNumber=4
 
 [1603sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -838,7 +838,7 @@ DefaultValue=3
 PDOMapping=0
 
 [1603sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: STEPPER_ENABLE
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -846,7 +846,7 @@ DefaultValue=0x703C0110
 PDOMapping=0
 
 [1603sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: STEPPER1_TARGET
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -854,7 +854,7 @@ DefaultValue=0x703C0220
 PDOMapping=0
 
 [1603sub3]
-ParameterName=Mapped object 3
+ParameterName=Wert 3: STEPPER1_SPEED
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -862,12 +862,12 @@ DefaultValue=0x703C0310
 PDOMapping=0
 
 [1404]
-ParameterName=RPDO communication parameter 5
+ParameterName=RPDO 5 Kommunikation: Stepper-Steuerung
 ObjectType=0x9
 SubNumber=3
 
 [1404sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -875,7 +875,7 @@ DefaultValue=2
 PDOMapping=0
 
 [1404sub1]
-ParameterName=COB-ID used by RPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -883,7 +883,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1404sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = wirkt sofort)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -891,12 +891,12 @@ DefaultValue=254
 PDOMapping=0
 
 [1604]
-ParameterName=RPDO mapping parameter 5 (Stepper-Steuerung (outputs))
+ParameterName=RPDO 5 Abbildung: Stepper-Steuerung
 ObjectType=0x9
 SubNumber=4
 
 [1604sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -904,7 +904,7 @@ DefaultValue=3
 PDOMapping=0
 
 [1604sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: STEPPER1_ACCEL
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -912,7 +912,7 @@ DefaultValue=0x703C0410
 PDOMapping=0
 
 [1604sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: STEPPER2_TARGET
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -920,7 +920,7 @@ DefaultValue=0x703C0520
 PDOMapping=0
 
 [1604sub3]
-ParameterName=Mapped object 3
+ParameterName=Wert 3: STEPPER2_SPEED
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -928,12 +928,12 @@ DefaultValue=0x703C0610
 PDOMapping=0
 
 [1405]
-ParameterName=RPDO communication parameter 6
+ParameterName=RPDO 6 Kommunikation: Stepper-Steuerung
 ObjectType=0x9
 SubNumber=3
 
 [1405sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -941,7 +941,7 @@ DefaultValue=2
 PDOMapping=0
 
 [1405sub1]
-ParameterName=COB-ID used by RPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -949,7 +949,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1405sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = wirkt sofort)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -957,12 +957,12 @@ DefaultValue=254
 PDOMapping=0
 
 [1605]
-ParameterName=RPDO mapping parameter 6 (Stepper-Steuerung (outputs))
+ParameterName=RPDO 6 Abbildung: Stepper-Steuerung
 ObjectType=0x9
 SubNumber=2
 
 [1605sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -970,7 +970,7 @@ DefaultValue=1
 PDOMapping=0
 
 [1605sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: STEPPER2_ACCEL
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -978,12 +978,12 @@ DefaultValue=0x703C0710
 PDOMapping=0
 
 [1406]
-ParameterName=RPDO communication parameter 7
+ParameterName=RPDO 7 Kommunikation: WS2812
 ObjectType=0x9
 SubNumber=3
 
 [1406sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -991,7 +991,7 @@ DefaultValue=2
 PDOMapping=0
 
 [1406sub1]
-ParameterName=COB-ID used by RPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -999,7 +999,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1406sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = wirkt sofort)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -1007,12 +1007,12 @@ DefaultValue=254
 PDOMapping=0
 
 [1606]
-ParameterName=RPDO mapping parameter 7 (WS2812 (outputs))
+ParameterName=RPDO 7 Abbildung: WS2812
 ObjectType=0x9
 SubNumber=3
 
 [1606sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -1020,7 +1020,7 @@ DefaultValue=2
 PDOMapping=0
 
 [1606sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: WS2812_CH1_PATTERN
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1028,7 +1028,7 @@ DefaultValue=0x70640110
 PDOMapping=0
 
 [1606sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: WS2812_CH2_PATTERN
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1036,12 +1036,12 @@ DefaultValue=0x70640210
 PDOMapping=0
 
 [1407]
-ParameterName=RPDO communication parameter 8
+ParameterName=RPDO 8 Kommunikation: FU Kompressor Steuerung
 ObjectType=0x9
 SubNumber=3
 
 [1407sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -1049,7 +1049,7 @@ DefaultValue=2
 PDOMapping=0
 
 [1407sub1]
-ParameterName=COB-ID used by RPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1057,7 +1057,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1407sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = wirkt sofort)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -1065,12 +1065,12 @@ DefaultValue=254
 PDOMapping=0
 
 [1607]
-ParameterName=RPDO mapping parameter 8 (FU Kompressor Steuerung (outputs))
+ParameterName=RPDO 8 Abbildung: FU Kompressor Steuerung
 ObjectType=0x9
 SubNumber=5
 
 [1607sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -1078,7 +1078,7 @@ DefaultValue=4
 PDOMapping=0
 
 [1607sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: VFD_COMPRESSOR_STW1
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1086,7 +1086,7 @@ DefaultValue=0x70C90110
 PDOMapping=0
 
 [1607sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: VFD_COMPRESSOR_HSW
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1094,7 +1094,7 @@ DefaultValue=0x70C90210
 PDOMapping=0
 
 [1607sub3]
-ParameterName=Mapped object 3
+ParameterName=Wert 3: VFD_COMPRESSOR_DI
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1102,7 +1102,7 @@ DefaultValue=0x70C90310
 PDOMapping=0
 
 [1607sub4]
-ParameterName=Mapped object 4
+ParameterName=Wert 4: VFD_COMPRESSOR_AI1
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1110,12 +1110,12 @@ DefaultValue=0x70C90410
 PDOMapping=0
 
 [1408]
-ParameterName=RPDO communication parameter 9
+ParameterName=RPDO 9 Kommunikation: FU Foerderband Steuerung
 ObjectType=0x9
 SubNumber=3
 
 [1408sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -1123,7 +1123,7 @@ DefaultValue=2
 PDOMapping=0
 
 [1408sub1]
-ParameterName=COB-ID used by RPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1131,7 +1131,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1408sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = wirkt sofort)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -1139,12 +1139,12 @@ DefaultValue=254
 PDOMapping=0
 
 [1608]
-ParameterName=RPDO mapping parameter 9 (FU Foerderband Steuerung (outputs))
+ParameterName=RPDO 9 Abbildung: FU Foerderband Steuerung
 ObjectType=0x9
 SubNumber=5
 
 [1608sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -1152,7 +1152,7 @@ DefaultValue=4
 PDOMapping=0
 
 [1608sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: VFD_CONVEYOR_STW1
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1160,7 +1160,7 @@ DefaultValue=0x712D0110
 PDOMapping=0
 
 [1608sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: VFD_CONVEYOR_HSW
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1168,7 +1168,7 @@ DefaultValue=0x712D0210
 PDOMapping=0
 
 [1608sub3]
-ParameterName=Mapped object 3
+ParameterName=Wert 3: VFD_CONVEYOR_DI
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1176,7 +1176,7 @@ DefaultValue=0x712D0310
 PDOMapping=0
 
 [1608sub4]
-ParameterName=Mapped object 4
+ParameterName=Wert 4: VFD_CONVEYOR_AI1
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1184,12 +1184,12 @@ DefaultValue=0x712D0410
 PDOMapping=0
 
 [1409]
-ParameterName=RPDO communication parameter 10
+ParameterName=RPDO 10 Kommunikation: Waegetransmitter
 ObjectType=0x9
 SubNumber=3
 
 [1409sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -1197,7 +1197,7 @@ DefaultValue=2
 PDOMapping=0
 
 [1409sub1]
-ParameterName=COB-ID used by RPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1205,7 +1205,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1409sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = wirkt sofort)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -1213,12 +1213,12 @@ DefaultValue=254
 PDOMapping=0
 
 [1609]
-ParameterName=RPDO mapping parameter 10 (Waegetransmitter (outputs))
+ParameterName=RPDO 10 Abbildung: Waegetransmitter
 ObjectType=0x9
 SubNumber=3
 
 [1609sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -1226,7 +1226,7 @@ DefaultValue=2
 PDOMapping=0
 
 [1609sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: WT_OUTPUTS
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1234,7 +1234,7 @@ DefaultValue=0x71A10110
 PDOMapping=0
 
 [1609sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: WT_SETPOINT1
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1242,12 +1242,12 @@ DefaultValue=0x71A10220
 PDOMapping=0
 
 [140A]
-ParameterName=RPDO communication parameter 11
+ParameterName=RPDO 11 Kommunikation: Waegetransmitter
 ObjectType=0x9
 SubNumber=3
 
 [140Asub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -1255,7 +1255,7 @@ DefaultValue=2
 PDOMapping=0
 
 [140Asub1]
-ParameterName=COB-ID used by RPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1263,7 +1263,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [140Asub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = wirkt sofort)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -1271,12 +1271,12 @@ DefaultValue=254
 PDOMapping=0
 
 [160A]
-ParameterName=RPDO mapping parameter 11 (Waegetransmitter (outputs))
+ParameterName=RPDO 11 Abbildung: Waegetransmitter
 ObjectType=0x9
 SubNumber=3
 
 [160Asub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -1284,7 +1284,7 @@ DefaultValue=2
 PDOMapping=0
 
 [160Asub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: WT_SETPOINT2
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1292,7 +1292,7 @@ DefaultValue=0x71A10320
 PDOMapping=0
 
 [160Asub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: WT_SETPOINT3
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1300,12 +1300,12 @@ DefaultValue=0x71A10420
 PDOMapping=0
 
 [140B]
-ParameterName=RPDO communication parameter 12
+ParameterName=RPDO 12 Kommunikation: Waegetransmitter
 ObjectType=0x9
 SubNumber=3
 
 [140Bsub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -1313,7 +1313,7 @@ DefaultValue=2
 PDOMapping=0
 
 [140Bsub1]
-ParameterName=COB-ID used by RPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1321,7 +1321,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [140Bsub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = wirkt sofort)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -1329,12 +1329,12 @@ DefaultValue=254
 PDOMapping=0
 
 [160B]
-ParameterName=RPDO mapping parameter 12 (Waegetransmitter (outputs))
+ParameterName=RPDO 12 Abbildung: Waegetransmitter
 ObjectType=0x9
 SubNumber=3
 
 [160Bsub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -1342,7 +1342,7 @@ DefaultValue=2
 PDOMapping=0
 
 [160Bsub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: WT_HYSTERESIS1
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1350,7 +1350,7 @@ DefaultValue=0x71A10520
 PDOMapping=0
 
 [160Bsub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: WT_HYSTERESIS2
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1358,12 +1358,12 @@ DefaultValue=0x71A10620
 PDOMapping=0
 
 [140C]
-ParameterName=RPDO communication parameter 13
+ParameterName=RPDO 13 Kommunikation: Waegetransmitter
 ObjectType=0x9
 SubNumber=3
 
 [140Csub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -1371,7 +1371,7 @@ DefaultValue=2
 PDOMapping=0
 
 [140Csub1]
-ParameterName=COB-ID used by RPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1379,7 +1379,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [140Csub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = wirkt sofort)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -1387,12 +1387,12 @@ DefaultValue=254
 PDOMapping=0
 
 [160C]
-ParameterName=RPDO mapping parameter 13 (Waegetransmitter (outputs))
+ParameterName=RPDO 13 Abbildung: Waegetransmitter
 ObjectType=0x9
 SubNumber=3
 
 [160Csub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -1400,7 +1400,7 @@ DefaultValue=2
 PDOMapping=0
 
 [160Csub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: WT_HYSTERESIS3
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1408,7 +1408,7 @@ DefaultValue=0x71A10720
 PDOMapping=0
 
 [160Csub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: WT_EXCHANGE
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1416,12 +1416,12 @@ DefaultValue=0x71A10820
 PDOMapping=0
 
 [140D]
-ParameterName=RPDO communication parameter 14
+ParameterName=RPDO 14 Kommunikation: Waegetransmitter
 ObjectType=0x9
 SubNumber=3
 
 [140Dsub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -1429,7 +1429,7 @@ DefaultValue=2
 PDOMapping=0
 
 [140Dsub1]
-ParameterName=COB-ID used by RPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1437,7 +1437,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [140Dsub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = wirkt sofort)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -1445,12 +1445,12 @@ DefaultValue=254
 PDOMapping=0
 
 [160D]
-ParameterName=RPDO mapping parameter 14 (Waegetransmitter (outputs))
+ParameterName=RPDO 14 Abbildung: Waegetransmitter
 ObjectType=0x9
 SubNumber=3
 
 [160Dsub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -1458,7 +1458,7 @@ DefaultValue=2
 PDOMapping=0
 
 [160Dsub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: WT_CALIBRATION_WEIGHT
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1466,7 +1466,7 @@ DefaultValue=0x71A10920
 PDOMapping=0
 
 [160Dsub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: WT_ANALOG_ZERO
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1474,12 +1474,12 @@ DefaultValue=0x71A10A20
 PDOMapping=0
 
 [140E]
-ParameterName=RPDO communication parameter 15
+ParameterName=RPDO 15 Kommunikation: Waegetransmitter
 ObjectType=0x9
 SubNumber=3
 
 [140Esub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -1487,7 +1487,7 @@ DefaultValue=2
 PDOMapping=0
 
 [140Esub1]
-ParameterName=COB-ID used by RPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1495,7 +1495,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [140Esub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = wirkt sofort)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -1503,12 +1503,12 @@ DefaultValue=254
 PDOMapping=0
 
 [160E]
-ParameterName=RPDO mapping parameter 15 (Waegetransmitter (outputs))
+ParameterName=RPDO 15 Abbildung: Waegetransmitter
 ObjectType=0x9
 SubNumber=3
 
 [160Esub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -1516,7 +1516,7 @@ DefaultValue=2
 PDOMapping=0
 
 [160Esub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: WT_ANALOG_FULL_SCALE
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1524,7 +1524,7 @@ DefaultValue=0x71A10B20
 PDOMapping=0
 
 [160Esub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: WT_PRESET_TARE
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1532,12 +1532,12 @@ DefaultValue=0x71A10C20
 PDOMapping=0
 
 [140F]
-ParameterName=RPDO communication parameter 16
+ParameterName=RPDO 16 Kommunikation: Waegetransmitter
 ObjectType=0x9
 SubNumber=3
 
 [140Fsub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -1545,7 +1545,7 @@ DefaultValue=2
 PDOMapping=0
 
 [140Fsub1]
-ParameterName=COB-ID used by RPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1553,7 +1553,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [140Fsub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = wirkt sofort)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -1561,12 +1561,12 @@ DefaultValue=254
 PDOMapping=0
 
 [160F]
-ParameterName=RPDO mapping parameter 16 (Waegetransmitter (outputs))
+ParameterName=RPDO 16 Abbildung: Waegetransmitter
 ObjectType=0x9
 SubNumber=3
 
 [160Fsub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -1574,7 +1574,7 @@ DefaultValue=2
 PDOMapping=0
 
 [160Fsub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: WT_FULL_SCALE
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1582,7 +1582,7 @@ DefaultValue=0x71A10D20
 PDOMapping=0
 
 [160Fsub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: WT_SENSITIVITY
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1590,12 +1590,12 @@ DefaultValue=0x71A10E20
 PDOMapping=0
 
 [1410]
-ParameterName=RPDO communication parameter 17
+ParameterName=RPDO 17 Kommunikation: Waegetransmitter
 ObjectType=0x9
 SubNumber=3
 
 [1410sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -1603,7 +1603,7 @@ DefaultValue=2
 PDOMapping=0
 
 [1410sub1]
-ParameterName=COB-ID used by RPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1611,7 +1611,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1410sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = wirkt sofort)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -1619,12 +1619,12 @@ DefaultValue=254
 PDOMapping=0
 
 [1610]
-ParameterName=RPDO mapping parameter 17 (Waegetransmitter (outputs))
+ParameterName=RPDO 17 Abbildung: Waegetransmitter
 ObjectType=0x9
 SubNumber=4
 
 [1610sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -1632,7 +1632,7 @@ DefaultValue=3
 PDOMapping=0
 
 [1610sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: WT_DIVISION
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1640,7 +1640,7 @@ DefaultValue=0x71A10F10
 PDOMapping=0
 
 [1610sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: WT_UNIT
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1648,7 +1648,7 @@ DefaultValue=0x71A11010
 PDOMapping=0
 
 [1610sub3]
-ParameterName=Mapped object 3
+ParameterName=Wert 3: WT_MAX_CAPACITY
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1656,12 +1656,12 @@ DefaultValue=0x71A11120
 PDOMapping=0
 
 [1411]
-ParameterName=RPDO communication parameter 18
+ParameterName=RPDO 18 Kommunikation: Waegetransmitter
 ObjectType=0x9
 SubNumber=3
 
 [1411sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -1669,7 +1669,7 @@ DefaultValue=2
 PDOMapping=0
 
 [1411sub1]
-ParameterName=COB-ID used by RPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1677,7 +1677,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1411sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = wirkt sofort)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -1685,12 +1685,12 @@ DefaultValue=254
 PDOMapping=0
 
 [1611]
-ParameterName=RPDO mapping parameter 18 (Waegetransmitter (outputs))
+ParameterName=RPDO 18 Abbildung: Waegetransmitter
 ObjectType=0x9
 SubNumber=4
 
 [1611sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -1698,7 +1698,7 @@ DefaultValue=3
 PDOMapping=0
 
 [1611sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: WT_FILTER
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1706,7 +1706,7 @@ DefaultValue=0x71A11210
 PDOMapping=0
 
 [1611sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: WT_STABILITY_RANGE
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1714,7 +1714,7 @@ DefaultValue=0x71A11310
 PDOMapping=0
 
 [1611sub3]
-ParameterName=Mapped object 3
+ParameterName=Wert 3: WT_STABILITY_TIME
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1722,12 +1722,12 @@ DefaultValue=0x71A11410
 PDOMapping=0
 
 [1412]
-ParameterName=RPDO communication parameter 19
+ParameterName=RPDO 19 Kommunikation: Waegetransmitter
 ObjectType=0x9
 SubNumber=3
 
 [1412sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -1735,7 +1735,7 @@ DefaultValue=2
 PDOMapping=0
 
 [1412sub1]
-ParameterName=COB-ID used by RPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1743,7 +1743,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1412sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = wirkt sofort)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -1751,12 +1751,12 @@ DefaultValue=254
 PDOMapping=0
 
 [1612]
-ParameterName=RPDO mapping parameter 19 (Waegetransmitter (outputs))
+ParameterName=RPDO 19 Abbildung: Waegetransmitter
 ObjectType=0x9
 SubNumber=3
 
 [1612sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -1764,7 +1764,7 @@ DefaultValue=2
 PDOMapping=0
 
 [1612sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: WT_ZERO_RANGE
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1772,7 +1772,7 @@ DefaultValue=0x71A11520
 PDOMapping=0
 
 [1612sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: WT_ZERO_TRACKING
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1780,12 +1780,12 @@ DefaultValue=0x71A11610
 PDOMapping=0
 
 [1413]
-ParameterName=RPDO communication parameter 20
+ParameterName=RPDO 20 Kommunikation: Waegetransmitter
 ObjectType=0x9
 SubNumber=3
 
 [1413sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -1793,7 +1793,7 @@ DefaultValue=2
 PDOMapping=0
 
 [1413sub1]
-ParameterName=COB-ID used by RPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1801,7 +1801,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1413sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = wirkt sofort)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -1809,12 +1809,12 @@ DefaultValue=254
 PDOMapping=0
 
 [1613]
-ParameterName=RPDO mapping parameter 20 (Waegetransmitter (outputs))
+ParameterName=RPDO 20 Abbildung: Waegetransmitter
 ObjectType=0x9
 SubNumber=3
 
 [1613sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -1822,7 +1822,7 @@ DefaultValue=2
 PDOMapping=0
 
 [1613sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: WT_POWER_ON_ZERO
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1830,7 +1830,7 @@ DefaultValue=0x71A11720
 PDOMapping=0
 
 [1613sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: WT_UNDERLOAD
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1838,12 +1838,12 @@ DefaultValue=0x71A11820
 PDOMapping=0
 
 [1414]
-ParameterName=RPDO communication parameter 21
+ParameterName=RPDO 21 Kommunikation: Waegetransmitter
 ObjectType=0x9
 SubNumber=3
 
 [1414sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -1851,7 +1851,7 @@ DefaultValue=2
 PDOMapping=0
 
 [1414sub1]
-ParameterName=COB-ID used by RPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1859,7 +1859,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1414sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = wirkt sofort)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -1867,12 +1867,12 @@ DefaultValue=254
 PDOMapping=0
 
 [1614]
-ParameterName=RPDO mapping parameter 21 (Waegetransmitter (outputs))
+ParameterName=RPDO 21 Abbildung: Waegetransmitter
 ObjectType=0x9
 SubNumber=5
 
 [1614sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -1880,7 +1880,7 @@ DefaultValue=4
 PDOMapping=0
 
 [1614sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: WT_OUTPUT1_CONFIG
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1888,7 +1888,7 @@ DefaultValue=0x71A11910
 PDOMapping=0
 
 [1614sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: WT_OUTPUT2_CONFIG
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1896,7 +1896,7 @@ DefaultValue=0x71A11A10
 PDOMapping=0
 
 [1614sub3]
-ParameterName=Mapped object 3
+ParameterName=Wert 3: WT_OUTPUT3_CONFIG
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1904,7 +1904,7 @@ DefaultValue=0x71A11B10
 PDOMapping=0
 
 [1614sub4]
-ParameterName=Mapped object 4
+ParameterName=Wert 4: WT_INPUT_CONFIG
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1912,12 +1912,12 @@ DefaultValue=0x71A11C10
 PDOMapping=0
 
 [1415]
-ParameterName=RPDO communication parameter 22
+ParameterName=RPDO 22 Kommunikation: Waegetransmitter
 ObjectType=0x9
 SubNumber=3
 
 [1415sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -1925,7 +1925,7 @@ DefaultValue=2
 PDOMapping=0
 
 [1415sub1]
-ParameterName=COB-ID used by RPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1933,7 +1933,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1415sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = wirkt sofort)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -1941,12 +1941,12 @@ DefaultValue=254
 PDOMapping=0
 
 [1615]
-ParameterName=RPDO mapping parameter 22 (Waegetransmitter (outputs))
+ParameterName=RPDO 22 Abbildung: Waegetransmitter
 ObjectType=0x9
 SubNumber=4
 
 [1615sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -1954,7 +1954,7 @@ DefaultValue=3
 PDOMapping=0
 
 [1615sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: WT_ANALOG_CONFIG
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1962,7 +1962,7 @@ DefaultValue=0x71A11D10
 PDOMapping=0
 
 [1615sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: WT_INPUT_TERMINALS
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1970,7 +1970,7 @@ DefaultValue=0x71A11E10
 PDOMapping=0
 
 [1615sub3]
-ParameterName=Mapped object 3
+ParameterName=Wert 3: WT_SIGNAL_SOURCE
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1978,12 +1978,12 @@ DefaultValue=0x71A11F10
 PDOMapping=0
 
 [1416]
-ParameterName=RPDO communication parameter 23
+ParameterName=RPDO 23 Kommunikation: Waegetransmitter
 ObjectType=0x9
 SubNumber=3
 
 [1416sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -1991,7 +1991,7 @@ DefaultValue=2
 PDOMapping=0
 
 [1416sub1]
-ParameterName=COB-ID used by RPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -1999,7 +1999,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1416sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = wirkt sofort)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -2007,12 +2007,12 @@ DefaultValue=254
 PDOMapping=0
 
 [1616]
-ParameterName=RPDO mapping parameter 23 (Waegetransmitter (outputs))
+ParameterName=RPDO 23 Abbildung: Waegetransmitter
 ObjectType=0x9
 SubNumber=3
 
 [1616sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -2020,7 +2020,7 @@ DefaultValue=2
 PDOMapping=0
 
 [1616sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: WT_SIMULATED_RAW
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -2028,7 +2028,7 @@ DefaultValue=0x71A12020
 PDOMapping=0
 
 [1616sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: WT_FAULT_SIMULATION
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -2036,12 +2036,12 @@ DefaultValue=0x71A12110
 PDOMapping=0
 
 [1800]
-ParameterName=TPDO communication parameter 1
+ParameterName=TPDO 1 Kommunikation: Diagnostik
 ObjectType=0x9
 SubNumber=6
 
 [1800sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -2049,7 +2049,7 @@ DefaultValue=5
 PDOMapping=0
 
 [1800sub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -2057,7 +2057,7 @@ DefaultValue=$NODEID+0x180
 PDOMapping=0
 
 [1800sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -2065,7 +2065,7 @@ DefaultValue=254
 PDOMapping=0
 
 [1800sub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -2073,7 +2073,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1800sub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -2081,7 +2081,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1800sub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -2089,12 +2089,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A00]
-ParameterName=TPDO mapping parameter 1 (Diagnostik (inputs))
+ParameterName=TPDO 1 Abbildung: Diagnostik
 ObjectType=0x9
 SubNumber=5
 
 [1A00sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -2102,7 +2102,7 @@ DefaultValue=4
 PDOMapping=0
 
 [1A00sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: HEALTH_STATE
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -2110,7 +2110,7 @@ DefaultValue=0x60000110
 PDOMapping=0
 
 [1A00sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: FW_VERSION_MAJOR
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -2118,7 +2118,7 @@ DefaultValue=0x60000310
 PDOMapping=0
 
 [1A00sub3]
-ParameterName=Mapped object 3
+ParameterName=Wert 3: FW_VERSION_MINOR
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -2126,7 +2126,7 @@ DefaultValue=0x60000410
 PDOMapping=0
 
 [1A00sub4]
-ParameterName=Mapped object 4
+ParameterName=Wert 4: FW_VERSION_PATCH
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -2134,12 +2134,12 @@ DefaultValue=0x60000510
 PDOMapping=0
 
 [1801]
-ParameterName=TPDO communication parameter 2
+ParameterName=TPDO 2 Kommunikation: Diagnostik
 ObjectType=0x9
 SubNumber=6
 
 [1801sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -2147,7 +2147,7 @@ DefaultValue=5
 PDOMapping=0
 
 [1801sub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -2155,7 +2155,7 @@ DefaultValue=$NODEID+0x280
 PDOMapping=0
 
 [1801sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -2163,7 +2163,7 @@ DefaultValue=254
 PDOMapping=0
 
 [1801sub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -2171,7 +2171,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1801sub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -2179,7 +2179,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1801sub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -2187,12 +2187,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A01]
-ParameterName=TPDO mapping parameter 2 (Diagnostik (inputs))
+ParameterName=TPDO 2 Abbildung: Diagnostik
 ObjectType=0x9
 SubNumber=3
 
 [1A01sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -2200,7 +2200,7 @@ DefaultValue=2
 PDOMapping=0
 
 [1A01sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: TIMER_TICK
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -2208,7 +2208,7 @@ DefaultValue=0x60000610
 PDOMapping=0
 
 [1A01sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: CPU_TEMPERATURE_C
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -2216,12 +2216,12 @@ DefaultValue=0x60000710
 PDOMapping=0
 
 [1802]
-ParameterName=TPDO communication parameter 3
+ParameterName=TPDO 3 Kommunikation: CAN-Bus
 ObjectType=0x9
 SubNumber=6
 
 [1802sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -2229,7 +2229,7 @@ DefaultValue=5
 PDOMapping=0
 
 [1802sub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -2237,7 +2237,7 @@ DefaultValue=$NODEID+0x380
 PDOMapping=0
 
 [1802sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -2245,7 +2245,7 @@ DefaultValue=254
 PDOMapping=0
 
 [1802sub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -2253,7 +2253,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1802sub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -2261,7 +2261,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1802sub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -2269,12 +2269,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A02]
-ParameterName=TPDO mapping parameter 3 (CAN-Bus (inputs))
+ParameterName=TPDO 3 Abbildung: CAN-Bus
 ObjectType=0x9
 SubNumber=3
 
 [1A02sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -2282,7 +2282,7 @@ DefaultValue=2
 PDOMapping=0
 
 [1A02sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: CAN_TX_COUNT
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -2290,7 +2290,7 @@ DefaultValue=0x60320120
 PDOMapping=0
 
 [1A02sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: CAN_RX_COUNT
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -2298,12 +2298,12 @@ DefaultValue=0x60320220
 PDOMapping=0
 
 [1803]
-ParameterName=TPDO communication parameter 4
+ParameterName=TPDO 4 Kommunikation: CAN-Bus
 ObjectType=0x9
 SubNumber=6
 
 [1803sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -2311,7 +2311,7 @@ DefaultValue=5
 PDOMapping=0
 
 [1803sub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -2319,7 +2319,7 @@ DefaultValue=$NODEID+0x480
 PDOMapping=0
 
 [1803sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -2327,7 +2327,7 @@ DefaultValue=254
 PDOMapping=0
 
 [1803sub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -2335,7 +2335,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1803sub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -2343,7 +2343,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1803sub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -2351,12 +2351,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A03]
-ParameterName=TPDO mapping parameter 4 (CAN-Bus (inputs))
+ParameterName=TPDO 4 Abbildung: CAN-Bus
 ObjectType=0x9
 SubNumber=4
 
 [1A03sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -2364,7 +2364,7 @@ DefaultValue=3
 PDOMapping=0
 
 [1A03sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: CAN_ERROR_COUNT
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -2372,7 +2372,7 @@ DefaultValue=0x60320320
 PDOMapping=0
 
 [1A03sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: CAN_LAST_ERROR
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -2380,7 +2380,7 @@ DefaultValue=0x60320410
 PDOMapping=0
 
 [1A03sub3]
-ParameterName=Mapped object 3
+ParameterName=Wert 3: CAN_BUS_STATE
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -2388,12 +2388,12 @@ DefaultValue=0x60320510
 PDOMapping=0
 
 [1804]
-ParameterName=TPDO communication parameter 5
+ParameterName=TPDO 5 Kommunikation: Ethernet
 ObjectType=0x9
 SubNumber=6
 
 [1804sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -2401,7 +2401,7 @@ DefaultValue=5
 PDOMapping=0
 
 [1804sub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -2409,7 +2409,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1804sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -2417,7 +2417,7 @@ DefaultValue=254
 PDOMapping=0
 
 [1804sub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -2425,7 +2425,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1804sub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -2433,7 +2433,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1804sub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -2441,12 +2441,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A04]
-ParameterName=TPDO mapping parameter 5 (Ethernet (inputs))
+ParameterName=TPDO 5 Abbildung: Ethernet
 ObjectType=0x9
 SubNumber=4
 
 [1A04sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -2454,7 +2454,7 @@ DefaultValue=3
 PDOMapping=0
 
 [1A04sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: ETH_LINK_STATUS
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -2462,7 +2462,7 @@ DefaultValue=0x60500110
 PDOMapping=0
 
 [1A04sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: ETH_LINK_SPEED
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -2470,7 +2470,7 @@ DefaultValue=0x60500210
 PDOMapping=0
 
 [1A04sub3]
-ParameterName=Mapped object 3
+ParameterName=Wert 3: ETH_LINK_DUPLEX
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -2478,12 +2478,12 @@ DefaultValue=0x60500310
 PDOMapping=0
 
 [1805]
-ParameterName=TPDO communication parameter 6
+ParameterName=TPDO 6 Kommunikation: Ethernet
 ObjectType=0x9
 SubNumber=6
 
 [1805sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -2491,7 +2491,7 @@ DefaultValue=5
 PDOMapping=0
 
 [1805sub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -2499,7 +2499,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1805sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -2507,7 +2507,7 @@ DefaultValue=254
 PDOMapping=0
 
 [1805sub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -2515,7 +2515,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1805sub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -2523,7 +2523,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1805sub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -2531,12 +2531,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A05]
-ParameterName=TPDO mapping parameter 6 (Ethernet (inputs))
+ParameterName=TPDO 6 Abbildung: Ethernet
 ObjectType=0x9
 SubNumber=3
 
 [1A05sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -2544,7 +2544,7 @@ DefaultValue=2
 PDOMapping=0
 
 [1A05sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: ETH_TX_COUNT
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -2552,7 +2552,7 @@ DefaultValue=0x60500420
 PDOMapping=0
 
 [1A05sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: ETH_RX_COUNT
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -2560,12 +2560,12 @@ DefaultValue=0x60500520
 PDOMapping=0
 
 [1806]
-ParameterName=TPDO communication parameter 7
+ParameterName=TPDO 7 Kommunikation: Ethernet
 ObjectType=0x9
 SubNumber=6
 
 [1806sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -2573,7 +2573,7 @@ DefaultValue=5
 PDOMapping=0
 
 [1806sub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -2581,7 +2581,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1806sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -2589,7 +2589,7 @@ DefaultValue=254
 PDOMapping=0
 
 [1806sub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -2597,7 +2597,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1806sub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -2605,7 +2605,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1806sub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -2613,12 +2613,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A06]
-ParameterName=TPDO mapping parameter 7 (Ethernet (inputs))
+ParameterName=TPDO 7 Abbildung: Ethernet
 ObjectType=0x9
 SubNumber=3
 
 [1A06sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -2626,7 +2626,7 @@ DefaultValue=2
 PDOMapping=0
 
 [1A06sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: ETH_ERROR_COUNT
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -2634,7 +2634,7 @@ DefaultValue=0x60500620
 PDOMapping=0
 
 [1A06sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: ETH_LAST_ERROR
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -2642,12 +2642,12 @@ DefaultValue=0x60500710
 PDOMapping=0
 
 [1807]
-ParameterName=TPDO communication parameter 8
+ParameterName=TPDO 8 Kommunikation: EtherCAT
 ObjectType=0x9
 SubNumber=6
 
 [1807sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -2655,7 +2655,7 @@ DefaultValue=5
 PDOMapping=0
 
 [1807sub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -2663,7 +2663,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1807sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -2671,7 +2671,7 @@ DefaultValue=254
 PDOMapping=0
 
 [1807sub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -2679,7 +2679,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1807sub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -2687,7 +2687,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1807sub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -2695,12 +2695,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A07]
-ParameterName=TPDO mapping parameter 8 (EtherCAT (inputs))
+ParameterName=TPDO 8 Abbildung: EtherCAT
 ObjectType=0x9
 SubNumber=5
 
 [1A07sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -2708,7 +2708,7 @@ DefaultValue=4
 PDOMapping=0
 
 [1A07sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: ECAT_AL_STATUS
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -2716,7 +2716,7 @@ DefaultValue=0x605A0110
 PDOMapping=0
 
 [1A07sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: ECAT_AL_STATUS_CODE
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -2724,7 +2724,7 @@ DefaultValue=0x605A0210
 PDOMapping=0
 
 [1A07sub3]
-ParameterName=Mapped object 3
+ParameterName=Wert 3: ECAT_DL_STATUS
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -2732,7 +2732,7 @@ DefaultValue=0x605A0310
 PDOMapping=0
 
 [1A07sub4]
-ParameterName=Mapped object 4
+ParameterName=Wert 4: ECAT_STATION_ADDRESS
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -2740,12 +2740,12 @@ DefaultValue=0x605A0410
 PDOMapping=0
 
 [1808]
-ParameterName=TPDO communication parameter 9
+ParameterName=TPDO 9 Kommunikation: EtherCAT
 ObjectType=0x9
 SubNumber=6
 
 [1808sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -2753,7 +2753,7 @@ DefaultValue=5
 PDOMapping=0
 
 [1808sub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -2761,7 +2761,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1808sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -2769,7 +2769,7 @@ DefaultValue=254
 PDOMapping=0
 
 [1808sub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -2777,7 +2777,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1808sub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -2785,7 +2785,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1808sub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -2793,12 +2793,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A08]
-ParameterName=TPDO mapping parameter 9 (EtherCAT (inputs))
+ParameterName=TPDO 9 Abbildung: EtherCAT
 ObjectType=0x9
 SubNumber=3
 
 [1A08sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -2806,7 +2806,7 @@ DefaultValue=2
 PDOMapping=0
 
 [1A08sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: ECAT_RX_ERRORS
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -2814,7 +2814,7 @@ DefaultValue=0x605A0510
 PDOMapping=0
 
 [1A08sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: ECAT_LOST_LINKS
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -2822,12 +2822,12 @@ DefaultValue=0x605A0610
 PDOMapping=0
 
 [1809]
-ParameterName=TPDO communication parameter 10
+ParameterName=TPDO 10 Kommunikation: Stromversorgung
 ObjectType=0x9
 SubNumber=6
 
 [1809sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -2835,7 +2835,7 @@ DefaultValue=5
 PDOMapping=0
 
 [1809sub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -2843,7 +2843,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1809sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -2851,7 +2851,7 @@ DefaultValue=254
 PDOMapping=0
 
 [1809sub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -2859,7 +2859,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1809sub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -2867,7 +2867,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1809sub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -2875,12 +2875,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A09]
-ParameterName=TPDO mapping parameter 10 (Stromversorgung (inputs))
+ParameterName=TPDO 10 Abbildung: Stromversorgung
 ObjectType=0x9
 SubNumber=5
 
 [1A09sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -2888,7 +2888,7 @@ DefaultValue=4
 PDOMapping=0
 
 [1A09sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: PWR_BUS_VOLTAGE_MV
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -2896,7 +2896,7 @@ DefaultValue=0x606E0110
 PDOMapping=0
 
 [1A09sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: PWR_SHUNT_VOLTAGE_UV
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -2904,7 +2904,7 @@ DefaultValue=0x606E0210
 PDOMapping=0
 
 [1A09sub3]
-ParameterName=Mapped object 3
+ParameterName=Wert 3: PWR_CURRENT_MA
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -2912,7 +2912,7 @@ DefaultValue=0x606E0310
 PDOMapping=0
 
 [1A09sub4]
-ParameterName=Mapped object 4
+ParameterName=Wert 4: PWR_POWER_MW
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -2920,12 +2920,12 @@ DefaultValue=0x606E0410
 PDOMapping=0
 
 [180A]
-ParameterName=TPDO communication parameter 11
+ParameterName=TPDO 11 Kommunikation: Stromversorgung
 ObjectType=0x9
 SubNumber=6
 
 [180Asub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -2933,7 +2933,7 @@ DefaultValue=5
 PDOMapping=0
 
 [180Asub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -2941,7 +2941,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [180Asub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -2949,7 +2949,7 @@ DefaultValue=254
 PDOMapping=0
 
 [180Asub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -2957,7 +2957,7 @@ DefaultValue=0
 PDOMapping=0
 
 [180Asub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -2965,7 +2965,7 @@ DefaultValue=0
 PDOMapping=0
 
 [180Asub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -2973,12 +2973,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A0A]
-ParameterName=TPDO mapping parameter 11 (Stromversorgung (inputs))
+ParameterName=TPDO 11 Abbildung: Stromversorgung
 ObjectType=0x9
 SubNumber=5
 
 [1A0Asub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -2986,7 +2986,7 @@ DefaultValue=4
 PDOMapping=0
 
 [1A0Asub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: PWR_PD_VOLTAGE_MV
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -2994,7 +2994,7 @@ DefaultValue=0x606E0510
 PDOMapping=0
 
 [1A0Asub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: PWR_PD_CURRENT_MA
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -3002,7 +3002,7 @@ DefaultValue=0x606E0610
 PDOMapping=0
 
 [1A0Asub3]
-ParameterName=Mapped object 3
+ParameterName=Wert 3: PWR_PD_STATUS
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -3010,7 +3010,7 @@ DefaultValue=0x606E0710
 PDOMapping=0
 
 [1A0Asub4]
-ParameterName=Mapped object 4
+ParameterName=Wert 4: PWR_STATUS
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -3018,12 +3018,12 @@ DefaultValue=0x606E0810
 PDOMapping=0
 
 [180B]
-ParameterName=TPDO communication parameter 12
+ParameterName=TPDO 12 Kommunikation: Stromversorgung
 ObjectType=0x9
 SubNumber=6
 
 [180Bsub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -3031,7 +3031,7 @@ DefaultValue=5
 PDOMapping=0
 
 [180Bsub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -3039,7 +3039,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [180Bsub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -3047,7 +3047,7 @@ DefaultValue=254
 PDOMapping=0
 
 [180Bsub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -3055,7 +3055,7 @@ DefaultValue=0
 PDOMapping=0
 
 [180Bsub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -3063,7 +3063,7 @@ DefaultValue=0
 PDOMapping=0
 
 [180Bsub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -3071,12 +3071,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A0B]
-ParameterName=TPDO mapping parameter 12 (Stromversorgung (inputs))
+ParameterName=TPDO 12 Abbildung: Stromversorgung
 ObjectType=0x9
 SubNumber=4
 
 [1A0Bsub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -3084,7 +3084,7 @@ DefaultValue=3
 PDOMapping=0
 
 [1A0Bsub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: PWR_PD_PROTOCOL
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -3092,7 +3092,7 @@ DefaultValue=0x606E0910
 PDOMapping=0
 
 [1A0Bsub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: PWR_EFUSE_GOOD
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -3100,7 +3100,7 @@ DefaultValue=0x606E0A10
 PDOMapping=0
 
 [1A0Bsub3]
-ParameterName=Mapped object 3
+ParameterName=Wert 3: PWR_USB_VBUS
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -3108,12 +3108,12 @@ DefaultValue=0x606E0B10
 PDOMapping=0
 
 [180C]
-ParameterName=TPDO communication parameter 13
+ParameterName=TPDO 13 Kommunikation: ToF-Sensoren
 ObjectType=0x9
 SubNumber=6
 
 [180Csub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -3121,7 +3121,7 @@ DefaultValue=5
 PDOMapping=0
 
 [180Csub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -3129,7 +3129,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [180Csub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -3137,7 +3137,7 @@ DefaultValue=254
 PDOMapping=0
 
 [180Csub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -3145,7 +3145,7 @@ DefaultValue=0
 PDOMapping=0
 
 [180Csub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -3153,7 +3153,7 @@ DefaultValue=0
 PDOMapping=0
 
 [180Csub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -3161,12 +3161,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A0C]
-ParameterName=TPDO mapping parameter 13 (ToF-Sensoren (inputs))
+ParameterName=TPDO 13 Abbildung: ToF-Sensoren
 ObjectType=0x9
 SubNumber=5
 
 [1A0Csub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -3174,7 +3174,7 @@ DefaultValue=4
 PDOMapping=0
 
 [1A0Csub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: TOF1_DISTANCE_MM
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -3182,7 +3182,7 @@ DefaultValue=0x608C0110
 PDOMapping=0
 
 [1A0Csub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: TOF1_STATUS
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -3190,7 +3190,7 @@ DefaultValue=0x608C0210
 PDOMapping=0
 
 [1A0Csub3]
-ParameterName=Mapped object 3
+ParameterName=Wert 3: TOF2_DISTANCE_MM
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -3198,7 +3198,7 @@ DefaultValue=0x608C0310
 PDOMapping=0
 
 [1A0Csub4]
-ParameterName=Mapped object 4
+ParameterName=Wert 4: TOF2_STATUS
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -3206,12 +3206,12 @@ DefaultValue=0x608C0410
 PDOMapping=0
 
 [180D]
-ParameterName=TPDO communication parameter 14
+ParameterName=TPDO 14 Kommunikation: ToF-Sensoren
 ObjectType=0x9
 SubNumber=6
 
 [180Dsub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -3219,7 +3219,7 @@ DefaultValue=5
 PDOMapping=0
 
 [180Dsub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -3227,7 +3227,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [180Dsub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -3235,7 +3235,7 @@ DefaultValue=254
 PDOMapping=0
 
 [180Dsub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -3243,7 +3243,7 @@ DefaultValue=0
 PDOMapping=0
 
 [180Dsub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -3251,7 +3251,7 @@ DefaultValue=0
 PDOMapping=0
 
 [180Dsub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -3259,12 +3259,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A0D]
-ParameterName=TPDO mapping parameter 14 (ToF-Sensoren (inputs))
+ParameterName=TPDO 14 Abbildung: ToF-Sensoren
 ObjectType=0x9
 SubNumber=5
 
 [1A0Dsub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -3272,7 +3272,7 @@ DefaultValue=4
 PDOMapping=0
 
 [1A0Dsub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: TOF3_DISTANCE_MM
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -3280,7 +3280,7 @@ DefaultValue=0x608C0510
 PDOMapping=0
 
 [1A0Dsub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: TOF3_STATUS
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -3288,7 +3288,7 @@ DefaultValue=0x608C0610
 PDOMapping=0
 
 [1A0Dsub3]
-ParameterName=Mapped object 3
+ParameterName=Wert 3: TOF1_SIGNAL
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -3296,7 +3296,7 @@ DefaultValue=0x608C0710
 PDOMapping=0
 
 [1A0Dsub4]
-ParameterName=Mapped object 4
+ParameterName=Wert 4: TOF2_SIGNAL
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -3304,12 +3304,12 @@ DefaultValue=0x608C0810
 PDOMapping=0
 
 [180E]
-ParameterName=TPDO communication parameter 15
+ParameterName=TPDO 15 Kommunikation: ToF-Sensoren
 ObjectType=0x9
 SubNumber=6
 
 [180Esub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -3317,7 +3317,7 @@ DefaultValue=5
 PDOMapping=0
 
 [180Esub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -3325,7 +3325,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [180Esub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -3333,7 +3333,7 @@ DefaultValue=254
 PDOMapping=0
 
 [180Esub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -3341,7 +3341,7 @@ DefaultValue=0
 PDOMapping=0
 
 [180Esub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -3349,7 +3349,7 @@ DefaultValue=0
 PDOMapping=0
 
 [180Esub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -3357,12 +3357,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A0E]
-ParameterName=TPDO mapping parameter 15 (ToF-Sensoren (inputs))
+ParameterName=TPDO 15 Abbildung: ToF-Sensoren
 ObjectType=0x9
 SubNumber=2
 
 [1A0Esub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -3370,7 +3370,7 @@ DefaultValue=1
 PDOMapping=0
 
 [1A0Esub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: TOF3_SIGNAL
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -3378,12 +3378,12 @@ DefaultValue=0x608C0910
 PDOMapping=0
 
 [180F]
-ParameterName=TPDO communication parameter 16
+ParameterName=TPDO 16 Kommunikation: Blockerkennung
 ObjectType=0x9
 SubNumber=6
 
 [180Fsub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -3391,7 +3391,7 @@ DefaultValue=5
 PDOMapping=0
 
 [180Fsub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -3399,7 +3399,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [180Fsub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -3407,7 +3407,7 @@ DefaultValue=254
 PDOMapping=0
 
 [180Fsub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -3415,7 +3415,7 @@ DefaultValue=0
 PDOMapping=0
 
 [180Fsub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -3423,7 +3423,7 @@ DefaultValue=0
 PDOMapping=0
 
 [180Fsub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -3431,12 +3431,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A0F]
-ParameterName=TPDO mapping parameter 16 (Blockerkennung (inputs))
+ParameterName=TPDO 16 Abbildung: Blockerkennung
 ObjectType=0x9
 SubNumber=4
 
 [1A0Fsub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -3444,7 +3444,7 @@ DefaultValue=3
 PDOMapping=0
 
 [1A0Fsub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: BLOCK_SLOT
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -3452,7 +3452,7 @@ DefaultValue=0x60A00110
 PDOMapping=0
 
 [1A0Fsub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: BLOCK_COUNT
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -3460,7 +3460,7 @@ DefaultValue=0x60A00210
 PDOMapping=0
 
 [1A0Fsub3]
-ParameterName=Mapped object 3
+ParameterName=Wert 3: BLOCK_SOURCE
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -3468,12 +3468,12 @@ DefaultValue=0x60A00310
 PDOMapping=0
 
 [1810]
-ParameterName=TPDO communication parameter 17
+ParameterName=TPDO 17 Kommunikation: Lichtschranken
 ObjectType=0x9
 SubNumber=6
 
 [1810sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -3481,7 +3481,7 @@ DefaultValue=5
 PDOMapping=0
 
 [1810sub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -3489,7 +3489,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1810sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -3497,7 +3497,7 @@ DefaultValue=254
 PDOMapping=0
 
 [1810sub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -3505,7 +3505,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1810sub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -3513,7 +3513,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1810sub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -3521,12 +3521,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A10]
-ParameterName=TPDO mapping parameter 17 (Lichtschranken (inputs))
+ParameterName=TPDO 17 Abbildung: Lichtschranken
 ObjectType=0x9
 SubNumber=4
 
 [1A10sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -3534,7 +3534,7 @@ DefaultValue=3
 PDOMapping=0
 
 [1A10sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: LIGHTBARRIER1
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -3542,7 +3542,7 @@ DefaultValue=0x60B40110
 PDOMapping=0
 
 [1A10sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: LIGHTBARRIER2
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -3550,7 +3550,7 @@ DefaultValue=0x60B40210
 PDOMapping=0
 
 [1A10sub3]
-ParameterName=Mapped object 3
+ParameterName=Wert 3: LIGHTBARRIER3
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -3558,12 +3558,12 @@ DefaultValue=0x60B40310
 PDOMapping=0
 
 [1811]
-ParameterName=TPDO communication parameter 18
+ParameterName=TPDO 18 Kommunikation: Digitaleingaenge
 ObjectType=0x9
 SubNumber=6
 
 [1811sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -3571,7 +3571,7 @@ DefaultValue=5
 PDOMapping=0
 
 [1811sub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -3579,7 +3579,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1811sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -3587,7 +3587,7 @@ DefaultValue=254
 PDOMapping=0
 
 [1811sub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -3595,7 +3595,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1811sub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -3603,7 +3603,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1811sub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -3611,12 +3611,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A11]
-ParameterName=TPDO mapping parameter 18 (Digitaleingaenge (inputs))
+ParameterName=TPDO 18 Abbildung: Digitaleingaenge
 ObjectType=0x9
 SubNumber=3
 
 [1A11sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -3624,7 +3624,7 @@ DefaultValue=2
 PDOMapping=0
 
 [1A11sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: GPIO1
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -3632,7 +3632,7 @@ DefaultValue=0x60B90110
 PDOMapping=0
 
 [1A11sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: GPIO2
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -3640,12 +3640,12 @@ DefaultValue=0x60B90210
 PDOMapping=0
 
 [1812]
-ParameterName=TPDO communication parameter 19
+ParameterName=TPDO 19 Kommunikation: Drucksensor
 ObjectType=0x9
 SubNumber=6
 
 [1812sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -3653,7 +3653,7 @@ DefaultValue=5
 PDOMapping=0
 
 [1812sub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -3661,7 +3661,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1812sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -3669,7 +3669,7 @@ DefaultValue=254
 PDOMapping=0
 
 [1812sub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -3677,7 +3677,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1812sub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -3685,7 +3685,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1812sub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -3693,12 +3693,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A12]
-ParameterName=TPDO mapping parameter 19 (Drucksensor (inputs))
+ParameterName=TPDO 19 Abbildung: Drucksensor
 ObjectType=0x9
 SubNumber=2
 
 [1A12sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -3706,7 +3706,7 @@ DefaultValue=1
 PDOMapping=0
 
 [1A12sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: PRESSURE_RAW
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -3714,12 +3714,12 @@ DefaultValue=0x60C80110
 PDOMapping=0
 
 [1813]
-ParameterName=TPDO communication parameter 20
+ParameterName=TPDO 20 Kommunikation: Waegezelle
 ObjectType=0x9
 SubNumber=6
 
 [1813sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -3727,7 +3727,7 @@ DefaultValue=5
 PDOMapping=0
 
 [1813sub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -3735,7 +3735,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1813sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -3743,7 +3743,7 @@ DefaultValue=254
 PDOMapping=0
 
 [1813sub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -3751,7 +3751,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1813sub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -3759,7 +3759,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1813sub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -3767,12 +3767,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A13]
-ParameterName=TPDO mapping parameter 20 (Waegezelle (inputs))
+ParameterName=TPDO 20 Abbildung: Waegezelle
 ObjectType=0x9
 SubNumber=3
 
 [1A13sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -3780,7 +3780,7 @@ DefaultValue=2
 PDOMapping=0
 
 [1A13sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: SCALE_A_WEIGHT
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -3788,7 +3788,7 @@ DefaultValue=0x60DC0120
 PDOMapping=0
 
 [1A13sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: SCALE_A_STATUS
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -3796,12 +3796,12 @@ DefaultValue=0x60DC0210
 PDOMapping=0
 
 [1814]
-ParameterName=TPDO communication parameter 21
+ParameterName=TPDO 21 Kommunikation: Waegezelle
 ObjectType=0x9
 SubNumber=6
 
 [1814sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -3809,7 +3809,7 @@ DefaultValue=5
 PDOMapping=0
 
 [1814sub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -3817,7 +3817,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1814sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -3825,7 +3825,7 @@ DefaultValue=254
 PDOMapping=0
 
 [1814sub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -3833,7 +3833,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1814sub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -3841,7 +3841,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1814sub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -3849,12 +3849,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A14]
-ParameterName=TPDO mapping parameter 21 (Waegezelle (inputs))
+ParameterName=TPDO 21 Abbildung: Waegezelle
 ObjectType=0x9
 SubNumber=3
 
 [1A14sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -3862,7 +3862,7 @@ DefaultValue=2
 PDOMapping=0
 
 [1A14sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: SCALE_B_RAW
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -3870,7 +3870,7 @@ DefaultValue=0x60DC0320
 PDOMapping=0
 
 [1A14sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: SCALE_B_STATUS
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -3878,12 +3878,12 @@ DefaultValue=0x60DC0410
 PDOMapping=0
 
 [1815]
-ParameterName=TPDO communication parameter 22
+ParameterName=TPDO 22 Kommunikation: Stepper-Status
 ObjectType=0x9
 SubNumber=6
 
 [1815sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -3891,7 +3891,7 @@ DefaultValue=5
 PDOMapping=0
 
 [1815sub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -3899,7 +3899,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1815sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -3907,7 +3907,7 @@ DefaultValue=254
 PDOMapping=0
 
 [1815sub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -3915,7 +3915,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1815sub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -3923,7 +3923,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1815sub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -3931,12 +3931,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A15]
-ParameterName=TPDO mapping parameter 22 (Stepper-Status (inputs))
+ParameterName=TPDO 22 Abbildung: Stepper-Status
 ObjectType=0x9
 SubNumber=3
 
 [1A15sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -3944,7 +3944,7 @@ DefaultValue=2
 PDOMapping=0
 
 [1A15sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: STEPPER1_POSITION
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -3952,7 +3952,7 @@ DefaultValue=0x60F00120
 PDOMapping=0
 
 [1A15sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: STEPPER1_STATUS
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -3960,12 +3960,12 @@ DefaultValue=0x60F00210
 PDOMapping=0
 
 [1816]
-ParameterName=TPDO communication parameter 23
+ParameterName=TPDO 23 Kommunikation: Stepper-Status
 ObjectType=0x9
 SubNumber=6
 
 [1816sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -3973,7 +3973,7 @@ DefaultValue=5
 PDOMapping=0
 
 [1816sub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -3981,7 +3981,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1816sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -3989,7 +3989,7 @@ DefaultValue=254
 PDOMapping=0
 
 [1816sub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -3997,7 +3997,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1816sub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -4005,7 +4005,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1816sub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -4013,12 +4013,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A16]
-ParameterName=TPDO mapping parameter 23 (Stepper-Status (inputs))
+ParameterName=TPDO 23 Abbildung: Stepper-Status
 ObjectType=0x9
 SubNumber=3
 
 [1A16sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -4026,7 +4026,7 @@ DefaultValue=2
 PDOMapping=0
 
 [1A16sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: STEPPER2_POSITION
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4034,7 +4034,7 @@ DefaultValue=0x60F00320
 PDOMapping=0
 
 [1A16sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: STEPPER2_STATUS
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4042,12 +4042,12 @@ DefaultValue=0x60F00410
 PDOMapping=0
 
 [1817]
-ParameterName=TPDO communication parameter 24
+ParameterName=TPDO 24 Kommunikation: RoArm-M3 Status
 ObjectType=0x9
 SubNumber=6
 
 [1817sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -4055,7 +4055,7 @@ DefaultValue=5
 PDOMapping=0
 
 [1817sub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4063,7 +4063,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1817sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -4071,7 +4071,7 @@ DefaultValue=254
 PDOMapping=0
 
 [1817sub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -4079,7 +4079,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1817sub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -4087,7 +4087,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1817sub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -4095,12 +4095,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A17]
-ParameterName=TPDO mapping parameter 24 (RoArm-M3 Status (inputs))
+ParameterName=TPDO 24 Abbildung: RoArm-M3 Status
 ObjectType=0x9
 SubNumber=5
 
 [1A17sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -4108,7 +4108,7 @@ DefaultValue=4
 PDOMapping=0
 
 [1A17sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: STATUS
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4116,7 +4116,7 @@ DefaultValue=0x60FA0110
 PDOMapping=0
 
 [1A17sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: RO_ARM_ACTIVE_MISSION
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4124,7 +4124,7 @@ DefaultValue=0x60FA0210
 PDOMapping=0
 
 [1A17sub3]
-ParameterName=Mapped object 3
+ParameterName=Wert 3: RO_ARM_JOINT1_ANGLE_CENTI_DEG
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4132,7 +4132,7 @@ DefaultValue=0x60FA0310
 PDOMapping=0
 
 [1A17sub4]
-ParameterName=Mapped object 4
+ParameterName=Wert 4: RO_ARM_JOINT2_ANGLE_CENTI_DEG
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4140,12 +4140,12 @@ DefaultValue=0x60FA0410
 PDOMapping=0
 
 [1818]
-ParameterName=TPDO communication parameter 25
+ParameterName=TPDO 25 Kommunikation: RoArm-M3 Status
 ObjectType=0x9
 SubNumber=6
 
 [1818sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -4153,7 +4153,7 @@ DefaultValue=5
 PDOMapping=0
 
 [1818sub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4161,7 +4161,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1818sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -4169,7 +4169,7 @@ DefaultValue=254
 PDOMapping=0
 
 [1818sub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -4177,7 +4177,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1818sub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -4185,7 +4185,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1818sub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -4193,12 +4193,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A18]
-ParameterName=TPDO mapping parameter 25 (RoArm-M3 Status (inputs))
+ParameterName=TPDO 25 Abbildung: RoArm-M3 Status
 ObjectType=0x9
 SubNumber=5
 
 [1A18sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -4206,7 +4206,7 @@ DefaultValue=4
 PDOMapping=0
 
 [1A18sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: RO_ARM_JOINT3_ANGLE_CENTI_DEG
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4214,7 +4214,7 @@ DefaultValue=0x60FA0510
 PDOMapping=0
 
 [1A18sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: RO_ARM_JOINT4_ANGLE_CENTI_DEG
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4222,7 +4222,7 @@ DefaultValue=0x60FA0610
 PDOMapping=0
 
 [1A18sub3]
-ParameterName=Mapped object 3
+ParameterName=Wert 3: RO_ARM_JOINT5_ANGLE_CENTI_DEG
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4230,7 +4230,7 @@ DefaultValue=0x60FA0710
 PDOMapping=0
 
 [1A18sub4]
-ParameterName=Mapped object 4
+ParameterName=Wert 4: RO_ARM_JOINT6_ANGLE_CENTI_DEG
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4238,12 +4238,12 @@ DefaultValue=0x60FA0810
 PDOMapping=0
 
 [1819]
-ParameterName=TPDO communication parameter 26
+ParameterName=TPDO 26 Kommunikation: RoArm-M3 Status
 ObjectType=0x9
 SubNumber=6
 
 [1819sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -4251,7 +4251,7 @@ DefaultValue=5
 PDOMapping=0
 
 [1819sub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4259,7 +4259,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1819sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -4267,7 +4267,7 @@ DefaultValue=254
 PDOMapping=0
 
 [1819sub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -4275,7 +4275,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1819sub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -4283,7 +4283,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1819sub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -4291,12 +4291,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A19]
-ParameterName=TPDO mapping parameter 26 (RoArm-M3 Status (inputs))
+ParameterName=TPDO 26 Abbildung: RoArm-M3 Status
 ObjectType=0x9
 SubNumber=2
 
 [1A19sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -4304,7 +4304,7 @@ DefaultValue=1
 PDOMapping=0
 
 [1A19sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: RO_ARM_SUPPLY_MV
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4312,12 +4312,12 @@ DefaultValue=0x60FA0910
 PDOMapping=0
 
 [181A]
-ParameterName=TPDO communication parameter 27
+ParameterName=TPDO 27 Kommunikation: Malibotti Status
 ObjectType=0x9
 SubNumber=6
 
 [181Asub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -4325,7 +4325,7 @@ DefaultValue=5
 PDOMapping=0
 
 [181Asub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4333,7 +4333,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [181Asub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -4341,7 +4341,7 @@ DefaultValue=254
 PDOMapping=0
 
 [181Asub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -4349,7 +4349,7 @@ DefaultValue=0
 PDOMapping=0
 
 [181Asub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -4357,7 +4357,7 @@ DefaultValue=0
 PDOMapping=0
 
 [181Asub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -4365,12 +4365,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A1A]
-ParameterName=TPDO mapping parameter 27 (Malibotti Status (inputs))
+ParameterName=TPDO 27 Abbildung: Malibotti Status
 ObjectType=0x9
 SubNumber=3
 
 [1A1Asub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -4378,7 +4378,7 @@ DefaultValue=2
 PDOMapping=0
 
 [1A1Asub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: MALIBOTTI_STATUS
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4386,7 +4386,7 @@ DefaultValue=0x61040110
 PDOMapping=0
 
 [1A1Asub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: MALIBOTTI_ACTIVE_MISSION
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4394,12 +4394,12 @@ DefaultValue=0x61040210
 PDOMapping=0
 
 [181B]
-ParameterName=TPDO communication parameter 28
+ParameterName=TPDO 28 Kommunikation: FU Kompressor Status
 ObjectType=0x9
 SubNumber=6
 
 [181Bsub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -4407,7 +4407,7 @@ DefaultValue=5
 PDOMapping=0
 
 [181Bsub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4415,7 +4415,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [181Bsub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -4423,7 +4423,7 @@ DefaultValue=254
 PDOMapping=0
 
 [181Bsub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -4431,7 +4431,7 @@ DefaultValue=0
 PDOMapping=0
 
 [181Bsub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -4439,7 +4439,7 @@ DefaultValue=0
 PDOMapping=0
 
 [181Bsub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -4447,12 +4447,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A1B]
-ParameterName=TPDO mapping parameter 28 (FU Kompressor Status (inputs))
+ParameterName=TPDO 28 Abbildung: FU Kompressor Status
 ObjectType=0x9
 SubNumber=5
 
 [1A1Bsub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -4460,7 +4460,7 @@ DefaultValue=4
 PDOMapping=0
 
 [1A1Bsub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: VFD_COMPRESSOR_ZSW1
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4468,7 +4468,7 @@ DefaultValue=0x610E0110
 PDOMapping=0
 
 [1A1Bsub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: VFD_COMPRESSOR_HIW
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4476,7 +4476,7 @@ DefaultValue=0x610E0210
 PDOMapping=0
 
 [1A1Bsub3]
-ParameterName=Mapped object 3
+ParameterName=Wert 3: VFD_COMPRESSOR_STATE
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4484,7 +4484,7 @@ DefaultValue=0x610E0310
 PDOMapping=0
 
 [1A1Bsub4]
-ParameterName=Mapped object 4
+ParameterName=Wert 4: VFD_COMPRESSOR_FAULT
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4492,12 +4492,12 @@ DefaultValue=0x610E0410
 PDOMapping=0
 
 [181C]
-ParameterName=TPDO communication parameter 29
+ParameterName=TPDO 29 Kommunikation: FU Kompressor Status
 ObjectType=0x9
 SubNumber=6
 
 [181Csub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -4505,7 +4505,7 @@ DefaultValue=5
 PDOMapping=0
 
 [181Csub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4513,7 +4513,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [181Csub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -4521,7 +4521,7 @@ DefaultValue=254
 PDOMapping=0
 
 [181Csub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -4529,7 +4529,7 @@ DefaultValue=0
 PDOMapping=0
 
 [181Csub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -4537,7 +4537,7 @@ DefaultValue=0
 PDOMapping=0
 
 [181Csub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -4545,12 +4545,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A1C]
-ParameterName=TPDO mapping parameter 29 (FU Kompressor Status (inputs))
+ParameterName=TPDO 29 Abbildung: FU Kompressor Status
 ObjectType=0x9
 SubNumber=5
 
 [1A1Csub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -4558,7 +4558,7 @@ DefaultValue=4
 PDOMapping=0
 
 [1A1Csub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: VFD_COMPRESSOR_WARNING
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4566,7 +4566,7 @@ DefaultValue=0x610E0510
 PDOMapping=0
 
 [1A1Csub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: VFD_COMPRESSOR_WARNING_BITS
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4574,7 +4574,7 @@ DefaultValue=0x610E0610
 PDOMapping=0
 
 [1A1Csub3]
-ParameterName=Mapped object 3
+ParameterName=Wert 3: VFD_COMPRESSOR_R0947
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4582,7 +4582,7 @@ DefaultValue=0x610E0710
 PDOMapping=0
 
 [1A1Csub4]
-ParameterName=Mapped object 4
+ParameterName=Wert 4: VFD_COMPRESSOR_R0020
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4590,12 +4590,12 @@ DefaultValue=0x610E0810
 PDOMapping=0
 
 [181D]
-ParameterName=TPDO communication parameter 30
+ParameterName=TPDO 30 Kommunikation: FU Kompressor Status
 ObjectType=0x9
 SubNumber=6
 
 [181Dsub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -4603,7 +4603,7 @@ DefaultValue=5
 PDOMapping=0
 
 [181Dsub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4611,7 +4611,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [181Dsub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -4619,7 +4619,7 @@ DefaultValue=254
 PDOMapping=0
 
 [181Dsub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -4627,7 +4627,7 @@ DefaultValue=0
 PDOMapping=0
 
 [181Dsub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -4635,7 +4635,7 @@ DefaultValue=0
 PDOMapping=0
 
 [181Dsub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -4643,12 +4643,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A1D]
-ParameterName=TPDO mapping parameter 30 (FU Kompressor Status (inputs))
+ParameterName=TPDO 30 Abbildung: FU Kompressor Status
 ObjectType=0x9
 SubNumber=5
 
 [1A1Dsub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -4656,7 +4656,7 @@ DefaultValue=4
 PDOMapping=0
 
 [1A1Dsub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: VFD_COMPRESSOR_R0021
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4664,7 +4664,7 @@ DefaultValue=0x610E0910
 PDOMapping=0
 
 [1A1Dsub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: VFD_COMPRESSOR_R0022
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4672,7 +4672,7 @@ DefaultValue=0x610E0A10
 PDOMapping=0
 
 [1A1Dsub3]
-ParameterName=Mapped object 3
+ParameterName=Wert 3: VFD_COMPRESSOR_R0025
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4680,7 +4680,7 @@ DefaultValue=0x610E0B10
 PDOMapping=0
 
 [1A1Dsub4]
-ParameterName=Mapped object 4
+ParameterName=Wert 4: VFD_COMPRESSOR_R0026
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4688,12 +4688,12 @@ DefaultValue=0x610E0C10
 PDOMapping=0
 
 [181E]
-ParameterName=TPDO communication parameter 31
+ParameterName=TPDO 31 Kommunikation: FU Kompressor Status
 ObjectType=0x9
 SubNumber=6
 
 [181Esub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -4701,7 +4701,7 @@ DefaultValue=5
 PDOMapping=0
 
 [181Esub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4709,7 +4709,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [181Esub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -4717,7 +4717,7 @@ DefaultValue=254
 PDOMapping=0
 
 [181Esub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -4725,7 +4725,7 @@ DefaultValue=0
 PDOMapping=0
 
 [181Esub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -4733,7 +4733,7 @@ DefaultValue=0
 PDOMapping=0
 
 [181Esub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -4741,12 +4741,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A1E]
-ParameterName=TPDO mapping parameter 31 (FU Kompressor Status (inputs))
+ParameterName=TPDO 31 Abbildung: FU Kompressor Status
 ObjectType=0x9
 SubNumber=5
 
 [1A1Esub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -4754,7 +4754,7 @@ DefaultValue=4
 PDOMapping=0
 
 [1A1Esub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: VFD_COMPRESSOR_R0027
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4762,7 +4762,7 @@ DefaultValue=0x610E0D10
 PDOMapping=0
 
 [1A1Esub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: VFD_COMPRESSOR_R0031
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4770,7 +4770,7 @@ DefaultValue=0x610E0E10
 PDOMapping=0
 
 [1A1Esub3]
-ParameterName=Mapped object 3
+ParameterName=Wert 3: VFD_COMPRESSOR_R0032
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4778,7 +4778,7 @@ DefaultValue=0x610E0F10
 PDOMapping=0
 
 [1A1Esub4]
-ParameterName=Mapped object 4
+ParameterName=Wert 4: VFD_COMPRESSOR_R0034
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4786,12 +4786,12 @@ DefaultValue=0x610E1010
 PDOMapping=0
 
 [181F]
-ParameterName=TPDO communication parameter 32
+ParameterName=TPDO 32 Kommunikation: FU Kompressor Status
 ObjectType=0x9
 SubNumber=6
 
 [181Fsub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -4799,7 +4799,7 @@ DefaultValue=5
 PDOMapping=0
 
 [181Fsub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4807,7 +4807,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [181Fsub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -4815,7 +4815,7 @@ DefaultValue=254
 PDOMapping=0
 
 [181Fsub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -4823,7 +4823,7 @@ DefaultValue=0
 PDOMapping=0
 
 [181Fsub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -4831,7 +4831,7 @@ DefaultValue=0
 PDOMapping=0
 
 [181Fsub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -4839,12 +4839,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A1F]
-ParameterName=TPDO mapping parameter 32 (FU Kompressor Status (inputs))
+ParameterName=TPDO 32 Abbildung: FU Kompressor Status
 ObjectType=0x9
 SubNumber=4
 
 [1A1Fsub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -4852,7 +4852,7 @@ DefaultValue=3
 PDOMapping=0
 
 [1A1Fsub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: VFD_COMPRESSOR_IDENT_REMAINING
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4860,7 +4860,7 @@ DefaultValue=0x610E1110
 PDOMapping=0
 
 [1A1Fsub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: VFD_COMPRESSOR_PARAM_ERROR
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4868,7 +4868,7 @@ DefaultValue=0x610E1210
 PDOMapping=0
 
 [1A1Fsub3]
-ParameterName=Mapped object 3
+ParameterName=Wert 3: VFD_COMPRESSOR_PARAM_ERROR_PAR
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4876,12 +4876,12 @@ DefaultValue=0x610E1310
 PDOMapping=0
 
 [1820]
-ParameterName=TPDO communication parameter 33
+ParameterName=TPDO 33 Kommunikation: FU Foerderband Status
 ObjectType=0x9
 SubNumber=6
 
 [1820sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -4889,7 +4889,7 @@ DefaultValue=5
 PDOMapping=0
 
 [1820sub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4897,7 +4897,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1820sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -4905,7 +4905,7 @@ DefaultValue=254
 PDOMapping=0
 
 [1820sub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -4913,7 +4913,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1820sub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -4921,7 +4921,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1820sub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -4929,12 +4929,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A20]
-ParameterName=TPDO mapping parameter 33 (FU Foerderband Status (inputs))
+ParameterName=TPDO 33 Abbildung: FU Foerderband Status
 ObjectType=0x9
 SubNumber=5
 
 [1A20sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -4942,7 +4942,7 @@ DefaultValue=4
 PDOMapping=0
 
 [1A20sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: VFD_CONVEYOR_ZSW1
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4950,7 +4950,7 @@ DefaultValue=0x612C0110
 PDOMapping=0
 
 [1A20sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: VFD_CONVEYOR_HIW
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4958,7 +4958,7 @@ DefaultValue=0x612C0210
 PDOMapping=0
 
 [1A20sub3]
-ParameterName=Mapped object 3
+ParameterName=Wert 3: VFD_CONVEYOR_STATE
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4966,7 +4966,7 @@ DefaultValue=0x612C0310
 PDOMapping=0
 
 [1A20sub4]
-ParameterName=Mapped object 4
+ParameterName=Wert 4: VFD_CONVEYOR_FAULT
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4974,12 +4974,12 @@ DefaultValue=0x612C0410
 PDOMapping=0
 
 [1821]
-ParameterName=TPDO communication parameter 34
+ParameterName=TPDO 34 Kommunikation: FU Foerderband Status
 ObjectType=0x9
 SubNumber=6
 
 [1821sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -4987,7 +4987,7 @@ DefaultValue=5
 PDOMapping=0
 
 [1821sub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -4995,7 +4995,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1821sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -5003,7 +5003,7 @@ DefaultValue=254
 PDOMapping=0
 
 [1821sub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -5011,7 +5011,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1821sub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -5019,7 +5019,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1821sub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -5027,12 +5027,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A21]
-ParameterName=TPDO mapping parameter 34 (FU Foerderband Status (inputs))
+ParameterName=TPDO 34 Abbildung: FU Foerderband Status
 ObjectType=0x9
 SubNumber=5
 
 [1A21sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -5040,7 +5040,7 @@ DefaultValue=4
 PDOMapping=0
 
 [1A21sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: VFD_CONVEYOR_WARNING
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -5048,7 +5048,7 @@ DefaultValue=0x612C0510
 PDOMapping=0
 
 [1A21sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: VFD_CONVEYOR_WARNING_BITS
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -5056,7 +5056,7 @@ DefaultValue=0x612C0610
 PDOMapping=0
 
 [1A21sub3]
-ParameterName=Mapped object 3
+ParameterName=Wert 3: VFD_CONVEYOR_R0947
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -5064,7 +5064,7 @@ DefaultValue=0x612C0710
 PDOMapping=0
 
 [1A21sub4]
-ParameterName=Mapped object 4
+ParameterName=Wert 4: VFD_CONVEYOR_R0020
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -5072,12 +5072,12 @@ DefaultValue=0x612C0810
 PDOMapping=0
 
 [1822]
-ParameterName=TPDO communication parameter 35
+ParameterName=TPDO 35 Kommunikation: FU Foerderband Status
 ObjectType=0x9
 SubNumber=6
 
 [1822sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -5085,7 +5085,7 @@ DefaultValue=5
 PDOMapping=0
 
 [1822sub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -5093,7 +5093,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1822sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -5101,7 +5101,7 @@ DefaultValue=254
 PDOMapping=0
 
 [1822sub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -5109,7 +5109,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1822sub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -5117,7 +5117,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1822sub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -5125,12 +5125,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A22]
-ParameterName=TPDO mapping parameter 35 (FU Foerderband Status (inputs))
+ParameterName=TPDO 35 Abbildung: FU Foerderband Status
 ObjectType=0x9
 SubNumber=5
 
 [1A22sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -5138,7 +5138,7 @@ DefaultValue=4
 PDOMapping=0
 
 [1A22sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: VFD_CONVEYOR_R0021
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -5146,7 +5146,7 @@ DefaultValue=0x612C0910
 PDOMapping=0
 
 [1A22sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: VFD_CONVEYOR_R0022
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -5154,7 +5154,7 @@ DefaultValue=0x612C0A10
 PDOMapping=0
 
 [1A22sub3]
-ParameterName=Mapped object 3
+ParameterName=Wert 3: VFD_CONVEYOR_R0025
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -5162,7 +5162,7 @@ DefaultValue=0x612C0B10
 PDOMapping=0
 
 [1A22sub4]
-ParameterName=Mapped object 4
+ParameterName=Wert 4: VFD_CONVEYOR_R0026
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -5170,12 +5170,12 @@ DefaultValue=0x612C0C10
 PDOMapping=0
 
 [1823]
-ParameterName=TPDO communication parameter 36
+ParameterName=TPDO 36 Kommunikation: FU Foerderband Status
 ObjectType=0x9
 SubNumber=6
 
 [1823sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -5183,7 +5183,7 @@ DefaultValue=5
 PDOMapping=0
 
 [1823sub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -5191,7 +5191,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1823sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -5199,7 +5199,7 @@ DefaultValue=254
 PDOMapping=0
 
 [1823sub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -5207,7 +5207,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1823sub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -5215,7 +5215,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1823sub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -5223,12 +5223,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A23]
-ParameterName=TPDO mapping parameter 36 (FU Foerderband Status (inputs))
+ParameterName=TPDO 36 Abbildung: FU Foerderband Status
 ObjectType=0x9
 SubNumber=5
 
 [1A23sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -5236,7 +5236,7 @@ DefaultValue=4
 PDOMapping=0
 
 [1A23sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: VFD_CONVEYOR_R0027
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -5244,7 +5244,7 @@ DefaultValue=0x612C0D10
 PDOMapping=0
 
 [1A23sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: VFD_CONVEYOR_R0031
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -5252,7 +5252,7 @@ DefaultValue=0x612C0E10
 PDOMapping=0
 
 [1A23sub3]
-ParameterName=Mapped object 3
+ParameterName=Wert 3: VFD_CONVEYOR_R0032
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -5260,7 +5260,7 @@ DefaultValue=0x612C0F10
 PDOMapping=0
 
 [1A23sub4]
-ParameterName=Mapped object 4
+ParameterName=Wert 4: VFD_CONVEYOR_R0034
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -5268,12 +5268,12 @@ DefaultValue=0x612C1010
 PDOMapping=0
 
 [1824]
-ParameterName=TPDO communication parameter 37
+ParameterName=TPDO 37 Kommunikation: FU Foerderband Status
 ObjectType=0x9
 SubNumber=6
 
 [1824sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -5281,7 +5281,7 @@ DefaultValue=5
 PDOMapping=0
 
 [1824sub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -5289,7 +5289,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1824sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -5297,7 +5297,7 @@ DefaultValue=254
 PDOMapping=0
 
 [1824sub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -5305,7 +5305,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1824sub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -5313,7 +5313,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1824sub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -5321,12 +5321,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A24]
-ParameterName=TPDO mapping parameter 37 (FU Foerderband Status (inputs))
+ParameterName=TPDO 37 Abbildung: FU Foerderband Status
 ObjectType=0x9
 SubNumber=4
 
 [1A24sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -5334,7 +5334,7 @@ DefaultValue=3
 PDOMapping=0
 
 [1A24sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: VFD_CONVEYOR_IDENT_REMAINING
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -5342,7 +5342,7 @@ DefaultValue=0x612C1110
 PDOMapping=0
 
 [1A24sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: VFD_CONVEYOR_PARAM_ERROR
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -5350,7 +5350,7 @@ DefaultValue=0x612C1210
 PDOMapping=0
 
 [1A24sub3]
-ParameterName=Mapped object 3
+ParameterName=Wert 3: VFD_CONVEYOR_PARAM_ERROR_PAR
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -5358,12 +5358,12 @@ DefaultValue=0x612C1310
 PDOMapping=0
 
 [1825]
-ParameterName=TPDO communication parameter 38
+ParameterName=TPDO 38 Kommunikation: Waegetransmitter
 ObjectType=0x9
 SubNumber=6
 
 [1825sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -5371,7 +5371,7 @@ DefaultValue=5
 PDOMapping=0
 
 [1825sub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -5379,7 +5379,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1825sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -5387,7 +5387,7 @@ DefaultValue=254
 PDOMapping=0
 
 [1825sub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -5395,7 +5395,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1825sub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -5403,7 +5403,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1825sub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -5411,12 +5411,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A25]
-ParameterName=TPDO mapping parameter 38 (Waegetransmitter (inputs))
+ParameterName=TPDO 38 Abbildung: Waegetransmitter
 ObjectType=0x9
 SubNumber=5
 
 [1A25sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -5424,7 +5424,7 @@ DefaultValue=4
 PDOMapping=0
 
 [1A25sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: WT_FIRMWARE_VERSION
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -5432,7 +5432,7 @@ DefaultValue=0x61900110
 PDOMapping=0
 
 [1A25sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: WT_INSTRUMENT_TYPE
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -5440,7 +5440,7 @@ DefaultValue=0x61900210
 PDOMapping=0
 
 [1A25sub3]
-ParameterName=Mapped object 3
+ParameterName=Wert 3: WT_PROGRAM_TYPE
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -5448,7 +5448,7 @@ DefaultValue=0x61900310
 PDOMapping=0
 
 [1A25sub4]
-ParameterName=Mapped object 4
+ParameterName=Wert 4: WT_STATUS
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -5456,12 +5456,12 @@ DefaultValue=0x61900410
 PDOMapping=0
 
 [1826]
-ParameterName=TPDO communication parameter 39
+ParameterName=TPDO 39 Kommunikation: Waegetransmitter
 ObjectType=0x9
 SubNumber=6
 
 [1826sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -5469,7 +5469,7 @@ DefaultValue=5
 PDOMapping=0
 
 [1826sub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -5477,7 +5477,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1826sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -5485,7 +5485,7 @@ DefaultValue=254
 PDOMapping=0
 
 [1826sub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -5493,7 +5493,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1826sub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -5501,7 +5501,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1826sub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -5509,12 +5509,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A26]
-ParameterName=TPDO mapping parameter 39 (Waegetransmitter (inputs))
+ParameterName=TPDO 39 Abbildung: Waegetransmitter
 ObjectType=0x9
 SubNumber=3
 
 [1A26sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -5522,7 +5522,7 @@ DefaultValue=2
 PDOMapping=0
 
 [1A26sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: WT_GROSS_WEIGHT
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -5530,7 +5530,7 @@ DefaultValue=0x61900520
 PDOMapping=0
 
 [1A26sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: WT_NET_WEIGHT
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -5538,12 +5538,12 @@ DefaultValue=0x61900620
 PDOMapping=0
 
 [1827]
-ParameterName=TPDO communication parameter 40
+ParameterName=TPDO 40 Kommunikation: Waegetransmitter
 ObjectType=0x9
 SubNumber=6
 
 [1827sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -5551,7 +5551,7 @@ DefaultValue=5
 PDOMapping=0
 
 [1827sub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -5559,7 +5559,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1827sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -5567,7 +5567,7 @@ DefaultValue=254
 PDOMapping=0
 
 [1827sub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -5575,7 +5575,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1827sub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -5583,7 +5583,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1827sub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -5591,12 +5591,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A27]
-ParameterName=TPDO mapping parameter 40 (Waegetransmitter (inputs))
+ParameterName=TPDO 40 Abbildung: Waegetransmitter
 ObjectType=0x9
 SubNumber=5
 
 [1A27sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -5604,7 +5604,7 @@ DefaultValue=4
 PDOMapping=0
 
 [1A27sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: WT_DIVISIONS_UNITS
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -5612,7 +5612,7 @@ DefaultValue=0x61900710
 PDOMapping=0
 
 [1A27sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: WT_INPUTS
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -5620,7 +5620,7 @@ DefaultValue=0x61900810
 PDOMapping=0
 
 [1A27sub3]
-ParameterName=Mapped object 3
+ParameterName=Wert 3: WT_COMMAND_RESULT
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -5628,7 +5628,7 @@ DefaultValue=0x61900910
 PDOMapping=0
 
 [1A27sub4]
-ParameterName=Mapped object 4
+ParameterName=Wert 4: WT_EXT_STATUS
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -5636,12 +5636,12 @@ DefaultValue=0x61900A10
 PDOMapping=0
 
 [1828]
-ParameterName=TPDO communication parameter 41
+ParameterName=TPDO 41 Kommunikation: Waegetransmitter
 ObjectType=0x9
 SubNumber=6
 
 [1828sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -5649,7 +5649,7 @@ DefaultValue=5
 PDOMapping=0
 
 [1828sub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -5657,7 +5657,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1828sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -5665,7 +5665,7 @@ DefaultValue=254
 PDOMapping=0
 
 [1828sub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -5673,7 +5673,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1828sub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -5681,7 +5681,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1828sub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -5689,12 +5689,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A28]
-ParameterName=TPDO mapping parameter 41 (Waegetransmitter (inputs))
+ParameterName=TPDO 41 Abbildung: Waegetransmitter
 ObjectType=0x9
 SubNumber=3
 
 [1A28sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -5702,7 +5702,7 @@ DefaultValue=2
 PDOMapping=0
 
 [1A28sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: WT_RAW_COUNTS
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -5710,7 +5710,7 @@ DefaultValue=0x61900B20
 PDOMapping=0
 
 [1A28sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: WT_SIGNAL
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -5718,12 +5718,12 @@ DefaultValue=0x61900C20
 PDOMapping=0
 
 [1829]
-ParameterName=TPDO communication parameter 42
+ParameterName=TPDO 42 Kommunikation: Waegetransmitter
 ObjectType=0x9
 SubNumber=6
 
 [1829sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -5731,7 +5731,7 @@ DefaultValue=5
 PDOMapping=0
 
 [1829sub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -5739,7 +5739,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1829sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -5747,7 +5747,7 @@ DefaultValue=254
 PDOMapping=0
 
 [1829sub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -5755,7 +5755,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1829sub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -5763,7 +5763,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1829sub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -5771,12 +5771,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A29]
-ParameterName=TPDO mapping parameter 42 (Waegetransmitter (inputs))
+ParameterName=TPDO 42 Abbildung: Waegetransmitter
 ObjectType=0x9
 SubNumber=3
 
 [1A29sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -5784,7 +5784,7 @@ DefaultValue=2
 PDOMapping=0
 
 [1A29sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: WT_CALIBRATION_ZERO
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -5792,7 +5792,7 @@ DefaultValue=0x61900D20
 PDOMapping=0
 
 [1A29sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: WT_CALIBRATION_SPAN
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -5800,12 +5800,12 @@ DefaultValue=0x61900E20
 PDOMapping=0
 
 [182A]
-ParameterName=TPDO communication parameter 43
+ParameterName=TPDO 43 Kommunikation: Waegetransmitter
 ObjectType=0x9
 SubNumber=6
 
 [182Asub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -5813,7 +5813,7 @@ DefaultValue=5
 PDOMapping=0
 
 [182Asub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -5821,7 +5821,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [182Asub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -5829,7 +5829,7 @@ DefaultValue=254
 PDOMapping=0
 
 [182Asub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -5837,7 +5837,7 @@ DefaultValue=0
 PDOMapping=0
 
 [182Asub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -5845,7 +5845,7 @@ DefaultValue=0
 PDOMapping=0
 
 [182Asub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -5853,12 +5853,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A2A]
-ParameterName=TPDO mapping parameter 43 (Waegetransmitter (inputs))
+ParameterName=TPDO 43 Abbildung: Waegetransmitter
 ObjectType=0x9
 SubNumber=3
 
 [1A2Asub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -5866,7 +5866,7 @@ DefaultValue=2
 PDOMapping=0
 
 [1A2Asub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: WT_ANALOG_VALUE
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -5874,7 +5874,7 @@ DefaultValue=0x61900F10
 PDOMapping=0
 
 [1A2Asub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: WT_GROSS_SIGNED
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -5882,12 +5882,12 @@ DefaultValue=0x61901020
 PDOMapping=0
 
 [182B]
-ParameterName=TPDO communication parameter 44
+ParameterName=TPDO 44 Kommunikation: Waegetransmitter
 ObjectType=0x9
 SubNumber=6
 
 [182Bsub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -5895,7 +5895,7 @@ DefaultValue=5
 PDOMapping=0
 
 [182Bsub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -5903,7 +5903,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [182Bsub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -5911,7 +5911,7 @@ DefaultValue=254
 PDOMapping=0
 
 [182Bsub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -5919,7 +5919,7 @@ DefaultValue=0
 PDOMapping=0
 
 [182Bsub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -5927,7 +5927,7 @@ DefaultValue=0
 PDOMapping=0
 
 [182Bsub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -5935,12 +5935,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A2B]
-ParameterName=TPDO mapping parameter 44 (Waegetransmitter (inputs))
+ParameterName=TPDO 44 Abbildung: Waegetransmitter
 ObjectType=0x9
 SubNumber=3
 
 [1A2Bsub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -5948,7 +5948,7 @@ DefaultValue=2
 PDOMapping=0
 
 [1A2Bsub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: WT_NET_SIGNED
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -5956,7 +5956,7 @@ DefaultValue=0x61901120
 PDOMapping=0
 
 [1A2Bsub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: WT_ZERO_OFFSET
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -5964,12 +5964,12 @@ DefaultValue=0x61901220
 PDOMapping=0
 
 [182C]
-ParameterName=TPDO communication parameter 45
+ParameterName=TPDO 45 Kommunikation: Waegetransmitter
 ObjectType=0x9
 SubNumber=6
 
 [182Csub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -5977,7 +5977,7 @@ DefaultValue=5
 PDOMapping=0
 
 [182Csub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -5985,7 +5985,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [182Csub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -5993,7 +5993,7 @@ DefaultValue=254
 PDOMapping=0
 
 [182Csub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -6001,7 +6001,7 @@ DefaultValue=0
 PDOMapping=0
 
 [182Csub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -6009,7 +6009,7 @@ DefaultValue=0
 PDOMapping=0
 
 [182Csub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -6017,12 +6017,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A2C]
-ParameterName=TPDO mapping parameter 45 (Waegetransmitter (inputs))
+ParameterName=TPDO 45 Abbildung: Waegetransmitter
 ObjectType=0x9
 SubNumber=2
 
 [1A2Csub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -6030,7 +6030,7 @@ DefaultValue=1
 PDOMapping=0
 
 [1A2Csub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: WT_TARE
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6038,12 +6038,12 @@ DefaultValue=0x61901320
 PDOMapping=0
 
 [182D]
-ParameterName=TPDO communication parameter 46
+ParameterName=TPDO 46 Kommunikation: IO-Link-Sensor Prozessdaten
 ObjectType=0x9
 SubNumber=6
 
 [182Dsub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -6051,7 +6051,7 @@ DefaultValue=5
 PDOMapping=0
 
 [182Dsub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6059,7 +6059,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [182Dsub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -6067,7 +6067,7 @@ DefaultValue=254
 PDOMapping=0
 
 [182Dsub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -6075,7 +6075,7 @@ DefaultValue=0
 PDOMapping=0
 
 [182Dsub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -6083,7 +6083,7 @@ DefaultValue=0
 PDOMapping=0
 
 [182Dsub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -6091,12 +6091,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A2D]
-ParameterName=TPDO mapping parameter 46 (IO-Link-Sensor Prozessdaten (inputs))
+ParameterName=TPDO 46 Abbildung: IO-Link-Sensor Prozessdaten
 ObjectType=0x9
 SubNumber=5
 
 [1A2Dsub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -6104,7 +6104,7 @@ DefaultValue=4
 PDOMapping=0
 
 [1A2Dsub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: IOL_PD_IN
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6112,7 +6112,7 @@ DefaultValue=0x61F40110
 PDOMapping=0
 
 [1A2Dsub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: IOL_LEVEL
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6120,7 +6120,7 @@ DefaultValue=0x61F40210
 PDOMapping=0
 
 [1A2Dsub3]
-ParameterName=Mapped object 3
+ParameterName=Wert 3: IOL_QUALITY_OF_RUN
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6128,7 +6128,7 @@ DefaultValue=0x61F40310
 PDOMapping=0
 
 [1A2Dsub4]
-ParameterName=Mapped object 4
+ParameterName=Wert 4: IOL_DEVICE_STATUS
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6136,12 +6136,12 @@ DefaultValue=0x61F40410
 PDOMapping=0
 
 [182E]
-ParameterName=TPDO communication parameter 47
+ParameterName=TPDO 47 Kommunikation: IO-Link-Sensor Prozessdaten
 ObjectType=0x9
 SubNumber=6
 
 [182Esub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -6149,7 +6149,7 @@ DefaultValue=5
 PDOMapping=0
 
 [182Esub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6157,7 +6157,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [182Esub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -6165,7 +6165,7 @@ DefaultValue=254
 PDOMapping=0
 
 [182Esub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -6173,7 +6173,7 @@ DefaultValue=0
 PDOMapping=0
 
 [182Esub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -6181,7 +6181,7 @@ DefaultValue=0
 PDOMapping=0
 
 [182Esub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -6189,12 +6189,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A2E]
-ParameterName=TPDO mapping parameter 47 (IO-Link-Sensor Prozessdaten (inputs))
+ParameterName=TPDO 47 Abbildung: IO-Link-Sensor Prozessdaten
 ObjectType=0x9
 SubNumber=5
 
 [1A2Esub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -6202,7 +6202,7 @@ DefaultValue=4
 PDOMapping=0
 
 [1A2Esub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: IOL_TEACH_RESULT
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6210,7 +6210,7 @@ DefaultValue=0x61F40510
 PDOMapping=0
 
 [1A2Esub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: IOL_QUALITY_OF_TEACH
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6218,7 +6218,7 @@ DefaultValue=0x61F40610
 PDOMapping=0
 
 [1A2Esub3]
-ParameterName=Mapped object 3
+ParameterName=Wert 3: IOL_EVENT1
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6226,7 +6226,7 @@ DefaultValue=0x61F40710
 PDOMapping=0
 
 [1A2Esub4]
-ParameterName=Mapped object 4
+ParameterName=Wert 4: IOL_EVENT2
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6234,12 +6234,12 @@ DefaultValue=0x61F40810
 PDOMapping=0
 
 [182F]
-ParameterName=TPDO communication parameter 48
+ParameterName=TPDO 48 Kommunikation: IO-Link-Sensor Prozessdaten
 ObjectType=0x9
 SubNumber=6
 
 [182Fsub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -6247,7 +6247,7 @@ DefaultValue=5
 PDOMapping=0
 
 [182Fsub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6255,7 +6255,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [182Fsub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -6263,7 +6263,7 @@ DefaultValue=254
 PDOMapping=0
 
 [182Fsub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -6271,7 +6271,7 @@ DefaultValue=0
 PDOMapping=0
 
 [182Fsub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -6279,7 +6279,7 @@ DefaultValue=0
 PDOMapping=0
 
 [182Fsub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -6287,12 +6287,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A2F]
-ParameterName=TPDO mapping parameter 48 (IO-Link-Sensor Prozessdaten (inputs))
+ParameterName=TPDO 48 Abbildung: IO-Link-Sensor Prozessdaten
 ObjectType=0x9
 SubNumber=5
 
 [1A2Fsub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -6300,7 +6300,7 @@ DefaultValue=4
 PDOMapping=0
 
 [1A2Fsub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: IOL_EVENT3
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6308,7 +6308,7 @@ DefaultValue=0x61F40910
 PDOMapping=0
 
 [1A2Fsub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: IOL_EVENT_COUNTER
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6316,7 +6316,7 @@ DefaultValue=0x61F40A10
 PDOMapping=0
 
 [1A2Fsub3]
-ParameterName=Mapped object 3
+ParameterName=Wert 3: IOL_LAST_EVENT_CODE
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6324,7 +6324,7 @@ DefaultValue=0x61F40B10
 PDOMapping=0
 
 [1A2Fsub4]
-ParameterName=Mapped object 4
+ParameterName=Wert 4: IOL_LAST_EVENT_MODE
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6332,12 +6332,12 @@ DefaultValue=0x61F40C10
 PDOMapping=0
 
 [1830]
-ParameterName=TPDO communication parameter 49
+ParameterName=TPDO 49 Kommunikation: IO-Link-Sensor Prozessdaten
 ObjectType=0x9
 SubNumber=6
 
 [1830sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -6345,7 +6345,7 @@ DefaultValue=5
 PDOMapping=0
 
 [1830sub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6353,7 +6353,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1830sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -6361,7 +6361,7 @@ DefaultValue=254
 PDOMapping=0
 
 [1830sub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -6369,7 +6369,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1830sub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -6377,7 +6377,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1830sub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -6385,12 +6385,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A30]
-ParameterName=TPDO mapping parameter 49 (IO-Link-Sensor Prozessdaten (inputs))
+ParameterName=TPDO 49 Abbildung: IO-Link-Sensor Prozessdaten
 ObjectType=0x9
 SubNumber=3
 
 [1A30sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -6398,7 +6398,7 @@ DefaultValue=2
 PDOMapping=0
 
 [1A30sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: IOL_TEACH_FLASH
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6406,7 +6406,7 @@ DefaultValue=0x61F40D10
 PDOMapping=0
 
 [1A30sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: IOL_SWITCH_COUNT
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6414,12 +6414,12 @@ DefaultValue=0x61F40E20
 PDOMapping=0
 
 [1831]
-ParameterName=TPDO communication parameter 50
+ParameterName=TPDO 50 Kommunikation: IO-Link-Sensor Prozessdaten
 ObjectType=0x9
 SubNumber=6
 
 [1831sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -6427,7 +6427,7 @@ DefaultValue=5
 PDOMapping=0
 
 [1831sub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6435,7 +6435,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1831sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -6443,7 +6443,7 @@ DefaultValue=254
 PDOMapping=0
 
 [1831sub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -6451,7 +6451,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1831sub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -6459,7 +6459,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1831sub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -6467,12 +6467,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A31]
-ParameterName=TPDO mapping parameter 50 (IO-Link-Sensor Prozessdaten (inputs))
+ParameterName=TPDO 50 Abbildung: IO-Link-Sensor Prozessdaten
 ObjectType=0x9
 SubNumber=4
 
 [1A31sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -6480,7 +6480,7 @@ DefaultValue=3
 PDOMapping=0
 
 [1A31sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: IOL_OPERATING_HOURS
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6488,7 +6488,7 @@ DefaultValue=0x61F40F20
 PDOMapping=0
 
 [1A31sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: IOL_PORT_STATE
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6496,7 +6496,7 @@ DefaultValue=0x61F41010
 PDOMapping=0
 
 [1A31sub3]
-ParameterName=Mapped object 3
+ParameterName=Wert 3: IOL_TEMPERATURE
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6504,12 +6504,12 @@ DefaultValue=0x61F41110
 PDOMapping=0
 
 [1832]
-ParameterName=TPDO communication parameter 51
+ParameterName=TPDO 51 Kommunikation: IO-Link-Sensor Prozessdaten
 ObjectType=0x9
 SubNumber=6
 
 [1832sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -6517,7 +6517,7 @@ DefaultValue=5
 PDOMapping=0
 
 [1832sub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6525,7 +6525,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1832sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -6533,7 +6533,7 @@ DefaultValue=254
 PDOMapping=0
 
 [1832sub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -6541,7 +6541,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1832sub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -6549,7 +6549,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1832sub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -6557,12 +6557,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A32]
-ParameterName=TPDO mapping parameter 51 (IO-Link-Sensor Prozessdaten (inputs))
+ParameterName=TPDO 51 Abbildung: IO-Link-Sensor Prozessdaten
 ObjectType=0x9
 SubNumber=5
 
 [1A32sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -6570,7 +6570,7 @@ DefaultValue=4
 PDOMapping=0
 
 [1A32sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: IOL_COMMAND_RESULT
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6578,7 +6578,7 @@ DefaultValue=0x61F41210
 PDOMapping=0
 
 [1A32sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: IOL_OBJECT1
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6586,7 +6586,7 @@ DefaultValue=0x61F41310
 PDOMapping=0
 
 [1A32sub3]
-ParameterName=Mapped object 3
+ParameterName=Wert 3: IOL_OBJECT1_X
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6594,7 +6594,7 @@ DefaultValue=0x61F41410
 PDOMapping=0
 
 [1A32sub4]
-ParameterName=Mapped object 4
+ParameterName=Wert 4: IOL_OBJECT2
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6602,12 +6602,12 @@ DefaultValue=0x61F41510
 PDOMapping=0
 
 [1833]
-ParameterName=TPDO communication parameter 52
+ParameterName=TPDO 52 Kommunikation: IO-Link-Sensor Prozessdaten
 ObjectType=0x9
 SubNumber=6
 
 [1833sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -6615,7 +6615,7 @@ DefaultValue=5
 PDOMapping=0
 
 [1833sub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6623,7 +6623,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1833sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -6631,7 +6631,7 @@ DefaultValue=254
 PDOMapping=0
 
 [1833sub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -6639,7 +6639,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1833sub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -6647,7 +6647,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1833sub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -6655,12 +6655,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A33]
-ParameterName=TPDO mapping parameter 52 (IO-Link-Sensor Prozessdaten (inputs))
+ParameterName=TPDO 52 Abbildung: IO-Link-Sensor Prozessdaten
 ObjectType=0x9
 SubNumber=5
 
 [1A33sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -6668,7 +6668,7 @@ DefaultValue=4
 PDOMapping=0
 
 [1A33sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: IOL_OBJECT2_X
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6676,7 +6676,7 @@ DefaultValue=0x61F41610
 PDOMapping=0
 
 [1A33sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: IOL_OBJECT3
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6684,7 +6684,7 @@ DefaultValue=0x61F41710
 PDOMapping=0
 
 [1A33sub3]
-ParameterName=Mapped object 3
+ParameterName=Wert 3: IOL_OBJECT3_X
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6692,7 +6692,7 @@ DefaultValue=0x61F41810
 PDOMapping=0
 
 [1A33sub4]
-ParameterName=Mapped object 4
+ParameterName=Wert 4: IOL_OBJECT4
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6700,12 +6700,12 @@ DefaultValue=0x61F41910
 PDOMapping=0
 
 [1834]
-ParameterName=TPDO communication parameter 53
+ParameterName=TPDO 53 Kommunikation: IO-Link-Sensor Prozessdaten
 ObjectType=0x9
 SubNumber=6
 
 [1834sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -6713,7 +6713,7 @@ DefaultValue=5
 PDOMapping=0
 
 [1834sub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6721,7 +6721,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1834sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -6729,7 +6729,7 @@ DefaultValue=254
 PDOMapping=0
 
 [1834sub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -6737,7 +6737,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1834sub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -6745,7 +6745,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1834sub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -6753,12 +6753,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A34]
-ParameterName=TPDO mapping parameter 53 (IO-Link-Sensor Prozessdaten (inputs))
+ParameterName=TPDO 53 Abbildung: IO-Link-Sensor Prozessdaten
 ObjectType=0x9
 SubNumber=5
 
 [1A34sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -6766,7 +6766,7 @@ DefaultValue=4
 PDOMapping=0
 
 [1A34sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: IOL_OBJECT4_X
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6774,7 +6774,7 @@ DefaultValue=0x61F41A10
 PDOMapping=0
 
 [1A34sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: IOL_DIRT
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6782,7 +6782,7 @@ DefaultValue=0x61F41B10
 PDOMapping=0
 
 [1A34sub3]
-ParameterName=Mapped object 3
+ParameterName=Wert 3: IOL_SERIAL
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6790,7 +6790,7 @@ DefaultValue=0x61F41C10
 PDOMapping=0
 
 [1A34sub4]
-ParameterName=Mapped object 4
+ParameterName=Wert 4: IOL_BELT_SPEED
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6798,12 +6798,12 @@ DefaultValue=0x61F41D10
 PDOMapping=0
 
 [1835]
-ParameterName=TPDO communication parameter 54
+ParameterName=TPDO 54 Kommunikation: IO-Link-Sensor Prozessdaten
 ObjectType=0x9
 SubNumber=6
 
 [1835sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -6811,7 +6811,7 @@ DefaultValue=5
 PDOMapping=0
 
 [1835sub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6819,7 +6819,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1835sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -6827,7 +6827,7 @@ DefaultValue=254
 PDOMapping=0
 
 [1835sub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -6835,7 +6835,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1835sub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -6843,7 +6843,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1835sub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -6851,12 +6851,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A35]
-ParameterName=TPDO mapping parameter 54 (IO-Link-Sensor Prozessdaten (inputs))
+ParameterName=TPDO 54 Abbildung: IO-Link-Sensor Prozessdaten
 ObjectType=0x9
 SubNumber=5
 
 [1A35sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -6864,7 +6864,7 @@ DefaultValue=4
 PDOMapping=0
 
 [1A35sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: IOL_HISTORY0_CODE
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6872,7 +6872,7 @@ DefaultValue=0x61F41E10
 PDOMapping=0
 
 [1A35sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: IOL_HISTORY0_MODE
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6880,7 +6880,7 @@ DefaultValue=0x61F41F10
 PDOMapping=0
 
 [1A35sub3]
-ParameterName=Mapped object 3
+ParameterName=Wert 3: IOL_HISTORY1_CODE
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6888,7 +6888,7 @@ DefaultValue=0x61F42010
 PDOMapping=0
 
 [1A35sub4]
-ParameterName=Mapped object 4
+ParameterName=Wert 4: IOL_HISTORY1_MODE
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6896,12 +6896,12 @@ DefaultValue=0x61F42110
 PDOMapping=0
 
 [1836]
-ParameterName=TPDO communication parameter 55
+ParameterName=TPDO 55 Kommunikation: IO-Link-Sensor Prozessdaten
 ObjectType=0x9
 SubNumber=6
 
 [1836sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -6909,7 +6909,7 @@ DefaultValue=5
 PDOMapping=0
 
 [1836sub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6917,7 +6917,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1836sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -6925,7 +6925,7 @@ DefaultValue=254
 PDOMapping=0
 
 [1836sub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -6933,7 +6933,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1836sub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -6941,7 +6941,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1836sub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -6949,12 +6949,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A36]
-ParameterName=TPDO mapping parameter 55 (IO-Link-Sensor Prozessdaten (inputs))
+ParameterName=TPDO 55 Abbildung: IO-Link-Sensor Prozessdaten
 ObjectType=0x9
 SubNumber=5
 
 [1A36sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -6962,7 +6962,7 @@ DefaultValue=4
 PDOMapping=0
 
 [1A36sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: IOL_HISTORY2_CODE
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6970,7 +6970,7 @@ DefaultValue=0x61F42210
 PDOMapping=0
 
 [1A36sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: IOL_HISTORY2_MODE
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6978,7 +6978,7 @@ DefaultValue=0x61F42310
 PDOMapping=0
 
 [1A36sub3]
-ParameterName=Mapped object 3
+ParameterName=Wert 3: IOL_HISTORY3_CODE
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6986,7 +6986,7 @@ DefaultValue=0x61F42410
 PDOMapping=0
 
 [1A36sub4]
-ParameterName=Mapped object 4
+ParameterName=Wert 4: IOL_HISTORY3_MODE
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -6994,12 +6994,12 @@ DefaultValue=0x61F42510
 PDOMapping=0
 
 [1837]
-ParameterName=TPDO communication parameter 56
+ParameterName=TPDO 56 Kommunikation: IO-Link-Sensor Prozessdaten
 ObjectType=0x9
 SubNumber=6
 
 [1837sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -7007,7 +7007,7 @@ DefaultValue=5
 PDOMapping=0
 
 [1837sub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -7015,7 +7015,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1837sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -7023,7 +7023,7 @@ DefaultValue=254
 PDOMapping=0
 
 [1837sub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -7031,7 +7031,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1837sub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -7039,7 +7039,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1837sub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -7047,12 +7047,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A37]
-ParameterName=TPDO mapping parameter 56 (IO-Link-Sensor Prozessdaten (inputs))
+ParameterName=TPDO 56 Abbildung: IO-Link-Sensor Prozessdaten
 ObjectType=0x9
 SubNumber=5
 
 [1A37sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -7060,7 +7060,7 @@ DefaultValue=4
 PDOMapping=0
 
 [1A37sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: IOL_HISTORY4_CODE
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -7068,7 +7068,7 @@ DefaultValue=0x61F42610
 PDOMapping=0
 
 [1A37sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: IOL_HISTORY4_MODE
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -7076,7 +7076,7 @@ DefaultValue=0x61F42710
 PDOMapping=0
 
 [1A37sub3]
-ParameterName=Mapped object 3
+ParameterName=Wert 3: IOL_HISTORY5_CODE
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -7084,7 +7084,7 @@ DefaultValue=0x61F42810
 PDOMapping=0
 
 [1A37sub4]
-ParameterName=Mapped object 4
+ParameterName=Wert 4: IOL_HISTORY5_MODE
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -7092,12 +7092,12 @@ DefaultValue=0x61F42910
 PDOMapping=0
 
 [1838]
-ParameterName=TPDO communication parameter 57
+ParameterName=TPDO 57 Kommunikation: IO-Link-Sensor Prozessdaten
 ObjectType=0x9
 SubNumber=6
 
 [1838sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -7105,7 +7105,7 @@ DefaultValue=5
 PDOMapping=0
 
 [1838sub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -7113,7 +7113,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1838sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -7121,7 +7121,7 @@ DefaultValue=254
 PDOMapping=0
 
 [1838sub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -7129,7 +7129,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1838sub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -7137,7 +7137,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1838sub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -7145,12 +7145,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A38]
-ParameterName=TPDO mapping parameter 57 (IO-Link-Sensor Prozessdaten (inputs))
+ParameterName=TPDO 57 Abbildung: IO-Link-Sensor Prozessdaten
 ObjectType=0x9
 SubNumber=5
 
 [1A38sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -7158,7 +7158,7 @@ DefaultValue=4
 PDOMapping=0
 
 [1A38sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: IOL_HISTORY6_CODE
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -7166,7 +7166,7 @@ DefaultValue=0x61F42A10
 PDOMapping=0
 
 [1A38sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: IOL_HISTORY6_MODE
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -7174,7 +7174,7 @@ DefaultValue=0x61F42B10
 PDOMapping=0
 
 [1A38sub3]
-ParameterName=Mapped object 3
+ParameterName=Wert 3: IOL_HISTORY7_CODE
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -7182,7 +7182,7 @@ DefaultValue=0x61F42C10
 PDOMapping=0
 
 [1A38sub4]
-ParameterName=Mapped object 4
+ParameterName=Wert 4: IOL_HISTORY7_MODE
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -7190,12 +7190,12 @@ DefaultValue=0x61F42D10
 PDOMapping=0
 
 [1839]
-ParameterName=TPDO communication parameter 58
+ParameterName=TPDO 58 Kommunikation: IO-Link-Sensor Prozessdaten
 ObjectType=0x9
 SubNumber=6
 
 [1839sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -7203,7 +7203,7 @@ DefaultValue=5
 PDOMapping=0
 
 [1839sub1]
-ParameterName=COB-ID used by TPDO
+ParameterName=COB-ID (Bit 31 gesetzt = abgeschaltet)
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -7211,7 +7211,7 @@ DefaultValue=0x80000000
 PDOMapping=0
 
 [1839sub2]
-ParameterName=Transmission type
+ParameterName=Uebertragungsart (254 = bei Aenderung und nach Ereignis-Timer)
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -7219,7 +7219,7 @@ DefaultValue=254
 PDOMapping=0
 
 [1839sub3]
-ParameterName=Inhibit time
+ParameterName=Sperrzeit in 100 us
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -7227,7 +7227,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1839sub4]
-ParameterName=Reserved
+ParameterName=reserviert
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -7235,7 +7235,7 @@ DefaultValue=0
 PDOMapping=0
 
 [1839sub5]
-ParameterName=Event timer
+ParameterName=Ereignis-Timer in ms (spaetestens dann senden)
 ObjectType=0x7
 DataType=0x0006
 AccessType=rw
@@ -7243,12 +7243,12 @@ DefaultValue=100
 PDOMapping=0
 
 [1A39]
-ParameterName=TPDO mapping parameter 58 (IO-Link-Sensor Prozessdaten (inputs))
+ParameterName=TPDO 58 Abbildung: IO-Link-Sensor Prozessdaten
 ObjectType=0x9
 SubNumber=4
 
 [1A39sub0]
-ParameterName=Number of mapped objects
+ParameterName=Anzahl abgebildeter Werte
 ObjectType=0x7
 DataType=0x0005
 AccessType=rw
@@ -7256,7 +7256,7 @@ DefaultValue=3
 PDOMapping=0
 
 [1A39sub1]
-ParameterName=Mapped object 1
+ParameterName=Wert 1: IOL_LB1_GPIO
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -7264,7 +7264,7 @@ DefaultValue=0x61F42E10
 PDOMapping=0
 
 [1A39sub2]
-ParameterName=Mapped object 2
+ParameterName=Wert 2: IOL_LB1_MIXED
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -7272,7 +7272,7 @@ DefaultValue=0x61F42F10
 PDOMapping=0
 
 [1A39sub3]
-ParameterName=Mapped object 3
+ParameterName=Wert 3: IOL_LB1_SIMULATED
 ObjectType=0x7
 DataType=0x0007
 AccessType=rw
@@ -7285,7 +7285,7 @@ ObjectType=0x9
 SubNumber=3
 
 [2045sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -7314,7 +7314,7 @@ ObjectType=0x9
 SubNumber=3
 
 [2066sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -7343,7 +7343,7 @@ ObjectType=0x9
 SubNumber=2
 
 [206Esub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -7364,7 +7364,7 @@ ObjectType=0x9
 SubNumber=2
 
 [206Fsub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -7385,7 +7385,7 @@ ObjectType=0x9
 SubNumber=4
 
 [20CBsub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -7422,7 +7422,7 @@ ObjectType=0x9
 SubNumber=4
 
 [212Fsub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -7459,7 +7459,7 @@ ObjectType=0x9
 SubNumber=2
 
 [2195sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -7480,7 +7480,7 @@ ObjectType=0x9
 SubNumber=4
 
 [220Asub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -7517,7 +7517,7 @@ ObjectType=0x9
 SubNumber=2
 
 [223Asub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -7538,7 +7538,7 @@ ObjectType=0x9
 SubNumber=8
 
 [6000sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -7607,7 +7607,7 @@ ObjectType=0x9
 SubNumber=6
 
 [6032sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -7660,7 +7660,7 @@ ObjectType=0x9
 SubNumber=8
 
 [6050sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -7729,7 +7729,7 @@ ObjectType=0x9
 SubNumber=7
 
 [605Asub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -7790,7 +7790,7 @@ ObjectType=0x9
 SubNumber=12
 
 [606Esub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -7891,7 +7891,7 @@ ObjectType=0x9
 SubNumber=10
 
 [608Csub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -7976,7 +7976,7 @@ ObjectType=0x9
 SubNumber=4
 
 [60A0sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -8013,7 +8013,7 @@ ObjectType=0x9
 SubNumber=4
 
 [60B4sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -8050,7 +8050,7 @@ ObjectType=0x9
 SubNumber=3
 
 [60B9sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -8079,7 +8079,7 @@ ObjectType=0x9
 SubNumber=2
 
 [60C8sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -8100,7 +8100,7 @@ ObjectType=0x9
 SubNumber=5
 
 [60DCsub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -8145,7 +8145,7 @@ ObjectType=0x9
 SubNumber=5
 
 [60F0sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -8190,7 +8190,7 @@ ObjectType=0x9
 SubNumber=10
 
 [60FAsub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -8275,7 +8275,7 @@ ObjectType=0x9
 SubNumber=3
 
 [6104sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -8304,7 +8304,7 @@ ObjectType=0x9
 SubNumber=20
 
 [610Esub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -8469,7 +8469,7 @@ ObjectType=0x9
 SubNumber=20
 
 [612Csub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -8634,7 +8634,7 @@ ObjectType=0x9
 SubNumber=20
 
 [6190sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -8799,7 +8799,7 @@ ObjectType=0x9
 SubNumber=49
 
 [61F4sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -9196,7 +9196,7 @@ ObjectType=0x9
 SubNumber=6
 
 [7014sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -9249,7 +9249,7 @@ ObjectType=0x9
 SubNumber=3
 
 [7028sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -9278,7 +9278,7 @@ ObjectType=0x9
 SubNumber=8
 
 [703Csub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -9347,7 +9347,7 @@ ObjectType=0x9
 SubNumber=3
 
 [7064sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -9376,7 +9376,7 @@ ObjectType=0x9
 SubNumber=5
 
 [70C9sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -9421,7 +9421,7 @@ ObjectType=0x9
 SubNumber=5
 
 [712Dsub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -9466,7 +9466,7 @@ ObjectType=0x9
 SubNumber=34
 
 [71A1sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -9743,7 +9743,7 @@ ObjectType=0x9
 SubNumber=6
 
 [80C8sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -9796,7 +9796,7 @@ ObjectType=0x9
 SubNumber=44
 
 [80D2sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -10153,7 +10153,7 @@ ObjectType=0x9
 SubNumber=6
 
 [812Csub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -10206,7 +10206,7 @@ ObjectType=0x9
 SubNumber=44
 
 [8136sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -10563,7 +10563,7 @@ ObjectType=0x9
 SubNumber=46
 
 [81F4sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro
@@ -10936,7 +10936,7 @@ ObjectType=0x9
 SubNumber=13
 
 [8230sub0]
-ParameterName=Highest sub-index supported
+ParameterName=Anzahl Eintraege
 ObjectType=0x7
 DataType=0x0005
 AccessType=ro

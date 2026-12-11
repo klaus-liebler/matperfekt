@@ -87,6 +87,6 @@ Mit F5 ausführen.
 
 | Datei | Inhalt |
 |---|---|
-| `FactoryControlUnit.eds` | EDS der Factory Control Unit (FCU v3), von der FCU selbst erzeugt (Builder, `CanOpenGenerator`) und aus `factory_in_a_box/firmware_factory_control_unit/generated/` kopiert (Stand FCU-Commit e9cd96d5, 11.12.2026), Node-ID 20h, 500 kbit/s. In einer CAN-Messung unter `canopen.knoten[].eds` eintragen oder **Apps ▸ CANopen ▸ Virtuelle FCU** nehmen (`docs/canopen.md`) |
+| `FactoryControlUnit.eds` | EDS der Factory Control Unit (FCU v3), von der FCU selbst erzeugt (Builder, `CanOpenGenerator`) und aus `factory_in_a_box/firmware_factory_control_unit/generated/` kopiert (Stand FCU-Commit e9cd96d5, Generator universal_register_access 1202585 mit deutschen Namen, 11.12.2026), Node-ID 20h, 500 kbit/s. In einer CAN-Messung unter `canopen.knoten[].eds` eintragen oder **Apps ▸ CANopen ▸ Virtuelle FCU** nehmen (`docs/canopen.md`) |
 | `fcu-netz.mpcan.json` | CAN-Messung mit einem virtuellen Kanal und der FCU (aus der EDS oben) als virtuellem Knoten 20h, Heartbeat überwacht. Öffnen, **CAN ▸ Modus ▸ CANopen**, **Start**: Boot-up, dann NMT, SDO lesen/schreiben, PDO-Werte |
 | `fcu-echt.mpcan.json` | Dieselbe Messung für die echte FCU: Kanal can0 über einen slcan-Adapter (z. B. WeAct USB2CAN), 500 kbit/s, Knoten 20h nicht virtuell. **Verbinden**, Adapter wählen, **Start** |
