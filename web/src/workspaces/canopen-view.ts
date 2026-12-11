@@ -18,7 +18,10 @@ export class CanopenView extends LitElement {
   @property({ attribute: false }) session!: CanSession;
   /** Messung ändern (Knoten anlegen usw.): schreibt das Dokument */
   @property({ attribute: false }) edit!: (change: (m: NonNullable<CanSession['m']>) => void) => Promise<void>;
-  @state() private selected = 0;
+  @state() private _selected = 0;
+  /** Gewählter Knoten (Zeile in der Knotenliste); meldet die Änderung mit dem Ereignis co-select (Ribbon der App) */
+  get selected() { return this._selected; }
+  set selected(id: number) { if (id === this._selected) return; this._selected = id; this.dispatchEvent(new CustomEvent('co-select', { bubbles: true, composed: true })); }
   @state() private open = new Set<number>();
   @state() private mode: SdoMode = 'auto';
   @state() private tick = 0;
@@ -97,7 +100,7 @@ export class CanopenView extends LitElement {
     this.tick++;
   }
 
-  private async saveDcf(node: number) {
+  async saveDcf(node: number) {
     const od = this.net.master?.nodes.get(node)?.od;
     if (!od) return;
     if (!project.ready) { log('CANopen', 'Erst einen Ordner öffnen', 'error'); return; }

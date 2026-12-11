@@ -1,4 +1,4 @@
-// App „CANopen“ im echten Browser: Messung anlegen (Apps ▸ CANopen), virtuelle Factory Control Unit dazu, Start,
+// Modus CANopen im echten Browser: Messung anlegen (Apps ▸ CAN-Bus, Modus CANopen), virtuelle Factory Control Unit dazu, Start,
 // Knoten meldet sich, NMT Start an alle (mit Nachfrage), SDO lesen aus dem Objektverzeichnis, Trace-Spalte CANopen.
 // Voraussetzung: npm run build. Mit --dev gegen den Vite-Entwicklungsserver (ohne Build).
 import { launch } from './browser.mjs';
@@ -22,11 +22,17 @@ try {
   await page.click('start-page .sp-main');
   await page.waitForSelector('.pe-root');
   await tab('Apps').click();
-  check(await cmd('CANopen').isEnabled(), 'App CANopen bereit');
-  await cmd('CANopen').click();
+  check(await cmd('CAN-Bus').isEnabled(), 'App CAN-Bus bereit');
+  await cmd('CAN-Bus').click();
   await page.waitForSelector('dialog[open] input');
   await page.click('dialog[open] button:text-is("Anlegen")');
+  await page.waitForSelector('can-app');
+  check(await page.locator('.rb-tab-ctx').allTextContents().then(t => t.join() === 'Trace'), 'Kontextreiter Trace ganz rechts');
+  await tab('CAN').click();
+  await cmd('CANopen').click();
   await page.waitForSelector('canopen-view');
+  const ctx = await page.$$eval('.rb-tab', ts => ts.map(t => t.textContent.trim()));
+  check(ctx.at(-1) === 'CANopen' && !ctx.includes('Trace'), `Kontextreiter CANopen statt Trace (${ctx.join(', ')})`);
   check((await page.textContent('canopen-view')).includes('kein CANopen-Netz'), 'neue Messung ohne Netz');
 
   await tab('CANopen').click();
@@ -37,6 +43,7 @@ try {
   await cmd('Start').click();
   await page.waitForFunction(() => document.querySelector('canopen-view .co-nodes')?.textContent.includes('Pre-Operational'));
   check(true, 'Boot-up: Knoten Pre-Operational');
+  if (shots) await page.screenshot({ path: `${shots}/can-reiter.png`, clip: { x: 0, y: 0, width: 1440, height: 320 } });
 
   await tab('CANopen').click();
   await cmd('Start').click();
@@ -63,6 +70,7 @@ try {
   // Trace mit Spalte CANopen
   await tab('CAN').click();
   await cmd('Trace').click();
+  check(await tab('Trace').isVisible(), 'Modus Trace: Kontextreiter Trace');
   await page.waitForSelector('can-app .ca-trace th:text-is("CANopen")');
   await page.waitForFunction(() => [...document.querySelectorAll('can-app .ca-trace tbody tr')].some(tr => tr.textContent.includes('Heartbeat Knoten 32: Operational')));
   const texts = await page.$$eval('can-app .ca-trace tbody tr', trs => trs.map(tr => tr.textContent));

@@ -541,6 +541,11 @@ Entscheidungen bei der Umsetzung (Claude, 11.12.2026; ändern Klaus' Ziel nicht,
     mit EDS, virtuell, Überwachungszeit); die App „CANopen“ ist eine Ansicht der App CAN-Analyse.
 13. **SYNC-Erzeuger** über einen Zeitgeber im Hauptthread statt `clock-worker.ts`: Für Beobachten und Lehre reicht die
     Genauigkeit (einige ms Schwankung); für harte Zyklen ist die Hardware zuständig. Bei Bedarf später in den Worker.
+14. **Eine App „CAN-Bus“ mit Modus und Kontextreiter** (Klaus, 11.12.2026): Statt eigener Apps für CANopen, OBD und
+    ISOBUS hat die App CAN-Bus (bisher CAN-Analyse) im Reiter CAN die Gruppe **Modus** (Trace, CANopen, später OBD-2,
+    ISOBUS). Je Modus hängt ganz rechts ein farbiger Kontextreiter an wie „Tabellenentwurf“ in Word (`contextual` in
+    `RibbonTab` der ui-shell); die Einstellungen des Trace stehen nur noch dort. Abschnitte 4, 7, 8 und 15.2 meinen mit
+    „App OBD-Diagnose“, „App ISOBUS-Diagnose“ und „App CANopen“ jetzt diesen Modus.
 
 ## 14. Ausbaustufen
 
@@ -551,8 +556,8 @@ Entscheidungen bei der Umsetzung (Claude, 11.12.2026; ändern Klaus' Ziel nicht,
 | B3 | **CANopen** (Abschnitt 15): App „CANopen“, NMT, Heartbeat/Node Guarding, EMCY, SYNC, SDO-Client, EDS/DCF, PDOs im Trace und in der Ansicht, virtueller Knoten und virtuelle FCU | CANopen-Netze einrichten und beobachten (fertig) |
 | B3b | CANopen in C#: Blöcke „CANopen PDO empfangen/senden“, „CANopen SDO lesen“ | CANopen im Modell und Echtzeitlauf (fertig) |
 | B4 | Diagnoseschicht: ISO-TP, J1939-TP, Adressvergabe, J1939-Ansicht im Trace, virtuelle Steuergeräte | Grundlage für OBD und ISOBUS |
-| B5 | App OBD-Diagnose: Live-Daten (Dienst 01), Fehlerspeicher (03/07/0A/04), Fahrzeugdaten (09), `Obd` im Skript, Block „OBD-PID lesen“ | OBD-2 vollständig im genormten Teil |
-| B6 | App ISOBUS-Diagnose: Teilnehmerliste, DM1/DM2/DM3/DM11, Identifikation, `Isobus` im Skript, Maschinendaten als Signale | ISOBUS-Diagnose |
+| B5 | Modus OBD-2: Live-Daten (Dienst 01), Fehlerspeicher (03/07/0A/04), Fahrzeugdaten (09), `Obd` im Skript, Block „OBD-PID lesen“ | OBD-2 vollständig im genormten Teil |
+| B6 | Modus ISOBUS: Teilnehmerliste, DM1/DM2/DM3/DM11, Identifikation, `Isobus` im Skript, Maschinendaten als Signale | ISOBUS-Diagnose |
 | B7 | Sendeliste mit DBC-Signalen, Signale/Graphen, Buslast, Daten-Inspektor | Grundausstattung von CANgaroo |
 | B8 | C#-Skripte mit `Can`-API (ereignisgesteuert) und `CanOpen` (Eds, Sdo, OnPdo, OnEmcy), Autostart, Doku-Beispiele; ASC und CSV | Python-Skripting ersetzt |
 | E1 | UDS generisch (10, 22, 2E, 19, 14, 31, 27, 2F) mit `*.diag.json` | Einstellen über OBD-Stecker |

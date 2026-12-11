@@ -14,10 +14,11 @@ Indizes und dasselbe Verhalten wie im Konzept der FCU (siehe unten).
 - Quellen: Wikipedia „CANopen“, Doku und Quelltext von CANopenNode (Apache-2.0) und python-canopen (MIT), in eigenen
   Worten; keine Texte aus den CiA-Normen. Abbruchcodes und EMCY-Gruppen mit Quelle im Code.
 
-## App „CANopen“
+## Modus „CANopen“ der App CAN-Bus
 
-**Apps ▸ CANopen** öffnet eine CAN-Messung (`*.mpcan.json`) mit der Ansicht **CANopen** (in der App CAN-Analyse unter
-**CAN ▸ Netz ▸ CANopen** umschaltbar). Das Netz steht im Abschnitt `canopen` der Messung:
+**Apps ▸ CAN-Bus** öffnet eine CAN-Messung (`*.mpcan.json`); **CAN ▸ Modus ▸ CANopen** schaltet auf die Netzansicht.
+Dann hängt ganz rechts der grüne Kontextreiter **CANopen** an (Netz, NMT an alle, gewählter Knoten mit NMT und DCF,
+SYNC). Das Netz steht im Abschnitt `canopen` der Messung:
 
 ```json
 "canopen": {
@@ -38,7 +39,7 @@ Indizes und dasselbe Verhalten wie im Konzept der FCU (siehe unten).
 | `knoten[].virtuell` | Knoten am virtuellen Bus des Kanals simulieren. Nur bei virtuellen Kanälen; an einem echten Adapter läuft er nicht (sonst gäbe es den Knoten zweimal am Bus), die Knotenzeile zeigt „virtuell aus“ |
 | `knoten[].ueberwachungMs` | Ausfall melden, wenn so lange kein Heartbeat kam (0: nicht überwachen) |
 
-**Ribbon ▸ CANopen ▸ Virtuelle FCU** trägt eine virtuelle Factory Control Unit ein; **Messung ▸ Start** schaltet sie ein.
+**Kontextreiter CANopen ▸ Virtuelle FCU** trägt eine virtuelle Factory Control Unit ein; **CAN ▸ Messung ▸ Start** schaltet sie ein.
 
 Die Ansicht zeigt:
 

@@ -19,6 +19,8 @@ import './canopen-view';
 import type { CanopenView } from './canopen-view';
 
 const ROW_H = 22;
+/** Farben der Kontextreiter (wie „Tabellenentwurf“ in Word): je Modus ein eigener Reiter ganz rechts */
+const TRACE_COLOR = '#1565c0', CANOPEN_COLOR = '#2e7d32';
 
 @customElement('can-app')
 export class CanApp extends LitElement implements WorkspaceApp {
@@ -130,6 +132,7 @@ export class CanApp extends LitElement implements WorkspaceApp {
     const s = this.session, m = this.m, mode = m?.trace.modus ?? 'kennung', zeit = m?.trace.zeit ?? 'relativ';
     setAppStatus(this, !m ? { text: 'Keine CAN-Messung offen', kind: 'idle' }
       : { text: `${s.running ? (s.paused ? 'Messung läuft, Anzeige angehalten' : 'Messung läuft') : 'Messung gestoppt'}: ${s.hub.ring.total} Botschaften${s.filterError ? `, Filter: ${s.filterError}` : ''}`, kind: s.filterError ? 'error' : s.running ? 'ok' : 'idle' });
+    const sel = s.view === 'canopen' && s.canopen.active ? this.coView?.selected ?? 0 : 0;
     const timeCmd = (z: TimeMode, label: string, title: string) => ({ id: `can-time-${z}`, label, icon: 'delay' as const, size: 'small' as const, active: zeit === z, title, run: () => void this.edit(x => { x.trace.zeit = z; }) });
     setAppRibbon(this, [
       { id: 'can', label: 'CAN', groups: [
@@ -143,23 +146,31 @@ export class CanApp extends LitElement implements WorkspaceApp {
           { id: 'can-add-gs', label: 'candleLight', icon: 'can', size: 'small', disabled: !m, title: 'Kanal für einen CANable mit candleLight-Firmware (gs_usb, WebUSB); verbinden in der Kanalliste', run: () => void this.addChannel('gs_usb') },
           { id: 'can-add-virtual', label: 'virtuell', icon: 'add', size: 'small', disabled: !m, title: 'Kanal ohne Hardware: hört alle virtuellen Kanäle desselben Busses (Tests, Lehre, Restbus-Simulation)', run: () => void this.addChannel('virtuell') },
         ] },
-        { label: 'Ansicht', commands: [
+        { label: 'Modus', commands: [
+          { id: 'can-view-trace', label: 'Trace', icon: 'log', active: s.view === 'trace', disabled: !m, title: 'Trace der Botschaften; Einstellungen im Reiter „Trace“ ganz rechts', run: () => { s.view = 'trace'; this.tick++; } },
+          { id: 'can-view-canopen', label: 'CANopen', icon: 'registers', active: s.view === 'canopen', disabled: !m, title: 'CANopen-Netz: Knoten, NMT, Objektverzeichnis, PDOs, EMCY; Bedienung im Reiter „CANopen“ ganz rechts', run: () => { s.view = 'canopen'; this.tick++; } },
+          { id: 'can-view-obd', label: 'OBD-2', icon: 'can', disabled: true, title: 'Fahrzeugdiagnose über den OBD-2-Stecker (folgt)', run: () => {} },
+          { id: 'can-view-isobus', label: 'ISOBUS', icon: 'can', disabled: true, title: 'Landtechnik nach ISO 11783 (folgt)', run: () => {} },
+        ] },
+      ] },
+      ...(s.view === 'trace' ? [<RibbonTab>{ id: 'can-trace', label: 'Trace', contextual: { color: TRACE_COLOR }, groups: [
+        { label: 'Darstellung', commands: [
           { id: 'can-mode-id', label: 'Je Kennung', icon: 'registers', active: mode === 'kennung', disabled: !m, title: 'Eine Zeile je Kanal und Kennung mit Anzahl, Abstand und letzten Daten', run: () => void this.edit(x => { x.trace.modus = 'kennung'; }) },
           { id: 'can-mode-roll', label: 'Fortlaufend', icon: 'log', active: mode === 'fortlaufend', disabled: !m, title: 'Jede Botschaft eine Zeile (Ringpuffer der Messung)', run: () => void this.edit(x => { x.trace.modus = 'fortlaufend'; }) },
+        ] },
+        { label: 'Zeit', commands: [
           timeCmd('absolut', 'Zeit absolut', 'Zeitstempel seit dem Öffnen des Adapters'),
           timeCmd('relativ', 'Zeit relativ', 'Zeit seit der ersten Botschaft der Messung'),
           timeCmd('delta', 'Abstand', 'Abstand zur vorigen Botschaft gleicher Kennung'),
-          { id: 'can-changed', label: 'Geänderte Bytes', icon: 'watch', size: 'small', active: !!m?.trace.geaenderteBytes, disabled: !m, title: 'Bytes hervorheben, die sich gegenüber der vorigen Botschaft gleicher Kennung geändert haben', run: () => void this.edit(x => { x.trace.geaenderteBytes = !x.trace.geaenderteBytes; }) },
         ] },
-        { label: 'Netz', commands: [
-          { id: 'can-view-trace', label: 'Trace', icon: 'log', size: 'small', active: s.view === 'trace', disabled: !m, title: 'Trace der Botschaften', run: () => { s.view = 'trace'; this.tick++; } },
-          { id: 'can-view-canopen', label: 'CANopen', icon: 'registers', size: 'small', active: s.view === 'canopen', disabled: !m, title: 'CANopen-Netz: Knoten, NMT, Objektverzeichnis, PDOs, EMCY', run: () => { s.view = 'canopen'; this.tick++; } },
+        { label: 'Hervorheben', commands: [
+          { id: 'can-changed', label: 'Geänderte Bytes', icon: 'watch', size: 'small', active: !!m?.trace.geaenderteBytes, disabled: !m, title: 'Bytes hervorheben, die sich gegenüber der vorigen Botschaft gleicher Kennung geändert haben', run: () => void this.edit(x => { x.trace.geaenderteBytes = !x.trace.geaenderteBytes; }) },
         ] },
         { label: 'Aufzeichnung', commands: [
           { id: 'can-save-log', label: 'Mitschnitt speichern', icon: 'save', disabled: !m || !s.hub.ring.size, title: 'Botschaften der Messung (mit Filter) als candump-Log (.log) ins Projekt; im Skript mit CanLog.Load lesen', run: () => void this.saveLog() },
         ] },
-      ] },
-      ...(s.view === 'canopen' ? [<RibbonTab>{ id: 'canopen', label: 'CANopen', groups: [
+      ] }] : []),
+      ...(s.view === 'canopen' ? [<RibbonTab>{ id: 'canopen', label: 'CANopen', contextual: { color: CANOPEN_COLOR }, groups: [
         { label: 'Netz', commands: [
           { id: 'co-add', label: 'Knoten', icon: 'add', disabled: !m, title: 'Knoten mit Node-ID ins Netz der Messung (EDS danach im Feld eds)', run: () => void this.coView?.addNode() },
           { id: 'co-add-fcu', label: 'Virtuelle FCU', icon: 'add', size: 'small', disabled: !m, title: 'Factory Control Unit als virtuellen Knoten (Node 20h, EDS mitgeliefert) am virtuellen Kanal', run: () => void this.coView?.addNode(true) },
@@ -169,6 +180,12 @@ export class CanApp extends LitElement implements WorkspaceApp {
           { id: 'co-nmt-pre', label: 'Pre-Operational', icon: 'pause', size: 'small', disabled: !s.canopen.active, title: 'Alle Knoten nach PRE-OPERATIONAL', run: () => void this.coView?.nmt('preOperational') },
           { id: 'co-nmt-stop', label: 'Stopp', icon: 'stop', size: 'small', disabled: !s.canopen.active, title: 'Alle Knoten nach STOPPED', run: () => void this.coView?.nmt('stop') },
           { id: 'co-nmt-reset', label: 'Reset', icon: 'clear', size: 'small', disabled: !s.canopen.active, title: 'Alle Knoten zurücksetzen (Reset Node)', run: () => void this.coView?.nmt('resetNode') },
+        ] },
+        { label: sel ? `Knoten ${sel}` : 'Knoten', commands: [
+          { id: 'co-sel-op', label: 'Operational', icon: 'run', size: 'small', disabled: !sel, title: 'Gewählten Knoten nach OPERATIONAL', run: () => void this.coView?.nmt('start', sel) },
+          { id: 'co-sel-pre', label: 'Pre-Operational', icon: 'pause', size: 'small', disabled: !sel, title: 'Gewählten Knoten nach PRE-OPERATIONAL', run: () => void this.coView?.nmt('preOperational', sel) },
+          { id: 'co-sel-stop', label: 'Stopp', icon: 'stop', size: 'small', disabled: !sel, title: 'Gewählten Knoten nach STOPPED', run: () => void this.coView?.nmt('stop', sel) },
+          { id: 'co-sel-dcf', label: 'DCF speichern', icon: 'save', disabled: !sel || !s.canopen.master?.nodes.get(sel)?.od, title: 'Objektverzeichnis des gewählten Knotens mit den gelesenen Werten als DCF ins Projekt', run: () => void this.coView?.saveDcf(sel) },
         ] },
         { label: 'Takt', commands: [
           { id: 'co-sync', label: s.canopen.master?.syncRunning ? 'SYNC aus' : 'SYNC', icon: 'delay', active: !!s.canopen.master?.syncRunning, disabled: !s.canopen.active, title: 'SYNC-Erzeuger (Zyklus canopen.syncMs der Messung, sonst 100 ms)', run: () => void this.coView?.toggleSync() },
@@ -253,7 +270,7 @@ export class CanApp extends LitElement implements WorkspaceApp {
       <div class="ca-channels"><table class="log-table">
         <thead><tr><th>Kanal</th><th>Adapter</th><th>Bitrate</th><th>CAN FD</th><th colspan="2">Rechte</th><th>DBC</th><th>Zustand</th><th></th></tr></thead>
         <tbody>${m.kanaele.map(c => this.channelRow(c))}</tbody></table></div>
-      ${this.session.view === 'canopen' ? html`<canopen-view .session=${this.session} .edit=${(c: (m: Measurement) => void) => this.edit(c)}></canopen-view>` : this.traceView(m)}
+      ${this.session.view === 'canopen' ? html`<canopen-view @co-select=${() => { this.tick++; }} .session=${this.session} .edit=${(c: (m: Measurement) => void) => this.edit(c)}></canopen-view>` : this.traceView(m)}
     </section>`;
   }
 

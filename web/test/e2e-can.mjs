@@ -1,4 +1,4 @@
-// App „CAN-Analyse“ im echten Browser: Messung anlegen (Apps ▸ CAN-Analyse), virtueller Kanal dazu, Start, Senden auf
+// App „CAN-Analyse“ im echten Browser: Messung anlegen (Apps ▸ CAN-Bus), virtueller Kanal dazu, Start, Senden auf
 // einem Kanal und Empfang am anderen, Trace je Kennung und fortlaufend, Filter, Mitschnitt als candump-Log im Projekt.
 // Voraussetzung: npm run build. Mit --dev gegen den Vite-Entwicklungsserver (ohne Build).
 import { launch } from './browser.mjs';
@@ -22,8 +22,8 @@ try {
   await page.click('start-page .sp-main');
   await page.waitForSelector('.pe-root');
   await tab('Apps').click();
-  check(await cmd('CAN-Analyse').isEnabled(), 'App CAN-Analyse bereit');
-  await cmd('CAN-Analyse').click();
+  check(await cmd('CAN-Bus').isEnabled(), 'App CAN-Bus bereit');
+  await cmd('CAN-Bus').click();
   // ohne Messung im Projekt: gleich „Neu“ mit Dateinamen
   await page.waitForSelector('dialog[open] input');
   await page.click('dialog[open] button:text-is("Anlegen")');
@@ -58,6 +58,7 @@ try {
   await page.fill('can-app .ca-filter-text', '');
   await page.press('can-app .ca-filter-text', 'Enter');
 
+  await tab('Trace').click();
   await cmd('Fortlaufend').click();
   await page.waitForFunction(() => document.querySelector('can-app .ca-rolling') && document.querySelectorAll('can-app .ca-trace tbody tr').length === 4);
   const roll = await rows();

@@ -195,9 +195,9 @@ Der Adapter aus dem Tab **Gerät** ist der erste Kanal (`can0`).
 - Tests: `web/test/can-hub.test.ts` (Ringpuffer, Filter, virtueller Bus, Sendesperren), Kanäle im Echtzeitlauf in
   `web/test/can.test.ts`, im Kern `CanBlockTests.KanaeleSindGetrennt`
 
-## App „CAN-Analyse“: Trace und Mitschnitt
+## App „CAN-Bus“: Trace und Mitschnitt
 
-**Apps ▸ Bussysteme ▸ CAN-Analyse** öffnet eine **CAN-Messung** (Datei `*.mpcan.json` im Projekt; ohne eine im Projekt
+**Apps ▸ Bussysteme ▸ CAN-Bus** öffnet eine **CAN-Messung** (Datei `*.mpcan.json` im Projekt; ohne eine im Projekt
 legt die App eine neue an, auch über Start ▸ Neu ▸ CAN-Messung). Die Datei hält die ganze Messkonfiguration und wird
 wie Modelle gespeichert (Strg+S, Rückgängig):
 
@@ -216,7 +216,10 @@ wie Modelle gespeichert (Strg+S, Rückgängig):
 }
 ```
 
-- **Kanäle** (Reiter CAN ▸ Kanäle): virtuell, candleLight (gs_usb, WebUSB) oder slcan (Web Serial). Echte Adapter
+- **Ribbon**: Der Reiter **CAN** hat die Gruppen Messung, Neuer Kanal und **Modus** (Trace, CANopen; OBD-2 und ISOBUS
+  folgen). Je nach Modus hängt ganz rechts ein farbiger **Kontextreiter** an, wie „Tabellenentwurf“ in Word: **Trace**
+  (blau: Darstellung, Zeit, geänderte Bytes, Mitschnitt) oder **CANopen** (grün: Knoten, NMT, SYNC, DCF).
+- **Kanäle** (Reiter CAN ▸ Neuer Kanal): slcan (Web Serial), candleLight (gs_usb, WebUSB) oder virtuell. Echte Adapter
   verbindet „Verbinden“ in der Kanalliste (Auswahl des Browsers). Je Kanal Bitrate, CAN FD, „nur mithören“, „Senden
   gesperrt“ und eine DBC aus dem Projekt. Virtuelle Kanäle mit gleichem `bus` (Standard: alle) hören einander. Der
   Adapter aus dem Tab Gerät ist `can0`: Steht `can0` in der Messung, nutzt sie ihn.
@@ -236,7 +239,7 @@ wie Modelle gespeichert (Strg+S, Rückgängig):
 - **Mitschnitt speichern** legt die Botschaften der Messung (mit Filter) als `can-….log` (candump-Format, Kanalname je
   Zeile) ins Projekt; im Skript liest sie `CanLog.Load` (Abschnitt oben).
 
-- **CANopen**: Mit einem Abschnitt `canopen` in der Messung zeigt der Trace die Spalte CANopen, und **CAN ▸ Netz ▸
+- **CANopen**: Mit einem Abschnitt `canopen` in der Messung zeigt der Trace die Spalte CANopen, und **CAN ▸ Modus ▸
   CANopen** schaltet auf die Netzansicht (Knoten, NMT, SDO, PDOs, EMCY): [docs/canopen.md](canopen.md).
 
 Im Tab **Gerät** bleibt nur das Verbinden des Adapters mit Bitrate, FD und „nur mithören“.
