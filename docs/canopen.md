@@ -126,12 +126,10 @@ Grundlage ist das Konzept der FCU (`factory_in_a_box/firmware_factory_control_un
 | PDOs | Regionen als 8-Byte-Häppchen (größere an Registergrenzen geteilt), 4 TPDO und 4 RPDO gültig, weitere mit Bit 31 | Konzept 3.3 |
 | Ausgänge | wirken nur in OPERATIONAL; Verlassen von OPERATIONAL und Heartbeat-Ausfall des Masters setzen sie auf 0 | Konzept 3.1 |
 
-Die EDS `examples/canopen/FactoryControlUnit.eds` ist eine **Vorschau**: Die FCU soll ihre EDS später selbst erzeugen
-(`CanOpenGenerator`), dann gilt deren Datei. Neu erzeugen nach einer Änderung des Registerplans der FCU:
-
-```
-node tools/fcu-eds.mjs <factory_in_a_box>/firmware_factory_control_unit/generated/register_map_ethercat.hpp
-```
+Die EDS `examples/canopen/FactoryControlUnit.eds` ist die der FCU selbst: Ihr Builder erzeugt sie (`CanOpenGenerator`)
+nach `factory_in_a_box/firmware_factory_control_unit/generated/FactoryControlUnit.eds`; MatPerfekt hat eine Kopie (Stand
+FCU-Commit e9cd96d5, 11.12.2026). Nach einer Änderung des Registerplans der FCU die Datei dort neu erzeugen und hierher
+kopieren; die erste Kommentarzeile nennt Quelle und Stand.
 
 Die virtuelle FCU simuliert nur Werte mit feststehender Bedeutung: Firmware-Version 0.1.0 (6000h:03…05), den Zähler
 TIMER_TICK (6000h:06, hier alle 100 ms) und die Zähler CAN_TX_COUNT/CAN_RX_COUNT (6032h:01/02) aus den eigenen

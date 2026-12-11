@@ -308,7 +308,7 @@ PDOMapping=1
   });
 });
 
-describe('Factory Control Unit (EDS-Vorschau)', () => {
+describe('Factory Control Unit (EDS der FCU)', () => {
   it('hat Identität, Node-ID und Bitrate wie im Konzept der FCU', () => {
     const od = fcuDictionary();
     expect(FCU_NODE_ID).toBe(0x20);

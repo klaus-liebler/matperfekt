@@ -1,22 +1,21 @@
-; EDS der Factory Control Unit (FCU v3), VORSCHAU von MatPerfekt
-; Erzeugt mit tools/fcu-eds.mjs aus firmware_factory_control_unit/generated/register_map_ethercat.hpp (Stand 11.12.2026)
-; und den Regeln aus firmware_factory_control_unit/docs/canopen-konzept.md. Die FCU erzeugt ihre EDS später selbst
-; (CanOpenGenerator); dann gilt die. Annahmen von MatPerfekt, im FCU-Konzept noch offen:
-;   1017h = 1000 ms, TPDO Übertragungsart 254 mit Ereignis-Timer 100 ms, RPDO Übertragungsart 254,
-;   1003h mit 8 Einträgen, 1016h mit 4 Einträgen, die ersten vier PDOs je Richtung gültig (statt Schema-Attribut),
-;   100Ah = Firmware 0.1.0, 1009h = Platinenrevision 3.
+; Kopie aus factory_in_a_box: firmware_factory_control_unit/generated/FactoryControlUnit.eds (Stand Commit e9cd96d5,
+; 11.12.2026), erzeugt vom CanOpenGenerator des Builders der FCU. Nicht hier bearbeiten, sondern neu kopieren.
+; GENERIERT von UniversalRegisterAccess -- nicht von Hand editieren. Aenderungen gehoeren in
+; die jeweilige Schema-*.cs-Datei, anschliessend die Codegenerierung erneut ausfuehren.
+; EDS (CiA 306) of the register map (universal_register_access CanOpenGenerator): the application
+; objects with the indexes and names of the EtherCAT object dictionary, PDOs in pieces of at most 8 bytes.
 [FileInfo]
 FileName=FactoryControlUnit.eds
 FileVersion=1
 FileRevision=0
 EDSVersion=4.0
-Description=Factory Control Unit (FCU v3), Vorschau
+Description=Factory Control Unit
 CreationTime=12:00PM
 CreationDate=12-11-2026
-CreatedBy=MatPerfekt tools/fcu-eds.mjs
+CreatedBy=UniversalRegisterAccess CanOpenGenerator
 ModificationTime=12:00PM
 ModificationDate=12-11-2026
-ModifiedBy=MatPerfekt
+ModifiedBy=UniversalRegisterAccess CanOpenGenerator
 
 [DeviceInfo]
 VendorName=FactoryInABox
@@ -53,8 +52,8 @@ Dummy0007=0
 
 [Comments]
 Lines=2
-Line1=Vorschau aus dem CoE-Objektverzeichnis der FCU; Anwendungsbereich mit denselben Indizes wie EtherCAT
-Line2=Node-ID 20h, 500 kbit/s (Konzept der FCU, Entscheidungen vom 11.12.2026)
+Line1=Application area with the indexes and names of the EtherCAT object dictionary
+Line2=Node-ID 0x20, 500 kbit/s
 
 [MandatoryObjects]
 SupportedObjects=3

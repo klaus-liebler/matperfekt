@@ -530,7 +530,8 @@ Es werden keine neuen Pins oder Geräte erfunden. Bezug:
 Entscheidungen bei der Umsetzung (Claude, 11.12.2026; ändern Klaus' Ziel nicht, daher ohne Rückfrage):
 
 10. **Abgleich mit der FCU:** Node-ID 20h, 500 kbit/s, Identität und Anwendungsindizes wie die FCU; die FCU hat noch keine
-    EDS, deshalb erzeugt `tools/fcu-eds.mjs` eine Vorschau aus ihrem CoE-Objektverzeichnis (Abschnitt 15.5).
+    EDS, deshalb erzeugte `tools/fcu-eds.mjs` zunächst eine Vorschau aus ihrem CoE-Objektverzeichnis (Abschnitt 15.5).
+    Seit 11.12.2026 abends gilt die EDS, die die FCU selbst erzeugt; das Skript ist entfernt.
 11. **B3 geteilt:** B3 ist der TypeScript-Teil (Protokoll, SDO, EDS/DCF, PDO, virtueller Knoten, Master, App, Trace-Spalte),
     B3b die Blöcke „CANopen PDO empfangen/senden“ und „CANopen SDO lesen“ im C#-Kern. Die PDO-Abbildung steht als Text
     im Block (`Index:Subindex Datentyp Name`), nicht die ganze EDS (die der FCU hat 160 KB); die App kopiert sie aus der
@@ -622,8 +623,11 @@ PDO-Mapping und Dekodierung, alles gegen den virtuellen Knoten; C#-API mit `dotn
 ### 15.5 Abgleich mit der Factory Control Unit
 
 Quelle: `factory_in_a_box/firmware_factory_control_unit/docs/canopen-konzept.md` (Stand 11.12.2026, Commit 1554fde4) und
-das CoE-Objektverzeichnis `generated/register_map_ethercat.hpp`, nur gelesen. Die FCU hat bisher nur das Konzept, noch
-keinen CANopen-Code und keine EDS. Benutzerdoku: `docs/canopen.md`, Abschnitt „Factory Control Unit“.
+das CoE-Objektverzeichnis `generated/register_map_ethercat.hpp`, nur gelesen. **Nachtrag 11.12.2026 abends:** Die FCU
+hat jetzt CANopen in der Firmware (Commit e9cd96d5) und erzeugt ihre EDS selbst (Builder 49ce30e8: Knoten 20h,
+500 kbit/s, Heartbeat 1000 ms, 4 + 4 PDOs Übertragungsart 254, 100 ms). MatPerfekt nutzt deren Kopie in
+`examples/canopen/`; sie stimmt im Objektverzeichnis mit der früheren Vorschau überein (nur Kopf und Kommentar anders),
+die Annahmen unten sind damit bestätigt. Benutzerdoku: `docs/canopen.md`, Abschnitt „Factory Control Unit“.
 
 **Übernommen (gleiche Namen, gleiches Verhalten):** Node-ID 20h; 500 kbit/s, klassisches CAN (Transceiver SIT3051, kein
 FD); Identität 1018h (Hersteller 0, Produkt 00464355h, Revision 1), 1000h = 0, 1008h „Factory Control Unit“, 1009h
@@ -633,7 +637,8 @@ Eingänge, 7xxxh Ausgänge, 8xxxh Parameter); Kommunikationsbereich nach Konzept
 4 + 4 gültig, die übrigen mit Bit 31; SDO beschleunigt und segmentiert; Ausgänge nur in OPERATIONAL, beim Verlassen von
 OPERATIONAL und bei Heartbeat-Ausfall des Masters (1016h) auf 0, dazu EMCY; Abbruchcodes wie CoE.
 
-**Annahmen von MatPerfekt, im FCU-Konzept noch offen** (in der EDS-Vorschau im Kopf markiert):
+**Annahmen von MatPerfekt** (damals im FCU-Konzept offen; die PDO-Auswahl, Übertragungsart, Ereignis-Timer und Heartbeat
+übernimmt die EDS der FCU so):
 
 | Punkt | Annahme hier | Offen bei der FCU |
 |---|---|---|
@@ -652,7 +657,7 @@ virtuelle FCU nicht nach. LSS haben beide nicht. Synchrone RPDOs übernimmt der 
 der nächsten SYNC. 6000h–9FFFh ist bei CiA der Bereich der Geräteprofile; die FCU nutzt ihn ohne Profil (Entscheidung
 der FCU vom 11.12.2026), die EDS führt die Objekte deshalb unter `[OptionalObjects]`.
 
-**Zu tun, sobald die FCU so weit ist:** die erzeugte `FactoryControlUnit.eds` der FCU statt der Vorschau nach
-`examples/canopen/` übernehmen (Herkunft und Commit im Kopf vermerken), die Tests in `canopen.test.ts` („Factory Control
-Unit“) auf deren PDO-Auswahl anpassen und den Test mit einer echten FCU am CANable wiederholen (Boot-up, 1018h, 1008h
+**Erledigt 11.12.2026:** die EDS der FCU nach `examples/canopen/` übernommen (Herkunft im Kopf), PDO-Auswahl gleich, die
+Tests in `canopen.test.ts` laufen unverändert. Echte FCU am WeAct-Adapter: Boot-up, NMT und Kompressor ein/aus gehen
+(Klaus). **Noch offen:** den Test mit einer echten FCU am CANable wiederholen (Boot-up, 1018h, 1008h
 segmentiert, Parameter schreiben, PDO-Zyklus, Heartbeat-Ausfall → Ausgänge 0), wie im Testaufbau der FCU beschrieben.

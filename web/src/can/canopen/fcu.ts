@@ -1,6 +1,6 @@
 // Die Factory Control Unit (FCU v3) als virtueller CANopen-Knoten. Grundlage: das Konzept der FCU
-// (factory_in_a_box/firmware_factory_control_unit/docs/canopen-konzept.md, Stand 11.12.2026) und die daraus erzeugte
-// EDS-Vorschau examples/canopen/FactoryControlUnit.eds (tools/fcu-eds.mjs). Node-ID 20h, 500 kbit/s, klassisches CAN.
+// (factory_in_a_box/firmware_factory_control_unit/docs/canopen-konzept.md, Stand 11.12.2026) und ihre eigene EDS
+// examples/canopen/FactoryControlUnit.eds (Kopie aus generated/ der FCU, CanOpenGenerator, Commit e9cd96d5). Node-ID 20h, 500 kbit/s, klassisches CAN.
 // Simuliert werden nur Werte, deren Bedeutung feststeht: Firmware-Version, Zeitgeber-Takt und die CAN-Zähler der Region
 // „CAN-Bus“ (6032h); alles andere behält seinen Wert, bis es über SDO oder RPDO geschrieben wird.
 import fcuEds from '../../../../examples/canopen/FactoryControlUnit.eds?raw';
