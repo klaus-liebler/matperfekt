@@ -31,7 +31,7 @@ try {
   check((await page.textContent('can-app .ca-channels')).includes('virtuell0'), 'neue Messung mit virtuell0');
 
   await tab('CAN').click();
-  await cmd('Virtueller Kanal').click();
+  await cmd('virtuell').click();
   await page.waitForFunction(() => document.querySelector('can-app .ca-channels')?.textContent.includes('virtuell1'));
   check(true, 'zweiter virtueller Kanal angelegt');
   await cmd('Start').click();

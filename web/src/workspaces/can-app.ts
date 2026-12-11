@@ -138,10 +138,10 @@ export class CanApp extends LitElement implements WorkspaceApp {
           { id: 'can-pause', label: 'Anzeige anhalten', icon: 'pause', size: 'small', active: s.paused, disabled: !m, title: 'Trace einfrieren; die Messung läuft weiter', run: () => { s.paused = !s.paused; this.tick++; } },
           { id: 'can-clear', label: 'Leeren', icon: 'clear', size: 'small', disabled: !m, title: 'Trace und Puffer leeren', run: () => s.clear() },
         ] },
-        { label: 'Kanäle', commands: [
-          { id: 'can-add-virtual', label: 'Virtueller Kanal', icon: 'add', disabled: !m, title: 'Kanal ohne Hardware: hört alle virtuellen Kanäle desselben Busses (Tests, Lehre, Restbus-Simulation)', run: () => void this.addChannel('virtuell') },
-          { id: 'can-add-gs', label: 'candleLight-Kanal', icon: 'can', size: 'small', disabled: !m, title: 'Kanal für einen CANable mit candleLight-Firmware (gs_usb, WebUSB); verbinden in der Kanalliste', run: () => void this.addChannel('gs_usb') },
-          { id: 'can-add-slcan', label: 'slcan-Kanal', icon: 'can', size: 'small', disabled: !m, title: 'Kanal für einen Adapter mit slcan-Firmware (Web Serial): CANable, WeAct USB2CANFD (auch CAN FD)', run: () => void this.addChannel('slcan') },
+        { label: 'Neuer Kanal', commands: [
+          { id: 'can-add-slcan', label: 'slcan', icon: 'can', size: 'small', disabled: !m, title: 'Kanal für einen Adapter mit slcan-Firmware (Web Serial): CANable, WeAct USB2CANFD (auch CAN FD)', run: () => void this.addChannel('slcan') },
+          { id: 'can-add-gs', label: 'candleLight', icon: 'can', size: 'small', disabled: !m, title: 'Kanal für einen CANable mit candleLight-Firmware (gs_usb, WebUSB); verbinden in der Kanalliste', run: () => void this.addChannel('gs_usb') },
+          { id: 'can-add-virtual', label: 'virtuell', icon: 'add', size: 'small', disabled: !m, title: 'Kanal ohne Hardware: hört alle virtuellen Kanäle desselben Busses (Tests, Lehre, Restbus-Simulation)', run: () => void this.addChannel('virtuell') },
         ] },
         { label: 'Ansicht', commands: [
           { id: 'can-mode-id', label: 'Je Kennung', icon: 'registers', active: mode === 'kennung', disabled: !m, title: 'Eine Zeile je Kanal und Kennung mit Anzahl, Abstand und letzten Daten', run: () => void this.edit(x => { x.trace.modus = 'kennung'; }) },
