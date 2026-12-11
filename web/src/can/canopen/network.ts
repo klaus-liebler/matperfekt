@@ -20,6 +20,12 @@ export interface CanopenHost {
 /** Mitgelieferte EDS: Name im Feld eds */
 export const BUILTIN_EDS = { FCU: 'Factory Control Unit (mitgeliefert)' } as const;
 
+/** Kanal des Netzes: der eingetragene, wenn es ihn in der Messung gibt, sonst der erste */
+export function netChannel(m: Measurement) {
+  const k = m.canopen?.kanal;
+  return k && m.kanaele.some(c => c.name === k) ? k : m.kanaele[0]?.name ?? '';
+}
+
 export class CanopenNetwork {
   master?: CanopenMaster;
   /** Kanal des Netzes */
@@ -27,6 +33,8 @@ export class CanopenNetwork {
   readonly virtualNodes = new Map<number, VirtualCanopenNode>();
   /** EDS je Knoten, wie geladen (Vorlage für die Kopie im Master) */
   readonly eds = new Map<number, ObjectDictionary>();
+  /** Als virtuell eingetragene Knoten, die nicht laufen, mit Grund (Kanal mit echtem Adapter) */
+  readonly skipped = new Map<number, string>();
   private def?: Measurement['canopen'];
   private key = '';
   private listeners = new Set<() => void>();
@@ -42,13 +50,16 @@ export class CanopenNetwork {
   /** Messung übernehmen: Master neu, EDS laden, virtuelle Knoten anlegen (eingeschaltet werden sie mit start) */
   async apply(m: Measurement, read: (path: string) => Promise<string>) {
     // Nur neu aufbauen, wenn sich das Netz oder sein Kanal geändert hat (sonst booten die virtuellen Knoten bei jeder Änderung)
-    const key = JSON.stringify([m.canopen, m.kanaele.find(k => k.name === (m.canopen?.kanal || m.kanaele[0]?.name))]);
+    const name = netChannel(m);
+    const key = JSON.stringify([m.canopen, m.kanaele.find(k => k.name === name)]);
     if (key === this.key && (this.master || !m.canopen)) return false;
     this.close();
     this.key = key;
     this.def = m.canopen;
     if (!m.canopen) { this.changed(); return true; }
-    this.channel = m.canopen.kanal || m.kanaele[0]?.name || '';
+    if (m.canopen.kanal && m.canopen.kanal !== name)
+      this.host.onLog?.(`CANopen: Kanal „${m.canopen.kanal}“ gibt es in der Messung nicht, das Netz nimmt ${name || 'keinen'} (in der Ansicht CANopen wählbar)`, 'warn');
+    this.channel = name;
     const ch = m.kanaele.find(k => k.name === this.channel);
     this.master = new CanopenMaster(hubPort(this.host.hub, this.channel));
     this.offMaster = this.master.onChange(() => this.changed());
@@ -58,7 +69,8 @@ export class CanopenNetwork {
       this.master.assign(k.id, od && cloneOd(od));
       if (k.ueberwachungMs) this.master.watch(k.id, k.ueberwachungMs);
       if (!k.virtuell) continue;
-      if (ch?.adapter !== 'virtuell') { this.host.onLog?.(`CANopen: Knoten ${k.id} virtuell geht nur an einem virtuellen Kanal (${this.channel} ist ${ch?.adapter ?? 'unbekannt'})`, 'warn'); continue; }
+      // Am echten Bus nie: sonst gäbe es den Knoten zweimal (virtuell und echt)
+      if (ch?.adapter !== 'virtuell') { this.skipped.set(k.id, `virtuell nur an einem virtuellen Kanal (${this.channel} ist ${ch?.adapter ?? 'unbekannt'})`); this.host.onLog?.(`CANopen: Knoten ${k.id} virtuell geht nur an einem virtuellen Kanal (${this.channel} ist ${ch?.adapter ?? 'unbekannt'}); er läuft nicht`, 'warn'); continue; }
       if (!od) { this.host.onLog?.(`CANopen: virtueller Knoten ${k.id} braucht eine EDS`, 'warn'); continue; }
       const bus = this.host.virtualBus(ch.bus ?? 'virtuell');
       // EDS der FCU (mitgeliefert oder als Datei): virtuelle FCU mit ihren simulierten Werten
@@ -98,6 +110,7 @@ export class CanopenNetwork {
     this.master?.dispose();
     this.master = undefined;
     this.virtualNodes.clear();
+    this.skipped.clear();
     this.eds.clear();
     this.changed();
   }

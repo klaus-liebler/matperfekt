@@ -31,11 +31,11 @@ Indizes und dasselbe Verhalten wie im Konzept der FCU (siehe unten).
 
 | Feld | Bedeutung |
 |---|---|
-| `kanal` | Kanal der Messung, an dem das Netz hängt (leer: der erste) |
+| `kanal` | Kanal der Messung, an dem das Netz hängt (leer oder nicht vorhanden: der erste, mit Hinweis im Protokoll); in der Ansicht CANopen oben unter „Kanal des Netzes“ wählbar |
 | `syncMs` | SYNC-Zyklus beim Start der Messung in ms (0: keine SYNC) |
 | `knoten[].id` | Node-ID 1 … 127 |
 | `knoten[].eds` | EDS oder DCF im Projekt (Pfad), `FCU` für die mitgelieferte EDS der Factory Control Unit, leer: ohne |
-| `knoten[].virtuell` | Knoten am virtuellen Bus des Kanals simulieren (nur bei virtuellen Kanälen) |
+| `knoten[].virtuell` | Knoten am virtuellen Bus des Kanals simulieren. Nur bei virtuellen Kanälen; an einem echten Adapter läuft er nicht (sonst gäbe es den Knoten zweimal am Bus), die Knotenzeile zeigt „virtuell aus“ |
 | `knoten[].ueberwachungMs` | Ausfall melden, wenn so lange kein Heartbeat kam (0: nicht überwachen) |
 
 **Ribbon ▸ CANopen ▸ Virtuelle FCU** trägt eine virtuelle Factory Control Unit ein; **Messung ▸ Start** schaltet sie ein.

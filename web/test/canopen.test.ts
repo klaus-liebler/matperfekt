@@ -531,6 +531,39 @@ describe('CANopen in der CAN-Messung', () => {
       expect(logs).toEqual([]);
     } finally { vi.useRealTimers(); }
   });
+  it('Kanal fehlt: Netz nimmt den ersten; virtueller Knoten läuft nicht am echten Adapter', async () => {
+    const { CanSession } = await import('../src/can/session');
+    const { netChannel } = await import('../src/can/canopen/network');
+    const { CANOPEN_EXAMPLE } = await import('../src/can/measurement');
+    const { CanHub, VirtualCanAdapter } = await import('../src/hw/can-hub');
+    // So bei Klaus: Beispiel fcu-netz, virtuell0 durch can0 (slcan) ersetzt, canopen.kanal steht noch auf virtuell0
+    const m = structuredClone(CANOPEN_EXAMPLE);
+    m.kanaele = [{ name: 'can0', adapter: 'slcan', bitrate: 500000, datenbitrate: 0, nurMithoeren: false, sendenGesperrt: false, dbc: [] }];
+    expect(netChannel(m)).toBe('can0');
+    expect(netChannel({ ...m, canopen: { ...m.canopen!, kanal: 'can0' } })).toBe('can0');
+    expect(netChannel({ ...m, canopen: { ...m.canopen!, kanal: '' } })).toBe('can0');
+    const hub = new CanHub(), bus = new VirtualCanBus();
+    hub.add('can0', new VirtualCanAdapter(bus), { bitrate: 500000 });   // steht für den echten Adapter
+    const session = new CanSession(hub);
+    const logs: string[] = [];
+    session.onLog = t => logs.push(t);
+    await session.apply(m, async () => '');
+    expect(session.canopen.channel).toBe('can0');
+    expect(session.canopen.virtualNodes.size).toBe(0);
+    expect(session.canopen.skipped.get(32)).toMatch(/can0 ist slcan/);
+    expect(logs.filter(l => l.includes('virtuell0'))).toHaveLength(1);
+    await session.startMeasurement();
+    // Heartbeat der echten FCU (Pre-Operational), wie im Trace bei Klaus: 720h 7F
+    const fcu = new VirtualCanAdapter(bus);
+    await fcu.send({ id: 0x720, ext: false, data: Uint8Array.of(0x7f) });
+    expect(session.canopen.master!.nodes.get(32)!.state).toBe('Pre-Operational');
+    expect(session.canopen.describe(session.hub.ring.toArray().find(f => f.id === 0x720)!)).toBe('Heartbeat Knoten 32: Pre-Operational');
+    // Kanal in der Ansicht gewählt: gespeichert, keine Warnung mehr
+    logs.length = 0;
+    await session.apply({ ...m, canopen: { ...m.canopen!, kanal: 'can0' } }, async () => '');
+    expect(logs.filter(l => l.includes('gibt es in der Messung nicht'))).toEqual([]);
+    session.close();
+  });
   it('Beispiel fcu-netz: EDS als Projektdatei ergibt ebenfalls die virtuelle FCU', async () => {
     const fs = await import('node:fs');
     const { CanHub } = await import('../src/hw/can-hub');

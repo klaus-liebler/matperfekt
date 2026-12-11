@@ -112,7 +112,7 @@ export class CanopenView extends LitElement {
     const st = n.timedOut ? 'ausgefallen' : n.state;
     const cls = n.timedOut ? 'co-bad' : n.state === 'Operational' ? 'co-ok' : n.state === 'unbekannt' ? 'co-off' : 'co-warn';
     return html`<tr class=${id === this.selected ? 'co-sel' : ''} @click=${() => { this.selected = id; }}>
-      <td>${id} (${hex(id, 2)}h)</td><td>${def?.name || (n.od?.info.productName ?? '')}${this.net.virtualNodes.has(id) ? html` <span class="co-tag">virtuell</span>` : nothing}</td>
+      <td>${id} (${hex(id, 2)}h)</td><td>${def?.name || (n.od?.info.productName ?? '')}${this.net.virtualNodes.has(id) ? html` <span class="co-tag">virtuell</span>` : nothing}${this.net.skipped.has(id) ? html` <span class="co-tag co-warn" title=${`Eingetragen als virtuell, läuft aber nicht: ${this.net.skipped.get(id)}. Erwartet wird der echte Knoten am Bus.`}>virtuell aus</span>` : nothing}</td>
       <td class=${cls}>${st}</td><td>${n.periodMs ? `${n.periodMs.toFixed(0)} ms` : ''}</td><td>${n.watchMs ? `${n.watchMs} ms` : 'aus'}</td>
       <td>${n.emcy.length ? html`<span class="co-bad">${n.emcy.length}</span>` : 0}</td><td>${def?.eds === 'FCU' ? 'FCU (mitgeliefert)' : def?.eds ?? ''}</td>
       <td>${(['start', 'preOperational', 'stop', 'resetNode', 'resetCommunication'] as NmtCommand[]).map(c => html`<button class="ui-btn co-nmt" title=${NMT_LABEL[c]} @click=${(e: Event) => { e.stopPropagation(); void this.nmt(c, id); }}>${{ start: 'Op', preOperational: 'Pre', stop: 'Stop', resetNode: 'Reset', resetCommunication: 'Reset K.' }[c]}</button>`)}</td>
@@ -177,7 +177,12 @@ export class CanopenView extends LitElement {
     if (!m) return html`<div class="ca-empty">Die Messung hat kein CANopen-Netz. Ribbon ▸ CANopen ▸ Knoten oder Virtuelle FCU fügt eines hinzu.</div>`;
     const nodes = m.list();
     if (!this.selected && nodes.length) this.selected = nodes[0].id;
+    const kanaele = this.session.m?.kanaele ?? [];
     return html`<section class="co">
+      <div class="co-bar">Kanal des Netzes
+        <select title="Kanal, an dem der CANopen-Master hört und sendet (canopen.kanal der Messung)" @change=${(e: Event) => { const v = (e.target as HTMLSelectElement).value; void this.edit(x => { x.canopen!.kanal = v; }); }}>
+          ${kanaele.map(c => html`<option value=${c.name} ?selected=${c.name === this.net.channel}>${c.name} (${c.adapter})</option>`)}
+        </select></div>
       <div class="co-nodes"><table class="log-table ca-table"><thead><tr><th>Knoten</th><th>Name</th><th>Zustand</th><th>Heartbeat</th><th>Überwachung</th><th>EMCY</th><th>EDS</th><th>NMT</th></tr></thead>
         <tbody>${nodes.map(n => this.nodeRow(n.id))}</tbody></table>
         ${nodes.length ? nothing : html`<div class="co-hint">Noch kein Knoten: Boot-up oder Heartbeat auf ${this.net.channel} trägt ihn ein, sobald die Messung läuft.</div>`}</div>

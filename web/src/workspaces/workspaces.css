@@ -237,6 +237,7 @@ canopen-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .co-off, .co-hint { color: var(--ui-color-text-muted); }
 .co-hint { padding: 8px; }
 .co-tag { font-size: 0.8em; padding: 0 4px; border-radius: 3px; background: var(--ui-color-surface-2, #e5e7eb); }
+.co-bar { display: flex; align-items: center; gap: 8px; padding: 4px 8px; }
 .co-twist { border: none; background: none; cursor: pointer; width: 1.4em; padding: 0; }
 .co-twist[hidden] { display: inline-block; visibility: hidden; }
 .co-sub { padding-left: 1.6em; }
