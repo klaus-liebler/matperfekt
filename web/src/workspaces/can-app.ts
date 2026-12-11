@@ -36,6 +36,7 @@ export class CanApp extends LitElement implements WorkspaceApp {
   private sendText = '123#DEADBEEF';
   private sendCh = '';
   readonly session = canSession;
+  private pending = 0;
 
   protected createRenderRoot() { return this; }
 
@@ -43,7 +44,8 @@ export class CanApp extends LitElement implements WorkspaceApp {
     super.connectedCallback();
     // Änderungen am Text (JSON-Editor, Strg+Z) übernehmen
     project.subscribe(() => { if (this.doc && this.doc.text !== this.seen) void this.load(); });
-    this.session.onChange(() => this.tick++);
+    // Gebündelt je Bildschirmbild: Bei Botschaftsfluten (tausende je Sekunde) sonst ein Neuzeichnen je USB-Paket
+    this.session.onChange(() => { if (this.pending) return; this.pending = requestAnimationFrame(() => { this.pending = 0; this.tick++; }); });
     this.session.onLog = (t, level = 'info') => log('CAN', t, level);
   }
 

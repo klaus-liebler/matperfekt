@@ -128,7 +128,7 @@ export class CanopenMaster {
     switch (s.kind) {
       case 'heartbeat': {
         if (f.rtr) return;
-        const n = this.node(s.node), t = this.now();
+        const known = this.nodes.has(s.node), n = this.node(s.node), t = this.now(), before = `${n.state}|${n.timedOut}`;
         if (f.data[0] === 0) { n.bootups++; n.state = 'Pre-Operational'; n.periodMs = 0; }
         else {
           if (n.lastSeen && n.state !== 'unbekannt') {
@@ -139,7 +139,9 @@ export class CanopenMaster {
         }
         n.lastSeen = t;
         n.timedOut = false;
-        this.changed();
+        // Nur bei neuem Knoten, Boot-up oder anderem Zustand melden: Ein Knoten ohne Bestätigung am Bus wiederholt seinen
+        // Heartbeat tausendfach je Sekunde; Abstand und Zeit liest die Ansicht in ihrem eigenen Takt
+        if (!known || f.data[0] === 0 || `${n.state}|${n.timedOut}` !== before) this.changed();
         return;
       }
       case 'emcy': {

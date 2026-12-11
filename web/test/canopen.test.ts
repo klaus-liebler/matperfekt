@@ -564,6 +564,35 @@ describe('CANopen in der CAN-Messung', () => {
     expect(logs.filter(l => l.includes('gibt es in der Messung nicht'))).toEqual([]);
     session.close();
   });
+  it('Heartbeat-Flut über slcan (FCU ohne Bestätigung am Bus) meldet nicht jede Botschaft an die Oberfläche', async () => {
+    const { CanSession } = await import('../src/can/session');
+    const { CanHub } = await import('../src/hw/can-hub');
+    const { SlcanAdapter } = await import('../src/hw/slcan');
+    const { CANOPEN_EXAMPLE } = await import('../src/can/measurement');
+    // Port eines slcan-Adapters, über den die FCU 10 000 Heartbeats je Sekunde schickt (in USB-Paketen zu 64 Byte)
+    let push: (b: Uint8Array) => void = () => {};
+    const readable = new ReadableStream<Uint8Array>({ start(c) { push = b => c.enqueue(b); } });
+    const port = { open: async () => {}, close: async () => {}, readable, writable: new WritableStream<Uint8Array>(), setSignals: async () => {}, getInfo: () => ({}) };
+    const a = await SlcanAdapter.connect(port, () => 0);
+    const hub = new CanHub(200_000);
+    hub.add('can0', a, { bitrate: 500000 });
+    const m = structuredClone(CANOPEN_EXAMPLE);
+    m.kanaele = [{ name: 'can0', adapter: 'slcan', bitrate: 500000, datenbitrate: 0, nurMithoeren: false, sendenGesperrt: false, dbc: [] }];
+    m.canopen!.kanal = 'can0'; m.canopen!.knoten[0].virtuell = false;
+    const session = new CanSession(hub);
+    await session.apply(m, async () => '');
+    let changes = 0;
+    session.onChange(() => changes++);
+    const text = 't72017F\r'.repeat(10_000), bytes = new TextEncoder().encode(text);
+    const t0 = performance.now();
+    for (let i = 0; i < bytes.length; i += 64) { push(bytes.slice(i, i + 64)); await Promise.resolve(); }
+    await vi.waitFor(() => expect(hub.ring.total).toBe(10_000));
+    const ms = performance.now() - t0;
+    expect(session.canopen.master!.nodes.get(32)!.state).toBe('Pre-Operational');
+    expect(changes).toBeLessThanOrEqual(2);     // neuer Knoten bzw. Zustand, nicht 10 000-mal
+    expect(ms).toBeLessThan(1000);              // eine Sekunde Flut in deutlich unter einer Sekunde verarbeitet
+    session.close();
+  });
   it('Beispiel fcu-netz: EDS als Projektdatei ergibt ebenfalls die virtuelle FCU', async () => {
     const fs = await import('node:fs');
     const { CanHub } = await import('../src/hw/can-hub');
