@@ -1,6 +1,6 @@
 # Konzept: CAN-Analyse, OBD-2 und ISOBUS in MatPerfekt
 
-Stand 11.12.2026, Konzept, noch kein Code. Vorbild ist [CANgaroo](https://github.com/Schildkroet/CANgaroo), ein
+Stand 11.12.2026, Umsetzung läuft (Stufe B1: CAN-Hub fertig). Vorbild ist [CANgaroo](https://github.com/Schildkroet/CANgaroo), ein
 quelloffener CAN-Analysator (Qt, Desktop). Ziel: dieselben Funktionen als App in MatPerfekt, im Browser, mit den
 Adaptern, die MatPerfekt schon über WebUSB und Web Serial anspricht, und mit C# statt Python als Skriptsprache.
 Dazu vollständige Diagnose und Einstellmöglichkeit für **OBD-2** (Fahrzeug) und **ISOBUS** (Landtechnik), beide mit
@@ -375,7 +375,7 @@ Warum nicht „alle“ Einstellungen: Die vollständigen Codier- und Anpassungst
 in den Labeldateien kommerzieller Diagnosewerkzeuge. Beides ist nicht frei und darf nicht in das öffentliche Repo.
 Frei verfügbar sind Einzelanleitungen und Funktionslisten; daraus kommt nur, was eine Quelle technisch belegt.
 
-**Fahrzeugscan** (App OBD-Diagnose, Stufe B4) füllt die Vorlage am eigenen Fahrzeug: alle VW-Adressen anfragen,
+**Fahrzeugscan** (App OBD-Diagnose, Stufe B5) füllt die Vorlage am eigenen Fahrzeug: alle VW-Adressen anfragen,
 antwortende Steuergeräte mit genormten DIDs (Teilenummer, Software, Hardware, Systemname, ODX-Name), Fehlerspeicher,
 Rohwert der Codierung. Das Ergebnis `<fahrzeug>.scan.diag.json` bleibt im Projekt des Nutzers (enthält die VIN) und geht
 nicht ins Repo. Schreiben geht nur auf Einträge in `einstellungen` mit Quelle, nie auf Steuergeräte mit Schreibschutz
@@ -524,6 +524,8 @@ Es werden keine neuen Pins oder Geräte erfunden. Bezug:
    verfügbaren Angaben zu Steuergeräten und Einstellmöglichkeiten ins System (Abschnitt 7.4).
 7. ISOBUS: Task Controller und Diagnose zuerst, Virtual Terminal danach.
 8. Reihenfolge wie in Abschnitt 14: OBD-2 und ISOBUS direkt nach dem Hub.
+9. **CANopen** (Nachtrag 11.12.2026): kommt vorgezogen **vor** OBD-2 und ISOBUS, direkt nach Hub und Trace (Abschnitt 15,
+   Stufe B3). Klaus setzt CANopen parallel in einem anderen Projekt um; Abgleich folgt, sobald klar ist, welches.
 
 ## 14. Ausbaustufen
 
@@ -531,13 +533,66 @@ Es werden keine neuen Pins oder Geräte erfunden. Bezug:
 |---|---|---|
 | B1 | CAN-Hub mit Kanälen, virtueller Kanal, Blöcke mit Parameter Kanal | Grundlage, alles Vorhandene läuft weiter |
 | B2 | Dokument CAN-Messung, App-Eintrag, Ribbon, Trace mit beiden Modi, Filter | erste nutzbare App |
-| B3 | Diagnoseschicht: ISO-TP, J1939-TP, Adressvergabe, J1939-Ansicht im Trace, virtuelle Steuergeräte | Grundlage für OBD und ISOBUS |
-| B4 | App OBD-Diagnose: Live-Daten (Dienst 01), Fehlerspeicher (03/07/0A/04), Fahrzeugdaten (09), `Obd` im Skript, Block „OBD-PID lesen“ | OBD-2 vollständig im genormten Teil |
-| B5 | App ISOBUS-Diagnose: Teilnehmerliste, DM1/DM2/DM3/DM11, Identifikation, `Isobus` im Skript, Maschinendaten als Signale | ISOBUS-Diagnose |
-| B6 | Sendeliste mit DBC-Signalen, Signale/Graphen, Buslast, Daten-Inspektor | Grundausstattung von CANgaroo |
-| B7 | C#-Skripte mit `Can`-API (ereignisgesteuert), Autostart, Doku-Beispiele; ASC und CSV | Python-Skripting ersetzt |
+| B3 | **CANopen** (Abschnitt 15): App „CANopen“, NMT, Heartbeat/Node Guarding, EMCY, SYNC, SDO-Client, EDS/DCF, PDO als Signale, `CanOpen` im Skript, Blöcke, virtueller Knoten | CANopen-Netze einrichten und beobachten |
+| B4 | Diagnoseschicht: ISO-TP, J1939-TP, Adressvergabe, J1939-Ansicht im Trace, virtuelle Steuergeräte | Grundlage für OBD und ISOBUS |
+| B5 | App OBD-Diagnose: Live-Daten (Dienst 01), Fehlerspeicher (03/07/0A/04), Fahrzeugdaten (09), `Obd` im Skript, Block „OBD-PID lesen“ | OBD-2 vollständig im genormten Teil |
+| B6 | App ISOBUS-Diagnose: Teilnehmerliste, DM1/DM2/DM3/DM11, Identifikation, `Isobus` im Skript, Maschinendaten als Signale | ISOBUS-Diagnose |
+| B7 | Sendeliste mit DBC-Signalen, Signale/Graphen, Buslast, Daten-Inspektor | Grundausstattung von CANgaroo |
+| B8 | C#-Skripte mit `Can`-API (ereignisgesteuert), Autostart, Doku-Beispiele; ASC und CSV | Python-Skripting ersetzt |
 | E1 | UDS generisch (10, 22, 2E, 19, 14, 31, 27, 2F) mit `*.diag.json` | Einstellen über OBD-Stecker |
 | E2 | ISOBUS Task Controller (DDOP, Prozessdaten) in beide Richtungen, ETP, Blöcke „Prozessdaten“, „ISOBUS-Anbaugerät“ | Einstellen über TC, Modell als Anbaugerät |
 | E3 | ISOBUS Virtual Terminal im Browser | Einstellen jedes Geräts über seine eigene Oberfläche |
 | E4 | Wiedergabe, bedingte Aufzeichnung, PCAP/PCAPng, Gateway, mehrkanalige gs_usb, Busstatus | übrige CANgaroo-Funktionen |
 | S | DM14–16 und Proprietary mit Beschreibung, ODX-Import, MDF4, E2E, LIN, CANblaster-Brücke | nur auf Wunsch |
+
+## 15. CANopen (CiA 301)
+
+Wunsch von Klaus (11.12.2026): CANopen vorgezogen, vor OBD-2 und ISOBUS (Entscheidung 9). Wie dort: eigene App auf der
+CAN-Messung, gemeinsam mit dem Kern (Signale, Skript, Blöcke, Echtzeitlauf), nur öffentliche, frei nutzbare Quellen.
+
+### 15.1 Grundlage
+
+CANopen nutzt 11-Bit-Kennungen; die vorbelegte Zuordnung (Predefined Connection Set) setzt die Kennung aus einem
+Funktionscode und der Knotennummer 1 … 127 zusammen:
+
+| Dienst | Kennung | Inhalt |
+|---|---|---|
+| NMT | `000` | Befehl, Knoten (0 = alle): Start `01`, Stopp `02`, Pre-Operational `80`, Reset Knoten `81`, Reset Kommunikation `82` |
+| SYNC | `080` | Takt für synchrone PDOs, optional Zähler |
+| EMCY | `080` + Knoten | Fehlercode (16 Bit), Fehlerregister (1000h), 5 Byte herstellerspezifisch |
+| TIME | `100` | Uhrzeit |
+| TPDO 1 … 4 | `180`, `280`, `380`, `480` + Knoten | Prozessdaten vom Knoten |
+| RPDO 1 … 4 | `200`, `300`, `400`, `500` + Knoten | Prozessdaten an den Knoten |
+| SDO Antwort / Anfrage | `580` / `600` + Knoten | Zugriff auf das Objektverzeichnis |
+| Heartbeat / Boot-up / Node Guarding | `700` + Knoten | Zustand: `00` Boot-up, `04` Stopped, `05` Operational, `7F` Pre-Operational |
+
+Quellen: Wikipedia „CANopen“, Doku und Quelltext von CANopenNode (Apache-2.0) und CanFestival; Fakten in eigenen
+Worten, keine CiA-Texte kopiert. Die Kennungen im Trace benennt ein CANopen-Decoder (wie J1939, Abschnitt 4.7).
+
+### 15.2 App „CANopen“
+
+- Eintrag `canopen` in `APPS`, Gruppe „Bussysteme“, öffnet eine CAN-Messung mit der CANopen-Ansicht vorne.
+- **Knotenliste** aus Boot-up und Heartbeat (Zustand, letzter Herzschlag, Ausfall nach Zeitgrenze), Node Guarding auf
+  Wunsch; Knoten aus der Messung mit zugeordneter EDS.
+- **NMT** je Knoten oder für alle; **SYNC-Erzeuger** mit Zyklus (über `clock-worker.ts`); **EMCY** als Liste mit Klartext
+  der genormten Fehlercode-Gruppen und des Fehlerregisters.
+- **Objektverzeichnis**: EDS/DCF laden (INI-Format nach CiA 306, öffentlich beschrieben), als Baum (Index, Subindex,
+  Name, Typ, Zugriff, Standard, Wert); Werte per SDO lesen und schreiben; DCF mit den gelesenen Werten speichern.
+- **SDO-Client**: expedited, segmentiert und Block-Transfer, Zeitgrenze, Abbruchcodes im Klartext (Tabelle mit Quelle).
+- **PDOs**: Mapping aus EDS/DCF (1600h/1A00h …, Kommunikationsparameter 1400h/1800h) oder per SDO vom Knoten gelesen;
+  im Trace dekodiert und als Signale (Graph, Daten-Inspektor, Workspace), wie DBC.
+- **Schreiben** (SDO-Download, NMT, RPDO) mit Nachfrage und im Protokoll; ein Kanal mit „nur mithören“ sperrt alles.
+
+### 15.3 Kopplung mit dem Kern
+
+- **Skript** `CanOpen`: `var net = CanOpen.Connect("can0")`, `net.Nmt(Nmt.Start, node)`, `net.Node(5).Sdo.Read(0x1018, 1)`,
+  `Sdo.Write(...)`, `OnPdo`, `OnEmcy`, `OnHeartbeat`, `Eds.Load("antrieb")` (ereignisgesteuert wie Abschnitt 5.1).
+- **Blöcke** für den Echtzeitlauf: „CANopen PDO empfangen“ / „CANopen PDO senden“ (Knoten, PDO-Nummer, Mapping aus EDS)
+  und „CANopen SDO lesen“ (zyklisch).
+- **Virtueller CANopen-Knoten** auf dem virtuellen Kanal: Objektverzeichnis aus einer EDS, Boot-up, Heartbeat, NMT-Zustände,
+  SDO-Server, TPDO/RPDO; für Tests und Lehre ohne Hardware.
+
+### 15.4 Tests
+
+SDO (alle drei Transferarten, Abbruch, Zeitgrenze), NMT-Zustände, Heartbeat-Ausfall, EDS-Leser mit eigener Beispiel-EDS,
+PDO-Mapping und Dekodierung, alles gegen den virtuellen Knoten; C#-API mit `dotnet test` und Doku-Beispielen.

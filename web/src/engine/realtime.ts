@@ -5,7 +5,8 @@ import { SimulationError, trimResult, type SimResult } from './simulator';
 import { applyTriggers, type TriggerState } from './trigger';
 import { coreModel, request, unpack } from './sim-core';
 import { BUFFER_S, keptSteps, type Model } from './model';
-import { canAdapter, onCanFrame, packFrames, unpackFrames, type CanFrame } from '../hw/can';
+import { packFrames, unpackFrames, type CanFrame } from '../hw/can';
+import { hub } from '../hw/can-hub';
 
 /** Verbundenes Gerät. Die Pins sind schon eingerichtet. */
 export interface Hardware {
@@ -32,6 +33,12 @@ export function kept(m: Model, r: SimResult) {
   if (m.stopTime !== Infinity || !r.t.length) return '';
   const span = r.t.at(-1)! - r.t[0], full = (m.buffer ?? BUFFER_S);
   return `, Speicher ${span.toFixed(0)} von ${full} s`;
+}
+
+/** Kanäle der CAN-Blöcke (Parameter Kanal) für den Kern: Eintrag 0 ist der leere Name = erster Kanal des Hubs */
+export function canChannels(m: Model): string[] {
+  const names = m.blocks.filter(b => b.type === 'CanReceive' || b.type === 'CanSend').map(b => String(b.params.Kanal ?? '').trim()).filter(Boolean);
+  return ['', ...new Set(names)];
 }
 
 /** Laufendes Modell, im Browser oder auf dem Gerät (device-run.ts) */
@@ -63,6 +70,8 @@ export class Realtime implements LiveRun {
   /** CAN (Blöcke CAN empfangen/senden): Botschaften vom Adapter seit dem letzten Schritt */
   private canIn: CanFrame[] = [];
   private canOff?: () => void;
+  /** Kanalnamen zu den Kanalnummern im Kern (canChannels) */
+  private canNames: string[];
   trigger: TriggerState = { armed: false };
   /** Fertig, wenn die letzte Anfrage beantwortet ist (für die Tests) */
   settled: Promise<void> = Promise.resolve();
@@ -75,13 +84,15 @@ export class Realtime implements LiveRun {
     this.key = structure(model);
     this.last = Math.round(model.stopTime / model.step);
     this.start = now();
-    this.started = request({ type: 'start', model: coreModel(model), csharp }).then(r => {
+    this.canNames = canChannels(model);
+    this.started = request({ type: 'start', model: coreModel(model), csharp, canChannels: this.canNames.slice(1) }).then(r => {
       if (r.type === 'failed') this.error = new SimulationError(r.message);
       else if (r.header.error !== undefined) this.error = new SimulationError(r.header.error, r.header.blockId ?? undefined);
     });
     this.settled = this.started;
     if (model.blocks.some(b => b.type === 'CanReceive' || b.type === 'CanSend'))
-      this.canOff = onCanFrame(f => { if (!f.tx && this.canIn.length < 10000) this.canIn.push(f); });
+      // Alle Kanäle des Hubs; welche Botschaft zu welchem Block gehört, entscheidet die Kanalnummer im Kern
+      this.canOff = hub.subscribe(f => { if (!f.tx && this.canIn.length < 10000) this.canIn.push(f); });
   }
 
   tune(m: Model) {
@@ -103,7 +114,7 @@ export class Realtime implements LiveRun {
     while (this.next + steps <= this.last && (this.next + steps) * h <= until) steps++;
     if (!steps) return;
     const pins = this.hw ? this.inputs.flatMap(p => { const v = this.hw!.read(p); return v === undefined ? [] : [p, v]; }) : [];
-    const can = packFrames(this.canIn);
+    const can = packFrames(this.routed(this.canIn), f => Number(f.ch));
     this.canIn = [];
     this.pending = true;
     this.settled = this.started.then(() => (this.error ? undefined : request({ type: 'advance', steps, pins, can }))).then(r => {
@@ -118,15 +129,25 @@ export class Realtime implements LiveRun {
         // Fertig: Stoppzeit erreicht oder Trigger Stop
         if (this.next > this.last || r.header.done) this.done = true;
         this.write();
-        if (r.can) this.send(unpackFrames(r.can));
+        if (r.can) this.send(unpackFrames(r.can, this.canNames));
       } catch (e) { this.error = e as Error; }
     });
   }
 
-  /** Was die Blöcke CAN senden geschickt haben, auf den Bus; ohne Adapter bleibt es in der Simulation */
+  /** Je Botschaft vom Hub eine Kopie für jede passende Kanalnummer im Kern (ch enthält dann die Nummer) */
+  private routed(frames: CanFrame[]): CanFrame[] {
+    const first = hub.channel()?.name, r: CanFrame[] = [];
+    for (const f of frames)
+      this.canNames.forEach((n, i) => { if (n === f.ch || (n === '' && f.ch === first)) r.push({ ...f, ch: String(i) }); });
+    return r;
+  }
+
+  /** Was die Blöcke CAN senden geschickt haben, auf den Bus; ohne Adapter am Kanal bleibt es in der Simulation */
   private send(frames: CanFrame[]) {
-    const a = canAdapter();
-    if (a) for (const f of frames) a.send(f).catch(e => { this.error = new SimulationError(`CAN senden: ${(e as Error).message}`); });
+    for (const f of frames) {
+      if (!hub.channel(f.ch ?? '')?.adapter.open) continue;
+      hub.send(f).catch(e => { this.error = new SimulationError(`CAN senden: ${(e as Error).message}`); });
+    }
   }
 
   private write() {

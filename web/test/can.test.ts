@@ -9,7 +9,8 @@ import { CAN_DBC, byType, canSignals } from '../src/engine/library';
 import { describe as describeFrame, parseDbcView } from '../src/hw/dbc-view';
 import { CanTrace, parseFrameText } from '../src/ui/can-trace';
 import { resolve, inputsOf, outputsOf } from '../src/engine/block';
-import { Realtime } from '../src/engine/realtime';
+import { canChannels, Realtime } from '../src/engine/realtime';
+import { hub, VirtualCanAdapter, VirtualCanBus } from '../src/hw/can-hub';
 import type { SerialPortLike } from '../src/hw/esp-flasher';
 import type { Model } from '../src/engine/model';
 
@@ -28,7 +29,7 @@ describe('CAN-Blöcke: Ports aus der DBC', () => {
     expect(inputsOf(tx, resolve(tx, {}))).toBe(1);
     expect(inputsOf(tx, resolve(tx, { Botschaft: 'Motor' }))).toBe(3);
     // Name und DBC gehen als Text an den Kern
-    expect(resolve(tx, {}).s).toEqual({ DBC: CAN_DBC, Botschaft: 'Sollwert' });
+    expect(resolve(tx, {}).s).toEqual({ DBC: CAN_DBC, Botschaft: 'Sollwert', Kanal: '' });
   });
   it('Botschaften wie candump und gepackt für den Kern', () => {
     const f: CanFrame = { t: 1.5, id: 0x1234567, ext: true, data: bytes('DEADBEEF') };
@@ -38,6 +39,11 @@ describe('CAN-Blöcke: Ports aus der DBC', () => {
     const back = unpackFrames(packFrames([f, { t: 2, id: 0x7ff, ext: false, data: new Uint8Array() }]));
     expect(back.map(frameText)).toEqual(['01234567#DEADBEEF', '7FF#']);
     expect(back[0].t).toBe(1.5);
+    // Kanalnummer im Merker (wie CanBus.Pack): Bit 0 = 29 Bit, darüber die Nummer
+    const p = packFrames([f], () => 2);
+    expect(p[2]).toBe(5);
+    expect(unpackFrames(p, ['', 'can1', 'virtuell0'])[0]).toMatchObject({ ext: true, ch: 'virtuell0' });
+    expect(unpackFrames(packFrames([f]), ['', 'can1'])[0].ch).toBeUndefined();
   });
 });
 
@@ -83,6 +89,31 @@ describe('CAN in Echtzeit', () => {
     expect(r.result.recorded.get('N')!.at(-1)).toBe(2000);
     expect(r.result.recorded.get('Z')!.at(-1)).toBe(2);
     r.stop(); off();
+  });
+  it('Parameter Kanal: jeder Block hört und sendet auf seinem Kanal im Hub', async () => {
+    hub.reset();
+    const bus = new VirtualCanBus(), ecu = new VirtualCanAdapter(bus), mine = new VirtualCanAdapter(bus);
+    hub.add('can0', new FakeAdapter());
+    hub.add('virtuell0', mine);
+    const sentByEcu: CanFrame[] = [];
+    ecu.onFrame = f => { if (!f.tx) sentByEcu.push(f); };
+    const two: Model = { ...model, blocks: model.blocks.map(b => (b.id === 'RX' || b.id === 'TX' ? { ...b, params: { ...b.params, Kanal: 'virtuell0' } } : b)) };
+    expect(canChannels(two)).toEqual(['', 'virtuell0']);
+    let t = 0;
+    const r = new Realtime(two, undefined, () => t);
+    // Auf can0 kommt die Botschaft nicht beim Block an, auf virtuell0 schon
+    hub.channel('can0')!.adapter.onFrame!({ t: 0, id: 0x100, ext: false, data: bytes('401F410300000000') });
+    t = 50; r.tick(); await r.settled;
+    expect(r.result.recorded.get('Z')!.at(-1)).toBe(0);
+    await ecu.send({ id: 0x100, ext: false, data: bytes('A00F410300000000') });
+    t = 100; r.tick(); await r.settled;
+    expect(r.result.recorded.get('N')!.at(-1)).toBe(1000);
+    expect(r.result.recorded.get('Z')!.at(-1)).toBe(1);
+    // Gesendet wird auf virtuell0, can0 bleibt leer
+    expect(sentByEcu.length).toBeGreaterThan(0);
+    expect(frameText(sentByEcu[0])).toBe('200#A00F000000000000');
+    expect((hub.channel('can0')!.adapter as FakeAdapter).sent.length).toBe(0);
+    r.stop(); hub.reset();
   });
   it('ohne Adapter bleibt alles in der Simulation (Rückschleife)', async () => {
     let t = 0;

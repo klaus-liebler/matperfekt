@@ -67,8 +67,8 @@ export function unpack(h: Header, data: ArrayLike<number>, res: SimResult = { t:
 
 export type SimMessage =
   | { type: 'simulate'; model: string; probe: number; recording: string; csharp: string }
-  | { type: 'start'; model: string; csharp: string }
-  | { type: 'advance'; steps: number; pins: number[]; /** Empfangene CAN-Botschaften: je t, Kennung, 1 bei 29 Bit, Länge, Bytes */ can?: number[] }
+  | { type: 'start'; model: string; csharp: string; /** CAN-Kanäle (Index = Kanalnummer, 0 = erster Kanal des Hubs) */ canChannels?: string[] }
+  | { type: 'advance'; steps: number; pins: number[]; /** Empfangene CAN-Botschaften: je t, Kennung, Merker (Bit 0: 29 Bit, darüber Kanalnummer), Länge, Bytes */ can?: number[] }
   | { type: 'tune'; model: string }
   | { type: 'stop' };
 export type SimRequest = { id: number; base: string } & SimMessage;
@@ -91,7 +91,7 @@ export function handle(dn: Interop, m: SimRequest): SimReply {
     let header: string;
     switch (m.type) {
       case 'simulate': header = dn.Simulate(m.model, m.probe, m.recording); break;
-      case 'start': header = dn.SimStart(m.model, ''); break;
+      case 'start': header = dn.SimStart(m.model, ''); if (m.canChannels) dn.SimCanChannels(JSON.stringify(m.canChannels)); break;
       case 'advance': header = dn.SimAdvance(m.steps, m.pins, m.can ?? []); break;
       case 'tune': dn.SimTune(m.model); header = '{}'; break;
       case 'stop': dn.SimStop(); header = '{}'; break;

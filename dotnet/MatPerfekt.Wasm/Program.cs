@@ -182,6 +182,19 @@ namespace MatPerfekt.Wasm
 
         /// <summary>CAN-Botschaften, die die Blöcke seit dem letzten Aufruf gesendet haben (CanBus.Pack)</summary>
         [JSExport] public static double[] SimCanOut() => session?.Can.TakeOutbox() ?? [];
+        /// <summary>
+        /// Kanäle für den Echtzeitlauf festlegen (JSON-Liste, Index = Kanalnummer in CanBus.Pack, Eintrag 0 ist der leere
+        /// Name = erster Kanal des Hubs). Gleich nach SimStart, vor dem ersten SimAdvance.
+        /// </summary>
+        [JSExport]
+        public static void SimCanChannels(string json)
+        {
+            if (session == null) return;
+            var names = JsonSerializer.Deserialize(json, Json.Default.StringArray) ?? [];
+            session.Can.Channels.Clear();
+            session.Can.Channels.Add("");
+            foreach (var n in names) session.Can.Channel(n);
+        }
 
         [JSExport] public static void SimTune(string model) => session?.Tune(ParseModel(model));
         [JSExport] public static void SimStop() => session = null;

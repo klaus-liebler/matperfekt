@@ -170,5 +170,43 @@ public class CanBlockTests
         Assert.Equal([1, 2, 3], back[0].Data);
         Assert.Empty(back[1].Data);
         Assert.Empty(CanBus.Unpack([0, 1, 0, 8, 1, 2]));    // abgeschnitten: verworfen
+        // Kanalnummer im Merker über dem 29-Bit-Bit
+        var k = CanBus.Unpack(CanBus.Pack([new CanBusFrame(0, 0x10, true, [], 3), new CanBusFrame(0, 0x10, false, [], 2)]));
+        Assert.Equal((true, 3), (k[0].Extended, k[0].Channel));
+        Assert.Equal((false, 2), (k[1].Extended, k[1].Channel));
+        Assert.Equal(7, CanBus.Pack([new CanBusFrame(0, 0x10, true, [], 3)])[2]);
+    }
+
+    [Fact]
+    public void KanaeleSindGetrennt()
+    {
+        // Gesendet auf can1, Empfänger auf can1 und auf dem ersten Kanal: nur can1 hört es
+        Dictionary<string, string> M(string kanal) => new(Msg("Motor")) { ["Kanal"] = kanal };
+        var model = new SimModel
+        {
+            StopTime = 0.05, Step = 0.01,
+            Blocks =
+            [
+                B("n", "Constant", new() { ["Wert"] = 1000 }), B("t", "Constant", new() { ["Wert"] = 25 }), B("g", "Constant", new() { ["Wert"] = 3 }),
+                B("tx", "CanSend", new() { ["Periode"] = 0 }, M("can1")),
+                B("rx1", "CanReceive", new() { ["Anfangswert"] = -1 }, M(" can1 ")), B("rx0", "CanReceive", new() { ["Anfangswert"] = -1 }, M("")),
+                B("a", "ToWorkspace"), B("b", "ToWorkspace"),
+            ],
+            Lines = [L("n", "tx"), L("t", "tx", 0, 1), L("g", "tx", 0, 2), L("rx1", "a"), L("rx0", "b")],
+        };
+        var sim = new Simulator(model, Library.Resolver());
+        sim.Run();
+        Assert.Equal(1000, Y(sim, "a")[^1]);
+        Assert.Equal(-1, Y(sim, "b")[^1]);
+        Assert.Equal(["", "can1"], sim.Can.Channels);
+        Assert.All(sim.Can.Log, f => Assert.Equal(1, f.Channel));
+
+        // Vorgegebene Tabelle wie im Echtzeitlauf (SimCanChannels): Botschaft von außen auf Kanal 0 erreicht nur rx0
+        var rt = new Simulator(model, Library.Resolver());
+        rt.Can.Channels.AddRange(["can1"]);
+        rt.Can.Receive(new CanBusFrame(0, 0x100, false, Convert.FromHexString("401F410300000000"), 0));
+        rt.Run();
+        Assert.Equal(2000, Y(rt, "b")[0]);
+        Assert.Equal(1000, Y(rt, "a")[^1]);
     }
 }

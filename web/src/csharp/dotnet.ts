@@ -47,6 +47,8 @@ export interface Interop {
   SimAdvance(steps: number, pins: number[], can: number[]): string;
   /** CAN-Botschaften, die die Blöcke seit dem letzten Aufruf gesendet haben */
   SimCanOut(): number[];
+  /** Kanalnamen der CAN-Blöcke (JSON-Liste, Index = Kanalnummer im Merker von packFrames) */
+  SimCanChannels(json: string): void;
   SimTune(model: string): void;
   SimStop(): void;
   /** Linearisieren (Simulation/Linearize.cs): spec und Antwort als JSON (LinSpec, LinResult oder {error}) */

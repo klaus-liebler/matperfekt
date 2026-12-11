@@ -3,7 +3,9 @@
 
 /** Eine Botschaft: Zeit in s (Empfang: seit dem Öffnen), Kennung, 29 Bit?, Daten (klassisch bis 8 Byte, CAN FD bis 64) */
 export interface CanFrame { t: number; id: number; ext: boolean; data: Uint8Array; rtr?: boolean; /** Selbst gesendet (Echo des Adapters): fürs Trace-Fenster, nicht zurück in die Simulation */ tx?: boolean;
-  /** CAN-FD-Botschaft (mehr als 8 Byte sind immer FD) */ fd?: boolean; /** FD mit Umschaltung auf die Datenbitrate (BRS) */ brs?: boolean }
+  /** CAN-FD-Botschaft (mehr als 8 Byte sind immer FD) */ fd?: boolean; /** FD mit Umschaltung auf die Datenbitrate (BRS) */ brs?: boolean;
+  /** Kanal im CAN-Hub (can0, virtuell0 …), setzt der Hub; beim Senden: Zielkanal, fehlt er, der erste */ ch?: string;
+  /** Fehlerbotschaft des Adapters */ err?: boolean }
 
 export interface CanAdapter {
   /** z. B. „CANable 2.0 (gs_usb)“ */
@@ -42,35 +44,29 @@ export function frameText(f: Omit<CanFrame, 't'>): string {
 /** Zeile im Format von candump -l: „(12.345678) can0 123#DEADBEEF“; liest CanLog.Load im Skript */
 export const candumpLine = (f: CanFrame, iface = 'can0') => `(${f.t.toFixed(6)}) ${iface} ${frameText(f)}`;
 
-/** Für den Simulationskern (CanBus.Pack in Simulation/CanBlocks.cs): je Botschaft t, Kennung, 1 bei 29 Bit, Länge, Bytes */
-export function packFrames(frames: CanFrame[]): number[] {
+/**
+ * Für den Simulationskern (CanBus.Pack in Simulation/CanBlocks.cs): je Botschaft t, Kennung, Merker, Länge, Bytes.
+ * Merker: Bit 0 = 29 Bit, darüber die Kanalnummer (chIndex, Standard 0 = erster Kanal).
+ */
+export function packFrames(frames: CanFrame[], chIndex: (f: CanFrame) => number = () => 0): number[] {
   const r: number[] = [];
-  for (const f of frames) r.push(f.t, f.id, f.ext ? 1 : 0, f.data.length, ...f.data);
+  for (const f of frames) r.push(f.t, f.id, (f.ext ? 1 : 0) + 2 * chIndex(f), f.data.length, ...f.data);
   return r;
 }
-export function unpackFrames(p: ArrayLike<number>): CanFrame[] {
+/** Gegenstück zu packFrames; channels: Kanalnamen zu den Nummern (leerer Name: kein ch, also der erste Kanal) */
+export function unpackFrames(p: ArrayLike<number>, channels: readonly string[] = []): CanFrame[] {
   const r: CanFrame[] = [];
   for (let i = 0; i + 3 < p.length;) {
     const n = Math.max(0, Math.min(64, p[i + 3]));
     if (i + 4 + n > p.length) break;
-    r.push({ t: p[i], id: p[i + 1] >>> 0, ext: p[i + 2] !== 0, data: Uint8Array.from({ length: n }, (_, j) => p[i + 4 + j]) });
+    const m = p[i + 2], f: CanFrame = { t: p[i], id: p[i + 1] >>> 0, ext: (m & 1) !== 0, data: Uint8Array.from({ length: n }, (_, j) => p[i + 4 + j]) };
+    const ch = channels[m >> 1];
+    if (ch) f.ch = ch;
+    r.push(f);
     i += 4 + n;
   }
   return r;
 }
 
-/** Der verbundene Adapter (einer für die ganze App), wie das Gerät in monitor-app */
-let current: CanAdapter | undefined;
-const listeners = new Set<() => void>();
-const frameListeners = new Set<(f: CanFrame) => void>();
-export const canAdapter = () => (current?.open ? current : undefined);
-/** Neuer Adapter (oder keiner): Seine Botschaften gehen an alle, die sich mit onCanFrame angemeldet haben */
-export function setCanAdapter(a: CanAdapter | undefined) {
-  if (current && current !== a) current.onFrame = undefined;
-  current = a;
-  if (a) a.onFrame = f => frameListeners.forEach(l => l(f));
-  listeners.forEach(l => l());
-}
-export function onCanAdapterChange(l: () => void) { listeners.add(l); return () => { listeners.delete(l); }; }
-/** Empfangene Botschaften (Echtzeitlauf, Trace-Fenster); Rückgabe meldet ab */
-export function onCanFrame(l: (f: CanFrame) => void) { frameListeners.add(l); return () => { frameListeners.delete(l); }; }
+// Alte Schnittstelle (ein Adapter für die ganze App): jetzt der erste Kanal des CAN-Hubs (hw/can-hub.ts)
+export { canAdapter, setCanAdapter, onCanAdapterChange, onCanFrame } from './can-hub';

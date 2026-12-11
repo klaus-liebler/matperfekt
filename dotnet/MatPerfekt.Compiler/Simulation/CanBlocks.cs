@@ -11,13 +11,28 @@ using MatPerfekt.Numerics;
 
 namespace MatPerfekt.Simulation;
 
-/// <summary>Eine Botschaft auf dem Bus des Laufs (Zeit in s)</summary>
-public readonly record struct CanBusFrame(double T, uint Id, bool Extended, byte[] Data);
+/// <summary>Eine Botschaft auf dem Bus des Laufs (Zeit in s); Channel: Nummer in CanBus.Channels (0: erster Kanal)</summary>
+public readonly record struct CanBusFrame(double T, uint Id, bool Extended, byte[] Data, int Channel = 0);
 
-/// <summary>Der CAN-Bus eines Laufs: neueste Botschaft je Kennung, Zähler, gesendete Botschaften</summary>
+/// <summary>
+/// Die CAN-Busse eines Laufs: neueste Botschaft je Kanal und Kennung, Zähler, gesendete Botschaften. Kanäle heißen wie
+/// im CAN-Hub (can0, virtuell0 …); der leere Name ist der erste Kanal des Hubs und hat immer die Nummer 0.
+/// </summary>
 public sealed class CanBus
 {
-    private readonly Dictionary<ulong, (CanBusFrame Frame, int Count)> latest = new();
+    private readonly Dictionary<(int, ulong), (CanBusFrame Frame, int Count)> latest = new();
+    /// <summary>Namen der Kanäle, die die Blöcke des Modells benutzen (Parameter Kanal), in der Reihenfolge der Nummern</summary>
+    public List<string> Channels { get; } = [""];
+
+    /// <summary>Nummer eines Kanals; ein neuer Name bekommt die nächste</summary>
+    public int Channel(string name)
+    {
+        name = name.Trim();
+        var i = Channels.IndexOf(name);
+        if (i >= 0) return i;
+        Channels.Add(name);
+        return Channels.Count - 1;
+    }
     private readonly List<CanBusFrame> outbox = new();
     /// <summary>Alle gesendeten Botschaften des Laufs (höchstens MaxLog, danach die ältesten verworfen)</summary>
     public List<CanBusFrame> Log { get; } = new();
@@ -28,14 +43,14 @@ public sealed class CanBus
     /// <summary>Vom Adapter empfangen (oder zurückgeschleift)</summary>
     public void Receive(CanBusFrame f)
     {
-        var k = Key(f.Id, f.Extended);
+        var k = (f.Channel, Key(f.Id, f.Extended));
         latest[k] = (f, latest.TryGetValue(k, out var old) ? old.Count + 1 : 1);
     }
 
-    /// <summary>Neueste Botschaft mit dieser Kennung und wie viele bisher kamen (0: noch keine)</summary>
-    public int TryGet(uint id, bool ext, out CanBusFrame f)
+    /// <summary>Neueste Botschaft mit dieser Kennung auf diesem Kanal und wie viele bisher kamen (0: noch keine)</summary>
+    public int TryGet(uint id, bool ext, out CanBusFrame f, int channel = 0)
     {
-        if (latest.TryGetValue(Key(id, ext), out var e)) { f = e.Frame; return e.Count; }
+        if (latest.TryGetValue((channel, Key(id, ext)), out var e)) { f = e.Frame; return e.Count; }
         f = default; return 0;
     }
 
@@ -48,11 +63,11 @@ public sealed class CanBus
         Receive(f);
     }
 
-    /// <summary>Gepackt für JavaScript: je Botschaft t, Kennung, Merker (1: 29 Bit), Länge, Datenbytes</summary>
+    /// <summary>Gepackt für JavaScript: je Botschaft t, Kennung, Merker (Bit 0: 29 Bit, darüber die Kanalnummer), Länge, Datenbytes</summary>
     public static double[] Pack(IEnumerable<CanBusFrame> frames)
     {
         var r = new List<double>();
-        foreach (var f in frames) { r.Add(f.T); r.Add(f.Id); r.Add(f.Extended ? 1 : 0); r.Add(f.Data.Length); foreach (var b in f.Data) r.Add(b); }
+        foreach (var f in frames) { r.Add(f.T); r.Add(f.Id); r.Add((f.Extended ? 1 : 0) + 2 * f.Channel); r.Add(f.Data.Length); foreach (var b in f.Data) r.Add(b); }
         return r.ToArray();
     }
 
@@ -65,7 +80,8 @@ public sealed class CanBus
             if (i + 4 + n > p.Length) break;
             var d = new byte[n];
             for (var j = 0; j < n; j++) d[j] = (byte)p[i + 4 + j];
-            r.Add(new CanBusFrame(p[i], (uint)p[i + 1], p[i + 2] != 0, d));
+            var m = (int)p[i + 2];
+            r.Add(new CanBusFrame(p[i], (uint)p[i + 1], (m & 1) != 0, d, Math.Max(0, m >> 1)));
             i += 4 + n;
         }
         return r;
@@ -80,6 +96,8 @@ internal abstract class CanBlock : SimBlock
 {
     private static readonly Dictionary<string, DbcDatabase> Cache = new();
     protected DbcMessage? msg;
+    /// <summary>Nummer des Kanals (Parameter Kanal, leer: der erste) in CanBus.Channels</summary>
+    protected int channel;
 
     private static DbcDatabase Get(string text)
     {
@@ -129,6 +147,7 @@ internal abstract class CanBlock : SimBlock
         try { msg = name.Length == 0 ? db.Messages[0] : db.Find(name); }
         catch (ArgumentException e) { throw new Exception(e.Message); }
         if (msg.Signals.Count == 0) throw new Exception($"Botschaft „{msg.Name}“ hat keine Signale");
+        channel = c.Can?.Channel(c.S("Kanal")) ?? 0;
     }
 }
 
@@ -154,7 +173,7 @@ internal sealed class CanReceive : CanBlock
     public override void Output(Ctx c)
     {
         CanBusFrame f = default;
-        var count = c.Can?.TryGet(msg!.Id, msg.Extended, out f) ?? 0;
+        var count = c.Can?.TryGet(msg!.Id, msg.Extended, out f, channel) ?? 0;
         if (count != seen && c.Major)
         {
             // Bei Multiplexern gelten nur die Signale dieser Seite, die übrigen behalten ihren letzten Wert
@@ -203,6 +222,6 @@ internal sealed class CanSend : CanBlock
             if (s.IsMultiplexer || (s.MuxValue != null && s.MuxValue != page)) continue;
             if (double.IsFinite(c.U[i])) s.Encode(data, c.U[i]);
         }
-        c.Can?.Send(new CanBusFrame(c.T, msg.Id, msg.Extended, data));
+        c.Can?.Send(new CanBusFrame(c.T, msg.Id, msg.Extended, data, channel));
     }
 }

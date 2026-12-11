@@ -117,7 +117,8 @@ BA_ "GenMsgCycleTime" BO_ 512 10;
 VAL_ 256 Gang 0 "Leerlauf" 1 "Erster" 2 "Zweiter" 3 "Dritter" ;
 `;
 const CAN_PARAMS: ParamDef[] = [{ name: 'DBC', default: CAN_DBC, code: true, help: 'CAN-Datenbank im DBC-Format (Vector): BO_-Zeilen sind Botschaften, die SG_-Zeilen darunter ihre Signale. Eine .dbc-Datei mit einem Texteditor öffnen und den Inhalt hier einfügen. Siehe Hilfe „CAN und DBC“' },
-  { name: 'Botschaft', default: 'Motor', coreText: true, help: 'Name der Botschaft (BO_) in der DBC; leer: die erste. Je Signal der Botschaft ein Port, in der Reihenfolge der SG_-Zeilen' }];
+  { name: 'Botschaft', default: 'Motor', coreText: true, help: 'Name der Botschaft (BO_) in der DBC; leer: die erste. Je Signal der Botschaft ein Port, in der Reihenfolge der SG_-Zeilen' },
+  { name: 'Kanal', default: '', coreText: true, help: 'Kanal im CAN-Hub (z. B. can0, can1, virtuell0); leer: der erste Kanal. Ohne Adapter an diesem Kanal bleibt alles in der Simulation: Senden-Blöcke mit demselben Kanal kommen beim Empfangen an' }];
 
 const FUZZY_PD = `// Fuzzy-PD-Regler: e Regelabweichung, de ihre Änderung, u Stellgröße
 input e [-1 1]

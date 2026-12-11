@@ -143,6 +143,12 @@ bei t = 0,03 s: 200 1/min (gesendet bei 0,02 s)
 
 **In Echtzeit** (Hardware ▸ Echtzeit) mit verbundenem CAN-Adapter kommen die Botschaften vom Bus herein, und was die
 Blöcke senden, geht auf den Bus. Die eigenen Botschaften (Echo des Adapters) gehen nicht noch einmal in den Lauf.
+
+**Kanal:** Beide Blöcke haben einen Parameter **Kanal** (`can0`, `can1`, `virtuell0` …, leer: der erste Kanal). Ein
+Empfangen-Block hört nur Botschaften seines Kanals, ein Senden-Block sendet auf seinem Kanal; auch die Rückschleife ohne
+Adapter ist je Kanal getrennt. Hängt an einem Kanal kein Adapter, bleibt, was dorthin gesendet wird, in der Simulation.
+So kann ein Modell z. B. an einem Bus mithören und auf einem zweiten (oder einem virtuellen) Botschaften erzeugen.
+
 Auf dem Gerät (ESP32-S3, STM32G431) laufen die CAN-Blöcke nicht: Das Modell rechnet im Browser. Beispiel: `can-netz`.
 
 ## CAN-Adapter: CANable, WeAct USB2CANFD
@@ -169,8 +175,25 @@ Eingabe wie candump: `123##1` + Daten (Ziffer nach `##`: 1 = mit BRS, 0 = ohne).
 statt `L`; der Treiber nimmt das von selbst. Ohne Bus (oder ohne zweites Gerät, das bestätigt) meldet er jede gesendete
 Botschaft als Fehler; das erscheint als „Senden gescheitert“ im Protokoll.
 
-- Code: `web/src/hw/can.ts` (gemeinsame Schnittstelle), `slcan.ts` (auch CAN FD), `gs-usb.ts` (nur klassisch), `ui/can-trace.ts`, `hw/dbc-view.ts`
+- Code: `web/src/hw/can.ts` (gemeinsame Schnittstelle), `can-hub.ts` (Kanäle), `slcan.ts` (auch CAN FD), `gs-usb.ts` (nur klassisch), `ui/can-trace.ts`, `hw/dbc-view.ts`
 - Tests: `web/test/can.test.ts` (nachgebildete Adapter, Echtzeitlauf, Trace), `CanBlockTests.cs` (Blöcke im Kern)
+
+## CAN-Hub: Kanäle
+
+Alle Adapter hängen an einem **CAN-Hub** (`web/src/hw/can-hub.ts`) mit benannten Kanälen. Jede Botschaft trägt den Namen
+ihres Kanals und landet im Ringpuffer der Messung (Standard 100 000 Botschaften, die ältesten fallen heraus); Trace,
+Echtzeitlauf und später Diagnose und Skripte hören über den Hub mit, wahlweise mit Filter (Kanal, Kennung und Maske,
+11/29 Bit, mit oder ohne Echo). Gesendet wird über den Hub; ein Kanal mit **nur mithören** oder **Senden gesperrt** lehnt
+jedes Senden ab.
+
+**Virtueller Kanal:** Rückschleife ohne Hardware. Mehrere virtuelle Kanäle können an einem virtuellen Bus hängen: Was
+einer sendet, hören die anderen, der Absender bekommt sein Echo. Daran hängen später auch virtuelle Steuergeräte für
+Tests und Lehre.
+
+Der Adapter aus dem Tab **Gerät** ist der erste Kanal (`can0`).
+
+- Tests: `web/test/can-hub.test.ts` (Ringpuffer, Filter, virtueller Bus, Sendesperren), Kanäle im Echtzeitlauf in
+  `web/test/can.test.ts`, im Kern `CanBlockTests.KanaeleSindGetrennt`
 
 ## Trace und Mitschnitt
 
