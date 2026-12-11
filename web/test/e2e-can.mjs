@@ -1,4 +1,4 @@
-// App „CAN-Analyse“ im echten Browser: Messung anlegen (Apps ▸ CAN-Bus), virtueller Kanal dazu, Start, Senden auf
+// App „CAN-Analyse“ im echten Browser: Messung anlegen (Start ▸ Neu ▸ CAN-Messung), virtueller Kanal dazu, Start, Senden auf
 // einem Kanal und Empfang am anderen, Trace je Kennung und fortlaufend, Filter, Mitschnitt als candump-Log im Projekt.
 // Voraussetzung: npm run build. Mit --dev gegen den Vite-Entwicklungsserver (ohne Build).
 import { launch } from './browser.mjs';
@@ -21,9 +21,9 @@ try {
   await page.goto(`http://localhost:${port}/`);
   await page.click('start-page .sp-main');
   await page.waitForSelector('.pe-root');
-  await tab('Apps').click();
-  check(await cmd('CAN-Bus').isEnabled(), 'App CAN-Bus bereit');
-  await cmd('CAN-Bus').click();
+  await tab('Start').click();
+  check(await cmd('CAN-Messung').isEnabled(), 'Start ▸ Neu ▸ CAN-Messung bereit');
+  await cmd('CAN-Messung').click();
   // ohne Messung im Projekt: gleich „Neu“ mit Dateinamen
   await page.waitForSelector('dialog[open] input');
   await page.click('dialog[open] button:text-is("Anlegen")');
@@ -81,10 +81,16 @@ try {
   await page.waitForTimeout(300);
   const saved = await page.evaluate(async () => {
     const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('Can');
-    const f = await (await dir.getFileHandle('Messung.mpcan.json')).getFile();
+    const f = await (await dir.getFileHandle('Neu.mpcan.json')).getFile();
     return JSON.parse(await f.text());
   });
   check(saved.kanaele.length === 2 && saved.trace.modus === 'fortlaufend', 'Messung gespeichert (2 Kanäle, fortlaufend)');
+  // Wie ein Modell: schließen, per Doppelklick im Projekt-Explorer wieder öffnen
+  await page.click('.dt:has-text("Neu.mpcan.json") button[title="Schließen"]');
+  await page.waitForFunction(() => !document.querySelector('.dt')?.textContent.includes('Neu.mpcan.json'));
+  await page.dblclick('.pe-file[data-file="Neu.mpcan.json"] .pe-name');
+  await page.waitForFunction(() => document.querySelectorAll('can-app .ca-channels tbody tr').length === 2);
+  check(true, 'Doppelklick im Projekt-Explorer öffnet die CAN-Messung wieder');
 } catch (e) {
   check(false, e.stack ?? String(e));
 } finally {

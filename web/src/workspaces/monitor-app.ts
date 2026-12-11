@@ -14,7 +14,6 @@ import { canAdapter, FD_DATA_BITRATES, setCanAdapter, SLCAN_BITRATES, type CanAd
 import { hub } from '../hw/can-hub';
 import { serialApi } from '../hw/webserial';
 import { withIcon } from './ribbon-icons';
-import { appCommand } from './apps';
 
 const listeners = new Set<() => void>();
 let connState: ConnectionState = 'closed';
@@ -149,7 +148,6 @@ export class MonitorApp extends LitElement implements WorkspaceApp {
           { id: 'can-gs', label: 'CANable (candleLight)', icon: 'can', disabled: !!canAdapter(), title: 'CAN-Adapter mit candleLight-Firmware (gs_usb) über WebUSB verbinden: CANable 1.0/2.0 (Chrome/Edge)', run: () => void this.connectCan('gs_usb') },
           { id: 'can-slcan', label: 'CANable (slcan)', icon: 'can', size: 'small', disabled: !!canAdapter(), title: 'CAN-Adapter mit slcan-Firmware über Web Serial verbinden: CANable, WeAct USB2CANFD (auch CAN FD) (Chrome/Edge)', run: () => void this.connectCan('slcan') },
           withIcon({ id: 'can-off', label: 'CAN trennen', icon: 'stop', size: 'small', disabled: !canAdapter(), title: 'CAN-Adapter freigeben', run: () => void this.disconnectCan() }),
-          appCommand('can', 'small'),
         ] },
       ] },
     ]);

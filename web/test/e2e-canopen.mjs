@@ -1,4 +1,4 @@
-// Modus CANopen im echten Browser: Messung anlegen (Apps ▸ CAN-Bus, Modus CANopen), virtuelle Factory Control Unit dazu, Start,
+// Modus CANopen im echten Browser: Messung anlegen (Start ▸ Neu ▸ CAN-Messung, Modus CANopen), virtuelle Factory Control Unit dazu, Start,
 // Knoten meldet sich, NMT Start an alle (mit Nachfrage), SDO lesen aus dem Objektverzeichnis, Trace-Spalte CANopen.
 // Voraussetzung: npm run build. Mit --dev gegen den Vite-Entwicklungsserver (ohne Build).
 import { launch } from './browser.mjs';
@@ -21,9 +21,9 @@ try {
   await page.goto(`http://localhost:${port}/`);
   await page.click('start-page .sp-main');
   await page.waitForSelector('.pe-root');
-  await tab('Apps').click();
-  check(await cmd('CAN-Bus').isEnabled(), 'App CAN-Bus bereit');
-  await cmd('CAN-Bus').click();
+  await tab('Start').click();
+  check(await cmd('CAN-Messung').isEnabled(), 'Start ▸ Neu ▸ CAN-Messung bereit');
+  await cmd('CAN-Messung').click();
   await page.waitForSelector('dialog[open] input');
   await page.click('dialog[open] button:text-is("Anlegen")');
   await page.waitForSelector('can-app');

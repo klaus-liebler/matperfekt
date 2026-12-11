@@ -14,9 +14,9 @@ Indizes und dasselbe Verhalten wie im Konzept der FCU (siehe unten).
 - Quellen: Wikipedia „CANopen“, Doku und Quelltext von CANopenNode (Apache-2.0) und python-canopen (MIT), in eigenen
   Worten; keine Texte aus den CiA-Normen. Abbruchcodes und EMCY-Gruppen mit Quelle im Code.
 
-## Modus „CANopen“ der App CAN-Bus
+## Modus „CANopen“ der CAN-Messung
 
-**Apps ▸ CAN-Bus** öffnet eine CAN-Messung (`*.mpcan.json`); **CAN ▸ Modus ▸ CANopen** schaltet auf die Netzansicht.
+Eine CAN-Messung (`*.mpcan.json`, Start ▸ Neu ▸ CAN-Messung oder Doppelklick im Projekt-Explorer) öffnen; **CAN ▸ Modus ▸ CANopen** schaltet auf die Netzansicht.
 Dann hängt ganz rechts der grüne Kontextreiter **CANopen** an (Netz, NMT an alle, gewählter Knoten mit NMT und DCF,
 SYNC). Das Netz steht im Abschnitt `canopen` der Messung:
 

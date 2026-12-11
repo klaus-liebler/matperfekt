@@ -541,11 +541,12 @@ Entscheidungen bei der Umsetzung (Claude, 11.12.2026; ändern Klaus' Ziel nicht,
     mit EDS, virtuell, Überwachungszeit); die App „CANopen“ ist eine Ansicht der App CAN-Analyse.
 13. **SYNC-Erzeuger** über einen Zeitgeber im Hauptthread statt `clock-worker.ts`: Für Beobachten und Lehre reicht die
     Genauigkeit (einige ms Schwankung); für harte Zyklen ist die Hardware zuständig. Bei Bedarf später in den Worker.
-14. **Eine App „CAN-Bus“ mit Modus und Kontextreiter** (Klaus, 11.12.2026): Statt eigener Apps für CANopen, OBD und
-    ISOBUS hat die App CAN-Bus (bisher CAN-Analyse) im Reiter CAN die Gruppe **Modus** (Trace, CANopen, später OBD-2,
-    ISOBUS). Je Modus hängt ganz rechts ein farbiger Kontextreiter an wie „Tabellenentwurf“ in Word (`contextual` in
-    `RibbonTab` der ui-shell); die Einstellungen des Trace stehen nur noch dort. Abschnitte 4, 7, 8 und 15.2 meinen mit
-    „App OBD-Diagnose“, „App ISOBUS-Diagnose“ und „App CANopen“ jetzt diesen Modus.
+14. **Keine App, ein Dateityp mit Modus und Kontextreiter** (Klaus, 11.12.2026): Die CAN-Messung ist wie ein Modell
+    ein Dateityp (Start ▸ Neu ▸ CAN-Messung, Doppelklick im Projekt-Explorer); die Einträge CAN-Analyse, CANopen,
+    OBD-Diagnose und ISOBUS-Diagnose im Reiter Apps und die Gruppe „Bussysteme“ entfallen. Die Ansicht hat im Reiter
+    CAN die Gruppe **Modus** (Trace, CANopen, später OBD-2, ISOBUS). Je Modus hängt ganz rechts ein farbiger Kontextreiter an wie „Tabellenentwurf“ in Word (`contextual` in
+    `RibbonTab` der ui-shell); die Einstellungen des Trace stehen nur noch dort. Abschnitte 1, 4, 7, 8 und 15.2 meinen mit
+    „App CAN-Analyse“, „App OBD-Diagnose“, „App ISOBUS-Diagnose“ und „App CANopen“ jetzt die CAN-Messung bzw. ihren Modus.
 
 ## 14. Ausbaustufen
 

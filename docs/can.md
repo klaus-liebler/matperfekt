@@ -195,11 +195,11 @@ Der Adapter aus dem Tab **Gerät** ist der erste Kanal (`can0`).
 - Tests: `web/test/can-hub.test.ts` (Ringpuffer, Filter, virtueller Bus, Sendesperren), Kanäle im Echtzeitlauf in
   `web/test/can.test.ts`, im Kern `CanBlockTests.KanaeleSindGetrennt`
 
-## App „CAN-Bus“: Trace und Mitschnitt
+## CAN-Messung: Trace und Mitschnitt
 
-**Apps ▸ Bussysteme ▸ CAN-Bus** öffnet eine **CAN-Messung** (Datei `*.mpcan.json` im Projekt; ohne eine im Projekt
-legt die App eine neue an, auch über Start ▸ Neu ▸ CAN-Messung). Die Datei hält die ganze Messkonfiguration und wird
-wie Modelle gespeichert (Strg+S, Rückgängig):
+Die **CAN-Messung** ist ein Dateityp wie ein Modell (`*.mpcan.json` im Projekt): anlegen mit **Start ▸ Neu ▸
+CAN-Messung**, öffnen per Doppelklick im Projekt-Explorer. Die Datei hält die ganze Messkonfiguration und wird wie
+Modelle gespeichert (Strg+S, Rückgängig):
 
 ```json
 {

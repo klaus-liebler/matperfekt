@@ -10,8 +10,6 @@ import { model } from '../model-store';
 import { scripts } from '../script/engine';
 import { output } from './output-panel';
 import { pickAndImportM } from '../project/m-import';
-import { createFile, openProjectFile } from '../project/editors';
-import { kindOf } from '../project/files';
 import { project } from '../project/project';
 import type { DiagramEditor } from '../ui/diagram';
 import { iconStyles, ribbonIconStyles } from './ribbon-icons';
@@ -165,25 +163,6 @@ async function characteristicApp() {
   if (id) app.openCharacteristic(id);
 }
 
-/** Bussysteme: offene CAN-Messung zeigen, sonst eine aus dem Projekt wählen oder neu anlegen (Dialog wie beim Signal Editor) */
-async function canMeasurement(app: string) {
-  const open = documents.active('can');
-  if (open) { documents.activate(open); return; }
-  if (!project.ready) {
-    await messageDialog({ title: app, message: ['Es ist kein Ordner offen.', 'Erst einen Projektordner öffnen; die CAN-Messung ist eine Datei darin (*.mpcan.json).'] });
-    return;
-  }
-  const NEW = ' neu';
-  const files = project.files.filter(f => kindOf(f) === 'can');
-  const pick = files.length ? await listDialog({ title: app, message: 'Welche CAN-Messung?', confirm: 'Öffnen',
-    items: [...files.map(f => ({ id: f, label: f, detail: 'CAN-Messung im Projekt', group: 'Im Projekt' })),
-      { id: NEW, label: 'Neue CAN-Messung', detail: 'mit einem virtuellen Kanal', group: 'Neu' }] }) : NEW;
-  if (pick === null) return;
-  if (pick === NEW) await createFile('can', undefined, 'Messung');
-  else await openProjectFile(pick);
-}
-
-const BUS = `<path d="M2 16h28" stroke="${SD}" stroke-width="2"/><path d="M2 20h28" stroke="${S}" stroke-width="2"/>`;
 
 export const APPS: MatApp[] = [
   {
@@ -233,12 +212,6 @@ export const APPS: MatApp[] = [
     description: 'Statische Kennlinie einer realen Strecke messen: Stellwert stufenweise erhöhen, je Stufe den Beharrungswert messen (Block „Kennlinie messen“ im offenen Modell)',
     icon: `${axes}<path d="M7 25h5v-5h5v-5h5v-3h5" fill="none" stroke="${SD}" stroke-width="1.2" stroke-dasharray="2 1.5"/><path d="M7 25C14 17 19 13 28 11" fill="none" stroke="${B}" stroke-width="2.5"/><g fill="${O}" stroke="${OD}"><circle cx="12" cy="20" r="2"/><circle cx="17" cy="15.5" r="2"/><circle cx="22" cy="12.8" r="2"/></g>`,
     start: characteristicApp,
-  },
-  {
-    id: 'can', title: 'CAN-Bus', group: 'Bussysteme', available: true,
-    description: 'CAN-Messung: Kanäle (slcan, candleLight, virtuell), Modus Trace (je Kennung oder fortlaufend, Filter, DBC, Mitschnitt) oder CANopen (Knoten, NMT, SDO, PDOs, EMCY); OBD-2 und ISOBUS folgen',
-    icon: `${BUS}<rect x="4" y="4" width="10" height="8" rx="1.5" fill="${B}" stroke="${BD}"/><rect x="18" y="4" width="10" height="8" rx="1.5" fill="${O}" stroke="${OD}"/><path d="M9 12v4M23 12v4" stroke="${SD}" stroke-width="2"/><path d="M6 24h3l2-3 2 5 2-2h11" fill="none" stroke="${G}" stroke-width="2"/>`,
-    start: () => canMeasurement('CAN-Bus'),
   },
   {
     id: 'rt-labor', title: 'Regelungstechnik-Labor', group: 'Lernen', place: 'learn', available: true,
