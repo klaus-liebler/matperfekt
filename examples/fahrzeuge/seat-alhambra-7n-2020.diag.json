@@ -1,0 +1,402 @@
+{
+  "format": "matperfekt-diag/1",
+  "fahrzeug": {
+    "marke": "SEAT",
+    "modell": "Alhambra",
+    "baujahr": 2020,
+    "typ": "7N",
+    "plattform": "PQ (PQ46), baugleich VW Sharan 7N",
+    "quelle": "opendbc: VOLKSWAGEN_SHARAN_MK2 = „Volkswagen Sharan 2018-22“ und „SEAT Alhambra 2018-20“, chassis_codes 7N, DBC vw_pq"
+  },
+  "diagnose": {
+    "protokoll": "UDS (ISO 14229) über ISO-TP (ISO 15765-2) am Diagnosestecker",
+    "bitrate": "automatisch erkennen (ISO 15765-4: 500 oder 250 kbit/s)",
+    "kennungen": "11 Bit; Antwort = Anfrage + 0x6A, außer Motor und Getriebe (Anfrage + 8, wie OBD)",
+    "quelle": "opendbc: VOLKSWAGEN_RX_OFFSET = 0x6a, Anfragen ohne rx_offset für engine/transmission",
+    "sfd": "unbekannt, beim ersten Fahrzeugscan am Gateway (Adresse 19) prüfen",
+    "sfd_quelle": "rosstech-sfd: SFD ab Modelljahr 2020/2021 je nach Modell"
+  },
+  "hinweise": [
+    "Nur Einträge mit Quelle. am_fahrzeug_geprueft = false heißt: aus der Quelle übernommen, am eigenen Fahrzeug noch nicht bestätigt.",
+    "Der Fahrzeugscan der App OBD-Diagnose ergänzt diese Datei: antwortende Steuergeräte, Teilenummern, Softwarestände, Codierung (Rohwert). Das Ergebnis bleibt im eigenen Projekt.",
+    "Herstellerdaten (ODX, Labeldateien von Diagnosewerkzeugen) gehören nicht in diese Datei; sie sind nicht frei."
+  ],
+  "quellen": {
+    "opendbc": {
+      "titel": "commaai/opendbc, opendbc/car/volkswagen (values.py, fingerprints.py), opendbc/car/uds.py",
+      "url": "https://github.com/commaai/opendbc",
+      "lizenz": "MIT",
+      "abgerufen": "2026-12-11"
+    },
+    "rosstech-sfd": {
+      "titel": "Ross-Tech Wiki: SFD",
+      "url": "https://wiki.ross-tech.com/wiki/index.php/SFD",
+      "lizenz": "nur verlinkt, Inhalt in eigenen Worten",
+      "abgerufen": "2026-12-11"
+    },
+    "vagcode-sharan": {
+      "titel": "VCDS-Auto-Scan eines VW Sharan 7N1, Modelljahr 2011 (Log 472)",
+      "url": "https://vagcode.info/en/brands/volkswagen/sharan/7N1/log-472.html",
+      "lizenz": "nur Adressen und Namen übernommen (Fakten)",
+      "abgerufen": "2026-12-11"
+    },
+    "vagcoding-ptt": {
+      "titel": "vag-coding.net: Alhambra (7N) – Mute Push-To-Talk button",
+      "url": "https://www.vag-coding.net/seat-cupra/alhambra-7n/alhambra-7n-mute-push-to-talk-button/",
+      "lizenz": "© vag-coding.net, nur Fakten in eigenen Worten",
+      "abgerufen": "2026-12-11"
+    },
+    "obdeleven-liste": {
+      "titel": "vag-coding.net: OBDeleven One-Click-Apps für Alhambra (7N) 2010-2022",
+      "url": "https://www.vag-coding.net/tutorials-information/obdeleven-one-click-apps-list/obdeleven-one-click-apps-list-alhambra-7n",
+      "lizenz": "nur Funktionsnamen (in eigenen Worten), keine technischen Angaben",
+      "abgerufen": "2026-12-11"
+    }
+  },
+  "steuergeraete": [
+    {
+      "adresse": "01",
+      "name": "Motorelektronik",
+      "anfrage": "0x7E0",
+      "antwort": "0x7E8",
+      "quelle": "opendbc (fingerprints.py, Sharan Mk2: Ecu.engine 0x7e0)",
+      "am_fahrzeug_geprueft": false
+    },
+    {
+      "adresse": "02",
+      "name": "Getriebeelektronik",
+      "anfrage": "0x7E1",
+      "antwort": "0x7E9",
+      "quelle": "opendbc (Ecu.transmission 0x7e1, für Sharan Mk2 ohne Eintrag)",
+      "am_fahrzeug_geprueft": false,
+      "anmerkung": "Antwortkennung Anfrage + 8 wie OBD, zu prüfen"
+    },
+    {
+      "adresse": "15",
+      "name": "Airbag",
+      "anfrage": "0x715",
+      "antwort": "0x77F",
+      "quelle": "opendbc (Sharan Mk2: Ecu.srs 0x715, rx_offset 0x6a)",
+      "am_fahrzeug_geprueft": false,
+      "schreiben": "gesperrt (sicherheitsrelevant, Schreiben in MatPerfekt nicht vorgesehen)"
+    },
+    {
+      "adresse": "44",
+      "name": "Lenkhilfe",
+      "anfrage": "0x712",
+      "antwort": "0x77C",
+      "quelle": "opendbc (Ecu.eps 0x712; für Sharan Mk2 ohne Firmware-Eintrag)",
+      "am_fahrzeug_geprueft": false,
+      "schreiben": "gesperrt (sicherheitsrelevant, Schreiben in MatPerfekt nicht vorgesehen)"
+    },
+    {
+      "adresse": "13",
+      "name": "Abstandsregelung (Radar)",
+      "anfrage": "0x757",
+      "antwort": "0x7C1",
+      "quelle": "opendbc (Sharan Mk2: Ecu.fwdRadar 0x757)",
+      "am_fahrzeug_geprueft": false,
+      "schreiben": "gesperrt (sicherheitsrelevant, Schreiben in MatPerfekt nicht vorgesehen)",
+      "anmerkung": "Adresse 13 nach VW-Nummerierung, zu prüfen"
+    },
+    {
+      "adresse": "03",
+      "name": "ABS/Bremsen",
+      "quelle": "vagcode-sharan",
+      "am_fahrzeug_geprueft": false,
+      "schreiben": "gesperrt (sicherheitsrelevant, Schreiben in MatPerfekt nicht vorgesehen)"
+    },
+    {
+      "adresse": "04",
+      "name": "Lenkwinkelsensor",
+      "quelle": "vagcode-sharan",
+      "am_fahrzeug_geprueft": false,
+      "schreiben": "gesperrt (sicherheitsrelevant, Schreiben in MatPerfekt nicht vorgesehen)"
+    },
+    {
+      "adresse": "08",
+      "name": "Klimaautomatik",
+      "quelle": "vagcode-sharan",
+      "am_fahrzeug_geprueft": false
+    },
+    {
+      "adresse": "09",
+      "name": "Zentralelektrik",
+      "quelle": "vagcode-sharan",
+      "am_fahrzeug_geprueft": false
+    },
+    {
+      "adresse": "10",
+      "name": "Einparkhilfe/Parklenkassistent",
+      "quelle": "vagcode-sharan",
+      "am_fahrzeug_geprueft": false
+    },
+    {
+      "adresse": "16",
+      "name": "Lenksäulenelektronik (Multifunktionslenkrad)",
+      "quelle": "vagcode-sharan, vagcoding-ptt",
+      "am_fahrzeug_geprueft": false
+    },
+    {
+      "adresse": "17",
+      "name": "Kombiinstrument",
+      "quelle": "vagcode-sharan",
+      "am_fahrzeug_geprueft": false
+    },
+    {
+      "adresse": "18",
+      "name": "Standheizung",
+      "quelle": "vagcode-sharan",
+      "am_fahrzeug_geprueft": false
+    },
+    {
+      "adresse": "19",
+      "name": "Diagnose-Interface/Gateway",
+      "quelle": "vagcode-sharan",
+      "am_fahrzeug_geprueft": false
+    },
+    {
+      "adresse": "25",
+      "name": "Wegfahrsperre",
+      "quelle": "vagcode-sharan",
+      "am_fahrzeug_geprueft": false,
+      "schreiben": "gesperrt (sicherheitsrelevant, Schreiben in MatPerfekt nicht vorgesehen)"
+    },
+    {
+      "adresse": "2E",
+      "name": "Media-Player",
+      "quelle": "vagcode-sharan",
+      "am_fahrzeug_geprueft": false
+    },
+    {
+      "adresse": "42",
+      "name": "Türelektronik Fahrer",
+      "quelle": "vagcode-sharan",
+      "am_fahrzeug_geprueft": false
+    },
+    {
+      "adresse": "46",
+      "name": "Komfortsystem",
+      "quelle": "vagcode-sharan",
+      "am_fahrzeug_geprueft": false
+    },
+    {
+      "adresse": "52",
+      "name": "Türelektronik Beifahrer",
+      "quelle": "vagcode-sharan",
+      "am_fahrzeug_geprueft": false
+    },
+    {
+      "adresse": "53",
+      "name": "Parkbremse",
+      "quelle": "vagcode-sharan",
+      "am_fahrzeug_geprueft": false,
+      "schreiben": "gesperrt (sicherheitsrelevant, Schreiben in MatPerfekt nicht vorgesehen)"
+    },
+    {
+      "adresse": "56",
+      "name": "Radio",
+      "quelle": "vagcode-sharan",
+      "am_fahrzeug_geprueft": false
+    },
+    {
+      "adresse": "61",
+      "name": "Batterieregelung",
+      "quelle": "vagcode-sharan",
+      "am_fahrzeug_geprueft": false
+    },
+    {
+      "adresse": "62",
+      "name": "Tür hinten links",
+      "quelle": "vagcode-sharan",
+      "am_fahrzeug_geprueft": false
+    },
+    {
+      "adresse": "72",
+      "name": "Tür hinten rechts",
+      "quelle": "vagcode-sharan",
+      "am_fahrzeug_geprueft": false
+    },
+    {
+      "adresse": "77",
+      "name": "Telefon",
+      "quelle": "vagcode-sharan",
+      "am_fahrzeug_geprueft": false
+    }
+  ],
+  "kennungen": [
+    {
+      "did": "F187",
+      "name": "Ersatzteilnummer des Herstellers",
+      "typ": "ascii",
+      "lesen": true,
+      "schreiben": false,
+      "quelle": "opendbc",
+      "anmerkung": "genormte Kennung (ISO 14229), Namen nach opendbc/car/uds.py"
+    },
+    {
+      "did": "F189",
+      "name": "Softwareversion des Herstellers",
+      "typ": "ascii",
+      "lesen": true,
+      "schreiben": false,
+      "quelle": "opendbc",
+      "anmerkung": "genormte Kennung (ISO 14229), Namen nach opendbc/car/uds.py"
+    },
+    {
+      "did": "F18C",
+      "name": "Seriennummer des Steuergeräts",
+      "typ": "ascii",
+      "lesen": true,
+      "schreiben": false,
+      "quelle": "opendbc",
+      "anmerkung": "genormte Kennung (ISO 14229), Namen nach opendbc/car/uds.py"
+    },
+    {
+      "did": "F190",
+      "name": "Fahrzeug-Identnummer (VIN)",
+      "typ": "ascii",
+      "lesen": true,
+      "schreiben": false,
+      "quelle": "opendbc",
+      "anmerkung": "genormte Kennung (ISO 14229), Namen nach opendbc/car/uds.py"
+    },
+    {
+      "did": "F191",
+      "name": "Hardwarenummer des Herstellers",
+      "typ": "ascii",
+      "lesen": true,
+      "schreiben": false,
+      "quelle": "opendbc",
+      "anmerkung": "genormte Kennung (ISO 14229), Namen nach opendbc/car/uds.py"
+    },
+    {
+      "did": "F197",
+      "name": "Systemname oder Motorart",
+      "typ": "ascii",
+      "lesen": true,
+      "schreiben": false,
+      "quelle": "opendbc",
+      "anmerkung": "genormte Kennung (ISO 14229), Namen nach opendbc/car/uds.py"
+    },
+    {
+      "did": "F19E",
+      "name": "Name der ODX-Datei",
+      "typ": "ascii",
+      "lesen": true,
+      "schreiben": false,
+      "quelle": "opendbc",
+      "anmerkung": "genormte Kennung (ISO 14229), Namen nach opendbc/car/uds.py"
+    },
+    {
+      "did": "F182",
+      "name": "Kennung der Anwendungsdaten",
+      "typ": "hex",
+      "lesen": true,
+      "schreiben": false,
+      "quelle": "opendbc",
+      "anmerkung": "genormte Kennung (ISO 14229), Namen nach opendbc/car/uds.py"
+    },
+    {
+      "did": "F18A",
+      "name": "Kennung des Zulieferers",
+      "typ": "ascii",
+      "lesen": true,
+      "schreiben": false,
+      "quelle": "opendbc",
+      "anmerkung": "genormte Kennung (ISO 14229), Namen nach opendbc/car/uds.py"
+    },
+    {
+      "did": "F18B",
+      "name": "Herstelldatum des Steuergeräts",
+      "typ": "hex",
+      "lesen": true,
+      "schreiben": false,
+      "quelle": "opendbc",
+      "anmerkung": "genormte Kennung (ISO 14229), Namen nach opendbc/car/uds.py"
+    },
+    {
+      "did": "F186",
+      "name": "aktive Diagnosesitzung",
+      "typ": "hex",
+      "lesen": true,
+      "schreiben": false,
+      "quelle": "opendbc",
+      "anmerkung": "genormte Kennung (ISO 14229), Namen nach opendbc/car/uds.py"
+    }
+  ],
+  "obd": {
+    "dienste": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "06",
+      "07",
+      "09",
+      "0A"
+    ],
+    "anmerkung": "genormter Teil, Verbrenner: Motor 0x7E0/0x7E8; unterstützte PIDs fragt die App ab"
+  },
+  "einstellungen": [
+    {
+      "steuergeraet": "16",
+      "name": "Sprechtaste (PTT) am Multifunktionslenkrad",
+      "art": "Langcodierung",
+      "byte": 1,
+      "bit": 3,
+      "werte": {
+        "1": "Lenkrad mit Sprechtaste verbaut",
+        "0": "nicht verbaut (Taste stumm)"
+      },
+      "quelle": "vagcoding-ptt",
+      "am_fahrzeug_geprueft": false,
+      "anmerkung": "Ort der Langcodierung (Kennung) ermittelt der Fahrzeugscan"
+    }
+  ],
+  "bekannte_funktionen": {
+    "quelle": "obdeleven-liste",
+    "anmerkung": "Was sich am Alhambra 7N laut der Liste einstellen lässt. Technische Umsetzung (Steuergerät, Byte/Bit oder Anpassungskanal) fehlt; je Funktion erst mit belegter Quelle und am Fahrzeug geprüft nach „einstellungen“ übernehmen.",
+    "licht": [
+      "Tagfahrlicht: Einstellungen, Anzeige im Kombiinstrument, im Fahrerinformationsdisplay, aus bei angezogener Handbremse, mit Kurvenlicht",
+      "Kurvenlicht, auch beim Rückwärtsfahren",
+      "Nebelscheinwerfer zusammen mit Fernlicht",
+      "Fernlichtassistent: Länderausführung, Erkennung innerorts, Geschwindigkeitsschwelle",
+      "Abblendlicht-Geschwindigkeitsschwelle, Autobahnlicht, Regenlicht",
+      "Coming/Leaving Home: Dauer, Art der Aktivierung, über Abblend- oder Nebellicht, automatisch",
+      "Fußraumbeleuchtung, LED-Kennzeichenleuchten, Standlicht dauerhaft",
+      "Notbremsblinken, auch mit Anhänger",
+      "Scheinwerferreinigung"
+    ],
+    "komfort": [
+      "Automatisch verriegeln/entriegeln, Zentralverriegelung mit Zündung, akustische Bestätigung",
+      "Spiegel: Anklappen, Absenken beim Rückwärtsfahren",
+      "Fensterbedienung über Fernbedienung, Schließen bei Regen",
+      "Komfortblinken",
+      "Umluftspeicher, Sitzheizungsspeicher Fahrer, Heizzeit Scheiben und Spiegel",
+      "Einstiegshilfe"
+    ],
+    "wischer": [
+      "Heckwischer beim Rückwärtsgang",
+      "Nachwischen (Tropfenwischen) vorne und hinten",
+      "Wischersteuerung",
+      "Anzeige Waschwasserstand"
+    ],
+    "anzeige_warnungen": [
+      "Zeigertest beim Einschalten",
+      "Gurtwarnung",
+      "Bremsbelagverschleißanzeige",
+      "Fahrschulmodus"
+    ],
+    "service": [
+      "Service zurücksetzen: Inspektion, Ölwechsel; Intervall und Strecke; Ölsorte",
+      "Bremsbelagwechsel",
+      "Prüfmodus, Lüftertest, Heizungstest"
+    ],
+    "infotainment": [
+      "RNS 310/315/510: Bluetooth, Entwicklermenü, Thema, Sprachbedienung, Tempolimit-Anzeige, Rückfahrkamera, Darstellung Einparkhilfe",
+      "Sprechtaste (siehe einstellungen)",
+      "Neustart Multimedia"
+    ]
+  }
+}
