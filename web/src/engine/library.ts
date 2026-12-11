@@ -103,6 +103,22 @@ export function canSignals(dbc: string, message: string): string[] {
 }
 const canPorts = (r: Resolved) => Math.max(1, Math.min(64, canSignals(r.s?.DBC ?? '', r.s?.Botschaft ?? '').length));
 const canNames = (r: Resolved) => canSignals(r.s?.DBC ?? '', r.s?.Botschaft ?? '').join(', ') || 'keine Signale gefunden';
+
+/** Einträge einer PDO-Abbildung („Index:Subindex Datentyp Name“ je Zeile, # Kommentar): Namen; Zählung wie CanopenMap.Count in C# */
+export function canopenMapNames(text: string): string[] {
+  return text.split('\n').map(l => l.replace(/#.*/, '').trim()).filter(Boolean).map(l => { const p = l.split(/\s+/); return p[2] ?? p[0]; });
+}
+const canopenPorts = (r: Resolved) => Math.max(1, Math.min(64, canopenMapNames(r.s?.Abbildung ?? '').length));
+const canopenNames = (r: Resolved) => canopenMapNames(r.s?.Abbildung ?? '').join(', ') || 'Abbildung leer';
+/** Vorgaben: TPDO 3 und RPDO 3 der Factory Control Unit (examples/canopen/FactoryControlUnit.eds) */
+const FCU_TPDO3 = '6032:01 UNSIGNED32 CAN_TX_COUNT\n6032:02 UNSIGNED32 CAN_RX_COUNT';
+const FCU_RPDO3 = '7028:01 UNSIGNED16 CONVEYOR_PWM\n7028:02 UNSIGNED16 COMPRESSOR_PWM';
+const CANOPEN_PARAMS = (tpdo: boolean): ParamDef[] => [
+  { name: 'Knoten', default: 32, help: 'Node-ID des Knotens (1 … 127); 32 (20h) ist die Factory Control Unit' },
+  { name: 'PDO', default: 3, help: `${tpdo ? 'TPDO' : 'RPDO'}-Nummer 1 … 4 der vorbelegten Zuordnung (Kennung ${tpdo ? '180h' : '200h'} + 100h·(PDO−1) + Knoten)` },
+  { name: 'COB_ID', default: 0, help: 'Andere Kennung (dezimal, z. B. 1056 für 420h); 0: vorbelegte Kennung aus Knoten und PDO' },
+  { name: 'Abbildung', default: tpdo ? FCU_TPDO3 : FCU_RPDO3, code: true, help: 'Je Zeile ein Eintrag „Index:Subindex Datentyp Name“ (hex), in der Reihenfolge im PDO, zusammen höchstens 8 Byte. Die App CANopen kopiert sie aus der EDS (Knopf „Abbildung kopieren“). Siehe Hilfe „CANopen“' },
+  { name: 'Kanal', default: '', coreText: true, help: 'Kanal im CAN-Hub (z. B. can0, virtuell0); leer: der erste Kanal' }];
 /** Beispiel-DBC der CAN-Blöcke (wie in docs/can.md) */
 export const CAN_DBC = `VERSION ""
 BU_: Steuerung Motor
@@ -554,6 +570,22 @@ export const library: BlockType[] = [
     range: r => `Eingänge: ${canNames(r)}; gerundet und auf den darstellbaren Rohwert begrenzt`,
     params: [...CAN_PARAMS.map(p => p.name === 'Botschaft' ? { ...p, default: 'Sollwert' } : p),
       { name: 'Periode', default: 0, help: 'Abstand der Sendungen in s. 0: Zykluszeit aus der DBC (GenMsgCycleTime), ohne die jeder Schritt' }] },
+  // CANopen (Simulation/CanopenBlocks.cs, docs/canopen.md): PDOs nach einer Abbildung, SDO lesen zyklisch. Nur Simulation.
+  { type: 'CanopenPdoReceive', category: 'Hardware', label: 'CANopen PDO empfangen', inputs: 0, outputs: r => canopenPorts(r) + (r.p.Zaehler_ausgeben ? 1 : 0), directFeedthrough: false,
+    range: r => `Ausgänge: ${canopenNames(r)}${r.p.Zaehler_ausgeben ? ', Zähler' : ''} (Werte des neuesten TPDO)`,
+    params: [...CANOPEN_PARAMS(true), { name: 'Anfangswert', default: 0, help: 'Ausgänge, bis das erste PDO kommt' },
+      { name: 'Zaehler_ausgeben', default: 0, check: true, help: 'Zusätzlicher letzter Ausgang: Zahl der bisher empfangenen PDOs' }] },
+  { type: 'CanopenPdoSend', category: 'Hardware', label: 'CANopen PDO senden', inputs: r => canopenPorts(r), outputs: 0, directFeedthrough: true,
+    range: r => `Eingänge: ${canopenNames(r)}; ganzzahlige Typen gerundet und begrenzt. Der Knoten übernimmt RPDOs nur in OPERATIONAL`,
+    params: [...CANOPEN_PARAMS(false), { name: 'Periode', default: 0.1, help: 'Abstand der Sendungen in s; 0: jeder Schritt' }] },
+  { type: 'CanopenSdoRead', category: 'Hardware', label: 'CANopen SDO lesen', inputs: 0, outputs: 2, directFeedthrough: false,
+    range: 'Ausgang 1: Wert (bis 4 Byte, beschleunigte Übertragung), Ausgang 2: Fehler (0 in Ordnung, sonst Abbruchcode; 84148224 = 05040000h Zeitüberschreitung)',
+    params: [{ name: 'Knoten', default: 32, help: 'Node-ID des Knotens (1 … 127)' },
+      { name: 'Objekt', default: '1018:02', coreText: true, help: 'Index:Subindex hex, z. B. 1018:02 (Produktcode) oder 6000:07' },
+      { name: 'Datentyp', default: 'UNSIGNED32', coreText: true, help: 'BOOLEAN, INTEGER8/16/24/32, UNSIGNED8/16/24/32, REAL32 (wie in der EDS)' },
+      { name: 'Periode', default: 0.5, help: 'Abstand der Anfragen in s (> 0). Kommt bis zur nächsten Anfrage keine Antwort: Fehler Zeitüberschreitung' },
+      { name: 'Anfangswert', default: 0, help: 'Wert, bis die erste Antwort kommt' },
+      { name: 'Kanal', default: '', coreText: true, help: 'Kanal im CAN-Hub; leer: der erste' }] },
   // Eingänge R, G, B je 0 bis 255. Der Block zeigt die Farbe auch ohne Gerät.
   { type: 'RgbLed', category: 'Hardware', label: 'On Board RGB LED', inputs: 3, outputs: 0, directFeedthrough: true, record: true,
     range: 'Eingänge R, G, B je 0 … 255 (8 Bit); gerundet, außerhalb begrenzt. Helligkeit 0 … 100 %',

@@ -35,9 +35,12 @@ export function kept(m: Model, r: SimResult) {
   return `, Speicher ${span.toFixed(0)} von ${full} s`;
 }
 
+/** Blöcke am CAN-Bus des Laufs (CanBlocks.cs, CanopenBlocks.cs) */
+export const CAN_BLOCKS = new Set(['CanReceive', 'CanSend', 'CanopenPdoReceive', 'CanopenPdoSend', 'CanopenSdoRead']);
+
 /** Kanäle der CAN-Blöcke (Parameter Kanal) für den Kern: Eintrag 0 ist der leere Name = erster Kanal des Hubs */
 export function canChannels(m: Model): string[] {
-  const names = m.blocks.filter(b => b.type === 'CanReceive' || b.type === 'CanSend').map(b => String(b.params.Kanal ?? '').trim()).filter(Boolean);
+  const names = m.blocks.filter(b => CAN_BLOCKS.has(b.type)).map(b => String(b.params.Kanal ?? '').trim()).filter(Boolean);
   return ['', ...new Set(names)];
 }
 
@@ -90,7 +93,7 @@ export class Realtime implements LiveRun {
       else if (r.header.error !== undefined) this.error = new SimulationError(r.header.error, r.header.blockId ?? undefined);
     });
     this.settled = this.started;
-    if (model.blocks.some(b => b.type === 'CanReceive' || b.type === 'CanSend'))
+    if (model.blocks.some(b => CAN_BLOCKS.has(b.type)))
       // Alle Kanäle des Hubs; welche Botschaft zu welchem Block gehört, entscheidet die Kanalnummer im Kern
       this.canOff = hub.subscribe(f => { if (!f.tx && this.canIn.length < 10000) this.canIn.push(f); });
   }

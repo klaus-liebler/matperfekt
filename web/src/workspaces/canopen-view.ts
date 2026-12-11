@@ -9,6 +9,7 @@ import type { CanSession } from '../can/session';
 import { NMT_LABEL, errorRegisterText, type NmtCommand } from '../can/canopen/protocol';
 import { abortText, objText, SdoError, type SdoMode } from '../can/canopen/sdo';
 import { valueText, writeDcf, type OdObject, type OdVar } from '../can/canopen/eds';
+import type { PdoConfig } from '../can/canopen/pdo';
 
 const hex = (n: number, w: number) => n.toString(16).toUpperCase().padStart(w, '0');
 
@@ -150,9 +151,17 @@ export class CanopenView extends LitElement {
   private pdoList(id: number) {
     const n = this.net.master?.nodes.get(id);
     if (!n?.pdo.size) return nothing;
-    return html`<div class="co-pdo"><b>PDOs Knoten ${id}</b><table class="log-table ca-table"><thead><tr><th>PDO</th><th>Kennung</th><th>Werte</th></tr></thead><tbody>
+    return html`<div class="co-pdo"><b>PDOs Knoten ${id}</b><table class="log-table ca-table"><thead><tr><th>PDO</th><th>Kennung</th><th>Werte</th><th></th></tr></thead><tbody>
       ${[...n.pdo.entries()].sort((a, b) => a[0] - b[0]).map(([cobId, p]) => html`<tr><td>${p.cfg.dir === 'tx' ? 'TPDO' : 'RPDO'}${p.cfg.num}</td><td class="can-data">${hex(cobId, 3)}</td>
-        <td>${p.values.map(v => `${v.name} = ${v.text}`).join(', ')}</td></tr>`)}</tbody></table></div>`;
+        <td>${p.values.map(v => `${v.name} = ${v.text}`).join(', ')}</td>
+        <td><button class="ui-btn" title="Abbildung für die Blöcke „CANopen PDO empfangen/senden“ in die Zwischenablage" @click=${() => void this.copyMap(p.cfg)}>Abbildung kopieren</button></td></tr>`)}</tbody></table></div>`;
+  }
+
+  /** Abbildung als Text für die Blöcke (Simulation/CanopenBlocks.cs): „Index:Subindex Datentyp Name“ je Zeile */
+  private async copyMap(cfg: PdoConfig) {
+    const text = cfg.map.filter(e => e.v).map(e => `${hex(e.index, 4)}:${hex(e.sub, 2)} ${e.v!.type.name} ${e.name.replace(/\s+/g, '_')}`).join('\n');
+    try { await navigator.clipboard.writeText(text); log('CANopen', `Abbildung von ${cfg.dir === 'tx' ? 'TPDO' : 'RPDO'}${cfg.num} kopiert: im Block „CANopen PDO ${cfg.dir === 'tx' ? 'empfangen' : 'senden'}“ unter Abbildung einfügen`); }
+    catch (e) { log('CANopen', `Zwischenablage: ${(e as Error).message}`, 'error'); }
   }
 
   private emcyList() {

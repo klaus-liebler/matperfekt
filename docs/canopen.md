@@ -9,7 +9,8 @@ Indizes und dasselbe Verhalten wie im Konzept der FCU (siehe unten).
   -Server), `eds.ts` (EDS/DCF lesen und schreiben), `pdo.ts` (PDO-Abbildung), `node.ts` (virtueller Knoten),
   `fcu.ts` (Factory Control Unit), `master.ts` (Netz aus Sicht des Testers), `network.ts` (Netz einer CAN-Messung);
   Ansicht `web/src/workspaces/canopen-view.ts`
-- Tests: `web/test/canopen.test.ts` (alles gegen den virtuellen Knoten, ohne Browser)
+- Tests: `web/test/canopen.test.ts` (alles gegen den virtuellen Knoten, ohne Browser), e2e `web/test/e2e-canopen.mjs`,
+  Blöcke `dotnet/MatPerfekt.Tests/CanopenBlockTests.cs`
 - Quellen: Wikipedia „CANopen“, Doku und Quelltext von CANopenNode (Apache-2.0) und python-canopen (MIT), in eigenen
   Worten; keine Texte aus den CiA-Normen. Abbruchcodes und EMCY-Gruppen mit Quelle im Code.
 
@@ -60,6 +61,37 @@ eine Anfrage schickt); Knotenliste, Heartbeat-Überwachung, EMCY und PDO-Werte l
 Im **Trace** (Ansicht Trace) erscheint bei einem CANopen-Netz die Spalte **CANopen**: NMT-Befehl, SYNC, Boot-up und
 Heartbeat mit Zustand, EMCY mit Klartext, SDO-Anfrage und -Antwort mit Index:Subindex und Abbruch, PDOs mit Namen und
 Werten aus der EDS.
+
+## Blöcke
+
+Drei Blöcke unter **Hardware** bringen CANopen ins Modell. Sie laufen wie „CAN empfangen/senden“ auf dem Bus des Laufs:
+ohne Adapter im Modell selbst, in **Echtzeit** über den Kanal des CAN-Hubs (Parameter Kanal), auch gegen den virtuellen
+Knoten einer offenen CAN-Messung. Auf dem Gerät laufen sie nicht.
+
+| Block | Ports | Parameter |
+|---|---|---|
+| **CANopen PDO empfangen** | je Eintrag der Abbildung ein Ausgang (Wert des neuesten TPDO), wahlweise Zähler | Knoten, PDO (1 … 4), COB_ID (0: vorbelegt, 180h + 100h·(PDO−1) + Knoten), Abbildung, Kanal, Anfangswert |
+| **CANopen PDO senden** | je Eintrag ein Eingang | Knoten, PDO (RPDO 1 … 4: 200h + 100h·(PDO−1) + Knoten), COB_ID, Abbildung, Kanal, Periode |
+| **CANopen SDO lesen** | Wert, Fehler (0 oder Abbruchcode) | Knoten, Objekt (`1018:02`), Datentyp, Periode, Kanal, Anfangswert |
+
+Die **Abbildung** steht als Text im Block, eine Zeile je Eintrag in der Reihenfolge im PDO: `Index:Subindex Datentyp
+Name` (Index und Subindex hex, `#` leitet einen Kommentar ein), zusammen höchstens 8 Byte. Vorgabe ist TPDO 3 bzw.
+RPDO 3 der Factory Control Unit:
+
+```
+6032:01 UNSIGNED32 CAN_TX_COUNT
+6032:02 UNSIGNED32 CAN_RX_COUNT
+```
+
+In der App CANopen kopiert **Abbildung kopieren** neben jedem PDO den Text aus der EDS des Knotens. Ganzzahlige Typen
+werden beim Senden gerundet und auf ihren Bereich begrenzt. Der Knoten übernimmt RPDOs nur in OPERATIONAL (NMT Start).
+
+**SDO lesen** fragt alle Periode s an (beschleunigte Übertragung, bis 4 Byte) und gibt den Wert und den Fehler aus:
+0 in Ordnung, sonst der Abbruchcode des Knotens (z. B. 06020000h „Objekt gibt es nicht“) oder 05040000h, wenn bis
+zur nächsten Anfrage keine Antwort kam. Bietet der Knoten eine segmentierte Antwort an (mehr als 4 Byte), bricht der
+Block sie mit 06070012h ab. Der Wert bleibt bei Fehlern stehen.
+
+- Code: `dotnet/MatPerfekt.Compiler/Simulation/CanopenBlocks.cs`, Tests `dotnet/MatPerfekt.Tests/CanopenBlockTests.cs`
 
 ## Virtueller Knoten
 

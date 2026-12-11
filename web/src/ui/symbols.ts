@@ -300,6 +300,8 @@ function draw(bt: BlockType, p: (name: string) => ParamValue, h: number): { w: n
     // Kennlinie messen: Treppe aus Stufen mit Messpunkten, darunter der Name
     case 'CharacteristicSweep': return { w: 100, art: '<path d="M20 26H32V20H44V15H56V12H68V10H80" stroke-dasharray="2 2"/><path d="M32 26C44 18 56 12 80 9"/>'
       + [[32, 26], [44, 20], [56, 15], [68, 12], [80, 10]].map(([x, y]) => `<circle cx="${x}" cy="${y - 1}" r="1.8"/>`).join('') + text(50, 36, 'Kennlinie', 'small') };
+    case 'CanopenPdoReceive': case 'CanopenPdoSend': return { w: 100, art: text(50, 17, `CANopen ${bt.type === 'CanopenPdoSend' ? 'RPDO' : 'TPDO'}${shown(p('PDO'))}`, 'small') + text(50, 32, `Knoten ${shown(p('Knoten'))}`) };
+    case 'CanopenSdoRead': return { w: 100, art: text(50, 17, 'CANopen SDO', 'small') + text(50, 32, `${shown(p('Knoten'))}: ${cut(shown(p('Objekt')), 9)}`) };
     case 'CanReceive': case 'CanSend': return { w: 100, art: text(50, 17, `CAN ${bt.type === 'CanSend' ? 'senden' : 'empfangen'}${shown(p('Kanal')) ? ` (${cut(shown(p('Kanal')), 10)})` : ''}`, 'small') + text(50, 32, cut(shown(p('Botschaft')) || '(erste)', 14)) };
     default: return label(bt.label ?? bt.type);
   }

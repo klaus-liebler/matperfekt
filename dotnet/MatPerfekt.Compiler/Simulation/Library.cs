@@ -35,6 +35,7 @@ public static class Library
         ["RSFlipFlop"] = () => new RsFlipFlop(), ["DFlipFlop"] = () => new DFlipFlop(), ["JKFlipFlop"] = () => new JkFlipFlop(), ["Monoflop"] = () => new Monoflop(),
         ["Counter"] = () => new Counter(), ["TruthTable"] = () => new TruthTable(), ["SampleHold"] = () => new SampleHold(), ["Statistics"] = () => new Statistics(), ["Extremum"] = () => new Extremum(),
         ["StateChart"] = () => new StateChartBlock(), ["FuzzyLogic"] = () => new FuzzyBlock(), ["CanReceive"] = () => new CanReceive(), ["CanSend"] = () => new CanSend(),
+        ["CanopenPdoReceive"] = () => new CanopenPdoReceive(), ["CanopenPdoSend"] = () => new CanopenPdoSend(), ["CanopenSdoRead"] = () => new CanopenSdoRead(),
     };
 
     public static IEnumerable<string> Names => Types.Keys;

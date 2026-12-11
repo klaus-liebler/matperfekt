@@ -545,3 +545,17 @@ describe('CANopen in der CAN-Messung', () => {
     session.close();
   });
 });
+
+describe('CANopen-Blöcke in der Bibliothek', () => {
+  it('zählt Ports aus der Abbildung wie der Kern und nimmt die FCU als Vorgabe', async () => {
+    const { canopenMapNames } = await import('../src/engine/library');
+    expect(canopenMapNames('# Kopf\n6032:01 UNSIGNED32 CAN_TX_COUNT\n\n6032:02 UNSIGNED32 CAN_RX_COUNT # Zähler\n7028:01 UNSIGNED16')).toEqual(['CAN_TX_COUNT', 'CAN_RX_COUNT', '7028:01']);
+    const { CAN_BLOCKS } = await import('../src/engine/realtime');
+    expect([...CAN_BLOCKS]).toContain('CanopenSdoRead');
+    // Vorgabe des Empfangen-Blocks passt zur EDS der FCU (TPDO 3)
+    const tpdo3 = pdoConfigs(fcuDictionary()).find(p => p.dir === 'tx' && p.num === 3)!;
+    expect(tpdo3.map.map(e => `${e.index.toString(16)}:${e.sub} ${e.v!.type.name} ${e.name}`)).toEqual(['6032:1 UNSIGNED32 CAN_TX_COUNT', '6032:2 UNSIGNED32 CAN_RX_COUNT']);
+    const rpdo3 = pdoConfigs(fcuDictionary()).find(p => p.dir === 'rx' && p.num === 3)!;
+    expect(rpdo3.map.map(e => e.name)).toEqual(['CONVEYOR_PWM', 'COMPRESSOR_PWM']);
+  });
+});

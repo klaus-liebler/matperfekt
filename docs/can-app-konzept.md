@@ -1,6 +1,6 @@
 # Konzept: CAN-Analyse, OBD-2 und ISOBUS in MatPerfekt
 
-Stand 11.12.2026, Umsetzung läuft (B1 CAN-Hub, B2 App CAN-Analyse, B3 CANopen ohne C#-Teil fertig). Vorbild ist [CANgaroo](https://github.com/Schildkroet/CANgaroo), ein
+Stand 11.12.2026, Umsetzung läuft (B1 CAN-Hub, B2 App CAN-Analyse, B3/B3b CANopen fertig). Vorbild ist [CANgaroo](https://github.com/Schildkroet/CANgaroo), ein
 quelloffener CAN-Analysator (Qt, Desktop). Ziel: dieselben Funktionen als App in MatPerfekt, im Browser, mit den
 Adaptern, die MatPerfekt schon über WebUSB und Web Serial anspricht, und mit C# statt Python als Skriptsprache.
 Dazu vollständige Diagnose und Einstellmöglichkeit für **OBD-2** (Fahrzeug) und **ISOBUS** (Landtechnik), beide mit
@@ -531,11 +531,12 @@ Entscheidungen bei der Umsetzung (Claude, 11.12.2026; ändern Klaus' Ziel nicht,
 
 10. **Abgleich mit der FCU:** Node-ID 20h, 500 kbit/s, Identität und Anwendungsindizes wie die FCU; die FCU hat noch keine
     EDS, deshalb erzeugt `tools/fcu-eds.mjs` eine Vorschau aus ihrem CoE-Objektverzeichnis (Abschnitt 15.5).
-11. **B3 geteilt:** B3 ist der TypeScript-Teil (Protokoll, SDO, EDS/DCF, PDO, virtueller Knoten, Master, App, Trace-Spalte).
-    B3b bringt die C#-Seite: Blöcke „CANopen PDO empfangen/senden“ und „CANopen SDO lesen“ sowie die Teile von `CanOpen`
-    im Skript, die ohne Warten auskommen (`Eds.Load`, PDO zerlegen). Alles, was im Skript auf eine Antwort vom Bus wartet
-    (`Sdo.Read/Write`, `OnPdo`, `OnEmcy`, `OnHeartbeat`), kommt mit der ereignisgesteuerten `Can`-API in B8
-    (Entscheidung 1), damit es nur einen Mechanismus gibt.
+11. **B3 geteilt:** B3 ist der TypeScript-Teil (Protokoll, SDO, EDS/DCF, PDO, virtueller Knoten, Master, App, Trace-Spalte),
+    B3b die Blöcke „CANopen PDO empfangen/senden“ und „CANopen SDO lesen“ im C#-Kern. Die PDO-Abbildung steht als Text
+    im Block (`Index:Subindex Datentyp Name`), nicht die ganze EDS (die der FCU hat 160 KB); die App kopiert sie aus der
+    EDS. `CanOpen` im Skript (`Eds.Load`, `Sdo.Read/Write`, `OnPdo`, `OnEmcy`, `OnHeartbeat`) kommt geschlossen mit der
+    ereignisgesteuerten `Can`-API in B8 (Entscheidung 1), damit es dafür nur einen Mechanismus und einen EDS-Leser
+    im Kern gibt.
 12. **Kein eigener Dateityp:** Das CANopen-Netz steht im Abschnitt `canopen` der CAN-Messung (Kanal, SYNC-Zyklus, Knoten
     mit EDS, virtuell, Überwachungszeit); die App „CANopen“ ist eine Ansicht der App CAN-Analyse.
 13. **SYNC-Erzeuger** über einen Zeitgeber im Hauptthread statt `clock-worker.ts`: Für Beobachten und Lehre reicht die
@@ -548,12 +549,12 @@ Entscheidungen bei der Umsetzung (Claude, 11.12.2026; ändern Klaus' Ziel nicht,
 | B1 | CAN-Hub mit Kanälen, virtueller Kanal, Blöcke mit Parameter Kanal | Grundlage, alles Vorhandene läuft weiter |
 | B2 | Dokument CAN-Messung, App-Eintrag, Ribbon, Trace mit beiden Modi, Filter | erste nutzbare App |
 | B3 | **CANopen** (Abschnitt 15): App „CANopen“, NMT, Heartbeat/Node Guarding, EMCY, SYNC, SDO-Client, EDS/DCF, PDOs im Trace und in der Ansicht, virtueller Knoten und virtuelle FCU | CANopen-Netze einrichten und beobachten (fertig) |
-| B3b | CANopen in C#: Blöcke „CANopen PDO empfangen/senden“, „CANopen SDO lesen“, `CanOpen.Eds.Load` und PDO zerlegen im Skript | CANopen im Modell und Echtzeitlauf |
+| B3b | CANopen in C#: Blöcke „CANopen PDO empfangen/senden“, „CANopen SDO lesen“ | CANopen im Modell und Echtzeitlauf (fertig) |
 | B4 | Diagnoseschicht: ISO-TP, J1939-TP, Adressvergabe, J1939-Ansicht im Trace, virtuelle Steuergeräte | Grundlage für OBD und ISOBUS |
 | B5 | App OBD-Diagnose: Live-Daten (Dienst 01), Fehlerspeicher (03/07/0A/04), Fahrzeugdaten (09), `Obd` im Skript, Block „OBD-PID lesen“ | OBD-2 vollständig im genormten Teil |
 | B6 | App ISOBUS-Diagnose: Teilnehmerliste, DM1/DM2/DM3/DM11, Identifikation, `Isobus` im Skript, Maschinendaten als Signale | ISOBUS-Diagnose |
 | B7 | Sendeliste mit DBC-Signalen, Signale/Graphen, Buslast, Daten-Inspektor | Grundausstattung von CANgaroo |
-| B8 | C#-Skripte mit `Can`-API (ereignisgesteuert), Autostart, Doku-Beispiele; ASC und CSV | Python-Skripting ersetzt |
+| B8 | C#-Skripte mit `Can`-API (ereignisgesteuert) und `CanOpen` (Eds, Sdo, OnPdo, OnEmcy), Autostart, Doku-Beispiele; ASC und CSV | Python-Skripting ersetzt |
 | E1 | UDS generisch (10, 22, 2E, 19, 14, 31, 27, 2F) mit `*.diag.json` | Einstellen über OBD-Stecker |
 | E2 | ISOBUS Task Controller (DDOP, Prozessdaten) in beide Richtungen, ETP, Blöcke „Prozessdaten“, „ISOBUS-Anbaugerät“ | Einstellen über TC, Modell als Anbaugerät |
 | E3 | ISOBUS Virtual Terminal im Browser | Einstellen jedes Geräts über seine eigene Oberfläche |
