@@ -20,7 +20,7 @@ dem MatPerfekt-Kern gekoppelt (Signale, Skript, Blöcke, Echtzeitlauf).
 - **C#-Skripte statt Python** laufen ereignisgesteuert (`bus.OnReceive(...)`, `bus.Every(ms, ...)`), weil Skripte in
   einem Web Worker laufen und dort ohne `SharedArrayBuffer` nicht blockierend auf Botschaften warten können. Das passt
   zum vorhandenen Muster `Live(dt => ...)`. Blockierendes `Receive(timeout)` wie in CANgaroo ginge nur mit
-  Cross-Origin-Isolation (Frage 1 in Abschnitt 13).
+  Cross-Origin-Isolation (Entscheidung 1 in Abschnitt 13: erst ereignisgesteuert).
 - **OBD-2 und ISOBUS** (Wunsch von Klaus, 11.12.2026: für die Hochschule fast noch wichtiger) bekommen je eine eigene
   App, **OBD-Diagnose** und **ISOBUS-Diagnose**, auf demselben CAN-Hub. Darunter liegt eine gemeinsame
   **Diagnoseschicht**: Transportprotokolle (ISO-TP, J1939/ISO 11783-TP und -ETP), Adressvergabe, UDS-Dienste, und die
@@ -359,6 +359,28 @@ Tabelle `obd-pids.json` wird aus diesen Angaben neu geschrieben (Fakten, keine k
 einen Test mit einem Beispiel-Antwortframe. Herstellerspezifische Fehlertexte gibt es nicht; die App zeigt dann den
 Code und die genormte Kategorie.
 
+### 7.4 Fahrzeugvorlagen (`*.diag.json`)
+
+Je Fahrzeug eine Datei unter `examples/fahrzeuge/`, Format `matperfekt-diag/1`: Fahrzeug und Plattform, Diagnoseweg
+(Protokoll, Kennungen, SFD), Steuergeräte (VW-Adresse, Name, Anfrage-/Antwortkennung, Schreibschutz), lesbare Kennungen
+(DIDs), Einstellungen (Steuergerät, Art, Byte/Bit oder Kennung, Werte) und eine Liste bekannter Funktionen ohne
+technische Angaben. **Jeder Eintrag nennt seine Quelle** und ob er am eigenen Fahrzeug geprüft ist.
+
+| Fahrzeug | Stand der Vorlage |
+|---|---|
+| SEAT Alhambra 7N (2020), PQ-Plattform wie VW Sharan 7N | 25 Steuergeräte (Adressen aus einem öffentlichen Auto-Scan eines Sharan 7N, Kennungen für Motor, Getriebe, Airbag, Lenkung, Radar aus opendbc), genormte DIDs, 1 Einstellung mit Byte/Bit (Sprechtaste), rund 70 bekannte Funktionen ohne technische Angaben. SFD: am Fahrzeug prüfen |
+| VW ID.7 (2027), MEB | 5 Steuergeräte (Kennungen vom ID.4 aus opendbc, am ID.7 zu prüfen), genormte DIDs. **SFD2**: Codierung und Anpassung brauchen die Online-Freischaltung des Herstellers; MatPerfekt liest nur und umgeht den Schutz nicht |
+
+Warum nicht „alle“ Einstellungen: Die vollständigen Codier- und Anpassungstabellen stehen in Herstellerdaten (ODX) und
+in den Labeldateien kommerzieller Diagnosewerkzeuge. Beides ist nicht frei und darf nicht in das öffentliche Repo.
+Frei verfügbar sind Einzelanleitungen und Funktionslisten; daraus kommt nur, was eine Quelle technisch belegt.
+
+**Fahrzeugscan** (App OBD-Diagnose, Stufe B4) füllt die Vorlage am eigenen Fahrzeug: alle VW-Adressen anfragen,
+antwortende Steuergeräte mit genormten DIDs (Teilenummer, Software, Hardware, Systemname, ODX-Name), Fehlerspeicher,
+Rohwert der Codierung. Das Ergebnis `<fahrzeug>.scan.diag.json` bleibt im Projekt des Nutzers (enthält die VIN) und geht
+nicht ins Repo. Schreiben geht nur auf Einträge in `einstellungen` mit Quelle, nie auf Steuergeräte mit Schreibschutz
+(Airbag, Bremse, Lenkung, Fahrerassistenz, Wegfahrsperre), und immer mit Rücksicherung des alten Werts.
+
 ## 8. ISOBUS (ISO 11783): Diagnose und Einstellen
 
 ### 8.1 Grundlage
@@ -429,7 +451,7 @@ Fahrtrichtung, als Signale.
 
 ### 8.5 Quellen und Lizenz
 
-ISO 11783 und J1939 sind kostenpflichtig; welche Teile an der Hochschule vorliegen, klärt Frage 5. Als quelloffene
+ISO 11783 und J1939 sind kostenpflichtig; an der Hochschule liegen sie nicht vor (Entscheidung 5), also nur öffentliche Quellen. Als quelloffene
 Bezugsimplementierung bietet sich **AgIsoStack++** an (MIT-Lizenz, mit EUPL vereinbar), um Abläufe (Adressvergabe,
 TP/ETP, VT, TC) und Testfälle nachzuvollziehen; übernommene Teile kommen mit Herkunft in `THIRD-PARTY.md`. Die
 DDI-Liste stammt aus dem öffentlichen ISOBUS-Datenwörterbuch.
@@ -483,29 +505,25 @@ Es werden keine neuen Pins oder Geräte erfunden. Bezug:
   Hardware-Zeitstempel dazu, und zwar nur für die mitgelieferte Fassung (Firmware-Prüfung, keine Rückfälle).
 - **Fahrzeug (OBD-2)**: Anschluss über ein Kabel vom Adapter auf den Diagnosestecker nach SAE J1962 (CAN-High Kontakt 6,
   CAN-Low Kontakt 14). Kein Abschluss am Adapter (das Fahrzeug ist abgeschlossen), also Schiebeschalter der
-  G431-Platine aus. Welche Fahrzeuge oder Steuergeräte an der Hochschule zur Verfügung stehen, klärt Frage 6.
+  G431-Platine aus. Testfahrzeuge: VW ID.7 (2027) und SEAT Alhambra (2020), Abschnitt 7.4.
 - **Traktor/Anbaugerät (ISOBUS)**: Anschluss über den Kabinenstecker oder den Gerätestecker nach ISO 11783-2. Die
   Belegung wird erst mit Vorlage (Norm oder Datenblatt des Steckers bzw. Kabels) eingetragen. 250 kbit/s, klassisches
   CAN; dafür reichen alle vorhandenen Adapter.
 - CANgaroo bringt eine eigene STM32G4-Firmware (TinyUSB, CAN/LIN/Analog) mit; sie ist GPL und wird nicht verwendet.
 
-## 13. Offene Fragen an Klaus
+## 13. Entscheidungen (Klaus, 11.12.2026)
 
-1. **Blockierendes `Receive` im Skript?** Nur mit Cross-Origin-Isolation (Kopfzeilen COOP/COEP auf dem Server, im
-   Vite-Dev-Server und in der Bereitstellung). Vorschlag: erst ereignisgesteuert wie in Abschnitt 5, Isolation nur bei
-   Bedarf.
-2. **LIN**: weglassen, bis ein LIN-Adapter da ist? (Vorschlag: ja.)
-3. **MDF4**: braucht es das für Praktikum oder Forschung, oder reichen candump, ASC und PCAPng? (Vorschlag: zunächst
-   ohne MDF4.)
-4. **Tab „Gerät“**: Trace dort entfernen und nur noch in der App zeigen? (Vorschlag: ja, Verbinden bleibt dort.)
-5. **Normen**: Welche Teile von ISO 11783, SAE J1939 (-71, -73) und SAE J1979 / ISO 14229 liegen an der Hochschule vor?
-   Davon hängt ab, wie vollständig SPN- und PID-Tabellen werden.
-6. **Geräte**: Welche Fahrzeuge, Traktoren, Anbaugeräte, Terminals oder Steuergeräte gibt es zum Testen? Gibt es ODX-Daten
-   oder Herstellerunterlagen für UDS (DIDs, Routinen, Freischaltung)?
-7. **„Einstellen“ bei ISOBUS**: Reichen Task Controller und Diagnose zuerst, oder ist der Virtual Terminal (die
-   Oberfläche des Anbaugeräts im Browser) gleich wichtig? (Vorschlag: TC und Diagnose zuerst, VT danach.)
-8. **Reihenfolge**: Weil OBD-2 und ISOBUS wichtiger sind, gehen sie in Stufe B direkt nach dem Hub (Abschnitt 14).
-   Passt das?
+1. Skripte zuerst ereignisgesteuert; Cross-Origin-Isolation für blockierendes `Receive` nur bei Bedarf.
+2. Kein LIN.
+3. Kein MDF4 (vorerst).
+4. Der Trace zieht vom Tab „Gerät“ in die App; Verbinden bleibt im Tab „Gerät“.
+5. Die Hochschule hat keine Lizenzen für ISO 11783, SAE J1939, SAE J1979 oder ISO 14229. Alle Tabellen nur aus
+   öffentlichen, frei nutzbaren Quellen, jede Zeile mit Quelle.
+6. Keine Traktoren verfügbar: ISOBUS-Test am echten Bus wartet; bis dahin virtuelle Teilnehmer. Testfahrzeuge für OBD-2
+   und UDS: **VW ID.7 (Modelljahr 2027)** und **SEAT Alhambra (2020)**. Für beide kommen Vorlagendateien mit allen
+   verfügbaren Angaben zu Steuergeräten und Einstellmöglichkeiten ins System (Abschnitt 7.4).
+7. ISOBUS: Task Controller und Diagnose zuerst, Virtual Terminal danach.
+8. Reihenfolge wie in Abschnitt 14: OBD-2 und ISOBUS direkt nach dem Hub.
 
 ## 14. Ausbaustufen
 
