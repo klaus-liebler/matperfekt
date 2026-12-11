@@ -179,6 +179,9 @@ export class CanHub {
     for (const l of [...this.subs]) if (matches(f, l.filter)) l.fn(f);
   }
 
+  /** Größe des Ringpuffers ändern (leert ihn) */
+  setCapacity(n: number) { if (n !== this.ring.capacity) { this.ring = new CanRing(n); this.changed(); } }
+
   /** Alle Kanäle entfernen und den Puffer leeren (Tests, neue Messung) */
   reset() { for (const c of this.list) this.detach(c); this.list = []; this.ring.clear(); this.changed(); }
 }

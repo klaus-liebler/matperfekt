@@ -7,10 +7,11 @@ import { parseSlcan, slcanCommand, SlcanAdapter } from '../src/hw/slcan';
 import { adapterName, bitTiming, decodeFrame, encodeFrame, GsUsbAdapter, GS_FRAME, type BtConst } from '../src/hw/gs-usb';
 import { CAN_DBC, byType, canSignals } from '../src/engine/library';
 import { describe as describeFrame, parseDbcView } from '../src/hw/dbc-view';
-import { CanTrace, parseFrameText } from '../src/ui/can-trace';
+import { parseFrameText } from '../src/ui/can-trace';
+import { AggregatedTrace, candumpText, dataText, TraceDbc } from '../src/can/trace';
 import { resolve, inputsOf, outputsOf } from '../src/engine/block';
 import { canChannels, Realtime } from '../src/engine/realtime';
-import { hub, VirtualCanAdapter, VirtualCanBus } from '../src/hw/can-hub';
+import { CanRing, hub, VirtualCanAdapter, VirtualCanBus } from '../src/hw/can-hub';
 import type { SerialPortLike } from '../src/hw/esp-flasher';
 import type { Model } from '../src/engine/model';
 
@@ -327,21 +328,21 @@ SIG_VALTYPE_ 768 Wert : 1;
   });
 });
 
-describe('CAN-Trace im Tab Gerät', () => {
+describe('CAN-Trace (App CAN-Analyse)', () => {
   it('eine Zeile je Kennung mit Abstand und Klartext, Mitschnitt wie candump', () => {
-    const t = new CanTrace();
-    t.setDbc(CAN_DBC, 'motor.dbc');
-    for (let k = 0; k < 5; k++) t.add({ t: k * 0.02, id: 0x100, ext: false, data: bytes('A00F410300000000') });
-    t.add({ t: 0.05, id: 0x200, ext: false, data: bytes('A00F'), tx: true });
-    t.add({ t: 0.06, id: 0x1abcdef, ext: true, data: bytes('01') });
+    const t = new AggregatedTrace(), dbc = new TraceDbc(), ring = new CanRing(100);
+    dbc.set('', CAN_DBC);
+    const add = (f: CanFrame) => { t.add(f); ring.push(f); };
+    for (let k = 0; k < 5; k++) add({ t: k * 0.02, id: 0x100, ext: false, data: bytes('A00F410300000000'), ch: 'can0' });
+    add({ t: 0.05, id: 0x200, ext: false, data: bytes('A00F'), tx: true, ch: 'can0' });
+    add({ t: 0.06, id: 0x1abcdef, ext: true, data: bytes('01'), ch: 'can0' });
     const rows = t.rows();
-    expect(rows.map(r => [CanTrace.text(r.last), r.count, r.tx])).toEqual([['100#A00F410300000000', 5, false], ['200#A00F', 1, true], ['01ABCDEF#01', 1, false]]);
+    expect(rows.map(r => [frameText(r.last), r.count, r.tx])).toEqual([['100#A00F410300000000', 5, false], ['200#A00F', 1, true], ['01ABCDEF#01', 1, false]]);
     expect(rows[0].period).toBeCloseTo(20, 6);
-    expect(CanTrace.data(rows[1].last)).toBe('A0 0F');
-    expect(t.meaning(rows[0].last)).toBe('Motor: Drehzahl = 1000 1/min, Temp = 25 °C, Gang = 3 (Dritter)');
-    expect(t.meaning(rows[2].last)).toBe('(nicht in der DBC)');
-    expect(t.candump().split('\n')[0]).toBe('(0.000000) can0 100#A00F410300000000');
-    expect(t.count).toBe(7);
+    expect(dataText(rows[1].last)).toBe('A0 0F');
+    expect(dbc.meaning(rows[0].last)).toBe('Motor: Drehzahl = 1000 1/min, Temp = 25 °C, Gang = 3 (Dritter)');
+    expect(dbc.meaning(rows[2].last)).toBe('');
+    expect(candumpText(ring).split('\n')[0]).toBe('(0.000000) can0 100#A00F410300000000');
     t.clear();
     expect(t.rows()).toEqual([]);
   });

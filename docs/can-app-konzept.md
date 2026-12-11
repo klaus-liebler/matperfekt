@@ -1,6 +1,6 @@
 # Konzept: CAN-Analyse, OBD-2 und ISOBUS in MatPerfekt
 
-Stand 11.12.2026, Umsetzung läuft (Stufe B1: CAN-Hub fertig). Vorbild ist [CANgaroo](https://github.com/Schildkroet/CANgaroo), ein
+Stand 11.12.2026, Umsetzung läuft (B1 CAN-Hub, B2 App CAN-Analyse fertig). Vorbild ist [CANgaroo](https://github.com/Schildkroet/CANgaroo), ein
 quelloffener CAN-Analysator (Qt, Desktop). Ziel: dieselben Funktionen als App in MatPerfekt, im Browser, mit den
 Adaptern, die MatPerfekt schon über WebUSB und Web Serial anspricht, und mit C# statt Python als Skriptsprache.
 Dazu vollständige Diagnose und Einstellmöglichkeit für **OBD-2** (Fahrzeug) und **ISOBUS** (Landtechnik), beide mit

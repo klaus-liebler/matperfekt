@@ -8,13 +8,14 @@ import { sampleCs } from '../sample.cs';
 import { sampleControl } from '../script/sample-control';
 import { sampleScript } from '../script/sample-script';
 import { EXAMPLE_STYLES, NEW_STYLE, styleText } from '../ui/plot-style';
+import { EXAMPLE_MEASUREMENT, measurementText, NEW_MEASUREMENT } from '../can/measurement';
 import { DeviceDoc, ModelDoc, TextDoc, documents, type Doc, type FileDoc } from './documents';
 import { EXT, fileName, kindOf, nameProblem, stem, withExt, type FileKind } from './files';
 import { project } from './project';
 import { dropSession } from './session';
 import { loadWorkspaceFile } from '../script/workspace-dialogs';
 
-export const KIND_LABEL: Record<FileKind, string> = { model: 'Modell', script: 'Skript', blocks: 'C#-Blöcke', plotstyle: 'Plot-Style' };
+export const KIND_LABEL: Record<FileKind, string> = { model: 'Modell', script: 'Skript', blocks: 'C#-Blöcke', plotstyle: 'Plot-Style', can: 'CAN-Messung' };
 
 const modelText = (name: string, empty = false) => serialize({ name, model: { ...exampleModel(), ...(empty ? { blocks: [], lines: [] } : {}) }, csharp: '' });
 const EMPTY: Record<FileKind, () => string> = {
@@ -30,6 +31,7 @@ public sealed class MeinBlock : Block
 }
 `,
   plotstyle: () => styleText(NEW_STYLE),
+  can: () => measurementText(NEW_MEASUREMENT),
 };
 /** Beispiele: werden als neue Datei im Projekt angelegt. */
 export const EXAMPLES: Record<FileKind, { name: string; text: () => string }[]> = {
@@ -37,6 +39,7 @@ export const EXAMPLES: Record<FileKind, { name: string; text: () => string }[]> 
   script: [{ name: 'Simulation', text: () => sampleScript }, { name: 'Regelung', text: () => sampleControl }],
   blocks: [{ name: 'Beispielblöcke', text: () => sampleCs }],
   plotstyle: EXAMPLE_STYLES.map(e => ({ name: e.name, text: () => styleText(e.style) })),
+  can: [{ name: 'Virtueller Prüfstand', text: () => measurementText(EXAMPLE_MEASUREMENT) }],
 };
 
 /** Zeigt Fehler als Dialog und in den Meldungen. */

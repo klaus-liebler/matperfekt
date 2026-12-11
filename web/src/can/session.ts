@@ -1,0 +1,155 @@
+// Laufende CAN-Messung: bringt die Kanäle einer CAN-Messung (measurement.ts) in den CAN-Hub, startet und stoppt sie und
+// hält Trace und DBCs. Die App (workspaces/can-app.ts) zeichnet nur; alles hier läuft auch im Test ohne Browser.
+import type { CanAdapter, CanFrame } from '../hw/can';
+import { hub as appHub, VirtualCanAdapter, VirtualCanBus, type CanHub } from '../hw/can-hub';
+import type { Measurement, MeasurementChannel } from './measurement';
+import { AggregatedTrace, RollingTrace, TraceDbc, traceFilter, type FramePredicate } from './trace';
+
+export type ChannelState = 'verbunden' | 'nicht verbunden' | 'läuft';
+
+export class CanSession {
+  m?: Measurement;
+  readonly trace = new AggregatedTrace();
+  readonly dbc = new TraceDbc();
+  rolling: RollingTrace;
+  running = false;
+  /** Anzeige angehalten, die Messung läuft weiter */
+  paused = false;
+  /** Zeit der ersten Botschaft (relative Zeit im Trace) */
+  start?: number;
+  filter: FramePredicate = () => true;
+  filterError?: string;
+  /** Meldungen für das Protokoll der App */
+  onLog?: (text: string, level?: 'info' | 'warn' | 'error') => void;
+  private buses = new Map<string, VirtualCanBus>();
+  private off?: () => void;
+  private listeners = new Set<() => void>();
+
+  constructor(readonly hub: CanHub = appHub, private now: () => number = () => performance.now()) {
+    this.rolling = new RollingTrace(hub.ring);
+  }
+
+  onChange(l: () => void) { this.listeners.add(l); return () => { this.listeners.delete(l); }; }
+  private changed() { this.listeners.forEach(l => l()); }
+
+  /** Messung übernehmen: Puffergröße, DBCs (read liest Projektdateien), Filter; virtuelle Kanäle gleich anlegen */
+  async apply(m: Measurement, read: (path: string) => Promise<string>) {
+    this.m = m;
+    if (this.hub.ring.capacity !== m.puffer) { this.hub.setCapacity(m.puffer); this.rolling = new RollingTrace(this.hub.ring); }
+    this.dbc.clear();
+    for (const c of m.kanaele) for (const path of c.dbc) {
+      try { this.dbc.set(c.name, await read(path)); }
+      catch (e) { this.onLog?.(`${c.name}: DBC ${path} nicht lesbar: ${(e as Error).message}`, 'warn'); }
+    }
+    for (const c of m.kanaele) if (c.adapter === 'virtuell') this.ensureVirtual(c);
+    this.setFilter();
+    this.changed();
+  }
+
+  /** Filter aus der Messung (nach Änderung von m.filter aufrufen) */
+  setFilter() {
+    const { test, error } = traceFilter(this.m?.filter ?? { text: '', kanal: '', richtung: 'alle' }, f => this.dbc.name(f));
+    this.filter = test; this.filterError = error;
+    this.rolling.setFilter(test);
+    this.changed();
+  }
+
+  private ensureVirtual(c: MeasurementChannel) {
+    const have = this.hub.channel(c.name);
+    if (have?.adapter.kind === 'virtual' && have.adapter.open) return;
+    const key = c.bus ?? 'virtuell';
+    let bus = this.buses.get(key);
+    if (!bus) this.buses.set(key, bus = new VirtualCanBus(this.now));
+    this.hub.add(c.name, new VirtualCanAdapter(bus, `Virtueller Kanal (${key})`), this.opts(c));
+  }
+
+  /** Virtueller Bus eines Namens (für virtuelle Steuergeräte und Knoten in späteren Stufen) */
+  virtualBus(name = 'virtuell') {
+    let bus = this.buses.get(name);
+    if (!bus) this.buses.set(name, bus = new VirtualCanBus(this.now));
+    return bus;
+  }
+
+  private opts(c: MeasurementChannel) {
+    return { bitrate: c.bitrate, dataBitrate: c.datenbitrate, listenOnly: c.nurMithoeren, txLocked: c.sendenGesperrt };
+  }
+
+  state(name: string): ChannelState {
+    const ch = this.hub.channel(name);
+    if (!ch?.adapter.open) return 'nicht verbunden';
+    return this.running ? 'läuft' : 'verbunden';
+  }
+
+  /** Echten Adapter für einen Kanal verbinden; request öffnet die Auswahl des Browsers (aus einem Klick aufrufen) */
+  async connect(name: string, request: () => Promise<CanAdapter>) {
+    const c = this.need(name);
+    const a = await request();
+    await this.hub.channel(name)?.adapter.close().catch(() => {});
+    a.onError = msg => { this.onLog?.(`${name}: ${msg}`, 'error'); this.changed(); };
+    this.hub.add(name, a, this.opts(c));
+    if (this.running) await this.hub.start(name, this.opts(c));
+    this.onLog?.(`${name}: ${a.name} verbunden`);
+    this.changed();
+  }
+
+  async disconnect(name: string) {
+    await this.hub.channel(name)?.adapter.close().catch(() => {});
+    this.hub.remove(name);
+    this.changed();
+  }
+
+  private need(name: string) {
+    const c = this.m?.kanaele.find(k => k.name === name);
+    if (!c) throw new Error(`Kanal „${name}“ steht nicht in der Messung`);
+    return c;
+  }
+
+  /** Start: alle verbundenen Kanäle mit ihren Einstellungen starten, Trace hört mit. Nicht verbundene meldet log. */
+  async startMeasurement() {
+    if (!this.m) throw new Error('Keine CAN-Messung offen');
+    if (this.running) return;
+    for (const c of this.m.kanaele) if (c.adapter === 'virtuell') this.ensureVirtual(c);
+    const missing: string[] = [];
+    for (const c of this.m.kanaele) {
+      if (!this.hub.channel(c.name)?.adapter.open) { missing.push(c.name); continue; }
+      try { await this.hub.start(c.name, this.opts(c)); }
+      catch (e) { this.onLog?.(`${c.name}: ${(e as Error).message}`, 'error'); }
+    }
+    if (missing.length) this.onLog?.(`Nicht verbunden: ${missing.join(', ')} (Adapter verbinden)`, 'warn');
+    this.off = this.hub.subscribe(f => this.receive(f));
+    this.running = true;
+    this.changed();
+  }
+
+  stopMeasurement() {
+    this.off?.(); this.off = undefined;
+    this.running = false;
+    this.changed();
+  }
+
+  private receive(f: CanFrame) {
+    if (!this.m?.kanaele.some(c => c.name === f.ch)) return;
+    this.start ??= f.t;
+    this.trace.add(f);
+  }
+
+  /** Trace und Puffer leeren */
+  clear() { this.trace.clear(); this.hub.ring.clear(); this.start = undefined; this.rolling.setFilter(this.filter); this.changed(); }
+
+  /** Botschaft senden (Senden-Zeile, Sendeliste); Kanal fehlt: der erste der Messung */
+  async send(f: Omit<CanFrame, 't'>) {
+    const ch = f.ch || this.m?.kanaele[0]?.name;
+    await this.hub.send({ ...f, ch });
+  }
+
+  /** Messung schließen: Trace abmelden, virtuelle Kanäle der Messung entfernen (echte Adapter bleiben verbunden) */
+  close() {
+    this.stopMeasurement();
+    for (const c of this.m?.kanaele ?? []) if (c.adapter === 'virtuell' && this.hub.channel(c.name)?.adapter.kind === 'virtual') this.hub.remove(c.name);
+    this.m = undefined;
+    this.changed();
+  }
+}
+
+/** Die Messung der App (eine zur Zeit, wie das Gerät) */
+export const canSession = new CanSession();

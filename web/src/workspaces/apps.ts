@@ -10,6 +10,9 @@ import { model } from '../model-store';
 import { scripts } from '../script/engine';
 import { output } from './output-panel';
 import { pickAndImportM } from '../project/m-import';
+import { createFile, openProjectFile } from '../project/editors';
+import { kindOf } from '../project/files';
+import { project } from '../project/project';
 import type { DiagramEditor } from '../ui/diagram';
 import { iconStyles, ribbonIconStyles } from './ribbon-icons';
 
@@ -162,6 +165,26 @@ async function characteristicApp() {
   if (id) app.openCharacteristic(id);
 }
 
+/** Bussysteme: offene CAN-Messung zeigen, sonst eine aus dem Projekt wählen oder neu anlegen (Dialog wie beim Signal Editor) */
+async function canMeasurement(app: string) {
+  const open = documents.active('can');
+  if (open) { documents.activate(open); return; }
+  if (!project.ready) {
+    await messageDialog({ title: app, message: ['Es ist kein Ordner offen.', 'Erst einen Projektordner öffnen; die CAN-Messung ist eine Datei darin (*.mpcan.json).'] });
+    return;
+  }
+  const NEW = ' neu';
+  const files = project.files.filter(f => kindOf(f) === 'can');
+  const pick = files.length ? await listDialog({ title: app, message: 'Welche CAN-Messung?', confirm: 'Öffnen',
+    items: [...files.map(f => ({ id: f, label: f, detail: 'CAN-Messung im Projekt', group: 'Im Projekt' })),
+      { id: NEW, label: 'Neue CAN-Messung', detail: 'mit einem virtuellen Kanal', group: 'Neu' }] }) : NEW;
+  if (pick === null) return;
+  if (pick === NEW) await createFile('can', undefined, 'Messung');
+  else await openProjectFile(pick);
+}
+
+const BUS = `<path d="M2 16h28" stroke="${SD}" stroke-width="2"/><path d="M2 20h28" stroke="${S}" stroke-width="2"/>`;
+
 export const APPS: MatApp[] = [
   {
     id: 'pidtuner', title: 'PID Tuner', group: 'Regelungstechnik', available: true,
@@ -210,6 +233,30 @@ export const APPS: MatApp[] = [
     description: 'Statische Kennlinie einer realen Strecke messen: Stellwert stufenweise erhöhen, je Stufe den Beharrungswert messen (Block „Kennlinie messen“ im offenen Modell)',
     icon: `${axes}<path d="M7 25h5v-5h5v-5h5v-3h5" fill="none" stroke="${SD}" stroke-width="1.2" stroke-dasharray="2 1.5"/><path d="M7 25C14 17 19 13 28 11" fill="none" stroke="${B}" stroke-width="2.5"/><g fill="${O}" stroke="${OD}"><circle cx="12" cy="20" r="2"/><circle cx="17" cy="15.5" r="2"/><circle cx="22" cy="12.8" r="2"/></g>`,
     start: characteristicApp,
+  },
+  {
+    id: 'can', title: 'CAN-Analyse', group: 'Bussysteme', available: true,
+    description: 'CAN-Bus beobachten und senden: Kanäle (candleLight, slcan, virtuell), Trace je Kennung oder fortlaufend, Filter, DBC, Mitschnitt',
+    icon: `${BUS}<rect x="4" y="4" width="10" height="8" rx="1.5" fill="${B}" stroke="${BD}"/><rect x="18" y="4" width="10" height="8" rx="1.5" fill="${O}" stroke="${OD}"/><path d="M9 12v4M23 12v4" stroke="${SD}" stroke-width="2"/><path d="M6 24h3l2-3 2 5 2-2h11" fill="none" stroke="${G}" stroke-width="2"/>`,
+    start: () => canMeasurement('CAN-Analyse'),
+  },
+  {
+    id: 'canopen', title: 'CANopen', group: 'Bussysteme', available: false,
+    description: 'CANopen-Netz einrichten und beobachten: Knoten, NMT, Heartbeat, EMCY, SDO, Objektverzeichnis aus EDS, PDOs als Signale',
+    icon: `${BUS}<circle cx="16" cy="8" r="5" fill="${B}" stroke="${BD}"/><text x="16" y="10.5" text-anchor="middle" font-family="Arial, sans-serif" font-size="7" font-weight="700" fill="#fff">CO</text><path d="M16 13v3" stroke="${SD}" stroke-width="2"/><circle cx="7" cy="26" r="3" fill="${O}" stroke="${OD}"/><circle cx="25" cy="26" r="3" fill="${G}" stroke="${GD}"/><path d="M7 20v3M25 20v3" stroke="${SD}" stroke-width="2"/>`,
+    start: () => canMeasurement('CANopen'),
+  },
+  {
+    id: 'obd', title: 'OBD-Diagnose', group: 'Bussysteme', available: false,
+    description: 'Fahrzeugdiagnose über den OBD-2-Stecker: Live-Daten, Fehlerspeicher, Fahrzeugdaten, UDS',
+    icon: `<rect x="4" y="9" width="24" height="14" rx="3" fill="#fff" stroke="${SD}" stroke-width="1.5"/><g fill="${B}"><circle cx="9" cy="14" r="1.5"/><circle cx="14" cy="14" r="1.5"/><circle cx="19" cy="14" r="1.5"/><circle cx="24" cy="14" r="1.5"/><circle cx="11.5" cy="19" r="1.5"/><circle cx="16.5" cy="19" r="1.5"/><circle cx="21.5" cy="19" r="1.5"/></g>`,
+    start: () => canMeasurement('OBD-Diagnose'),
+  },
+  {
+    id: 'isobus', title: 'ISOBUS-Diagnose', group: 'Bussysteme', available: false,
+    description: 'Landtechnik nach ISO 11783: Teilnehmer, Fehler (DM1/DM2), Identifikation, Task Controller',
+    icon: `${BUS}<path d="M4 12h10l3-5h7v5h4" fill="none" stroke="${GD}" stroke-width="2"/><circle cx="9" cy="12" r="3" fill="${G}" stroke="${GD}"/><circle cx="23" cy="12" r="2" fill="${G}" stroke="${GD}"/>`,
+    start: () => canMeasurement('ISOBUS-Diagnose'),
   },
   {
     id: 'rt-labor', title: 'Regelungstechnik-Labor', group: 'Lernen', place: 'learn', available: true,

@@ -195,10 +195,50 @@ Der Adapter aus dem Tab **Gerät** ist der erste Kanal (`can0`).
 - Tests: `web/test/can-hub.test.ts` (Ringpuffer, Filter, virtueller Bus, Sendesperren), Kanäle im Echtzeitlauf in
   `web/test/can.test.ts`, im Kern `CanBlockTests.KanaeleSindGetrennt`
 
-## Trace und Mitschnitt
+## App „CAN-Analyse“: Trace und Mitschnitt
 
-Unter dem Live-Bild: je Kennung eine Zeile mit Anzahl, mittlerem Abstand und den letzten Daten; gesendete Botschaften
-sind mit ↑ markiert. Mit einer `.dbc`-Datei aus dem Projekt zeigt die Spalte „Bedeutung“ die Signale im Klartext (wie
-`db.Describe`). Im Eingabefeld eine Botschaft wie bei candump eingeben (`123#DEADBEEF`, 29 Bit mit 8 Ziffern,
-`123#R` für eine Anfrage) und mit Enter senden. **Mitschnitt speichern** legt alle Botschaften als `can-….log` ins
-Projekt; im Skript liest sie `CanLog.Load` (Abschnitt oben).
+**Apps ▸ Bussysteme ▸ CAN-Analyse** öffnet eine **CAN-Messung** (Datei `*.mpcan.json` im Projekt; ohne eine im Projekt
+legt die App eine neue an, auch über Start ▸ Neu ▸ CAN-Messung). Die Datei hält die ganze Messkonfiguration und wird
+wie Modelle gespeichert (Strg+S, Rückgängig):
+
+```json
+{
+  "format": "matperfekt-can/1",
+  "kanaele": [
+    { "name": "virtuell0", "adapter": "virtuell", "bitrate": 500000, "datenbitrate": 0,
+      "nurMithoeren": false, "sendenGesperrt": false, "dbc": ["motor.dbc"] },
+    { "name": "can0", "adapter": "gs_usb", "bitrate": 500000, "datenbitrate": 0,
+      "nurMithoeren": true, "sendenGesperrt": false, "dbc": [] }
+  ],
+  "filter": { "text": "", "kanal": "", "richtung": "alle" },
+  "trace": { "modus": "kennung", "zeit": "relativ", "geaenderteBytes": true },
+  "puffer": 100000
+}
+```
+
+- **Kanäle** (Reiter CAN ▸ Kanäle): virtuell, candleLight (gs_usb, WebUSB) oder slcan (Web Serial). Echte Adapter
+  verbindet „Verbinden“ in der Kanalliste (Auswahl des Browsers). Je Kanal Bitrate, CAN FD, „nur mithören“, „Senden
+  gesperrt“ und eine DBC aus dem Projekt. Virtuelle Kanäle mit gleichem `bus` (Standard: alle) hören einander. Der
+  Adapter aus dem Tab Gerät ist `can0`: Steht `can0` in der Messung, nutzt sie ihn.
+- **Start/Stopp** startet die Kanäle mit ihren Einstellungen; **Anzeige anhalten** friert den Trace ein, die Messung
+  läuft weiter. **Leeren** leert Trace und Puffer.
+- **Trace je Kennung**: eine Zeile je Kanal und Kennung mit Zeit, Richtung (↑ gesendet, ↓ empfangen), Name aus der DBC,
+  Anzahl, mittlerem Abstand, Länge, Daten (geänderte Bytes hervorgehoben) und Bedeutung im Klartext (wie `db.Describe`).
+- **Trace fortlaufend**: jede Botschaft eine Zeile, direkt über dem Ringpuffer der Messung (Größe `puffer`); auch
+  viele tausend Botschaften je Sekunde bleiben flüssig, weil nur die sichtbaren Zeilen gezeichnet werden.
+- **Zeit**: absolut (Zeitstempel des Kanals), relativ zur ersten Botschaft der Messung oder Abstand zur vorigen
+  Botschaft gleicher Kennung.
+- **Filter**: `123` (Kennung, hex), `100-1FF` (Bereich), `18DAF100/1FFFFF00` (Kennung/Maske), `Motor` (Name aus der
+  DBC, Teil genügt), mehrere mit Komma, `!` davor schließt aus, `=` davor erzwingt einen Namen (`=Dead`). Dazu Kanal und
+  Richtung.
+- **Senden**: Kanal wählen, Botschaft wie bei candump eingeben (`123#DEADBEEF`, 29 Bit mit 8 Ziffern, `123#R` für eine
+  Anfrage, CAN FD `123##1…`), Enter.
+- **Mitschnitt speichern** legt die Botschaften der Messung (mit Filter) als `can-….log` (candump-Format, Kanalname je
+  Zeile) ins Projekt; im Skript liest sie `CanLog.Load` (Abschnitt oben).
+
+Im Tab **Gerät** bleibt nur das Verbinden des Adapters mit Bitrate, FD und „nur mithören“.
+
+- Code: `web/src/can/measurement.ts` (Datei), `can/trace.ts` (Trace, Filter), `can/session.ts` (laufende Messung),
+  `workspaces/can-app.ts` (Ansicht)
+- Tests: `web/test/can-trace.test.ts`, e2e `web/test/e2e-can.mjs` (Messung anlegen, virtuelle Kanäle, Senden, Trace,
+  Filter, Mitschnitt)

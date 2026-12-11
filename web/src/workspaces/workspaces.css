@@ -201,3 +201,21 @@ style-app:not([hidden]) { display: block !important; }
 .sd-preview canvas { width: 100%; height: 300px; border: 1px solid var(--ui-color-border-soft); border-radius: 4px; }
 .sd-error { color: var(--ui-color-error); font-size: 12px; margin: 0; }
 .style-dialog footer { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* App „CAN-Analyse“ (workspaces/can-app.ts) */
+can-app { display: block; height: 100%; min-height: 0; }
+.ca { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.ca-empty { padding: 24px; color: var(--ui-color-text-muted); }
+.ca-channels { max-height: 30%; overflow: auto; border-bottom: 1px solid var(--ui-color-border); }
+.ca-channels td { vertical-align: middle; }
+.ca-state.ca-on { color: var(--ui-color-ok-text, #15803d); }
+.ca-state.ca-off { color: var(--ui-color-text-muted); }
+.ca-filter-text { width: 22em; font-family: var(--ui-font-mono, monospace); }
+.ca-error { color: var(--ui-color-error-text); }
+.ca-trace { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ca-rows, .ca-rolling { flex: 1; overflow: auto; min-height: 0; }
+.ca-table td { white-space: nowrap; padding-top: 2px; padding-bottom: 2px; }
+.ca-table .can-data { font-family: var(--ui-font-mono, monospace); }
+.ca-table tr.can-tx td { color: var(--ui-color-text-muted); }
+.ca-chg { background: var(--ui-color-warn-bg, #fef3c7); color: var(--ui-color-warn-text, #92400e); }
+.ca-send { border-top: 1px solid var(--ui-color-border); }

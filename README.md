@@ -42,7 +42,7 @@ Test: `web/test/e2e-start-window.mjs`.
 | Fuzzy-Regler | [docs/fuzzy.md](docs/fuzzy.md) |
 | Block „Zustandsautomat“ (Stateflow-Teilmenge) | [docs/zustandsautomat.md](docs/zustandsautomat.md) |
 | Block „C#-Funktion“ | [docs/csharp-funktion.md](docs/csharp-funktion.md) |
-| CAN und DBC (Blöcke, CANable, CAN-Trace) | [docs/can.md](docs/can.md) |
+| CAN und DBC (Blöcke, CANable, App CAN-Analyse) | [docs/can.md](docs/can.md) |
 | `.m`-Import (MATLAB → C#) | [docs/m-import.md](docs/m-import.md) |
 | Tutorials (Regelungstechnik-Labor) und Animation | [docs/tutorial.md](docs/tutorial.md), [docs/animation.md](docs/animation.md) |
 | Modelle und eigene C#-Blöcke auf dem Gerät | [docs/codeerzeugung.md](docs/codeerzeugung.md) |
@@ -253,7 +253,7 @@ Beispiele zum Ausprobieren liegen in [examples](examples/README.md).
 
 Der Reiter **Hardware** ist immer da. Ohne Modell verbindet **USB verbinden** (ESP32-S3, STM32G431 über WebUSB) bzw. **Arduino verbinden** (Web Serial), mit offenem Modell **Verbinden** das Board unter „Zielhardware“; das offene Modell bleibt vorn, die Statusleiste zeigt das Gerät. **Hardware ▸ Gerätemonitor** (oder ein Klick auf die Verbindung in der Statusleiste) öffnet Monitor & Tune als eigenen Tab „Gerät“, dann zeigt der Reiter Hardware auch die Gruppe CAN; nur solange er zu sehen ist, streamt das Gerät seine Signale. Ohne geladenes Modell rechnet die Firmware nichts (das frühere PI-Demo ist entfallen). Beim ESP32-S3 gehört das Kabel an die native USB-Buchse des Boards („USB“/„OTG“), nicht an „COM“/„UART“.
 
-Im Tab „Gerät“ zeigt der **IO-Monitor** ohne Modell einzelne Pins (analog ein, digital ein, digital aus, PWM) als Verlauf und schaltet Ausgänge ([docs/protocol.md](docs/protocol.md#io-monitor-im-tab-gerät)). Dort verbindet die Gruppe **CAN** einen CANable-Adapter, darunter steht der CAN-Trace ([docs/can.md](docs/can.md)).
+Im Tab „Gerät“ zeigt der **IO-Monitor** ohne Modell einzelne Pins (analog ein, digital ein, digital aus, PWM) als Verlauf und schaltet Ausgänge ([docs/protocol.md](docs/protocol.md#io-monitor-im-tab-gerät)). Dort verbindet die Gruppe **CAN** einen CANable-Adapter; Trace, Senden und Mitschnitt stehen in der App **CAN-Analyse** ([docs/can.md](docs/can.md)).
 
 Der **BOOT-Taster** des ESP32-S3 (GPIO 0) geht als digitaler Eingang (Pull-up immer an, gedrückt = 0); mit „Invertiert: ja (low-aktiv)“ liefert er gedrückt 1, z. B. für **Trigger Start** mit steigender Flanke.
 

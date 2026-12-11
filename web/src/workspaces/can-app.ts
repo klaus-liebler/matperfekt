@@ -1,0 +1,256 @@
+// App „CAN-Analyse“ (docs/can-app-konzept.md, Abschnitt 4): Ansicht für das Dokument CAN-Messung (*.mpcan.json).
+// Oben die Kanäle der Messung, darunter Filterleiste, Trace (je Kennung oder fortlaufend) und die Senden-Zeile.
+// Logik in can/session.ts und can/trace.ts; hier wird nur gezeichnet und das Dokument geändert.
+import { LitElement, html, nothing } from 'lit';
+import { customElement, query, state } from 'lit/decorators.js';
+import type { WorkspaceApp } from '@klaus-liebler/ui-shell/shell/workspace-app.ts';
+import { setAppStatus } from '@klaus-liebler/ui-shell/shell/status-bar.ts';
+import { setAppRibbon } from '@klaus-liebler/ui-shell/shell/ribbon.ts';
+import { log } from '../log';
+import { project } from '../project/project';
+import type { TextDoc } from '../project/documents';
+import { FD_DATA_BITRATES, SLCAN_BITRATES, type CanAdapter } from '../hw/can';
+import { serialApi } from '../hw/webserial';
+import { parseFrameText } from '../ui/can-trace';
+import { ADAPTER_LABEL, freeChannelName, measurementText, parseMeasurement, type AdapterKind, type Measurement, type MeasurementChannel } from '../can/measurement';
+import { canSession } from '../can/session';
+import { candumpText, changedBytes, dataText, idText, timeText, type TimeMode } from '../can/trace';
+
+const ROW_H = 22;
+
+@customElement('can-app')
+export class CanApp extends LitElement implements WorkspaceApp {
+  @state() private tick = 0;
+  @state() private listTop = 0;
+  @query('.ca-rolling') private list?: HTMLElement;
+  private doc?: TextDoc;
+  private seen = '';
+  private visible = false;
+  private timer = 0;
+  private follow = true;
+  private sendText = '123#DEADBEEF';
+  private sendCh = '';
+  readonly session = canSession;
+
+  protected createRenderRoot() { return this; }
+
+  connectedCallback() {
+    super.connectedCallback();
+    // Änderungen am Text (JSON-Editor, Strg+Z) übernehmen
+    project.subscribe(() => { if (this.doc && this.doc.text !== this.seen) void this.load(); });
+    this.session.onChange(() => this.tick++);
+    this.session.onLog = (t, level = 'info') => log('CAN', t, level);
+  }
+
+  onShow() { this.visible = true; this.timer = window.setInterval(() => this.refresh(), 200); }
+  onHide() { this.visible = false; clearInterval(this.timer); }
+
+  private refresh() {
+    if (!this.visible || this.session.paused) return;
+    const a = this.session.trace.dirty, b = this.session.rolling.update();
+    if (a || b) { this.session.trace.dirty = false; this.tick++; }
+  }
+
+  async showDoc(d: TextDoc | undefined) {
+    if (d === this.doc) return;
+    this.session.close();
+    this.doc = d;
+    if (d) await this.load();
+    this.tick++;
+  }
+
+  private get parsed() { return parseMeasurement(this.doc?.text ?? ''); }
+  get m(): Measurement | undefined { return this.session.m; }
+
+  private async load() {
+    if (!this.doc) return;
+    this.seen = this.doc.text;
+    const { m, errors } = this.parsed;
+    if (errors.length) log('CAN', `${this.doc.title}: ${errors.join('; ')}`, 'warn');
+    await this.session.apply(m, p => project.read(p));
+    this.tick++;
+  }
+
+  /** Messung ändern: als neuer Text des Dokuments (Speichern, Rückgängig wie bei anderen Dateien) */
+  private async edit(change: (m: Measurement) => void) {
+    if (!this.doc || !this.m) return;
+    const m = structuredClone(this.m);
+    change(m);
+    this.doc.text = measurementText(m);
+    await this.load();
+  }
+
+  private async addChannel(adapter: AdapterKind) {
+    await this.edit(m => {
+      const name = freeChannelName(m, adapter === 'virtuell' ? 'virtuell' : 'can');
+      m.kanaele.push({ name, adapter, bitrate: 500000, datenbitrate: 0, nurMithoeren: adapter !== 'virtuell', sendenGesperrt: false, dbc: [] });
+    });
+  }
+
+  private setChannel(name: string, patch: Partial<MeasurementChannel>) {
+    void this.edit(m => { const c = m.kanaele.find(k => k.name === name); if (c) Object.assign(c, patch); });
+  }
+
+  /** Adapter verbinden (Auswahl des Browsers): aus dem Klick heraus */
+  private async connect(c: MeasurementChannel) {
+    const request = async (): Promise<CanAdapter> => {
+      if (c.adapter === 'gs_usb') return (await import('../hw/gs-usb')).GsUsbAdapter.request();
+      const api = serialApi();
+      if (!api) throw new Error('Dieser Browser kann kein Web Serial (Chrome oder Edge nehmen)');
+      return (await import('../hw/slcan')).SlcanAdapter.request(api);
+    };
+    try { await this.session.connect(c.name, request); }
+    catch (e) { if ((e as Error).name !== 'NotFoundError') log('CAN', `${c.name}: ${(e as Error).message}`, 'error'); }
+  }
+
+  private async toggleRun() {
+    try { if (this.session.running) this.session.stopMeasurement(); else await this.session.startMeasurement(); }
+    catch (e) { log('CAN', (e as Error).message, 'error'); }
+  }
+
+  private async send() {
+    try { await this.session.send({ ...parseFrameText(this.sendText), ch: this.sendCh || undefined }); }
+    catch (e) { log('CAN', (e as Error).message, 'error'); }
+  }
+
+  /** Mitschnitt (gefiltert) als candump-Log ins Projekt; CanLog.Load im Skript liest ihn */
+  private async saveLog() {
+    const text = candumpText(this.session.hub.ring, f => this.m?.kanaele.some(c => c.name === f.ch) === true && this.session.filter(f));
+    if (!text) { log('CAN', 'Der Mitschnitt ist leer'); return; }
+    if (!project.ready) { log('CAN', 'Erst einen Ordner öffnen', 'error'); return; }
+    const name = `can-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.log`;
+    await project.write(name, text);
+    log('CAN', `${text.split('\n').length - 1} Botschaften gespeichert: ${name}. Im Skript: CanLog.Load("${name.replace(/\.log$/, '')}")`);
+  }
+
+  protected willUpdate() {
+    const s = this.session, m = this.m, mode = m?.trace.modus ?? 'kennung', zeit = m?.trace.zeit ?? 'relativ';
+    setAppStatus(this, !m ? { text: 'Keine CAN-Messung offen', kind: 'idle' }
+      : { text: `${s.running ? (s.paused ? 'Messung läuft, Anzeige angehalten' : 'Messung läuft') : 'Messung gestoppt'}: ${s.hub.ring.total} Botschaften${s.filterError ? `, Filter: ${s.filterError}` : ''}`, kind: s.filterError ? 'error' : s.running ? 'ok' : 'idle' });
+    const timeCmd = (z: TimeMode, label: string, title: string) => ({ id: `can-time-${z}`, label, icon: 'delay' as const, size: 'small' as const, active: zeit === z, title, run: () => void this.edit(x => { x.trace.zeit = z; }) });
+    setAppRibbon(this, [
+      { id: 'can', label: 'CAN', groups: [
+        { label: 'Messung', commands: [
+          { id: 'can-run', label: s.running ? 'Stopp' : 'Start', icon: s.running ? 'stop' : 'run', disabled: !m, title: s.running ? 'Messung stoppen' : 'Messung starten: Kanäle mit ihren Einstellungen öffnen, Trace hört mit', run: () => void this.toggleRun() },
+          { id: 'can-pause', label: 'Anzeige anhalten', icon: 'pause', size: 'small', active: s.paused, disabled: !m, title: 'Trace einfrieren; die Messung läuft weiter', run: () => { s.paused = !s.paused; this.tick++; } },
+          { id: 'can-clear', label: 'Leeren', icon: 'clear', size: 'small', disabled: !m, title: 'Trace und Puffer leeren', run: () => s.clear() },
+        ] },
+        { label: 'Kanäle', commands: [
+          { id: 'can-add-virtual', label: 'Virtueller Kanal', icon: 'add', disabled: !m, title: 'Kanal ohne Hardware: hört alle virtuellen Kanäle desselben Busses (Tests, Lehre, Restbus-Simulation)', run: () => void this.addChannel('virtuell') },
+          { id: 'can-add-gs', label: 'candleLight-Kanal', icon: 'can', size: 'small', disabled: !m, title: 'Kanal für einen CANable mit candleLight-Firmware (gs_usb, WebUSB); verbinden in der Kanalliste', run: () => void this.addChannel('gs_usb') },
+          { id: 'can-add-slcan', label: 'slcan-Kanal', icon: 'can', size: 'small', disabled: !m, title: 'Kanal für einen Adapter mit slcan-Firmware (Web Serial): CANable, WeAct USB2CANFD (auch CAN FD)', run: () => void this.addChannel('slcan') },
+        ] },
+        { label: 'Ansicht', commands: [
+          { id: 'can-mode-id', label: 'Je Kennung', icon: 'registers', active: mode === 'kennung', disabled: !m, title: 'Eine Zeile je Kanal und Kennung mit Anzahl, Abstand und letzten Daten', run: () => void this.edit(x => { x.trace.modus = 'kennung'; }) },
+          { id: 'can-mode-roll', label: 'Fortlaufend', icon: 'log', active: mode === 'fortlaufend', disabled: !m, title: 'Jede Botschaft eine Zeile (Ringpuffer der Messung)', run: () => void this.edit(x => { x.trace.modus = 'fortlaufend'; }) },
+          timeCmd('absolut', 'Zeit absolut', 'Zeitstempel seit dem Öffnen des Adapters'),
+          timeCmd('relativ', 'Zeit relativ', 'Zeit seit der ersten Botschaft der Messung'),
+          timeCmd('delta', 'Abstand', 'Abstand zur vorigen Botschaft gleicher Kennung'),
+          { id: 'can-changed', label: 'Geänderte Bytes', icon: 'watch', size: 'small', active: !!m?.trace.geaenderteBytes, disabled: !m, title: 'Bytes hervorheben, die sich gegenüber der vorigen Botschaft gleicher Kennung geändert haben', run: () => void this.edit(x => { x.trace.geaenderteBytes = !x.trace.geaenderteBytes; }) },
+        ] },
+        { label: 'Aufzeichnung', commands: [
+          { id: 'can-save-log', label: 'Mitschnitt speichern', icon: 'save', disabled: !m || !s.hub.ring.size, title: 'Botschaften der Messung (mit Filter) als candump-Log (.log) ins Projekt; im Skript mit CanLog.Load lesen', run: () => void this.saveLog() },
+        ] },
+      ] },
+    ]);
+  }
+
+  protected updated() {
+    if (this.follow && this.list) this.list.scrollTop = this.list.scrollHeight;
+  }
+
+  private channelRow(c: MeasurementChannel) {
+    const st = this.session.state(c.name), real = c.adapter !== 'virtuell';
+    const dbcFiles = project.files.filter(f => f.toLowerCase().endsWith('.dbc'));
+    const num = (e: Event) => +(e.target as HTMLSelectElement).value;
+    return html`<tr>
+      <td><b>${c.name}</b></td>
+      <td>${ADAPTER_LABEL[c.adapter]}${c.bus ? ` (Bus ${c.bus})` : ''}</td>
+      <td><select title="Bitrate" @change=${(e: Event) => this.setChannel(c.name, { bitrate: num(e) })}>
+        ${SLCAN_BITRATES.map(b => html`<option value=${b} ?selected=${b === c.bitrate}>${b / 1000} kbit/s</option>`)}</select></td>
+      <td><select title="CAN FD: Datenbitrate (nur slcan mit FD und virtuell)" ?disabled=${c.adapter === 'gs_usb'} @change=${(e: Event) => this.setChannel(c.name, { datenbitrate: num(e) })}>
+        <option value="0" ?selected=${!c.datenbitrate}>klassisch</option>
+        ${FD_DATA_BITRATES.map(b => html`<option value=${b} ?selected=${b === c.datenbitrate}>FD ${b / 1e6} Mbit/s</option>`)}</select></td>
+      <td><label title="Keine Bestätigung auf dem Bus, Senden gesperrt: sicher an einem fremden Bus"><input type="checkbox" .checked=${c.nurMithoeren} @change=${(e: Event) => this.setChannel(c.name, { nurMithoeren: (e.target as HTMLInputElement).checked })}> nur mithören</label></td>
+      <td><label title="Der Adapter bestätigt, aber nichts wird gesendet"><input type="checkbox" .checked=${c.sendenGesperrt} @change=${(e: Event) => this.setChannel(c.name, { sendenGesperrt: (e.target as HTMLInputElement).checked })}> Senden gesperrt</label></td>
+      <td><select title="DBC aus dem Projekt für Namen und Klartext" @change=${(e: Event) => { const v = (e.target as HTMLSelectElement).value; this.setChannel(c.name, { dbc: v ? [v] : [] }); }}>
+        <option value="" ?selected=${!c.dbc.length}>ohne DBC</option>
+        ${dbcFiles.map(f => html`<option value=${f} ?selected=${c.dbc.includes(f)}>${f}</option>`)}</select></td>
+      <td class=${`ca-state ca-${st === 'nicht verbunden' ? 'off' : 'on'}`}>${st}</td>
+      <td>${real ? (st === 'nicht verbunden'
+        ? html`<button class="ui-btn" @click=${() => void this.connect(c)}>Verbinden</button>`
+        : html`<button class="ui-btn" @click=${() => void this.session.disconnect(c.name)}>Trennen</button>`) : nothing}
+        <button class="ui-btn" title="Kanal aus der Messung entfernen" @click=${() => void this.edit(m => { m.kanaele = m.kanaele.filter(k => k.name !== c.name); })}>✕</button></td>
+    </tr>`;
+  }
+
+  private bytesHtml(data: Uint8Array, prev: Uint8Array | undefined, fd: boolean, text: string) {
+    if (!this.m?.trace.geaenderteBytes || !data.length) return text;
+    const ch = changedBytes(data, prev);
+    return html`${[...data].map((b, i) => html`<span class=${ch[i] ? 'ca-chg' : ''}>${b.toString(16).toUpperCase().padStart(2, '0')}</span> `)}${fd ? text.slice(text.indexOf('(')) : ''}`;
+  }
+
+  private aggregated() {
+    const s = this.session, rows = s.trace.rows(s.filter), zeit = this.m!.trace.zeit, start = s.start ?? 0, dbc = !s.dbc.empty;
+    return html`<div class="ca-rows"><table class="log-table ca-table">
+      <thead><tr><th>Zeit</th><th>Kanal</th><th></th><th>Kennung</th>${dbc ? html`<th>Name</th>` : nothing}<th>Anzahl</th><th>Abstand</th><th>Länge</th><th>Daten</th>${dbc ? html`<th>Bedeutung</th>` : nothing}</tr></thead>
+      <tbody>${rows.map(r => html`<tr class=${r.tx ? 'can-tx' : ''}>
+        <td>${timeText(zeit, r.last.t, start, r.prevT)}</td><td>${r.ch}</td><td>${r.last.tx ? '↑' : '↓'}</td><td class="can-data">${idText(r)}</td>
+        ${dbc ? html`<td>${s.dbc.name(r.last)}</td>` : nothing}
+        <td>${r.count}</td><td>${r.period ? `${r.period.toFixed(1)} ms` : ''}</td><td>${r.last.data.length}</td>
+        <td class="can-data">${this.bytesHtml(r.last.data, r.prev, !!r.last.fd, dataText(r.last))}</td>
+        ${dbc ? html`<td>${s.dbc.meaning(r.last)}</td>` : nothing}</tr>`)}</tbody></table></div>`;
+  }
+
+  /** Fortlaufend: nur die sichtbaren Zeilen zeichnen (virtuelle Liste über dem Ringpuffer) */
+  private rolling() {
+    const s = this.session, r = s.rolling, zeit = this.m!.trace.zeit, start = s.start ?? 0, dbc = !s.dbc.empty;
+    const height = this.list?.clientHeight || 400, first = Math.max(0, Math.floor(this.listTop / ROW_H) - 5), count = Math.ceil(height / ROW_H) + 10;
+    const rows = r.slice(first, count);
+    return html`<div class="ca-rolling" @scroll=${(e: Event) => {
+        const el = e.target as HTMLElement;
+        this.follow = el.scrollTop + el.clientHeight >= el.scrollHeight - ROW_H;
+        this.listTop = el.scrollTop;
+      }}>
+      <div style=${`height:${r.length * ROW_H + ROW_H}px;position:relative`}>
+        <table class="log-table ca-table" style=${`position:absolute;top:${first * ROW_H}px;left:0;right:0`}>
+          <thead><tr><th>Nr.</th><th>Zeit</th><th>Kanal</th><th></th><th>Kennung</th>${dbc ? html`<th>Name</th>` : nothing}<th>Länge</th><th>Daten</th>${dbc ? html`<th>Bedeutung</th>` : nothing}</tr></thead>
+          <tbody>${rows.map(({ f, prevT, index }) => html`<tr class=${f.tx ? 'can-tx' : ''} style=${`height:${ROW_H}px`}>
+            <td>${index + 1}</td><td>${timeText(zeit, f.t, start, prevT)}</td><td>${f.ch}</td><td>${f.tx ? '↑' : '↓'}</td><td class="can-data">${idText(f)}</td>
+            ${dbc ? html`<td>${s.dbc.name(f)}</td>` : nothing}<td>${f.data.length}</td><td class="can-data">${dataText(f)}</td>
+            ${dbc ? html`<td>${s.dbc.meaning(f)}</td>` : nothing}</tr>`)}</tbody>
+        </table>
+      </div></div>`;
+  }
+
+  render() {
+    void this.tick;
+    const m = this.m;
+    if (!m) return html`<div class="ca-empty">Keine CAN-Messung offen. Start ▸ Neu ▸ CAN-Messung oder Apps ▸ CAN-Analyse.</div>`;
+    const f = m.filter;
+    return html`<section class="ca">
+      <div class="ca-channels"><table class="log-table">
+        <thead><tr><th>Kanal</th><th>Adapter</th><th>Bitrate</th><th>CAN FD</th><th colspan="2">Rechte</th><th>DBC</th><th>Zustand</th><th></th></tr></thead>
+        <tbody>${m.kanaele.map(c => this.channelRow(c))}</tbody></table></div>
+      <div class="can-bar ca-filter">
+        <label>Filter <input class="ca-filter-text" .value=${f.text} placeholder="z. B. 100-1FF, 18DA00F1/1FFF00FF, Motor, !7DF"
+          title="Kennung (hex), Bereich, Kennung/Maske oder Name aus der DBC; mehrere mit Komma; ! davor schließt aus; = davor erzwingt einen Namen"
+          @change=${(e: Event) => void this.edit(x => { x.filter.text = (e.target as HTMLInputElement).value; })}></label>
+        <select title="Kanal" @change=${(e: Event) => void this.edit(x => { x.filter.kanal = (e.target as HTMLSelectElement).value; })}>
+          <option value="" ?selected=${!f.kanal}>alle Kanäle</option>${m.kanaele.map(c => html`<option ?selected=${f.kanal === c.name}>${c.name}</option>`)}</select>
+        <select title="Richtung" @change=${(e: Event) => void this.edit(x => { x.filter.richtung = (e.target as HTMLSelectElement).value as 'alle'; })}>
+          <option value="alle" ?selected=${f.richtung === 'alle'}>↑↓ alle</option><option value="rx" ?selected=${f.richtung === 'rx'}>↓ empfangen</option><option value="tx" ?selected=${f.richtung === 'tx'}>↑ gesendet</option></select>
+        ${this.session.filterError ? html`<span class="ca-error">${this.session.filterError}</span>` : nothing}
+        <span class="can-count">${this.session.hub.ring.size} im Puffer</span>
+      </div>
+      <div class="ca-trace">${m.trace.modus === 'fortlaufend' ? this.rolling() : this.aggregated()}</div>
+      <div class="can-bar ca-send">
+        <select title="Kanal zum Senden" @change=${(e: Event) => { this.sendCh = (e.target as HTMLSelectElement).value; }}>
+          ${m.kanaele.map((c, i) => html`<option value=${c.name} ?selected=${this.sendCh ? this.sendCh === c.name : i === 0}>${c.name}</option>`)}</select>
+        <input class="can-send" .value=${this.sendText} title="Botschaft wie candump: Kennung#Daten, 29 Bit mit 8 Ziffern, 123#R, CAN FD 123##1Daten"
+          @input=${(e: Event) => { this.sendText = (e.target as HTMLInputElement).value; }} @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter') void this.send(); }}>
+        <button class="ui-btn" @click=${() => void this.send()}>Senden</button>
+      </div>
+    </section>`;
+  }
+}
