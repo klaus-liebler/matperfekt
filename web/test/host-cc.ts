@@ -80,7 +80,8 @@ export function hostCc(): HostCc {
     name: native,
     build(out, args) {
       const exe = process.platform === 'win32' ? out + '.exe' : out;
-      execFileSync(native, [...args, '-o', exe], { stdio: 'pipe' });
+      const binmode = process.platform === 'win32' ? [join(import.meta.dirname, '../../firmware/test/win_binmode.c')] : [];
+      execFileSync(native, [...args, ...binmode, '-o', exe], { stdio: 'pipe' });
       return exe;
     },
     run: (exe, args, input) => execFileSync(exe, args, { input, ...big }),
