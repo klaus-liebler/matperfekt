@@ -274,7 +274,7 @@ export class CanApp extends LitElement implements WorkspaceApp {
           { id: 'ib-clear-former', label: 'Frühere löschen', icon: 'clear', size: 'small', disabled: !ibReady || ibSel < 0, title: 'DM3, mit Nachfrage', run: () => void this.ibView?.clearFaults('frühere') },
         ] },
         { label: 'Task Controller', commands: [
-          { id: 'ib-tc', label: ib.tcOn ? 'TC stoppen' : 'TC starten', icon: ib.tcOn ? 'stop' : 'run', active: ib.tcOn, disabled: !ibReady, title: 'Als Task Controller anmelden: Anbaugeräte zeigen Aufbau, Messwerte und einstellbare Sollwerte', run: () => void this.ibView?.toggleTc() },
+          { id: 'ib-tc', label: ib.tcOn ? 'TC stoppen' : 'TC starten', icon: ib.tcOn ? 'stop' : 'run', active: ib.tcOn, disabled: !ibReady, title: 'Als Task Controller anmelden: Anbaugeräte zeigen Aufbau, Messwerte, einstellbare Sollwerte und Teilbreiten', run: () => void this.ibView?.toggleTc() },
         ] },
       ] }] : []),
       ...(s.view === 'canopen' ? [<RibbonTab>{ id: 'canopen', label: 'CANopen', contextual: { color: CANOPEN_COLOR }, groups: [

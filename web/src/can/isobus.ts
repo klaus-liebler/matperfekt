@@ -6,6 +6,7 @@ import type { CanHub } from '../hw/can-hub';
 import { decodeName, GLOBAL, J1939Node, PGN, type DeviceName, type J1939Message } from '../hw/diag/j1939';
 import { parseDdop, type Ddop, type DdopObject } from '../hw/diag/ddop';
 import type { Measurement } from './measurement';
+import { booms, DDI_AUTO, isSectionSetpoint, SECTION_STATES, sectionSetpoints, type Boom } from './isobus-sections';
 import { hex } from './diag-services';
 import table from './diag-tables/isobus.json';
 
@@ -58,9 +59,12 @@ export interface TcClient {
   pool?: Uint8Array; ddop?: Ddop;
   /** Rohwerte, Schlüssel „Element|DDI“ */
   values: Map<string, number>; lastTask: number; h?: unknown;
+  /** Zuletzt gesendete Sollzustände der Abschnitte je Element, gültig bis zum Wechsel Hand/Automatik */
+  sections: Map<number, number[]>;
 }
 export interface ProcessValue { address: number; element: number; ddi: number; name: string; unit: string; value: number }
 export interface ValueChange { address: number; name: bigint; element: number; ddi: number; raw: number; text: string; pool: Uint8Array }
+export interface SectionChange { address: number; name: bigint; element: number; nrs: number[]; on: boolean; text: string; pool: Uint8Array }
 
 type Value = Extract<DdopObject, { kind: 'DPD' | 'DPT' }>;
 /** Anzeige eines Rohwerts: (roh + offset) · scale aus der Gerätebeschreibung, sonst Auflösung der DDI */
@@ -287,16 +291,18 @@ export class IsobusNet {
     }
     if (!this.tcOn || m.dest !== this.node?.address) return;
     let c = this.clients.get(a);
-    if (!c || c.state === 'abgemeldet') { this.clients.set(a, c = { address: a, state: 'meldet sich', values: new Map(), lastTask: 0 }); this.changed(); }
+    if (!c || c.state === 'abgemeldet') { this.clients.set(a, c = { address: a, state: 'meldet sich', values: new Map(), sections: new Map(), lastTask: 0 }); this.changed(); }
     c.lastTask = this.now();
     const sub = d[0] >> 4, p = parseProcessData(d);
     if (p.cmd === CMD.technical) {
-      // Version 3, Dokumentation; keine Abschnittssteuerung
-      if (sub === 0) { this.reply(a, 0x10, 3, 0xff, 1, 0, 0, 0, 0); if (c.version === undefined) this.reply(a, 0x00); }
+      // Version 3, Dokumentation und Abschnittssteuerung, 16 Gestänge, 255 Abschnitte
+      if (sub === 0) { this.reply(a, 0x10, 3, 0xff, 0x11, 0, 16, 255, 0); if (c.version === undefined) this.reply(a, 0x00); }
       else if (sub === 1) c.version = d[1];
     } else if (p.cmd === CMD.device) this.device(c, sub, d);
     else if (p.cmd === CMD.value && c.ddop) {
-      c.values.set(`${p.element}|${p.ddi}`, p.value);
+      const key = `${p.element}|${p.ddi}`;
+      if (p.ddi === DDI_AUTO && c.values.get(key) !== p.value) c.sections.delete(p.element);
+      c.values.set(key, p.value);
       const pool = c.ddop, e = pool.elements.find(x => x.element === p.element), o = e && pool.values(e).find(x => x.ddi === p.ddi);
       if (o) {
         const v = display(pool, o, p.value), name = o.name || DDIS.get(o.ddi)?.name || `DDI ${o.ddi}`;
@@ -320,7 +326,7 @@ export class IsobusNet {
       this.timer.clear(c.h);
       try {
         c.ddop = parseDdop(c.pool ?? new Uint8Array(0));
-        c.state = 'aktiv'; c.values.clear();
+        c.state = 'aktiv'; c.values.clear(); c.sections.clear();
         this.reply(a, 0x91, 0, 0xff, 0xff, 0xff, 0xff, 0);
         this.log(`Gerät „${c.ddop.device!.name}“ (${hex(a)}h) angemeldet`);
         this.pollCycle(c);
@@ -340,41 +346,97 @@ export class IsobusNet {
     for (const e of c.ddop!.elements) for (const v of c.ddop!.values(e)) if (v.kind === 'DPD') this.reply(c.address, ...processData(CMD.request, e.element, v.ddi));
   }
 
-  /** Sollwert prüfen und umrechnen; gesendet wird noch nichts */
-  prepareValue(address: number, element: number, ddi: number, shown: number): ValueChange {
+  private registered(address: number) {
     const n = this.need(), c = this.clients.get(address);
     this.needMember(address);
     if (c?.state !== 'aktiv' || !c.ddop || !c.pool) throw new Error('Gerät ist nicht am Task Controller angemeldet');
-    const e = c.ddop.elements.find(x => x.element === element), o = e && c.ddop.values(e).find(v => v.ddi === ddi);
-    if (o?.kind !== 'DPD' || !(o.properties & 2)) throw new Error('Der Wert ist nicht einstellbar');
-    const raw = toRaw(c.ddop, o, shown), before = c.values.get(`${element}|${ddi}`);
-    if (!Number.isFinite(raw) || raw < -0x80000000 || raw > 0x7fffffff) throw new Error('Wert außerhalb des Bereichs');
-    const name = o.name || DDIS.get(ddi)?.name || `DDI ${ddi}`;
-    return { address, name: n.members.get(address)!, element, ddi, raw, pool: c.pool, text: `${name}: ${before === undefined ? 'unbekannt' : displayText(c.ddop, o, before)} → ${displayText(c.ddop, o, raw)}` };
+    return { c, ddop: c.ddop, pool: c.pool, name: n.members.get(address)! };
   }
-
-  /** Bestätigten Sollwert senden: ab Version 4 mit Bestätigung des Geräts, immer mit Zurücklesen */
-  async writeValue(v: ValueChange) {
+  private same(v: { address: number; name: bigint; pool: Uint8Array }) {
     const n = this.need(), c = this.clients.get(v.address);
     if (c?.state !== 'aktiv' || c.pool !== v.pool || n.members.get(v.address) !== v.name) throw new Error('Das Gerät hat sich inzwischen neu angemeldet, nichts gesendet');
-    const is = (cmd: number) => (m: J1939Message) => {
-      if (m.source !== v.address || m.dest !== n.address || m.pgn !== PGN.processData || m.data.length !== 8) return false;
+    return { n, c };
+  }
+
+  /** Sollwert prüfen und umrechnen; gesendet wird noch nichts */
+  prepareValue(address: number, element: number, ddi: number, shown: number): ValueChange {
+    const { c, ddop, pool, name } = this.registered(address);
+    const e = ddop.elements.find(x => x.element === element), o = e && ddop.values(e).find(v => v.ddi === ddi);
+    if (o?.kind !== 'DPD' || !(o.properties & 2)) throw new Error('Der Wert ist nicht einstellbar');
+    if (isSectionSetpoint(ddi)) throw new Error('Abschnitte einzeln schalten, nicht als Zahl');
+    const raw = toRaw(ddop, o, shown), before = c.values.get(`${element}|${ddi}`);
+    if (!Number.isFinite(raw) || raw < -0x80000000 || raw > 0x7fffffff) throw new Error('Wert außerhalb des Bereichs');
+    const text = (x: number) => ddi === DDI_AUTO ? ['Hand', 'Automatik'][x] ?? String(x) : displayText(ddop, o, x);
+    if (ddi === DDI_AUTO && raw !== 0 && raw !== 1) throw new Error('Abschnittssteuerung: 0 (Hand) oder 1 (Automatik)');
+    return { address, name, element, ddi, raw, pool, text: `${o.name || DDIS.get(ddi)?.name || `DDI ${ddi}`}: ${before === undefined ? 'unbekannt' : text(before)} → ${text(raw)}` };
+  }
+
+  private answers(address: number, element: number, ddi: number, cmd: number) {
+    const own = this.node?.address;
+    return (m: J1939Message) => {
+      if (m.source !== address || m.dest !== own || m.pgn !== PGN.processData || m.data.length !== 8) return false;
       const p = parseProcessData(m.data);
-      return p.cmd === cmd && p.element === v.element && p.ddi === v.ddi;
+      return p.cmd === cmd && p.element === element && p.ddi === ddi;
     };
-    if ((c.version ?? 0) >= 4) {
-      const answer = this.wait(is(CMD.ack), 1500);
-      await n.send(PGN.processData, processData(CMD.setAck, v.element, v.ddi, v.raw), v.address, 3);
-      const m = await answer;
-      if (!m) throw new Error('Gerät bestätigt den Sollwert nicht');
-      if (m.data[4]) throw new Error(`Gerät lehnt den Sollwert ab: ${ACK_ERRORS.filter((_, i) => m.data[4] & 1 << i).join(', ')}`);
-    } else await n.send(PGN.processData, processData(CMD.value, v.element, v.ddi, v.raw), v.address, 3);
-    const back = this.wait(is(CMD.value), 1500);
-    await n.send(PGN.processData, processData(CMD.request, v.element, v.ddi), v.address, 5);
+  }
+  /** Rohwert senden: ab Version 4 mit Bestätigung des Geräts */
+  private async put(n: J1939Node, c: TcClient, element: number, ddi: number, raw: number) {
+    if ((c.version ?? 0) < 4) return n.send(PGN.processData, processData(CMD.value, element, ddi, raw), c.address, 3);
+    const answer = this.wait(this.answers(c.address, element, ddi, CMD.ack), 1500);
+    await n.send(PGN.processData, processData(CMD.setAck, element, ddi, raw), c.address, 3);
+    const m = await answer;
+    if (!m) throw new Error('Gerät bestätigt den Sollwert nicht');
+    if (m.data[4]) throw new Error(`Gerät lehnt den Sollwert ab: ${ACK_ERRORS.filter((_, i) => m.data[4] & 1 << i).join(', ')}`);
+  }
+  private async read(n: J1939Node, c: TcClient, element: number, ddi: number) {
+    const back = this.wait(this.answers(c.address, element, ddi, CMD.value), 1500);
+    await n.send(PGN.processData, processData(CMD.request, element, ddi), c.address, 5);
     const m = await back;
-    if (!m) throw new Error('Gerät meldet den neuen Sollwert nicht zurück');
-    const now = parseProcessData(m.data).value;
+    return m && parseProcessData(m.data).value;
+  }
+
+  /** Bestätigten Sollwert senden, immer mit Zurücklesen */
+  async writeValue(v: ValueChange) {
+    const { n, c } = this.same(v);
+    await this.put(n, c, v.element, v.ddi, v.raw);
+    const now = await this.read(n, c, v.element, v.ddi);
+    if (now === undefined) throw new Error('Gerät meldet den neuen Sollwert nicht zurück');
     if (now !== v.raw) throw new Error(`Gerät meldet ${now} statt ${v.raw} zurück`);
     this.log(`Sollwert an ${hex(v.address)}h gesetzt: ${v.text}`);
+  }
+
+  // ---- Teilbreiten ----
+
+  booms(address: number): Boom[] { const c = this.clients.get(address); return c?.ddop ? booms(c.ddop, c.values) : []; }
+  private boom(address: number, element: number) {
+    const b = this.booms(address).find(x => x.element === element);
+    if (!b) throw new Error(`Element ${element} hat keine Abschnitte`);
+    if (!b.switchable) throw new Error(`„${b.name}“ lässt seine Abschnitte nicht vom Task Controller schalten`);
+    if (b.auto === false) throw new Error(`„${b.name}“ steht auf Hand; erst die Automatik einschalten`);
+    if (b.sections.some(s => s.state === undefined)) throw new Error('Der Zustand der Abschnitte ist noch nicht gelesen');
+    return b;
+  }
+  /** Schalten prüfen; gesendet wird noch nichts. nrs ab 1, leer: alle */
+  prepareSections(address: number, element: number, nrs: number[], on: boolean): SectionChange {
+    const { pool, name } = this.registered(address), b = this.boom(address, element);
+    const bad = nrs.find(x => !b.sections.some(s => s.nr === x));
+    if (bad !== undefined) throw new Error(`Abschnitt ${bad} gibt es nicht (1 … ${b.sections.length})`);
+    const list = b.sections.filter(s => !nrs.length || nrs.includes(s.nr));
+    return { address, name, pool, element, on, nrs: list.map(s => s.nr), text: list.map(s => `${s.name}: ${SECTION_STATES[s.state!]} → ${on ? 'an' : 'aus'}`).join(', ') };
+  }
+  /** Bestätigtes Schalten senden und auf den gemeldeten Zustand warten */
+  async writeSections(v: SectionChange) {
+    const { n, c } = this.same(v), b = this.boom(v.address, v.element);
+    const { states, words } = sectionSetpoints(b, c.sections.get(v.element), v.nrs, v.on);
+    for (const w of words) await this.put(n, c, v.element, w.ddi, w.raw);
+    c.sections.set(v.element, states);
+    const wrong = () => this.booms(v.address).find(x => x.element === v.element)?.sections.filter(s => v.nrs.includes(s.nr) && s.state !== Number(v.on)) ?? [];
+    for (let k = 0; k < 10; k++) {
+      for (let i = 0; i < words.length; i++) await this.read(n, c, v.element, 161 + i);
+      if (!wrong().length) { this.log(`Abschnitte an ${hex(v.address)}h geschaltet: ${v.text}`); this.changed(); return; }
+      await this.wait(() => false, 300);
+      this.same(v);
+    }
+    throw new Error(`Gesendet, aber ${wrong().map(s => `${s.name} meldet „${SECTION_STATES[s.state ?? 3]}“`).join(', ')}. Ist der Hauptschalter des Geräts an?`);
   }
 }

@@ -6,6 +6,7 @@ import { busPort, type DiagPort } from '../src/hw/diag/port';
 import { describeJ1939, J1939Monitor, J1939Node, PGN, type J1939Message } from '../src/hw/diag/j1939';
 import { encodeDdop, parseDdop, type DdopObject } from '../src/hw/diag/ddop';
 import { display, displayText, encodeFaults, nameText, parseFaults, parseProcessData, processData } from '../src/can/isobus';
+import { sectionAt, sectionSetpoints } from '../src/can/isobus-sections';
 import { sprayerDdop, VirtualSprayer } from '../src/can/isobus-virtual';
 import { CanSession } from '../src/can/session';
 import { NEW_ISOBUS, NEW_MEASUREMENT, parseMeasurement, type Measurement } from '../src/can/measurement';
@@ -62,7 +63,7 @@ describe('erweitertes Transportprotokoll', () => {
 describe('Gerätebeschreibung', () => {
   it('liest Objekte und rechnet Werte um', () => {
     const p = parseDdop(sprayerDdop()), boom = p.elements[1], rate = p.values(boom)[1];
-    expect([p.device!.name, p.elements.map(e => e.name)]).toEqual(['MatPerfekt Spritze', ['Spritze', 'Gestänge', 'Behälter']]);
+    expect([p.device!.name, p.elements.map(e => e.name)]).toEqual(['MatPerfekt Spritze', ['Spritze', 'Gestänge', 'Behälter', ...[1, 2, 3, 4, 5, 6].map(i => `Abschnitt ${i}`)]]);
     expect(displayText(p, rate, 2_000_000)).toBe('200,0 l/ha');
     expect(encodeDdop([...p.objects.values()])).toEqual(sprayerDdop());
     const plain = { kind: 'DPD', id: 9, ddi: 1, properties: 0, trigger: 0, name: '', presentation: 0xffff } as const;
@@ -70,8 +71,8 @@ describe('Gerätebeschreibung', () => {
   });
   it('Version 4: erweiterte Strukturkennung hinter dem Gerät', () => {
     const d = sprayerDdop(), at = new TextDecoder('latin1').decode(d).indexOf('DET');
-    expect(parseDdop(Uint8Array.of(...d.subarray(0, at), 2, 65, 66, ...d.subarray(at))).objects.size).toBe(12);
-    expect(parseDdop(Uint8Array.of(...d.subarray(0, at), 0, ...d.subarray(at))).objects.size).toBe(12);
+    expect(parseDdop(Uint8Array.of(...d.subarray(0, at), 2, 65, 66, ...d.subarray(at))).objects.size).toBe(29);
+    expect(parseDdop(Uint8Array.of(...d.subarray(0, at), 0, ...d.subarray(at))).objects.size).toBe(29);
   });
   it('meldet kaputte Beschreibungen', () => {
     const d = sprayerDdop();
@@ -147,6 +148,56 @@ describe('Modus ISOBUS an der virtuellen Feldspritze', () => {
     expect(dev.values.get('1|1')).toBe(1_800_000);
     await expect(done(net.writeValue(net.prepareValue(0x80, 1, 1, 900)))).rejects.toThrow('lehnt den Sollwert ab: Wert außerhalb des Bereichs');
     dev.stop();
+  });
+  it('Teilbreiten: erst Automatik, dann einzeln und alle; nur die gewählten ändern sich', async () => {
+    const { net, dev, logs, sent } = await setup();
+    net.join(); await run(300); await done(net.startTc()); await run(1500);
+    const boom = () => net.booms(0x80)[0], states = () => boom().sections.map(s => s.state);
+    expect(boom()).toMatchObject({ element: 1, name: 'Gestänge', auto: false, autoSettable: true, switchable: true });
+    expect(boom().sections.map(s => [s.nr, s.name, s.width])).toEqual([1, 2, 3, 4, 5, 6].map(i => [i, `Abschnitt ${i}`, 4000]));
+    expect(states()).toEqual([1, 1, 1, 1, 1, 1]);
+    const before = sent().length;
+    expect(() => net.prepareSections(0x80, 1, [3], false)).toThrow('steht auf Hand');
+    expect(() => net.prepareSections(0x80, 2, [1], false)).toThrow('keine Abschnitte');
+    expect(() => net.prepareValue(0x80, 1, 290, 0)).toThrow('einzeln schalten');
+    const auto = net.prepareValue(0x80, 1, 160, 1);
+    expect(auto.text).toBe('Abschnittssteuerung: Hand → Automatik');
+    expect(sent().length).toBe(before);
+    await done(net.writeValue(auto));
+    expect(dev.auto).toBe(true);
+    expect(() => net.prepareSections(0x80, 1, [7], false)).toThrow('Abschnitt 7 gibt es nicht (1 … 6)');
+    const v = net.prepareSections(0x80, 1, [3], false);
+    expect(v.text).toBe('Abschnitt 3: an → aus');
+    expect(dev.wanted[2]).toBe(true);
+    await done(net.writeSections(v));
+    expect(states()).toEqual([1, 1, 0, 1, 1, 1]);
+    await done(net.writeSections(net.prepareSections(0x80, 1, [6], false)));
+    expect(dev.wanted).toEqual([true, true, false, true, true, false]);
+    await done(net.writeSections(net.prepareSections(0x80, 1, [], true)));
+    expect(dev.wanted.every(Boolean)).toBe(true);
+    // Hauptschalter aus: Sollwert kommt an, das Gerät bleibt aber zu
+    dev.master = false; await run(1500);
+    expect(states()).toEqual([0, 0, 0, 0, 0, 0]);
+    await expect(done(net.writeSections(net.prepareSections(0x80, 1, [1], true)))).rejects.toThrow('Abschnitt 1 meldet „aus“. Ist der Hauptschalter');
+    expect(dev.wanted.every(Boolean)).toBe(true);
+    expect(logs.join()).toContain('Abschnitte an 80h geschaltet');
+    // Gerät neu angemeldet: ein altes „Ja“ gilt nicht mehr; ohne Task Controller geht die Spritze auf Hand
+    dev.master = true; await run(1500);
+    const old = net.prepareSections(0x80, 1, [1], false);
+    net.stopTc(); await run(9000);
+    expect(dev.auto).toBe(false);
+    await done(net.startTc()); await run(2000);
+    await expect(done(net.writeSections(old))).rejects.toThrow('neu angemeldet');
+  });
+  it('Teilbreiten rechnen: über 16 Abschnitte, oberstes Bit, Fehler und fehlende', () => {
+    const b = { element: 1, name: 'x', autoSettable: true, switchable: true, sections: Array.from({ length: 18 }, (_, i) => ({ nr: i + 1, name: '', state: i === 4 ? 2 : i === 17 ? 0 : 1 })) };
+    const { words } = sectionSetpoints(b, undefined, [16], false);
+    expect(words.map(w => w.ddi)).toEqual([290, 291]);
+    expect(Array.from({ length: 16 }, (_, i) => sectionAt(words[0].raw, i))).toEqual([1, 1, 1, 1, 3, ...Array(10).fill(1), 0]);
+    expect(Array.from({ length: 16 }, (_, i) => sectionAt(words[1].raw, i))).toEqual([1, 0, ...Array(14).fill(3)]);
+    expect(parseProcessData(processData(3, 1, 291, words[1].raw)).value).toBe(words[1].raw);
+    expect(words[1].raw).toBeLessThan(0);
+    expect(sectionSetpoints(b, [...Array(17).fill(0), 1], [1], true).states).toEqual([1, ...Array(16).fill(0), 1]);
   });
   it('kaputte Beschreibung wird abgelehnt', async () => {
     const { net, bus, logs } = await setup({ sprayer: false });

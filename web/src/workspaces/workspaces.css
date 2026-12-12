@@ -288,4 +288,15 @@ obd-view, isobus-view { flex: 1; min-height: 0; display: flex; flex-direction: c
 .ob-main > div + div { border-left: 1px solid var(--ui-color-border); }
 .ob-main h4 { margin: 10px 0 4px; }
 .ob-main td { vertical-align: top; white-space: normal; }
+/* Teilbreiten: Breite nach Gerätebeschreibung, Zustand als Farbe und Text */
+.ib-boom { margin: 6px 0 10px; }
+.ib-boom-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.ib-auto { min-width: 5em; color: var(--ui-color-text-muted, inherit); }
+.ib-sections { display: flex; gap: 2px; }
+.ib-section { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; padding: 4px 2px; border: 1px solid var(--ui-color-border); border-top-width: 6px; border-radius: 3px; background: none; color: inherit; font: inherit; overflow: hidden; cursor: pointer; }
+.ib-section:disabled { cursor: default; }
+.ib-section:not(:disabled):hover { background: var(--ui-color-hover, rgb(127 127 127 / .15)); }
+.ib-section.ib-s1 { border-top-color: #16a34a; }
+.ib-section.ib-s0 { border-top-color: #9ca3af; }
+.ib-section.ib-s2 { border-top-color: #dc2626; }
 .ob-value { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; min-width: 5em; }

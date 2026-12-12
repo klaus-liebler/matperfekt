@@ -205,11 +205,15 @@ await Can.Wait(1500);
 Print(n > 0);
 var s = g.Values.First(v => v.Settable);
 await g.SetValue(s.Element, s.Ddi, s.Value);
+await g.Booms[0].SetAuto(true);
+await g.Booms[0].Switch(false, 1, 2);
+Print((await bus.Devices())[0].Booms[0]);
 await Can.Stop();`, { confirm: true });
     ok(r);
-    expect(r.printed).toEqual(['80', 'True', 'True', 'True']);
-    expect(r.asked).toHaveLength(1);
+    expect(r.printed).toEqual(['80', 'True', 'True', 'True', 'Gestänge (Automatik): 1 aus, 2 aus, 3 an, 4 an, 5 an, 6 an']);
+    expect(r.asked).toHaveLength(3);
     expect(r.asked[0]).toContain('Sollwert senden?');
+    expect(r.asked[2]).toContain('Abschnitt 1: an → aus, Abschnitt 2: an → aus');
   }, 60_000);
 });
 

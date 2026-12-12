@@ -12,6 +12,7 @@ Feder wie der Task Controller; eine Gegenprobe mit fremder Software (z. B. AgIso
 2. Reiter ISOBUS ▸ **Virtuelle Feldspritze**, dann CAN ▸ **Start**
 3. Reiter ISOBUS ▸ **Teilnehmen**, die Spritze (80h) anklicken, **Fehler lesen**
 4. **TC starten**: Die Spritze meldet sich an, **Einstellen** ändert die Sollmenge
+5. Über der Wertetabelle **Auf Automatik**, dann einen der sechs Abschnitte anklicken: Er schaltet nach der Nachfrage um
 
 ## An der Maschine
 
@@ -22,8 +23,11 @@ Kanal mit echtem Adapter, 250 kbit/s, „nur mithören“ aus. Nur bei stehender
 | Teilnehmen | beansprucht eine eigene Adresse (Wunsch F7h, sonst eine freie), fragt alle nach ihrem NAME und jeden nach Software und Produkt. An echten Adaptern mit Nachfrage |
 | Fehler lesen | aktive (DM1) und frühere Fehler (DM2) des gewählten Teilnehmers mit SPN, Fehlerart (FMI) und Anzahl. DM1 kommt auch von selbst jede Sekunde |
 | Aktive / Frühere löschen | DM11 / DM3, mit Nachfrage. Danach wird neu gelesen |
-| TC starten | MatPerfekt wird Task Controller (Version 3, Dokumentation). Anbaugeräte laden ihre Gerätebeschreibung (DDOP) hoch; die Ansicht zeigt Elemente, Prozessdaten und Werte |
+| TC starten | MatPerfekt wird Task Controller (Version 3, Dokumentation und Abschnittssteuerung). Anbaugeräte laden ihre Gerätebeschreibung (DDOP) hoch; die Ansicht zeigt Elemente, Prozessdaten und Werte |
 | Einstellen | Sollwert an ein Element, nur bei Werten, die das Gerät als einstellbar meldet |
+
+| Auf Automatik / Auf Hand | Abschnittssteuerung des Gestänges: Nur auf Automatik folgt das Gerät dem Task Controller |
+| Abschnitt anklicken, Alle an, Alle aus | schaltet Teilbreiten. Grün: an, grau: aus, rot: Fehler; die Kästen sind so breit wie die Abschnitte |
 
 Die Geschwindigkeiten des Traktors (Rad, Boden, gewählt) stehen oben, sobald er sie sendet.
 
@@ -35,6 +39,9 @@ Wer nur zusehen will, nimmt den **Trace** mit Protokoll J1939: Er sendet nichts 
   es nicht. Taucht später einer auf, schaltet es den eigenen ab.
 - Ein Sollwert geht erst nach einer Nachfrage mit Gerät, Element, altem und neuem Wert hinaus. Hat sich das Gerät inzwischen
   neu angemeldet, wird nichts gesendet. Danach liest MatPerfekt den Wert zurück und meldet eine Abweichung.
+- Teilbreiten gehen nur auf Automatik und nach einer Nachfrage, die jeden Abschnitt nennt. MatPerfekt schickt dabei den Zustand
+  aller Abschnitte, die nicht gewählten unverändert, und wartet, bis das Gerät den neuen Zustand meldet. Bleibt ein Abschnitt
+  stehen (etwa, weil der Hauptschalter aus ist), sagt es das.
 - An Kanälen mit „nur mithören“ oder „Senden gesperrt“ endet die Teilnahme sofort. Mit der Messung endet sie auch.
 
 ## In der Datei
@@ -50,11 +57,14 @@ Controller die Prozessdaten abfragt (ab 100).
 
 - `web/src/hw/diag/j1939.ts`: Adressvergabe, Anfragen, Transportprotokoll, auch erweitert (ETP)
 - `web/src/hw/diag/ddop.ts`: Gerätebeschreibung lesen, prüfen, schreiben
-- `web/src/can/isobus.ts` (`IsobusNet`): Teilnehmer, Fehler, Task Controller; `can/isobus-virtual.ts`: virtuelle Feldspritze
+- `web/src/can/isobus.ts` (`IsobusNet`): Teilnehmer, Fehler, Task Controller; `can/isobus-sections.ts`: Teilbreiten;
+  `can/isobus-virtual.ts`: virtuelle Feldspritze mit sechs Abschnitten zu 4 m
 - `web/src/can/diag-tables/isobus.json`: Namen zu DDI, FMI, Geräteklasse und Funktion
 - Tests: `web/test/isobus.test.ts`, e2e `web/test/e2e-isobus.mjs`
 
-**Grenzen:** kein Virtual Terminal, keine Abschnittssteuerung durch den Task Controller, keine Aufträge (ISOXML). Prozessdaten
+**Grenzen:** kein Virtual Terminal, keine Aufträge (ISOXML). Teilbreiten schaltet der Bediener oder ein Skript, nicht die
+Position auf dem Feld (kein GNSS, keine Vorgewende, keine überlappungsfreie Fahrt); gelesen und geschaltet wird über die
+gemeinsamen Zustände des Gestänges (DDI 160 bis 176 und 290 bis 305). Prozessdaten
 werden abgefragt, nicht abonniert. Gerätebeschreibungen bis 1 MB, sie bleiben nicht gespeichert. Herstellernummern stehen als
 Zahl da, SPN ohne Namen.
 

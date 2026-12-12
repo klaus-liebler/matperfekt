@@ -197,7 +197,24 @@ SPN 520193, FMI 4, 2-mal
 Mit `await bus.StartTaskController()` meldet sich MatPerfekt als Task Controller. Danach liefert `await bus.Devices()` die Geräte
 mit ihren Werten, `bus.OnValue(v => …)` jeden gemeldeten Wert und `geraet.SetValue(element, ddi, wert)` einen Sollwert. Sollwerte
 und `ClearFaults()` brauchen `Isobus.Join(allowWrite: true)` und fragen nach. An einem echten Adapter fragen auch `Join` und
-`StartTaskController` nach. Kanal und Adresse stehen in der Ansicht ISOBUS ([can-isobus.md](can-isobus.md)).
+`StartTaskController` nach.
+
+Teilbreiten stehen in `geraet.Booms`: `Auto`, `Sections` (Nummer, Name, Breite in m, Zustand). Nach `await b.SetAuto(true)` folgt das
+Gestänge dem Task Controller, `await b.Switch(false, 1, 2)` schaltet Abschnitte aus, ohne Nummern alle. Beides fragt nach. Ein Gerät
+zeigt den Stand beim Aufruf von `Devices()`, danach also neu holen:
+
+```csharp test
+var bus = await Isobus.Join();
+await bus.StartTaskController();
+while ((await bus.Devices()).Length == 0) await Can.Wait(200);
+Print((await bus.Devices())[0].Booms[0]);
+```
+
+```text
+Gestänge (Hand): 1 an, 2 an, 3 an, 4 an, 5 an, 6 an
+```
+
+Kanal und Adresse stehen in der Ansicht ISOBUS ([can-isobus.md](can-isobus.md)).
 
 ## Aufbau
 

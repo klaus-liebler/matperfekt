@@ -11,6 +11,7 @@ import { CanopenMaster, hubPort } from './canopen/master';
 import { decodeValue, NMT_LABEL, parseEmcy, stateName, type NmtCommand } from './canopen/protocol';
 import { hexBytes, hex } from './diag-services';
 import { DDIS, display, nameText } from './isobus';
+import { DDI_AUTO, SECTION_STATES } from './isobus-sections';
 import type { CanSession } from './session';
 import { candumpText } from './trace';
 
@@ -314,7 +315,7 @@ export class ScriptLink {
         if (!s.isobus.tcOn && this.real(s.isobus.channel)) await this.ask('Task Controller starten?', `MatPerfekt meldet sich an ${s.isobus.channel} als Task Controller; Anbaugeräte laden ihre Beschreibung hoch. Es darf nur einen geben.`, 'Starten');
         await s.isobus.startTc(); return null;
       }
-      case 'iso-devices': return [...s.isobus.clients.values()].filter(c => c.state === 'aktiv' && c.ddop).map(c => ({ address: c.address, name: c.ddop!.device!.name,
+      case 'iso-devices': return [...s.isobus.clients.values()].filter(c => c.state === 'aktiv' && c.ddop).map(c => ({ address: c.address, name: c.ddop!.device!.name, booms: s.isobus.booms(c.address).map(b => ({ element: b.element, name: b.name, auto: !!b.auto, sections: b.sections.map(x => ({ nr: x.nr, name: x.name, width: (x.width ?? 0) / 1000, state: x.state === undefined ? 'unbekannt' : SECTION_STATES[x.state] })) })),
         values: c.ddop!.elements.flatMap(e => c.ddop!.values(e).map(v => {
           const raw = v.kind === 'DPT' ? v.value : c.values.get(`${e.element}|${v.ddi}`), d = display(c.ddop!, v, raw ?? 0);
           return { element: e.element, part: e.name, ddi: v.ddi, name: v.name || DDIS.get(v.ddi)?.name || `DDI ${v.ddi}`, unit: d.unit, value: raw === undefined ? null : d.value, settable: v.kind === 'DPD' && !!(v.properties & 2) };
@@ -324,6 +325,18 @@ export class ScriptLink {
         const v = s.isobus.prepareValue(n('address'), n('element'), n('ddi'), n('value'));
         await this.ask('Sollwert senden?', `${v.text} an ${hex(v.address)}h, Element ${v.element}, DDI ${v.ddi}, auf ${s.isobus.channel}. Das Gerät kann sich bewegen oder Stoffe ausbringen.`, 'Senden');
         await s.isobus.writeValue(v); return null;
+      }
+      case 'iso-auto': {
+        this.allow(o);
+        const v = s.isobus.prepareValue(n('address'), n('element'), DDI_AUTO, o.on ? 1 : 0);
+        await this.ask(o.on ? 'Abschnitte auf Automatik?' : 'Abschnitte auf Hand?', `${v.text} an ${hex(v.address)}h, Element ${v.element}, auf ${s.isobus.channel}.${o.on ? ' Das Gerät folgt dann MatPerfekt; seine Abschnitte können sich öffnen und Stoffe ausbringen.' : ''}`, o.on ? 'Automatik' : 'Hand');
+        await s.isobus.writeValue(v); return null;
+      }
+      case 'iso-sections': {
+        this.allow(o);
+        const v = s.isobus.prepareSections(n('address'), n('element'), o.nrs as number[], !!o.on);
+        await this.ask(`Abschnitte ${v.on ? 'ein' : 'aus'}schalten?`, `${v.text} an ${hex(v.address)}h, Element ${v.element}, auf ${s.isobus.channel}.${v.on ? ' Das Gerät kann Stoffe ausbringen.' : ''}`, v.on ? 'Einschalten' : 'Ausschalten');
+        await s.isobus.writeSections(v); return null;
       }
       default: throw new Error(`Unbekannter CAN-Auftrag ${o.op}`);
     }

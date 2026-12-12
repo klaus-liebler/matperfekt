@@ -366,10 +366,30 @@ namespace MatPerfekt.Scripting
         public override string ToString() => $"Element {Element}, DDI {Ddi}: {Name} = {Script.Num(Value)} {Unit}".TrimEnd();
     }
 
+    /// <summary>Teilbreite; State: aus, an, Fehler, nicht vorhanden oder unbekannt; Width in m</summary>
+    public sealed record IsobusSection(int Number, string Name, double Width, string State)
+    {
+        public bool On => State == "an";
+        public override string ToString() => $"{Name}: {State}";
+    }
+
+    /// <summary>Gestänge mit Teilbreiten; Auto: das Gerät folgt dem Task Controller</summary>
+    public sealed record IsobusBoom(int Address, int Element, string Name, bool Auto, IsobusSection[] Sections)
+    {
+        internal IsobusNet Net;
+        /// <summary>Automatik ein oder aus; braucht allowWrite und fragt nach</summary>
+        public async Task SetAuto(bool on) => await CanLink.Ask("iso-auto", ("address", Address), ("element", Element), ("on", on), ("allowWrite", Net.AllowWrite));
+        /// <summary>Abschnitte schalten (ab 1, ohne Angabe alle); braucht allowWrite und die Automatik und fragt nach</summary>
+        public async Task Switch(bool on, params int[] sections) => await CanLink.Ask("iso-sections", ("address", Address), ("element", Element), ("on", on), ("nrs", sections), ("allowWrite", Net.AllowWrite));
+        public override string ToString() => $"{Name} ({(Auto ? "Automatik" : "Hand")}): {string.Join(", ", Sections.Select(s => $"{s.Number} {s.State}"))}";
+    }
+
     /// <summary>Am Task Controller angemeldetes Gerät mit seiner Beschreibung</summary>
     public sealed record IsobusDevice(int Address, string Name, IsobusValue[] Values)
     {
         internal IsobusNet Net;
+        /// <summary>Gestänge mit Teilbreiten, Stand des Aufrufs von Devices()</summary>
+        public IsobusBoom[] Booms { get; internal init; } = [];
         public IsobusValue this[int element, int ddi] => Values.FirstOrDefault(v => v.Element == element && v.Ddi == ddi) ?? throw new KeyNotFoundException($"{Name} hat am Element {element} keine DDI {ddi}");
         /// <summary>Sollwert setzen; braucht allowWrite und fragt nach</summary>
         public async Task SetValue(int element, int ddi, double value) => await CanLink.Ask("iso-set", ("address", Address), ("element", element), ("ddi", ddi), ("value", value), ("allowWrite", Net.AllowWrite));
@@ -390,7 +410,12 @@ namespace MatPerfekt.Scripting
         public async Task<IsobusDevice[]> Devices() => (await CanLink.Ask("iso-devices")).EnumerateArray().Select(d =>
         {
             var a = d.GetProperty("address").GetInt32();
-            return new IsobusDevice(a, CanLink.Text(d, "name"), d.GetProperty("values").EnumerateArray().Select(v => Value(v, a, v.GetProperty("settable").GetBoolean())).ToArray()) { Net = this };
+            return new IsobusDevice(a, CanLink.Text(d, "name"), d.GetProperty("values").EnumerateArray().Select(v => Value(v, a, v.GetProperty("settable").GetBoolean())).ToArray())
+            {
+                Net = this,
+                Booms = d.GetProperty("booms").EnumerateArray().Select(b => new IsobusBoom(a, b.GetProperty("element").GetInt32(), CanLink.Text(b, "name"), b.GetProperty("auto").GetBoolean(),
+                    b.GetProperty("sections").EnumerateArray().Select(s => new IsobusSection(s.GetProperty("nr").GetInt32(), CanLink.Text(s, "name"), s.GetProperty("width").GetDouble(), CanLink.Text(s, "state"))).ToArray()) { Net = this }).ToArray(),
+            };
         }).ToArray();
         private static IsobusValue Value(JsonElement v, int address, bool settable) => new(address, v.GetProperty("element").GetInt32(), v.GetProperty("ddi").GetInt32(), CanLink.Text(v, "name"),
             v.GetProperty("value") is { ValueKind: JsonValueKind.Number } x ? x.GetDouble() : double.NaN, CanLink.Text(v, "unit"), settable);

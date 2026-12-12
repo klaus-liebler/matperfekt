@@ -8,6 +8,7 @@ import type { CanSession } from '../can/session';
 import { NEW_ISOBUS, type Measurement } from '../can/measurement';
 import { hex } from '../can/diag-services';
 import { DDIS, display, displayText, fmiText, nameText, type J1939Fault, type TcClient } from '../can/isobus';
+import { DDI_AUTO, isSectionDdi, SECTION_STATES, type Boom } from '../can/isobus-sections';
 import { ELEMENT_TYPES } from '../hw/diag/ddop';
 
 @customElement('isobus-view')
@@ -59,6 +60,33 @@ export class IsobusView extends LitElement {
     });
   }
 
+  private async setAuto(c: TcClient, b: Boom) {
+    await this.job(async () => {
+      const v = this.net.prepareValue(c.address, b.element, DDI_AUTO, b.auto ? 0 : 1);
+      if (!(await confirmDialog({ title: b.auto ? 'Abschnitte auf Hand?' : 'Abschnitte auf Automatik?', message: `${v.text} an „${c.ddop!.device!.name}“ (${hex(c.address)}h, „${b.name}“) auf ${this.net.channel}. ${b.auto ? 'Das Gerät wird wieder an seiner eigenen Bedienung geschaltet.' : 'Das Gerät folgt dann MatPerfekt; seine Abschnitte können sich öffnen und Stoffe ausbringen.'}`, confirm: b.auto ? 'Hand' : 'Automatik', danger: !b.auto }))) return;
+      await this.net.writeValue(v);
+    });
+  }
+  private async setSections(c: TcClient, b: Boom, nrs: number[], on: boolean) {
+    await this.job(async () => {
+      const v = this.net.prepareSections(c.address, b.element, nrs, on);
+      if (!(await confirmDialog({ title: `${nrs.length === 1 ? b.sections[nrs[0] - 1].name : 'Alle Abschnitte'} ${on ? 'ein' : 'aus'}schalten?`, message: `${v.text} an „${c.ddop!.device!.name}“ (${hex(c.address)}h, „${b.name}“) auf ${this.net.channel}.${on ? ' Das Gerät kann Stoffe ausbringen.' : ''}`, confirm: on ? 'Einschalten' : 'Ausschalten', danger: on }))) return;
+      await this.net.writeSections(v);
+    });
+  }
+  /** Gestänge von oben gesehen, links ist Abschnitt 1; ein Klick schaltet um */
+  private boom(c: TcClient, b: Boom) {
+    const ready = c.state === 'aktiv' && b.switchable && b.auto !== false;
+    const why = !b.switchable ? 'Das Gerät lässt seine Abschnitte nicht vom Task Controller schalten' : b.auto === false ? 'Erst die Automatik einschalten' : '';
+    return html`<div class="ib-boom"><div class="ib-boom-bar"><b>${b.name}</b> <span class="ib-auto">${b.auto === undefined ? '' : b.auto ? 'Automatik' : 'Hand'}</span>
+        ${b.autoSettable ? html`<button class="ui-btn" ?disabled=${c.state !== 'aktiv' || b.auto === undefined} @click=${() => void this.setAuto(c, b)}>${b.auto ? 'Auf Hand' : 'Auf Automatik'}</button>` : nothing}
+        <button class="ui-btn" title=${why} ?disabled=${!ready} @click=${() => void this.setSections(c, b, [], true)}>Alle an</button>
+        <button class="ui-btn" title=${why} ?disabled=${!ready} @click=${() => void this.setSections(c, b, [], false)}>Alle aus</button></div>
+      <div class="ib-sections">${b.sections.map(s => html`<button class="ib-section ib-s${s.state ?? 'x'}" style="flex-grow:${s.width && s.width > 0 ? s.width : 1000}" ?disabled=${!ready || s.state === undefined || s.state === 3}
+        title="${s.name}: ${s.state === undefined ? 'noch nicht gelesen' : SECTION_STATES[s.state]}${why ? `. ${why}` : ''}" @click=${() => void this.setSections(c, b, [s.nr], s.state !== 1)}>
+        <b>${s.nr}</b><span>${s.state === undefined ? '–' : SECTION_STATES[s.state]}</span><small>${s.width ? `${(s.width / 1000).toLocaleString('de-DE')} m` : ''}</small></button>`)}</div></div>`;
+  }
+
   private faults(title: string, list?: J1939Fault[]) {
     return html`<h4>${title}</h4>${!list ? html`<div class="co-off">noch nicht gelesen</div>` : !list.length ? html`<div class="co-ok">keine</div>` : html`<table class="log-table"><thead><tr><th>SPN</th><th>FMI</th><th>Art</th><th>Anzahl</th></tr></thead>
       <tbody>${list.map(f => html`<tr><td>${f.spn}</td><td>${f.fmi}</td><td>${fmiText(f.fmi)}</td><td>${f.count === 127 ? '–' : f.count}</td></tr>`)}</tbody></table>`}`;
@@ -67,8 +95,9 @@ export class IsobusView extends LitElement {
   private client(c: TcClient) {
     const p = c.ddop;
     return html`<h4>${p?.device?.name ?? `Gerät ${hex(c.address)}h`} <span class=${c.state === 'aktiv' ? 'co-ok' : 'co-off'}>${c.state}</span></h4>
+      ${this.net.booms(c.address).map(b => this.boom(c, b))}
       ${p ? html`<table class="log-table ib-values"><thead><tr><th>Element</th><th>Größe</th><th>DDI</th><th>Wert</th><th></th></tr></thead>
-        <tbody>${p.elements.flatMap(e => p.values(e).map((v, i) => {
+        <tbody>${p.elements.flatMap(e => p.values(e).filter(v => !isSectionDdi(v.ddi)).map((v, i) => {
           const raw = v.kind === 'DPT' ? v.value : c.values.get(`${e.element}|${v.ddi}`);
           return html`<tr><td>${i ? '' : `${e.name || ELEMENT_TYPES[e.type] || 'Element'} (${e.element})`}</td><td title=${DDIS.get(v.ddi)?.name ?? ''}>${v.name || DDIS.get(v.ddi)?.name || '–'}</td><td>${v.ddi}</td>
             <td class="ob-value">${raw === undefined ? '–' : displayText(p, v, raw)}</td>
