@@ -1,0 +1,13 @@
+* Arbeitspunkt: Brückenschaltung mit Diode und Stromquelle
+V1 a 0 10
+I1 0 c 1m
+R1 a b 1k
+R2 b 0 2k
+R3 a c 3k
+R4 c 0 4k
+R5 b c 5k
+D1 c d DX
+R6 d 0 1k
+.model DX D(IS=1e-14)
+.op
+.end

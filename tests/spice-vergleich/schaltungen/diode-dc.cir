@@ -1,0 +1,7 @@
+* Diodenkennlinie mit Bahnwiderstand
+V1 a 0 0
+R1 a k 10
+D1 k 0 DX
+.model DX D(IS=1e-14 N=1.05 RS=0.5)
+.dc V1 0 2 0.02
+.end

@@ -1,0 +1,8 @@
+* RC-Tiefpass mit Parameterlauf über R
+.param R=1k
+V1 in 0 PULSE(0 1 0 1u 1u 10m 20m)
+R1 in out {R}
+C1 out 0 1u
+.step param R list 500 1k 2k
+.tran 10u 5m 0 10u
+.end

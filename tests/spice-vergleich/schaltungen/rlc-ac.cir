@@ -1,0 +1,7 @@
+* Bandpass: Resonanz von L und C, Ausgang über R
+V1 in 0 AC 1
+L1 in a 10m
+C1 a out 100n
+R1 out 0 100
+.ac dec 40 100 100k
+.end

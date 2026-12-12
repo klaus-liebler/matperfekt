@@ -1,0 +1,8 @@
+* Integrierer mit idealem Operationsverstärker (spannungsgesteuerte Quelle)
+V1 in 0 AC 1
+R1 in m 10k
+C1 m out 10n
+R2 m out 1meg
+E1 out 0 0 m 1e5
+.ac dec 20 1 1meg
+.end

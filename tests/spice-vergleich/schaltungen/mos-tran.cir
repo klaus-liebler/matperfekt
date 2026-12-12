@@ -1,0 +1,13 @@
+* CMOS-Inverter: Umschalten mit Last
+* LTspice weicht beim Level-1-MOSFET an den Schaltflanken von Berkeley SPICE ab (ngspice und MatPerfekt stimmen auf
+* 1e-4 überein, ngspice gegen LTspice wie MatPerfekt gegen LTspice): Quellenströme dort bis 33 %, V(out) bis 1,5 %.
+* vergleich ltspice: tran=0.02 ohne=I(VIN),I(VDD)
+VDD vdd 0 5
+VIN in 0 PULSE(0 5 10n 2n 2n 20n 50n)
+MP out in vdd vdd PX W=20u L=1u
+MN out in 0 0 NX W=10u L=1u
+CL out 0 100f
+.model NX NMOS(LEVEL=1 VTO=0.8 KP=100u LAMBDA=0.02 CGSO=1n CGDO=1n)
+.model PX PMOS(LEVEL=1 VTO=-0.8 KP=40u LAMBDA=0.02 CGSO=1n CGDO=1n)
+.tran 0.1n 100n 0 0.1n
+.end

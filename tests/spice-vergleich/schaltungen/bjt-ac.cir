@@ -1,0 +1,15 @@
+* Emitterschaltung mit Gegenkopplung: Frequenzgang
+VCC vcc 0 12
+VIN in 0 AC 1
+C1 in b 10u
+R1 vcc b 47k
+R2 b 0 10k
+RC vcc c 2.2k
+RE e 0 470
+CE e 0 100u
+CL c out 10u
+RL out 0 10k
+Q1 c b e QX
+.model QX NPN(IS=1e-14 BF=200 VAF=80 CJE=10p CJC=4p TF=400p RB=10)
+.ac dec 20 10 100meg
+.end

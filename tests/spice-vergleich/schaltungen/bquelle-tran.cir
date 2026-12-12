@@ -1,0 +1,8 @@
+* Verhaltensquelle: Quadrierer und Begrenzer
+V1 in 0 SINE(0 2 1k)
+B1 sq 0 V=V(in)*V(in)
+B2 lim 0 V=max(min(V(in), 1), -1)
+R1 sq 0 1k
+R2 lim 0 1k
+.tran 5u 2m 0 5u
+.end

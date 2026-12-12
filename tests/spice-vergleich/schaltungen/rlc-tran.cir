@@ -1,0 +1,9 @@
+* Reihenschwingkreis: gedämpfte Schwingung (f0 = 5,03 kHz, D = 0,16)
+V1 in 0 PULSE(0 1 0 1u 1u 1 2)
+R1 in a 10
+L1 a out 1m
+C1 out 0 1u
+.tran 2u 2m 0 2u
+.meas tran vmax MAX V(out)
+.meas tran tmax WHEN V(out)=1 RISE=1
+.end

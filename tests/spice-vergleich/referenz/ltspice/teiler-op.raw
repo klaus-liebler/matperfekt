@@ -1,0 +1,35 @@
+Title: teiler-op
+Plotname: Operating Point
+Flags: real nocompression
+No. Variables: 13
+No. Points:            1
+Offset:    0.0000000000000000e+00
+Command: Linear Technology Corporation LTspice
+Variables:
+	0	V(a)	voltage
+	1	V(b)	voltage
+	2	V(c)	voltage
+	3	V(d)	voltage
+	4	I(D1)	device_current
+	5	I(I1)	device_current
+	6	I(R1)	device_current
+	7	I(R2)	device_current
+	8	I(R3)	device_current
+	9	I(R4)	device_current
+	10	I(R5)	device_current
+	11	I(R6)	device_current
+	12	I(V1)	device_current
+Values:
+0		1.000000000000000e+01
+	6.296295324394398e+00
+	3.518510257352385e+00
+	2.836426029952845e+00
+	2.836431462464581e-03
+	1.000000000000000e-03
+	3.703704675605602e-03
+	3.148147662197199e-03
+	2.160496580882538e-03
+	8.796275643380963e-04
+	5.555570134084027e-04
+	2.836426029952844e-03
+	-5.864201256488140e-03

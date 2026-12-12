@@ -1,0 +1,10 @@
+* Einweggleichrichter mit Glättung
+V1 in 0 SINE(0 10 50)
+D1 in out DX
+C1 out 0 100u
+R1 out 0 1k
+.model DX D(IS=2.52n RS=0.568 N=1.752 CJO=4p M=0.4 TT=20n BV=100)
+.tran 20u 60m 0 20u
+.meas tran vmax MAX V(out) FROM=20m TO=60m
+.meas tran vmin MIN V(out) FROM=40m TO=60m
+.end

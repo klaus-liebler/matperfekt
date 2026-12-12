@@ -1,0 +1,8 @@
+* RC-Tiefpass: Sprungantwort (tau = 1 ms)
+V1 in 0 PULSE(0 1 0 1u 1u 10m 20m)
+R1 in out 1k
+C1 out 0 1u
+.tran 10u 5m 0 10u
+.meas tran vend FIND V(out) AT=5m
+.meas tran t50 WHEN V(out)=0.5 RISE=1
+.end
