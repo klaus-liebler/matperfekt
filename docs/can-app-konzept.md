@@ -213,8 +213,8 @@ Skripts meldet alles ab (wie CANgaroo: „All tasks are automatically stopped wh
 
 **Umgesetzt mit B8** ([can-skripte.md](can-skripte.md)). Abweichungen vom Vorschlag: Alles, was auf eine Antwort wartet, steht mit
 `await` (`await Can.Wait(100)`, `await knoten.Sdo.Read(…)`), damit braucht es dafür keine Rückrufe. Gebündelt wird nicht im festen
-Takt, sondern sobald das Skript das letzte Bündel verarbeitet hat. CANopen schreibt im Skript wie in der Ansicht nur mit
-`allowWrite: true` und Rückfrage. UDS hat keine freien Anfragen, der eigene ISOBUS-NAME ist fest.
+Takt, sondern sobald das Skript das letzte Bündel verarbeitet hat. CANopen schreibt im Skript nur mit
+`allowWrite: true` und Rückfrage, bei SDO einmal je Objekt und Skriptlauf (Klaus, 12.12.2026). UDS hat keine freien Anfragen, der eigene ISOBUS-NAME ist fest.
 
 ### 5.2 API (Vorschlag)
 

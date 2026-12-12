@@ -173,7 +173,7 @@ namespace MatPerfekt.Scripting
             var v = e.GetProperty("value");
             return new(Convert.FromHexString(CanLink.Text(e, "data")), v.ValueKind == JsonValueKind.Number ? v.GetDouble() : double.NaN, CanLink.Text(e, "text"));
         }
-        /// <summary>Objekt mit dem Datentyp aus der EDS schreiben; fragt nach</summary>
+        /// <summary>Objekt mit dem Datentyp aus der EDS schreiben; fragt je Objekt einmal im Skriptlauf nach</summary>
         public async Task Write(int index, int sub, double value) => await Ask("co-write", index, sub, ("value", value));
         public async Task Write(int index, int sub, string value) => await Ask("co-write", index, sub, ("value", value));
         /// <summary>Bytes wie auf dem Bus (kleinstes zuerst), geht auch ohne EDS</summary>

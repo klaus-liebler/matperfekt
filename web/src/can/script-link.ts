@@ -47,6 +47,8 @@ export class ScriptLink {
   private asks = new Set<number>();
   private watches = new Map<number, () => void>();
   private masters = new Map<string, CanopenMaster>();
+  /** SDO-Schreiben: Rückfrage je Kanal, Knoten und Objekt nur einmal, bis das Skript zu Ende ist (Klaus, 12.12.2026) */
+  private approved = new Map<string, Promise<void>>();
   private events: Event[] = [];
   private frames: WireFrame[] = [];
   private lost = 0;
@@ -91,6 +93,7 @@ export class ScriptLink {
     this.watches.clear();
     for (const m of this.masters.values()) m.dispose();
     this.masters.clear();
+    this.approved.clear();
   }
 
   /** Die Messung steht: Abos und Takte enden, offene Aufträge scheitern mit „Messung gestoppt“ */
@@ -140,7 +143,7 @@ export class ScriptLink {
   answered() {
     this.inFlight = false;
     this.flush();
-    if (!this.active) this.host.onChange?.();
+    if (!this.active) { this.approved.clear(); this.host.onChange?.(); }
   }
 
   private tick() {
@@ -201,6 +204,16 @@ export class ScriptLink {
     if (!(await this.host.confirm({ title, message: `${message} (aus dem Skript)`, confirm }))) throw new Error(`${title.replace(/\?$/, '')}: abgelehnt, nichts gesendet`);
     this.need();
   }
+  /** Wie ask, aber eine Zustimmung gilt für key bis zum Ende des Skripts. Eine Ablehnung merkt sich nichts */
+  private askOnce(key: string, title: string, message: string, confirm: string) {
+    let p = this.approved.get(key);
+    if (!p) {
+      const mine = p = this.ask(title, message, confirm);
+      this.approved.set(key, mine);
+      mine.catch(() => { if (this.approved.get(key) === mine) this.approved.delete(key); });
+    }
+    return p;
+  }
   private allow(o: ScriptOp) { if (!o.allowWrite) throw new Error('Änderungen am Gerät brauchen allowWrite: true beim Verbinden'); }
   private same(wanted: unknown, channel: string, mode: string) {
     if (wanted && wanted !== channel) throw new Error(`${mode} arbeitet in dieser Messung an ${channel} (in der Ansicht ${mode} wählbar), nicht an ${String(wanted)}`);
@@ -249,7 +262,8 @@ export class ScriptLink {
         this.allow(o); this.need();
         const m = this.master(t('ch')), v = m.nodes.get(n('node'))?.od?.objects.get(n('index')), name = v ? ` ${v.name}` : '';
         const text = `${hex(n('index'), 4)}h:${hex(n('sub'))}h${name} = ${o.data !== undefined ? hexBytes(bytes(o.data)) : String(o.value)} an Knoten ${n('node')} auf ${t('ch')}`;
-        await this.ask('Per SDO schreiben?', `${text}.`, 'Schreiben');
+        await this.askOnce(`${t('ch')}|${n('node')}|${n('index')}|${n('sub')}`, 'Per SDO schreiben?', `${text}. Das Skript darf dieses Objekt danach bis zu seinem Ende ohne weitere Rückfrage schreiben, auch mit anderen Werten.`, 'Schreiben');
+        this.need();
         await m.write(n('node'), n('index'), n('sub'), o.data !== undefined ? bytes(o.data) : o.value as number | string);
         this.host.onLog?.(`CANopen: ${text} geschrieben`); return null;
       }

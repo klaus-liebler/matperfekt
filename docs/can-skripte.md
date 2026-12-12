@@ -122,8 +122,15 @@ Knoten 32: Operational
 - `OnPdo(p => p["Name"])` zerlegt PDOs nach der EDS, `OnEmcy` meldet Emergency-Botschaften, `OnHeartbeat` Boot-up und
   Zustandswechsel. Dazu `net.Sync()`, `net.Nodes()` und `net.Nmt(Nmt.Stop)` an alle.
 
-NMT, SYNC und `Sdo.Write` brauchen `allowWrite: true` und fragen jedes Mal nach, mit Knoten, Objekt und Wert, wie in der Ansicht
-([canopen.md](canopen.md)). Lesen und Rückrufe gehen ohne. `bus.Send` fragt nicht nach: Wer damit selbst PDOs oder NMT-Befehle
+`Sdo.Write`, NMT und SYNC brauchen `allowWrite: true` und fragen nach. Lesen und Rückrufe gehen ohne.
+
+- **`Sdo.Write` fragt je Objekt einmal**, mit Knoten, Index, Subindex und erstem Wert. Danach schreibt das Skript dieses Objekt bis zu
+  seinem Ende ohne weitere Rückfrage, auch mit anderen Werten. Eine Rampe fragt also einmal. Ein anderes Objekt, ein anderer
+  Knoten und der nächste Lauf fragen wieder, ebenso nach einem Stopp der Messung. Jeder Schreibvorgang steht in den Meldungen.
+- Befehle im Command Window, während das Skript läuft, gehören zum selben Lauf.
+- NMT und SYNC fragen jedes Mal, wie in der Ansicht ([canopen.md](canopen.md)).
+
+ `bus.Send` fragt nicht nach: Wer damit selbst PDOs oder NMT-Befehle
 schickt, muss wissen, was die Maschine tut.
 
 ## OBD-2 und UDS

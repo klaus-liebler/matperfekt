@@ -123,6 +123,33 @@ await Can.Stop();`, { confirm: true });
     }
   }, 60_000);
 
+  it('CANopen: SDO fragt je Objekt und Skriptlauf einmal', async () => {
+    const ramp = `
+var n = CanOpen.Connect("can0", allowWrite: true).Node(0x20);
+for (var v = 100; v <= 500; v += 100) await n.Sdo.Write(0x1017, 0, v);
+double hb = await n.Sdo.Read(0x1017); Print(hb);`;
+    const r = await startCanScript(`${ramp}\nawait n.Sdo.Write(0x1400, 2, 254);\nawait n.Sdo.Write(0x1400, 2, 255);\nawait n.Sdo.Write(0x1401, 2, 254);`, { confirm: true });
+    await r.finished;
+    ok(r);
+    expect(r.printed).toEqual(['500']);
+    expect(r.asked.map(q => /schreiben\? (\w+h:\w+h)/.exec(q)![1])).toEqual(['1017h:00h', '1400h:02h', '1401h:02h']);
+    expect(r.asked[0]).toContain('= 100 an Knoten 32');
+    expect(r.logs.filter(l => l.includes('1017h:00h') && l.includes('geschrieben'))).toHaveLength(5);
+    // Danach, an derselben Verbindung (Befehl im Command Window): neue Rückfrage
+    r.link.handle([{ op: 'co-write', id: 9001, ch: 'can0', node: 0x20, index: 0x1017, sub: 0, value: 700, allowWrite: true }]);
+    await new Promise(res => setTimeout(res, 50));
+    expect(r.asked).toHaveLength(4);
+    r.close();
+  }, 60_000);
+
+  it('CANopen: eine offene Rückfrage je Objekt, eine Ablehnung gilt nicht für später', async () => {
+    const both = await runCanScript('var n = CanOpen.Connect("can0", true).Node(0x20);\nvar a = n.Sdo.Write(0x1017, 0, 100); var b = n.Sdo.Write(0x1017, 0, 200);\nawait a; await b;', { confirm: true });
+    ok(both); expect(both.asked).toHaveLength(1);
+    const no = await runCanScript('var n = CanOpen.Connect("can0", true).Node(0x20);\nfor (var i = 0; i < 2; i++) try { await n.Sdo.Write(0x1017, 0, 100); } catch (InvalidOperationException e) { Print(e.Message); }', { confirm: false });
+    expect(no.asked).toHaveLength(2); expect(no.printed).toHaveLength(2);
+    expect(frames(no).filter(f => f.id === 0x620)).toEqual([]);
+  }, 60_000);
+
   const uds = (allow: boolean, tx = '0x710, 0x77A') => `var k = Uds.Connect("can0", ${tx}, allowWrite: ${allow});\nPrint(Convert.ToHexString(await k.Read(0x0600)));\nawait k.Write(0x0600, [0x12, 0x00, 0x40]);\nPrint(Convert.ToHexString(await k.Read(0x0600)));`;
   it('OBD-2 und UDS: lesen', async () => {
     const r = await runCanScript(`
