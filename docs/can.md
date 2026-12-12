@@ -187,8 +187,8 @@ Echtzeitlauf und später Diagnose und Skripte hören über den Hub mit, wahlweis
 jedes Senden ab.
 
 **Virtueller Kanal:** Rückschleife ohne Hardware. Mehrere virtuelle Kanäle können an einem virtuellen Bus hängen: Was
-einer sendet, hören die anderen, der Absender bekommt sein Echo. Daran hängen später auch virtuelle Steuergeräte für
-Tests und Lehre.
+einer sendet, hören die anderen, der Absender bekommt sein Echo. Daran hängen auch virtuelle Steuergeräte für
+Tests und Lehre ([docs/can-diagnose.md](can-diagnose.md)).
 
 Der Adapter aus dem Tab **Gerät** ist der erste Kanal (`can0`).
 
@@ -211,7 +211,7 @@ Modelle gespeichert (Strg+S, Rückgängig):
       "nurMithoeren": true, "sendenGesperrt": false, "dbc": [] }
   ],
   "filter": { "text": "", "kanal": "", "richtung": "alle" },
-  "trace": { "modus": "kennung", "zeit": "relativ", "geaenderteBytes": true },
+  "trace": { "modus": "kennung", "zeit": "relativ", "geaenderteBytes": true, "protokoll": "ohne" },
   "puffer": 100000
 }
 ```
@@ -239,6 +239,8 @@ Modelle gespeichert (Strg+S, Rückgängig):
 - **Mitschnitt speichern** legt die Botschaften der Messung (mit Filter) als `can-….log` (candump-Format, Kanalname je
   Zeile) ins Projekt; im Skript liest sie `CanLog.Load` (Abschnitt oben).
 
+- **Protokoll**: ISO-TP oder J1939 deuten und lange Botschaften zusammensetzen, dazu virtuelle Steuergeräte:
+  [docs/can-diagnose.md](can-diagnose.md).
 - **CANopen**: Mit einem Abschnitt `canopen` in der Messung zeigt der Trace die Spalte CANopen, und **CAN ▸ Modus ▸
   CANopen** schaltet auf die Netzansicht (Knoten, NMT, SDO, PDOs, EMCY): [docs/canopen.md](canopen.md).
 

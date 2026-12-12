@@ -44,6 +44,7 @@ Test: `web/test/e2e-start-window.mjs`.
 | Block „C#-Funktion“ | [docs/csharp-funktion.md](docs/csharp-funktion.md) |
 | CAN und DBC (Blöcke, CANable, CAN-Messung mit Trace und CANopen) | [docs/can.md](docs/can.md) |
 | CANopen (App CANopen, EDS/DCF, SDO, virtuelle Factory Control Unit) | [docs/canopen.md](docs/canopen.md) |
+| CAN-Diagnoseschicht (ISO-TP, J1939, virtuelle Steuergeräte) | [docs/can-diagnose.md](docs/can-diagnose.md) |
 | `.m`-Import (MATLAB → C#) | [docs/m-import.md](docs/m-import.md) |
 | Tutorials (Regelungstechnik-Labor) und Animation | [docs/tutorial.md](docs/tutorial.md), [docs/animation.md](docs/animation.md) |
 | Modelle und eigene C#-Blöcke auf dem Gerät | [docs/codeerzeugung.md](docs/codeerzeugung.md) |

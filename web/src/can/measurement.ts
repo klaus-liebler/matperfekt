@@ -2,6 +2,8 @@
 // Kanäle mit Adapterart und Bitrate, DBCs je Kanal, Filter, Ansicht des Trace. Spätere Stufen ergänzen Sendeliste,
 // Graphen, Aufzeichnung, Gateway und Skripte; unbekannte Felder bleiben beim Speichern erhalten.
 
+import { ECU_KINDS, type EcuKind } from './diag-virtual';
+
 export type AdapterKind = 'virtuell' | 'gs_usb' | 'slcan';
 export const ADAPTER_LABEL: Record<AdapterKind, string> = { virtuell: 'virtuell', gs_usb: 'candleLight (gs_usb)', slcan: 'slcan' };
 
@@ -53,11 +55,15 @@ export interface Measurement {
   format: 'matperfekt-can/1';
   kanaele: MeasurementChannel[];
   filter: TraceFilterDef;
-  trace: { modus: 'kennung' | 'fortlaufend'; zeit: 'absolut' | 'relativ' | 'delta'; geaenderteBytes: boolean };
+  trace: { modus: 'kennung' | 'fortlaufend'; zeit: 'absolut' | 'relativ' | 'delta'; geaenderteBytes: boolean;
+    /** Höheres Protokoll im Trace deuten und lange Botschaften zusammensetzen */
+    protokoll: 'ohne' | 'isotp' | 'j1939' };
   /** Größe des Ringpuffers in Botschaften */
   puffer: number;
   /** CANopen-Netz (fehlt: kein CANopen) */
   canopen?: CanopenDef;
+  /** Virtuelle Steuergeräte; sie laufen nur an virtuellen Kanälen */
+  steuergeraete?: { art: EcuKind; kanal: string }[];
   [more: string]: unknown;
 }
 
@@ -65,7 +71,7 @@ export const NEW_MEASUREMENT: Measurement = {
   format: 'matperfekt-can/1',
   kanaele: [{ name: 'virtuell0', adapter: 'virtuell', bitrate: 500000, datenbitrate: 0, nurMithoeren: false, sendenGesperrt: false, dbc: [] }],
   filter: { text: '', kanal: '', richtung: 'alle' },
-  trace: { modus: 'kennung', zeit: 'relativ', geaenderteBytes: true },
+  trace: { modus: 'kennung', zeit: 'relativ', geaenderteBytes: true, protokoll: 'ohne' },
   puffer: 100_000,
 };
 
@@ -76,7 +82,7 @@ export const EXAMPLE_MEASUREMENT: Measurement = {
     { name: 'virtuell0', adapter: 'virtuell', bitrate: 500000, datenbitrate: 0, nurMithoeren: false, sendenGesperrt: false, dbc: [] },
     { name: 'virtuell1', adapter: 'virtuell', bitrate: 500000, datenbitrate: 0, nurMithoeren: true, sendenGesperrt: false, dbc: [] },
   ],
-  trace: { modus: 'fortlaufend', zeit: 'relativ', geaenderteBytes: true },
+  trace: { modus: 'fortlaufend', zeit: 'relativ', geaenderteBytes: true, protokoll: 'ohne' },
 };
 
 export const measurementText = (m: Measurement) => JSON.stringify(m, null, 2) + '\n';
@@ -94,6 +100,7 @@ export function parseMeasurement(text: string): { m: Measurement; errors: string
   m.trace = { ...d.trace, ...(typeof raw.trace === 'object' && raw.trace ? raw.trace : {}) } as Measurement['trace'];
   if (!['kennung', 'fortlaufend'].includes(m.trace.modus)) { errors.push(`trace.modus: „${m.trace.modus}“ (kennung oder fortlaufend)`); m.trace.modus = 'kennung'; }
   if (!['absolut', 'relativ', 'delta'].includes(m.trace.zeit)) { errors.push(`trace.zeit: „${m.trace.zeit}“ (absolut, relativ oder delta)`); m.trace.zeit = 'relativ'; }
+  if (!['ohne', 'isotp', 'j1939'].includes(m.trace.protokoll)) { errors.push(`trace.protokoll: „${m.trace.protokoll}“ (ohne, isotp oder j1939)`); m.trace.protokoll = 'ohne'; }
   if (!['alle', 'rx', 'tx'].includes(m.filter.richtung)) { errors.push(`filter.richtung: „${m.filter.richtung}“`); m.filter.richtung = 'alle'; }
   if (!Number.isInteger(m.puffer) || m.puffer < 100 || m.puffer > 2_000_000) { errors.push('puffer: ganze Zahl von 100 bis 2 000 000'); m.puffer = d.puffer; }
   const list = Array.isArray(raw.kanaele) ? raw.kanaele : (raw.kanaele === undefined ? d.kanaele : (errors.push('kanaele: Liste erwartet'), []));
@@ -110,6 +117,14 @@ export function parseMeasurement(text: string): { m: Measurement; errors: string
     seen.add(ch.name);
     m.kanaele.push(ch);
   });
+  if (raw.steuergeraete !== undefined) {
+    if (!Array.isArray(raw.steuergeraete)) errors.push('steuergeraete: Liste erwartet');
+    m.steuergeraete = (Array.isArray(raw.steuergeraete) ? raw.steuergeraete : []).filter((g: { art?: string; kanal?: string } | null, i: number) => {
+      const ok = !!g && typeof g.art === 'string' && Object.hasOwn(ECU_KINDS, g.art) && typeof g.kanal === 'string';
+      if (!ok) errors.push(`steuergeraete[${i}]: art (${Object.keys(ECU_KINDS).join(' oder ')}) und kanal erwartet`);
+      return ok;
+    });
+  }
   if (raw.canopen !== undefined) m.canopen = parseCanopen(raw.canopen, errors);
   return { m, errors };
 }

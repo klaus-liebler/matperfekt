@@ -12,6 +12,8 @@ import type { TextDoc } from '../project/documents';
 import { FD_DATA_BITRATES, SLCAN_BITRATES, type CanAdapter } from '../hw/can';
 import { serialApi } from '../hw/webserial';
 import { parseFrameText } from '../ui/can-trace';
+import { ECU_KINDS, type EcuKind } from '../can/diag-virtual';
+import { PROTOCOL_LABEL } from '../can/diag-trace';
 import { ADAPTER_LABEL, freeChannelName, measurementText, parseMeasurement, type AdapterKind, type Measurement, type MeasurementChannel } from '../can/measurement';
 import { canSession } from '../can/session';
 import { candumpText, changedBytes, dataText, idText, timeText, type TimeMode } from '../can/trace';
@@ -94,6 +96,14 @@ export class CanApp extends LitElement implements WorkspaceApp {
     });
   }
 
+  /** Virtuelles Steuergerät am ersten virtuellen Kanal ein- oder austragen */
+  private toggleEcu(art: EcuKind) {
+    return this.edit(m => {
+      const list = m.steuergeraete ?? [], kanal = m.kanaele.find(c => c.adapter === 'virtuell')?.name;
+      m.steuergeraete = list.some(g => g.art === art) ? list.filter(g => g.art !== art) : kanal ? [...list, { art, kanal }] : list;
+    });
+  }
+
   private setChannel(name: string, patch: Partial<MeasurementChannel>) {
     void this.edit(m => { const c = m.kanaele.find(k => k.name === name); if (c) Object.assign(c, patch); });
   }
@@ -168,6 +178,10 @@ export class CanApp extends LitElement implements WorkspaceApp {
         { label: 'Hervorheben', commands: [
           { id: 'can-changed', label: 'Geänderte Bytes', icon: 'watch', size: 'small', active: !!m?.trace.geaenderteBytes, disabled: !m, title: 'Bytes hervorheben, die sich gegenüber der vorigen Botschaft gleicher Kennung geändert haben', run: () => void this.edit(x => { x.trace.geaenderteBytes = !x.trace.geaenderteBytes; }) },
         ] },
+        { label: 'Protokoll', commands: (['ohne', 'isotp', 'j1939'] as const).map(k => ({ id: `can-proto-${k}`, label: PROTOCOL_LABEL[k], icon: 'registers' as const, size: 'small' as const, active: (m?.trace.protokoll ?? 'ohne') === k, disabled: !m,
+          title: { ohne: 'Nur die rohen Botschaften', isotp: 'Diagnosebotschaften (OBD-2, UDS) deuten und lange zusammensetzen', j1939: 'J1939 und ISOBUS: Parametergruppe, Quelle, Ziel; lange Botschaften zusammensetzen' }[k], run: () => void this.edit(x => { x.trace.protokoll = k; }) })) },
+        { label: 'Virtuelle Steuergeräte', commands: (['obd', 'j1939'] as const).map(k => ({ id: `can-ecu-${k}`, label: ECU_KINDS[k], icon: 'add' as const, size: 'small' as const, active: !!m?.steuergeraete?.some(g => g.art === k), disabled: !m?.kanaele.some(c => c.adapter === 'virtuell'),
+          title: { obd: 'Motorsteuergerät am ersten virtuellen Kanal ein/aus; ausprobieren mit 7DF#02010C5555555555 (Drehzahl)', j1939: 'Anbaugerät am ersten virtuellen Kanal ein/aus: Adresse 80h, meldet jede Sekunde DM1' }[k], run: () => void this.toggleEcu(k) })) },
         { label: 'Aufzeichnung', commands: [
           { id: 'can-save-log', label: 'Mitschnitt speichern', icon: 'save', disabled: !m || !s.hub.ring.size, title: 'Botschaften der Messung (mit Filter) als candump-Log (.log) ins Projekt; im Skript mit CanLog.Load lesen', run: () => void this.saveLog() },
         ] },
@@ -232,20 +246,20 @@ export class CanApp extends LitElement implements WorkspaceApp {
   }
 
   private aggregated() {
-    const s = this.session, rows = s.trace.rows(s.filter), zeit = this.m!.trace.zeit, start = s.start ?? 0, dbc = !s.dbc.empty, co = s.canopen.active;
+    const s = this.session, rows = s.trace.rows(s.filter), zeit = this.m!.trace.zeit, start = s.start ?? 0, dbc = !s.dbc.empty, co = s.canopen.active, pr = s.diag.mode !== 'ohne';
     return html`<div class="ca-rows"><table class="log-table ca-table">
-      <thead><tr><th>Zeit</th><th>Kanal</th><th></th><th>Kennung</th>${dbc ? html`<th>Name</th>` : nothing}<th>Anzahl</th><th>Abstand</th><th>Länge</th><th>Daten</th>${dbc ? html`<th>Bedeutung</th>` : nothing}${co ? html`<th>CANopen</th>` : nothing}</tr></thead>
+      <thead><tr><th>Zeit</th><th>Kanal</th><th></th><th>Kennung</th>${dbc ? html`<th>Name</th>` : nothing}<th>Anzahl</th><th>Abstand</th><th>Länge</th><th>Daten</th>${dbc ? html`<th>Bedeutung</th>` : nothing}${co ? html`<th>CANopen</th>` : nothing}${pr ? html`<th>${PROTOCOL_LABEL[s.diag.mode]}</th>` : nothing}</tr></thead>
       <tbody>${rows.map(r => html`<tr class=${r.tx ? 'can-tx' : ''}>
         <td>${timeText(zeit, r.last.t, start, r.prevT)}</td><td>${r.ch}</td><td>${r.last.tx ? '↑' : '↓'}</td><td class="can-data">${idText(r)}</td>
         ${dbc ? html`<td>${s.dbc.name(r.last)}</td>` : nothing}
         <td>${r.count}</td><td>${r.period ? `${r.period.toFixed(1)} ms` : ''}</td><td>${r.last.data.length}</td>
         <td class="can-data">${this.bytesHtml(r.last.data, r.prev, !!r.last.fd, dataText(r.last))}</td>
-        ${dbc ? html`<td>${s.dbc.meaning(r.last)}</td>` : nothing}${co ? html`<td>${s.canopen.describe(r.last)}</td>` : nothing}</tr>`)}</tbody></table></div>`;
+        ${dbc ? html`<td>${s.dbc.meaning(r.last)}</td>` : nothing}${co ? html`<td>${s.canopen.describe(r.last)}</td>` : nothing}${pr ? html`<td>${s.diag.describe(r.last)}</td>` : nothing}</tr>`)}</tbody></table></div>`;
   }
 
   /** Fortlaufend: nur die sichtbaren Zeilen zeichnen (virtuelle Liste über dem Ringpuffer) */
   private rolling() {
-    const s = this.session, r = s.rolling, zeit = this.m!.trace.zeit, start = s.start ?? 0, dbc = !s.dbc.empty, co = s.canopen.active;
+    const s = this.session, r = s.rolling, zeit = this.m!.trace.zeit, start = s.start ?? 0, dbc = !s.dbc.empty, co = s.canopen.active, pr = s.diag.mode !== 'ohne';
     const height = this.list?.clientHeight || 400, first = Math.max(0, Math.floor(this.listTop / ROW_H) - 5), count = Math.ceil(height / ROW_H) + 10;
     const rows = r.slice(first, count);
     return html`<div class="ca-rolling" @scroll=${(e: Event) => {
@@ -255,11 +269,11 @@ export class CanApp extends LitElement implements WorkspaceApp {
       }}>
       <div style=${`height:${r.length * ROW_H + ROW_H}px;position:relative`}>
         <table class="log-table ca-table" style=${`position:absolute;top:${first * ROW_H}px;left:0;right:0`}>
-          <thead><tr><th>Nr.</th><th>Zeit</th><th>Kanal</th><th></th><th>Kennung</th>${dbc ? html`<th>Name</th>` : nothing}<th>Länge</th><th>Daten</th>${dbc ? html`<th>Bedeutung</th>` : nothing}${co ? html`<th>CANopen</th>` : nothing}</tr></thead>
+          <thead><tr><th>Nr.</th><th>Zeit</th><th>Kanal</th><th></th><th>Kennung</th>${dbc ? html`<th>Name</th>` : nothing}<th>Länge</th><th>Daten</th>${dbc ? html`<th>Bedeutung</th>` : nothing}${co ? html`<th>CANopen</th>` : nothing}${pr ? html`<th>${PROTOCOL_LABEL[s.diag.mode]}</th>` : nothing}</tr></thead>
           <tbody>${rows.map(({ f, prevT, index }) => html`<tr class=${f.tx ? 'can-tx' : ''} style=${`height:${ROW_H}px`}>
             <td>${index + 1}</td><td>${timeText(zeit, f.t, start, prevT)}</td><td>${f.ch}</td><td>${f.tx ? '↑' : '↓'}</td><td class="can-data">${idText(f)}</td>
             ${dbc ? html`<td>${s.dbc.name(f)}</td>` : nothing}<td>${f.data.length}</td><td class="can-data">${dataText(f)}</td>
-            ${dbc ? html`<td>${s.dbc.meaning(f)}</td>` : nothing}${co ? html`<td>${s.canopen.describe(f)}</td>` : nothing}</tr>`)}</tbody>
+            ${dbc ? html`<td>${s.dbc.meaning(f)}</td>` : nothing}${co ? html`<td>${s.canopen.describe(f)}</td>` : nothing}${pr ? html`<td>${s.diag.describe(f)}</td>` : nothing}</tr>`)}</tbody>
         </table>
       </div></div>`;
   }
@@ -267,13 +281,24 @@ export class CanApp extends LitElement implements WorkspaceApp {
   render() {
     void this.tick;
     const m = this.m;
-    if (!m) return html`<div class="ca-empty">Keine CAN-Messung offen. Start ▸ Neu ▸ CAN-Messung oder Apps ▸ CAN-Analyse.</div>`;
+    if (!m) return html`<div class="ca-empty">Keine CAN-Messung offen. Start ▸ Neu ▸ CAN-Messung, oder eine *.mpcan.json im Projekt-Explorer doppelklicken.</div>`;
     return html`<section class="ca">
       <div class="ca-channels"><table class="log-table">
         <thead><tr><th>Kanal</th><th>Adapter</th><th>Bitrate</th><th>CAN FD</th><th colspan="2">Rechte</th><th>DBC</th><th>Zustand</th><th></th></tr></thead>
         <tbody>${m.kanaele.map(c => this.channelRow(c))}</tbody></table></div>
       ${this.session.view === 'canopen' ? html`<canopen-view @co-select=${() => { this.tick++; }} .session=${this.session} .edit=${(c: (m: Measurement) => void) => this.edit(c)}></canopen-view>` : this.traceView(m)}
     </section>`;
+  }
+
+  /** Aus mehreren CAN-Botschaften zusammengesetzte Botschaften, neueste oben */
+  private longMessages() {
+    const s = this.session, zeit = this.m!.trace.zeit === 'absolut' ? 'absolut' : 'relativ';
+    if (s.diag.mode === 'ohne') return nothing;
+    const hex = (d: Uint8Array) => [...d].map(b => b.toString(16).toUpperCase().padStart(2, '0')).join(' ');
+    const ascii = (d: Uint8Array) => [...d].map(b => b >= 32 && b < 127 ? String.fromCharCode(b) : '·').join('');
+    return html`<div class="ca-long"><b>Zusammengesetzte Botschaften</b> <span class="can-count">${s.diag.long.length || 'noch keine'}</span>
+      ${s.diag.long.length ? html`<table class="log-table ca-table"><thead><tr><th>Zeit</th><th>Kanal</th><th></th><th>Von</th><th>Inhalt</th><th>Länge</th><th>Daten</th><th>Text</th></tr></thead>
+      <tbody>${s.diag.long.slice(-50).reverse().map(l => html`<tr class=${l.tx ? 'can-tx' : ''}><td>${timeText(zeit, l.t, s.start ?? 0)}</td><td>${l.ch}</td><td>${l.tx ? '↑' : '↓'}</td><td class="can-data">${l.from}</td><td>${l.title}</td><td>${l.data.length}</td><td class="can-data">${hex(l.data)}</td><td class="can-data">${ascii(l.data)}</td></tr>`)}</tbody></table>` : nothing}</div>`;
   }
 
   private traceView(m: Measurement) {
@@ -291,6 +316,7 @@ export class CanApp extends LitElement implements WorkspaceApp {
         <span class="can-count">${this.session.hub.ring.size} im Puffer</span>
       </div>
       <div class="ca-trace">${m.trace.modus === 'fortlaufend' ? this.rolling() : this.aggregated()}</div>
+      ${this.longMessages()}
       <div class="can-bar ca-send">
         <select title="Kanal zum Senden" @change=${(e: Event) => { this.sendCh = (e.target as HTMLSelectElement).value; }}>
           ${m.kanaele.map((c, i) => html`<option value=${c.name} ?selected=${this.sendCh ? this.sendCh === c.name : i === 0}>${c.name}</option>`)}</select>

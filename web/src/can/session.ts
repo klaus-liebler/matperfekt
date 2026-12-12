@@ -5,6 +5,8 @@ import { hub as appHub, VirtualCanAdapter, VirtualCanBus, type CanHub } from '..
 import type { Measurement, MeasurementChannel } from './measurement';
 import { AggregatedTrace, RollingTrace, TraceDbc, traceFilter, type FramePredicate } from './trace';
 import { CanopenNetwork } from './canopen/network';
+import { createEcu, type EcuKind, type VirtualEcu } from './diag-virtual';
+import { DiagTrace } from './diag-trace';
 
 export type ChannelState = 'verbunden' | 'nicht verbunden' | 'läuft';
 
@@ -12,6 +14,10 @@ export class CanSession {
   m?: Measurement;
   readonly trace = new AggregatedTrace();
   readonly dbc = new TraceDbc();
+  /** Deutung höherer Protokolle (trace.protokoll) */
+  readonly diag = new DiagTrace();
+  /** Laufende virtuelle Steuergeräte, Schlüssel „art|bus“ */
+  readonly ecus = new Map<string, VirtualEcu>();
   rolling: RollingTrace;
   running = false;
   /** Anzeige angehalten, die Messung läuft weiter */
@@ -49,6 +55,8 @@ export class CanSession {
       catch (e) { this.onLog?.(`${c.name}: DBC ${path} nicht lesbar: ${(e as Error).message}`, 'warn'); }
     }
     for (const c of m.kanaele) if (c.adapter === 'virtuell') this.ensureVirtual(c);
+    this.diag.setMode(m.trace.protokoll);
+    if (this.running) this.syncEcus();
     this.setFilter();
     if (await this.canopen.apply(m, read) && this.running) this.canopen.start();
     this.changed();
@@ -77,6 +85,19 @@ export class CanSession {
     if (!bus) this.buses.set(name, bus = new VirtualCanBus(this.now));
     return bus;
   }
+
+  /** Virtuelle Steuergeräte wie in der Messung: fehlende starten, entfernte stoppen, übrige laufen weiter */
+  private syncEcus() {
+    const want = new Map<string, () => VirtualEcu>();
+    for (const g of this.m?.steuergeraete ?? []) {
+      const c = this.m!.kanaele.find(k => k.name === g.kanal);
+      if (c?.adapter !== 'virtuell') { this.onLog?.(`Virtuelles Steuergerät (${g.art}) läuft nur an einem virtuellen Kanal, nicht an „${g.kanal}“`, 'warn'); continue; }
+      want.set(`${g.art}|${c.bus ?? 'virtuell'}`, () => createEcu(g.art as EcuKind, this.virtualBus(c.bus)));
+    }
+    for (const [k, e] of this.ecus) if (!want.has(k)) { e.stop(); this.ecus.delete(k); }
+    for (const [k, make] of want) if (!this.ecus.has(k)) { const e = make(); this.ecus.set(k, e); e.start(); }
+  }
+  private stopEcus() { for (const e of this.ecus.values()) e.stop(); this.ecus.clear(); }
 
   private opts(c: MeasurementChannel) {
     return { bitrate: c.bitrate, dataBitrate: c.datenbitrate, listenOnly: c.nurMithoeren, txLocked: c.sendenGesperrt };
@@ -127,11 +148,13 @@ export class CanSession {
     this.off = this.hub.subscribe(f => this.receive(f));
     this.running = true;
     this.canopen.start();
+    this.syncEcus();
     this.changed();
   }
 
   stopMeasurement() {
     this.canopen.stop();
+    this.stopEcus();
     this.off?.(); this.off = undefined;
     this.running = false;
     this.changed();
@@ -141,10 +164,11 @@ export class CanSession {
     if (!this.m?.kanaele.some(c => c.name === f.ch)) return;
     this.start ??= f.t;
     this.trace.add(f);
+    this.diag.add(f);
   }
 
   /** Trace und Puffer leeren */
-  clear() { this.trace.clear(); this.hub.ring.clear(); this.start = undefined; this.rolling.setFilter(this.filter); this.changed(); }
+  clear() { this.trace.clear(); this.diag.clear(); this.hub.ring.clear(); this.start = undefined; this.rolling.setFilter(this.filter); this.changed(); }
 
   /** Botschaft senden (Senden-Zeile, Sendeliste); Kanal fehlt: der erste der Messung */
   async send(f: Omit<CanFrame, 't'>) {

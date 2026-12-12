@@ -1,6 +1,6 @@
 # Konzept: CAN-Analyse, OBD-2 und ISOBUS in MatPerfekt
 
-Stand 11.12.2026, Umsetzung läuft (B1 CAN-Hub, B2 App CAN-Analyse, B3/B3b CANopen fertig). Vorbild ist [CANgaroo](https://github.com/Schildkroet/CANgaroo), ein
+Stand 11.12.2026, Umsetzung läuft (B1 CAN-Hub, B2 App CAN-Analyse, B3/B3b CANopen, B4 Diagnoseschicht fertig). Vorbild ist [CANgaroo](https://github.com/Schildkroet/CANgaroo), ein
 quelloffener CAN-Analysator (Qt, Desktop). Ziel: dieselben Funktionen als App in MatPerfekt, im Browser, mit den
 Adaptern, die MatPerfekt schon über WebUSB und Web Serial anspricht, und mit C# statt Python als Skriptsprache.
 Dazu vollständige Diagnose und Einstellmöglichkeit für **OBD-2** (Fahrzeug) und **ISOBUS** (Landtechnik), beide mit
@@ -557,7 +557,7 @@ Entscheidungen bei der Umsetzung (Claude, 11.12.2026; ändern Klaus' Ziel nicht,
 | B2 | Dokument CAN-Messung, App-Eintrag, Ribbon, Trace mit beiden Modi, Filter | erste nutzbare App |
 | B3 | **CANopen** (Abschnitt 15): App „CANopen“, NMT, Heartbeat/Node Guarding, EMCY, SYNC, SDO-Client, EDS/DCF, PDOs im Trace und in der Ansicht, virtueller Knoten und virtuelle FCU | CANopen-Netze einrichten und beobachten (fertig) |
 | B3b | CANopen in C#: Blöcke „CANopen PDO empfangen/senden“, „CANopen SDO lesen“ | CANopen im Modell und Echtzeitlauf (fertig) |
-| B4 | Diagnoseschicht: ISO-TP, J1939-TP, Adressvergabe, J1939-Ansicht im Trace, virtuelle Steuergeräte | Grundlage für OBD und ISOBUS |
+| B4 | Diagnoseschicht: ISO-TP, J1939-TP, Adressvergabe, J1939-Ansicht im Trace, virtuelle Steuergeräte ([can-diagnose.md](can-diagnose.md)) | Grundlage für OBD und ISOBUS (fertig, ohne ETP) |
 | B5 | Modus OBD-2: Live-Daten (Dienst 01), Fehlerspeicher (03/07/0A/04), Fahrzeugdaten (09), `Obd` im Skript, Block „OBD-PID lesen“ | OBD-2 vollständig im genormten Teil |
 | B6 | Modus ISOBUS: Teilnehmerliste, DM1/DM2/DM3/DM11, Identifikation, `Isobus` im Skript, Maschinendaten als Signale | ISOBUS-Diagnose |
 | B7 | Sendeliste mit DBC-Signalen, Signale/Graphen, Buslast, Daten-Inspektor | Grundausstattung von CANgaroo |

@@ -76,6 +76,20 @@ try {
     return out;
   });
   check(logs.length === 1 && logs[0].split('\n').length === 5 && logs[0].includes('virtuell1 18DAF110#0102'), `Mitschnitt als .log im Projekt ${JSON.stringify(logs)}`);
+  // Diagnoseschicht: virtuelles OBD-2-Steuergerät nennt die Fahrgestellnummer über mehrere Rahmen, der Trace setzt sie zusammen
+  await cmd('ISO-TP').click();
+  await cmd('OBD-2-Steuergerät').click();
+  await page.waitForFunction(() => document.querySelector('can-app .ca-long'));
+  await page.selectOption('can-app .ca-send select', 'virtuell0');
+  // Die Flusssteuerung kommt hier von Hand: erst die Anfrage, dann „weiter“
+  for (const [text, want] of [['7DF#0209025555555555', 'Anfang einer langen Botschaft'], ['7E0#3000005555555555', 'Fortsetzung']]) {
+    await page.fill('can-app .ca-send .can-send', text);
+    await page.press('can-app .ca-send .can-send', 'Enter');
+    await page.waitForFunction(w => document.querySelector('can-app .ca-trace')?.textContent.includes(w), want);
+  }
+  await page.waitForFunction(() => document.querySelector('can-app .ca-long')?.textContent.includes('MATPERFEKT0000001'));
+  check(true, 'ISO-TP im Trace: Fahrgestellnummer des virtuellen Steuergeräts zusammengesetzt');
+  if (shots) await page.screenshot({ path: `${shots}/can-diagnose.png` });
   // Dokument gespeichert? Strg+S
   await page.keyboard.press('Control+s');
   await page.waitForTimeout(300);
@@ -85,6 +99,7 @@ try {
     return JSON.parse(await f.text());
   });
   check(saved.kanaele.length === 2 && saved.trace.modus === 'fortlaufend', 'Messung gespeichert (2 Kanäle, fortlaufend)');
+  check(saved.trace.protokoll === 'isotp' && saved.steuergeraete?.[0]?.art === 'obd', 'Protokoll und virtuelles Steuergerät gespeichert');
   // Wie ein Modell: schließen, per Doppelklick im Projekt-Explorer wieder öffnen
   await page.click('.dt:has-text("Neu.mpcan.json") button[title="Schließen"]');
   await page.waitForFunction(() => !document.querySelector('.dt')?.textContent.includes('Neu.mpcan.json'));

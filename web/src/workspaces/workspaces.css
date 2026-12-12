@@ -245,3 +245,4 @@ canopen-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .co-tree td { vertical-align: middle; }
 .co-tree td:nth-child(2), .co-side td { white-space: normal; }
 .co-side { flex: 0 0 24em; }
+.ca-long { flex: 0 0 auto; max-height: 30%; overflow: auto; padding: 4px 8px; border-top: 1px solid var(--ui-color-border); }

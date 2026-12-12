@@ -200,13 +200,20 @@ export interface VirtualNode { receive(f: CanFrame): void }
  */
 export class VirtualCanBus {
   private nodes = new Set<VirtualNode>();
+  private queue: { from?: VirtualNode; f: CanFrame }[] = [];
+  private busy = false;
   private t0: number;
   constructor(private now: () => number = () => performance.now()) { this.t0 = now(); }
   time() { return (this.now() - this.t0) / 1000; }
   attach(n: VirtualNode) { this.nodes.add(n); return () => { this.nodes.delete(n); }; }
   transmit(from: VirtualNode | undefined, f: Omit<CanFrame, 't' | 'tx' | 'ch'>) {
-    const t = this.time();
-    for (const n of [...this.nodes]) n.receive(n === from ? { ...f, t, tx: true } : { ...f, t });
+    // Antwortet ein Teilnehmer noch während der Zustellung, kommt seine Botschaft danach dran: Alle sehen dieselbe Reihenfolge
+    this.queue.push({ from, f: { ...f, t: this.time() } });
+    if (this.busy) return;
+    this.busy = true;
+    try {
+      for (let q = this.queue.shift(); q; q = this.queue.shift()) for (const n of [...this.nodes]) n.receive(n === q.from ? { ...q.f, tx: true } : { ...q.f });
+    } finally { this.busy = false; this.queue = []; }
   }
 }
 

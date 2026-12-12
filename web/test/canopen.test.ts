@@ -521,7 +521,7 @@ describe('CANopen in der CAN-Messung', () => {
       expect(session.canopen.describe(tpdo)).toMatch(/^TPDO3 Knoten 32: CAN_TX_COUNT=\d+, CAN_RX_COUNT=\d+$/);
       expect(session.canopen.describe(session.hub.ring.toArray().find(f => f.id === 0)!)).toBe('NMT Start (Operational) → Knoten 32');
       // Änderung an anderer Stelle baut das Netz nicht neu (kein zweites Boot-up)
-      await session.apply({ ...structuredClone(CANOPEN_EXAMPLE), trace: { modus: 'fortlaufend', zeit: 'relativ', geaenderteBytes: true } }, async () => '');
+      await session.apply({ ...structuredClone(CANOPEN_EXAMPLE), trace: { modus: 'fortlaufend', zeit: 'relativ', geaenderteBytes: true, protokoll: 'ohne' } }, async () => '');
       expect(session.canopen.virtualNodes.get(32)!.state).toBe('Operational');
       // nur mithören: SDO-Lesen wirft
       session.hub.channel('virtuell0')!.listenOnly = true;
