@@ -412,7 +412,7 @@ export class Monitor implements Hardware, DeviceLink {
 
   private renderParams(params: ParamDesc[]) {
     this.panel.innerHTML = '<h3>Parameter</h3>';
-    if (!params.length) { this.panel.insertAdjacentHTML('beforeend', `<p class="hint">${this.dev ? NO_PARAMS : NOT_CONNECTED}</p>`); this.renderWatch(); this.renderPins(); return; }
+    if (!params.length) { this.panel.insertAdjacentHTML('beforeend', `<p class="hint">${this.dev ? NO_PARAMS : NOT_CONNECTED}</p>`); this.renderWatch(); this.renderDaq(); this.renderPins(); return; }
     for (const p of params) {
       const l = document.createElement('label');
       l.className = 'tune';

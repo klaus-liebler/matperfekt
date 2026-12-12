@@ -37,6 +37,7 @@ g.cancelAnimationFrame = () => {};
 g.localStorage = { getItem: () => null, setItem: () => {} };
 
 const { Monitor } = await import('../src/ui/monitor');
+const { MtDevice } = await import('../src/hw/webusb');
 
 type Priv = { dev?: unknown; io?: unknown; info?: unknown; renderParams(p: unknown[]): void; onMessage(x: unknown): void };
 const make = () => {
@@ -70,6 +71,19 @@ describe('Gerätemonitor', () => {
     expect(panel.text).toMatch(/Pins \(\d+\)/);
     expect(panel.text).toMatch(/Analog ein: .*PA0/);
     expect(panel.text).toMatch(/Digital aus: .*PC6/);
+  });
+
+  // Am 12.12.2026 am WeAct G431 aufgefallen: Die Messkarte erschien nie. Das Gerät meldet PARAMS (leer) erst nach
+  // IO_PINS, und renderParams baut das Panel neu auf (innerHTML), ohne den Kasten „Messkarte“ wieder anzulegen.
+  it('Messkarte bleibt, wenn PARAMS nach IO_PINS kommt (Gerät mit Strom-Endpunkt)', () => {
+    const r = make();
+    r.priv.dev = Object.assign(Object.create(MtDevice.prototype), { streamEp: { in: 2, out: 2 }, transport: 'usb', close: async () => {}, send: async () => {} });
+    r.priv.info = { board: 'stm32g431-weact', name: 'WeAct G431 MatPerfekt', version: 3, baseRateHz: 1000 };
+    r.priv.onMessage({ type: 'ioPins', caps: G431_WEACT });
+    expect(r.panel.text).toMatch(/Messkarte/);
+    r.priv.renderParams([]);
+    expect(r.panel.text).toMatch(/Messkarte/);
+    expect(r.panel.text).toMatch(/Durchsatz messen/);
   });
 
   it('IO-Monitor: PA0 analog und PC6 schalten, ohne Modell', async () => {
