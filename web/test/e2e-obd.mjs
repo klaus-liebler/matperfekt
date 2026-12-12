@@ -42,6 +42,12 @@ try {
   await cmd('Fehler lesen').click();
   await has('obd-view .ob-dtcs', 'P0301');
   check(true, 'Fehler P0301 gelesen');
+  await cmd('Momentaufnahme').click();
+  await has('obd-view .ob-freeze', '2.400');
+  check(true, 'Momentaufnahme: Drehzahl 2400 1/min');
+  await cmd('Überwachung').click();
+  await has('obd-view .ob-monitors', 'außerhalb');
+  check((await page.textContent('obd-view .ob-monitors')).includes('Fehlzündungen Zylinder 1'), 'Überwachung: Zylinder 1 außerhalb der Grenzen');
   await cmd('Live-Daten').click();
   await has('obd-view .ob-live', '850');
   check(true, 'Live-Daten: Drehzahl 850 1/min');

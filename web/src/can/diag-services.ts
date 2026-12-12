@@ -4,6 +4,7 @@ import { IsoTpLink } from '../hw/diag/isotp';
 import { realTimer, type DiagPort, type Timer } from '../hw/diag/port';
 import pidTable from './diag-tables/obd-pids.json';
 import serviceTable from './diag-tables/dienste.json';
+import monitorTable from './diag-tables/obd-monitor.json';
 
 export interface Pid { pid: number; name: string; bytes: number; faktor: number; offset: number; einheit: string }
 export const PIDS = new Map<number, Pid>(pidTable.pids.map(p => [parseInt(p.pid, 16), { ...p, pid: parseInt(p.pid, 16) }]));
@@ -30,8 +31,38 @@ export function describeService(d: Uint8Array): string {
   if (sid === 1 && d.length > 1) {
     const p = PIDS.get(d[1]);
     more = `, PID ${hex(d[1])}${p ? ` ${p.name}` : ''}${p && answer && d.length >= 2 + p.bytes ? ` = ${+pidValue(p, d.subarray(2)).toFixed(2)} ${p.einheit}`.trimEnd() : ''}`;
+  } else if (sid === 2 && d.length > 2) {
+    const p = PIDS.get(d[1]);
+    more = `, PID ${hex(d[1])}${p ? ` ${p.name}` : ''}, Aufnahme ${d[2]}${p && answer && d.length >= 3 + p.bytes ? ` = ${+pidValue(p, d.subarray(3)).toFixed(2)} ${p.einheit}`.trimEnd() : ''}`;
+  } else if (sid === 6 && d.length > 1) {
+    const name = MONITORS.get(d[1]);
+    more = `, ${hex(d[1])}${name ? ` ${name}` : ''}`;
   } else if ((sid === 0x22 || sid === 0x2e) && d.length > 2) more = `, ${hex(d[1] << 8 | d[2], 4)}`;
   return `${answer ? 'Antwort' : 'Anfrage'} ${hex(sid)} ${serviceText(sid)}${more}`;
+}
+
+// ---- Dienst 06: Ergebnisse der Überwachung ----
+
+const named = (l: { name: string }[], nr: (x: never) => string) => new Map(l.map(x => [parseInt(nr(x as never), 16), x.name]));
+const MONITORS = named(monitorTable.ueberwachungen, (x: { mid: string }) => x.mid);
+const TESTS = named(monitorTable.pruefungen, (x: { tid: string }) => x.tid);
+const SCALES = new Map(monitorTable.skalierungen.map(s => [parseInt(s.id, 16), s]));
+
+/** Eine Prüfung: Wert und Grenzen physikalisch, ohne belegte Skalierung (scaled false) als Rohwert */
+export interface MonitorTest { mid: number; monitor: string; tid: number; test: string; uas: number; scaled: boolean; value: number; min: number; max: number; unit: string; ok: boolean; raw: string }
+
+/** Antwort auf 06: je Prüfung 9 Byte (Überwachung, Prüfung, Skalierung, Wert, Minimum, Maximum) */
+export function parseMonitorTests(d: Uint8Array): MonitorTest[] {
+  if (d.length < 10 || (d.length - 1) % 9) throw new Error(`Dienst 06: Antwort hat einen unbekannten Aufbau: ${hexBytes(d)}`);
+  const r: MonitorTest[] = [];
+  for (let i = 1; i < d.length; i += 9) {
+    const [mid, tid, uas] = d.subarray(i, i + 3), s = SCALES.get(uas);
+    const word = (k: number) => { const v = d[i + k] << 8 | d[i + k + 1]; return uas & 0x80 ? v << 16 >> 16 : v; };
+    const raw = [word(3), word(5), word(7)], [value, min, max] = raw.map(v => s ? +(v * s.faktor + s.offset).toPrecision(8) : v);
+    // 80h bis FFh legt der Hersteller fest, ihre Bedeutung steht in keiner freien Quelle
+    r.push({ mid, monitor: MONITORS.get(mid) ?? `Überwachung ${hex(mid)}h`, tid, test: TESTS.get(tid) ?? `Prüfung ${hex(tid)}h`, uas, scaled: !!s, value, min, max, unit: s?.einheit ?? '', ok: raw[0] >= raw[1] && raw[0] <= raw[2], raw: hexBytes(d.subarray(i, i + 9)) });
+  }
+  return r;
 }
 
 // ---- Fehlercodes ----
@@ -72,7 +103,7 @@ export class NegativeResponse extends Error {
 export class NoResponse extends Error {}
 
 /** So viele Byte nach der Dienstnummer wiederholt die Antwort */
-const echo = (sid: number) => [0x22, 0x2e, 0x2f].includes(sid) ? 2 : [0x01, 0x02, 0x09, 0x10, 0x19, 0x27, 0x31, 0x3e].includes(sid) ? 1 : 0;
+const echo = (sid: number) => [0x02, 0x22, 0x2e, 0x2f].includes(sid) ? 2 : [0x01, 0x06, 0x09, 0x10, 0x19, 0x27, 0x31, 0x3e].includes(sid) ? 1 : 0;
 
 /** Verbindung zu einem Steuergerät: eine Anfrage nach der anderen, wartet bei „Antwort folgt“ länger */
 export class DiagClient {
@@ -174,12 +205,12 @@ export class ObdTester {
   close() { for (const c of this.ecus.values()) c.close(); this.ecus.clear(); this.port.close(); }
 }
 
-/** Unterstützte PIDs: Bitfelder 00, 20, 40 …; das letzte Bit sagt, ob das nächste Feld vorhanden ist */
-export async function supportedPids(c: DiagClient): Promise<number[]> {
+/** Unterstützte PIDs (Dienst 01, 02 mit Nummer der Aufnahme) oder Überwachungen (06): Bitfelder 00, 20, 40 …; das letzte Bit sagt, ob das nächste Feld vorhanden ist */
+export async function supportedPids(c: DiagClient, sid = 1, ...more: number[]): Promise<number[]> {
   const r: number[] = [];
   for (let base = 0; base <= 0xe0; base += 0x20) {
-    const d = await c.request([1, base]);
-    for (let k = 0; k < 32; k++) if (d[2 + (k >> 3)] & 0x80 >> (k & 7)) r.push(base + k + 1);
+    const d = (await c.request([sid, base, ...more])).subarray(2 + more.length);
+    for (let k = 0; k < 32; k++) if (d[k >> 3] & 0x80 >> (k & 7)) r.push(base + k + 1);
     if (r.at(-1) !== base + 0x20) break;
   }
   return r.filter(p => p % 0x20);

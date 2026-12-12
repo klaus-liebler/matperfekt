@@ -33,6 +33,8 @@ export class ObdView extends LitElement {
     });
   }
   readDtcs() { return this.job(async () => log('OBD-2', `${await this.obd.readDtcs()} Fehler gelesen`)); }
+  readFreeze() { return this.job(async () => { const n = await this.obd.readFreeze(); log('OBD-2', n ? `${n} Momentaufnahme(n) gelesen` : 'Keine Momentaufnahme gespeichert'); }); }
+  readMonitors() { return this.job(async () => log('OBD-2', `${await this.obd.readMonitors()} Überwachungswerte gelesen`)); }
   async clearDtcs() {
     const list = this.obd.ecus.map(e => `${hex(e.rx, 3)}h`).join(', ');
     if (!(await confirmDialog({ title: 'Fehlerspeicher löschen?', message: `Dienst 04 an ${list} auf ${this.obd.channel}. Gespeicherte Fehler, Momentaufnahmen und Prüfbereitschaft gehen verloren. Nur bei stehendem Fahrzeug und ausgeschaltetem Motor.`, confirm: 'Löschen', danger: true }))) return;
@@ -79,6 +81,22 @@ export class ObdView extends LitElement {
       <tbody>${rows.map(({ e, d }) => html`<tr><td class="can-data">${hex(e.rx, 3)}h</td><td><b>${d.code}</b></td><td>${d.art}</td><td>${d.text}</td></tr>`)}</tbody></table>`}`;
   }
 
+  private freezeTable() {
+    const n = (v: number) => v.toLocaleString('de-DE', { maximumFractionDigits: 2 }), read = this.obd.ecus.filter(e => e.freeze !== undefined);
+    if (!read.length) return nothing;
+    return html`<h4>Momentaufnahme</h4>${read.map(e => !e.freeze ? html`<div class="co-off">${hex(e.rx, 3)}h: keine gespeichert</div>` : html`<div>${hex(e.rx, 3)}h, zu <b>${e.freeze.code}</b> ${e.freeze.text}</div>
+      <table class="log-table ob-freeze"><tbody>${e.freeze.values.map(v => html`<tr><td class="can-data">${hex(v.pid)}</td><td>${v.name}</td>
+        ${v.value === undefined ? html`<td class="can-data" colspan="2" title="Formel nicht belegt: Rohbytes">${v.raw}</td>` : html`<td class="ob-value">${n(v.value)}</td><td>${v.unit}</td>`}</tr>`)}</tbody></table>`)}`;
+  }
+
+  private monitorTable() {
+    const n = (v: number) => v.toLocaleString('de-DE', { maximumFractionDigits: 4 }), rows = this.obd.ecus.flatMap(e => (e.monitors ?? []).map(m => ({ e, m })));
+    if (!this.obd.ecus.some(e => e.monitors)) return nothing;
+    return html`<h4>Überwachung</h4>${!rows.length ? html`<div class="co-off">keine Werte</div>` : html`<table class="log-table ob-monitors"><thead><tr><th>Von</th><th>Überwachung</th><th>Prüfung</th><th>Wert</th><th>Min</th><th>Max</th><th></th><th></th></tr></thead>
+      <tbody>${rows.map(({ e, m }) => html`<tr title=${`Antwort: ${m.raw}`}><td class="can-data">${hex(e.rx, 3)}h</td><td>${m.monitor}</td><td>${m.test}</td><td class="ob-value">${n(m.value)}</td><td>${n(m.min)}</td><td>${n(m.max)}</td>
+        <td>${m.scaled ? m.unit : html`<span class="co-off" title="Skalierung ${hex(m.uas)}h nicht belegt: Rohwerte">roh</span>`}</td><td class=${m.ok ? 'co-ok' : 'co-warn'}>${m.ok ? 'in Ordnung' : 'außerhalb'}</td></tr>`)}</tbody></table>`}`;
+  }
+
   private liveTable() {
     const o = this.obd, pids = o.available, sel = new Set(this.session.m?.obd?.pids);
     if (!pids.length) return nothing;
@@ -112,6 +130,6 @@ export class ObdView extends LitElement {
         ${m.kanaele.map(c => html`<option value=${c.name} ?selected=${c.name === o.channel}>${c.name}</option>`)}</select></label>
         <span class="ob-busy">${o.busy ? `${o.busy} …` : o.connected ? `${o.ecus.length} Steuergerät(e) verbunden` : 'nicht verbunden'}</span></div>
       ${this.ecuTable()}
-      <div class="ob-main"><div>${this.dtcTable()}${this.liveTable()}</div><div>${this.vehicleView()}</div></div>`;
+      <div class="ob-main"><div>${this.dtcTable()}${this.freezeTable()}${this.monitorTable()}${this.liveTable()}</div><div>${this.vehicleView()}</div></div>`;
   }
 }

@@ -248,6 +248,8 @@ export class CanApp extends LitElement implements WorkspaceApp {
         ] },
         { label: 'Fehlerspeicher', commands: [
           { id: 'obd-dtc-read', label: 'Fehler lesen', icon: 'log', disabled: !obdReady || !o.connected, title: 'Gespeicherte, anstehende und permanente Fehler (Dienste 03, 07, 0A)', run: () => void this.obdView?.readDtcs() },
+          { id: 'obd-freeze', label: 'Momentaufnahme', icon: 'import', size: 'small', disabled: !obdReady || !o.connected, title: 'Messwerte aus dem Augenblick, in dem der Fehler gespeichert wurde (Dienst 02)', run: () => void this.obdView?.readFreeze() },
+          { id: 'obd-monitors', label: 'Überwachung', icon: 'registers', size: 'small', disabled: !obdReady || !o.connected, title: 'Ergebnisse der laufenden Überwachung mit ihren Grenzen, auch ohne Fehlereintrag (Dienst 06)', run: () => void this.obdView?.readMonitors() },
           { id: 'obd-dtc-clear', label: 'Fehler löschen', icon: 'clear', size: 'small', disabled: !obdReady || !o.connected, title: 'Dienst 04, mit Nachfrage', run: () => void this.obdView?.clearDtcs() },
         ] },
         { label: 'Live-Daten', commands: [

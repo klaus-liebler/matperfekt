@@ -245,6 +245,27 @@ namespace MatPerfekt.Scripting
         public override string ToString() => $"{Name}: {Script.Num(Value)} {Unit}".TrimEnd();
     }
 
+    /// <summary>Wert einer Momentaufnahme; ohne belegte Formel ist Value NaN und nur Raw gilt</summary>
+    public sealed record FreezeValue(int Pid, string Name, double Value, string Unit, byte[] Raw)
+    {
+        public override string ToString() => double.IsNaN(Value) ? $"{Name}: {Convert.ToHexString(Raw)}h" : $"{Name}: {Script.Num(Value)} {Unit}".TrimEnd();
+    }
+
+    /// <summary>Momentaufnahme: Messwerte aus dem Augenblick, in dem der Fehler Code gespeichert wurde</summary>
+    public sealed record FreezeFrame(int Ecu, int Number, string Code, string Text, FreezeValue[] Values)
+    {
+        /// <summary>Wert nach Namen, z. B. bild["Motordrehzahl"]</summary>
+        public double this[string name] => (Values.FirstOrDefault(v => string.Equals(v.Name, name, StringComparison.OrdinalIgnoreCase))
+            ?? throw new ArgumentException($"Momentaufnahme: kein Wert „{name}“ ({string.Join(", ", Values.Select(v => v.Name))})")).Value;
+        public override string ToString() => $"{Code} {Text}: {string.Join(", ", Values.Select(v => v.ToString()))}";
+    }
+
+    /// <summary>Ergebnis einer Überwachung. Scaled false: Skalierung nicht belegt, Value, Min und Max sind Rohwerte</summary>
+    public sealed record MonitorTest(int Ecu, int Monitor, string Name, int Test, string TestName, double Value, double Min, double Max, string Unit, bool Scaled, bool Passed)
+    {
+        public override string ToString() => $"{Name}, {TestName}: {Script.Num(Value)} ({Script.Num(Min)} … {Script.Num(Max)}) {(Scaled ? Unit : "roh")}".TrimEnd() + (Passed ? "" : ", außerhalb");
+    }
+
     public sealed record ObdEcu(int Id, string Name, string Vin, string[] Calibration, int[] Pids) { public override string ToString() => $"{Id:X3}h {Name}".TrimEnd(); }
 
     /// <summary>Fahrzeugdiagnose über OBD-2</summary>
@@ -261,6 +282,14 @@ namespace MatPerfekt.Scripting
                 e.GetProperty("calibration").EnumerateArray().Select(x => x.GetString()).ToArray(), e.GetProperty("pids").EnumerateArray().Select(x => x.GetInt32()).ToArray())).ToArray(), allowWrite);
         /// <summary>Gespeicherte, anstehende und permanente Fehler</summary>
         public async Task<DiagnosticCode[]> Dtcs() => Codes(await CanLink.Ask("obd-dtcs"));
+        /// <summary>Momentaufnahmen zu Fehlern (Dienst 02), höchstens eine je Steuergerät; leer, wenn keine gespeichert ist</summary>
+        public async Task<FreezeFrame[]> FreezeFrames() => (await CanLink.Ask("obd-freeze")).EnumerateArray().Select(f => new FreezeFrame(f.GetProperty("rx").GetInt32(), f.GetProperty("nr").GetInt32(),
+            CanLink.Text(f, "code"), CanLink.Text(f, "text"), f.GetProperty("values").EnumerateArray().Select(v => new FreezeValue(v.GetProperty("pid").GetInt32(), CanLink.Text(v, "name"),
+                v.TryGetProperty("value", out var x) ? x.GetDouble() : double.NaN, CanLink.Text(v, "unit"), Convert.FromHexString(CanLink.Text(v, "raw").Replace(" ", "")))).ToArray())).ToArray();
+        /// <summary>Ergebnisse der Überwachung mit ihren Grenzen (Dienst 06)</summary>
+        public async Task<MonitorTest[]> MonitorTests() => (await CanLink.Ask("obd-monitors")).EnumerateArray().Select(m => new MonitorTest(m.GetProperty("rx").GetInt32(), m.GetProperty("mid").GetInt32(),
+            CanLink.Text(m, "monitor"), m.GetProperty("tid").GetInt32(), CanLink.Text(m, "test"), m.GetProperty("value").GetDouble(), m.GetProperty("min").GetDouble(), m.GetProperty("max").GetDouble(),
+            CanLink.Text(m, "unit"), m.GetProperty("scaled").GetBoolean(), m.GetProperty("ok").GetBoolean())).ToArray();
         internal static DiagnosticCode[] Codes(JsonElement l) => l.EnumerateArray().Select(d => new DiagnosticCode(d.GetProperty("rx").GetInt32(), CanLink.Text(d, "code"), CanLink.Text(d, "text"), CanLink.Text(d, "kind"))).ToArray();
         /// <summary>Fehlerspeicher löschen; braucht allowWrite und fragt nach</summary>
         public async Task ClearDtcs() => await CanLink.Ask("obd-clear", ("allowWrite", allowWrite));

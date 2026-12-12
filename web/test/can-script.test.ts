@@ -157,6 +157,8 @@ var auto = await Obd.Connect();
 Print(auto.Vin.Length); Print(auto.Ecus.Length);
 var v = await auto.Read("Motordrehzahl"); Print(v.Unit); double w = await auto.Read(0x0C); Print(w > 0);
 foreach (var d in await auto.Dtcs()) Print(d.Code);
+var bild = (await auto.FreezeFrames())[0]; Print(bild["Motordrehzahl"]); Print(bild.Code);
+foreach (var m in await auto.MonitorTests()) if (!m.Passed) Print(m);
 var log = await auto.Log(["Motordrehzahl"], 0.3);
 Print(log["Motordrehzahl"].T.Length > 2);
 Print(await Uds.Connect("can0", 0x710, 0x77A).ReadText(0xF197));
@@ -165,7 +167,7 @@ try { await auto.ClearDtcs(); } catch (InvalidOperationException e) { Print(e.Me
 try { await Obd.Connect("can1"); } catch (InvalidOperationException e) { Print(e.Message); }`);
     ok(r);
     expect(r.printed.slice(0, 4)).toEqual(['17', '1', '1/min', 'True']);
-    expect(r.printed).toEqual(expect.arrayContaining(['KOMFORT VIRTUELL', 'B1000-11', 'Änderungen am Gerät brauchen allowWrite: true beim Verbinden']));
+    expect(r.printed).toEqual(expect.arrayContaining(['KOMFORT VIRTUELL', 'B1000-11', '2400', 'Fehlzündungen Zylinder 1, Fehlzündungen, letzte oder laufende Fahrt: 37 (0 … 20) Zählwerte, außerhalb', 'Änderungen am Gerät brauchen allowWrite: true beim Verbinden']));
     expect(r.printed.at(-1)).toMatch(/arbeitet in dieser Messung an can0/);
     expect(r.asked).toEqual([]);
   }, 60_000);

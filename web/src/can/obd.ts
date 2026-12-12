@@ -3,12 +3,15 @@
 import { channelPort, realTimer, type Timer } from '../hw/diag/port';
 import type { CanHub } from '../hw/can-hub';
 import type { Measurement } from './measurement';
-import { asciiText, DiagClient, hex, hexBytes, NegativeResponse, NoResponse, ObdTester, parseObdDtcs, parseUdsDtcs, PIDS, pidValue, supportedPids, type Dtc } from './diag-services';
+import { asciiText, DiagClient, hex, dtcCode, dtcText, hexBytes, NegativeResponse, NoResponse, ObdTester, parseMonitorTests, parseObdDtcs, parseUdsDtcs, PIDS, pidValue, supportedPids, type Dtc, type MonitorTest } from './diag-services';
 import { BUILTIN_VEHICLES, parseVehicle, settingBlocked, type Vehicle, type VehicleSetting } from './diag-vehicle';
 
 export interface ObdHost { hub: CanHub; running: boolean; onValue?: (key: string, unit: string, value: number) => void; onLog?: (text: string, level?: 'info' | 'warn' | 'error') => void }
 
-export interface ObdEcuInfo { rx: number; tx: number; name: string; vin: string; calibration: string[]; pids: number[]; dtcs?: Dtc[] }
+/** Momentaufnahme zu einem Fehler; value fehlt, wenn die Formel der PID nicht belegt ist (dann nur raw) */
+export interface FreezeFrame { nr: number; code: string; text: string; values: { pid: number; name: string; unit: string; value?: number; raw: string }[] }
+/** freeze null: keine Aufnahme gespeichert */
+export interface ObdEcuInfo { rx: number; tx: number; name: string; vin: string; calibration: string[]; pids: number[]; dtcs?: Dtc[]; freeze?: FreezeFrame | null; monitors?: MonitorTest[] }
 export interface LiveValue { value: number; min: number; max: number; count: number }
 export interface ScanRow { adresse: string; name: string; tx: number; rx: number; status: 'antwortet' | 'keine Antwort'; gefunden: boolean; gesperrt?: string; werte: { did: number; name: string; text: string }[]; dtcs?: Dtc[] }
 /** Vorbereitete Änderung: erst lesen, dann nachfragen und sichern, dann schreiben */
@@ -127,12 +130,60 @@ export class ObdDiag {
     });
   }
 
+  /** Keine Antwort oder abgelehnt: Der Dienst fehlt diesem Steuergerät, weiter mit dem nächsten */
+  private async optional<T>(f: () => Promise<T>): Promise<T | undefined> {
+    try { return await f(); } catch (e) { if (e instanceof NoResponse || e instanceof NegativeResponse) return undefined; throw e; }
+  }
+
+  /** Momentaufnahme je Steuergerät (Dienst 02). Aufnahme 0, sonst 1: Die Quellen zählen verschieden. Liefert die Zahl der Aufnahmen */
+  readFreeze() {
+    return this.run('Momentaufnahme lesen', async () => {
+      const t = this.need();
+      for (const e of this.ecus) {
+        const c = t.ecus.get(e.rx)!;
+        let found: FreezeFrame | null = null;
+        for (const nr of [0, 1]) {
+          const d = await this.optional(() => c.request([2, 2, nr]));
+          if (!d || d.length < 5 || !(d[3] || d[4])) continue;
+          const code = dtcCode(d[3], d[4]), f: FreezeFrame = { nr, code, text: dtcText(code), values: [] };
+          for (const pid of await this.optional(() => supportedPids(c, 2, nr)) ?? []) {
+            if (pid === 2) continue;
+            const b = (await this.optional(() => c.request([2, pid, nr])))?.subarray(3), p = PIDS.get(pid);
+            if (b) f.values.push({ pid, name: p?.name ?? `PID ${hex(pid)}`, unit: p?.einheit ?? '', value: p && b.length >= p.bytes ? pidValue(p, b) : undefined, raw: hexBytes(b) });
+          }
+          found = f;
+          break;
+        }
+        e.freeze = found;
+        this.changed();
+      }
+      return this.ecus.filter(e => e.freeze).length;
+    });
+  }
+
+  /** Ergebnisse der Überwachung aller Steuergeräte (Dienst 06) */
+  readMonitors() {
+    return this.run('Überwachungswerte lesen', async () => {
+      const t = this.need();
+      for (const e of this.ecus) {
+        const c = t.ecus.get(e.rx)!, all: MonitorTest[] = [];
+        for (const mid of await this.optional(() => supportedPids(c, 6)) ?? []) {
+          const d = await this.optional(() => c.request([6, mid]));
+          try { if (d) all.push(...parseMonitorTests(d)); } catch (err) { this.host.onLog?.(`OBD-2: ${hex(e.rx, 3)}h: ${(err as Error).message}`, 'warn'); }
+        }
+        e.monitors = all;
+        this.changed();
+      }
+      return this.ecus.reduce((a, e) => a + e.monitors!.length, 0);
+    });
+  }
+
   /** Fehlerspeicher löschen; die Ansicht hat vorher nachgefragt */
   async clearDtcs() {
     await this.run('Fehlerspeicher löschen', async () => {
       const t = this.need();
       for (const e of this.ecus) {
-        try { await t.ecus.get(e.rx)!.request([4], { write: true, timeout: 3000 }); this.host.onLog?.(`OBD-2: Fehlerspeicher von ${hex(e.rx, 3)}h gelöscht`); }
+        try { await t.ecus.get(e.rx)!.request([4], { write: true, timeout: 3000 }); e.freeze = e.monitors = undefined; this.host.onLog?.(`OBD-2: Fehlerspeicher von ${hex(e.rx, 3)}h gelöscht`); }
         catch (err) { this.host.onLog?.(`OBD-2: ${hex(e.rx, 3)}h nicht gelöscht: ${(err as Error).message}`, 'error'); }
       }
     });

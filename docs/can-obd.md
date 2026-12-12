@@ -22,6 +22,8 @@ orangen Reiter **OBD-2** ganz rechts. Grundlage ist die Diagnoseschicht ([can-di
 |---|---|
 | Steuergeräte suchen | Anfrage an alle mit 11 Bit (7DFh), ohne Antwort mit 29 Bit (18DB33F1h); je Gerät Name, Fahrgestellnummer, Kalibrierung, unterstützte Messwerte |
 | Fehler lesen | gespeicherte, anstehende und permanente Fehler (Dienste 03, 07, 0A) |
+| Momentaufnahme | Messwerte aus dem Augenblick, in dem der Fehler gespeichert wurde (Dienst 02) |
+| Überwachung | Ergebnisse der laufenden Überwachung mit Minimum und Maximum (Dienst 06), auch bevor ein Fehler gespeichert wird |
 | Fehler löschen | Dienst 04, mit Nachfrage; permanente Fehler bleiben, bis das Fahrzeug sie selbst löscht |
 | Live-Daten | liest die angekreuzten Messwerte zyklisch (Dienst 01), mit Minimum und Maximum |
 | Fahrzeugscan | Steuergeräte der Vorlage und weitere auf 700h … 769h: Teilenummer, Namen, Fehler. Sendet nur die Dienste 22, 19 und 3E |
@@ -112,7 +114,14 @@ Steuergerät beantwortet nur eine Anfrage zur Zeit.
   `dienste.json`; jede Zeile nennt ihre Quelle (Wikipedia, opendbc). Weitere PIDs zeigt die Ansicht nicht.
 - Fehlercodes mit Bereich („P0301: Zündung oder Fehlzündungen“), nicht mit dem einzelnen Fehlertext: Eine Liste mit eindeutig
   freier Lizenz wurde nicht gefunden.
-- Es fehlen Momentaufnahmen (Dienst 02) und Überwachungswerte (Dienst 06): Der Aufbau war in den freien Quellen nicht belegt.
+- **Momentaufnahme (02):** gleiche PIDs und Formeln wie bei den Live-Daten; PIDs ohne belegte Formel stehen als Rohbytes da.
+  Gelesen wird Aufnahme 0 und, wenn es sie nicht gibt, Aufnahme 1, weil die Quellen verschieden zählen. Quellen: Wikipedia (Bedeutung),
+  [x-engineer.org](https://x-engineer.org/obd-diagnostic-service-mode-02-request-powertrain-freeze-frame-data/) und
+  [Device::ELM327](https://metacpan.org/pod/Device::ELM327) (Aufbau).
+- **Überwachung (06):** Aufbau, Namen und Skalierungen aus Device::ELM327 (Artistic License), Tabelle in
+  `diag-tables/obd-monitor.json`. Skalierungen, die dort nicht stehen oder sich widersprechen, zeigt die Ansicht als Rohwert
+  („roh“), herstellereigene Prüfungen als Nummer. „Außerhalb“ heißt: Wert kleiner als Minimum oder größer als Maximum. Nur an CAN.
+  Der Tooltip einer Zeile zeigt die Antwort in hex. Die Tabelle hat nur diese eine Quelle und ist an keinem Fahrzeug geprüft.
 - Verläufe der Live-Daten zeigt der Modus Signale ([can-signale.md](can-signale.md)), im Skript geht es mit `Obd` und `Uds`
   ([can-skripte.md](can-skripte.md)).
 

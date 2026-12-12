@@ -130,8 +130,7 @@ Knoten 32: Operational
 - Befehle im Command Window, während das Skript läuft, gehören zum selben Lauf.
 - NMT und SYNC fragen jedes Mal, wie in der Ansicht ([canopen.md](canopen.md)).
 
- `bus.Send` fragt nicht nach: Wer damit selbst PDOs oder NMT-Befehle
-schickt, muss wissen, was die Maschine tut.
+`bus.Send` fragt nicht nach: Wer damit selbst PDOs oder NMT-Befehle schickt, muss wissen, was die Maschine tut.
 
 ## OBD-2 und UDS
 
@@ -142,6 +141,9 @@ foreach (var e in auto.Ecus) Print(e);
 var v = await auto.Read("Motordrehzahl");       // oder Read(0x0C)
 Print(v.Unit);
 foreach (var d in await auto.Dtcs()) Print(d);
+
+foreach (var bild in await auto.FreezeFrames()) Print($"{bild.Code}: {bild["Motordrehzahl"]}");   // Momentaufnahme zum Fehler
+foreach (var m in await auto.MonitorTests()) if (!m.Passed) Print(m);   // Überwachung außerhalb der Grenzen
 
 var log = await auto.Log(["Motordrehzahl", "Geschwindigkeit"], 0.5);   // je Wert eine TimeSeries
 Print(log.Count);
@@ -156,6 +158,8 @@ Print(await komfort.ReadText(0xF197));
 1/min
 P0301 Zündung oder Fehlzündungen (gespeichert, 7E8h)
 P0420 zusätzliche Abgasreinigung (permanent, 7E8h)
+P0301: 2400
+Fehlzündungen Zylinder 1, Fehlzündungen, letzte oder laufende Fahrt: 37 (0 … 20) Zählwerte, außerhalb
 2
 KOMFORT VIRTUELL
 ```

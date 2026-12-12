@@ -273,6 +273,8 @@ export class ScriptLink {
         return s.obd.ecus.map(e => ({ rx: e.rx, name: e.name, vin: e.vin, calibration: e.calibration, pids: e.pids }));
       }
       case 'obd-dtcs': await s.obd.readDtcs(); return s.obd.ecus.flatMap(e => (e.dtcs ?? []).map(d => ({ rx: e.rx, code: d.code, text: d.text, kind: d.art })));
+      case 'obd-freeze': await s.obd.readFreeze(); return s.obd.ecus.flatMap(e => e.freeze ? [{ rx: e.rx, ...e.freeze }] : []);
+      case 'obd-monitors': await s.obd.readMonitors(); return s.obd.ecus.flatMap(e => (e.monitors ?? []).map(m => ({ rx: e.rx, ...m })));
       case 'obd-clear': {
         this.allow(o); this.need();
         await this.ask('Fehlerspeicher löschen?', `Dienst 04 an ${s.obd.ecus.map(e => `${hex(e.rx, 3)}h`).join(', ')} auf ${s.obd.channel}. Gespeicherte Fehler, Momentaufnahmen und Prüfbereitschaft gehen verloren. Nur bei stehendem Fahrzeug und ausgeschaltetem Motor.`, 'Löschen');

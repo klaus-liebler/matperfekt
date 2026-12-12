@@ -4,12 +4,13 @@ import type { CanFrame } from '../src/hw/can';
 import { CanHub, VirtualCanBus } from '../src/hw/can-hub';
 import { busPort } from '../src/hw/diag/port';
 import { IsoTpLink } from '../src/hw/diag/isotp';
-import { describeService, DiagClient, dtcCode, dtcText, hexBytes, isReadOnly, ObdTester, parseObdDtcs, parseUdsDtcs, PIDS, pidValue } from '../src/can/diag-services';
+import { describeService, DiagClient, dtcCode, dtcText, hexBytes, isReadOnly, ObdTester, parseMonitorTests, parseObdDtcs, parseUdsDtcs, PIDS, pidValue } from '../src/can/diag-services';
 import { BUILTIN_VEHICLES, parseVehicle, settingBlocked } from '../src/can/diag-vehicle';
 import { CanSession } from '../src/can/session';
 import { NEW_MEASUREMENT, NEW_OBD, parseMeasurement, type Measurement } from '../src/can/measurement';
 import type { VirtualCar } from '../src/can/diag-virtual';
 import pidTable from '../src/can/diag-tables/obd-pids.json';
+import monitorTable from '../src/can/diag-tables/obd-monitor.json';
 import services from '../src/can/diag-tables/dienste.json';
 
 beforeEach(() => { vi.useFakeTimers(); });
@@ -50,6 +51,32 @@ describe('Tabellen', () => {
     expect(parseUdsDtcs(Uint8Array.of(0x59, 2, 255, 0x90, 0, 0x11, 9))).toMatchObject([{ code: 'B1000-11', art: 'liegt an, gespeichert' }]);
     expect(describeService(Uint8Array.of(0x41, 0x0c, 0x1a, 0xf8))).toBe('Antwort 01 aktuelle Daten, PID 0C Motordrehzahl = 1726 1/min');
     expect(describeService(Uint8Array.of(0x7f, 0x22, 0x31))).toContain('abgelehnt: Kennung lesen, 31h');
+  });
+});
+
+describe('Dienst 06: Antwort', () => {
+  const p = (...d: number[]) => parseMonitorTests(Uint8Array.of(0x46, ...d));
+  it('9 Byte je Prüfung, Skalierung, Vorzeichen, Grenzen', () => {
+    expect(p(1, 7, 0x0b, 0, 120, 0, 0, 1, 44, 1, 8, 0x0b, 4, 0xb0, 2, 0x58, 4, 0x4c)).toMatchObject([
+      { monitor: 'Lambdasonde Bank 1, Sensor 1', test: 'kleinste Sondenspannung', value: 0.12, min: 0, max: 0.3, unit: 'V', ok: true },
+      { value: 1.2, min: 0.6, max: 1.1, ok: false }]);
+    expect(p(0x21, 0x80, 0x96, 0xff, 0x9c, 0xff, 0, 0, 100)[0]).toMatchObject({ test: 'Prüfung 80h', value: -10, unit: '°C', ok: true });
+    expect(p(0x21, 1, 0x16, 2, 0xbc, 0, 0, 255, 255)[0].value).toBe(30);   // 700 · 0,1 − 40
+  });
+  it('nicht belegte Skalierung bleibt Rohwert, unbekannter Aufbau ist ein Fehler', () => {
+    expect(p(0xe1, 0x80, 0x84, 0xff, 0x38, 0xfc, 0x18, 3, 0xe8)[0]).toMatchObject({ monitor: 'Überwachung E1h', scaled: false, value: -200, min: -1000, max: 1000, ok: true });
+    expect(() => p(1, 7, 0x0b, 0)).toThrow('unbekannten Aufbau');
+    expect(() => p()).toThrow('unbekannten Aufbau');
+  });
+  it('Tabelle: Quelle je Zeile, keine Nummer doppelt', () => {
+    for (const [l, k] of [[monitorTable.ueberwachungen, 'mid'], [monitorTable.pruefungen, 'tid'], [monitorTable.skalierungen, 'id']] as const) {
+      expect(new Set(l.map(x => (x as Record<string, unknown>)[k])).size).toBe(l.length);
+      expect(l.every(x => x.quelle in monitorTable.quellen)).toBe(true);
+    }
+  });
+  it('Trace-Text', () => {
+    expect(describeService(Uint8Array.of(0x42, 0x0c, 0, 0x1a, 0xf8))).toBe('Antwort 02 Momentaufnahme zum Fehler, PID 0C Motordrehzahl, Aufnahme 0 = 1726 1/min');
+    expect(describeService(Uint8Array.of(6, 0xa2))).toBe('Anfrage 06 Ergebnisse der Überwachung, A2 Fehlzündungen Zylinder 1');
   });
 });
 
@@ -112,6 +139,32 @@ describe('Modus OBD-2 am virtuellen Fahrzeug', () => {
     expect(o.ecus[0].dtcs!.map(d => [d.code, d.art])).toEqual([['P0301', 'gespeichert'], ['P0420', 'permanent']]);
     await done(o.clearDtcs());
     expect(o.ecus[0].dtcs!.map(d => d.code)).toEqual(['P0420']);
+  });
+  it('Momentaufnahme und Überwachung', async () => {
+    const { s, car, sent } = await setup(), o = s.obd;
+    await done(o.connect());
+    expect(await done(o.readFreeze())).toBe(1);
+    const f = o.ecus[0].freeze!;
+    expect([f.nr, f.code, f.values.map(v => [v.name, Math.round(v.value!)])]).toEqual([0, 'P0301', [['Motorlast (berechnet)', 62], ['Kühlmitteltemperatur', 90], ['Motordrehzahl', 2400], ['Geschwindigkeit', 80], ['Drosselklappe', 35]]]);
+    expect(await done(o.readMonitors())).toBe(car.engine.monitors.length);
+    expect(o.ecus[0].monitors!.filter(m => !m.ok).map(m => [m.monitor, m.value, m.max])).toEqual([['Fehlzündungen Zylinder 1', 37, 20]]);
+    // Nur gelesen: 01, 02, 06, 09
+    expect([...new Set(sent().filter(x => x.data[0] >> 4 === 0).map(x => x.data[1]))].sort()).toEqual([1, 2, 6, 9]);
+    await done(o.clearDtcs());
+    expect([o.ecus[0].freeze, o.ecus[0].monitors]).toEqual([undefined, undefined]);
+    expect(await done(o.readFreeze())).toBe(0);
+    expect(o.ecus[0].freeze).toBeNull();
+  });
+  it('Momentaufnahme: Aufnahme 1, PID ohne Formel; Dienste, die ein Steuergerät nicht kennt', async () => {
+    const { s, car } = await setup(), o = s.obd, old = car.engine.respond.bind(car.engine);
+    car.engine.respond = q => q[0] === 2 ? (q[2] !== 1 ? undefined : q[1] === 0 ? Uint8Array.of(0x42, 0, 1, 0x40, 0, 0, 0) : q[1] === 2 ? Uint8Array.of(0x42, 2, 1, 1, 0x30) : Uint8Array.of(0x42, q[1], 1, 0xab, 0xcd)) : q[0] === 6 ? undefined : old(q);
+    await done(o.connect());
+    expect(await done(o.readFreeze())).toBe(1);
+    expect(o.ecus[0].freeze).toMatchObject({ nr: 1, code: 'P0130', values: [] });
+    car.engine.respond = (r => (q: Uint8Array) => q[0] === 2 && q[1] === 0 && q[2] === 1 ? Uint8Array.of(0x42, 0, 1, 0x20, 0, 0, 0) : r(q))(car.engine.respond);
+    await done(o.readFreeze());
+    expect(o.ecus[0].freeze!.values).toEqual([{ pid: 3, name: 'PID 03', unit: '', value: undefined, raw: 'AB CD' }]);
+    expect(await done(o.readMonitors())).toBe(0);
   });
   it('Live-Daten: Auswahl, Min/Max, Ende mit der Messung', async () => {
     const { s, m, car, sent } = await setup(), o = s.obd;
