@@ -103,6 +103,8 @@ std::uint64_t elapsed_cycles = 0;
 std::uint32_t last_pos = 0;    // DMA-Position beim letzten pump()
 std::uint64_t written = 0;     // Paare, die der DMA in diesem Lauf geschrieben hat
 std::uint64_t due_pairs = 0, due_rest = 0;  // Paare, die nach der Zeit seit dem Start fällig sind (Rest in Zyklen · mHz)
+std::uint64_t consumed = 0;    // Paare dieses Laufs, die in Blöcken stehen (64 Bit: Dauerstrom läuft länger als 2^32 Paare;
+                               // nach außen gehen die unteren 32 Bit, wie in der Nummer im Blockkopf)
 bool lost = false;             // vor dem nächsten Block gingen Paare verloren
 
 void note_fill(std::uint32_t permille) {
@@ -334,30 +336,30 @@ void pump_adc(std::uint32_t id) {
         }
     }
     last_pos = pos % size;
-    std::uint32_t n_made = made.load(std::memory_order_relaxed);
-    if (!once && written - n_made > ring_pairs - MT_DAQ_BLOCK_PAIRS) {
+    if (!once && written - consumed > ring_pairs - MT_DAQ_BLOCK_PAIRS) {
         // Der DMA überschreibt gleich, was noch nicht gesendet ist: an die neuesten vollen Blöcke springen
-        n_made = static_cast<std::uint32_t>((written - (ring_pairs / 2)) / MT_DAQ_BLOCK_PAIRS * MT_DAQ_BLOCK_PAIRS);
-        made.store(n_made, std::memory_order_release);
+        consumed = (written - ring_pairs / 2) / MT_DAQ_BLOCK_PAIRS * MT_DAQ_BLOCK_PAIRS;
+        made.store(static_cast<std::uint32_t>(consumed), std::memory_order_release);
         lost = true;
     }
-    note_fill(static_cast<std::uint32_t>((written - n_made) * 1000 / ring_pairs));
+    note_fill(static_cast<std::uint32_t>((written - consumed) * 1000 / ring_pairs));
     while (free_blocks() != 0) {
-        std::uint32_t n = MT_DAQ_BLOCK_PAIRS;
-        if (run_limit != 0 && run_limit - n_made < n) {
-            n = run_limit - n_made;
+        std::uint64_t n = MT_DAQ_BLOCK_PAIRS;
+        if (run_limit != 0 && run_limit - consumed < n) {
+            n = run_limit - consumed;
         }
-        if (written - n_made < n) {
+        if (written - consumed < n) {
             return;  // der Block ist noch nicht voll
         }
-        const bool last = run_limit != 0 && n_made + n == run_limit;
+        const bool last = run_limit != 0 && consumed + n == run_limit;
         const std::uint8_t flags = static_cast<std::uint8_t>((last ? MT_DAQ_LAST : 0) | (lost ? MT_DAQ_LOST : 0));
-        if (!send(id, n_made, n, flags, ring + n_made % ring_pairs)) {
+        if (!send(id, static_cast<std::uint32_t>(consumed), static_cast<std::uint32_t>(n), flags,
+                  ring + consumed % ring_pairs)) {
             return;
         }
         lost = false;
-        n_made += n;
-        made.store(n_made, std::memory_order_release);
+        consumed += n;
+        made.store(static_cast<std::uint32_t>(consumed), std::memory_order_release);
         if (last) {
             ClockFast::stop();  // die Messung ist vollständig; Ring und ADC gibt der Regel-Thread frei
             state.store(MT_DAQ_READY, std::memory_order_release);
@@ -387,7 +389,7 @@ void pump() noexcept {
         last_cycles = cortex_m::CycleCounter::now();
         elapsed_cycles = 0;
         last_pos = 0;
-        written = 0;
+        written = consumed = 0;
         due_pairs = due_rest = 0;
         lost = false;
     }
