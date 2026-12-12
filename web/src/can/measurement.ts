@@ -64,6 +64,8 @@ export interface Measurement {
   canopen?: CanopenDef;
   /** Modus OBD-2: Kanal (leer: der erste), Fahrzeugvorlage (mitgelieferter Name oder Datei), Live-Daten */
   obd?: { kanal: string; vorlage: string; pids: number[]; zyklusMs: number };
+  /** Modus ISOBUS: Kanal (leer: der erste), eigene Wunschadresse, Abfrage der Prozessdaten */
+  isobus?: { kanal: string; adresse: number; zyklusMs: number };
   /** Virtuelle Steuergeräte; sie laufen nur an virtuellen Kanälen */
   steuergeraete?: { art: EcuKind; kanal: string }[];
   [more: string]: unknown;
@@ -135,12 +137,20 @@ export function parseMeasurement(text: string): { m: Measurement; errors: string
     if (!(Number.isFinite(o.zyklusMs) && o.zyklusMs >= 50)) { errors.push('obd.zyklusMs: Zahl ab 50'); o.zyklusMs = NEW_OBD.zyklusMs; }
     m.obd = o;
   }
+  if (raw.isobus !== undefined) {
+    const o = { ...NEW_ISOBUS, ...(typeof raw.isobus === 'object' && raw.isobus ? raw.isobus : (errors.push('isobus: Objekt erwartet'), {})) } as NonNullable<Measurement['isobus']>;
+    if (typeof o.kanal !== 'string') { errors.push('isobus.kanal: Text erwartet'); o.kanal = ''; }
+    if (!Number.isInteger(o.adresse) || o.adresse < 0 || o.adresse > 253) { errors.push('isobus.adresse: 0 … 253'); o.adresse = NEW_ISOBUS.adresse; }
+    if (!(Number.isFinite(o.zyklusMs) && o.zyklusMs >= 100)) { errors.push('isobus.zyklusMs: Zahl ab 100'); o.zyklusMs = NEW_ISOBUS.zyklusMs; }
+    m.isobus = o;
+  }
   if (raw.canopen !== undefined) m.canopen = parseCanopen(raw.canopen, errors);
   return { m, errors };
 }
 
 /** Vorauswahl der Live-Daten: Drehzahl, Geschwindigkeit, Kühlmittel */
 export const NEW_OBD: NonNullable<Measurement['obd']> = { kanal: '', vorlage: '', pids: [0x0c, 0x0d, 0x05], zyklusMs: 500 };
+export const NEW_ISOBUS: NonNullable<Measurement['isobus']> = { kanal: '', adresse: 0xf7, zyklusMs: 1000 };
 export const NEW_CANOPEN: CanopenDef = { kanal: '', syncMs: 0, knoten: [] };
 
 function parseCanopen(raw: unknown, errors: string[]): CanopenDef {

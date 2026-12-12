@@ -40,7 +40,7 @@ Kern neu bauen kann: Der vollständige Quelltext der Firmware liegt in `firmware
 |---|---|---|
 | [JAMA](https://math.nist.gov/javanumerics/jama/) (orthes/hqr2), NIST/MathWorks | Schur-Zerlegung in `dotnet/MatPerfekt.Compiler/Api/LinAlg.cs` | gemeinfrei |
 | [SciPy](https://scipy.org) Testsuite: CAREX/DAREX-Fälle (`test_solvers.py`, `carex_*_data.npz`), Matrixexponential-Fälle (`test_matfuncs.py`), Copyright SciPy Developers | `dotnet/MatPerfekt.Tests/AreBenchmarkData.cs`, `LinAlgReferenceTests.cs`, `LinAlgExtensionTests.cs` | BSD-3-Clause |
-| [AgIsoStack++](https://github.com/Open-Agriculture/AgIsoStack-plus-plus) | Vorlage für PGN-Nummern, Zeitgrenzen, NAME-Felder und Adressvergabe in `web/src/hw/diag/j1939.ts` (Zahlenwerte und Abläufe, kein Code) | MIT |
+| [AgIsoStack++](https://github.com/Open-Agriculture/AgIsoStack-plus-plus) | Vorlage für PGN-Nummern, Zeitgrenzen, NAME-Felder und Adressvergabe in `web/src/hw/diag/j1939.ts`, Gerätebeschreibung in `ddop.ts`, Task Controller in `web/src/can/isobus.ts`, Tabelle `web/src/can/diag-tables/isobus.json` (Zahlenwerte und Abläufe, kein Code) | MIT |
 
 ## Verträglichkeit mit der EUPL-1.2
 

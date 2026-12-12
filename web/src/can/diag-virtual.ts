@@ -2,8 +2,8 @@
 // damit Diagnose ohne Fahrzeug und Traktor gezeigt und getestet werden kann. Alle Werte sind ausgedacht.
 import type { VirtualCanBus } from '../hw/can-hub';
 import { IsoTpLink } from '../hw/diag/isotp';
-import { J1939Node, PGN, type DeviceName } from '../hw/diag/j1939';
 import { hex } from './diag-services';
+import { VirtualSprayer } from './isobus-virtual';
 import { busPort, realTimer, type DiagPort, type Timer } from '../hw/diag/port';
 
 export interface VirtualEcu { readonly label: string; start(): void; stop(): void }
@@ -138,37 +138,6 @@ export class VirtualCar implements VirtualEcu {
   stop() { for (const e of this.all) e.stop(); }
 }
 
-export interface J1939Fault { spn: number; fmi: number; count: number }
-
-/** DM1/DM2: zwei Byte Lampen, dann je Fehler vier Byte; kurze Botschaften auf 8 Byte gefüllt */
-export function encodeFaults(faults: J1939Fault[], lamps = faults.length ? 0x04 : 0) {
-  const list = faults.length ? faults : [{ spn: 0, fmi: 0, count: 0 }];
-  const b = [lamps, 0xff, ...list.flatMap(f => [f.spn & 255, f.spn >> 8 & 255, f.spn >> 16 << 5 | f.fmi & 31, f.count & 127])];
-  while (b.length < 8) b.push(0xff);
-  return Uint8Array.from(b);
-}
-
-/** Anbaugerät am J1939/ISOBUS: beansprucht eine Adresse, meldet jede Sekunde DM1, nennt auf Anfrage seine Software */
-export class J1939Device implements VirtualEcu {
-  readonly label = 'J1939-Teilnehmer (Adresse 80h)';
-  readonly node: J1939Node;
-  /** Zwei Fehler: DM1 ist dann länger als 8 Byte und geht über das Transportprotokoll. SPN im herstellereigenen Bereich. */
-  faults: J1939Fault[] = [{ spn: 520192, fmi: 3, count: 1 }, { spn: 520193, fmi: 4, count: 2 }];
-  private h?: unknown;
-  constructor(bus: VirtualCanBus, private timer: Timer = realTimer, name: Partial<DeviceName> = { identity: 1, function: 130, industryGroup: 2, arbitrary: true }, address = 0x80) {
-    this.node = new J1939Node(busPort(bus), { name, address, timer });
-    this.node.onRequest = pgn => pgn === PGN.dm1 ? encodeFaults(this.faults) : pgn === PGN.softwareId ? Uint8Array.of(1, ...new TextEncoder().encode('MatPerfekt virtuell*')) : undefined;
-  }
-  start() { if (this.h !== undefined) return; this.node.start(); this.cycle(); }
-  stop() { this.timer.clear(this.h); this.h = undefined; this.node.stop(); }
-  private cycle() {
-    this.h = this.timer.set(() => {
-      this.cycle();
-      if (this.node.state === 'aktiv') this.node.send(PGN.dm1, encodeFaults(this.faults)).catch(() => {});
-    }, 1000);
-  }
-}
-
-export const ECU_KINDS = { obd: 'Virtuelles Fahrzeug', j1939: 'J1939-Teilnehmer' } as const;
+export const ECU_KINDS = { obd: 'Virtuelles Fahrzeug', j1939: 'Virtuelle Feldspritze' } as const;
 export type EcuKind = keyof typeof ECU_KINDS;
-export const createEcu = (art: EcuKind, bus: VirtualCanBus): VirtualEcu => art === 'obd' ? new VirtualCar(bus) : new J1939Device(bus);
+export const createEcu = (art: EcuKind, bus: VirtualCanBus): VirtualEcu => art === 'obd' ? new VirtualCar(bus) : new VirtualSprayer(bus);

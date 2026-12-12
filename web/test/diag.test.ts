@@ -5,7 +5,9 @@ import { CanHub, VirtualCanBus } from '../src/hw/can-hub';
 import { busPort, channelPort, type DiagPort } from '../src/hw/diag/port';
 import { describeIsoTp, IsoTpLink, IsoTpMonitor, parseIsoTp, stMinMs } from '../src/hw/diag/isotp';
 import { buildId, decodeName, describeJ1939, encodeName, J1939Monitor, J1939Node, nameBytes, nameFromBytes, parseId, PGN, type J1939Message } from '../src/hw/diag/j1939';
-import { dtcBytes, encodeFaults, J1939Device, ObdEcu } from '../src/can/diag-virtual';
+import { dtcBytes, ObdEcu } from '../src/can/diag-virtual';
+import { encodeFaults } from '../src/can/isobus';
+import { VirtualSprayer } from '../src/can/isobus-virtual';
 import { CanSession } from '../src/can/session';
 import { NEW_MEASUREMENT, parseMeasurement } from '../src/can/measurement';
 
@@ -157,7 +159,7 @@ describe('virtuelle Steuergeräte', () => {
     const n = got.length; ecu.stop(); await t.send(Uint8Array.of(1, 0x0c)); expect(got.length).toBe(n);
   });
   it('J1939: DM1 jede Sekunde, Softwarekennung auf Anfrage', async () => {
-    const bus = new VirtualCanBus(), dev = new J1939Device(bus), got: J1939Message[] = [];
+    const bus = new VirtualCanBus(), dev = new VirtualSprayer(bus), got: J1939Message[] = [];
     const t = new J1939Node(busPort(bus), { name: { identity: 7 }, address: 0xf9 }); t.onMessage = m => got.push(m);
     t.start(); dev.start();
     await vi.advanceTimersByTimeAsync(2500);

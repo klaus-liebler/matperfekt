@@ -21,10 +21,12 @@ import './canopen-view';
 import type { CanopenView } from './canopen-view';
 import './obd-view';
 import type { ObdView } from './obd-view';
+import './isobus-view';
+import type { IsobusView } from './isobus-view';
 
 const ROW_H = 22;
 /** Farben der Kontextreiter (wie „Tabellenentwurf“ in Word): je Modus ein eigener Reiter ganz rechts */
-const TRACE_COLOR = '#1565c0', CANOPEN_COLOR = '#2e7d32', OBD_COLOR = '#b45309';
+const TRACE_COLOR = '#1565c0', CANOPEN_COLOR = '#2e7d32', OBD_COLOR = '#b45309', ISOBUS_COLOR = '#6a1b9a';
 
 @customElement('can-app')
 export class CanApp extends LitElement implements WorkspaceApp {
@@ -33,6 +35,7 @@ export class CanApp extends LitElement implements WorkspaceApp {
   @query('.ca-rolling') private list?: HTMLElement;
   @query('canopen-view') private coView?: CanopenView;
   @query('obd-view') private obdView?: ObdView;
+  @query('isobus-view') private ibView?: IsobusView;
   private doc?: TextDoc;
   private seen = '';
   private visible = false;
@@ -150,7 +153,8 @@ export class CanApp extends LitElement implements WorkspaceApp {
     const sel = s.view === 'canopen' && s.canopen.active ? this.coView?.selected ?? 0 : 0;
     const timeCmd = (z: TimeMode, label: string, title: string) => ({ id: `can-time-${z}`, label, icon: 'delay' as const, size: 'small' as const, active: zeit === z, title, run: () => void this.edit(x => { x.trace.zeit = z; }) });
     const ecuCmd = (k: EcuKind) => ({ id: `can-ecu-${k}`, label: ECU_KINDS[k], icon: 'add' as const, size: 'small' as const, active: !!m?.steuergeraete?.some(g => g.art === k), disabled: !m?.kanaele.some(c => c.adapter === 'virtuell'),
-      title: { obd: 'Motor, Komfortsystem und Airbag am ersten virtuellen Kanal ein/aus; ausprobieren mit 7DF#02010C5555555555 (Drehzahl)', j1939: 'Anbaugerät am ersten virtuellen Kanal ein/aus: Adresse 80h, meldet jede Sekunde DM1' }[k], run: () => void this.toggleEcu(k) });
+      title: { obd: 'Motor, Komfortsystem und Airbag am ersten virtuellen Kanal ein/aus; ausprobieren mit 7DF#02010C5555555555 (Drehzahl)', j1939: 'Feldspritze am ersten virtuellen Kanal ein/aus: Adresse 80h, meldet jede Sekunde DM1, meldet sich an einem Task Controller an' }[k], run: () => void this.toggleEcu(k) });
+    const ib = s.isobus, ibSel = s.view === 'isobus' ? this.ibView?.selected ?? -1 : -1, ibReady = ib.node?.state === 'aktiv';
     const o = s.obd, obdReady = s.running && !o.busy;
     setAppRibbon(this, [
       { id: 'can', label: 'CAN', groups: [
@@ -168,7 +172,7 @@ export class CanApp extends LitElement implements WorkspaceApp {
           { id: 'can-view-trace', label: 'Trace', icon: 'log', active: s.view === 'trace', disabled: !m, title: 'Trace der Botschaften; Einstellungen im Reiter „Trace“ ganz rechts', run: () => { s.view = 'trace'; this.tick++; } },
           { id: 'can-view-canopen', label: 'CANopen', icon: 'registers', active: s.view === 'canopen', disabled: !m, title: 'CANopen-Netz: Knoten, NMT, Objektverzeichnis, PDOs, EMCY; Bedienung im Reiter „CANopen“ ganz rechts', run: () => { s.view = 'canopen'; this.tick++; } },
           { id: 'can-view-obd', label: 'OBD-2', icon: 'can', active: s.view === 'obd', disabled: !m, title: 'Fahrzeugdiagnose über den OBD-2-Stecker: Fehlerspeicher, Live-Daten, Fahrzeugscan; Bedienung im Reiter „OBD-2“ ganz rechts', run: () => { s.view = 'obd'; this.tick++; } },
-          { id: 'can-view-isobus', label: 'ISOBUS', icon: 'can', disabled: true, title: 'Landtechnik nach ISO 11783 (folgt)', run: () => {} },
+          { id: 'can-view-isobus', label: 'ISOBUS', icon: 'can', active: s.view === 'isobus', disabled: !m, title: 'Landtechnik nach ISO 11783: Teilnehmer, Fehler, Task Controller; Bedienung im Reiter „ISOBUS“ ganz rechts', run: () => { s.view = 'isobus'; this.tick++; } },
         ] },
       ] },
       ...(s.view === 'trace' ? [<RibbonTab>{ id: 'can-trace', label: 'Trace', contextual: { color: TRACE_COLOR }, groups: [
@@ -206,6 +210,20 @@ export class CanApp extends LitElement implements WorkspaceApp {
         { label: 'Fahrzeug', commands: [
           { id: 'obd-scan', label: 'Fahrzeugscan', icon: 'registers', disabled: !obdReady || !o.vehicle, title: 'Steuergeräte der Fahrzeugvorlage und weitere ab 700h lesen: Teilenummern, Namen, Fehler (nur lesend)', run: () => void this.obdView?.scan() },
           { id: 'obd-scan-save', label: 'Scan speichern', icon: 'save', size: 'small', disabled: !!o.busy || !o.scan.length, title: 'Ergebnis als *.scan.diag.json ins Projekt', run: () => void this.obdView?.saveScan() },
+        ] },
+      ] }] : []),
+      ...(s.view === 'isobus' ? [<RibbonTab>{ id: 'isobus', label: 'ISOBUS', contextual: { color: ISOBUS_COLOR }, groups: [
+        { label: 'Netz', commands: [
+          { id: 'ib-join', label: ib.node ? 'Verlassen' : 'Teilnehmen', icon: ib.node ? 'stop' : 'can', active: !!ib.node, disabled: !s.running, title: 'Eigene Adresse beanspruchen und die Teilnehmer erfragen', run: () => void this.ibView?.toggleJoin() },
+          { id: 'ib-virtual', label: 'Virtuelle Feldspritze', icon: 'add', size: 'small', active: !!m?.steuergeraete?.some(g => g.art === 'j1939'), disabled: !m?.kanaele.some(c => c.adapter === 'virtuell'), title: 'Anbaugerät am ersten virtuellen Kanal ein/aus', run: () => void this.toggleEcu('j1939') },
+        ] },
+        { label: ibSel >= 0 ? `Fehler ${ibSel.toString(16).toUpperCase().padStart(2, '0')}h` : 'Fehler', commands: [
+          { id: 'ib-read', label: 'Fehler lesen', icon: 'log', disabled: !ibReady || ibSel < 0, title: 'Aktive und frühere Fehler des gewählten Teilnehmers (DM1, DM2)', run: () => void this.ibView?.readFaults() },
+          { id: 'ib-clear-active', label: 'Aktive löschen', icon: 'clear', size: 'small', disabled: !ibReady || ibSel < 0, title: 'DM11, mit Nachfrage', run: () => void this.ibView?.clearFaults('aktive') },
+          { id: 'ib-clear-former', label: 'Frühere löschen', icon: 'clear', size: 'small', disabled: !ibReady || ibSel < 0, title: 'DM3, mit Nachfrage', run: () => void this.ibView?.clearFaults('frühere') },
+        ] },
+        { label: 'Task Controller', commands: [
+          { id: 'ib-tc', label: ib.tcOn ? 'TC stoppen' : 'TC starten', icon: ib.tcOn ? 'stop' : 'run', active: ib.tcOn, disabled: !ibReady, title: 'Als Task Controller anmelden: Anbaugeräte zeigen Aufbau, Messwerte und einstellbare Sollwerte', run: () => void this.ibView?.toggleTc() },
         ] },
       ] }] : []),
       ...(s.view === 'canopen' ? [<RibbonTab>{ id: 'canopen', label: 'CANopen', contextual: { color: CANOPEN_COLOR }, groups: [
@@ -309,7 +327,8 @@ export class CanApp extends LitElement implements WorkspaceApp {
         <thead><tr><th>Kanal</th><th>Adapter</th><th>Bitrate</th><th>CAN FD</th><th colspan="2">Rechte</th><th>DBC</th><th>Zustand</th><th></th></tr></thead>
         <tbody>${m.kanaele.map(c => this.channelRow(c))}</tbody></table></div>
       ${this.session.view === 'canopen' ? html`<canopen-view @co-select=${() => { this.tick++; }} .session=${this.session} .edit=${(c: (m: Measurement) => void) => this.edit(c)}></canopen-view>`
-        : this.session.view === 'obd' ? html`<obd-view .session=${this.session} .edit=${(c: (m: Measurement) => void) => this.edit(c)}></obd-view>` : this.traceView(m)}
+        : this.session.view === 'obd' ? html`<obd-view .session=${this.session} .edit=${(c: (m: Measurement) => void) => this.edit(c)}></obd-view>`
+        : this.session.view === 'isobus' ? html`<isobus-view @ib-select=${() => { this.tick++; }} .session=${this.session} .edit=${(c: (m: Measurement) => void) => this.edit(c)}></isobus-view>` : this.traceView(m)}
     </section>`;
   }
 

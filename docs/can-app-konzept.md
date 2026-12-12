@@ -413,8 +413,8 @@ ISOBUS hat drei Wege, ein Anbaugerät einzustellen; die App bietet sie in dieser
    z. B. Ausbringmenge, Arbeitsbreite, Abschnittszustände). MatPerfekt als **Task Controller**: Gerätebeschreibung
    (DDOP) des Anbaugeräts lesen und als Baum zeigen, Prozessdaten lesen und Sollwerte setzen, Werte als Signale.
    Umgekehrt als **Anbaugerät**: ein Modell meldet sich mit DDOP an und liefert/erhält Prozessdaten, für Lehre und um
-   einen echten TC (Terminal) zu testen. Die DDI-Liste ist öffentlich im ISOBUS-Datenwörterbuch der AEF und kommt als
-   `isobus-ddi.json` hinein.
+   einen echten TC (Terminal) zu testen. Die vollständige DDI-Liste (isobus.net) ist lesbar, aber durch die ISO geschützt
+   (Nachtrag 12.12.2026); hinein kommt nur eine kleine eigene Tabelle (`isobus.json`), sonst gilt der Name aus der DDOP.
 2. **Virtual Terminal (ISO 11783-6)**: Das Anbaugerät bringt seine eigene Bedienoberfläche als Objektpool mit.
    MatPerfekt als **VT**: Objektpool über ETP empfangen, im Browser zeichnen (Masken, Softkeys, Zahlen-, Listen-,
    Balkenobjekte), Eingaben zurückschicken. Damit lässt sich jedes ISOBUS-Gerät so einstellen, wie es der Hersteller
@@ -454,7 +454,7 @@ Fahrtrichtung, als Signale.
 ISO 11783 und J1939 sind kostenpflichtig; an der Hochschule liegen sie nicht vor (Entscheidung 5), also nur öffentliche Quellen. Als quelloffene
 Bezugsimplementierung bietet sich **AgIsoStack++** an (MIT-Lizenz, mit EUPL vereinbar), um Abläufe (Adressvergabe,
 TP/ETP, VT, TC) und Testfälle nachzuvollziehen; übernommene Teile kommen mit Herkunft in `THIRD-PARTY.md`. Die
-DDI-Liste stammt aus dem öffentlichen ISOBUS-Datenwörterbuch.
+kleine DDI-Tabelle stammt aus AgIsoStack++, nicht aus dem geschützten Datenwörterbuch.
 
 ## 9. Ablauf einer Messung
 
@@ -557,13 +557,13 @@ Entscheidungen bei der Umsetzung (Claude, 11.12.2026; ändern Klaus' Ziel nicht,
 | B2 | Dokument CAN-Messung, App-Eintrag, Ribbon, Trace mit beiden Modi, Filter | erste nutzbare App |
 | B3 | **CANopen** (Abschnitt 15): App „CANopen“, NMT, Heartbeat/Node Guarding, EMCY, SYNC, SDO-Client, EDS/DCF, PDOs im Trace und in der Ansicht, virtueller Knoten und virtuelle FCU | CANopen-Netze einrichten und beobachten (fertig) |
 | B3b | CANopen in C#: Blöcke „CANopen PDO empfangen/senden“, „CANopen SDO lesen“ | CANopen im Modell und Echtzeitlauf (fertig) |
-| B4 | Diagnoseschicht: ISO-TP, J1939-TP, Adressvergabe, J1939-Ansicht im Trace, virtuelle Steuergeräte ([can-diagnose.md](can-diagnose.md)) | Grundlage für OBD und ISOBUS (fertig, ohne ETP) |
+| B4 | Diagnoseschicht: ISO-TP, J1939-TP, Adressvergabe, J1939-Ansicht im Trace, virtuelle Steuergeräte ([can-diagnose.md](can-diagnose.md)) | Grundlage für OBD und ISOBUS (fertig, ETP seit B6) |
 | B5 | Modus OBD-2: Live-Daten (Dienst 01), Fehlerspeicher (03/07/0A/04), Fahrzeugdaten (09), `Obd` im Skript, Block „OBD-PID lesen“ | Modus fertig ([can-obd.md](can-obd.md)), ohne Dienste 02 und 06; `Obd` im Skript mit B8, Block „OBD-PID lesen“ offen |
-| B6 | Modus ISOBUS: Teilnehmerliste, DM1/DM2/DM3/DM11, Identifikation, `Isobus` im Skript, Maschinendaten als Signale | ISOBUS-Diagnose |
+| B6 | Modus ISOBUS: Teilnehmerliste, DM1/DM2/DM3/DM11, Identifikation, `Isobus` im Skript, Maschinendaten als Signale | Modus fertig ([can-isobus.md](can-isobus.md)), dazu aus E2 ETP und MatPerfekt als Task Controller; Signale mit B7, `Isobus` im Skript mit B8, Test an echter Maschine offen |
 | B7 | Sendeliste mit DBC-Signalen, Signale/Graphen, Buslast, Daten-Inspektor | Grundausstattung von CANgaroo |
 | B8 | C#-Skripte mit `Can`-API (ereignisgesteuert) und `CanOpen` (Eds, Sdo, OnPdo, OnEmcy), Autostart, Doku-Beispiele; ASC und CSV | Python-Skripting ersetzt |
 | E1 | UDS generisch (10, 22, 2E, 19, 14, 31, 27, 2F) mit `*.diag.json` | Einstellen über OBD-Stecker |
-| E2 | ISOBUS Task Controller (DDOP, Prozessdaten) in beide Richtungen, ETP, Blöcke „Prozessdaten“, „ISOBUS-Anbaugerät“ | Einstellen über TC, Modell als Anbaugerät |
+| E2 | ISOBUS: MatPerfekt als Anbaugerät (Task Controller und ETP schon mit B6), Blöcke „Prozessdaten“, „ISOBUS-Anbaugerät“ | Einstellen über TC, Modell als Anbaugerät |
 | E3 | ISOBUS Virtual Terminal im Browser | Einstellen jedes Geräts über seine eigene Oberfläche |
 | E4 | Wiedergabe, bedingte Aufzeichnung, PCAP/PCAPng, Gateway, mehrkanalige gs_usb, Busstatus | übrige CANgaroo-Funktionen |
 | S | DM14–16 und Proprietary mit Beschreibung, ODX-Import, MDF4, E2E, LIN, CANblaster-Brücke | nur auf Wunsch |

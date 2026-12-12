@@ -1,10 +1,10 @@
-// J1939 und ISO 11783-3/-5: Kennung zerlegen, Transportprotokoll (BAM, RTS/CTS), NAME, Adressvergabe (docs/can-diagnose.md).
+// J1939 und ISO 11783-3/-5: Kennung zerlegen, Transportprotokoll (BAM, RTS/CTS, erweitert bis 1 MB), NAME, Adressvergabe (docs/can-diagnose.md).
 // Zahlenwerte und Abläufe nach AgIsoStack++ (MIT, github.com/Open-Agriculture/AgIsoStack-plus-plus), eigener Code.
 import type { CanFrame } from '../can';
 import { realTimer, type DiagPort, type Timer } from './port';
 
 export const GLOBAL = 0xff, NULL_ADDRESS = 0xfe;
-export const PGN = { request: 0xea00, tpData: 0xeb00, tpControl: 0xec00, addressClaim: 0xee00, dm1: 0xfeca, dm2: 0xfecb, dm3: 0xfecc, dm11: 0xfed3, softwareId: 0xfeda } as const;
+export const PGN = { request: 0xea00, tpData: 0xeb00, etpData: 0xc700, etpControl: 0xc800, processData: 0xcb00, ack: 0xe800, workingSetMaster: 0xfe0d, productId: 0xfc8d, ecuId: 0xfdc5, wheelSpeed: 0xfe48, groundSpeed: 0xfe49, machineSpeed: 0xf022, tpControl: 0xec00, addressClaim: 0xee00, dm1: 0xfeca, dm2: 0xfecb, dm3: 0xfecc, dm11: 0xfed3, softwareId: 0xfeda } as const;
 
 /** Bekannte Parametergruppen, eigene Bezeichnungen. Nummern: AgIsoStack++ (can_general_parameter_group_numbers.hpp, MIT);
  *  F004h, FEE3h, FEE5h: csselectronics.com, Einführung J1939. Was dort nicht belegt ist, fehlt hier. */
@@ -65,11 +65,18 @@ export const nameFromBytes = (d: Uint8Array) => d.reduceRight((a, b) => a << 8n 
 // ---- Transportprotokoll ----
 
 export const TP_MAX = 1785;
+/** Größte angenommene Botschaft des erweiterten Transportprotokolls (erlaubt wären 117 MB) */
+export const ETP_MAX = 1 << 20;
+const E_RTS = 20, E_CTS = 21, E_DPO = 22, E_ACK = 23;
+const le = (v: number, n: number) => Array.from({ length: n }, (_, i) => Math.floor(v / 256 ** i) & 255);
+const u24 = (d: Uint8Array, i: number) => d[i] | d[i + 1] << 8 | d[i + 2] << 16;
+const u32 = (d: Uint8Array, i: number) => (u24(d, i) | d[i + 3] << 24) >>> 0;
 const RTS = 16, CTS = 17, ACK = 19, BAM = 32, ABORT = 255;
 /** Zeitgrenzen in ms */
 const T1 = 750, T2 = 1250, T3 = 1250, T4 = 1050, BAM_GAP = 50;
 const ABORT_TEXT: Record<number, string> = { 1: 'Verbindung besteht schon', 2: 'keine Mittel frei', 3: 'Zeit abgelaufen', 4: 'Freigabe während der Übertragung', 5: 'zu viele Wiederholungen', 6: 'unerwartetes Paket', 7: 'falsche Folgenummer', 8: 'doppelte Folgenummer', 9: 'Botschaft zu lang' };
-const abortText = (r: number) => ABORT_TEXT[r] ?? `Grund ${r}`;
+const E_ABORT_TEXT: Record<number, string> = { 9: 'unerwarteter Versatz', 10: 'Versatz für falsche Parametergruppe', 11: 'Versatz größer als freigegeben', 12: 'falscher Versatz', 14: 'Freigabe für falsche Parametergruppe', 15: 'mehr Pakete angefordert als vorhanden' };
+const abortText = (r: number, ext = false) => (ext ? E_ABORT_TEXT[r] : undefined) ?? ABORT_TEXT[r] ?? `Grund ${r}`;
 
 export interface J1939Message { t: number; ch?: string; pgn: number; source: number; dest: number; priority: number; data: Uint8Array; /** über TP zusammengesetzt */ long: boolean }
 
@@ -78,6 +85,11 @@ export function describeJ1939(f: CanFrame): string {
   if (!f.ext || f.err) return '';
   const j = parseId(f.id), d = f.data, head = `${pgnText(j.pgn)}, ${adr(j.source)} → ${adr(j.dest)}`;
   if (j.pgn === PGN.request && d.length >= 3) return `${head}: ${pgnText(pgnAt(d, 0))}`;
+  if (j.pgn === PGN.etpData && d.length) return `${head}: Paket ${d[0]} des Blocks`;
+  if (j.pgn === PGN.etpControl && d.length === 8) {
+    const what = d[0] === E_RTS ? `Sendewunsch, ${u32(d, 1)} Byte` : d[0] === E_CTS ? (d[1] ? `frei für ${d[1]} Pakete ab ${u24(d, 2)}` : 'warten') : d[0] === E_DPO ? `${d[1]} Pakete ab ${u24(d, 2) + 1}` : d[0] === E_ACK ? 'vollständig empfangen' : d[0] === ABORT ? `Abbruch: ${abortText(d[1], true)}` : '';
+    return what ? `${head}: ${what} (${pgnText(pgnAt(d, 5))})` : head;
+  }
   if (j.pgn === PGN.tpData && d.length) return `${head}: Paket ${d[0]}`;
   if (j.pgn === PGN.tpControl && d.length === 8) {
     const p = pgnText(pgnAt(d, 5)), size = `${d[1] | d[2] << 8} Byte in ${d[3]} Paketen`;
@@ -93,10 +105,19 @@ export function describeJ1939(f: CanFrame): string {
 
 /** Setzt mitgehörte TP-Botschaften zusammen; kurze Botschaften kommen sofort zurück. Gesendet wird nie. */
 export class J1939Monitor {
-  private open = new Map<string, { pgn: number; buf: Uint8Array; next: number; priority: number }>();
+  private open = new Map<string, { pgn: number; buf: Uint8Array; next: number; priority: number; offset?: number }>();
   feed(f: CanFrame): J1939Message | undefined {
     if (!f.ext || f.rtr || f.err) return undefined;
-    const j = parseId(f.id), d = f.data, key = `${f.ch ?? ''}|${j.source}|${j.dest}`;
+    const j = parseId(f.id), d = f.data, ext = j.pgn === PGN.etpControl || j.pgn === PGN.etpData, at = `${ext ? 'e' : ''}${f.ch ?? ''}`, key = `${at}|${j.source}|${j.dest}`;
+    if (j.pgn === PGN.etpControl) {
+      if (d.length !== 8) return undefined;
+      const back = this.open.get(`${at}|${j.dest}|${j.source}`), own = this.open.get(key);
+      if (d[0] === E_RTS) { const size = u32(d, 1); if (size > TP_MAX && size <= ETP_MAX) this.open.set(key, { pgn: pgnAt(d, 5), buf: new Uint8Array(size), next: 1, priority: j.priority }); }
+      else if (d[0] === E_CTS && d[1] && back && u24(d, 2) < back.next) back.next = u24(d, 2);
+      else if (d[0] === E_DPO && own) own.offset = u24(d, 2);
+      else if (d[0] === ABORT) { this.open.delete(key); this.open.delete(`${at}|${j.dest}|${j.source}`); }
+      return undefined;
+    }
     if (j.pgn === PGN.tpControl) {
       if (d.length !== 8) return undefined;
       if (d[0] === RTS || d[0] === BAM) {
@@ -110,11 +131,11 @@ export class J1939Monitor {
       }
       return undefined;
     }
-    if (j.pgn === PGN.tpData) {
+    if (j.pgn === PGN.tpData || j.pgn === PGN.etpData) {
       const s = this.open.get(key);
       if (!s) return undefined;
-      if (d[0] !== s.next) { this.open.delete(key); return undefined; }
-      const at = (d[0] - 1) * 7;
+      if (d[0] + (s.offset ?? 0) !== s.next) { this.open.delete(key); return undefined; }
+      const at = (s.next - 1) * 7;
       s.buf.set(d.subarray(1, 1 + Math.min(7, s.buf.length - at)), at);
       s.next++;
       if (at + 7 < s.buf.length) return undefined;
@@ -132,8 +153,8 @@ export type AddressState = 'aus' | 'beansprucht' | 'aktiv' | 'ohne Adresse';
 
 export interface J1939NodeOptions { name: Partial<DeviceName>; /** Wunschadresse */ address: number; timer?: Timer }
 
-interface TxSession { dest: number; pgn: number; data: Uint8Array; packets: number; resolve: () => void; reject: (e: Error) => void; h?: unknown; run: number }
-interface RxSession { pgn: number; buf: Uint8Array; next: number; blockEnd: number; perBlock: number; priority: number; h?: unknown }
+interface TxSession { key: string; /** erweitertes Transportprotokoll */ ext: boolean; dest: number; pgn: number; data: Uint8Array; packets: number; resolve: () => void; reject: (e: Error) => void; h?: unknown; run: number }
+interface RxSession { ext: boolean; /** Versatz des Blocks (nur erweitert) */ offset?: number; pgn: number; buf: Uint8Array; next: number; blockEnd: number; perBlock: number; priority: number; h?: unknown }
 
 /** Suchbereich für freie Adressen je Branche (2 = Landwirtschaft und Forst) */
 const freeRange = (group: number): [number, number] => [128, group === 0 ? 247 : group === 1 ? 158 : group === 2 ? 235 : 207];
@@ -151,8 +172,8 @@ export class J1939Node {
   onMessage?: (m: J1939Message) => void;
   onMembers?: () => void;
   onState?: (s: AddressState) => void;
-  /** Antwort auf eine Anfrage (Daten der PGN) oder undefined: gibt es hier nicht */
-  onRequest?: (pgn: number, from: number) => Uint8Array | undefined;
+  /** Antwort auf eine Anfrage: Daten der PGN, „ok“ (ausgeführt, nur bestätigen) oder undefined: gibt es hier nicht */
+  onRequest?: (pgn: number, from: number) => Uint8Array | 'ok' | undefined;
 
   private timer: Timer;
   private off?: () => void;
@@ -175,7 +196,7 @@ export class J1939Node {
     this.members.clear();
     this.address = this.opts.address;
     this.off = this.port.subscribe(f => this.receive(f));
-    this.put({ priority: 6, pgn: PGN.request, source: NULL_ADDRESS, dest: GLOBAL }, pgnBytes(PGN.addressClaim));
+    this.post({ priority: 6, pgn: PGN.request, source: NULL_ADDRESS, dest: GLOBAL }, pgnBytes(PGN.addressClaim));
     // Auf die Anfrage kann schon ein stärkerer NAME geantwortet haben; dann bleibt es bei „ohne Adresse“
     if (this.address !== NULL_ADDRESS) this.claim(this.address);
   }
@@ -233,23 +254,25 @@ export class J1939Node {
   /** Andere Teilnehmer nach einer Parametergruppe fragen */
   request(pgn: number, dest = GLOBAL) { return this.send(PGN.request, pgnBytes(pgn), dest); }
 
-  /** Botschaft senden: bis 8 Byte direkt, sonst als Rundruf (BAM) oder mit Verbindung (RTS/CTS), höchstens 1785 Byte */
+  /** Botschaft senden: bis 8 Byte direkt, sonst als Rundruf (BAM) oder mit Verbindung (RTS/CTS); über 1785 Byte nur mit Verbindung */
   async send(pgn: number, data: ArrayLike<number>, dest = GLOBAL, priority = 6): Promise<void> {
     if (this.state !== 'aktiv') throw new Error(`J1939: Teilnehmer hat keine gültige Adresse (${this.state})`);
     const d = Uint8Array.from(data);
     if (d.length <= 8) return this.put({ priority, pgn, source: this.address, dest }, d);
-    if (d.length > TP_MAX) throw new RangeError(`J1939: höchstens ${TP_MAX} Byte, nicht ${d.length}`);
+    const max = dest === GLOBAL ? TP_MAX : ETP_MAX;
+    if (d.length > max) throw new RangeError(`J1939: höchstens ${max} Byte, nicht ${d.length}`);
     if (dest !== GLOBAL) return this.sendTo(pgn, d, dest);
     const r = this.bam.then(() => this.broadcast(pgn, d));
     this.bam = r.catch(() => {});
     return r;
   }
 
-  private control(dest: number, bytes: number[], pgn: number) { return this.put({ priority: 7, pgn: PGN.tpControl, source: this.address, dest }, [...bytes, ...pgnBytes(pgn)]); }
-  private packet(dest: number, data: Uint8Array, nr: number) {
+  private control(dest: number, bytes: number[], pgn: number, ext = false) { return this.put({ priority: 7, pgn: ext ? PGN.etpControl : PGN.tpControl, source: this.address, dest }, [...bytes, ...pgnBytes(pgn)]); }
+  /** Paket nr (ab 1); erweitert zählt die Folgenummer ab dem Versatz des Blocks */
+  private packet(dest: number, data: Uint8Array, nr: number, offset = 0, ext = false) {
     const b = new Uint8Array(8).fill(0xff);
-    b[0] = nr; b.set(data.subarray((nr - 1) * 7, nr * 7), 1);
-    return this.put({ priority: 7, pgn: PGN.tpData, source: this.address, dest }, b);
+    b[0] = nr - offset; b.set(data.subarray((nr - 1) * 7, nr * 7), 1);
+    return this.put({ priority: 7, pgn: ext ? PGN.etpData : PGN.tpData, source: this.address, dest }, b);
   }
   private pause(ms: number) {
     return new Promise<void>(resolve => { const h = this.timer.set(() => { this.gaps.delete(resolve); resolve(); }, ms); this.gaps.set(resolve, h); });
@@ -266,31 +289,32 @@ export class J1939Node {
   }
 
   private sendTo(pgn: number, data: Uint8Array, dest: number) {
-    const key = String(dest);
+    const ext = data.length > TP_MAX, key = `${ext ? 'e' : ''}${dest}`;
     if (this.tx.has(key)) return Promise.reject(new Error(`J1939: Verbindung zu ${adr(dest)} ist noch belegt`));
     return new Promise<void>((resolve, reject) => {
-      const s: TxSession = { dest, pgn, data, packets: Math.ceil(data.length / 7), resolve, reject, run: 0 };
+      const s: TxSession = { key, ext, dest, pgn, data, packets: Math.ceil(data.length / 7), resolve, reject, run: 0 };
       this.tx.set(key, s);
       this.armTx(s, T3);
-      this.control(dest, [RTS, data.length & 0xff, data.length >> 8, s.packets, 0xff], pgn).catch(e => this.endTx(s, e as Error));
+      this.control(dest, ext ? [E_RTS, ...le(data.length, 4)] : [RTS, data.length & 0xff, data.length >> 8, s.packets, 0xff], pgn, ext).catch(e => this.endTx(s, e as Error));
     });
   }
   private armTx(s: TxSession, ms: number) {
     this.timer.clear(s.h);
-    s.h = this.timer.set(() => { this.control(s.dest, [ABORT, 3, 0xff, 0xff, 0xff], s.pgn).catch(() => {}); this.endTx(s, new Error(`J1939: ${adr(s.dest)} antwortet nicht`)); }, ms);
+    s.h = this.timer.set(() => { this.control(s.dest, [ABORT, 3, 0xff, 0xff, 0xff], s.pgn, s.ext).catch(() => {}); this.endTx(s, new Error(`J1939: ${adr(s.dest)} antwortet nicht`)); }, ms);
   }
   private endTx(s: TxSession, e?: Error) {
-    if (this.tx.get(String(s.dest)) !== s) return;
-    this.tx.delete(String(s.dest));
+    if (this.tx.get(s.key) !== s) return;
+    this.tx.delete(s.key);
     this.timer.clear(s.h); s.run++;
     if (e) s.reject(e); else s.resolve();
   }
   private async burst(s: TxSession, count: number, first: number) {
     const run = ++s.run;
     this.timer.clear(s.h);
-    const last = Math.min(s.packets, first + count - 1);
+    const last = Math.min(s.packets, first + count - 1), offset = s.ext ? first - 1 : 0;
+    if (s.ext) await this.control(s.dest, [E_DPO, last - offset, ...le(offset, 3)], s.pgn, true);
     // Vor dem letzten Paket scharf stellen: Die Antwort kann schon währenddessen kommen
-    for (let k = first; k <= last && s.run === run; k++) { if (k === last) this.armTx(s, T3); await this.packet(s.dest, s.data, k); }
+    for (let k = first; k <= last && s.run === run; k++) { if (k === last) this.armTx(s, T3); await this.packet(s.dest, s.data, k, offset, s.ext); }
   }
 
   // ---- Empfangen ----
@@ -302,7 +326,8 @@ export class J1939Node {
     if (j.dest !== GLOBAL && j.dest !== this.address) return;
     if (j.pgn === PGN.request) { if (d.length >= 3) this.requested(pgnAt(d, 0), j); return; }
     if (j.pgn === PGN.tpControl) { if (d.length === 8) this.tpControl(j, d); return; }
-    if (j.pgn === PGN.tpData) { if (d.length === 8) this.tpData(f, j, d); return; }
+    if (j.pgn === PGN.etpControl) { if (d.length === 8) this.etpControl(j, d); return; }
+    if (j.pgn === PGN.tpData || j.pgn === PGN.etpData) { if (d.length === 8) this.tpData(f, j, d, j.pgn === PGN.etpData); return; }
     this.onMessage?.({ t: f.t, ch: f.ch, ...j, data: d, long: false });
   }
 
@@ -310,9 +335,10 @@ export class J1939Node {
     if (pgn === PGN.addressClaim) { this.sendClaim(); return; }
     if (this.state !== 'aktiv') return;
     const data = this.onRequest?.(pgn, j.source);
+    if (data === 'ok') { if (j.dest !== GLOBAL) this.post({ priority: 6, pgn: PGN.ack, source: this.address, dest: GLOBAL }, [0, 0xff, 0xff, 0xff, j.source, ...pgnBytes(pgn)]); return; }
     if (data) { this.send(pgn, data, j.dest === GLOBAL ? GLOBAL : j.source).catch(() => {}); return; }
     // Gibt es hier nicht: nur auf eine gezielte Anfrage ablehnen
-    if (j.dest !== GLOBAL) this.post({ priority: 6, pgn: 0xe800, source: this.address, dest: GLOBAL }, [1, 0xff, 0xff, 0xff, j.source, ...pgnBytes(pgn)]);
+    if (j.dest !== GLOBAL) this.post({ priority: 6, pgn: PGN.ack, source: this.address, dest: GLOBAL }, [1, 0xff, 0xff, 0xff, j.source, ...pgnBytes(pgn)]);
   }
 
   private tpControl(j: J1939Id, d: Uint8Array) {
@@ -323,7 +349,7 @@ export class J1939Node {
       if (old) { this.timer.clear(old.h); this.rx.delete(key); }
       if (size <= 8 || size > TP_MAX || d[3] !== Math.ceil(size / 7)) { if (d[0] === RTS) this.control(j.source, [ABORT, size > TP_MAX ? 9 : 250, 0xff, 0xff, 0xff], pgn).catch(() => {}); return; }
       const perBlock = d[0] === BAM ? 0 : Math.min(16, d[4] || 16);
-      const r: RxSession = { pgn, buf: new Uint8Array(size), next: 1, blockEnd: Math.min(d[3], perBlock), perBlock, priority: j.priority };
+      const r: RxSession = { ext: false, pgn, buf: new Uint8Array(size), next: 1, blockEnd: Math.min(d[3], perBlock), perBlock, priority: j.priority };
       this.rx.set(key, r);
       this.armRx(key, r, j, perBlock ? T2 : T1);
       if (perBlock) this.control(j.source, [CTS, r.blockEnd, 1, 0xff, 0xff], pgn).catch(() => {});
@@ -343,24 +369,54 @@ export class J1939Node {
     }
   }
 
-  private armRx(key: string, r: RxSession, j: J1939Id, ms: number) {
-    this.timer.clear(r.h);
-    r.h = this.timer.set(() => { this.rx.delete(key); if (r.perBlock) this.control(j.source, [ABORT, 3, 0xff, 0xff, 0xff], r.pgn).catch(() => {}); }, ms);
+  private etpControl(j: J1939Id, d: Uint8Array) {
+    if (j.dest === GLOBAL) return;
+    const pgn = pgnAt(d, 5), s = this.tx.get(`e${j.source}`), key = `e${j.source}|${j.dest}`, r = this.rx.get(key);
+    const refuse = (why: number) => { this.control(j.source, [ABORT, why, 0xff, 0xff, 0xff], pgn, true).catch(() => {}); };
+    if (d[0] === E_RTS) {
+      if (r) { this.timer.clear(r.h); this.rx.delete(key); }
+      const size = u32(d, 1);
+      if (size <= TP_MAX || size > ETP_MAX) { refuse(size > ETP_MAX ? 2 : 250); return; }
+      const n: RxSession = { ext: true, pgn, buf: new Uint8Array(size), next: 1, blockEnd: 16, perBlock: 16, priority: j.priority };
+      this.rx.set(key, n);
+      this.armRx(key, n, j, T2);
+      this.control(j.source, [E_CTS, 16, ...le(1, 3)], pgn, true).catch(() => {});
+    } else if (d[0] === E_DPO) {
+      if (!r || r.pgn !== pgn) return;
+      if (u24(d, 2) !== r.next - 1) { this.timer.clear(r.h); this.rx.delete(key); refuse(12); return; }
+      // Der Sender darf weniger Pakete schicken als freigegeben
+      r.offset = r.next - 1; r.blockEnd = Math.min(r.blockEnd, r.offset + d[1]);
+      this.armRx(key, r, j, T1);
+    } else if (d[0] === ABORT) {
+      if (r?.pgn === pgn) { this.timer.clear(r.h); this.rx.delete(key); }
+      if (s?.pgn === pgn) this.endTx(s, new Error(`J1939: ${adr(j.source)} bricht ab (${abortText(d[1], true)})`));
+    } else if (!s || s.pgn !== pgn) return;
+    else if (d[0] === E_ACK) this.endTx(s);
+    else if (d[0] === E_CTS) {
+      const first = u24(d, 2);
+      if (!d[1]) this.armTx(s, T4);
+      else if (first >= 1 && first <= s.packets) this.burst(s, d[1], first).catch(e => this.endTx(s, e as Error));
+    }
   }
 
-  private tpData(f: CanFrame, j: J1939Id, d: Uint8Array) {
-    const key = `${j.source}|${j.dest}`, r = this.rx.get(key);
+  private armRx(key: string, r: RxSession, j: J1939Id, ms: number) {
+    this.timer.clear(r.h);
+    r.h = this.timer.set(() => { this.rx.delete(key); if (r.perBlock) this.control(j.source, [ABORT, 3, 0xff, 0xff, 0xff], r.pgn, r.ext).catch(() => {}); }, ms);
+  }
+
+  private tpData(f: CanFrame, j: J1939Id, d: Uint8Array, ext: boolean) {
+    const key = `${ext ? 'e' : ''}${j.source}|${j.dest}`, r = this.rx.get(key);
     if (!r) return;
-    if (d[0] !== r.next) {
+    if ((ext && r.offset === undefined) || d[0] + (r.offset ?? 0) !== r.next) {
       this.timer.clear(r.h); this.rx.delete(key);
-      if (r.perBlock) this.control(j.source, [ABORT, 7, 0xff, 0xff, 0xff], r.pgn).catch(() => {});
+      if (r.perBlock) this.control(j.source, [ABORT, 7, 0xff, 0xff, 0xff], r.pgn, ext).catch(() => {});
       return;
     }
     const at = (r.next - 1) * 7, total = Math.ceil(r.buf.length / 7);
     r.buf.set(d.subarray(1, 1 + Math.min(7, r.buf.length - at)), at);
     if (r.next++ === total) {
       this.timer.clear(r.h); this.rx.delete(key);
-      if (r.perBlock) this.control(j.source, [ACK, r.buf.length & 0xff, r.buf.length >> 8, total, 0xff], r.pgn).catch(() => {});
+      if (r.perBlock) this.control(j.source, ext ? [E_ACK, ...le(r.buf.length, 4)] : [ACK, r.buf.length & 0xff, r.buf.length >> 8, total, 0xff], r.pgn, ext).catch(() => {});
       this.onMessage?.({ t: f.t, ch: f.ch, pgn: r.pgn, source: j.source, dest: j.dest, priority: r.priority, data: r.buf, long: true });
       return;
     }
@@ -369,7 +425,8 @@ export class J1939Node {
     if (blockDone) {
       const n = Math.min(r.perBlock, total - r.blockEnd);
       r.blockEnd += n;
-      this.control(j.source, [CTS, n, r.next, 0xff, 0xff], r.pgn).catch(() => {});
+      r.offset = undefined;
+      this.control(j.source, ext ? [E_CTS, n, ...le(r.next, 3)] : [CTS, n, r.next, 0xff, 0xff], r.pgn, ext).catch(() => {});
     }
   }
 }

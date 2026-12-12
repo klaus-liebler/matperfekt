@@ -8,6 +8,7 @@ import { CanopenNetwork } from './canopen/network';
 import { createEcu, type EcuKind, type VirtualEcu } from './diag-virtual';
 import { DiagTrace } from './diag-trace';
 import { ObdDiag } from './obd';
+import { IsobusNet } from './isobus';
 
 export type ChannelState = 'verbunden' | 'nicht verbunden' | 'läuft';
 
@@ -30,11 +31,13 @@ export class CanSession {
   /** Meldungen für das Protokoll der App */
   onLog?: (text: string, level?: 'info' | 'warn' | 'error') => void;
   /** Ansicht der App: Trace (CAN-Analyse) oder Netz (CANopen) */
-  view: 'trace' | 'canopen' | 'obd' = 'trace';
+  view: 'trace' | 'canopen' | 'obd' | 'isobus' = 'trace';
   /** CANopen-Netz der Messung (Abschnitt canopen) */
   readonly canopen: CanopenNetwork;
   /** Fahrzeugdiagnose der Messung (Abschnitt obd) */
   readonly obd: ObdDiag;
+  /** Teilnahme am ISOBUS (Abschnitt isobus) */
+  readonly isobus: IsobusNet;
   private buses = new Map<string, VirtualCanBus>();
   private off?: () => void;
   private listeners = new Set<() => void>();
@@ -45,6 +48,8 @@ export class CanSession {
     this.canopen.onChange(() => this.changed());
     this.obd = new ObdDiag(this);
     this.obd.onChange(() => this.changed());
+    this.isobus = new IsobusNet(this);
+    this.isobus.onChange(() => this.changed());
   }
 
   onChange(l: () => void) { this.listeners.add(l); return () => { this.listeners.delete(l); }; }
@@ -63,6 +68,7 @@ export class CanSession {
     this.diag.setMode(m.trace.protokoll);
     if (this.running) this.syncEcus();
     this.setFilter();
+    this.isobus.apply(m);
     await this.obd.apply(m, read);
     if (await this.canopen.apply(m, read) && this.running) this.canopen.start();
     this.changed();
@@ -161,6 +167,7 @@ export class CanSession {
   stopMeasurement() {
     this.canopen.stop();
     this.obd.disconnect();
+    this.isobus.leave();
     this.stopEcus();
     this.off?.(); this.off = undefined;
     this.running = false;

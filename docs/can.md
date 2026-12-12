@@ -216,10 +216,11 @@ Modelle gespeichert (Strg+S, Rückgängig):
 }
 ```
 
-- **Ribbon**: Der Reiter **CAN** hat die Gruppen Messung, Neuer Kanal und **Modus** (Trace, CANopen, OBD-2; ISOBUS
-  folgt). Je nach Modus hängt ganz rechts ein farbiger **Kontextreiter** an, wie „Tabellenentwurf“ in Word: **Trace**
-  (blau: Darstellung, Zeit, geänderte Bytes, Mitschnitt), **CANopen** (grün: Knoten, NMT, SYNC, DCF) oder
-  **OBD-2** (orange: Suche, Fehlerspeicher, Live-Daten, Fahrzeugscan; [docs/can-obd.md](can-obd.md)).
+- **Ribbon**: Der Reiter **CAN** hat die Gruppen Messung, Neuer Kanal und **Modus** (Trace, CANopen, OBD-2,
+  ISOBUS). Je nach Modus hängt ganz rechts ein farbiger **Kontextreiter** an, wie „Tabellenentwurf“ in Word: **Trace**
+  (blau: Darstellung, Zeit, geänderte Bytes, Mitschnitt), **CANopen** (grün: Knoten, NMT, SYNC, DCF),
+  **OBD-2** (orange: Suche, Fehlerspeicher, Live-Daten, Fahrzeugscan; [docs/can-obd.md](can-obd.md)) oder **ISOBUS**
+  (violett: Teilnehmer, Fehler, Task Controller; [docs/can-isobus.md](can-isobus.md)).
 - **Kanäle** (Reiter CAN ▸ Neuer Kanal): slcan (Web Serial), candleLight (gs_usb, WebUSB) oder virtuell. Echte Adapter
   verbindet „Verbinden“ in der Kanalliste (Auswahl des Browsers). Je Kanal Bitrate, CAN FD, „nur mithören“, „Senden
   gesperrt“ und eine DBC aus dem Projekt. Virtuelle Kanäle mit gleichem `bus` (Standard: alle) hören einander. Der
