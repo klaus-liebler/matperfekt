@@ -97,6 +97,8 @@ export class TraceDbc {
   set(ch: string, text: string) { const v = parseDbcView(text); if (v.length) this.byCh.set(ch, [...(this.byCh.get(ch) ?? []), ...v]); return v.length; }
   clear() { this.byCh.clear(); }
   get empty() { return !this.byCh.size; }
+  /** Botschaften eines Kanals */
+  messages(ch: string) { return this.byCh.get(ch) ?? []; }
   private dbcs(f: CanFrame) { return [...(this.byCh.get(f.ch ?? '') ?? []), ...(f.ch ? this.byCh.get('') ?? [] : [])]; }
   message(f: CanFrame) { return this.dbcs(f).find(m => m.id === f.id && m.ext === f.ext); }
   name(f: CanFrame) { return this.message(f)?.name ?? ''; }

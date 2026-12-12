@@ -246,6 +246,20 @@ canopen-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .co-tree td:nth-child(2), .co-side td { white-space: normal; }
 .co-side { flex: 0 0 24em; }
 .ca-long { flex: 0 0 auto; max-height: 30%; overflow: auto; padding: 4px 8px; border-top: 1px solid var(--ui-color-border); }
+tx-view { flex: 1; min-height: 0; overflow: auto; }
+.tx-num { width: 5em; text-align: right; }
+.tx-small { width: 2.5em; text-align: center; }
+.tx-signals label { display: inline-block; margin: 2px 14px 2px 0; }
+.tx-signals td { white-space: normal; }
+signals-view { flex: 1; min-height: 0; display: flex; }
+.sg-pick { flex: 0 0 18em; display: flex; flex-direction: column; border-right: 1px solid var(--ui-color-border); }
+.sg-search { margin: 6px; }
+.sg-list { flex: 1; overflow: auto; padding: 0 6px 6px; font-size: 13px; }
+.sg-list label { display: block; white-space: nowrap; }
+.sg-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.sg-values { max-height: 35%; overflow: auto; }
+.sg-plot { flex: 1; min-height: 0; position: relative; background: var(--ui-color-surface, #fff); }
+.sg-plot canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 obd-view, isobus-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .ob-main { flex: 1; min-height: 0; display: flex; }
 .ob-main > div { flex: 1; min-width: 0; overflow: auto; padding: 4px 8px; }

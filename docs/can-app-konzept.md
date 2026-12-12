@@ -559,8 +559,8 @@ Entscheidungen bei der Umsetzung (Claude, 11.12.2026; ändern Klaus' Ziel nicht,
 | B3b | CANopen in C#: Blöcke „CANopen PDO empfangen/senden“, „CANopen SDO lesen“ | CANopen im Modell und Echtzeitlauf (fertig) |
 | B4 | Diagnoseschicht: ISO-TP, J1939-TP, Adressvergabe, J1939-Ansicht im Trace, virtuelle Steuergeräte ([can-diagnose.md](can-diagnose.md)) | Grundlage für OBD und ISOBUS (fertig, ETP seit B6) |
 | B5 | Modus OBD-2: Live-Daten (Dienst 01), Fehlerspeicher (03/07/0A/04), Fahrzeugdaten (09), `Obd` im Skript, Block „OBD-PID lesen“ | Modus fertig ([can-obd.md](can-obd.md)), ohne Dienste 02 und 06; `Obd` im Skript mit B8, Block „OBD-PID lesen“ offen |
-| B6 | Modus ISOBUS: Teilnehmerliste, DM1/DM2/DM3/DM11, Identifikation, `Isobus` im Skript, Maschinendaten als Signale | Modus fertig ([can-isobus.md](can-isobus.md)), dazu aus E2 ETP und MatPerfekt als Task Controller; Signale mit B7, `Isobus` im Skript mit B8, Test an echter Maschine offen |
-| B7 | Sendeliste mit DBC-Signalen, Signale/Graphen, Buslast, Daten-Inspektor | Grundausstattung von CANgaroo |
+| B6 | Modus ISOBUS: Teilnehmerliste, DM1/DM2/DM3/DM11, Identifikation, `Isobus` im Skript, Maschinendaten als Signale | Modus fertig ([can-isobus.md](can-isobus.md)), dazu aus E2 ETP und MatPerfekt als Task Controller; Signale seit B7, `Isobus` im Skript mit B8, Test an echter Maschine offen |
+| B7 | Sendeliste mit DBC-Signalen, Signale/Graphen, Buslast, Daten-Inspektor | fertig ([can-signale.md](can-signale.md)); zyklisch gesendet wird erst auf Befehl, nicht beim Start. Offen: Balken, Lampe, Rundinstrument, Abdocken |
 | B8 | C#-Skripte mit `Can`-API (ereignisgesteuert) und `CanOpen` (Eds, Sdo, OnPdo, OnEmcy), Autostart, Doku-Beispiele; ASC und CSV | Python-Skripting ersetzt |
 | E1 | UDS generisch (10, 22, 2E, 19, 14, 31, 27, 2F) mit `*.diag.json` | Einstellen über OBD-Stecker |
 | E2 | ISOBUS: MatPerfekt als Anbaugerät (Task Controller und ETP schon mit B6), Blöcke „Prozessdaten“, „ISOBUS-Anbaugerät“ | Einstellen über TC, Modell als Anbaugerät |

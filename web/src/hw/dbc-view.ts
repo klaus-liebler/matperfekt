@@ -1,14 +1,14 @@
 // DBC lesen fürs Trace-Fenster: Botschaften und Signale entschlüsseln, ohne den C#-Kern zu fragen (der rechnet im
-// Worker; das Trace-Fenster soll jede Botschaft sofort zeigen). Dieselben Regeln wie Shared/DbcCore.cs, nur lesen:
+// Worker; das Trace-Fenster soll jede Botschaft sofort zeigen). Dieselben Regeln wie Shared/DbcCore.cs (encodeSignal braucht die Sendeliste):
 // Intel/Motorola, Vorzeichen, Faktor/Offset, Multiplexer, Wertetabellen, IEEE-Float. test/can.test.ts prüft beide mit
 // denselben Vektoren wie DbcTests.cs.
 import type { CanFrame } from './can';
 
 export interface ViewSignal { name: string; start: number; length: number; intel: boolean; signed: boolean; factor: number; offset: number;
   unit: string; mux?: 'M' | number; float?: 1 | 2; values: Map<number, string> }
-export interface ViewMessage { id: number; ext: boolean; name: string; signals: ViewSignal[] }
+export interface ViewMessage { id: number; ext: boolean; name: string; /** Datenlänge in Byte */ length: number; signals: ViewSignal[] }
 
-const BO = /^\s*BO_\s+(\d+)\s+([A-Za-z_]\w*)\s*:/;
+const BO = /^\s*BO_\s+(\d+)\s+([A-Za-z_]\w*)\s*:\s*(\d+)?/;
 const SG = /^\s*SG_\s+([A-Za-z_]\w*)\s*(M|m\d+M?)?\s*:\s*(\d+)\|(\d+)@([01])([+-])\s*\(\s*([^,]+),\s*([^)]+)\)\s*\[[^\]]*\]\s*"((?:[^"\\]|\\.)*)"/;
 
 export function parseDbcView(text: string): ViewMessage[] {
@@ -18,7 +18,7 @@ export function parseDbcView(text: string): ViewMessage[] {
     const bo = BO.exec(line);
     if (bo) {
       const raw = Number(bo[1]), ext = raw >= 0x80000000;
-      cur = { id: ext ? raw - 0x80000000 : raw, ext, name: bo[2], signals: [] };
+      cur = { id: ext ? raw - 0x80000000 : raw, ext, name: bo[2], length: Math.min(64, Number(bo[3] ?? 8)), signals: [] };
       msgs.push(cur);
       continue;
     }
@@ -68,6 +68,27 @@ export function decodeSignal(s: ViewSignal, data: Uint8Array): number {
     else { b.setBigUint64(0, BigInt.asUintN(64, raw)); v = b.getFloat64(0); }
   } else v = Number(raw);
   return v * s.factor + s.offset;
+}
+
+/** Physikalischen Wert eintragen, gerundet und auf den Bereich begrenzt (wie DbcSignal.Encode) */
+export function encodeSignal(s: ViewSignal, data: Uint8Array, value: number) {
+  const x = (value - s.offset) / s.factor;
+  let u: bigint;
+  if (s.float) {
+    const b = new DataView(new ArrayBuffer(8));
+    if (s.float === 1) { b.setFloat32(0, x); u = BigInt(b.getUint32(0)); } else { b.setFloat64(0, x); u = b.getBigUint64(0); }
+  } else {
+    const n = BigInt(s.length), lo = s.signed ? -(1n << n - 1n) : 0n, hi = s.signed ? (1n << n - 1n) - 1n : (1n << n) - 1n;
+    // Math.Round in C# rundet die Hälfte zur geraden Zahl
+    const r = Math.floor(x), half = x - r, even = half > 0.5 || (half === 0.5 && r % 2 !== 0) ? r + 1 : r;
+    const v = Number.isNaN(x) ? 0n : even <= Number(lo) ? lo : even >= Number(hi) ? hi : BigInt(even);
+    u = BigInt.asUintN(s.length, v);
+  }
+  for (let i = 0; i < s.length; i++) {
+    const bit = bitAt(s, i), at = bit >> 3, m = 1 << (bit & 7);
+    if (at >= data.length) throw new Error(`Signal ${s.name} reicht über die ${data.length} Datenbytes hinaus`);
+    if (u >> BigInt(s.intel ? i : s.length - 1 - i) & 1n) data[at] |= m; else data[at] &= ~m;
+  }
 }
 
 const num = (v: number) => String(+v.toPrecision(10));

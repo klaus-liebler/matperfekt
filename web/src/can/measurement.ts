@@ -1,6 +1,6 @@
 // Dokument „CAN-Messung“ (*.mpcan.json, docs/can-app-konzept.md Abschnitt 4.1): die ganze Messkonfiguration als JSON.
-// Kanäle mit Adapterart und Bitrate, DBCs je Kanal, Filter, Ansicht des Trace. Spätere Stufen ergänzen Sendeliste,
-// Graphen, Aufzeichnung, Gateway und Skripte; unbekannte Felder bleiben beim Speichern erhalten.
+// Kanäle mit Adapterart und Bitrate, DBCs je Kanal, Filter, Ansicht des Trace, Sendeliste, Signale. Spätere Stufen ergänzen
+// Aufzeichnung, Gateway und Skripte; unbekannte Felder bleiben beim Speichern erhalten.
 
 import { ECU_KINDS, type EcuKind } from './diag-virtual';
 
@@ -51,6 +51,28 @@ export interface CanopenDef {
   knoten: CanopenNodeDef[];
 }
 
+/** Zeile der Sendeliste (Modus „Senden“) */
+export interface TxRow {
+  kanal: string;
+  /** Wie candump („123#DEADBEEF“) oder Name einer Botschaft aus der DBC des Kanals */
+  botschaft: string;
+  /** Signalwerte (physikalisch) bei einer DBC-Botschaft; fehlende sind 0 */
+  signale?: Record<string, number>;
+  /** 0: nur von Hand */
+  zyklusMs: number;
+  /** Bei „Zyklisch senden“ dabei */
+  aktiv: boolean;
+  /** Dieses Byte zählt mit jeder Botschaft hoch */
+  zaehlerByte?: number;
+  /** Datenbytes zufällig, gesetzte Signale und der Zähler bleiben */
+  zufall?: boolean;
+  /** Sendet bei dieser Taste, solange der Modus „Senden“ vorne ist */
+  taste?: string;
+}
+
+/** Modus „Signale“: gewählte Verläufe und ihre Darstellung */
+export interface SignalsDef { liste: string[]; /** gezeigte Sekunden, 0: alles */ fensterS: number; darstellung: 'getrennt' | 'gemeinsam' | 'xy' }
+
 export interface Measurement {
   format: 'matperfekt-can/1';
   kanaele: MeasurementChannel[];
@@ -66,6 +88,8 @@ export interface Measurement {
   obd?: { kanal: string; vorlage: string; pids: number[]; zyklusMs: number };
   /** Modus ISOBUS: Kanal (leer: der erste), eigene Wunschadresse, Abfrage der Prozessdaten */
   isobus?: { kanal: string; adresse: number; zyklusMs: number };
+  sendeliste?: TxRow[];
+  signale?: SignalsDef;
   /** Virtuelle Steuergeräte; sie laufen nur an virtuellen Kanälen */
   steuergeraete?: { art: EcuKind; kanal: string }[];
   [more: string]: unknown;
@@ -144,6 +168,28 @@ export function parseMeasurement(text: string): { m: Measurement; errors: string
     if (!(Number.isFinite(o.zyklusMs) && o.zyklusMs >= 100)) { errors.push('isobus.zyklusMs: Zahl ab 100'); o.zyklusMs = NEW_ISOBUS.zyklusMs; }
     m.isobus = o;
   }
+  if (raw.sendeliste !== undefined) {
+    if (!Array.isArray(raw.sendeliste)) errors.push('sendeliste: Liste erwartet');
+    m.sendeliste = [];
+    (Array.isArray(raw.sendeliste) ? raw.sendeliste : []).forEach((r: Partial<TxRow> | null, i: number) => {
+      const at = `sendeliste[${i}]`, t: TxRow = { kanal: m.kanaele[0]?.name ?? '', botschaft: '', zyklusMs: 0, aktiv: false, ...r };
+      if (typeof t.kanal !== 'string' || typeof t.botschaft !== 'string' || !t.botschaft) { errors.push(`${at}: kanal und botschaft erwartet`); return; }
+      if (!Number.isFinite(t.zyklusMs) || t.zyklusMs < 0 || (t.zyklusMs > 0 && t.zyklusMs < 5)) { errors.push(`${at}.zyklusMs: 0 (von Hand) oder ab 5`); t.zyklusMs = 0; }
+      if (t.zaehlerByte !== undefined && !(Number.isInteger(t.zaehlerByte) && t.zaehlerByte >= 0 && t.zaehlerByte < 64)) { errors.push(`${at}.zaehlerByte: 0 … 63`); delete t.zaehlerByte; }
+      if (t.signale !== undefined && (!t.signale || typeof t.signale !== 'object' || Object.values(t.signale).some(v => !Number.isFinite(v)))) { errors.push(`${at}.signale: Zahlen je Signalname erwartet`); delete t.signale; }
+      if (t.taste !== undefined && (typeof t.taste !== 'string' || t.taste.length !== 1)) { errors.push(`${at}.taste: ein Zeichen`); delete t.taste; }
+      t.aktiv = t.aktiv === true;
+      m.sendeliste!.push(t);
+    });
+  }
+  if (raw.signale !== undefined) {
+    const s = { ...structuredClone(NEW_SIGNALS), ...(typeof raw.signale === 'object' && raw.signale ? raw.signale : (errors.push('signale: Objekt erwartet'), {})) } as SignalsDef;
+    if (!Array.isArray(s.liste) || s.liste.some(k => typeof k !== 'string')) { errors.push('signale.liste: Liste von Signalnamen erwartet'); s.liste = []; }
+    s.liste = [...new Set(s.liste)];
+    if (!(Number.isFinite(s.fensterS) && s.fensterS >= 0)) { errors.push('signale.fensterS: Zahl ab 0'); s.fensterS = NEW_SIGNALS.fensterS; }
+    if (!['getrennt', 'gemeinsam', 'xy'].includes(s.darstellung)) { errors.push('signale.darstellung: getrennt, gemeinsam oder xy'); s.darstellung = 'getrennt'; }
+    m.signale = s;
+  }
   if (raw.canopen !== undefined) m.canopen = parseCanopen(raw.canopen, errors);
   return { m, errors };
 }
@@ -151,6 +197,7 @@ export function parseMeasurement(text: string): { m: Measurement; errors: string
 /** Vorauswahl der Live-Daten: Drehzahl, Geschwindigkeit, Kühlmittel */
 export const NEW_OBD: NonNullable<Measurement['obd']> = { kanal: '', vorlage: '', pids: [0x0c, 0x0d, 0x05], zyklusMs: 500 };
 export const NEW_ISOBUS: NonNullable<Measurement['isobus']> = { kanal: '', adresse: 0xf7, zyklusMs: 1000 };
+export const NEW_SIGNALS: SignalsDef = { liste: [], fensterS: 20, darstellung: 'getrennt' };
 export const NEW_CANOPEN: CanopenDef = { kanal: '', syncMs: 0, knoten: [] };
 
 function parseCanopen(raw: unknown, errors: string[]): CanopenDef {

@@ -14,7 +14,7 @@ import { serialApi } from '../hw/webserial';
 import { parseFrameText } from '../ui/can-trace';
 import { ECU_KINDS, type EcuKind } from '../can/diag-virtual';
 import { PROTOCOL_LABEL } from '../can/diag-trace';
-import { ADAPTER_LABEL, freeChannelName, measurementText, parseMeasurement, type AdapterKind, type Measurement, type MeasurementChannel } from '../can/measurement';
+import { ADAPTER_LABEL, freeChannelName, measurementText, NEW_SIGNALS, parseMeasurement, type AdapterKind, type Measurement, type MeasurementChannel } from '../can/measurement';
 import { canSession } from '../can/session';
 import { candumpText, changedBytes, dataText, idText, timeText, type TimeMode } from '../can/trace';
 import './canopen-view';
@@ -23,10 +23,14 @@ import './obd-view';
 import type { ObdView } from './obd-view';
 import './isobus-view';
 import type { IsobusView } from './isobus-view';
+import './tx-view';
+import type { TxView } from './tx-view';
+import './signals-view';
+import { WINDOWS, type SignalsView } from './signals-view';
 
 const ROW_H = 22;
 /** Farben der Kontextreiter (wie „Tabellenentwurf“ in Word): je Modus ein eigener Reiter ganz rechts */
-const TRACE_COLOR = '#1565c0', CANOPEN_COLOR = '#2e7d32', OBD_COLOR = '#b45309', ISOBUS_COLOR = '#6a1b9a';
+const TRACE_COLOR = '#1565c0', CANOPEN_COLOR = '#2e7d32', OBD_COLOR = '#b45309', ISOBUS_COLOR = '#6a1b9a', TX_COLOR = '#c62828', SIGNALS_COLOR = '#00838f';
 
 @customElement('can-app')
 export class CanApp extends LitElement implements WorkspaceApp {
@@ -36,6 +40,8 @@ export class CanApp extends LitElement implements WorkspaceApp {
   @query('canopen-view') private coView?: CanopenView;
   @query('obd-view') private obdView?: ObdView;
   @query('isobus-view') private ibView?: IsobusView;
+  @query('tx-view') private txView?: TxView;
+  @query('signals-view') private sgView?: SignalsView;
   private doc?: TextDoc;
   private seen = '';
   private visible = false;
@@ -80,6 +86,7 @@ export class CanApp extends LitElement implements WorkspaceApp {
   private async load() {
     if (!this.doc) return;
     this.seen = this.doc.text;
+    this.session.title = this.doc.title.replace(/\.mpcan\.json$/, '');
     const { m, errors } = this.parsed;
     if (errors.length) log('CAN', `${this.doc.title}: ${errors.join('; ')}`, 'warn');
     await this.session.apply(m, p => project.read(p));
@@ -155,6 +162,7 @@ export class CanApp extends LitElement implements WorkspaceApp {
     const ecuCmd = (k: EcuKind) => ({ id: `can-ecu-${k}`, label: ECU_KINDS[k], icon: 'add' as const, size: 'small' as const, active: !!m?.steuergeraete?.some(g => g.art === k), disabled: !m?.kanaele.some(c => c.adapter === 'virtuell'),
       title: { obd: 'Motor, Komfortsystem und Airbag am ersten virtuellen Kanal ein/aus; ausprobieren mit 7DF#02010C5555555555 (Drehzahl)', j1939: 'Feldspritze am ersten virtuellen Kanal ein/aus: Adresse 80h, meldet jede Sekunde DM1, meldet sich an einem Task Controller an' }[k], run: () => void this.toggleEcu(k) });
     const ib = s.isobus, ibSel = s.view === 'isobus' ? this.ibView?.selected ?? -1 : -1, ibReady = ib.node?.state === 'aktiv';
+    const sg = m?.signale ?? NEW_SIGNALS;
     const o = s.obd, obdReady = s.running && !o.busy;
     setAppRibbon(this, [
       { id: 'can', label: 'CAN', groups: [
@@ -170,6 +178,8 @@ export class CanApp extends LitElement implements WorkspaceApp {
         ] },
         { label: 'Modus', commands: [
           { id: 'can-view-trace', label: 'Trace', icon: 'log', active: s.view === 'trace', disabled: !m, title: 'Trace der Botschaften; Einstellungen im Reiter „Trace“ ganz rechts', run: () => { s.view = 'trace'; this.tick++; } },
+          { id: 'can-view-tx', label: 'Senden', icon: 'export', active: s.view === 'senden', disabled: !m, title: 'Sendeliste: Botschaften von Hand, per Taste oder zyklisch senden; Bedienung im Reiter „Senden“ ganz rechts', run: () => { s.view = 'senden'; this.tick++; } },
+          { id: 'can-view-signals', label: 'Signale', icon: 'chart', active: s.view === 'signale', disabled: !m, title: 'Verläufe aus DBC, Buslast, OBD-2, ISOBUS und CANopen; Bedienung im Reiter „Signale“ ganz rechts', run: () => { s.view = 'signale'; this.tick++; } },
           { id: 'can-view-canopen', label: 'CANopen', icon: 'registers', active: s.view === 'canopen', disabled: !m, title: 'CANopen-Netz: Knoten, NMT, Objektverzeichnis, PDOs, EMCY; Bedienung im Reiter „CANopen“ ganz rechts', run: () => { s.view = 'canopen'; this.tick++; } },
           { id: 'can-view-obd', label: 'OBD-2', icon: 'can', active: s.view === 'obd', disabled: !m, title: 'Fahrzeugdiagnose über den OBD-2-Stecker: Fehlerspeicher, Live-Daten, Fahrzeugscan; Bedienung im Reiter „OBD-2“ ganz rechts', run: () => { s.view = 'obd'; this.tick++; } },
           { id: 'can-view-isobus', label: 'ISOBUS', icon: 'can', active: s.view === 'isobus', disabled: !m, title: 'Landtechnik nach ISO 11783: Teilnehmer, Fehler, Task Controller; Bedienung im Reiter „ISOBUS“ ganz rechts', run: () => { s.view = 'isobus'; this.tick++; } },
@@ -193,6 +203,21 @@ export class CanApp extends LitElement implements WorkspaceApp {
         { label: 'Virtuelle Steuergeräte', commands: [ecuCmd('obd'), ecuCmd('j1939')] },
         { label: 'Aufzeichnung', commands: [
           { id: 'can-save-log', label: 'Mitschnitt speichern', icon: 'save', disabled: !m || !s.hub.ring.size, title: 'Botschaften der Messung (mit Filter) als candump-Log (.log) ins Projekt; im Skript mit CanLog.Load lesen', run: () => void this.saveLog() },
+        ] },
+      ] }] : []),
+      ...(s.view === 'senden' ? [<RibbonTab>{ id: 'can-tx', label: 'Senden', contextual: { color: TX_COLOR }, groups: [
+        { label: 'Sendeliste', commands: [
+          { id: 'tx-add', label: 'Neue Zeile', icon: 'add', disabled: !m?.kanaele.length, title: 'Botschaft in die Sendeliste aufnehmen', run: () => void this.txView?.addRow() },
+          { id: 'tx-cyclic', label: s.tx.cyclic ? 'Zyklisch stoppen' : 'Zyklisch senden', icon: s.tx.cyclic ? 'stop' : 'run', active: s.tx.cyclic, disabled: !s.running, title: 'Alle aktiven Zeilen in ihrem Zyklus senden; endet mit der Messung', run: () => this.txView?.toggleCyclic() },
+        ] },
+      ] }] : []),
+      ...(s.view === 'signale' ? [<RibbonTab>{ id: 'can-signals', label: 'Signale', contextual: { color: SIGNALS_COLOR }, groups: [
+        { label: 'Darstellung', commands: ([['getrennt', 'Getrennt', 'Ein Diagramm je Signal, gemeinsame Zeitachse'], ['gemeinsam', 'Gemeinsam', 'Alle Signale in einem Diagramm'], ['xy', 'XY', 'Das erste gewählte Signal ist die x-Achse']] as const).map(([k, label, title]) => ({ id: `sg-${k}`, label, icon: 'chart' as const, size: 'small' as const, active: sg.darstellung === k, disabled: !m, title, run: () => void this.sgView?.change({ darstellung: k }) })) },
+        { label: 'Zeitfenster', commands: WINDOWS.map(w => ({ id: `sg-window-${w}`, label: w ? `${w} s` : 'Alles', icon: 'delay' as const, size: 'small' as const, active: sg.fensterS === w, disabled: !m, title: w ? `Die letzten ${w} Sekunden` : 'Die ganze Messung', run: () => void this.sgView?.change({ fensterS: w }) })) },
+        { label: 'Weitergeben', commands: [
+          { id: 'sg-workspace', label: 'In den Workspace', icon: 'terminal', disabled: !s.signals.chosen().length, title: 'Je gewähltem Signal eine TimeSeries für Skripte. Beim Stopp kommt die Messung außerdem in den Daten-Inspektor', run: () => this.sgView?.toWorkspace() },
+          { id: 'sg-png', label: 'PNG', icon: 'save', size: 'small', disabled: !s.signals.chosen().length, title: 'Diagramm als Bild', run: () => void this.sgView?.saveImage('png') },
+          { id: 'sg-svg', label: 'SVG', icon: 'save', size: 'small', disabled: !s.signals.chosen().length, title: 'Diagramm als Vektorgrafik', run: () => void this.sgView?.saveImage('svg') },
         ] },
       ] }] : []),
       ...(s.view === 'obd' ? [<RibbonTab>{ id: 'obd', label: 'OBD-2', contextual: { color: OBD_COLOR }, groups: [
@@ -326,7 +351,9 @@ export class CanApp extends LitElement implements WorkspaceApp {
       <div class="ca-channels"><table class="log-table">
         <thead><tr><th>Kanal</th><th>Adapter</th><th>Bitrate</th><th>CAN FD</th><th colspan="2">Rechte</th><th>DBC</th><th>Zustand</th><th></th></tr></thead>
         <tbody>${m.kanaele.map(c => this.channelRow(c))}</tbody></table></div>
-      ${this.session.view === 'canopen' ? html`<canopen-view @co-select=${() => { this.tick++; }} .session=${this.session} .edit=${(c: (m: Measurement) => void) => this.edit(c)}></canopen-view>`
+      ${this.session.view === 'senden' ? html`<tx-view .session=${this.session} .edit=${(c: (m: Measurement) => void) => this.edit(c)}></tx-view>`
+        : this.session.view === 'signale' ? html`<signals-view .session=${this.session} .edit=${(c: (m: Measurement) => void) => this.edit(c)}></signals-view>`
+        : this.session.view === 'canopen' ? html`<canopen-view @co-select=${() => { this.tick++; }} .session=${this.session} .edit=${(c: (m: Measurement) => void) => this.edit(c)}></canopen-view>`
         : this.session.view === 'obd' ? html`<obd-view .session=${this.session} .edit=${(c: (m: Measurement) => void) => this.edit(c)}></obd-view>`
         : this.session.view === 'isobus' ? html`<isobus-view @ib-select=${() => { this.tick++; }} .session=${this.session} .edit=${(c: (m: Measurement) => void) => this.edit(c)}></isobus-view>` : this.traceView(m)}
     </section>`;

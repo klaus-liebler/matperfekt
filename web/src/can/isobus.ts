@@ -9,7 +9,7 @@ import type { Measurement } from './measurement';
 import { hex } from './diag-services';
 import table from './diag-tables/isobus.json';
 
-export interface IsobusHost { hub: CanHub; running: boolean; onLog?: (text: string, level?: 'info' | 'warn' | 'error') => void }
+export interface IsobusHost { hub: CanHub; running: boolean; onValue?: (key: string, unit: string, value: number) => void; onLog?: (text: string, level?: 'info' | 'warn' | 'error') => void }
 
 interface Row { art: string; nr: number; name: string; einheit?: string; aufloesung?: number }
 const rows = (art: string) => new Map((table.zeilen as Row[]).filter(z => z.art === art).map(z => [z.nr, z]));
@@ -219,13 +219,17 @@ export class IsobusNet {
     const d = m.data, who = this.members.get(m.source);
     // Textfelder mit * getrennt, hinten mit FFh gefüllt
     const fields = (from: number) => { const end = d.lastIndexOf(0x2a); return new TextDecoder().decode(d.subarray(from, Math.max(from, end))).split('*').map(s => s.trim()).filter(Boolean).join(', '); };
-    const speed = () => { const v = d[0] | d[1] << 8; return d.length === 8 && v <= 64255 ? v * 0.0036 : undefined; };
+    const speed = (name: string) => {
+      const raw = d[0] | d[1] << 8, v = d.length === 8 && raw <= 64255 ? raw * 0.0036 : undefined;
+      if (v !== undefined) this.host.onValue?.(`ISOBUS/Geschwindigkeit ${name}`, 'km/h', v);
+      return v;
+    };
     switch (m.pgn) {
       // Laufende Botschaften melden keine Änderung, die Ansicht zeichnet ohnehin zyklisch
       case PGN.dm1: if (who) who.active = parseFaults(d); return;
-      case PGN.wheelSpeed: this.machine.rad = speed(); return;
-      case PGN.groundSpeed: this.machine.boden = speed(); return;
-      case PGN.machineSpeed: this.machine.gewaehlt = speed(); return;
+      case PGN.wheelSpeed: this.machine.rad = speed('Rad'); return;
+      case PGN.groundSpeed: this.machine.boden = speed('Boden'); return;
+      case PGN.machineSpeed: this.machine.gewaehlt = speed('gewählt'); return;
       case PGN.processData: this.process(m); return;
       case PGN.softwareId: if (who) who.software = fields(1); this.changed(); return;
       case PGN.productId: if (who) who.product = fields(0); this.changed(); return;
@@ -287,7 +291,11 @@ export class IsobusNet {
       if (sub === 0) { this.reply(a, 0x10, 3, 0xff, 1, 0, 0, 0, 0); if (c.version === undefined) this.reply(a, 0x00); }
       else if (sub === 1) c.version = d[1];
     } else if (p.cmd === CMD.device) this.device(c, sub, d);
-    else if (p.cmd === CMD.value && c.ddop) c.values.set(`${p.element}|${p.ddi}`, p.value);
+    else if (p.cmd === CMD.value && c.ddop) {
+      c.values.set(`${p.element}|${p.ddi}`, p.value);
+      const pool = c.ddop, e = pool.elements.find(x => x.element === p.element), o = e && pool.values(e).find(x => x.ddi === p.ddi);
+      if (o) { const v = display(pool, o, p.value); this.host.onValue?.(`ISOBUS/${hex(a)}h/${p.element} ${o.name || DDIS.get(o.ddi)?.name || `DDI ${o.ddi}`}`, v.unit, v.value); }
+    }
   }
 
   /** Gerätebeschreibung: das Gerät lädt sie hoch und schaltet sie aktiv */

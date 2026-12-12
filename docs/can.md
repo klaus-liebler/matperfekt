@@ -216,8 +216,8 @@ Modelle gespeichert (Strg+S, Rückgängig):
 }
 ```
 
-- **Ribbon**: Der Reiter **CAN** hat die Gruppen Messung, Neuer Kanal und **Modus** (Trace, CANopen, OBD-2,
-  ISOBUS). Je nach Modus hängt ganz rechts ein farbiger **Kontextreiter** an, wie „Tabellenentwurf“ in Word: **Trace**
+- **Ribbon**: Der Reiter **CAN** hat die Gruppen Messung, Neuer Kanal und **Modus** (Trace, Senden,
+  Signale, CANopen, OBD-2, ISOBUS). Je nach Modus hängt ganz rechts ein farbiger **Kontextreiter** an, wie „Tabellenentwurf“ in Word: **Trace**
   (blau: Darstellung, Zeit, geänderte Bytes, Mitschnitt), **CANopen** (grün: Knoten, NMT, SYNC, DCF),
   **OBD-2** (orange: Suche, Fehlerspeicher, Live-Daten, Fahrzeugscan; [docs/can-obd.md](can-obd.md)) oder **ISOBUS**
   (violett: Teilnehmer, Fehler, Task Controller; [docs/can-isobus.md](can-isobus.md)).
@@ -241,6 +241,7 @@ Modelle gespeichert (Strg+S, Rückgängig):
 - **Mitschnitt speichern** legt die Botschaften der Messung (mit Filter) als `can-….log` (candump-Format, Kanalname je
   Zeile) ins Projekt; im Skript liest sie `CanLog.Load` (Abschnitt oben).
 
+- **Sendeliste und Signale** (Verläufe, Buslast): [docs/can-signale.md](can-signale.md).
 - **Protokoll**: ISO-TP oder J1939 deuten und lange Botschaften zusammensetzen, dazu virtuelle Steuergeräte:
   [docs/can-diagnose.md](can-diagnose.md).
 - **CANopen**: Mit einem Abschnitt `canopen` in der Messung zeigt der Trace die Spalte CANopen, und **CAN ▸ Modus ▸

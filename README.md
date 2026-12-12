@@ -47,6 +47,7 @@ Test: `web/test/e2e-start-window.mjs`.
 | CAN-Diagnoseschicht (ISO-TP, J1939, virtuelle Steuergeräte) | [docs/can-diagnose.md](docs/can-diagnose.md) |
 | OBD-2 und UDS: Fehlerspeicher, Live-Daten, Fahrzeugscan | [docs/can-obd.md](docs/can-obd.md) |
 | ISOBUS: Teilnehmer, Fehler, Task Controller | [docs/can-isobus.md](docs/can-isobus.md) |
+| CAN: Sendeliste, Signale, Graphen, Buslast | [docs/can-signale.md](docs/can-signale.md) |
 | `.m`-Import (MATLAB → C#) | [docs/m-import.md](docs/m-import.md) |
 | Tutorials (Regelungstechnik-Labor) und Animation | [docs/tutorial.md](docs/tutorial.md), [docs/animation.md](docs/animation.md) |
 | Modelle und eigene C#-Blöcke auf dem Gerät | [docs/codeerzeugung.md](docs/codeerzeugung.md) |

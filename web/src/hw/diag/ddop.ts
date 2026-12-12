@@ -27,7 +27,8 @@ export function parseDdop(d: Uint8Array): Ddop {
   const pool = new Ddop(), v = new DataView(d.buffer, d.byteOffset, d.byteLength), td = new TextDecoder();
   let p = 0;
   const take = (n: number) => { if (p + n > d.length) throw new Error(`Gerätebeschreibung endet mitten in einem Objekt (Byte ${p})`); p += n; return p - n; };
-  const u8 = () => d[take(1)], u16 = () => v.getUint16(take(2), true), i32 = () => v.getInt32(take(4), true), f32 = () => v.getFloat32(take(4), true);
+  // f32: auf die 7 Stellen gerundet, die 32 Bit hergeben; sonst wird aus 0,0001 der Wert 0,0000999999975
+  const u8 = () => d[take(1)], u16 = () => v.getUint16(take(2), true), i32 = () => v.getInt32(take(4), true), f32 = () => Number(v.getFloat32(take(4), true).toPrecision(7));
   const bytes = (n: number) => { const a = take(n); return d.slice(a, a + n); }, text = () => td.decode(bytes(u8()));
   const kindAt = (i: number) => String.fromCharCode(...d.subarray(i, i + 3));
   while (p < d.length) {

@@ -115,6 +115,13 @@ export class CanopenNetwork {
     this.changed();
   }
 
+  /** Zahlenwerte eines PDO als Signale */
+  signals(f: CanFrame): { key: string; value: number }[] {
+    const p = this.master && f.ch === this.channel && !f.ext && !f.rtr ? this.master.pdoInfo(f.id) : undefined;
+    if (!p) return [];
+    return p.values(f.data).filter(v => typeof v.value === 'number' || typeof v.value === 'bigint').map(v => ({ key: `CANopen/${p.node}/${v.name}`, value: Number(v.value) }));
+  }
+
   /** Spalte „CANopen“ im Trace: nur für den Kanal des Netzes, PDOs mit Werten aus der EDS */
   describe(f: CanFrame): string {
     if (!this.master || f.ch !== this.channel) return '';

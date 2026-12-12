@@ -9,6 +9,9 @@ import { createEcu, type EcuKind, type VirtualEcu } from './diag-virtual';
 import { DiagTrace } from './diag-trace';
 import { ObdDiag } from './obd';
 import { IsobusNet } from './isobus';
+import { SignalStore } from './signals';
+import { TxList } from './txlist';
+import { runs } from '../engine/runs';
 
 export type ChannelState = 'verbunden' | 'nicht verbunden' | 'läuft';
 
@@ -31,13 +34,20 @@ export class CanSession {
   /** Meldungen für das Protokoll der App */
   onLog?: (text: string, level?: 'info' | 'warn' | 'error') => void;
   /** Ansicht der App: Trace (CAN-Analyse) oder Netz (CANopen) */
-  view: 'trace' | 'canopen' | 'obd' | 'isobus' = 'trace';
+  view: 'trace' | 'canopen' | 'obd' | 'isobus' | 'senden' | 'signale' = 'trace';
   /** CANopen-Netz der Messung (Abschnitt canopen) */
   readonly canopen: CanopenNetwork;
   /** Fahrzeugdiagnose der Messung (Abschnitt obd) */
   readonly obd: ObdDiag;
   /** Teilnahme am ISOBUS (Abschnitt isobus) */
   readonly isobus: IsobusNet;
+  /** Verläufe der Signale (Abschnitt signale) */
+  readonly signals: SignalStore;
+  /** Sendeliste (Abschnitt sendeliste) */
+  readonly tx: TxList;
+  /** Name der Messung im Daten-Inspektor */
+  title = 'CAN-Messung';
+  private loadH?: ReturnType<typeof setInterval>;
   private buses = new Map<string, VirtualCanBus>();
   private off?: () => void;
   private listeners = new Set<() => void>();
@@ -50,6 +60,9 @@ export class CanSession {
     this.obd.onChange(() => this.changed());
     this.isobus = new IsobusNet(this);
     this.isobus.onChange(() => this.changed());
+    this.signals = new SignalStore(this.dbc, () => this.now() / 1000);
+    this.tx = new TxList(this, () => this.now() / 1000);
+    this.tx.onChange(() => this.changed());
   }
 
   onChange(l: () => void) { this.listeners.add(l); return () => { this.listeners.delete(l); }; }
@@ -68,6 +81,8 @@ export class CanSession {
     this.diag.setMode(m.trace.protokoll);
     if (this.running) this.syncEcus();
     this.setFilter();
+    this.tx.apply(m);
+    this.signals.configure(m, this.hub.ring, this.running);
     this.isobus.apply(m);
     await this.obd.apply(m, read);
     if (await this.canopen.apply(m, read) && this.running) this.canopen.start();
@@ -157,6 +172,10 @@ export class CanSession {
       catch (e) { this.onLog?.(`${c.name}: ${(e as Error).message}`, 'error'); }
     }
     if (missing.length) this.onLog?.(`Nicht verbunden: ${missing.join(', ')} (Adapter verbinden)`, 'warn');
+    this.signals.restart();
+    this.signals.configure(this.m, this.hub.ring, false);
+    this.signals.sampleLoad();
+    this.loadH = setInterval(() => this.signals.sampleLoad(), 250);
     this.off = this.hub.subscribe(f => this.receive(f));
     this.running = true;
     this.canopen.start();
@@ -164,7 +183,12 @@ export class CanSession {
     this.changed();
   }
 
+  /** Stopp: gewählte Signale kommen als Lauf in den Daten-Inspektor */
   stopMeasurement() {
+    this.tx.stop();
+    clearInterval(this.loadH);
+    const signals = this.running ? this.signals.runSignals() : [];
+    if (signals.length) runs.add(this.title, signals);
     this.canopen.stop();
     this.obd.disconnect();
     this.isobus.leave();
@@ -179,10 +203,15 @@ export class CanSession {
     this.start ??= f.t;
     this.trace.add(f);
     this.diag.add(f);
+    this.signals.frame(f);
+    for (const v of this.canopen.signals(f)) this.signals.push(v.key, '', v.value);
   }
 
+  /** Wert aus einem anderen Modus (OBD-2, ISOBUS) als Signal */
+  onValue(key: string, unit: string, value: number) { if (this.running) this.signals.push(key, unit, value); }
+
   /** Trace und Puffer leeren */
-  clear() { this.trace.clear(); this.diag.clear(); this.hub.ring.clear(); this.start = undefined; this.rolling.setFilter(this.filter); this.changed(); }
+  clear() { this.trace.clear(); this.diag.clear(); this.hub.ring.clear(); this.start = undefined; this.rolling.setFilter(this.filter); this.signals.restart(); if (this.m) this.signals.configure(this.m, this.hub.ring, false); this.changed(); }
 
   /** Botschaft senden (Senden-Zeile, Sendeliste); Kanal fehlt: der erste der Messung */
   async send(f: Omit<CanFrame, 't'>) {

@@ -6,7 +6,7 @@ import type { Measurement } from './measurement';
 import { asciiText, DiagClient, hex, hexBytes, NegativeResponse, NoResponse, ObdTester, parseObdDtcs, parseUdsDtcs, PIDS, pidValue, supportedPids, type Dtc } from './diag-services';
 import { BUILTIN_VEHICLES, parseVehicle, settingBlocked, type Vehicle, type VehicleSetting } from './diag-vehicle';
 
-export interface ObdHost { hub: CanHub; running: boolean; onLog?: (text: string, level?: 'info' | 'warn' | 'error') => void }
+export interface ObdHost { hub: CanHub; running: boolean; onValue?: (key: string, unit: string, value: number) => void; onLog?: (text: string, level?: 'info' | 'warn' | 'error') => void }
 
 export interface ObdEcuInfo { rx: number; tx: number; name: string; vin: string; calibration: string[]; pids: number[]; dtcs?: Dtc[] }
 export interface LiveValue { value: number; min: number; max: number; count: number }
@@ -168,6 +168,7 @@ export class ObdDiag {
           if (d.length < 2 + p.bytes) continue;
           const v = pidValue(p, d.subarray(2)), o = this.live.get(pid);
           this.live.set(pid, { value: v, min: Math.min(v, o?.min ?? v), max: Math.max(v, o?.max ?? v), count: (o?.count ?? 0) + 1 });
+          this.host.onValue?.(`OBD/${p.name}`, p.einheit, v);
           misses = 0;
         } catch (e) {
           if (round !== this.round) return;
