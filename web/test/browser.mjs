@@ -24,6 +24,6 @@ function quiet(browser) {
   const off = () => { try { localStorage.setItem('mp.startWindow', '0'); } catch { /* about:blank */ } };
   const newContext = browser.newContext.bind(browser);
   browser.newContext = async ({ startWindow, ...o } = {}) => { const c = await newContext(o); if (!startWindow) await c.addInitScript(off); return c; };
-  browser.newPage = async (o = {}) => { const c = await browser.newContext(o), p = await c.newPage(); p.on('close', () => void c.close()); return p; };
+  browser.newPage = async (o = {}) => { const c = await browser.newContext(o), p = await c.newPage(); p.on('close', () => { c.close().catch(() => { /* Browser schließt schon */ }); }); return p; };
   return browser;
 }
