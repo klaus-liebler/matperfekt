@@ -78,3 +78,35 @@ export class DaqMeter {
   /** Wertepaare je Sekunde = Abtastrate je Kanal */
   get pairsPerSecond() { return this.blocks > 1 && this.seconds > 0 ? (this.pairs - this.pairs / this.blocks) / this.seconds : 0; }
 }
+
+/** Kennwerte eines Eingangs über alle empfangenen Wertepaare (Rohwerte 0…4095) */
+export interface DaqChannelStats { n: number; min: number; max: number; mean: number }
+
+/** Sammelt Minimum, Maximum und Mittelwert je Eingang über die Blöcke einer Messung */
+export class DaqStats {
+  private n = 0;
+  private sum = [0, 0];
+  private lo = [4095, 4095];
+  private hi = [0, 0];
+
+  add(blk: DaqBlock) {
+    const ins = [blk.in1, blk.in2];
+    for (let k = 0; k < 2; k++) {
+      const v = ins[k];
+      for (let i = 0; i < blk.count; i++) {
+        const x = v[i];
+        this.sum[k] += x;
+        if (x < this.lo[k]) this.lo[k] = x;
+        if (x > this.hi[k]) this.hi[k] = x;
+      }
+    }
+    this.n += blk.count;
+  }
+
+  channel(k: 0 | 1): DaqChannelStats {
+    return this.n ? { n: this.n, min: this.lo[k], max: this.hi[k], mean: this.sum[k] / this.n } : { n: 0, min: 0, max: 0, mean: 0 };
+  }
+}
+
+/** Rohwert (12 Bit, 0…3,3 V) in Volt */
+export const daqVolts = (raw: number) => raw * 3.3 / 4095;

@@ -84,6 +84,7 @@ describe('Gerätemonitor', () => {
     r.priv.renderParams([]);
     expect(r.panel.text).toMatch(/Messkarte/);
     expect(r.panel.text).toMatch(/Durchsatz messen/);
+    expect(r.panel.text).toMatch(/Messen an PA1 und PB2/);
   });
 
   it('IO-Monitor: PA0 analog und PC6 schalten, ohne Modell', async () => {

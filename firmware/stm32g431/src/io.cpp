@@ -13,6 +13,7 @@
 #include <cstring>
 
 #include "board.hpp"
+#include "io.hpp"
 #include "mt_protocol.h"
 #include "rtos/port/cortex_m/registers.hpp"
 #include "rtos/port/stm32g4/adc.hpp"
@@ -439,6 +440,17 @@ void board::init() noexcept {
         idle(d);
     }
 }
+
+namespace io {
+
+void adc_taken() noexcept {
+    Adc1::ready = false;
+    Adc2::ready = false;
+}
+
+void set_analog(gpio::Pin p) noexcept { set_pin(p, Mode::Analog); }
+
+}  // namespace io
 
 extern "C" const mt_io_driver_t io_driver = {
     .pins = pin_table.data(),

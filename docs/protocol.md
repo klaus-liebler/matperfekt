@@ -111,7 +111,8 @@ Abtastrate 1000 Hz geteilt durch eine ganze Zahl, Abtastrate mal Zahl der Pins h
 Nur STM32G431 (Spezifikation: Claude-Doc „Messkarte über WebUSB“). Zwei Eingänge (PA1 an ADC1, PB2 an ADC2) und zwei
 Ausgänge (PA4, PA5 an DAC1), auf beiden Boards gleich; Testbrücke PA4→PA1, PA5→PB2. Gesteuert wird über die Befehle
 oben, die Messwerte kommen über einen eigenen Bulk-Endpunkt derselben Schnittstelle (EP2 IN; EP2 OUT für einen
-späteren Ausgabestrom). Stand: Schritt 1, nur das Testmuster (Art 2) zum Messen des USB-Durchsatzes.
+späteren Ausgabestrom). Stand: Schritt 2, Eingänge über den ADC (Art 0 Strom, Art 1 Block) und das Testmuster (Art 2);
+Ausgabe, Takt am USB-SOF, Oversampling und Abtastzeit-Stufen folgen (dafür 0 senden).
 
 DAQ_CONFIG richtet ein und gibt vorher alle Pins frei (wie IO_CONFIG), Antwort DAQ_STATE oder ERROR. DAQ_START startet,
 DAQ_STOP hält an; beide antworten mit DAQ_STATE. Solange eingerichtet, kommt DAQ_STATE etwa alle 200 ms. IO_CONFIG,
@@ -123,6 +124,22 @@ Geräte ohne Messkarte antworten mit ERROR 4.
 Schalter (Bit 0 letzter Block, Bit 1 davor gingen Werte verloren), u8 Format (0). Dann je Wertepaar 3 Byte: Eingang 1 in
 den unteren 12 Bit, Eingang 2 in den oberen 12 Bit (Little Endian); ein voller Block hat 168 Wertepaare. Ein voller Block
 endet ohne leeres Paket: Die App liest mit `transferIn(2, 512)` und hält vier solche Übertragungen gleichzeitig offen.
+
+**Abtastung:** TIM6 taktet, ADC1 (PA1) und ADC2 (PB2) wandeln bei jedem Takt gleichzeitig (Doppelbetrieb, 47,5
+ADC-Takte Abtastzeit), der DMA schreibt die Paare in einen Ring im Speicher des Geräts (2688 Wertepaare, bei wenig
+freiem Speicher kleiner). Die Rate ist eine ganze Zahl in Hz; das Gerät stellt den nächsten Teiler ein und meldet die
+tatsächliche Rate in DAQ_STATE. Eingänge 0…3,3 V ohne Vorstufe; die Bitmaske der Eingänge muss 1, 2 oder 3 sein,
+gesendet werden immer beide.
+
+**Strom (Art 0):** 1 Hz … 250 kHz (am WeAct G431 trägt USB 274,8 kHz je Kanal, gemessen am 12.12.2026). Wertepaare 0:
+bis DAQ_STOP, sonst endet die Messung nach so vielen Paaren mit dem letzten Block (Schalter Bit 0), DAQ_STATE „bereit“.
+Holt der Rechner nicht schnell genug ab, springt das Gerät an die neuesten Werte; der nächste Block trägt Schalter
+Bit 1 („Werte verloren“), seine Nummer zeigt, wie viele fehlen.
+
+**Block (Art 1):** genau „Wertepaare“ Paare (höchstens die Größe des Rings) mit 1 Hz … 472 kHz in den Speicher, gesendet
+wird, sobald Blöcke voll sind; nichts geht verloren. Der letzte Block trägt Schalter Bit 0.
+
+Im Gerätemonitor misst „Messen“ beide Eingänge mit Rate und Dauer und zeigt Mittelwert, Minimum und Maximum je Eingang.
 
 **Testmuster:** Wertepaar n hat Eingang 1 = n mod 4096 und Eingang 2 = 4095 − Eingang 1. Bei Rate 0 füllt das Gerät
 Blöcke, so schnell der Rechner sie abholt; bei Rate > 0 hält es die Rate am Zyklenzähler ein und meldet Überlauf, wenn
