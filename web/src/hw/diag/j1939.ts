@@ -4,7 +4,7 @@ import type { CanFrame } from '../can';
 import { realTimer, type DiagPort, type Timer } from './port';
 
 export const GLOBAL = 0xff, NULL_ADDRESS = 0xfe;
-export const PGN = { request: 0xea00, tpData: 0xeb00, etpData: 0xc700, etpControl: 0xc800, processData: 0xcb00, ack: 0xe800, workingSetMaster: 0xfe0d, productId: 0xfc8d, ecuId: 0xfdc5, wheelSpeed: 0xfe48, groundSpeed: 0xfe49, machineSpeed: 0xf022, tpControl: 0xec00, addressClaim: 0xee00, dm1: 0xfeca, dm2: 0xfecb, dm3: 0xfecc, dm11: 0xfed3, softwareId: 0xfeda } as const;
+export const PGN = { request: 0xea00, tpData: 0xeb00, etpData: 0xc700, etpControl: 0xc800, processData: 0xcb00, ack: 0xe800, workingSetMaster: 0xfe0d, productId: 0xfc8d, ecuId: 0xfdc5, wheelSpeed: 0xfe48, groundSpeed: 0xfe49, machineSpeed: 0xf022, tpControl: 0xec00, addressClaim: 0xee00, dm1: 0xfeca, dm2: 0xfecb, dm3: 0xfecc, dm11: 0xfed3, softwareId: 0xfeda, vtToEcu: 0xe600, ecuToVt: 0xe700, language: 0xfe0f } as const;
 
 /** Bekannte Parametergruppen, eigene Bezeichnungen. Nummern: AgIsoStack++ (can_general_parameter_group_numbers.hpp, MIT);
  *  F004h, FEE3h, FEE5h: csselectronics.com, Einführung J1939. Was dort nicht belegt ist, fehlt hier. */
@@ -217,6 +217,9 @@ export class J1939Node {
   private async put(j: J1939Id, bytes: ArrayLike<number>) { await this.port.send({ id: buildId(j), ext: true, data: Uint8Array.from(bytes) }); }
   /** Senden ohne Rückmeldung (Antworten des Protokolls); an einem gesperrten Kanal geht nichts hinaus */
   private post(j: J1939Id, bytes: ArrayLike<number>) { this.put(j, bytes).catch(() => {}); }
+
+  /** Teilnehmer vergessen, der sicher weg ist (ein zweiter eigener) */
+  forget(address: number) { this.members.delete(address); }
 
   // ---- Adressvergabe ----
 

@@ -214,6 +214,26 @@ Print((await bus.Devices())[0].Booms[0]);
 Gestänge (Hand): 1 an, 2 an, 3 an, 4 an, 5 an, 6 an
 ```
 
+Mit `await bus.StartTerminal()` wird MatPerfekt zum Virtual Terminal. `Screens()` liefert, was die Geräte gerade zeigen: `Text` und
+`Controls` (Nummer, Art, Text, Wert). `maske["Menge +10"]` oder `maske[5001]` ist ein Bedienelement; `Press()` drückt eine Taste,
+`Enter(…)` füllt ein Feld. Beides braucht `allowWrite: true` und fragt je Bedienelement einmal pro Skriptlauf nach. Auch eine Maske ist der
+Stand beim Aufruf:
+
+```csharp test
+var bus = await Isobus.Join();
+await bus.StartTerminal();
+while ((await bus.Screens()).Length == 0) await Can.Wait(200);
+foreach (var c in (await bus.Screens())[0].Controls) Print(c);
+```
+
+```text
+Zahl 10010: 200,0
+Taste 5000: Haupt ein/aus
+Taste 5001: Menge +10
+Taste 5002: Menge -10
+Taste 5003: Teil- breiten
+```
+
 Kanal und Adresse stehen in der Ansicht ISOBUS ([can-isobus.md](can-isobus.md)).
 
 ## Aufbau

@@ -215,6 +215,43 @@ await Can.Stop();`, { confirm: true });
     expect(r.asked[0]).toContain('Sollwert senden?');
     expect(r.asked[2]).toContain('Abschnitt 1: an → aus, Abschnitt 2: an → aus');
   }, 60_000);
+
+  const terminal = (write: boolean, rest: string) => `
+var bus = await Isobus.Join(allowWrite: ${write});
+await bus.StartTerminal();
+while ((await bus.Screens()).Length == 0) await Can.Wait(100);
+await Can.Wait(300);
+var S = async () => (await bus.Screens())[0];
+${rest}
+await Can.Stop();`;
+  it('ISOBUS: Virtual Terminal lesen und bedienen, eine Rückfrage je Bedienelement', async () => {
+    const r = await runCanScript(terminal(true, `
+Print((await S()).Text.Contains("Sollmenge 200,0 l/ha"));
+for (var i = 0; i < 3; i++) await (await S())["Menge +10"].Press();
+await Can.Wait(100);
+var z = (await S()).Controls.First(c => c.Kind == "Zahl");
+Print(z.Value);
+await z.Enter(120.5); await Can.Wait(100);
+Print((await S())[z.Id].Text);
+await (await S())["Teil- breiten"].Press(); await Can.Wait(100);
+var s = await S();
+await s.Controls.First(c => c.Kind == "Text").Enter("Nordfeld");
+await s.Controls.First(c => c.Kind == "Liste").Enter(1);
+await Can.Wait(100);
+Print(string.Join("|", (await S()).Controls.Where(c => c.Kind is "Text" or "Liste").Select(c => c.Text)));`), { confirm: true });
+    ok(r);
+    expect(r.printed).toEqual(['True', '230', '120,5', 'ISO 03 blau|Nordfeld']);
+    expect(r.asked).toHaveLength(5);
+    expect(r.asked[0]).toContain('Taste 5001 „Menge +10“');
+    expect(r.asked[1]).toContain('auf 120,5 an 80h');
+  }, 60_000);
+  it('ISOBUS: Virtual Terminal ohne allowWrite oder nach einer Ablehnung bedient nichts', async () => {
+    const press = 'await (await S())["Menge +10"].Press();';
+    const a = await runCanScript(terminal(false, press), { confirm: true }), b = await runCanScript(terminal(true, press), { confirm: false });
+    expect(a.error).toMatch(/allowWrite/); expect(a.asked).toEqual([]);
+    expect(b.error).toMatch(/abgelehnt, nichts gesendet/);
+    for (const r of [a, b]) expect(frames(r).some(f => (f.id! >>> 16 & 255) === 0xe6 && f.data[0] === 0)).toBe(false);
+  }, 60_000);
 });
 
 describe('ASC und Autostart', () => {

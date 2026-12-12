@@ -6,6 +6,8 @@ import { encodeName, GLOBAL, J1939Node, nameBytes, PGN, type DeviceName, type J1
 import { busPort, realTimer, type Timer } from '../hw/diag/port';
 import { CMD, encodeFaults, parseProcessData, processData, type J1939Fault } from './isobus';
 import { packSections, sectionAt } from './isobus-sections';
+import { COLOUR_OFF, COLOUR_ON, ID, sprayerMasks } from './isobus-virtual-mask';
+import { vtBytes, vtText } from '../hw/diag/vt-pool';
 
 const te = new TextEncoder();
 const SPRAYER_NAME: Partial<DeviceName> = { identity: 1, function: 128, deviceClass: 6, industryGroup: 2, arbitrary: true };
@@ -59,7 +61,7 @@ export class VirtualSprayer {
   /** version: gemeldete TC-Version; pool: andere Gerätebeschreibung (Tests) */
   constructor(bus: VirtualCanBus, private timer: Timer = realTimer, private version = 3, private pool = sprayerDdop()) {
     this.node = new J1939Node(busPort(bus), { name: SPRAYER_NAME, address: 0x80, timer });
-    this.node.onMessage = m => { if (m.pgn === PGN.processData && m.data.length >= 8) this.process(m); };
+    this.node.onMessage = m => { if (m.data.length < 8) return; if (m.pgn === PGN.processData) this.process(m); else if (m.pgn === PGN.vtToEcu) this.terminal(m); };
     this.node.onRequest = pgn => {
       switch (pgn) {
         case PGN.dm1: return encodeFaults(this.faults);
@@ -73,7 +75,7 @@ export class VirtualSprayer {
     };
   }
   start() { if (this.h !== undefined) return; this.node.start(); this.cycle(); }
-  stop() { this.timer.clear(this.h); this.h = undefined; this.node.stop(); this.tc = undefined; this.connected = false; }
+  stop() { this.timer.clear(this.h); this.h = undefined; this.node.stop(); this.tc = undefined; this.connected = false; this.leaveVt(); }
 
   private cycle() {
     this.h = this.timer.set(() => {
@@ -83,6 +85,8 @@ export class VirtualSprayer {
       this.ticks++;
       if (this.tc !== undefined && this.ticks - this.lastTc > 6) { this.tc = undefined; this.connected = false; this.auto = false; }
       if (this.tc !== undefined && this.ticks % 2 === 0) this.task();
+      if (this.vt !== undefined && this.ticks - this.lastVt > 3) this.leaveVt();
+      if (this.vt !== undefined) { this.tell(0xff, 0, 3); this.refresh(); }
     }, 1000);
   }
   /** Messwert oder Sollwert, wie ihn das Gerät meldet */
@@ -107,6 +111,7 @@ export class VirtualSprayer {
       if (!this.auto) return 0x10;
       this.wanted.forEach((_, i) => { const s = sectionAt(v, i); if (s < 2) this.wanted[i] = s === 1; });
     } else return 0x10;
+    this.refresh();
     return 0;
   }
   private task() { this.say(0xff, 0xff, 0xff, 0xff, 0, 0, 0, 0); }
@@ -135,5 +140,93 @@ export class VirtualSprayer {
       const error = this.set(key, p.value);
       if (p.cmd === CMD.setAck) this.say(CMD.ack | (p.element & 15) << 4, p.element >> 4, p.ddi & 255, p.ddi >> 8, error, 0xf0 | CMD.setAck);
     }
+  }
+
+  // ---- Virtual Terminal ----
+
+  /** Adresse des Terminals; masks: seine Masken (Tests dürfen andere setzen) */
+  vt?: number;
+  vtReady = false;
+  masks = sprayerMasks(SECTIONS);
+  mask: number = ID.overview;
+  alarm = false;
+  nozzle = 0; beep = 1; field = 'Schlag 1';
+  /** Meldungen des Terminals, für Tests */
+  readonly heard: number[][] = [];
+  private lastVt = 0;
+  private acknowledged = false;
+  private sentVt = new Map<string, string>();
+  private queue: Promise<unknown> = Promise.resolve();
+
+  private leaveVt() { this.vt = undefined; this.vtReady = false; this.sentVt.clear(); this.mask = ID.overview; this.alarm = false; }
+  /** Befehle nacheinander, lange gehen über das Transportprotokoll */
+  private tell(...b: number[]) {
+    const to = this.vt; while (b.length < 8) b.push(0xff);
+    this.queue = this.queue.then(() => to === undefined ? undefined : this.node.send(PGN.ecuToVt, b, to, 5)).catch(() => {});
+  }
+  private terminal(m: J1939Message) {
+    const d = m.data, size = this.masks.length, label = [...'MPSPR1 '].map(c => c.charCodeAt(0));
+    if (d[0] === 0xfe && m.dest === GLOBAL) {
+      this.lastVt = this.ticks;
+      if (this.vt !== undefined) return;
+      this.leaveVt(); this.vt = m.source;
+      this.node.send(PGN.workingSetMaster, [1, 255, 255, 255, 255, 255, 255, 255]).catch(() => {});
+      this.tell(0xff, 1, 3);
+      this.tell(0xc0, 0xff, size & 255, size >> 8 & 255, size >> 16 & 255, 0);
+      return;
+    }
+    if (m.source !== this.vt || m.dest !== this.node.address) return;
+    switch (d[0]) {
+      case 0xc0: if (!d[2]) this.tell(0xc2); return;
+      case 0xc2: this.tell(0xc3); return;
+      case 0xc3: this.tell(0xc7); return;
+      case 0xc7: this.tell(0xdf); return;
+      case 0xe0: {
+        const known = Array.from({ length: d[1] }, (_, i) => String.fromCharCode(...d.subarray(2 + 7 * i, 9 + 7 * i))).includes(String.fromCharCode(...label));
+        if (known) this.tell(0xd1, ...label); else this.upload();
+        return;
+      }
+      case 0xd1: if (d[5]) this.upload(); else this.ready(); return;
+      case 0x12: if (!d[1] && !this.vtReady) { this.tell(0xd0, ...label); this.ready(); } return;
+    }
+    if (d[0] <= 8) { this.heard.push([...d]); this.operated(d); }
+  }
+  private upload() { this.tell(0x11, ...this.masks); this.tell(0x12); }
+  private ready() { this.vtReady = true; this.refresh(); }
+
+  /** Bedienung am Terminal */
+  private operated(d: Uint8Array) {
+    const id = d[0] <= 1 ? d[2] | d[3] << 8 : d[1] | d[2] << 8;
+    if (d[0] <= 1 && d[1] === 1) {
+      const step = (v: number) => this.set('1|1', Math.max(0, Math.min(5_000_000, this.values.get('1|1')! + v)));
+      if (id === ID.keyMaster) this.master = !this.master;
+      else if (id === ID.keyMore) step(100_000); else if (id === ID.keyLess) step(-100_000);
+      else if (id === ID.keySections) this.mask = ID.sections; else if (id === ID.keyBack) this.mask = ID.overview;
+      else if (id === ID.keyTest) this.alarm = true;
+      else if (id === ID.keyAck) { this.alarm = false; this.acknowledged = true; }
+      // Wer am Gerät selbst schaltet, nimmt es aus der Automatik
+      else if (id >= ID.button && id < ID.button + SECTIONS) { this.auto = false; this.wanted[id - ID.button] = !this.wanted[id - ID.button]; }
+    } else if (d[0] === 5) {
+      const v = (d[4] | d[5] << 8 | d[6] << 16 | d[7] << 24) >>> 0;
+      if (id === ID.rate) this.set('1|1', v); else if (id === ID.nozzle) this.nozzle = v; else if (id === ID.beep) this.beep = v;
+    } else if (d[0] === 8 && id === ID.field) this.field = vtText(d.subarray(4, 4 + d[3])).trim();
+    this.refresh();
+  }
+  /** Alles ans Terminal schicken, was sich geändert hat */
+  private refresh() {
+    if (!this.vtReady) return;
+    const litres = Math.round(this.values.get('2|72')! / 1000);
+    if (litres >= 150) this.acknowledged = false; else if (!this.acknowledged) this.alarm = true;
+    const send = (key: string, b: number[]) => { const v = b.join(); if (this.sentVt.get(key) !== v) { this.sentVt.set(key, v); this.tell(...b); } };
+    const number = (id: number, v: number) => send(`n${id}`, [0xa8, id & 255, id >> 8, 0xff, v & 255, v >> 8 & 255, v >> 16 & 255, v >>> 24]);
+    const rate = this.values.get('1|2')!, on = this.wanted.map(w => w && this.master);
+    number(ID.rate, this.values.get('1|1')!); number(ID.actual, on.some(Boolean) ? rate : 0); number(ID.dial, on.some(Boolean) ? Math.round(rate / 10_000) : 0);
+    number(ID.level, litres); number(ID.master, Number(this.master)); number(ID.auto, Number(this.auto)); number(ID.nozzle, this.nozzle); number(ID.beep, this.beep);
+    const text = vtBytes(this.field.padEnd(16)) ?? new Uint8Array(16);
+    send('field', [0xb3, ID.field & 255, ID.field >> 8, text.length, 0, ...text]);
+    on.forEach((x, i) => send(`l${i}`, [0xac, (ID.light + i) & 255, (ID.light + i) >> 8, 2, x ? COLOUR_ON : COLOUR_OFF, 0xff, 0xff]));
+    send('hint', [0xa0, ID.hint & 255, ID.hint >> 8, Number(!this.master)]);
+    const mask = this.alarm ? ID.alarm : this.mask;
+    send('mask', [0xad, 0, 0, mask & 255, mask >> 8]);
   }
 }

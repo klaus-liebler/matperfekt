@@ -16,6 +16,22 @@ export const channelPort = (hub: CanHub, ch: string): DiagPort => ({
   subscribe: cb => hub.subscribe(cb, { ch }),
 });
 
+/**
+ * Mehrere eigene Teilnehmer an einem Kanal (Task Controller und Virtual Terminal): Der Adapter meldet Gesendetes nur als eigenes
+ * Echo, darum reicht jeder Anschluss seine Botschaften auch an die anderen weiter. So sehen sie ihre Adressen und NAMEs.
+ */
+export function siblings(port: DiagPort): () => DiagPort {
+  const all: Set<(f: CanFrame) => void>[] = [];
+  return () => {
+    const own = new Set<(f: CanFrame) => void>();
+    all.push(own);
+    return {
+      send: async f => { await port.send(f); for (const s of all) if (s !== own) for (const cb of [...s]) cb({ ...f, tx: undefined, t: 0 }); },
+      subscribe: cb => { own.add(cb); const off = port.subscribe(cb); return () => { own.delete(cb); off(); }; },
+    };
+  };
+}
+
 /** Eigener Teilnehmer am virtuellen Bus (virtuelle Steuergeräte); ohne Abonnenten ist er abgemeldet */
 export function busPort(bus: VirtualCanBus): DiagPort {
   const subs = new Set<(f: CanFrame) => void>();

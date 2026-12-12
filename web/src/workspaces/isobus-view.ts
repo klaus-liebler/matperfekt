@@ -9,6 +9,7 @@ import { NEW_ISOBUS, type Measurement } from '../can/measurement';
 import { hex } from '../can/diag-services';
 import { DDIS, display, displayText, fmiText, nameText, type J1939Fault, type TcClient } from '../can/isobus';
 import { DDI_AUTO, isSectionDdi, SECTION_STATES, type Boom } from '../can/isobus-sections';
+import { confirmVt } from './vt-panel';
 import { ELEMENT_TYPES } from '../hw/diag/ddop';
 
 @customElement('isobus-view')
@@ -39,6 +40,10 @@ export class IsobusView extends LitElement {
     if (this.net.tcOn) return this.job(() => this.net.stopTc());
     if (!(await confirmDialog({ title: 'Task Controller starten?', message: `MatPerfekt meldet sich an ${this.net.channel} als Task Controller; Anbaugeräte laden ihre Beschreibung hoch. Es darf nur einen geben, deshalb horcht MatPerfekt vorher bis zu 5 s.`, confirm: 'Starten' }))) return;
     return this.job(() => this.net.startTc());
+  }
+  async toggleVt() {
+    if (this.net.vt) return this.job(() => this.net.stopVt());
+    if (await confirmVt(this.net.channel)) return this.job(() => this.net.startVt());
   }
   readFaults() { const a = this.selected; return this.job(() => this.net.readFaults(a)); }
   async clearFaults(which: 'aktive' | 'frühere') {
@@ -113,13 +118,13 @@ export class IsobusView extends LitElement {
     const speeds = ([['Rad', k.rad], ['Boden', k.boden], ['gewählt', k.gewaehlt]] as const).filter(([, v]) => v !== undefined);
     return html`<div class="co-bar"><label>Kanal <select title="Kanal am ISOBUS (250 kbit/s)" @change=${(e: Event) => { const v = (e.target as HTMLSelectElement).value; void this.edit(x => { x.isobus = { ...NEW_ISOBUS, ...x.isobus, kanal: v }; }); }}>
         ${m.kanaele.map(c => html`<option value=${c.name} ?selected=${c.name === n.channel}>${c.name}</option>`)}</select></label>
-        <span class="ib-state">${!n.node ? 'nimmt nicht teil' : `${n.node.state}${n.node.state === 'aktiv' ? `, Adresse ${hex(n.node.address)}h` : ''}${n.tcOn ? ', Task Controller läuft' : ''}`}</span>
+        <span class="ib-state">${!n.node ? 'nimmt nicht teil' : `${n.node.state}${n.node.state === 'aktiv' ? `, Adresse ${hex(n.node.address)}h` : ''}${n.tcOn ? ', Task Controller läuft' : ''}${n.vt ? ', Virtual Terminal läuft' : ''}`}</span>
         ${speeds.length ? html`<span>Geschwindigkeit: ${speeds.map(([t, v]) => `${t} ${v!.toLocaleString('de-DE', { maximumFractionDigits: 1 })} km/h`).join(', ')}</span>` : nothing}</div>
       ${list.length ? html`<div class="co-nodes"><table class="log-table ib-members"><thead><tr><th>Adresse</th><th>Gerät</th><th>Hersteller</th><th>Nr.</th><th>Software</th><th>Produkt</th><th>Aktive Fehler</th></tr></thead>
         <tbody>${list.map(x => html`<tr class=${x.address === this.selected ? 'co-sel' : ''} @click=${() => this.select(x.address)}><td class="can-data">${hex(x.address)}h</td><td>${nameText(x.name)}${x.self ? ' (MatPerfekt)' : ''}</td><td>${x.name.manufacturer || '–'}</td><td>${x.name.identity}</td><td>${x.software || '–'}</td><td>${x.product || '–'}</td>
           <td class=${x.active?.length ? 'co-bad' : ''}>${x.self ? '' : x.active?.length ?? '–'}</td></tr>`)}</tbody></table></div>`
         : html`<div class="co-hint">${this.session.running ? 'Reiter „ISOBUS“ ▸ Teilnehmen.' : 'Erst CAN ▸ Start, dann Reiter „ISOBUS“ ▸ Teilnehmen.'} Ohne Maschine: Reiter „ISOBUS“ ▸ Virtuelle Feldspritze.</div>`}
-      <div class="ob-main"><div class="ib-tc">${n.clients.size ? [...n.clients.values()].map(c => this.client(c)) : html`<div class="co-hint">${n.tcOn ? 'Wartet auf Anbaugeräte …' : 'Task Controller starten, um Werte von Anbaugeräten zu lesen und einzustellen.'}</div>`}</div>
+      <div class="ob-main">${n.vt ? html`<div class="ib-vt"><vt-panel .vt=${n.vt} .label=${(a: number) => { const x = n.members.get(a); return x ? `${nameText(x.name)} (${hex(a)}h)` : `${hex(a)}h`; }} .tick=${this.tick}></vt-panel></div>` : nothing}<div class="ib-tc">${n.clients.size ? [...n.clients.values()].map(c => this.client(c)) : html`<div class="co-hint">${n.tcOn ? 'Wartet auf Anbaugeräte …' : 'Task Controller starten, um Werte von Anbaugeräten zu lesen und einzustellen.'}</div>`}</div>
         <div class="ib-faults">${sel ? html`<b>${nameText(sel.name)} (${hex(sel.address)}h)</b>${this.faults('Aktive Fehler', sel.active)}${this.faults('Frühere Fehler', sel.former)}` : html`<div class="co-hint">Teilnehmer anklicken, um seine Fehler zu sehen.</div>`}</div></div>`;
   }
 }

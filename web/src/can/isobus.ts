@@ -1,13 +1,14 @@
 // Modus ISOBUS einer CAN-Messung (Abschnitt „isobus“ im Dokument, docs/can-isobus.md): Teilnehmer, Fehler (DM1/DM2),
-// Maschinendaten und MatPerfekt als Task Controller. Gehört zur CanSession; die Ansicht isobus-view fragt nach und zeichnet.
+// Maschinendaten, MatPerfekt als Task Controller und als Virtual Terminal (isobus-vt.ts). Gehört zur CanSession; die Ansicht isobus-view fragt nach und zeichnet.
 // Abläufe und Zahlenwerte nach AgIsoStack++ (MIT), eigener Code.
-import { channelPort, realTimer, type Timer } from '../hw/diag/port';
+import { channelPort, realTimer, siblings, type DiagPort, type Timer } from '../hw/diag/port';
 import type { CanHub } from '../hw/can-hub';
 import { decodeName, GLOBAL, J1939Node, PGN, type DeviceName, type J1939Message } from '../hw/diag/j1939';
 import { parseDdop, type Ddop, type DdopObject } from '../hw/diag/ddop';
 import type { Measurement } from './measurement';
 import { booms, DDI_AUTO, isSectionSetpoint, SECTION_STATES, sectionSetpoints, type Boom } from './isobus-sections';
 import { hex } from './diag-services';
+import { VirtualTerminal } from './isobus-vt';
 import table from './diag-tables/isobus.json';
 
 export interface IsobusHost { hub: CanHub; running: boolean; onValue?: (key: string, unit: string, value: number) => void; onLog?: (text: string, level?: 'info' | 'warn' | 'error') => void }
@@ -94,6 +95,11 @@ export class IsobusNet {
   /** Maschinendaten in km/h (Rad, Boden, gewählt) */
   readonly machine: { rad?: number; boden?: number; gewaehlt?: number } = {};
   tcOn = false;
+  /** Eigenes Virtual Terminal, ein zweiter Teilnehmer neben dem Task Controller */
+  vt?: VirtualTerminal;
+  private vtPools = new Map<string, Uint8Array>();
+  private otherVt?: { address: number; t: number };
+  private newPort?: () => DiagPort;
   private def: NonNullable<Measurement['isobus']> = { kanal: '', adresse: 0xf7, zyklusMs: 1000 };
   private key = '';
   private joinedAt = 0;
@@ -126,7 +132,8 @@ export class IsobusNet {
     if (!this.host.running) throw new Error('Erst die Messung starten (CAN ▸ Start)');
     if (this.node) return;
     this.members.clear(); this.clients.clear();
-    const port = channelPort(this.host.hub, this.channel);
+    this.newPort = siblings(channelPort(this.host.hub, this.channel));
+    const port = this.newPort();
     const n = this.node = new J1939Node({
       subscribe: port.subscribe,
       send: async f => {
@@ -143,7 +150,7 @@ export class IsobusNet {
     };
     n.onMessage = m => this.receive(m);
     n.onRequest = pgn => pgn === PGN.softwareId ? Uint8Array.of(1, ...new TextEncoder().encode('MatPerfekt*')) : undefined;
-    this.joinedAt = this.now(); this.otherTc = undefined;
+    this.joinedAt = this.now(); this.otherTc = this.otherVt = undefined;
     n.start();
     this.changed();
   }
@@ -151,7 +158,7 @@ export class IsobusNet {
   leave() {
     const n = this.node;
     this.round++;
-    this.stopTc();
+    this.stopTc(); this.stopVt();
     this.node = undefined;
     for (const w of [...this.waits]) { this.timer.clear(w.h); w.resolve(undefined); }
     this.waits.clear();
@@ -163,8 +170,9 @@ export class IsobusNet {
     const n = this.node!;
     for (const [a, raw] of n.members) {
       const name = decodeName(raw), old = this.members.get(a);
-      if (!old || old.self || JSON.stringify(old.name) !== JSON.stringify(name)) this.members.set(a, { address: a, name, software: '', product: '', self: false });
+      if (!old || (old.self && a === n.address) || JSON.stringify(old.name) !== JSON.stringify(name)) this.members.set(a, { address: a, name, software: '', product: '', self: false });
     }
+    for (const m of this.members.values()) if ((m.self = n.members.get(m.address) === this.vt?.node.name)) m.software = 'MatPerfekt';
     for (const a of [...this.members.keys()]) if (!n.members.has(a)) { this.members.delete(a); this.dropClient(a); }
     if (n.state === 'aktiv') {
       this.members.set(n.address, { address: n.address, name: decodeName(n.name), software: 'MatPerfekt', product: '', self: true });
@@ -239,9 +247,37 @@ export class IsobusNet {
       case PGN.groundSpeed: this.machine.boden = speed('Boden'); return;
       case PGN.machineSpeed: this.machine.gewaehlt = speed('gewählt'); return;
       case PGN.processData: this.process(m); return;
+      case PGN.vtToEcu:
+        if (d[0] !== 0xfe || m.dest !== GLOBAL || m.source === this.vt?.node.address) return;
+        this.otherVt = { address: m.source, t: this.now() };
+        if (this.vt) { this.stopVt(); this.log(`Ein anderes Virtual Terminal (${hex(m.source)}h) arbeitet am Bus, das eigene ist aus`, 'warn'); }
+        return;
       case PGN.softwareId: if (who) who.software = fields(1); this.changed(); return;
       case PGN.productId: if (who) who.product = fields(0); this.changed(); return;
     }
+  }
+
+  // ---- Virtual Terminal ----
+
+  /** Als Virtual Terminal anmelden. Erst horchen: Geräte sollen nicht zwischen zwei Terminals wählen müssen. */
+  async startVt() {
+    this.need();
+    if (this.vt) return;
+    const round = this.round, left = this.joinedAt + 5000 - this.now();
+    if (left > 0) await this.wait(() => false, left);
+    if (round !== this.round || this.vt) return;
+    if (this.otherVt && this.now() - this.otherVt.t < 3500) throw new Error(`An ${this.channel} arbeitet schon ein Virtual Terminal (${hex(this.otherVt.address)}h)`);
+    this.vt = new VirtualTerminal({ port: this.newPort!, timer: this.timer, now: this.now, versions: this.vtPools, log: (t, l) => this.log(t, l), changed: () => this.changed() });
+    this.vt.start();
+    this.changed();
+  }
+  stopVt() {
+    const v = this.vt;
+    if (!v) return;
+    this.vt = undefined; v.stop();
+    const a = [...this.members.values()].find(m => m.self && m.address !== this.node?.address)?.address;
+    if (a !== undefined) { this.members.delete(a); this.node?.forget(a); }
+    this.changed();
   }
 
   // ---- Task Controller ----

@@ -12,6 +12,7 @@ import { decodeValue, NMT_LABEL, parseEmcy, stateName, type NmtCommand } from '.
 import { hexBytes, hex } from './diag-services';
 import { DDIS, display, nameText } from './isobus';
 import { DDI_AUTO, SECTION_STATES } from './isobus-sections';
+import { caption, controls, enteredNumber, isEnabled, numberOf, T } from '../hw/diag/vt-pool';
 import type { CanSession } from './session';
 import { candumpText } from './trace';
 
@@ -41,6 +42,8 @@ export const toWire = (f: CanFrame): WireFrame => [f.t, f.id, (f.ext ? 1 : 0) | 
 const value = (v: number | bigint | string | Uint8Array) => typeof v === 'bigint' ? Number(v) : v instanceof Uint8Array ? null : v;
 
 type Event = { id: number; ok?: unknown } | { id: number; error: string; stopped?: boolean };
+
+const CONTROL_KINDS: Record<number, string> = { [T.key]: 'Taste', [T.button]: 'Knopf', [T.inputNumber]: 'Zahl', [T.inputString]: 'Text', [T.inputBoolean]: 'Schalter', [T.inputList]: 'Liste' };
 
 export class ScriptLink {
   private filters: CanFilter[] = [];
@@ -314,6 +317,28 @@ export class ScriptLink {
       case 'iso-tc': {
         if (!s.isobus.tcOn && this.real(s.isobus.channel)) await this.ask('Task Controller starten?', `MatPerfekt meldet sich an ${s.isobus.channel} als Task Controller; Anbaugeräte laden ihre Beschreibung hoch. Es darf nur einen geben.`, 'Starten');
         await s.isobus.startTc(); return null;
+      }
+      case 'iso-vt': {
+        if (!s.isobus.vt && this.real(s.isobus.channel)) await this.ask('Virtual Terminal starten?', `MatPerfekt meldet sich an ${s.isobus.channel} als Virtual Terminal; die Geräte laden ihre Bedienmasken hoch. Es darf nur eines geben.`, 'Starten');
+        await s.isobus.startVt(); return null;
+      }
+      case 'iso-screens': return [...s.isobus.vt?.sets.values() ?? []].filter(w => w.state === 'aktiv').map(w => {
+        const p = w.objects, mask = s.isobus.vt!.maskOf(w);
+        return { address: w.address, mask, alarm: p.get(mask)!.type === T.alarmMask, text: caption(p, p.get(mask)!), controls: controls(p, mask).map(c => ({ id: c.id, kind: CONTROL_KINDS[c.type], text: caption(p, c), enabled: isEnabled(c),
+          value: c.type === T.inputNumber ? (numberOf(p, c) + c.f.offset) * c.f.scale : c.type === T.inputBoolean || c.type === T.inputList ? numberOf(p, c) : null })) };
+      });
+      case 'iso-vt-do': {
+        this.allow(o);
+        const vt = s.isobus.vt, a = n('address'), id = n('object'), w = vt?.sets.get(a), c = w && controls(w.objects, vt!.maskOf(w)).find(x => x.id === id);
+        if (!vt || w?.state !== 'aktiv') throw new Error(`Gerät ${hex(a)}h ist nicht am Virtual Terminal angemeldet`);
+        if (!c) throw new Error(`Objekt ${id} ist auf der Maske von ${hex(a)}h nicht zu bedienen`);
+        const press = c.type === T.key || c.type === T.button, name = `${CONTROL_KINDS[c.type]} ${id}${press && caption(w.objects, c) ? ` „${caption(w.objects, c)}“` : ''}`;
+        if (press !== (o.value === undefined && o.text === undefined)) throw new Error(`${name}: ${press ? 'drücken, nicht einstellen' : 'einstellen, nicht drücken'}`);
+        const raw = o.value === undefined ? 0 : c.type === T.inputNumber ? enteredNumber(c, n('value')) : n('value');
+        await this.askOnce(`vt|${w.name}|${id}`, press ? 'Taste am Terminal drücken?' : 'Eingabe ans Gerät schicken?', `${name}${press ? '' : ` auf ${o.text !== undefined ? `„${String(o.text)}“` : String(o.value).replace('.', ',')}`} an ${hex(a)}h auf ${s.isobus.channel}. Das Gerät kann sich bewegen oder Stoffe ausbringen. Gilt für dieses Bedienelement bis zum Ende des Skripts.`, press ? 'Drücken' : 'Senden');
+        if (s.isobus.vt !== vt || vt.sets.get(a) !== w) throw new Error('Das Gerät hat sich inzwischen neu angemeldet, nichts gesendet');
+        if (press) await vt.click(a, id); else if (o.text !== undefined) await vt.enterText(a, id, String(o.text)); else await vt.enterNumber(a, id, raw);
+        return null;
       }
       case 'iso-devices': return [...s.isobus.clients.values()].filter(c => c.state === 'aktiv' && c.ddop).map(c => ({ address: c.address, name: c.ddop!.device!.name, booms: s.isobus.booms(c.address).map(b => ({ element: b.element, name: b.name, auto: !!b.auto, sections: b.sections.map(x => ({ nr: x.nr, name: x.name, width: (x.width ?? 0) / 1000, state: x.state === undefined ? 'unbekannt' : SECTION_STATES[x.state] })) })),
         values: c.ddop!.elements.flatMap(e => c.ddop!.values(e).map(v => {

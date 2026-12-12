@@ -202,7 +202,7 @@ export class CanApp extends LitElement implements WorkspaceApp {
           { id: 'can-view-signals', label: 'Signale', icon: 'chart', active: s.view === 'signale', disabled: !m, title: 'Verläufe aus DBC, Buslast, OBD-2, ISOBUS und CANopen; Bedienung im Reiter „Signale“ ganz rechts', run: () => { s.view = 'signale'; this.tick++; } },
           { id: 'can-view-canopen', label: 'CANopen', icon: 'registers', active: s.view === 'canopen', disabled: !m, title: 'CANopen-Netz: Knoten, NMT, Objektverzeichnis, PDOs, EMCY; Bedienung im Reiter „CANopen“ ganz rechts', run: () => { s.view = 'canopen'; this.tick++; } },
           { id: 'can-view-obd', label: 'OBD-2', icon: 'can', active: s.view === 'obd', disabled: !m, title: 'Fahrzeugdiagnose über den OBD-2-Stecker: Fehlerspeicher, Live-Daten, Fahrzeugscan; Bedienung im Reiter „OBD-2“ ganz rechts', run: () => { s.view = 'obd'; this.tick++; } },
-          { id: 'can-view-isobus', label: 'ISOBUS', icon: 'can', active: s.view === 'isobus', disabled: !m, title: 'Landtechnik nach ISO 11783: Teilnehmer, Fehler, Task Controller; Bedienung im Reiter „ISOBUS“ ganz rechts', run: () => { s.view = 'isobus'; this.tick++; } },
+          { id: 'can-view-isobus', label: 'ISOBUS', icon: 'can', active: s.view === 'isobus', disabled: !m, title: 'Landtechnik nach ISO 11783: Teilnehmer, Fehler, Task Controller, Virtual Terminal; Bedienung im Reiter „ISOBUS“ ganz rechts', run: () => { s.view = 'isobus'; this.tick++; } },
         ] },
       ] },
       ...(s.view === 'trace' ? [<RibbonTab>{ id: 'can-trace', label: 'Trace', contextual: { color: TRACE_COLOR }, groups: [
@@ -275,6 +275,9 @@ export class CanApp extends LitElement implements WorkspaceApp {
         ] },
         { label: 'Task Controller', commands: [
           { id: 'ib-tc', label: ib.tcOn ? 'TC stoppen' : 'TC starten', icon: ib.tcOn ? 'stop' : 'run', active: ib.tcOn, disabled: !ibReady, title: 'Als Task Controller anmelden: Anbaugeräte zeigen Aufbau, Messwerte, einstellbare Sollwerte und Teilbreiten', run: () => void this.ibView?.toggleTc() },
+        ] },
+        { label: 'Virtual Terminal', commands: [
+          { id: 'ib-vt', label: ib.vt ? 'VT stoppen' : 'VT starten', icon: ib.vt ? 'stop' : 'fullscreen', active: !!ib.vt, disabled: !ibReady, title: 'Als Virtual Terminal anmelden: Geräte zeigen ihre eigenen Bedienmasken', run: () => void this.ibView?.toggleVt() },
         ] },
       ] }] : []),
       ...(s.view === 'canopen' ? [<RibbonTab>{ id: 'canopen', label: 'CANopen', contextual: { color: CANOPEN_COLOR }, groups: [

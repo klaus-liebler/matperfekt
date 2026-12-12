@@ -288,6 +288,14 @@ obd-view, isobus-view { flex: 1; min-height: 0; display: flex; flex-direction: c
 .ob-main > div + div { border-left: 1px solid var(--ui-color-border); }
 .ob-main h4 { margin: 10px 0 4px; }
 .ob-main td { vertical-align: top; white-space: normal; }
+/* Virtual Terminal: Bildschirm des Geräts, Tasten rechts */
+.ob-main > .ib-vt { flex: 1.3 1 0; overflow: hidden; }
+.ob-main > .ib-vt ~ .ib-faults { flex-grow: .6; }
+vt-panel { display: flex; flex-direction: column; align-items: flex-start; height: 100%; position: relative; }
+vt-panel canvas { flex: 0 1 auto; min-height: 0; max-width: 100%; touch-action: none; user-select: none; background: #d4d4d4; }
+.vt-sets { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+.vt-sets .vt-on { border-color: #6a1b9a; box-shadow: inset 0 -2px #6a1b9a; }
+.vt-list { position: absolute; z-index: 5; display: flex; flex-direction: column; gap: 2px; padding: 4px; background: var(--ui-color-surface, #fff); border: 1px solid var(--ui-color-border); border-radius: 4px; box-shadow: 0 2px 8px rgb(0 0 0 / .25); }
 /* Teilbreiten: Breite nach Gerätebeschreibung, Zustand als Farbe und Text */
 .ib-boom { margin: 6px 0 10px; }
 .ib-boom-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }

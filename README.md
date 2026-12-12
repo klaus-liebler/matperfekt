@@ -47,7 +47,7 @@ Test: `web/test/e2e-start-window.mjs`.
 | CANopen (App CANopen, EDS/DCF, SDO, virtuelle Factory Control Unit) | [docs/canopen.md](docs/canopen.md) |
 | CAN-Diagnoseschicht (ISO-TP, J1939, virtuelle Steuergeräte) | [docs/can-diagnose.md](docs/can-diagnose.md) |
 | OBD-2 und UDS: Fehlerspeicher, Live-Daten, Fahrzeugscan | [docs/can-obd.md](docs/can-obd.md) |
-| ISOBUS: Teilnehmer, Fehler, Task Controller | [docs/can-isobus.md](docs/can-isobus.md) |
+| ISOBUS: Teilnehmer, Fehler, Task Controller, Virtual Terminal | [docs/can-isobus.md](docs/can-isobus.md) |
 | CAN: Sendeliste, Signale, Graphen, Buslast | [docs/can-signale.md](docs/can-signale.md) |
 | CAN in C#-Skripten: senden, empfangen, CANopen, OBD-2, ISOBUS | [docs/can-skripte.md](docs/can-skripte.md) |
 | `.m`-Import (MATLAB → C#) | [docs/m-import.md](docs/m-import.md) |

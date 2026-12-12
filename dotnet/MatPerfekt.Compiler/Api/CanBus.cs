@@ -396,6 +396,29 @@ namespace MatPerfekt.Scripting
         public override string ToString() => $"{Address:X2}h {Name}, {Values.Length} Werte";
     }
 
+    /// <summary>Bedienelement auf der Maske eines Geräts; Kind: Taste, Knopf, Zahl, Text, Schalter oder Liste; Value NaN: hat keine Zahl</summary>
+    public sealed record IsobusControl(int Address, int Id, string Kind, string Text, double Value, bool Enabled)
+    {
+        internal IsobusNet Net;
+        private Task Do(params (string, object)[] what) => CanLink.Ask("iso-vt-do", [("address", Address), ("object", Id), ("allowWrite", Net.AllowWrite), .. what]);
+        /// <summary>Taste oder Knopf drücken und loslassen; braucht allowWrite, fragt je Element und Skriptlauf einmal nach</summary>
+        public async Task Press() => await Do();
+        /// <summary>Zahl eingeben; Schalter 0 oder 1, Liste: Nummer des Eintrags ab 0</summary>
+        public async Task Enter(double value) => await Do(("value", value));
+        /// <summary>Text eingeben</summary>
+        public async Task Enter(string text) => await Do(("text", text ?? ""));
+        public override string ToString() => $"{Kind} {Id}: {Text}";
+    }
+
+    /// <summary>Maske, die ein Gerät gerade am Virtual Terminal zeigt; Stand des Aufrufs von Screens()</summary>
+    public sealed record IsobusScreen(int Address, int Mask, bool Alarm, string Text, IsobusControl[] Controls)
+    {
+        /// <summary>Bedienelement nach Nummer oder nach seinem Text</summary>
+        public IsobusControl this[int id] => Controls.FirstOrDefault(c => c.Id == id) ?? throw new KeyNotFoundException($"Maske {Mask} hat kein Bedienelement {id}");
+        public IsobusControl this[string text] => Controls.FirstOrDefault(c => c.Text == text) ?? throw new KeyNotFoundException($"Maske {Mask} hat kein Bedienelement „{text}“ (vorhanden: {string.Join(", ", Controls.Select(c => c.Text))})");
+        public override string ToString() => $"{Address:X2}h Maske {Mask}{(Alarm ? " (Alarm)" : "")}: {Text}";
+    }
+
     public sealed class IsobusNet
     {
         internal readonly bool AllowWrite;
@@ -406,6 +429,15 @@ namespace MatPerfekt.Scripting
             CanLink.Text(m, "software"), CanLink.Text(m, "product"), m.GetProperty("self").GetBoolean()) { Net = this }).ToArray();
         /// <summary>Als Task Controller anmelden (horcht vorher bis zu 5 s, ob es schon einen gibt)</summary>
         public async Task StartTaskController() => await CanLink.Ask("iso-tc");
+        /// <summary>Als Virtual Terminal anmelden (horcht vorher bis zu 5 s, ob es schon eines gibt)</summary>
+        public async Task StartTerminal() => await CanLink.Ask("iso-vt");
+        /// <summary>Was die Geräte gerade am Virtual Terminal zeigen</summary>
+        public async Task<IsobusScreen[]> Screens() => (await CanLink.Ask("iso-screens")).EnumerateArray().Select(w =>
+        {
+            var a = w.GetProperty("address").GetInt32();
+            return new IsobusScreen(a, w.GetProperty("mask").GetInt32(), w.GetProperty("alarm").GetBoolean(), CanLink.Text(w, "text"), w.GetProperty("controls").EnumerateArray().Select(c =>
+                new IsobusControl(a, c.GetProperty("id").GetInt32(), CanLink.Text(c, "kind"), CanLink.Text(c, "text"), c.GetProperty("value") is { ValueKind: JsonValueKind.Number } v ? v.GetDouble() : double.NaN, c.GetProperty("enabled").GetBoolean()) { Net = this }).ToArray());
+        }).ToArray();
         /// <summary>Geräte, die sich am Task Controller angemeldet haben</summary>
         public async Task<IsobusDevice[]> Devices() => (await CanLink.Ask("iso-devices")).EnumerateArray().Select(d =>
         {
