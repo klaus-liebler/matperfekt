@@ -14,6 +14,9 @@ export interface ScanRow { adresse: string; name: string; tx: number; rx: number
 /** Vorbereitete Änderung: erst lesen, dann nachfragen und sichern, dann schreiben */
 export interface SettingChange { setting: VehicleSetting; tx: number; rx: number; alt: Uint8Array; neu: Uint8Array }
 
+/** Vorbereiteter Schreibvorgang auf eine Kennung (Skripte), mit dem Wert von vorher */
+export interface DidChange { name: string; tx: number; rx: number; did: number; alt: Uint8Array; neu: Uint8Array }
+
 export function obdChannel(m: Measurement) {
   const k = m.obd?.kanal;
   return k && m.kanaele.some(c => c.name === k) ? k : m.kanaele[0]?.name ?? '';
@@ -136,6 +139,19 @@ export class ObdDiag {
     return this.readDtcs();
   }
 
+  /** Einen Messwert lesen (Skripte): PID oder Bezeichnung aus der Tabelle */
+  async readPid(pid: number | string) {
+    const t = this.need(), p = typeof pid === 'number' ? PIDS.get(pid) : [...PIDS.values()].find(x => x.name.toLowerCase() === pid.toLowerCase());
+    if (!p) throw new Error(`OBD-2: Messwert ${typeof pid === 'number' ? `${hex(pid)}h` : `„${pid}“`} steht nicht in der Tabelle`);
+    const e = this.ecus.find(x => x.pids.includes(p.pid));
+    if (!e) throw new Error(`OBD-2: Kein Steuergerät liefert ${p.name}`);
+    const d = await t.ecus.get(e.rx)!.request([1, p.pid]);
+    if (d.length < 2 + p.bytes) throw new Error(`OBD-2: ${p.name}: Antwort zu kurz`);
+    const value = pidValue(p, d.subarray(2));
+    this.host.onValue?.(`OBD/${p.name}`, p.einheit, value);
+    return { pid: p.pid, name: p.name, unit: p.einheit, value };
+  }
+
   // ---- Live-Daten ----
 
   /** PIDs, die ein Steuergerät liefert und deren Formel belegt ist */
@@ -230,6 +246,55 @@ export class ObdDiag {
     });
   }
 
+  /** Kennung lesen (Dienst 22) */
+  readDid(tx: number, rx: number, did: number) {
+    return this.run('Kennung lesen', () => this.client(tx, rx, async c => (await c.request([0x22, did >> 8, did & 255])).slice(3)));
+  }
+  /** Fehlerspeicher eines Steuergeräts (Dienst 19) */
+  readEcuDtcs(tx: number, rx: number) {
+    return this.run('Fehlerspeicher lesen', () => this.client(tx, rx, async c => parseUdsDtcs(await c.request([0x19, 2, 0xff]))));
+  }
+
+  /** Steuergerät, an dem ein Skript schreiben darf: steht in der Fahrzeugvorlage und ist nicht gesperrt */
+  private writable(tx: number, rx: number) {
+    const v = this.vehicle, e = v?.ecus.find(x => x.tx === tx && x.rx === rx);
+    if (!v) throw new Error('Schreiben geht nur mit einer Fahrzeugvorlage (Ansicht OBD-2), in der das Steuergerät steht');
+    if (v.nurLesen) throw new Error(v.nurLesen);
+    if (!e) throw new Error(`Steuergerät ${hex(tx, 3)}h/${hex(rx, 3)}h steht nicht in der Vorlage „${v.name}“: gesperrt`);
+    if (e.gesperrt) throw new Error(`${e.name}: ${e.gesperrt}`);
+    return e;
+  }
+  /** Schreiben einer Kennung vorbereiten: prüfen und den alten Wert lesen; geschrieben wird noch nichts */
+  prepareDid(tx: number, rx: number, did: number, neu: Uint8Array): Promise<DidChange> {
+    return this.run('Kennung lesen', async () => {
+      const e = this.writable(tx, rx);
+      const alt = await this.client(tx, rx, async c => (await c.request([0x22, did >> 8, did & 255])).slice(3));
+      if (alt.length !== neu.length) throw new Error(`Kennung ${hex(did, 4)} hat ${alt.length} Byte, nicht ${neu.length}`);
+      return { name: e.name, tx, rx, did, alt, neu };
+    });
+  }
+  /** Vorbereitete und bestätigte Kennung schreiben und zurücklesen */
+  writeDid(ch: DidChange) {
+    return this.run('Kennung schreiben', async () => {
+      this.writable(ch.tx, ch.rx);
+      await this.writeChecked(ch.tx, ch.rx, ch.did, ch.alt, ch.neu, `Kennung ${hex(ch.did, 4)}`);
+    });
+  }
+  private async writeChecked(tx: number, rx: number, did: number, alt: Uint8Array, neu: Uint8Array, name: string) {
+    const id = [did >> 8, did & 255];
+    await this.client(tx, rx, async c => {
+      const read = async () => hexBytes((await c.request([0x22, ...id])).subarray(3));
+      await c.request([0x10, 3], { write: true });
+      try {
+        if (await read() !== hexBytes(alt)) throw new Error(`${name}: Der Wert im Steuergerät hat sich inzwischen geändert, nichts geschrieben`);
+        await c.request([0x2e, ...id, ...neu], { write: true, timeout: 3000 });
+        const now = await read();
+        if (now !== hexBytes(neu)) throw new Error(`${name}: zurückgelesen ${now} statt ${hexBytes(neu)}`);
+      } finally { await c.request([0x10, 1]).catch(() => {}); }
+    });
+    this.host.onLog?.(`OBD-2: ${name} an ${hex(tx, 3)}h geschrieben: ${hexBytes(alt)} → ${hexBytes(neu)}`);
+  }
+
   /** Ergebnis als Fahrzeugvorlage, ergänzt um das Gelesene (enthält die VIN: gehört ins eigene Projekt) */
   scanText() {
     const r = JSON.parse(this.vehicleText), all: Record<string, unknown>[] = [...(r.steuergeraete ?? [])];
@@ -261,18 +326,7 @@ export class ObdDiag {
     return this.run('Einstellung schreiben', async () => {
       const v = this.needVehicle(), s = ch.setting, no = settingBlocked(v, s), e = v.ecus.find(x => x.adresse === s.steuergeraet);
       if (no || !v.settings.includes(s) || e?.tx !== ch.tx) throw new Error(`${s.name}: ${no ?? 'die Fahrzeugvorlage hat sich geändert'}`);
-      const id = [s.did! >> 8, s.did! & 255];
-      await this.client(ch.tx, ch.rx, async c => {
-        const read = async () => hexBytes((await c.request([0x22, ...id])).subarray(3));
-        await c.request([0x10, 3], { write: true });
-        try {
-          if (await read() !== hexBytes(ch.alt)) throw new Error(`${s.name}: Der Wert im Steuergerät hat sich inzwischen geändert, nichts geschrieben`);
-          await c.request([0x2e, ...id, ...ch.neu], { write: true, timeout: 3000 });
-          const now = await read();
-          if (now !== hexBytes(ch.neu)) throw new Error(`${s.name}: zurückgelesen ${now} statt ${hexBytes(ch.neu)}`);
-        } finally { await c.request([0x10, 1]).catch(() => {}); }
-      });
-      this.host.onLog?.(`OBD-2: ${s.name} an ${hex(ch.tx, 3)}h geschrieben: ${hexBytes(ch.alt)} → ${hexBytes(ch.neu)}`);
+      await this.writeChecked(ch.tx, ch.rx, s.did!, ch.alt, ch.neu, s.name);
     });
   }
 }

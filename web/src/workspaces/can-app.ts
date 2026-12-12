@@ -9,13 +9,18 @@ import { setAppRibbon, type RibbonTab } from '@klaus-liebler/ui-shell/shell/ribb
 import { log } from '../log';
 import { project } from '../project/project';
 import type { TextDoc } from '../project/documents';
-import { FD_DATA_BITRATES, SLCAN_BITRATES, type CanAdapter } from '../hw/can';
+import { FD_DATA_BITRATES, SLCAN_BITRATES, type CanAdapter, type CanFrame } from '../hw/can';
 import { serialApi } from '../hw/webserial';
 import { parseFrameText } from '../ui/can-trace';
 import { ECU_KINDS, type EcuKind } from '../can/diag-virtual';
 import { PROTOCOL_LABEL } from '../can/diag-trace';
 import { ADAPTER_LABEL, freeChannelName, measurementText, NEW_SIGNALS, parseMeasurement, type AdapterKind, type Measurement, type MeasurementChannel } from '../can/measurement';
 import { canSession } from '../can/session';
+import { ScriptLink } from '../can/script-link';
+import { ascText } from '../can/asc';
+import { scripts } from '../script/engine';
+import { documents } from '../project/documents';
+import { kindOf } from '../project/files';
 import { candumpText, changedBytes, dataText, idText, timeText, type TimeMode } from '../can/trace';
 import './canopen-view';
 import type { CanopenView } from './canopen-view';
@@ -61,6 +66,7 @@ export class CanApp extends LitElement implements WorkspaceApp {
     // Gebündelt je Bildschirmbild: Bei Botschaftsfluten (tausende je Sekunde) sonst ein Neuzeichnen je USB-Paket
     this.session.onChange(() => { if (this.pending) return; this.pending = requestAnimationFrame(() => { this.pending = 0; this.tick++; }); });
     this.session.onLog = (t, level = 'info') => log('CAN', t, level);
+    scripts.connectCan = host => new ScriptLink(this.session, host);
   }
 
   onShow() { this.visible = true; this.timer = window.setInterval(() => this.refresh(), 200); }
@@ -134,8 +140,20 @@ export class CanApp extends LitElement implements WorkspaceApp {
   }
 
   private async toggleRun() {
-    try { if (this.session.running) this.session.stopMeasurement(); else await this.session.startMeasurement(); }
-    catch (e) { log('CAN', (e as Error).message, 'error'); }
+    try {
+      if (this.session.running) { this.session.stopMeasurement(); return; }
+      await this.session.startMeasurement();
+      if (this.m?.autostart) await this.autostart(this.m.autostart);
+    } catch (e) { log('CAN', (e as Error).message, 'error'); }
+  }
+
+  /** Skript der Messung starten, mit dem Stand aus dem Editor, wenn es offen ist. Startet ein Skript die Messung, läuft es nicht */
+  private async autostart(path: string) {
+    if (scripts.busy) { log('CAN', `${path} nicht gestartet: Es läuft schon ein Skript`, 'warn'); return; }
+    const open = documents.files.find(d => d.file === path) as TextDoc | undefined;
+    const text = open?.text ?? await project.read(path).catch(e => { throw new Error(`Skript beim Start: ${path} ist nicht lesbar (${(e as Error).message})`); });
+    log('CAN', `Skript beim Start: ${path}`);
+    await scripts.run('script', text);
   }
 
   private async send() {
@@ -143,14 +161,16 @@ export class CanApp extends LitElement implements WorkspaceApp {
     catch (e) { log('CAN', (e as Error).message, 'error'); }
   }
 
-  /** Mitschnitt (gefiltert) als candump-Log ins Projekt; CanLog.Load im Skript liest ihn */
-  private async saveLog() {
-    const text = candumpText(this.session.hub.ring, f => this.m?.kanaele.some(c => c.name === f.ch) === true && this.session.filter(f));
+  /** Mitschnitt (gefiltert) als candump-Log oder Vector ASC ins Projekt; CanLog.Load im Skript liest beide */
+  private async saveLog(ext: 'log' | 'asc' = 'log') {
+    const ring = this.session.hub.ring, names = this.m?.kanaele.map(c => c.name) ?? [], mine = (f: CanFrame) => names.includes(f.ch ?? '') && this.session.filter(f);
+    const frames = Array.from({ length: ring.size }, (_, k) => ring.get(k)).filter(mine);
+    const text = !frames.length ? '' : ext === 'asc' ? ascText(frames, names) : candumpText(ring, mine);
     if (!text) { log('CAN', 'Der Mitschnitt ist leer'); return; }
     if (!project.ready) { log('CAN', 'Erst einen Ordner öffnen', 'error'); return; }
-    const name = `can-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.log`;
+    const name = `can-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.${ext}`;
     await project.write(name, text);
-    log('CAN', `${text.split('\n').length - 1} Botschaften gespeichert: ${name}. Im Skript: CanLog.Load("${name.replace(/\.log$/, '')}")`);
+    log('CAN', `${frames.length} Botschaften gespeichert: ${name}. Im Skript: CanLog.Load("${name}")`);
   }
 
   protected willUpdate() {
@@ -203,6 +223,7 @@ export class CanApp extends LitElement implements WorkspaceApp {
         { label: 'Virtuelle Steuergeräte', commands: [ecuCmd('obd'), ecuCmd('j1939')] },
         { label: 'Aufzeichnung', commands: [
           { id: 'can-save-log', label: 'Mitschnitt speichern', icon: 'save', disabled: !m || !s.hub.ring.size, title: 'Botschaften der Messung (mit Filter) als candump-Log (.log) ins Projekt; im Skript mit CanLog.Load lesen', run: () => void this.saveLog() },
+          { id: 'can-save-asc', label: 'Als ASC speichern', icon: 'save', size: 'small', disabled: !m || !s.hub.ring.size, title: 'Botschaften der Messung (mit Filter) im Format Vector ASC (.asc) ins Projekt, für CANalyzer, SavvyCAN und andere; CanLog.Load liest es auch', run: () => void this.saveLog('asc') },
         ] },
       ] }] : []),
       ...(s.view === 'senden' ? [<RibbonTab>{ id: 'can-tx', label: 'Senden', contextual: { color: TX_COLOR }, groups: [
@@ -350,13 +371,22 @@ export class CanApp extends LitElement implements WorkspaceApp {
     return html`<section class="ca">
       <div class="ca-channels"><table class="log-table">
         <thead><tr><th>Kanal</th><th>Adapter</th><th>Bitrate</th><th>CAN FD</th><th colspan="2">Rechte</th><th>DBC</th><th>Zustand</th><th></th></tr></thead>
-        <tbody>${m.kanaele.map(c => this.channelRow(c))}</tbody></table></div>
+        <tbody>${m.kanaele.map(c => this.channelRow(c))}</tbody></table>
+        ${this.autostartRow(m)}</div>
       ${this.session.view === 'senden' ? html`<tx-view .session=${this.session} .edit=${(c: (m: Measurement) => void) => this.edit(c)}></tx-view>`
         : this.session.view === 'signale' ? html`<signals-view .session=${this.session} .edit=${(c: (m: Measurement) => void) => this.edit(c)}></signals-view>`
         : this.session.view === 'canopen' ? html`<canopen-view @co-select=${() => { this.tick++; }} .session=${this.session} .edit=${(c: (m: Measurement) => void) => this.edit(c)}></canopen-view>`
         : this.session.view === 'obd' ? html`<obd-view .session=${this.session} .edit=${(c: (m: Measurement) => void) => this.edit(c)}></obd-view>`
         : this.session.view === 'isobus' ? html`<isobus-view @ib-select=${() => { this.tick++; }} .session=${this.session} .edit=${(c: (m: Measurement) => void) => this.edit(c)}></isobus-view>` : this.traceView(m)}
     </section>`;
+  }
+
+  private autostartRow(m: Measurement) {
+    const files = project.files.filter(f => kindOf(f) === 'script'), now = m.autostart ?? '';
+    if (!files.length && !now) return nothing;
+    return html`<label class="ca-autostart">Skript beim Start <select title="C#-Skript, das mit „Start“ losläuft und Can, CanOpen, Obd, Uds oder Isobus benutzt"
+      @change=${(e: Event) => void this.edit(x => { const v = (e.target as HTMLSelectElement).value; if (v) x.autostart = v; else delete x.autostart; })}>
+      <option value="" ?selected=${!now}>keins</option>${[...new Set([...files, ...(now ? [now] : [])])].map(f => html`<option value=${f} ?selected=${f === now}>${f}${files.includes(f) ? '' : ' (fehlt)'}</option>`)}</select></label>`;
   }
 
   /** Aus mehreren CAN-Botschaften zusammengesetzte Botschaften, neueste oben */

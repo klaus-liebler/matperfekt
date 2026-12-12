@@ -239,8 +239,9 @@ Modelle gespeichert (Strg+S, Rückgängig):
 - **Senden**: Kanal wählen, Botschaft wie bei candump eingeben (`123#DEADBEEF`, 29 Bit mit 8 Ziffern, `123#R` für eine
   Anfrage, CAN FD `123##1…`), Enter.
 - **Mitschnitt speichern** legt die Botschaften der Messung (mit Filter) als `can-….log` (candump-Format, Kanalname je
-  Zeile) ins Projekt; im Skript liest sie `CanLog.Load` (Abschnitt oben).
-
+  Zeile) ins Projekt; im Skript liest sie `CanLog.Load` (Abschnitt oben). **Als ASC speichern** schreibt dasselbe im Format
+  Vector ASC, auch das liest `CanLog.Load`.
+- **C#-Skripte** an der laufenden Messung, auch mit Autostart: [docs/can-skripte.md](can-skripte.md).
 - **Sendeliste und Signale** (Verläufe, Buslast): [docs/can-signale.md](can-signale.md).
 - **Protokoll**: ISO-TP oder J1939 deuten und lange Botschaften zusammensetzen, dazu virtuelle Steuergeräte:
   [docs/can-diagnose.md](can-diagnose.md).

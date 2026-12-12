@@ -178,6 +178,23 @@ export class SignalStore {
     return [...r].map(([key, unit]) => ({ key, unit })).sort((a, b) => a.key.localeCompare(b.key, 'de'));
   }
 
+  /** Letzter Wert eines Signals; ein nicht gewähltes DBC-Signal aus der jüngsten Botschaft im Puffer */
+  lastValue(key: string, ring: CanRing): number | undefined {
+    const s = this.series.get(key);
+    if (s?.last !== undefined) return s.last;
+    const ch = key.slice(0, key.indexOf('/')), name = key.slice(ch.length + 1);
+    for (const msg of this.dbc.messages(ch)) for (const sig of msg.signals) {
+      if (`${msg.name}.${sig.name}` !== name) continue;
+      const mux = typeof sig.mux === 'number' ? msg.signals.find(x => x.mux === 'M') : undefined;
+      for (let k = ring.size - 1; k >= 0; k--) {
+        const f = ring.get(k);
+        if (f.ch !== ch || f.id !== msg.id || f.ext !== msg.ext || f.rtr || f.err) continue;
+        if (!mux || Number(rawValue(mux, f.data)) === sig.mux) return decodeSignal(sig, f.data);
+      }
+    }
+    return undefined;
+  }
+
   chosen() { return this.wanted.map(k => this.series.get(k)).filter(s => s !== undefined); }
   /** Gewählte Verläufe für Daten-Inspektor und Workspace */
   runSignals(): RunSignal[] { return this.chosen().filter(s => s.t.length).map(s => ({ name: s.unit ? `${s.key} [${s.unit}]` : s.key, t: [...s.t], y: [...s.y] })); }

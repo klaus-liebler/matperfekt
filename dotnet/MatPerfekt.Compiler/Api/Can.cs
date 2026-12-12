@@ -13,8 +13,19 @@ namespace MatPerfekt.Scripting
     public sealed record CanFrame(double T, uint Id, bool Extended, byte[] Data)
     {
         public CanFrame(uint id, params byte[] data) : this(0, id, id > 0x7FF, data) { }
+        /// <summary>Kanal der Messung bzw. des Mitschnitts</summary>
+        public string Channel { get; init; } = "";
+        /// <summary>CAN FD, Brs: Datenteil mit höherer Bitrate</summary>
+        public bool Fd { get; init; } = Data.Length > 8;
+        public bool Brs { get; init; }
+        /// <summary>Datenanforderung (RTR)</summary>
+        public bool Remote { get; init; }
+        /// <summary>Selbst gesendet</summary>
+        public bool Sent { get; init; }
+        /// <summary>Fehlerbotschaft des Adapters</summary>
+        public bool IsError { get; init; }
         /// <summary>Wie candump: „123#DEADBEEF“ bzw. „12345678#00FF“ bei erweiterter Kennung</summary>
-        public override string ToString() => $"{(Extended ? Id.ToString("X8") : Id.ToString("X3"))}#{Convert.ToHexString(Data)}";
+        public override string ToString() => $"{(Extended ? Id.ToString("X8") : Id.ToString("X3"))}#{(Remote ? "R" : Fd ? $"#{(Brs ? 1 : 0)}{Convert.ToHexString(Data)}" : Convert.ToHexString(Data))}";
     }
 
     /// <summary>Signal einer Botschaft in der DBC</summary>
@@ -197,19 +208,88 @@ namespace MatPerfekt.Scripting
                 var idText = frame[..hash];
                 if (!uint.TryParse(idText, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var id)) throw new ArgumentException($"CanLog, Zeile {n}: Kennung {idText} verstehe ich nicht");
                 var dataText = frame[(hash + 1)..];
-                if (dataText.StartsWith('#')) dataText = dataText.Length > 2 ? dataText[2..] : ""; // CAN FD: 123##1DEAD…
-                if (dataText.StartsWith('R')) dataText = "";
+                bool fd = dataText.StartsWith('#'), brs = fd && dataText.Length > 1 && "13579BDFbdf".Contains(dataText[1]), remote = dataText.StartsWith('R');
+                if (fd) dataText = dataText.Length > 2 ? dataText[2..] : ""; // CAN FD: 123##1DEAD…
+                if (remote) dataText = "";
+                var channel = parts.Skip(k).First() is var c && c != frame ? c : "";
                 byte[] data;
                 try { data = Convert.FromHexString(dataText.Replace(".", "")); }
                 catch (FormatException) { throw new ArgumentException($"CanLog, Zeile {n}: Daten {dataText} sind kein Hex"); }
                 t0 ??= t;
-                list.Add(new CanFrame((double)(t - t0.Value), id, idText.Length > 3, data));
+                list.Add(new CanFrame((double)(t - t0.Value), id, idText.Length > 3, data) { Channel = channel, Fd = fd, Brs = brs, Remote = remote });
             }
             return list.ToArray();
         }
 
-        /// <summary>Mitschnitt aus einer Datei im Projekt (.log oder .txt)</summary>
-        public static CanFrame[] Load(string file) => Parse(Script.ReadCanLogFile(file));
+        /// <summary>
+        /// Mitschnitt im Format Vector ASC. Zeiten relativ zur ersten Botschaft, Kanäle heißen „1“, „2“ …; andere Zeilen
+        /// (Kommentare, Statistik) werden übergangen
+        /// </summary>
+        public static CanFrame[] ParseAsc(string text)
+        {
+            var list = new List<CanFrame>();
+            var (hex, relative, sum, n) = (true, false, 0.0, 0);
+            double? t0 = null;
+            foreach (var raw in (text ?? "").Replace("\r\n", "\n").Split('\n'))
+            {
+                n++;
+                var p = raw.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
+                if (p.Length == 0) continue;
+                if (p[0].Equals("base", StringComparison.OrdinalIgnoreCase))
+                {
+                    hex = !p.Contains("dec", StringComparer.OrdinalIgnoreCase);
+                    relative = p.Contains("relative", StringComparer.OrdinalIgnoreCase);
+                    continue;
+                }
+                if (p.Length < 3 || !p[0].Contains('.') || !double.TryParse(p[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var t)) continue;
+                if (relative) t = sum += t;
+                try
+                {
+                    var f = p[1] == "CANFD" ? AscFd(p, hex) : p[1].All(char.IsAsciiDigit) ? AscClassic(p, hex) : null;
+                    if (f == null) continue;
+                    t0 ??= t;
+                    list.Add(f with { T = t - t0.Value });
+                }
+                catch (Exception e) when (e is FormatException or OverflowException or IndexOutOfRangeException) { throw new ArgumentException($"CanLog, Zeile {n}: „{raw.Trim()}“ verstehe ich nicht"); }
+            }
+            return list.ToArray();
+        }
+
+        private static (uint Id, bool Extended) AscId(string s, bool hex)
+        {
+            var x = s.EndsWith('x') || s.EndsWith('X');
+            return (uint.Parse(x ? s[..^1] : s, hex ? NumberStyles.HexNumber : NumberStyles.None, CultureInfo.InvariantCulture), x);
+        }
+        private static byte[] AscData(string[] p, int from, int n, bool hex) => Enumerable.Range(0, n).Select(i => byte.Parse(p[from + i], hex ? NumberStyles.HexNumber : NumberStyles.None, CultureInfo.InvariantCulture)).ToArray();
+
+        // Zeit Kanal Kennung Rx|Tx d Länge Daten… bzw. r
+        private static CanFrame AscClassic(string[] p, bool hex)
+        {
+            if (p[2].Equals("ErrorFrame", StringComparison.OrdinalIgnoreCase)) return new CanFrame(0, 0, false, []) { Channel = p[1], IsError = true };
+            if (p.Length < 5 || !(p[3] is "Rx" or "Tx") || !(p[4] is "d" or "r")) return null;
+            var (id, x) = AscId(p[2], hex);
+            // Länge als Ziffer; 9 bis 15 heißen bei klassischem CAN auch 8 Byte
+            var n = p[4] == "r" ? 0 : Math.Min(8, int.Parse(p[5], hex ? NumberStyles.HexNumber : NumberStyles.None, CultureInfo.InvariantCulture));
+            return new CanFrame(0, id, x, AscData(p, 6, n, hex)) { Channel = p[1], Sent = p[3] == "Tx", Remote = p[4] == "r" };
+        }
+
+        // Zeit CANFD Kanal Rx|Tx Kennung [Name] BRS ESI DLC Länge Daten… Dauer Bitlänge Merker …
+        private static CanFrame AscFd(string[] p, bool hex)
+        {
+            if (p.Length < 5 || !(p[3] is "Rx" or "Tx")) return null;
+            if (p[4].Equals("ErrorFrame", StringComparison.OrdinalIgnoreCase)) return new CanFrame(0, 0, false, []) { Channel = p[2], Fd = true, IsError = true };
+            var (id, x) = AscId(p[4], hex);
+            var k = p[5] is "0" or "1" ? 5 : 6;
+            var n = int.Parse(p[k + 3], CultureInfo.InvariantCulture);
+            var data = AscData(p, k + 4, n, hex);
+            // Merker: Bit 12 = FD, Bit 4 = RTR; ohne Merker ist es FD
+            var flags = p.Length > k + 6 + n && uint.TryParse(p[k + 6 + n], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var m) ? m : 0x1000;
+            var fd = (flags & 0x1000) != 0 || n > 8;
+            return new CanFrame(0, id, x, data) { Channel = p[2], Sent = p[3] == "Tx", Fd = fd, Brs = fd && p[k] == "1", Remote = !fd && (flags & 0x10) != 0 };
+        }
+
+        /// <summary>Mitschnitt aus einer Datei im Projekt: candump (.log, .txt) oder Vector ASC (.asc)</summary>
+        public static CanFrame[] Load(string file) => file.EndsWith(".asc", StringComparison.OrdinalIgnoreCase) ? ParseAsc(Script.ReadCanLogFile(file)) : Parse(Script.ReadCanLogFile(file));
     }
 
     public static partial class Script

@@ -7,7 +7,10 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace MatPerfekt.Compiler;
 
 /// <summary>Ergebnis eines Skriptlaufs. Ausgaben und Plots laufen während des Laufs über den Host.</summary>
-public sealed record ScriptResult(bool Success, Diagnostic[] Diagnostics, string? Error, int ErrorLine, double CompileMs, double RunMs, string? Detail = null);
+public sealed record ScriptResult(bool Success, Diagnostic[] Diagnostics, string? Error, int ErrorLine, double CompileMs, double RunMs, string? Detail = null, bool Pending = false);
+
+/// <summary>Antwort auf ein Bündel aus der CAN-Messung. Stopped: die Messung wurde gestoppt, kein Fehler des Skripts</summary>
+public sealed record CanResult(string? Error, int Line, bool Stopped);
 
 /// <summary>
 /// Übersetzt ein C#-Skript (Top-Level-Anweisungen, wie ein MATLAB-Skript) mit Roslyn und führt es aus.
@@ -213,29 +216,21 @@ public sealed partial class ScriptRunner
         profile.Clear();
         var workspace = Api().Asm.GetType("MatPerfekt.Scripting.Workspace")!;
         var watched = (List<(string Name, Func<object> Get)>)workspace.GetField("Watched")!.GetValue(null)!;
+        foreach (var r in rests) r.Harvest();
+        var orders = CompiledScript.CanOrders;
         watched.Clear();
+        List<(string Name, Func<object> Get)> mine = [];
+        Dictionary<string, object?>? before = null;
+        Dictionary<string, object?> seen = [];
         var entry = asm.EntryPoint ?? throw new InvalidOperationException("Skript hat keine Anweisungen");
         FieldInfo Field(string name) => entry.DeclaringType!.GetField(name)!;
         foreach (var name in fields) Field(name).SetValue(null, variables[name].Value);
 
-        sync = StoreValues;
-        assigned = name =>
-        {
-            // Benutzt das Skript die Variable schon mit anderem Typ, sieht erst der nächste Lauf den neuen Wert
-            if (!fields.Contains(name)) return;
-            if (Field(name).FieldType.IsInstanceOfType(variables[name].Value)) Field(name).SetValue(null, variables[name].Value);
-            else fields = [.. fields.Where(f => f != name)];
-        };
         CompiledScript.BeginRun();
         var grader = Api().Asm.GetType("MatPerfekt.Scripting.Grader")!;
         grader.GetMethod("Reset")!.Invoke(null, null);
         workspace.GetField("Assign")!.SetValue(null, (Action<string, object>)((name, value) => { CompiledScript.Remember(name, value); Assign(name, value); }));
-        // Save mitten im Skript: Workspace und die bis hierher zugewiesenen Variablen
-        workspace.GetField("Snapshot")!.SetValue(null, (Func<List<(string, object)>>)(() =>
-        {
-            StoreValues();
-            return [.. variables.Where(v => v.Value.Value != null).Select(v => (v.Key, v.Value.Value!))];
-        }));
+        Enter();
 
         var oldOut = Console.Out;
         var oldCulture = System.Globalization.CultureInfo.CurrentCulture;
@@ -245,17 +240,26 @@ public sealed partial class ScriptRunner
         sw.Restart();
         try
         {
-            entry.Invoke(null, entry.GetParameters().Length == 0 ? null : [Array.Empty<string>()]);
+            // Mit await ist <Main>$ die eigentliche Methode; der Einstiegspunkt <Main> würde auf sie warten, das geht ohne Threads nicht
+            var main = entry.DeclaringType!.GetMethod("<Main>$", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+            if (main == null || !typeof(Task).IsAssignableFrom(main.ReturnType)) main = entry;
+            var task = main.Invoke(null, main.GetParameters().Length == 0 ? null : [Array.Empty<string>()]) as Task;
+            if (task is { IsCompleted: true }) task.GetAwaiter().GetResult();
+            var busy = task is { IsCompleted: false };
+            if (busy && !CompiledScript.CanWaiting) throw new InvalidOperationException("Warten mit await geht im Skript nur auf Can, CanOpen, Obd, Uds und Isobus, z. B. await Can.Wait(500)");
+            // Läuft an der CAN-Messung weiter (await oder Rückrufe): Der Rest kommt über CanDispatch
+            if (busy || (CompiledScript.CanActive && CompiledScript.CanOrders != orders)) rests.Add(new(busy ? task : null, Enter, Leave, Harvest, StoreValues, h => { StoreValues(); Report(h); }));
             grader.GetMethod("Finish")!.Invoke(null, null);
             writer.Flush();
             var runMs = sw.Elapsed.TotalMilliseconds;
             KeepVariables();
             foreach (var name in echo) if (variables.TryGetValue(name, out var v)) workspace.GetMethod("Echo")!.Invoke(null, [name, v.Value]);
             writer.Flush();
-            return new ScriptResult(true, diagnostics, null, -1, compileMs, runMs);
+            return new ScriptResult(true, diagnostics, null, -1, compileMs, runMs, null, busy);
         }
-        catch (TargetInvocationException tie) when (tie.InnerException is { } ex)
+        catch (Exception e)
         {
+            var ex = e is TargetInvocationException { InnerException: { } inner } ? inner : e;
             writer.Flush();
             var (runMs, line) = (sw.Elapsed.TotalMilliseconds, (int)lineField.GetValue(null)!);
             KeepVariables(); // Werte zum Zeitpunkt des Fehlers
@@ -263,9 +267,7 @@ public sealed partial class ScriptRunner
         }
         finally
         {
-            sync = null;
-            assigned = null;
-            workspace.GetMethod("ResetSnapshot")!.Invoke(null, null);
+            Leave();
             Console.SetOut(oldOut);
             System.Globalization.CultureInfo.CurrentCulture = oldCulture;
         }
@@ -279,15 +281,104 @@ public sealed partial class ScriptRunner
             }
             StoreValues();
             CompiledScript.Keep(watched); // für CompiledScript.Conserve (Tutorial → MatPerfekt)
-            watched.Clear();
+            Harvest();
             Report(host);
         }
 
+        void Enter()
+        {
+            sync = StoreValues;
+            assigned = name =>
+            {
+                // Benutzt das Skript die Variable schon mit anderem Typ, sieht erst der nächste Lauf den neuen Wert
+                if (!fields.Contains(name)) return;
+                if (Field(name).FieldType.IsInstanceOfType(variables[name].Value)) Field(name).SetValue(null, variables[name].Value);
+                else fields = [.. fields.Where(f => f != name)];
+            };
+            // Save mitten im Skript: Workspace und die bis hierher zugewiesenen Variablen
+            workspace.GetField("Snapshot")!.SetValue(null, (Func<List<(string, object)>>)(() =>
+            {
+                StoreValues();
+                return [.. variables.Where(v => v.Value.Value != null).Select(v => (v.Key, v.Value.Value!))];
+            }));
+        }
+        void Leave()
+        {
+            sync = null;
+            assigned = null;
+            workspace.GetMethod("ResetSnapshot")!.Invoke(null, null);
+            before ??= fields.ToDictionary(n => n, n => Field(n).GetValue(null));
+        }
+        // Beobachtete Variablen dieses Skripts sichern, bevor ein anderer Lauf die gemeinsame Liste benutzt
+        void Harvest() { mine.AddRange(watched.Where(w => types.ContainsKey(w.Name))); watched.Clear(); }
+
         void StoreValues()
         {
-            foreach (var name in fields) variables[name] = variables[name] with { Value = Field(name).GetValue(null) };
-            foreach (var (name, get) in watched) variables[PlainName(name)] = types[name] with { Value = get() };
+            foreach (var name in fields)
+            {
+                var value = Field(name).GetValue(null);
+                // Nach dem Lauf (CAN-Rückrufe): nur was das Skript seitdem geändert hat, sonst gingen Befehle von dazwischen verloren
+                if (before != null) { if (Equals(before.GetValueOrDefault(name), value)) continue; before[name] = value; }
+                if (variables.TryGetValue(name, out var v)) variables[name] = v with { Value = value };
+            }
+            foreach (var (name, get) in mine.Concat(watched.Where(w => types.ContainsKey(w.Name))).GroupBy(w => w.Name).Select(g => g.Last()))
+            {
+                var value = get();
+                if (before != null && seen.TryGetValue(name, out var old) && Equals(old, value)) continue;
+                seen[name] = value;
+                variables[PlainName(name)] = types[name] with { Value = value };
+            }
         }
+    }
+
+    // ---- Skripte an der CAN-Messung (Api/CanLink.cs): laufen nach Run in Bündeln weiter ----
+    private sealed record Rest(Task? Task, Action Enter, Action Leave, Action Harvest, Action Sync, Action<Func<string, string, string>> Store)
+    {
+        public Task? Task { get; set; } = Task;
+    }
+    /// <summary>Das Skript und Befehle, die seitdem selbst Rückrufe angemeldet haben oder warten</summary>
+    private readonly List<Rest> rests = [];
+
+    /// <summary>Vor einem Lauf: Zustand der Messung (JSON). fresh: ein neues Skript löst das laufende ab, sonst bleibt es (Befehl)</summary>
+    public void CanStart(string state, bool fresh)
+    {
+        if (fresh) rests.Clear();
+        // Ein Befehl neben dem Skript sieht die Werte, die dessen Rückrufe zuletzt gesetzt haben
+        else foreach (var r in rests) r.Sync();
+        CompiledScript.CanCall(fresh ? "Start" : "Update", state);
+    }
+
+    /// <summary>Botschaften, Antworten und Takte der Messung an das Skript. Danach steht es am nächsten await oder ist fertig</summary>
+    public CanResult CanDispatch(string json, Func<string, string, string> host)
+    {
+        var line = Api().Asm.GetType("MatPerfekt.Scripting.Host")!.GetField("Line")!;
+        line.SetValue(null, -1);
+        var all = rests.ToArray();
+        foreach (var r in all) r.Enter();
+        try
+        {
+            var ex = CompiledScript.CanDispatch(json, host);
+            foreach (var r in all)
+            {
+                if (r.Task is not { IsCompleted: true } t) continue;
+                r.Task = null;
+                ex ??= t.Exception?.InnerException ?? (t.IsCanceled ? new OperationCanceledException() : null);
+                r.Harvest();
+                r.Store(host);
+            }
+            if (ex == null) return new(null, -1, false);
+            var stopped = ex.GetType().Name == "CanStoppedException";
+            return new(stopped ? ex.Message : $"{ex.GetType().Name}: {ex.Message}", (int)line.GetValue(null)!, stopped);
+        }
+        finally { foreach (var r in all) { r.Harvest(); r.Leave(); } }
+    }
+
+    /// <summary>Das Skript an der Messung ist zu Ende (Stopp, Fehler): letzte Werte seiner Variablen in den Workspace</summary>
+    public void CanEnd(Func<string, string, string> host)
+    {
+        foreach (var r in rests) r.Store(host);
+        rests.Clear();
+        CompiledScript.CanCall("Clear");
     }
 
     /// <summary>

@@ -11,6 +11,7 @@ import { createScriptHost, type HostIO } from '../src/script/host';
 import { docExamples, examplesFor, examplesMarkdown, parseExamples } from '../src/script/doc-examples';
 import { linearizeIn, simulateIn } from '../src/engine/sim-core';
 import { parse } from '../src/model-io';
+import { runCanScript } from './can-script-run';
 import { dn } from './core';
 
 const regelkreis = () => parse(readFileSync(resolve(import.meta.dirname, '../../examples/modelle/pid-regelkreis.mpm.json'), 'utf8')).model;
@@ -71,9 +72,16 @@ describe('Beispiele der Doku laufen', async () => {
         print: s => printed.push(s), show: () => {}, current: regelkreis, ui: () => {},
         files: { 'messung.csv': MESSUNG, ...STILE }, writeFile: () => {}, models,
       };
-      const r = await runCSharpScript(ex.code, createScriptHost(io).host);
-      const errors = r.diagnostics.filter(d => d.severity === 'error').map(d => `Zeile ${d.line}: ${d.message}`);
-      expect(r.success, r.error ?? errors.join('; ')).toBe(true);
+      if (ex.file === 'can-skripte.md') {
+        // Beispiele an einer virtuellen Messung (test/can-script-run.ts); der Stopp beendet die Rückrufe
+        const c = await runCanScript(`${ex.code}\nawait Can.Stop();`, { host: createScriptHost(io).host, confirm: true });
+        expect(c.error).toBeUndefined();
+        printed.push(...c.printed);
+      } else {
+        const r = await runCSharpScript(ex.code, createScriptHost(io).host);
+        const errors = r.diagnostics.filter(d => d.severity === 'error').map(d => `Zeile ${d.line}: ${d.message}`);
+        expect(r.success, r.error ?? errors.join('; ')).toBe(true);
+      }
       if (ex.output === undefined) return;
       const text = tidy(printed.join(NL));
       if (update) { if (!actual.has(ex.file)) actual.set(ex.file, new Map()); actual.get(ex.file)!.set(ex.line, text); return; }

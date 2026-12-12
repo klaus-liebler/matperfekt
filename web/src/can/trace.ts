@@ -94,8 +94,11 @@ export interface AggregatedRow {
 /** DBCs je Kanal (leerer Kanalname: für alle) für Namen und Klartext im Trace */
 export class TraceDbc {
   private byCh = new Map<string, ViewMessage[]>();
-  set(ch: string, text: string) { const v = parseDbcView(text); if (v.length) this.byCh.set(ch, [...(this.byCh.get(ch) ?? []), ...v]); return v.length; }
-  clear() { this.byCh.clear(); }
+  private sources = new Map<string, string[]>();
+  set(ch: string, text: string) { const v = parseDbcView(text); this.sources.set(ch, [...this.texts(ch), text]); if (v.length) this.byCh.set(ch, [...(this.byCh.get(ch) ?? []), ...v]); return v.length; }
+  clear() { this.byCh.clear(); this.sources.clear(); }
+  /** Dateiinhalte eines Kanals (für Skripte) */
+  texts(ch: string) { return this.sources.get(ch) ?? []; }
   get empty() { return !this.byCh.size; }
   /** Botschaften eines Kanals */
   messages(ch: string) { return this.byCh.get(ch) ?? []; }

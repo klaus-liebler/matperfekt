@@ -57,7 +57,8 @@ In der Messung: `"obd": { "kanal": "", "vorlage": "VIRTUELL", "pids": [12, 13, 5
 - Fehlercodes mit Bereich („P0301: Zündung oder Fehlzündungen“), nicht mit dem einzelnen Fehlertext: Eine Liste mit eindeutig
   freier Lizenz wurde nicht gefunden.
 - Es fehlen Momentaufnahmen (Dienst 02) und Überwachungswerte (Dienst 06): Der Aufbau war in den freien Quellen nicht belegt.
-- Verläufe und Graphen der Live-Daten kommen mit der Stufe B7, Skripte mit B8.
+- Verläufe der Live-Daten zeigt der Modus Signale ([can-signale.md](can-signale.md)), im Skript geht es mit `Obd` und `Uds`
+  ([can-skripte.md](can-skripte.md)).
 
 Code: `web/src/can/obd.ts` (Ablauf), `diag-services.ts` (Dienste, Tester), `diag-vehicle.ts` (Vorlagen, Sperren),
 `workspaces/obd-view.ts` (Ansicht). Tests: `web/test/obd.test.ts`, e2e `web/test/e2e-obd.mjs`.

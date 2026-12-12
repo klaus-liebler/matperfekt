@@ -82,6 +82,18 @@ public static class CompiledScript
     public static string? Dispatch(string json, Func<string, string, string> host) =>
         WithHost(host, () => (string?)Api.GetType("MatPerfekt.Scripting.Ui")!.GetMethod("Dispatch")!.Invoke(null, [json]), ex => $"{ex.GetType().Name}: {ex.Message}");
 
+    private static Type CanLink => Api.GetType("MatPerfekt.Scripting.CanLink")!;
+    internal static void CanCall(string method, params object[] args) => CanLink.GetMethod(method)!.Invoke(null, args);
+    /// <summary>Wartet das Skript auf die CAN-Messung?</summary>
+    internal static bool CanWaiting => (bool)CanLink.GetProperty("Waiting")!.GetValue(null)!;
+    /// <summary>Wartet es oder hat es Rückrufe angemeldet?</summary>
+    internal static bool CanActive => (bool)CanLink.GetProperty("Active")!.GetValue(null)!;
+    /// <summary>Zähler der Anfragen und Rückrufe: Hat ein Lauf neue angemeldet?</summary>
+    internal static int CanOrders => (int)CanLink.GetProperty("Orders")!.GetValue(null)!;
+    /// <summary>Bündel der CAN-Messung an das Skript; Antwort: Fehler eines Rückrufs oder null</summary>
+    internal static Exception? CanDispatch(string json, Func<string, string, string> host) =>
+        WithHost<Exception?>(host, () => { CanCall("Dispatch", json); return null; }, ex => ex);
+
     /// <summary>Führt ein vorübersetztes Skript aus: ohne Workspace (Variablen bleiben nicht stehen), mit Zeilenmarken für Fehler.</summary>
     public static ScriptResult Run(byte[] image, Func<string, string, string> host)
     {

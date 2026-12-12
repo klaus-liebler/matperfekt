@@ -60,6 +60,13 @@ namespace MatPerfekt.Wasm
         [JSExport]
         public static string UiDispatch(string json) => CompiledScript.Dispatch(json, HostCall) ?? "";
 
+        /// <summary>Vor einem Lauf: Zustand der CAN-Messung (Api/CanLink.cs). fresh: ein neues Skript löst das laufende ab.</summary>
+        [JSExport] public static void CanStart(string state, bool fresh) => Runner.CanStart(state, fresh);
+        /// <summary>Botschaften, Antworten und Takte der CAN-Messung an das Skript. Antwort: CanResult als JSON.</summary>
+        [JSExport] public static string CanDispatch(string json) => JsonSerializer.Serialize(Runner.CanDispatch(json, HostCall), Json.Default.CanResult);
+        /// <summary>Das Skript an der CAN-Messung ist zu Ende: letzte Werte der Variablen melden.</summary>
+        [JSExport] public static void CanEnd() => Runner.CanEnd(HostCall);
+
         /// <summary>Wie RunScript, mit Zeitprofil je Zeile.</summary>
         [JSExport]
         public static string RunProfile(string source)
@@ -206,6 +213,7 @@ namespace MatPerfekt.Wasm
     [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals)]
     [JsonSerializable(typeof(CompileResult))]
     [JsonSerializable(typeof(ScriptResult))]
+    [JsonSerializable(typeof(CanResult))]
     [JsonSerializable(typeof(AssistResult))]
     [JsonSerializable(typeof(string[]))]
     [JsonSerializable(typeof(Dictionary<string, string>))]

@@ -86,6 +86,8 @@ export interface HostIO {
   profile?(lines: [number, number, number][]): void;
   /** Bedienelemente, Messwerte, Linienschreiber, Flächen (Ui.cs) */
   ui?(updates: UiUpdate[]): void;
+  /** Aufträge an die CAN-Messung (Api/CanLink.cs) als JSON-Liste */
+  can?(ops: string): void;
   /** Schrittweise Simulation (SimRun in ScriptApi.cs): beginnen, weiterrechnen, Parameter ändern */
   start?(m: Model): void;
   advance?(steps: number): SimResult;
@@ -200,6 +202,7 @@ export function createScriptHost(io: HostIO, figures: Figure[] = []): { host: Sc
   const host: ScriptHost = (op, json) => {
     switch (op) {
       case 'print': io.print(JSON.parse(json), line >= 0 ? line : undefined); return 'null';
+      case 'can': if (!io.can) throw new Error('Keine CAN-Messung offen'); io.can(json); return 'null';
       case 'figure': {
         const title: string = JSON.parse(json).title ?? '', same = old && title ? figures.findIndex(f => f.title === title) : -1;
         if (same >= 0) figures.splice(same, 1); // Abschnitt noch einmal ausgeführt

@@ -59,6 +59,7 @@ export interface TcClient {
   /** Rohwerte, Schlüssel „Element|DDI“ */
   values: Map<string, number>; lastTask: number; h?: unknown;
 }
+export interface ProcessValue { address: number; element: number; ddi: number; name: string; unit: string; value: number }
 export interface ValueChange { address: number; name: bigint; element: number; ddi: number; raw: number; text: string; pool: Uint8Array }
 
 type Value = Extract<DdopObject, { kind: 'DPD' | 'DPT' }>;
@@ -102,6 +103,9 @@ export class IsobusNet {
   constructor(private host: IsobusHost, private timer: Timer = realTimer, private now: () => number = () => Date.now()) {}
   onChange(l: () => void) { this.listeners.add(l); return () => { this.listeners.delete(l); }; }
   private changed() { this.listeners.forEach(l => l()); }
+  private valueListeners = new Set<(v: ProcessValue) => void>();
+  /** Jeder Prozessdatenwert, den ein angemeldetes Gerät schickt (Skripte) */
+  onProcessValue(l: (v: ProcessValue) => void) { this.valueListeners.add(l); return () => { this.valueListeners.delete(l); }; }
   private log(t: string, level?: 'info' | 'warn' | 'error') { this.host.onLog?.(`ISOBUS: ${t}`, level); }
 
   apply(m: Measurement) {
@@ -294,7 +298,11 @@ export class IsobusNet {
     else if (p.cmd === CMD.value && c.ddop) {
       c.values.set(`${p.element}|${p.ddi}`, p.value);
       const pool = c.ddop, e = pool.elements.find(x => x.element === p.element), o = e && pool.values(e).find(x => x.ddi === p.ddi);
-      if (o) { const v = display(pool, o, p.value); this.host.onValue?.(`ISOBUS/${hex(a)}h/${p.element} ${o.name || DDIS.get(o.ddi)?.name || `DDI ${o.ddi}`}`, v.unit, v.value); }
+      if (o) {
+        const v = display(pool, o, p.value), name = o.name || DDIS.get(o.ddi)?.name || `DDI ${o.ddi}`;
+        this.host.onValue?.(`ISOBUS/${hex(a)}h/${p.element} ${name}`, v.unit, v.value);
+        for (const l of [...this.valueListeners]) l({ address: a, element: p.element, ddi: p.ddi, name, unit: v.unit, value: v.value });
+      }
     }
   }
 

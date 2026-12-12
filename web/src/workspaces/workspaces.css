@@ -208,6 +208,7 @@ can-app { display: block; height: 100%; min-height: 0; }
 .ca-empty { padding: 24px; color: var(--ui-color-text-muted); }
 .ca-channels { max-height: 30%; overflow: auto; border-bottom: 1px solid var(--ui-color-border); }
 .ca-channels td { vertical-align: middle; }
+.ca-autostart { display: block; padding: 4px 8px; font-size: var(--ui-font-size-sm, 13px); }
 .ca-state.ca-on { color: var(--ui-color-ok-text, #15803d); }
 .ca-state.ca-off { color: var(--ui-color-text-muted); }
 .ca-filter-text { width: 22em; font-family: var(--ui-font-mono, monospace); }

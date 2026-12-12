@@ -27,6 +27,10 @@ export interface Interop {
   GetState(name: string): string;
   /** Regler, Taster, Takt eines interaktiven Skripts (Api/Ui.cs). Antwort: leer oder Fehlermeldung */
   UiDispatch(json: string): string;
+  /** Skript an der CAN-Messung (Api/CanLink.cs, can/script-link.ts): Zustand der Messung, Bündel (Antwort: CanResult), Ende */
+  CanStart(state: string, fresh: boolean): void;
+  CanDispatch(json: string): string;
+  CanEnd(): void;
   /** Kennung der Skript-API und vorübersetzte Skripte (Tutorials, scripts/tutorial.mjs) */
   ScriptApiVersion(): string;
   RunCompiled(image: string): string;
@@ -55,7 +59,11 @@ export interface Interop {
   Linearize(model: string, spec: string): string;
 }
 
-export interface ScriptResult { success: boolean; diagnostics: Diagnostic[]; error: string | null; errorLine: number; compileMs: number; runMs: number; detail?: string | null }
+export interface ScriptResult { success: boolean; diagnostics: Diagnostic[]; error: string | null; errorLine: number; compileMs: number; runMs: number; detail?: string | null;
+  /** Das Skript wartet mit await auf die CAN-Messung */
+  pending?: boolean }
+/** Antwort auf ein Bündel der CAN-Messung; stopped: die Messung wurde gestoppt, kein Fehler des Skripts */
+export interface CanResult { error: string | null; line: number; stopped: boolean }
 /** Rückrufe aus C#-Skripten: op = print, plot, figure, simulate, current, show, blocks. Antwort ist JSON. */
 export type ScriptHost = (op: string, json: string) => string;
 let scriptHost: ScriptHost = () => { throw new Error('Kein Skript-Host'); };
@@ -169,6 +177,17 @@ export async function dispatchUi(json: string, host: ScriptHost): Promise<string
   scriptHost = host;
   try { return dn.UiDispatch(json); }
   finally { scriptHost = () => { throw new Error('Kein Skript aktiv'); }; }
+}
+
+/** Bündel der CAN-Messung an das Skript (can/script-link.ts); ohne json: Das Skript ist zu Ende, letzte Werte melden */
+export async function dispatchCan(json: string | undefined, host: ScriptHost): Promise<CanResult> {
+  const dn = await loadDotnet();
+  scriptHost = host;
+  try {
+    if (json !== undefined) return JSON.parse(dn.CanDispatch(json)) as CanResult;
+    dn.CanEnd();
+    return { error: null, line: -1, stopped: false };
+  } finally { scriptHost = () => { throw new Error('Kein Skript aktiv'); }; }
 }
 
 /** Berechnet Blockparameter mit den Variablen des Workspace. Geht auch, während ein Skript auf simulate wartet. */

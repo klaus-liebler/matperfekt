@@ -88,6 +88,8 @@ export interface Measurement {
   obd?: { kanal: string; vorlage: string; pids: number[]; zyklusMs: number };
   /** Modus ISOBUS: Kanal (leer: der erste), eigene Wunschadresse, Abfrage der Prozessdaten */
   isobus?: { kanal: string; adresse: number; zyklusMs: number };
+  /** C#-Skript im Projekt, das beim Start der Messung losläuft (docs/can-skripte.md) */
+  autostart?: string;
   sendeliste?: TxRow[];
   signale?: SignalsDef;
   /** Virtuelle Steuergeräte; sie laufen nur an virtuellen Kanälen */
@@ -168,6 +170,7 @@ export function parseMeasurement(text: string): { m: Measurement; errors: string
     if (!(Number.isFinite(o.zyklusMs) && o.zyklusMs >= 100)) { errors.push('isobus.zyklusMs: Zahl ab 100'); o.zyklusMs = NEW_ISOBUS.zyklusMs; }
     m.isobus = o;
   }
+  if (raw.autostart !== undefined && (typeof raw.autostart !== 'string' || (raw.autostart && !/\.cs$/i.test(raw.autostart)))) { errors.push('autostart: Pfad eines C#-Skripts (.cs) erwartet'); delete m.autostart; }
   if (raw.sendeliste !== undefined) {
     if (!Array.isArray(raw.sendeliste)) errors.push('sendeliste: Liste erwartet');
     m.sendeliste = [];

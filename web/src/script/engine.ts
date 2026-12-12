@@ -13,6 +13,8 @@ import { kindOf } from '../project/files';
 import { parse } from '../model-io';
 import { output } from '../workspaces/output-panel';
 import type { Figure } from './host';
+import type { ScriptLink, ScriptLinkHost, ScriptOp } from '../can/script-link';
+import { confirmDialog } from '@klaus-liebler/ui-shell/shell/dialogs.ts';
 import type { LivePrint } from './live';
 import type { FromWorker, Run, ToWorker } from './worker';
 import { ExperimentSession } from '../experiment/session';
@@ -69,6 +71,11 @@ class ScriptEngine {
   onWorkspace: () => void = () => {};
   /** Versuchsbereich eines Skripts mit Interact oder Live: Bedienelemente, Messwerte, Linienschreiber, Flächen */
   readonly ui = new ExperimentSession(json => this.dispatchUi(json));
+  /** Verbindung zur CAN-Messung, gesetzt von der Ansicht (workspaces/can-app.ts) */
+  connectCan?: (host: ScriptLinkHost) => ScriptLink;
+  private link?: ScriptLink;
+  /** Letzter Zustand von link.active: Das Ende eines Skripts an der Messung wird einmal gemeldet */
+  private canActive = false;
   private listeners = new Set<() => void>();
   private worker?: Worker;
   private checks = 0;
@@ -88,7 +95,56 @@ class ScriptEngine {
   clearFigures() { this.figures = []; this.changed(); }
 
   /** Läuft ein Lauf oder ein Versuch mit Live? Dann gibt es etwas anzuhalten. */
-  get stoppable() { return this.busy || this.ui.live; }
+  get stoppable() { return this.busy || this.ui.live || this.canActive; }
+
+  // ---- Skripte an der CAN-Messung (can/script-link.ts): laufen nach run() in Bündeln weiter ----
+
+  private canLink() {
+    return this.connectCan?.({
+      post: json => {
+        if (this.busy || !this.worker) return false;
+        this.worker.postMessage({ type: 'can', json } satisfies ToWorker);
+        return true;
+      },
+      confirm: confirmDialog,
+      read: p => project.read(p),
+      write: async (p, text) => {
+        if (!project.ready) throw new Error('Erst einen Ordner öffnen');
+        await project.write(p, text);
+        output.print(`${p} geschrieben`, 'info');
+      },
+      onLog: (t, level = 'info') => { log('Skript', t, level); if (level !== 'info') output.print(t, level === 'error' ? 'error' : 'info'); },
+      onChange: () => { if (!this.busy) this.canChanged(); },
+    });
+  }
+  /** Beginn oder Ende des Skripts an der Messung anzeigen */
+  private canChanged() {
+    const active = !!this.link?.active;
+    if (active === this.canActive) return;
+    this.canActive = active;
+    if (active) this.setStatus('Skript läuft an der CAN-Messung', 'busy');
+    else {
+      this.worker?.postMessage({ type: 'can' } satisfies ToWorker); // letzte Werte der Variablen
+      this.setStatus('Skript an der CAN-Messung beendet', 'ok');
+    }
+  }
+  private canAnswered(r: { error: string | null; line: number; stopped: boolean }) {
+    if (!this.link) return;
+    if (!r.error) { this.link.answered(); return; }
+    this.endCan();
+    if (r.stopped) { output.print(`${r.error}, Skript beendet`, 'info'); this.setStatus('Messung gestoppt, Skript beendet', 'idle'); return; }
+    output.print(`${r.line >= 0 ? `Zeile ${r.line + 1}: ` : ''}${r.error}`, 'error');
+    log('Skript', `An der CAN-Messung: ${r.error}`, 'error');
+    this.setStatus('Laufzeitfehler im Skript', 'error');
+  }
+  /** Abos, Takte und offene Aufträge beenden */
+  private endCan() {
+    if (!this.link) return;
+    this.link.close();
+    this.link = undefined;
+    this.canActive = false;
+    this.worker?.postMessage({ type: 'can' } satisfies ToWorker);
+  }
 
   /**
    * Bricht den Lauf ab (die Laufzeit im Worker wird verworfen, und mit ihr der Workspace). Ohne Lauf hält sie einen
@@ -101,12 +157,19 @@ class ScriptEngine {
       this.setStatus('Live angehalten', 'idle');
       return;
     }
+    if (!this.busy && this.canActive) {
+      this.endCan();
+      output.print('Skript an der CAN-Messung angehalten. Die Messung läuft weiter.', 'info');
+      this.setStatus('Skript angehalten', 'idle');
+      return;
+    }
     if (!this.busy || !this.stopRun) return;
     const queued = this.waiting.splice(0);
     if (queued.length) output.print(`${queued.length === 1 ? 'Wartender Befehl' : `${queued.length} wartende Befehle`} nicht ausgeführt (abgebrochen)`, 'error');
     for (const w of queued) w(false);
     this.worker?.terminate();
     this.worker = undefined;
+    this.endCan();
     this.awaited = 0; // Antworten der alten Laufzeit kommen nicht mehr
     this.stale = 0;
     this.ui.reset();
@@ -145,6 +208,10 @@ class ScriptEngine {
           if (e.data.error) output.print(e.data.error, 'error');
           if (e.data.figures) this.figures = e.data.figures;
           this.ui.answered(e.data.error);
+        } else if (e.data.type === 'can') this.link?.handle(JSON.parse(e.data.ops) as ScriptOp[]);
+        else if (e.data.type === 'can-answered') {
+          if (e.data.figures) { this.figures = e.data.figures; this.changed(); }
+          this.canAnswered(e.data.result);
         } else if (e.data.type === 'show' && !this.busy) { this.showModel(e.data.model, e.data.update); output.print('Modell im Diagramm geändert (Rückgängig geht)', 'info'); }
       });
     }
@@ -256,7 +323,9 @@ class ScriptEngine {
     if (mode !== 'command' || fresh) {
       if (this.ui.waiting) this.stale = this.lastDispatch;
       this.ui.reset();
+      this.endCan();
     }
+    this.link ??= this.canLink();
     this.relay.refresh();
     this.changed();
     if (mode !== 'command') output.start(`── ${mode === 'section' ? 'Abschnitt' : mode === 'live' ? 'Live-Skript' : 'Lauf'} ${new Date().toLocaleTimeString()} ──`);
@@ -272,7 +341,7 @@ class ScriptEngine {
           const m = e.data;
           switch (m.type) {
             case 'progress': this.setStatus(m.text, 'busy'); break;
-            case 'print': case 'vars': case 'checked': case 'evaluated': case 'assisted': case 'compiled': case 'loading': case 'ui': case 'dispatched': case 'write': case 'conserved': case 'restored': break; // siehe getWorker, check, evaluate, assist, compile, restore
+            case 'print': case 'vars': case 'checked': case 'evaluated': case 'assisted': case 'compiled': case 'loading': case 'ui': case 'dispatched': case 'can': case 'can-answered': case 'write': case 'conserved': case 'restored': break; // siehe getWorker, check, evaluate, assist, compile, restore
             case 'profile': {
               const code = source.split('\n');
               this.profile = m.lines.map(([line, count, ms]) => ({ line, count, ms, code: code[line]?.trim() ?? '' })).sort((a, b) => b.ms - a.ms);
@@ -284,7 +353,7 @@ class ScriptEngine {
           }
         };
         const msg: ToWorker = { type: 'run', mode, source, base: document.baseURI, current: JSON.parse(JSON.stringify(model)), figures: mode === 'script' || mode === 'profile' || mode === 'live' || fresh ? [] : this.figures,
-          csharp: (csharp.compiled() ?? documents.active('blocks'))?.text ?? '', models, files, canWrite: project.ready, fresh };
+          csharp: (csharp.compiled() ?? documents.active('blocks'))?.text ?? '', models, files, canWrite: project.ready, fresh, can: this.link?.state(true) };
         worker.postMessage(msg);
       });
 
@@ -316,6 +385,7 @@ class ScriptEngine {
     } finally {
       this.stopRun = undefined;
       this.busy = false;
+      this.canChanged();
       this.waiting.shift()?.(true); // nächster Befehl aus dem Command Window: setzt busy sofort wieder
       this.ui.flush();
       this.relay.refresh();

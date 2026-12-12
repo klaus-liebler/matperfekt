@@ -5,11 +5,12 @@
 (globalThis as { dotnetSidecar?: boolean }).dotnetSidecar = true;
 
 import { advanceIn, linearizeIn, simulateIn, startIn, tuneIn } from '../engine/sim-core';
-import { conserveVariables, restoreVariables, stateOf, dispatchUi, loadDotnet, assistCSharp, checkCSharpScript, compileCSharp, CS_PREFIX, evaluateCSharp, runCSharpScript, setDotnetBase, setLoadReporter, storeSeries, type LoadState, type CompileResult, syncEvaluator, type Assist, type AssistKind, type ScriptResult, type CompiledScript } from '../csharp/dotnet';
+import { conserveVariables, restoreVariables, stateOf, dispatchUi, loadDotnet, assistCSharp, checkCSharpScript, compileCSharp, CS_PREFIX, evaluateCSharp, runCSharpScript, setDotnetBase, setLoadReporter, storeSeries, dispatchCan, type CanResult, type LoadState, type CompileResult, syncEvaluator, type Assist, type AssistKind, type ScriptResult, type CompiledScript } from '../csharp/dotnet';
 import { replaceBlocks } from '../engine/library';
 import type { Values } from '../engine/expressions';
 import type { Model } from '../engine/model';
 import type { BlockType } from '../engine/block';
+import type { CanState } from '../can/script-link';
 import { createScriptHost, type Figure, type HostIO, type UiUpdate, type Variable, DRAW_OPS } from './host';
 
 /** figures: offene Diagramme, in die ein Abschnitt oder Befehl weiterzeichnet */
@@ -26,6 +27,8 @@ export type ToWorker = { type: 'check'; id: number; source: string; base: string
   | { type: 'compile'; id: number; source: string; base: string }
   /** Bedienung eines interaktiven Skripts (Ui.Dispatch): {"values": …, "press": …, "tick": dt} */
   | { type: 'dispatch'; id: number; json: string }
+  /** Bündel der CAN-Messung (can/script-link.ts); ohne json: Das Skript an der Messung ist zu Ende */
+  | { type: 'can'; json?: string }
   /** Workspace übergeben (Tutorial → MatPerfekt): Variablen des letzten Laufs als JSON */
   | { type: 'conserve'; id: number }
   /** Variablen einer Übergabe in den Workspace legen */
@@ -36,6 +39,8 @@ export type Run = { type: 'run'; mode: 'script' | 'profile' | 'section' | 'comma
   files?: Record<string, string>; canWrite?: boolean;
   /** Befehl, der eine App startet (Ribbon „Apps“): vorher Bedienelemente und Diagramme vergessen wie bei einem Skript */
   fresh?: boolean;
+  /** Zustand der offenen CAN-Messung, dann gehen Can, CanOpen, Obd, Uds, Isobus */
+  can?: CanState;
   /** vorübersetzt (Tutorial-Versuch): läuft ohne Roslyn-Übersetzung, wenn die Skript-API passt */
   compiled?: CompiledScript };
 export type FromWorker =
@@ -60,6 +65,9 @@ export type FromWorker =
   | { type: 'ui'; updates: UiUpdate[] }
   /** Antwort auf dispatch; figures nur, wenn neu gezeichnet wurde */
   | { type: 'dispatched'; id: number; error?: string; figures?: Figure[] }
+  /** Aufträge an die CAN-Messung; can-answered: das letzte Bündel ist verarbeitet */
+  | { type: 'can'; ops: string }
+  | { type: 'can-answered'; result: CanResult; figures?: Figure[] }
   | { type: 'failed'; message: string; stack?: string }
   /** Antwort auf conserve: JSON (Api/WorkspaceTransfer.cs) oder Fehlermeldung */
   | { type: 'conserved'; id: number; json?: string; error?: string }
@@ -160,6 +168,15 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
     post({ type: 'dispatched', id: msg.id, error: error || undefined, figures: drew ? figures : undefined });
     return;
   }
+  if (msg.type === 'can') {
+    if (!lastIo) return;
+    let drew = false;
+    const { host, figures } = createScriptHost({ ...lastIo, drawnow: undefined, pause: undefined }, lastFigures);
+    const result = await dispatchCan(msg.json, (op, json) => { if (DRAWS.has(op)) drew = true; return host(op, json); }).catch(e => ({ error: (e as Error).message, line: -1, stopped: false }));
+    lastFigures = figures;
+    if (msg.json !== undefined) post({ type: 'can-answered', result, figures: drew ? figures : undefined });
+    return;
+  }
   if (msg.type !== 'run') return;
   try {
     setDotnetBase(msg.base);
@@ -180,6 +197,7 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       vars: vars => post({ type: 'vars', vars }),
       profile: lines => post({ type: 'profile', lines }),
       ui: updates => post({ type: 'ui', updates }),
+      can: msg.can && (ops => post({ type: 'can', ops })),
       drawnow: throttled(figures => post({ type: 'figures', figures })),
       pause: busyWait,
       models: msg.models,
@@ -188,6 +206,7 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
     };
     lastIo = io;
     if (msg.fresh) dn.ResetUi();
+    if (msg.can) dn.CanStart(JSON.stringify(msg.can), msg.mode !== 'command' || !!msg.fresh);
     const { host, figures } = createScriptHost(io, msg.figures);
     const result = await runCSharpScript(msg.source, host, text => post({ type: 'progress', text }), msg.mode === 'command' ? 'RunCommand' : msg.mode === 'profile' ? 'RunProfile' : msg.mode === 'live' ? 'RunLive' : 'RunScript', msg.compiled);
     lastFigures = figures;
