@@ -1,5 +1,5 @@
 // MatPerfekt – Messkarte des STM32G431 (docs/protocol.md, „Messkarte“): Blöcke über den Strom-Endpunkt EP2 IN.
-// Schritt 1: nur das Testmuster (MT_DAQ_TEST), um den USB-Durchsatz zu messen; ADC, DAC und Takt folgen.
+// Eingänge über ADC1/ADC2 im Doppelbetrieb (Strom, Block) und das Testmuster; Ausgabe (DAC) und Takt am SOF folgen.
 #pragma once
 
 #include "mt_protocol.h"

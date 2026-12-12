@@ -6,7 +6,7 @@ import { boardOf, pinChoices, type Board } from '../engine/boards';
 import { Cap } from '../engine/io';
 import { IoWatch, WATCH_MODES, type WatchMode } from './io-watch';
 import { DaqMode, encode, type DaqState, type DeviceMessage, type Info, type ParamDesc, type SignalDesc } from '../hw/protocol';
-import { DaqMeter } from '../hw/daq';
+import { DaqMeter, DaqStats, daqVolts } from '../hw/daq';
 import { Recording, type IoCaps, type IoPin } from '../engine/io';
 import type { DeviceLink, ModelEvents } from '../engine/device-run';
 import type { Hardware } from '../engine/realtime';
@@ -478,8 +478,69 @@ export class Monitor implements Hardware, DeviceLink {
       catch (e) { out.textContent = `Fehler: ${(e as Error).message}`; }
       finally { run.disabled = false; }
     };
-    box.append(head, hint, run, out);
+    // Messen: beide Eingänge gleichzeitig mit fester Rate, Ergebnis als Kennwerte je Eingang
+    const hint2 = Object.assign(document.createElement('p'), {
+      className: 'hint',
+      textContent: 'Messen an PA1 und PB2 (0…3,3 V): Strom bis 250 kHz, Block bis 472 kHz und höchstens 2688 Wertepaare.',
+    });
+    const rate = Object.assign(document.createElement('input'), { type: 'number', min: '1', max: '472000', value: '10000', className: 'daq-rate', title: 'Abtastrate je Eingang in Hz' });
+    const secs = Object.assign(document.createElement('input'), { type: 'number', min: '0.01', step: '0.1', value: '1', className: 'daq-secs', title: 'Dauer in s' });
+    const mode = document.createElement('select');
+    mode.className = 'daq-mode';
+    for (const [label, v] of [['Strom', DaqMode.Stream], ['Block', DaqMode.Block]] as const) {
+      mode.appendChild(Object.assign(document.createElement('option'), { value: String(v), textContent: label }));
+    }
+    const measure = Object.assign(document.createElement('button'), { textContent: 'Messen', className: 'daq-measure' });
+    const out2 = Object.assign(document.createElement('p'), { className: 'daq-measure-result' });
+    measure.disabled = this.daqBusy;
+    measure.onclick = async () => {
+      measure.disabled = run.disabled = true;
+      try {
+        out2.textContent = await this.measureInputs({ rateHz: Math.round(+rate.value), seconds: +secs.value, mode: +mode.value }, t => { out2.textContent = t; });
+      } catch (e) { out2.textContent = `Fehler: ${(e as Error).message}`; }
+      finally { measure.disabled = run.disabled = false; }
+    };
+    box.append(head, hint, run, out, hint2, rate, secs, mode, measure, out2);
     this.panel.appendChild(box);
+  }
+
+  /** Misst PA1 und PB2 mit der Messkarte (Strom oder Block) und gibt Rate, Lücken und Kennwerte je Eingang als Text. */
+  async measureInputs(o: { rateHz: number; seconds: number; mode: number }, progress: (text: string) => void = () => {}) {
+    const dev = this.dev;
+    if (!(dev instanceof MtDevice) || !dev.hasStream) throw new Error('Das Gerät hat keine Messkarte');
+    if (this.daqBusy) throw new Error('Es läuft schon eine Messung');
+    if (!(o.rateHz >= 1) || !(o.seconds > 0)) throw new Error('Rate und Dauer angeben');
+    this.stopWatch();
+    this.daqBusy = true;
+    const block = o.mode === DaqMode.Block;
+    const pairs = block ? Math.min(2688, Math.max(1, Math.round(o.rateHz * o.seconds))) : 0;
+    const meter = new DaqMeter(false), stats = new DaqStats(), sleep = (t: number) => new Promise(r => setTimeout(r, t));
+    let failed: Error | undefined, state: DaqState | undefined;
+    dev.onStreamBlock = b => { try { stats.add(meter.feed(b, performance.now())); } catch { meter.errors++; } };
+    this.onDaq = s => { if (s instanceof Error) failed = s; else state = s; };
+    try {
+      await dev.send(encode.daqConfig({ rateHz: o.rateHz, inputs: 3, outputs: 0, mode: o.mode, pairs, oversampling: 0, sampleTime: 0 }));
+      await dev.send(encode.daqStart());
+      const t0 = performance.now(), limit = block ? o.seconds * 1000 + 2000 : o.seconds * 1000;
+      while (performance.now() - t0 < limit && !failed && !meter.last) {
+        await sleep(100);
+        progress(`läuft … ${meter.pairs} Wertepaare`);
+      }
+      await dev.send(encode.daqStop());
+      await sleep(200);
+      if (failed) throw failed;
+      const v = (k: 0 | 1) => {
+        const c = stats.channel(k);
+        return `${daqVolts(c.mean).toFixed(3)} V (${daqVolts(c.min).toFixed(3)} … ${daqVolts(c.max).toFixed(3)})`;
+      };
+      const rate = state ? `${state.rateHz.toFixed(1)} Hz` : `${o.rateHz} Hz`;
+      const fill = state ? `, Ring höchstens ${(state.fillPermille / 10).toFixed(0)} %` : '';
+      return `${meter.pairs} Wertepaare mit ${rate}, Lücken: ${meter.gaps}${fill}. PA1: ${v(0)}, PB2: ${v(1)}`;
+    } finally {
+      dev.onStreamBlock = () => {};
+      this.onDaq = undefined;
+      this.daqBusy = false;
+    }
   }
 
   /** Testmuster über den Strom-Endpunkt: Durchsatz, Lücken und Fehler. Ergebnis als Text. */

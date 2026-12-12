@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { hostCc } from './host-cc';
-import { DAQ_BLOCK_PAIRS, DaqFlag, DaqMeter, parseDaqBlock, testPatternErrors } from '../src/hw/daq';
+import { DAQ_BLOCK_PAIRS, DaqFlag, DaqMeter, DaqStats, daqVolts, parseDaqBlock, testPatternErrors } from '../src/hw/daq';
 
 const fw = resolve(__dirname, '../../firmware');
 let blocks: Uint8Array[] = [];
@@ -63,5 +63,16 @@ describe('Messkarte: Blöcke des Messstroms', () => {
     m.feed(blocks[2], 20);     // Verlust gemeldet, Muster passt nicht
     expect(m.gaps).toBe(2);
     expect(m.errors).toBeGreaterThan(0);
+  });
+
+  it('Kennwerte je Eingang über mehrere Blöcke (Messen im Gerätemonitor)', () => {
+    const stats = new DaqStats();
+    expect(stats.channel(0)).toEqual({ n: 0, min: 0, max: 0, mean: 0 });
+    stats.add({ first: 0, count: 2, flags: 0, format: 0, in1: Uint16Array.from([100, 300]), in2: Uint16Array.from([4095, 0]) });
+    stats.add({ first: 2, count: 1, flags: 0, format: 0, in1: Uint16Array.from([200]), in2: Uint16Array.from([2048]) });
+    expect(stats.channel(0)).toEqual({ n: 3, min: 100, max: 300, mean: 200 });
+    expect(stats.channel(1)).toEqual({ n: 3, min: 0, max: 4095, mean: (4095 + 2048) / 3 });
+    expect(daqVolts(4095)).toBeCloseTo(3.3, 6);
+    expect(daqVolts(0)).toBe(0);
   });
 });
