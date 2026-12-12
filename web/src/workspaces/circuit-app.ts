@@ -1,7 +1,7 @@
 // Ansicht für Schaltungen (SPICE-Netzlisten, *.cir) wie in LTspice: links die Netzliste, rechts die Diagramme.
 // „Simulieren“ (F5) rechnet im Skript-Worker mit Spice(...) aus der Skript-API (dotnet/MatPerfekt.Compiler/Api/Circuit.cs,
 // Rechenkern SpiceSharp); das Ergebnis liegt danach als Variable „schaltung“ im Workspace, zum Weiterrechnen im Command Window.
-import { LitElement, html } from 'lit';
+import { LitElement, html, nothing } from 'lit';
 import { customElement, query, state } from 'lit/decorators.js';
 import type { WorkspaceApp } from '@klaus-liebler/ui-shell/shell/workspace-app.ts';
 import { setAppStatus } from '@klaus-liebler/ui-shell/shell/status-bar.ts';
@@ -21,6 +21,8 @@ export class CircuitApp extends LitElement implements WorkspaceApp {
   @state() private dialect: SpiceDialect = 'LTspice';
   private editor?: Monaco.editor.IStandaloneCodeEditor;
   @state() private pos = { lineNumber: 1, column: 1 };
+  /** Diagramme nur, solange die Ansicht sichtbar ist: sonst zeichnet die verdeckte script-figures jedes Skriptdiagramm mit. */
+  @state() private shown = false;
 
   protected createRenderRoot() { return this; }
   connectedCallback() { super.connectedCallback(); scripts.subscribe(() => this.requestUpdate()); }
@@ -37,8 +39,8 @@ export class CircuitApp extends LitElement implements WorkspaceApp {
     e.onDidChangeCursorPosition(x => { this.pos = x.position; });
   }
 
-  onShow() { if (this.editor) this.editor.layout(); else void this.createEditor(); }
-  onHide() {}
+  onShow() { this.shown = true; if (this.editor) this.editor.layout(); else void this.createEditor(); }
+  onHide() { this.shown = false; }
 
   showDoc(d: TextDoc | undefined) {
     if (this.doc && this.editor) this.doc.view = this.editor.saveViewState();
@@ -88,6 +90,6 @@ export class CircuitApp extends LitElement implements WorkspaceApp {
   }
 
   render() {
-    return html`<div class="sa-editor"></div><script-figures class="sa-figs sa-side"></script-figures>`;
+    return html`<div class="sa-editor"></div>${this.shown ? html`<script-figures class="sa-figs sa-side"></script-figures>` : nothing}`;
   }
 }
