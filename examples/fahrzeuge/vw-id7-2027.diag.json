@@ -11,6 +11,7 @@
     "protokoll": "UDS (ISO 14229) über ISO-TP am Diagnosestecker, über das Gateway",
     "bitrate": "automatisch erkennen",
     "kennungen": "11 Bit; Antwort = Anfrage + 0x6A (VW), zu prüfen",
+    "antwort_versatz": "0x6A",
     "quelle": "opendbc: VOLKSWAGEN_RX_OFFSET = 0x6a",
     "sfd": "SFD2",
     "sfd_quelle": "carista: Seitentitel „ID.7 1st gen (SFD2)“, Anpassen „Not available“; rosstech-sfd: Lesen nicht betroffen, Codierung/Anpassung/Grundeinstellung/Stellglieddiagnose geschützt, SFD2 verlangt signierte Botschaften",

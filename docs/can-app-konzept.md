@@ -1,6 +1,6 @@
 # Konzept: CAN-Analyse, OBD-2 und ISOBUS in MatPerfekt
 
-Stand 11.12.2026, Umsetzung läuft (B1 CAN-Hub, B2 App CAN-Analyse, B3/B3b CANopen, B4 Diagnoseschicht fertig). Vorbild ist [CANgaroo](https://github.com/Schildkroet/CANgaroo), ein
+Stand 11.12.2026, Umsetzung läuft (B1 CAN-Hub, B2 App CAN-Analyse, B3/B3b CANopen, B4 Diagnoseschicht, B5 OBD-2 fertig). Vorbild ist [CANgaroo](https://github.com/Schildkroet/CANgaroo), ein
 quelloffener CAN-Analysator (Qt, Desktop). Ziel: dieselben Funktionen als App in MatPerfekt, im Browser, mit den
 Adaptern, die MatPerfekt schon über WebUSB und Web Serial anspricht, und mit C# statt Python als Skriptsprache.
 Dazu vollständige Diagnose und Einstellmöglichkeit für **OBD-2** (Fahrzeug) und **ISOBUS** (Landtechnik), beide mit
@@ -278,7 +278,7 @@ werden einmal gebaut und von beiden Apps, vom Skript und von Blöcken benutzt.
 | Transport | ISO-TP (ISO 15765-2: Einzel-, Erst-, Folge-, Flusssteuerungs-Frame, STmin, Blockgröße), J1939-21-TP (BAM, RTS/CTS, bis 1785 Byte), ISO 11783-3-ETP (bis 117 MB, für Objektpools und Dateien) | TypeScript am CAN-Hub (`hw/diag/`) | Zeitgrenzen im Bereich 50 … 1000 ms für Flusssteuerung und CTS; der Hauptthread reagiert sofort, der Skript-Worker kann gerade rechnen |
 | Netz | J1939-81/ISO 11783-5 Adressvergabe (NAME, Address Claim, Request for Address Claim, Konflikt), Liste der Teilnehmer | TypeScript am Hub | Auf eine Anfrage muss innerhalb fester Zeit geantwortet werden |
 | Anwendung | OBD-Dienste, UDS-Dienste, J1939-73-Diagnosebotschaften (DM1 …), ISOBUS-Prozessdaten | C# (`Shared/Diag/`) für Skript und Auswertung, TypeScript für die Anzeige | wie DBC heute |
-| Inhalte | OBD-PIDs mit Formel und Einheit, Fehlercode-Texte, SPN/FMI, ISOBUS-DDIs | **Datentabellen (JSON)** in `web/public/diag/`, gelesen von TS und C# | Eine Quelle statt doppeltem Code; erweiterbar ohne Programmieren |
+| Inhalte | OBD-PIDs mit Formel und Einheit, Fehlercode-Texte, SPN/FMI, ISOBUS-DDIs | **Datentabellen (JSON)** in `web/src/can/diag-tables/`, gelesen von TS und C# | Eine Quelle statt doppeltem Code; erweiterbar ohne Programmieren |
 
 - Ein **Diagnose-Kanal** ist ein Kanal des Hubs mit einer Rolle: OBD-Tester, UDS-Tester, J1939-Knoten oder ISOBUS-
   Teilnehmer (mit eigenem NAME und eigener Adresse). Die Sendesperre „nur mithören“ gilt weiter: Dann wird nur
@@ -558,7 +558,7 @@ Entscheidungen bei der Umsetzung (Claude, 11.12.2026; ändern Klaus' Ziel nicht,
 | B3 | **CANopen** (Abschnitt 15): App „CANopen“, NMT, Heartbeat/Node Guarding, EMCY, SYNC, SDO-Client, EDS/DCF, PDOs im Trace und in der Ansicht, virtueller Knoten und virtuelle FCU | CANopen-Netze einrichten und beobachten (fertig) |
 | B3b | CANopen in C#: Blöcke „CANopen PDO empfangen/senden“, „CANopen SDO lesen“ | CANopen im Modell und Echtzeitlauf (fertig) |
 | B4 | Diagnoseschicht: ISO-TP, J1939-TP, Adressvergabe, J1939-Ansicht im Trace, virtuelle Steuergeräte ([can-diagnose.md](can-diagnose.md)) | Grundlage für OBD und ISOBUS (fertig, ohne ETP) |
-| B5 | Modus OBD-2: Live-Daten (Dienst 01), Fehlerspeicher (03/07/0A/04), Fahrzeugdaten (09), `Obd` im Skript, Block „OBD-PID lesen“ | OBD-2 vollständig im genormten Teil |
+| B5 | Modus OBD-2: Live-Daten (Dienst 01), Fehlerspeicher (03/07/0A/04), Fahrzeugdaten (09), `Obd` im Skript, Block „OBD-PID lesen“ | Modus fertig ([can-obd.md](can-obd.md)), ohne Dienste 02 und 06; `Obd` im Skript mit B8, Block „OBD-PID lesen“ offen |
 | B6 | Modus ISOBUS: Teilnehmerliste, DM1/DM2/DM3/DM11, Identifikation, `Isobus` im Skript, Maschinendaten als Signale | ISOBUS-Diagnose |
 | B7 | Sendeliste mit DBC-Signalen, Signale/Graphen, Buslast, Daten-Inspektor | Grundausstattung von CANgaroo |
 | B8 | C#-Skripte mit `Can`-API (ereignisgesteuert) und `CanOpen` (Eds, Sdo, OnPdo, OnEmcy), Autostart, Doku-Beispiele; ASC und CSV | Python-Skripting ersetzt |

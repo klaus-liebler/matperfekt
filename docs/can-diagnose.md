@@ -2,7 +2,7 @@
 
 Über CAN mit 8 Byte je Botschaft laufen höhere Protokolle: **ISO-TP** (ISO 15765-2) trägt OBD-2 und UDS im Fahrzeug,
 **J1939** mit seinem Transportprotokoll trägt Nutzfahrzeuge und ISOBUS. MatPerfekt deutet beide im Trace und bringt
-virtuelle Steuergeräte mit. Die Modi OBD-2 und ISOBUS bauen darauf auf und folgen.
+virtuelle Steuergeräte mit. Der Modus OBD-2 baut darauf auf ([can-obd.md](can-obd.md)), ISOBUS folgt.
 
 ## Im Trace
 
@@ -10,7 +10,7 @@ Reiter **Trace**, Gruppe **Protokoll** (in der Messung `trace.protokoll`: `ohne`
 
 | Protokoll | Zusätzliche Spalte | Zusammengesetzte Botschaften (unter dem Trace) |
 |---|---|---|
-| ISO-TP | Art des Rahmens, Länge, Flusssteuerung | Antworten über mehrere Rahmen, z. B. die Fahrgestellnummer |
+| ISO-TP | Dienst im Klartext (Anfrage, Antwort, Ablehnung mit Grund), bei Teilen langer Botschaften die Art des Rahmens | Antworten über mehrere Rahmen, z. B. die Fahrgestellnummer |
 | J1939 | Parametergruppe (PGN), Quelle → Ziel, Anfrage, NAME bei der Adressvergabe | Botschaften über 8 Byte, z. B. DM1 mit mehreren Fehlern |
 
 Das Mithören sendet nie etwas und geht auch an Kanälen mit „nur mithören“. ISO-TP wird nur auf üblichen Diagnosekennungen
@@ -28,10 +28,10 @@ die Messung läuft, und nie an einem echten Adapter. In der Datei:
 
 | Art | Verhalten (alle Werte ausgedacht) |
 |---|---|
-| `obd` | hört auf 7DFh und 7E0h, antwortet auf 7E8h: Dienst 01 (PID 00, 01, 04, 05, 0C, 0D, 11), 03, 04, 07 und 09 (Fahrgestellnummer); ein gespeicherter Fehler P0301 |
+| `obd` | hört auf 7DFh und 7E0h, antwortet auf 7E8h: Dienst 01 (PID 00, 01, 04, 05, 0C, 0D, 11), 03, 04, 07 und 09 (Fahrgestellnummer); ein gespeicherter Fehler P0301. Dazu UDS am Motor, an einem Komfortsystem (710h/77Ah) und einem Airbag (715h/77Fh), passend zur Vorlage `examples/fahrzeuge/virtuell.diag.json` |
 | `j1939` | beansprucht Adresse 80h, meldet jede Sekunde DM1 mit zwei Fehlern (über das Transportprotokoll), nennt auf Anfrage seine Software |
 
-Ausprobieren: OBD-2-Steuergerät einschalten, Protokoll ISO-TP, Start, dann `7DF#02010C5555555555` senden (Drehzahl).
+Ausprobieren: Virtuelles Fahrzeug einschalten, Protokoll ISO-TP, Start, dann `7DF#02010C5555555555` senden (Drehzahl).
 
 ## Im Code
 

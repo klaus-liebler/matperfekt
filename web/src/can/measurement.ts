@@ -62,6 +62,8 @@ export interface Measurement {
   puffer: number;
   /** CANopen-Netz (fehlt: kein CANopen) */
   canopen?: CanopenDef;
+  /** Modus OBD-2: Kanal (leer: der erste), Fahrzeugvorlage (mitgelieferter Name oder Datei), Live-Daten */
+  obd?: { kanal: string; vorlage: string; pids: number[]; zyklusMs: number };
   /** Virtuelle Steuergeräte; sie laufen nur an virtuellen Kanälen */
   steuergeraete?: { art: EcuKind; kanal: string }[];
   [more: string]: unknown;
@@ -125,10 +127,20 @@ export function parseMeasurement(text: string): { m: Measurement; errors: string
       return ok;
     });
   }
+  if (raw.obd !== undefined) {
+    const o = { ...NEW_OBD, ...(typeof raw.obd === 'object' && raw.obd ? raw.obd : (errors.push('obd: Objekt erwartet'), {})) } as NonNullable<Measurement['obd']>;
+    if (typeof o.kanal !== 'string') { errors.push('obd.kanal: Text erwartet'); o.kanal = ''; }
+    if (typeof o.vorlage !== 'string') { errors.push('obd.vorlage: Text erwartet'); o.vorlage = ''; }
+    if (!Array.isArray(o.pids) || o.pids.some(p => !Number.isInteger(p) || p < 1 || p > 255)) { errors.push('obd.pids: Liste ganzer Zahlen von 1 bis 255'); o.pids = []; }
+    if (!(Number.isFinite(o.zyklusMs) && o.zyklusMs >= 50)) { errors.push('obd.zyklusMs: Zahl ab 50'); o.zyklusMs = NEW_OBD.zyklusMs; }
+    m.obd = o;
+  }
   if (raw.canopen !== undefined) m.canopen = parseCanopen(raw.canopen, errors);
   return { m, errors };
 }
 
+/** Vorauswahl der Live-Daten: Drehzahl, Geschwindigkeit, Kühlmittel */
+export const NEW_OBD: NonNullable<Measurement['obd']> = { kanal: '', vorlage: '', pids: [0x0c, 0x0d, 0x05], zyklusMs: 500 };
 export const NEW_CANOPEN: CanopenDef = { kanal: '', syncMs: 0, knoten: [] };
 
 function parseCanopen(raw: unknown, errors: string[]): CanopenDef {

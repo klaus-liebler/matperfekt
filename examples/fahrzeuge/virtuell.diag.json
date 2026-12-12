@@ -1,0 +1,84 @@
+{
+  "format": "matperfekt-diag/1",
+  "fahrzeug": {
+    "marke": "MatPerfekt",
+    "modell": "virtuelles Fahrzeug",
+    "baujahr": 2026,
+    "quelle": "ausgedacht (virtuelles Fahrzeug)"
+  },
+  "diagnose": {
+    "protokoll": "OBD-2 und UDS über ISO-TP",
+    "antwort_versatz": "0x6A",
+    "sfd": "ohne",
+    "quelle": "ausgedacht (virtuelles Fahrzeug)"
+  },
+  "steuergeraete": [
+    {
+      "adresse": "01",
+      "name": "Motorelektronik",
+      "anfrage": "0x7E0",
+      "antwort": "0x7E8",
+      "quelle": "ausgedacht (virtuelles Fahrzeug)",
+      "am_fahrzeug_geprueft": true
+    },
+    {
+      "adresse": "46",
+      "name": "Komfortsystem",
+      "anfrage": "0x710",
+      "antwort": "0x77A",
+      "quelle": "ausgedacht (virtuelles Fahrzeug)",
+      "am_fahrzeug_geprueft": true
+    },
+    {
+      "adresse": "15",
+      "name": "Airbag",
+      "anfrage": "0x715",
+      "antwort": "0x77F",
+      "quelle": "ausgedacht (virtuelles Fahrzeug)",
+      "am_fahrzeug_geprueft": true,
+      "schreiben": "gesperrt (sicherheitsrelevant)"
+    }
+  ],
+  "kennungen": [
+    {
+      "did": "F187",
+      "name": "Ersatzteilnummer",
+      "typ": "ascii",
+      "lesen": true,
+      "schreiben": false,
+      "quelle": "ausgedacht (virtuelles Fahrzeug)"
+    },
+    {
+      "did": "F190",
+      "name": "Fahrzeug-Identnummer (VIN)",
+      "typ": "ascii",
+      "lesen": true,
+      "schreiben": false,
+      "quelle": "ausgedacht (virtuelles Fahrzeug)"
+    },
+    {
+      "did": "F197",
+      "name": "Systemname",
+      "typ": "ascii",
+      "lesen": true,
+      "schreiben": false,
+      "quelle": "ausgedacht (virtuelles Fahrzeug)"
+    }
+  ],
+  "einstellungen": [
+    {
+      "steuergeraet": "46",
+      "name": "Komfortblinken",
+      "art": "Codierung",
+      "kennung": "0600",
+      "byte": 1,
+      "bit": 3,
+      "werte": {
+        "1": "ein",
+        "0": "aus"
+      },
+      "quelle": "ausgedacht (virtuelles Fahrzeug)",
+      "am_fahrzeug_geprueft": true
+    }
+  ]
+}

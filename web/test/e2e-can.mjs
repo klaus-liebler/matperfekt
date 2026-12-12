@@ -78,7 +78,7 @@ try {
   check(logs.length === 1 && logs[0].split('\n').length === 5 && logs[0].includes('virtuell1 18DAF110#0102'), `Mitschnitt als .log im Projekt ${JSON.stringify(logs)}`);
   // Diagnoseschicht: virtuelles OBD-2-Steuergerät nennt die Fahrgestellnummer über mehrere Rahmen, der Trace setzt sie zusammen
   await cmd('ISO-TP').click();
-  await cmd('OBD-2-Steuergerät').click();
+  await cmd('Virtuelles Fahrzeug').click();
   await page.waitForFunction(() => document.querySelector('can-app .ca-long'));
   await page.selectOption('can-app .ca-send select', 'virtuell0');
   // Die Flusssteuerung kommt hier von Hand: erst die Anfrage, dann „weiter“

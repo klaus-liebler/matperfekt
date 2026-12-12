@@ -1,7 +1,8 @@
 // Höhere Protokolle im Trace (docs/can-diagnose.md): eine Botschaft deuten und lange Botschaften zusammensetzen.
 // Hört nur mit; Transport und Teilnehmer stehen in hw/diag.
 import type { CanFrame } from '../hw/can';
-import { describeIsoTp, IsoTpMonitor } from '../hw/diag/isotp';
+import { describeService } from './diag-services';
+import { describeIsoTp, IsoTpMonitor, parseIsoTp } from '../hw/diag/isotp';
 import { describeJ1939, J1939Monitor, pgnText } from '../hw/diag/j1939';
 
 export type TraceProtocol = 'ohne' | 'isotp' | 'j1939';
@@ -28,7 +29,7 @@ export class DiagTrace {
   add(f: CanFrame) {
     if (this.mode === 'isotp' && isDiagId(f)) {
       const d = this.iso.feed(f);
-      if (d && d.length > 7) this.push(f, f.id.toString(16).toUpperCase() + 'h', 'ISO-TP', d);
+      if (d && d.length > 7) this.push(f, f.id.toString(16).toUpperCase() + 'h', describeService(d) || 'ISO-TP', d);
     } else if (this.mode === 'j1939') {
       const m = this.j1939.feed(f);
       if (m?.long) this.push(f, m.source.toString(16).toUpperCase().padStart(2, '0') + 'h', pgnText(m.pgn), m.data);
@@ -41,6 +42,8 @@ export class DiagTrace {
 
   describe(f: CanFrame): string {
     if (this.mode === 'j1939') return describeJ1939(f);
-    return this.mode === 'isotp' && isDiagId(f) && !f.rtr && !f.err ? describeIsoTp(f.data) : '';
+    if (this.mode !== 'isotp' || !isDiagId(f) || f.rtr || f.err) return '';
+    const p = parseIsoTp(f.data), service = p?.kind === 'single' && describeService(p.data);
+    return service || describeIsoTp(f.data);
   }
 }

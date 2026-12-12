@@ -12,6 +12,7 @@
     "protokoll": "UDS (ISO 14229) über ISO-TP (ISO 15765-2) am Diagnosestecker",
     "bitrate": "automatisch erkennen (ISO 15765-4: 500 oder 250 kbit/s)",
     "kennungen": "11 Bit; Antwort = Anfrage + 0x6A, außer Motor und Getriebe (Anfrage + 8, wie OBD)",
+    "antwort_versatz": "0x6A",
     "quelle": "opendbc: VOLKSWAGEN_RX_OFFSET = 0x6a, Anfragen ohne rx_offset für engine/transmission",
     "sfd": "unbekannt, beim ersten Fahrzeugscan am Gateway (Adresse 19) prüfen",
     "sfd_quelle": "rosstech-sfd: SFD ab Modelljahr 2020/2021 je nach Modell"

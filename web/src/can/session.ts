@@ -7,6 +7,7 @@ import { AggregatedTrace, RollingTrace, TraceDbc, traceFilter, type FramePredica
 import { CanopenNetwork } from './canopen/network';
 import { createEcu, type EcuKind, type VirtualEcu } from './diag-virtual';
 import { DiagTrace } from './diag-trace';
+import { ObdDiag } from './obd';
 
 export type ChannelState = 'verbunden' | 'nicht verbunden' | 'läuft';
 
@@ -29,9 +30,11 @@ export class CanSession {
   /** Meldungen für das Protokoll der App */
   onLog?: (text: string, level?: 'info' | 'warn' | 'error') => void;
   /** Ansicht der App: Trace (CAN-Analyse) oder Netz (CANopen) */
-  view: 'trace' | 'canopen' = 'trace';
+  view: 'trace' | 'canopen' | 'obd' = 'trace';
   /** CANopen-Netz der Messung (Abschnitt canopen) */
   readonly canopen: CanopenNetwork;
+  /** Fahrzeugdiagnose der Messung (Abschnitt obd) */
+  readonly obd: ObdDiag;
   private buses = new Map<string, VirtualCanBus>();
   private off?: () => void;
   private listeners = new Set<() => void>();
@@ -40,6 +43,8 @@ export class CanSession {
     this.rolling = new RollingTrace(hub.ring);
     this.canopen = new CanopenNetwork(this);
     this.canopen.onChange(() => this.changed());
+    this.obd = new ObdDiag(this);
+    this.obd.onChange(() => this.changed());
   }
 
   onChange(l: () => void) { this.listeners.add(l); return () => { this.listeners.delete(l); }; }
@@ -58,6 +63,7 @@ export class CanSession {
     this.diag.setMode(m.trace.protokoll);
     if (this.running) this.syncEcus();
     this.setFilter();
+    await this.obd.apply(m, read);
     if (await this.canopen.apply(m, read) && this.running) this.canopen.start();
     this.changed();
   }
@@ -154,6 +160,7 @@ export class CanSession {
 
   stopMeasurement() {
     this.canopen.stop();
+    this.obd.disconnect();
     this.stopEcus();
     this.off?.(); this.off = undefined;
     this.running = false;

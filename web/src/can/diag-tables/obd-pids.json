@@ -1,0 +1,47 @@
+{
+  "hinweis": "Dienst 01: Wert = Rohwert (Big Endian) · faktor + offset. Bezeichnungen in eigenen Worten.",
+  "quellen": {
+    "wikipedia": {
+      "titel": "Wikipedia: OBD-II PIDs",
+      "url": "https://en.wikipedia.org/wiki/OBD-II_PIDs",
+      "abgerufen": "2026-12-12"
+    }
+  },
+  "pids": [
+    {"pid": "04", "name": "Motorlast (berechnet)", "bytes": 1, "faktor": 0.392156862745, "offset": 0, "einheit": "%", "quelle": "wikipedia", "beispiel": {"daten": "64", "wert": 39.215686}},
+    {"pid": "05", "name": "Kühlmitteltemperatur", "bytes": 1, "faktor": 1, "offset": -40, "einheit": "°C", "quelle": "wikipedia", "beispiel": {"daten": "64", "wert": 60}},
+    {"pid": "06", "name": "Kurzzeit-Gemischkorrektur, Bank 1", "bytes": 1, "faktor": 0.78125, "offset": -100, "einheit": "%", "quelle": "wikipedia", "beispiel": {"daten": "64", "wert": -21.875}},
+    {"pid": "0A", "name": "Kraftstoffdruck (Überdruck)", "bytes": 1, "faktor": 3, "offset": 0, "einheit": "kPa", "quelle": "wikipedia", "beispiel": {"daten": "64", "wert": 300}},
+    {"pid": "0B", "name": "Saugrohrdruck (absolut)", "bytes": 1, "faktor": 1, "offset": 0, "einheit": "kPa", "quelle": "wikipedia", "beispiel": {"daten": "64", "wert": 100}},
+    {"pid": "0C", "name": "Motordrehzahl", "bytes": 2, "faktor": 0.25, "offset": 0, "einheit": "1/min", "quelle": "wikipedia", "beispiel": {"daten": "1234", "wert": 1165.0}},
+    {"pid": "0D", "name": "Geschwindigkeit", "bytes": 1, "faktor": 1, "offset": 0, "einheit": "km/h", "quelle": "wikipedia", "beispiel": {"daten": "64", "wert": 100}},
+    {"pid": "0E", "name": "Zündzeitpunkt vor OT", "bytes": 1, "faktor": 0.5, "offset": -64, "einheit": "°", "quelle": "wikipedia", "beispiel": {"daten": "64", "wert": -14.0}},
+    {"pid": "0F", "name": "Ansauglufttemperatur", "bytes": 1, "faktor": 1, "offset": -40, "einheit": "°C", "quelle": "wikipedia", "beispiel": {"daten": "64", "wert": 60}},
+    {"pid": "10", "name": "Luftmassenstrom", "bytes": 2, "faktor": 0.01, "offset": 0, "einheit": "g/s", "quelle": "wikipedia", "beispiel": {"daten": "1234", "wert": 46.6}},
+    {"pid": "11", "name": "Drosselklappe", "bytes": 1, "faktor": 0.392156862745, "offset": 0, "einheit": "%", "quelle": "wikipedia", "beispiel": {"daten": "64", "wert": 39.215686}},
+    {"pid": "1F", "name": "Zeit seit Motorstart", "bytes": 2, "faktor": 1, "offset": 0, "einheit": "s", "quelle": "wikipedia", "beispiel": {"daten": "1234", "wert": 4660}},
+    {"pid": "21", "name": "Strecke mit Motorkontrollleuchte", "bytes": 2, "faktor": 1, "offset": 0, "einheit": "km", "quelle": "wikipedia", "beispiel": {"daten": "1234", "wert": 4660}},
+    {"pid": "2C", "name": "Abgasrückführung, Sollwert", "bytes": 1, "faktor": 0.392156862745, "offset": 0, "einheit": "%", "quelle": "wikipedia", "beispiel": {"daten": "64", "wert": 39.215686}},
+    {"pid": "2E", "name": "Tankentlüftung, Sollwert", "bytes": 1, "faktor": 0.392156862745, "offset": 0, "einheit": "%", "quelle": "wikipedia", "beispiel": {"daten": "64", "wert": 39.215686}},
+    {"pid": "2F", "name": "Tankfüllstand", "bytes": 1, "faktor": 0.392156862745, "offset": 0, "einheit": "%", "quelle": "wikipedia", "beispiel": {"daten": "64", "wert": 39.215686}},
+    {"pid": "30", "name": "Warmläufe seit dem Löschen", "bytes": 1, "faktor": 1, "offset": 0, "einheit": "", "quelle": "wikipedia", "beispiel": {"daten": "64", "wert": 100}},
+    {"pid": "31", "name": "Strecke seit dem Löschen", "bytes": 2, "faktor": 1, "offset": 0, "einheit": "km", "quelle": "wikipedia", "beispiel": {"daten": "1234", "wert": 4660}},
+    {"pid": "33", "name": "Luftdruck (absolut)", "bytes": 1, "faktor": 1, "offset": 0, "einheit": "kPa", "quelle": "wikipedia", "beispiel": {"daten": "64", "wert": 100}},
+    {"pid": "42", "name": "Spannung am Steuergerät", "bytes": 2, "faktor": 0.001, "offset": 0, "einheit": "V", "quelle": "wikipedia", "beispiel": {"daten": "1234", "wert": 4.66}},
+    {"pid": "43", "name": "Motorlast (absolut)", "bytes": 2, "faktor": 0.392156862745, "offset": 0, "einheit": "%", "quelle": "wikipedia", "beispiel": {"daten": "1234", "wert": 1827.45098}},
+    {"pid": "44", "name": "Luftverhältnis, Sollwert", "bytes": 2, "faktor": 3.0517578e-05, "offset": 0, "einheit": "", "quelle": "wikipedia", "beispiel": {"daten": "1234", "wert": 0.142212}},
+    {"pid": "45", "name": "Drosselklappe (relativ)", "bytes": 1, "faktor": 0.392156862745, "offset": 0, "einheit": "%", "quelle": "wikipedia", "beispiel": {"daten": "64", "wert": 39.215686}},
+    {"pid": "46", "name": "Umgebungstemperatur", "bytes": 1, "faktor": 1, "offset": -40, "einheit": "°C", "quelle": "wikipedia", "beispiel": {"daten": "64", "wert": 60}},
+    {"pid": "47", "name": "Drosselklappe B (absolut)", "bytes": 1, "faktor": 0.392156862745, "offset": 0, "einheit": "%", "quelle": "wikipedia", "beispiel": {"daten": "64", "wert": 39.215686}},
+    {"pid": "4D", "name": "Laufzeit mit Motorkontrollleuchte", "bytes": 2, "faktor": 1, "offset": 0, "einheit": "min", "quelle": "wikipedia", "beispiel": {"daten": "1234", "wert": 4660}},
+    {"pid": "52", "name": "Ethanolanteil", "bytes": 1, "faktor": 0.392156862745, "offset": 0, "einheit": "%", "quelle": "wikipedia", "beispiel": {"daten": "64", "wert": 39.215686}},
+    {"pid": "59", "name": "Kraftstoffdruck im Verteilerrohr (absolut)", "bytes": 2, "faktor": 10, "offset": 0, "einheit": "kPa", "quelle": "wikipedia", "beispiel": {"daten": "1234", "wert": 46600}},
+    {"pid": "5A", "name": "Fahrpedal (relativ)", "bytes": 1, "faktor": 0.392156862745, "offset": 0, "einheit": "%", "quelle": "wikipedia", "beispiel": {"daten": "64", "wert": 39.215686}},
+    {"pid": "5B", "name": "Ladezustand der Hybridbatterie", "bytes": 1, "faktor": 0.392156862745, "offset": 0, "einheit": "%", "quelle": "wikipedia", "beispiel": {"daten": "64", "wert": 39.215686}},
+    {"pid": "5C", "name": "Motoröltemperatur", "bytes": 1, "faktor": 1, "offset": -40, "einheit": "°C", "quelle": "wikipedia", "beispiel": {"daten": "64", "wert": 60}},
+    {"pid": "5E", "name": "Kraftstoffverbrauch", "bytes": 2, "faktor": 0.05, "offset": 0, "einheit": "L/h", "quelle": "wikipedia", "beispiel": {"daten": "1234", "wert": 233.0}},
+    {"pid": "61", "name": "Drehmoment, Fahrerwunsch", "bytes": 1, "faktor": 1, "offset": -125, "einheit": "%", "quelle": "wikipedia", "beispiel": {"daten": "64", "wert": -25}},
+    {"pid": "62", "name": "Drehmoment, Istwert", "bytes": 1, "faktor": 1, "offset": -125, "einheit": "%", "quelle": "wikipedia", "beispiel": {"daten": "64", "wert": -25}},
+    {"pid": "63", "name": "Bezugsdrehmoment", "bytes": 2, "faktor": 1, "offset": 0, "einheit": "N·m", "quelle": "wikipedia", "beispiel": {"daten": "1234", "wert": 4660}}
+  ]
+}

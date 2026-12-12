@@ -148,7 +148,8 @@ describe('virtuelle Steuergeräte', () => {
     expect(await ask(1, 0)).toEqual([0x41, 0, 0x98, 0x18, 0x80, 0]);
     expect(String.fromCharCode(...(await ask(9, 2)).slice(3))).toBe(ecu.vin);
     expect(await ask(3)).toEqual([0x43, 1, 3, 1]);
-    expect(await ask(0x22, 0xf1, 0x90)).toEqual([0x7f, 0x22, 0x11]);
+    expect(await ask(0x23, 0xf1, 0x90)).toEqual([0x7f, 0x23, 0x11]);
+    expect(await ask(0x22, 0xf1, 0x90)).toEqual([0x62, 0xf1, 0x90, ...new TextEncoder().encode(ecu.vin)]);
     await ask(4);
     expect(await ask(3)).toEqual([0x43, 0]);
     expect(dtcBytes('U0100')).toEqual([0xc1, 0]);
@@ -173,7 +174,7 @@ describe('virtuelle Steuergeräte', () => {
     const t = new IsoTpLink(channelPort(s.hub, 'virtuell0'), { txId: 0x7e0, rxId: 0x7e8 });
     await t.send(Uint8Array.of(9, 2)); await vi.advanceTimersByTimeAsync(50);
     expect(s.diag.long.map(l => [l.from, l.data.length])).toEqual([['7E8h', 20]]);
-    expect(s.diag.describe(s.hub.ring.get(0))).toBe('Einzelbotschaft, 2 Byte');
+    expect(s.diag.describe(s.hub.ring.get(0))).toBe('Anfrage 09 Fahrzeugdaten');
     m.steuergeraete = []; await s.apply(m, async () => '');
     expect(s.ecus.size).toBe(0);
     m.steuergeraete = [{ art: 'j1939', kanal: 'virtuell0' }]; m.trace.protokoll = 'j1939'; await s.apply(m, async () => '');

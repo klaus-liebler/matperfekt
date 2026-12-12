@@ -3,6 +3,7 @@
 import type { VirtualCanBus } from '../hw/can-hub';
 import { IsoTpLink } from '../hw/diag/isotp';
 import { J1939Node, PGN, type DeviceName } from '../hw/diag/j1939';
+import { hex } from './diag-services';
 import { busPort, realTimer, type DiagPort, type Timer } from '../hw/diag/port';
 
 export interface VirtualEcu { readonly label: string; start(): void; stop(): void }
@@ -20,9 +21,12 @@ const clamp = (v: number, max: number) => Math.max(0, Math.min(max, Math.round(v
 /** OBD-2-Motorsteuergerät: Anfragen an alle (7DFh) oder gezielt (7E0h), Antworten auf 7E8h */
 export class ObdEcu implements VirtualEcu {
   readonly label = 'OBD-2-Motorsteuergerät (7E0h/7E8h)';
+  private uds = new UdsData({ 0xf187: 'MP 906 001', 0xf190: 'MATPERFEKT0000001', 0xf197: 'MOTOR VIRTUELL' });
   /** Physikalische Werte: Last %, Kühlmittel °C, Drehzahl 1/min, Geschwindigkeit km/h, Drosselklappe % */
   values = { load: 25, coolant: 88, rpm: 850, speed: 0, throttle: 12 };
   dtcs = ['P0301'];
+  /** Permanente Fehler löscht Dienst 04 nicht */
+  permanent = ['P0420'];
   vin = 'MATPERFEKT0000001';
   private link?: IsoTpLink;
   private off?: () => void;
@@ -72,11 +76,66 @@ export class ObdEcu implements VirtualEcu {
     }
     if (q[0] === 0x03) return Uint8Array.of(0x43, this.dtcs.length, ...codes());
     if (q[0] === 0x07) return Uint8Array.of(0x47, 0);
+    if (q[0] === 0x0a) return Uint8Array.of(0x4a, this.permanent.length, ...this.permanent.flatMap(dtcBytes));
     if (q[0] === 0x04) { this.dtcs = []; return Uint8Array.of(0x44); }
     if (q[0] === 0x09 && q[1] === 0x00) return Uint8Array.of(0x49, 0, 0x40, 0, 0, 0);
     if (q[0] === 0x09 && q[1] === 0x02) return Uint8Array.of(0x49, 2, 1, ...new TextEncoder().encode(this.vin));
+    return this.uds.respond(q);
+  }
+}
+
+/** UDS-Teil eines virtuellen Steuergeräts: Kennungen lesen, in der erweiterten Sitzung schreiben, Fehlerspeicher */
+class UdsData {
+  private data = new Map<number, Uint8Array>();
+  private session = 1;
+  constructor(texts: Record<number, string>, readonly writable: Record<number, number[]> = {}, public dtcs: [string, number, number][] = []) {
+    for (const [k, t] of Object.entries(texts)) this.data.set(+k, new TextEncoder().encode(t));
+    for (const [k, b] of Object.entries(writable)) this.data.set(+k, Uint8Array.from(b));
+  }
+  respond(q: Uint8Array): Uint8Array | undefined {
+    const no = (c: number) => Uint8Array.of(0x7f, q[0], c), did = q[1] << 8 | q[2];
+    switch (q[0]) {
+      case 0x3e: return Uint8Array.of(0x7e, 0);
+      case 0x10: if (q[1] !== 1 && q[1] !== 3) return no(0x12); this.session = q[1]; return Uint8Array.of(0x50, q[1], 0, 50, 1, 0xf4);
+      case 0x22: { const d = this.data.get(did); return q.length === 3 && d ? Uint8Array.of(0x62, q[1], q[2], ...d) : no(0x31); }
+      case 0x2e:
+        if (this.session !== 3) return no(0x7f);
+        if (!(did in this.writable)) return no(0x31);
+        if (q.length - 3 !== this.data.get(did)!.length) return no(0x13);
+        this.data.set(did, q.slice(3));
+        return Uint8Array.of(0x6e, q[1], q[2]);
+      case 0x19: return q[1] === 2 ? Uint8Array.of(0x59, 2, 0xff, ...this.dtcs.flatMap(([c, type, s]) => [...dtcBytes(c), type, s])) : no(0x12);
+    }
     return undefined;
   }
+}
+
+/** Steuergerät nur mit UDS, gezielt angesprochen */
+export class UdsEcu implements VirtualEcu {
+  readonly label: string;
+  private link?: IsoTpLink;
+  constructor(private bus: VirtualCanBus, private tx: number, private rx: number, private data: UdsData, private timer: Timer = realTimer) { this.label = `UDS-Steuergerät ${hex(rx, 3)}h`; }
+  start() {
+    if (this.link) return;
+    this.link = new IsoTpLink(busPort(this.bus), { txId: this.tx, rxId: this.rx, timer: this.timer });
+    this.link.onMessage = q => { this.link?.send(this.data.respond(q) ?? Uint8Array.of(0x7f, q[0], 0x11)).catch(() => {}); };
+  }
+  stop() { this.link?.close(); this.link = undefined; }
+}
+
+/** Virtuelles Fahrzeug zur Vorlage examples/fahrzeuge/virtuell.diag.json: Motor, Komfortsystem, Airbag */
+export class VirtualCar implements VirtualEcu {
+  readonly label = 'virtuelles Fahrzeug';
+  readonly engine: ObdEcu;
+  private all: VirtualEcu[];
+  constructor(bus: VirtualCanBus, timer: Timer = realTimer) {
+    this.engine = new ObdEcu(bus, timer);
+    this.all = [this.engine,
+      new UdsEcu(bus, 0x77a, 0x710, new UdsData({ 0xf187: 'MP 959 046', 0xf197: 'KOMFORT VIRTUELL' }, { 0x0600: [0x12, 0x08, 0x40] }, [['B1000', 0x11, 0x08]]), timer),
+      new UdsEcu(bus, 0x77f, 0x715, new UdsData({ 0xf187: 'MP 959 015', 0xf197: 'AIRBAG VIRTUELL' }), timer)];
+  }
+  start() { for (const e of this.all) e.start(); }
+  stop() { for (const e of this.all) e.stop(); }
 }
 
 export interface J1939Fault { spn: number; fmi: number; count: number }
@@ -110,6 +169,6 @@ export class J1939Device implements VirtualEcu {
   }
 }
 
-export const ECU_KINDS = { obd: 'OBD-2-Steuergerät', j1939: 'J1939-Teilnehmer' } as const;
+export const ECU_KINDS = { obd: 'Virtuelles Fahrzeug', j1939: 'J1939-Teilnehmer' } as const;
 export type EcuKind = keyof typeof ECU_KINDS;
-export const createEcu = (art: EcuKind, bus: VirtualCanBus): VirtualEcu => art === 'obd' ? new ObdEcu(bus) : new J1939Device(bus);
+export const createEcu = (art: EcuKind, bus: VirtualCanBus): VirtualEcu => art === 'obd' ? new VirtualCar(bus) : new J1939Device(bus);
