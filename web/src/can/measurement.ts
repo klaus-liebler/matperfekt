@@ -71,7 +71,9 @@ export interface TxRow {
 }
 
 /** Modus „Signale“: gewählte Verläufe und ihre Darstellung */
-export interface SignalsDef { liste: string[]; /** gezeigte Sekunden, 0: alles */ fensterS: number; darstellung: 'getrennt' | 'gemeinsam' | 'xy' }
+/** Anzeige eines Signals; min und max fehlen: Bereich aus DBC, Prozent oder Messung. Lampe: ab schwelle (0,5), farbe 0 … 3 */
+export interface GaugeDef { art: 'balken' | 'lampe' | 'rund'; min?: number; max?: number; schwelle?: number; farbe?: number }
+export interface SignalsDef { /** Anzeigen je Signal, zusätzlich zum Verlauf */ anzeigen?: Record<string, GaugeDef>; liste: string[]; /** gezeigte Sekunden, 0: alles */ fensterS: number; darstellung: 'getrennt' | 'gemeinsam' | 'xy' }
 
 export interface Measurement {
   format: 'matperfekt-can/1';
@@ -191,6 +193,13 @@ export function parseMeasurement(text: string): { m: Measurement; errors: string
     s.liste = [...new Set(s.liste)];
     if (!(Number.isFinite(s.fensterS) && s.fensterS >= 0)) { errors.push('signale.fensterS: Zahl ab 0'); s.fensterS = NEW_SIGNALS.fensterS; }
     if (!['getrennt', 'gemeinsam', 'xy'].includes(s.darstellung)) { errors.push('signale.darstellung: getrennt, gemeinsam oder xy'); s.darstellung = 'getrennt'; }
+    if (s.anzeigen !== undefined) {
+      if (!s.anzeigen || typeof s.anzeigen !== 'object' || Array.isArray(s.anzeigen)) { errors.push('signale.anzeigen: Objekt je Signalname erwartet'); delete s.anzeigen; }
+      else for (const [k, a] of Object.entries(s.anzeigen)) {
+        const ok = a && ['balken', 'lampe', 'rund'].includes(a.art) && [a.min, a.max, a.schwelle, a.farbe].every(v => v === undefined || Number.isFinite(v));
+        if (!ok) { errors.push(`signale.anzeigen „${k}“: art balken, lampe oder rund; min, max, schwelle, farbe als Zahl`); delete s.anzeigen[k]; }
+      }
+    }
     m.signale = s;
   }
   if (raw.canopen !== undefined) m.canopen = parseCanopen(raw.canopen, errors);

@@ -235,6 +235,9 @@ export class CanApp extends LitElement implements WorkspaceApp {
       ...(s.view === 'signale' ? [<RibbonTab>{ id: 'can-signals', label: 'Signale', contextual: { color: SIGNALS_COLOR }, groups: [
         { label: 'Darstellung', commands: ([['getrennt', 'Getrennt', 'Ein Diagramm je Signal, gemeinsame Zeitachse'], ['gemeinsam', 'Gemeinsam', 'Alle Signale in einem Diagramm'], ['xy', 'XY', 'Das erste gewählte Signal ist die x-Achse']] as const).map(([k, label, title]) => ({ id: `sg-${k}`, label, icon: 'chart' as const, size: 'small' as const, active: sg.darstellung === k, disabled: !m, title, run: () => void this.sgView?.change({ darstellung: k }) })) },
         { label: 'Zeitfenster', commands: WINDOWS.map(w => ({ id: `sg-window-${w}`, label: w ? `${w} s` : 'Alles', icon: 'delay' as const, size: 'small' as const, active: sg.fensterS === w, disabled: !m, title: w ? `Die letzten ${w} Sekunden` : 'Die ganze Messung', run: () => void this.sgView?.change({ fensterS: w }) })) },
+        { label: 'Fenster', commands: [
+          { id: 'sg-undock', label: this.sgView?.undocked ? 'Andocken' : 'Abdocken', icon: 'fullscreen', active: !!this.sgView?.undocked, disabled: !m, title: 'Anzeigen und Diagramm in ein eigenes Browserfenster, etwa auf dem zweiten Bildschirm. Es läuft auch in den anderen Modi weiter und schließt mit der Messung', run: () => this.sgView?.undock() },
+        ] },
         { label: 'Weitergeben', commands: [
           { id: 'sg-workspace', label: 'In den Workspace', icon: 'terminal', disabled: !s.signals.chosen().length, title: 'Je gewähltem Signal eine TimeSeries für Skripte. Beim Stopp kommt die Messung außerdem in den Daten-Inspektor', run: () => this.sgView?.toWorkspace() },
           { id: 'sg-png', label: 'PNG', icon: 'save', size: 'small', disabled: !s.signals.chosen().length, title: 'Diagramm als Bild', run: () => void this.sgView?.saveImage('png') },
@@ -376,7 +379,7 @@ export class CanApp extends LitElement implements WorkspaceApp {
         <tbody>${m.kanaele.map(c => this.channelRow(c))}</tbody></table>
         ${this.autostartRow(m)}</div>
       ${this.session.view === 'senden' ? html`<tx-view .session=${this.session} .edit=${(c: (m: Measurement) => void) => this.edit(c)}></tx-view>`
-        : this.session.view === 'signale' ? html`<signals-view .session=${this.session} .edit=${(c: (m: Measurement) => void) => this.edit(c)}></signals-view>`
+        : this.session.view === 'signale' ? html`<signals-view .session=${this.session} .onDock=${() => { this.tick++; }} .edit=${(c: (m: Measurement) => void) => this.edit(c)}></signals-view>`
         : this.session.view === 'canopen' ? html`<canopen-view @co-select=${() => { this.tick++; }} .session=${this.session} .edit=${(c: (m: Measurement) => void) => this.edit(c)}></canopen-view>`
         : this.session.view === 'obd' ? html`<obd-view .session=${this.session} .edit=${(c: (m: Measurement) => void) => this.edit(c)}></obd-view>`
         : this.session.view === 'isobus' ? html`<isobus-view @ib-select=${() => { this.tick++; }} .session=${this.session} .edit=${(c: (m: Measurement) => void) => this.edit(c)}></isobus-view>` : this.traceView(m)}

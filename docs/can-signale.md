@@ -44,6 +44,11 @@ sobald der erste gekommen ist.
 
 - **Darstellung**: getrennt untereinander, gemeinsam oder XY (das erste gewählte Signal ist x)
 - **Zeitfenster**: die letzten 5 bis 300 s oder alles. Je Signal bleiben 200 000 Werte
+- **Anzeige** (letzte Spalte der Tabelle): Balken, Lampe oder Rundinstrument zusätzlich zum Verlauf. Die Skala kommt aus dem
+  Bereich in der DBC, bei Prozent 0 bis 100, sonst aus den bisherigen Werten; eigene Grenzen eintragen geht immer. Ein Wert
+  außerhalb der Skala steht rot. Die Lampe leuchtet ab der Schwelle
+- **Abdocken**: Anzeigen und Diagramm in ein eigenes Browserfenster, etwa auf dem zweiten Bildschirm. Es läuft in den anderen
+  Modi weiter und schließt mit der Messung. Der Browser muss Pop-ups für die Seite erlauben
 - **Messlinie**: Klick ins Diagramm, nochmal darauf entfernt sie
 - **Stopp** legt die gewählten Signale als Lauf in den **Daten-Inspektor**: Messungen überlagern, vergleichen, als CSV speichern
 - **In den Workspace**: je Signal eine `TimeSeries`, z. B. `Motor_Drehzahl`, für Skripte. Dazu PNG und SVG
@@ -59,13 +64,12 @@ liegt dort etwas zu niedrig. Fehlerbotschaften zählen nicht richtig mit, weil i
   { "kanal": "virtuell0", "botschaft": "Motor", "signale": { "Drehzahl": 1000, "Gang": 3 }, "zyklusMs": 100, "aktiv": true },
   { "kanal": "virtuell0", "botschaft": "123#0000", "zyklusMs": 0, "aktiv": false, "taste": "a", "zaehlerByte": 1 }
 ],
-"signale": { "liste": ["virtuell0/Motor.Drehzahl", "virtuell0/Buslast"], "fensterS": 20, "darstellung": "getrennt" }
+"signale": { "liste": ["virtuell0/Motor.Drehzahl", "virtuell0/Buslast"], "fensterS": 20, "darstellung": "getrennt",
+  "anzeigen": { "virtuell0/Motor.Drehzahl": { "art": "rund", "max": 4000 }, "virtuell0/Buslast": { "art": "balken" } } }
 ```
 
 ## Im Code
 
 - `web/src/can/txlist.ts` (Sendeliste), `can/signals.ts` (Verläufe, Buslast), `hw/dbc-view.ts` (`encodeSignal`)
-- `web/src/workspaces/tx-view.ts`, `workspaces/signals-view.ts`
+- `web/src/workspaces/tx-view.ts`, `workspaces/signals-view.ts`, `ui/gauges.ts` (Anzeigen)
 - Tests: `web/test/can-signals.test.ts`, e2e `web/test/e2e-can-signals.mjs`
-
-**Grenzen:** Das Diagramm lässt sich nicht abdocken. Balken, Lampe und Rundinstrument gibt es hier nicht.

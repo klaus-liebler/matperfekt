@@ -3,6 +3,7 @@
 // Alle Verläufe haben dieselbe Zeit (s seit dem Start der Messung), auch wenn die Adapter eigene Zeitstempel zählen.
 import { isFd, type CanFrame } from '../hw/can';
 import type { CanRing } from '../hw/can-hub';
+import { ticks } from '../ui/scope';
 import { decodeSignal, rawValue, type ViewSignal } from '../hw/dbc-view';
 import type { RunSignal } from '../engine/runs';
 import type { TraceDbc } from './trace';
@@ -193,6 +194,18 @@ export class SignalStore {
       }
     }
     return undefined;
+  }
+
+  /** Bereich für Balken und Rundinstrument: aus der DBC, Prozent 0 … 100, sonst aufgerundet aus den Werten */
+  range(key: string): [number, number] {
+    const ch = key.slice(0, key.indexOf('/')), name = key.slice(ch.length + 1), s = this.series.get(key);
+    for (const m of this.dbc.messages(ch)) for (const g of m.signals) if (`${m.name}.${g.name}` === name && g.min !== undefined && g.max !== undefined) return [g.min, g.max];
+    if (s?.unit === '%' && s.min >= 0 && s.max <= 100) return [0, 100];
+    if (!s?.count) return [0, 1];
+    const lo = Math.min(0, s.min), hi = Math.max(0, s.max);
+    if (lo === hi) return [0, 1];
+    const t = ticks(lo, hi, 5), step = t[1] - t[0];
+    return [Math.floor(lo / step + 1e-9) * step + 0, Math.ceil(hi / step - 1e-9) * step + 0]; // + 0 macht aus -0 eine 0
   }
 
   chosen() { return this.wanted.map(k => this.series.get(k)).filter(s => s !== undefined); }

@@ -4,7 +4,7 @@ import { frameText, type CanFrame } from '../src/hw/can';
 import { CanHub } from '../src/hw/can-hub';
 import { decodeSignal, encodeSignal, parseDbcView } from '../src/hw/dbc-view';
 import { CanSession } from '../src/can/session';
-import { classicBits, reduce, valueAt, variableNames, xyPairs } from '../src/can/signals';
+import { classicBits, reduce, SignalStore, valueAt, variableNames, xyPairs } from '../src/can/signals';
 import { signalRange, txFrame } from '../src/can/txlist';
 import { TraceDbc } from '../src/can/trace';
 import { CANOPEN_EXAMPLE, NEW_MEASUREMENT, parseMeasurement, type Measurement, type TxRow } from '../src/can/measurement';
@@ -107,6 +107,8 @@ describe('Sendeliste', () => {
     const { m, errors } = parseMeasurement(JSON.stringify({ sendeliste: [{ botschaft: '1#' }, {}, { botschaft: '1#', zyklusMs: 1, zaehlerByte: 99, taste: 'ab', signale: { a: 'x' } }], signale: { liste: ['a', 'a'], fensterS: -1, darstellung: 'x' } }));
     expect(m.sendeliste).toEqual([{ kanal: 'virtuell0', botschaft: '1#', zyklusMs: 0, aktiv: false }, { kanal: 'virtuell0', botschaft: '1#', zyklusMs: 0, aktiv: false }]);
     expect(m.signale).toEqual({ liste: ['a'], fensterS: 20, darstellung: 'getrennt' });
+    const g = parseMeasurement(JSON.stringify({ signale: { anzeigen: { a: { art: 'rund', max: 10 }, b: { art: 'torte' }, c: { art: 'lampe', schwelle: 'x' } } } }));
+    expect([g.m.signale!.anzeigen, g.errors.length]).toEqual([{ a: { art: 'rund', max: 10 } }, 2]);
     expect(errors.length).toBe(7);
   });
 });
@@ -195,5 +197,16 @@ describe('Signale', () => {
     const f = (t: number): CanFrame => ({ ...motor(1), t, ch: 'virtuell0' });
     now = 101; s.signals.frame(f(51)); now = 110; s.signals.frame(f(2)); now = 111; s.signals.frame(f(3));
     expect(s.signals.series.get(KEY)!.t).toEqual([1, 10, 11]);
+  });
+});
+
+describe('Anzeigen: Bereich der Skala', () => {
+  it('aus der DBC, Prozent, sonst aufgerundet aus den Werten', () => {
+    const dbc = new TraceDbc();
+    dbc.set('virtuell0', 'BO_ 256 Motor: 8 ECU\n SG_ Drehzahl : 0|16@1+ (0.25,0) [0|8000] "1/min" X\n SG_ Temp : 16|8@1- (1,-40) [ -168 | 87 ] "C" X\n SG_ Roh : 32|8@1+ (1,0) [0|0] "" X\n');
+    const s = new SignalStore(dbc, () => 0);
+    expect([s.range('virtuell0/Motor.Drehzahl'), s.range('virtuell0/Motor.Temp'), s.range('virtuell0/Motor.Roh')]).toEqual([[0, 8000], [-168, 87], [0, 1]]);
+    s.push('virtuell0/Buslast', '%', 3); s.push('OBD/Motordrehzahl', '1/min', 850); s.push('OBD/Motordrehzahl', '1/min', 3120); s.push('x/y', '', -7); s.push('x/null', '', 0);
+    expect([s.range('virtuell0/Buslast'), s.range('OBD/Motordrehzahl'), s.range('x/y'), s.range('x/null')]).toEqual([[0, 100], [0, 3500], [-7, 0], [0, 1]]);
   });
 });

@@ -5,11 +5,12 @@
 import type { CanFrame } from './can';
 
 export interface ViewSignal { name: string; start: number; length: number; intel: boolean; signed: boolean; factor: number; offset: number;
+  /** Bereich aus der DBC; fehlt bei [0|0] (keine Angabe) */ min?: number; max?: number;
   unit: string; mux?: 'M' | number; float?: 1 | 2; values: Map<number, string> }
 export interface ViewMessage { id: number; ext: boolean; name: string; /** Datenlänge in Byte */ length: number; signals: ViewSignal[] }
 
 const BO = /^\s*BO_\s+(\d+)\s+([A-Za-z_]\w*)\s*:\s*(\d+)?/;
-const SG = /^\s*SG_\s+([A-Za-z_]\w*)\s*(M|m\d+M?)?\s*:\s*(\d+)\|(\d+)@([01])([+-])\s*\(\s*([^,]+),\s*([^)]+)\)\s*\[[^\]]*\]\s*"((?:[^"\\]|\\.)*)"/;
+const SG = /^\s*SG_\s+([A-Za-z_]\w*)\s*(M|m\d+M?)?\s*:\s*(\d+)\|(\d+)@([01])([+-])\s*\(\s*([^,]+),\s*([^)]+)\)\s*\[\s*([^|\]]*)\|?([^\]]*)\]\s*"((?:[^"\\]|\\.)*)"/;
 
 export function parseDbcView(text: string): ViewMessage[] {
   const msgs: ViewMessage[] = [];
@@ -26,7 +27,8 @@ export function parseDbcView(text: string): ViewMessage[] {
     if (sg && cur) {
       const m = sg[2];
       cur.signals.push({ name: sg[1], start: +sg[3], length: +sg[4], intel: sg[5] === '1', signed: sg[6] === '-', factor: Number(sg[7]), offset: Number(sg[8]),
-        unit: sg[9], mux: m === 'M' ? 'M' : m ? parseInt(m.slice(1), 10) : undefined, values: new Map() });
+        ...(Number(sg[10]) > Number(sg[9]) ? { min: Number(sg[9]), max: Number(sg[10]) } : {}),
+        unit: sg[11], mux: m === 'M' ? 'M' : m ? parseInt(m.slice(1), 10) : undefined, values: new Map() });
       continue;
     }
     if (!/^\s*(BO_|SG_)/.test(line)) cur = undefined;

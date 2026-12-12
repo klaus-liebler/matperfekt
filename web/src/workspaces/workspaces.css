@@ -259,6 +259,24 @@ signals-view { flex: 1; min-height: 0; display: flex; }
 .sg-list label { display: block; white-space: nowrap; }
 .sg-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .sg-values { max-height: 35%; overflow: auto; }
+.sg-cell { white-space: nowrap; }
+.sg-num { width: 5em; }
+.sg-gauges { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px; max-height: 45%; overflow: auto; flex: 0 0 auto; }
+.sg-gauge { width: 170px; border: 1px solid var(--ui-color-border); border-radius: 6px; background: var(--ui-color-surface, #fff); padding: 4px; }
+.sg-gauge-name { font-size: 12px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gauge { display: block; width: 100%; }
+.gauge .gg-track, .gauge .gg-fill { fill: none; stroke: var(--ui-color-border); stroke-width: 8; }
+.gauge .gg-fill { stroke: var(--ui-color-accent, #1565c0); }
+.gauge .gg-track-box { fill: none; stroke: var(--ui-color-border); }
+.gauge .gg-fill-box { fill: var(--ui-color-accent, #1565c0); }
+.gauge .gg-mark { stroke: currentColor; stroke-width: 1; }
+.gauge .gg-needle { stroke: #dc2626; stroke-width: 2.5; stroke-linecap: round; }
+.gauge .gg-hub { fill: currentColor; }
+.gauge .gg-scale { font-size: 9px; fill: currentColor; }
+.gauge .gg-value { font-size: 15px; font-weight: 600; fill: currentColor; font-variant-numeric: tabular-nums; }
+.gauge .gg-value.gg-out { fill: #dc2626; }
+.gauge .gg-lamp { fill: var(--ui-color-border); stroke: currentColor; }
+signals-view.sg-alone { display: flex; flex-direction: column; height: 100vh; }
 .sg-plot { flex: 1; min-height: 0; position: relative; background: var(--ui-color-surface, #fff); }
 .sg-plot canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 obd-view, isobus-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
