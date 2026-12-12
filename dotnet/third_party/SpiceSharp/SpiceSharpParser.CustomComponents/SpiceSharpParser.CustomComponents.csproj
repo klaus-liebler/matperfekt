@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsTrimmable>true</IsTrimmable>
+    <IsAotCompatible>true</IsAotCompatible>
+    <WarningsAsErrors>$(WarningsAsErrors);IL2026;IL2055;IL2057;IL2060;IL2067;IL2070;IL2072;IL2075;IL2077;IL2080;IL2087;IL2090;IL2091;IL3050;IL3051</WarningsAsErrors>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Analog\Netlists\standard-analog.lib" LogicalName="SpiceSharpParser.CustomComponents.Analog.standard-analog.lib" />
+    <EmbeddedResource Include="Digital\Netlists\standard-digital.lib" LogicalName="SpiceSharpParser.CustomComponents.Digital.standard-digital.lib" />
+    <EmbeddedResource Include="Digital\Netlists\ltspice-a-device-zero-delay.lib" LogicalName="SpiceSharpParser.CustomComponents.Digital.ltspice-a-device-zero-delay.lib" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../SpiceSharpParser/SpiceSharpParser.csproj" />
+    <ProjectReference Include="../SpiceSharpGenerator/SpiceSharpGenerator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>

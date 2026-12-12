@@ -4,4 +4,15 @@
   <Project Path="MatPerfekt.Wasm/MatPerfekt.Wasm.csproj" />
   <Project Path="MatPerfekt.Tests/MatPerfekt.Tests.csproj" />
   <Project Path="MatPerfekt.Tool/MatPerfekt.Tool.csproj" />
+  <Folder Name="/third_party/">
+    <Project Path="third_party/SpiceSharp/SpiceSharp/SpiceSharp.csproj" />
+    <Project Path="third_party/SpiceSharp/SpiceSharpGenerator/SpiceSharpGenerator.csproj" />
+    <Project Path="third_party/SpiceSharp/SpiceSharpTest/SpiceSharpTest.csproj" />
+    <Project Path="third_party/SpiceSharp/SpiceSharpBehavioral/SpiceSharpBehavioral.csproj" />
+    <Project Path="third_party/SpiceSharp/SpiceSharpBehavioralTest/SpiceSharpBehavioralTest.csproj" />
+    <Project Path="third_party/SpiceSharp/SpiceSharpParser/SpiceSharpParser.csproj" />
+    <Project Path="third_party/SpiceSharp/SpiceSharpParser.CustomComponents/SpiceSharpParser.CustomComponents.csproj" />
+    <Project Path="third_party/SpiceSharp/SpiceSharpParser.Tests/SpiceSharpParser.Tests.csproj" />
+    <Project Path="third_party/SpiceSharp/SpiceSharpParser.IntegrationTests/SpiceSharpParser.IntegrationTests.csproj" />
+  </Folder>
 </Solution>

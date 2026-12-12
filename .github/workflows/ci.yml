@@ -36,6 +36,8 @@ jobs:
       - run: dotnet workload install wasm-tools
       - name: Unit-Tests (Roslyn-Blockcompiler)
         run: dotnet test dotnet/MatPerfekt.Tests
+      - name: Unit-Tests Schaltungssimulator (SpiceSharp, Referenzwerte Spice 3f5)
+        run: dotnet test dotnet/third_party/SpiceSharp/SpiceSharpTest
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -54,6 +56,11 @@ jobs:
       - name: Unit-Tests Web (Vitest, brauchen die .NET-Laufzeit aus build:dotnet)
         working-directory: web
         run: npm test
+      - name: Unit-Tests B-Quellen und Netzlisten-Parser
+        run: |
+          dotnet test dotnet/third_party/SpiceSharp/SpiceSharpBehavioralTest
+          dotnet test dotnet/third_party/SpiceSharp/SpiceSharpParser.Tests
+          dotnet test dotnet/third_party/SpiceSharp/SpiceSharpParser.IntegrationTests
       - name: End-to-End-Test in Chromium (C# kompilieren und simulieren)
         working-directory: web
         run: |

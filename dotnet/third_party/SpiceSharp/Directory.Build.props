@@ -1,0 +1,12 @@
+<Project>
+  <!-- SpiceSharp als Quelltext (MIT, siehe LICENSE und README.md). Eigene Einstellungen, die von dotnet/Directory.Build.props
+       nicht geerbt werden: der Code ist für Nullable=disable und ohne ImplicitUsings geschrieben. -->
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <NeutralLanguage>en</NeutralLanguage>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+</Project>

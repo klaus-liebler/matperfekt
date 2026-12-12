@@ -1,0 +1,63 @@
+﻿using System;
+
+namespace SpiceSharp
+{
+    /// <summary>
+    /// Exception thrown when the timestep is too small.
+    /// </summary>
+    /// <seealso cref="SpiceSharpException" />
+    public class TimestepTooSmallException : SpiceSharpException
+    {
+        /// <summary>
+        /// Gets the timestep that was too small.
+        /// </summary>
+        /// <value>
+        /// The timestep.
+        /// </value>
+        public virtual double Timestep { get; } = double.NaN;
+
+        /// <summary>
+        /// Gets the time where the timestep became too small.
+        /// </summary>
+        /// <value>
+        /// The time.
+        /// </value>
+        public virtual double Time { get; } = double.NaN;
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="TimestepTooSmallException"/> class.
+        /// </summary>
+        /// <param name="timestep">The timestep.</param>
+        /// <param name="time">The time point.</param>
+        public TimestepTooSmallException(double timestep, double time)
+            : base(Properties.Resources.Simulations_Time_TimestepTooSmall.FormatString(timestep, time))
+        {
+            Timestep = timestep;
+            Time = time;
+        }
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="TimestepTooSmallException"/> class.
+        /// </summary>
+        public TimestepTooSmallException()
+        {
+        }
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="TimestepTooSmallException"/> class.
+        /// </summary>
+        /// <param name="message">The message that describes the error.</param>
+        public TimestepTooSmallException(string message) : base(message)
+        {
+        }
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="TimestepTooSmallException"/> class.
+        /// </summary>
+        /// <param name="message">The error message that explains the reason for the exception.</param>
+        /// <param name="innerException">The exception that is the cause of the current exception, or a null reference (Nothing in Visual Basic) if no inner exception is specified.</param>
+        public TimestepTooSmallException(string message, Exception innerException) : base(message, innerException)
+        {
+        }
+    }
+}
