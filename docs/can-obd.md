@@ -50,6 +50,62 @@ Sprechtaste noch die Kennungen; die Ansicht nennt den Grund.
 In der Messung: `"obd": { "kanal": "", "vorlage": "VIRTUELL", "pids": [12, 13, 5], "zyklusMs": 500 }` (`vorlage`: `VIRTUELL`,
 `ALHAMBRA`, `ID7` oder eine Datei; `pids` dezimal).
 
+## Block „OBD-PID lesen“
+
+Der Block unter **Hardware** bringt einen Messwert ins Modell. Er fragt in **Echtzeit** im Browser über den
+Kanal des CAN-Hubs, auch das virtuelle Fahrzeug einer laufenden CAN-Messung. Bei „Simulieren“ antwortet niemand
+(Fehler 1), auf dem Gerät läuft er nicht.
+
+| Parameter | Bedeutung |
+|---|---|
+| PID | Messwert hex, Liste unten. Andere PIDs lehnt der Block ab, weil ihre Formel nicht belegt ist |
+| Steuergeraet | Kennung seiner Antwort hex: 7E8 (meist der Motor) … 7EF, bei 29 Bit 18DAF1xx |
+| Periode | Abstand der Anfragen in s |
+| Anfangswert, Kanal | Wert bis zur ersten Antwort; Kanal im Hub, leer: der erste |
+
+Ausgang 1 ist der Wert in seiner Einheit, Ausgang 2 der Fehler: 0 in Ordnung, 1 keine Antwort innerhalb 1 s, sonst der
+Ablehnungsgrund des Steuergeräts (z. B. 18 = 12h). Bei Fehlern bleibt der Wert stehen. Mehrere Blöcke am selben Steuergerät
+fragen nacheinander; viele kurze Perioden bremsen sich also. Live-Daten der Ansicht nicht gleichzeitig laufen lassen: Ein
+Steuergerät beantwortet nur eine Anfrage zur Zeit.
+
+| PID | Messwert | Einheit |
+|---|---|---|
+| 04 | Motorlast (berechnet) | % |
+| 05 | Kühlmitteltemperatur | °C |
+| 06 | Kurzzeit-Gemischkorrektur, Bank 1 | % |
+| 0A | Kraftstoffdruck (Überdruck) | kPa |
+| 0B | Saugrohrdruck (absolut) | kPa |
+| 0C | Motordrehzahl | 1/min |
+| 0D | Geschwindigkeit | km/h |
+| 0E | Zündzeitpunkt vor OT | ° |
+| 0F | Ansauglufttemperatur | °C |
+| 10 | Luftmassenstrom | g/s |
+| 11 | Drosselklappe | % |
+| 1F | Zeit seit Motorstart | s |
+| 21 | Strecke mit Motorkontrollleuchte | km |
+| 2C | Abgasrückführung, Sollwert | % |
+| 2E | Tankentlüftung, Sollwert | % |
+| 2F | Tankfüllstand | % |
+| 30 | Warmläufe seit dem Löschen | – |
+| 31 | Strecke seit dem Löschen | km |
+| 33 | Luftdruck (absolut) | kPa |
+| 42 | Spannung am Steuergerät | V |
+| 43 | Motorlast (absolut) | % |
+| 44 | Luftverhältnis, Sollwert | – |
+| 45 | Drosselklappe (relativ) | % |
+| 46 | Umgebungstemperatur | °C |
+| 47 | Drosselklappe B (absolut) | % |
+| 4D | Laufzeit mit Motorkontrollleuchte | min |
+| 52 | Ethanolanteil | % |
+| 59 | Kraftstoffdruck im Verteilerrohr (absolut) | kPa |
+| 5A | Fahrpedal (relativ) | % |
+| 5B | Ladezustand der Hybridbatterie | % |
+| 5C | Motoröltemperatur | °C |
+| 5E | Kraftstoffverbrauch | L/h |
+| 61 | Drehmoment, Fahrerwunsch | % |
+| 62 | Drehmoment, Istwert | % |
+| 63 | Bezugsdrehmoment | N·m |
+
 ## Tabellen und Grenzen
 
 - 35 Messwerte mit Formel in `web/src/can/diag-tables/obd-pids.json`, Dienste, Ablehnungsgründe und Fehlerbereiche in
@@ -60,5 +116,6 @@ In der Messung: `"obd": { "kanal": "", "vorlage": "VIRTUELL", "pids": [12, 13, 5
 - Verläufe der Live-Daten zeigt der Modus Signale ([can-signale.md](can-signale.md)), im Skript geht es mit `Obd` und `Uds`
   ([can-skripte.md](can-skripte.md)).
 
+Block: `dotnet/MatPerfekt.Compiler/Simulation/ObdBlocks.cs`, Tests `dotnet/MatPerfekt.Tests/ObdBlockTests.cs`.
 Code: `web/src/can/obd.ts` (Ablauf), `diag-services.ts` (Dienste, Tester), `diag-vehicle.ts` (Vorlagen, Sperren),
 `workspaces/obd-view.ts` (Ansicht). Tests: `web/test/obd.test.ts`, e2e `web/test/e2e-obd.mjs`.

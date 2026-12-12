@@ -54,7 +54,7 @@ Stufe: **B** = Basis (erste Ausbaustufe), **E** = Erweiterung, **S** = später/n
 | CANgaroo | MatPerfekt | Stufe |
 |---|---|---|
 | Measurement Setup (Netze, Schnittstellen, Datenbanken je Netz) | Dokument **CAN-Messung** `*.mpcan.json`, Bereich „Kanäle“ | B |
-| Treiber SocketCAN, PCAN, Kvaser, Vector, TinyCAN, zscanfd | – (im Browser nicht erreichbar: brauchen Kernel- oder Hersteller-DLLs) | – |
+| Treiber SocketCAN, PCAN, Kvaser, Vector, TinyCAN, zscanfd | – (im Browser nicht erreichbar: brauchen Kernel- oder Hersteller-DLLs; PCAN entfällt ganz, Klaus 12.12.2026) | – |
 | Treiber candleLight/gs_usb (auch mehrkanalig, CAN FD), CANnectivity | `gs-usb.ts`: mehrere Kanäle und FD ergänzen (Abschnitt 4.2) | B/E |
 | Treiber SLCAN (CANable, Elmue CANable 2.5, WeAct USB2CAN(FD)) | `slcan.ts`, vorhanden | B |
 | CANblaster (UDP) | – (Browser hat kein UDP); ginge nur über WebSocket-Brücke | S |
@@ -563,7 +563,7 @@ Entscheidungen bei der Umsetzung (Claude, 11.12.2026; ändern Klaus' Ziel nicht,
 | B3 | **CANopen** (Abschnitt 15): App „CANopen“, NMT, Heartbeat/Node Guarding, EMCY, SYNC, SDO-Client, EDS/DCF, PDOs im Trace und in der Ansicht, virtueller Knoten und virtuelle FCU | CANopen-Netze einrichten und beobachten (fertig) |
 | B3b | CANopen in C#: Blöcke „CANopen PDO empfangen/senden“, „CANopen SDO lesen“ | CANopen im Modell und Echtzeitlauf (fertig) |
 | B4 | Diagnoseschicht: ISO-TP, J1939-TP, Adressvergabe, J1939-Ansicht im Trace, virtuelle Steuergeräte ([can-diagnose.md](can-diagnose.md)) | Grundlage für OBD und ISOBUS (fertig, ETP seit B6) |
-| B5 | Modus OBD-2: Live-Daten (Dienst 01), Fehlerspeicher (03/07/0A/04), Fahrzeugdaten (09), `Obd` im Skript, Block „OBD-PID lesen“ | Modus fertig ([can-obd.md](can-obd.md)), ohne Dienste 02 und 06; `Obd` im Skript seit B8, Block „OBD-PID lesen“ offen |
+| B5 | Modus OBD-2: Live-Daten (Dienst 01), Fehlerspeicher (03/07/0A/04), Fahrzeugdaten (09), `Obd` im Skript, Block „OBD-PID lesen“ | Modus fertig ([can-obd.md](can-obd.md)), ohne Dienste 02 und 06; `Obd` im Skript seit B8, Block „OBD-PID lesen“ am 12.12.2026 ergänzt |
 | B6 | Modus ISOBUS: Teilnehmerliste, DM1/DM2/DM3/DM11, Identifikation, `Isobus` im Skript, Maschinendaten als Signale | Modus fertig ([can-isobus.md](can-isobus.md)), dazu aus E2 ETP und MatPerfekt als Task Controller; Signale seit B7, `Isobus` im Skript seit B8, Test an echter Maschine offen |
 | B7 | Sendeliste mit DBC-Signalen, Signale/Graphen, Buslast, Daten-Inspektor | fertig ([can-signale.md](can-signale.md)); zyklisch gesendet wird erst auf Befehl, nicht beim Start. Offen: Balken, Lampe, Rundinstrument, Abdocken |
 | B8 | C#-Skripte mit `Can`-API (ereignisgesteuert) und `CanOpen` (Eds, Sdo, OnPdo, OnEmcy), Autostart, Doku-Beispiele; ASC und CSV | fertig ([can-skripte.md](can-skripte.md)), dazu `Obd`, `Uds`, `Isobus`. CSV über den Daten-Inspektor. Offen: `bus.State`/`Recover` (E) |

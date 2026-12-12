@@ -4,6 +4,7 @@ import { PWM_HZ, RGB_BRIGHTNESS, RGB_PIN, SERVO_PIN, SERVO_US } from './io';
 import { EXTRAPOLATION, INTERPOLATION, lookup, lookupProblem, splineM } from './lookup';
 import { ptnOf } from './ptn';
 import { SCALES, WINDOWS } from './spectrum';
+import obdPids from '../can/diag-tables/obd-pids.json';
 import { type BlockType, type Domain, type ParamDef, type Resolved } from './block';
 
 /** Normierte Koeffizienten einer Übertragungsfunktion Zähler/Nenner (absteigende Potenzen). */
@@ -108,6 +109,8 @@ const canNames = (r: Resolved) => canSignals(r.s?.DBC ?? '', r.s?.Botschaft ?? '
 export function canopenMapNames(text: string): string[] {
   return text.split('\n').map(l => l.replace(/#.*/, '').trim()).filter(Boolean).map(l => { const p = l.split(/\s+/); return p[2] ?? p[0]; });
 }
+/** Messwert zum Text im Block (hex, „0C“); dieselbe Tabelle liest der Kern (ObdBlocks.cs) */
+export const obdPidOf = (text: unknown) => { const t = String(text ?? '').trim().replace(/h$/i, ''), n = /^[0-9a-f]+$/i.test(t) ? parseInt(t, 16) : -1; return obdPids.pids.find(p => parseInt(p.pid, 16) === n); };
 const canopenPorts = (r: Resolved) => Math.max(1, Math.min(64, canopenMapNames(r.s?.Abbildung ?? '').length));
 const canopenNames = (r: Resolved) => canopenMapNames(r.s?.Abbildung ?? '').join(', ') || 'Abbildung leer';
 /** Vorgaben: TPDO 3 und RPDO 3 der Factory Control Unit (examples/canopen/FactoryControlUnit.eds) */
@@ -584,6 +587,14 @@ export const library: BlockType[] = [
       { name: 'Objekt', default: '1018:02', coreText: true, help: 'Index:Subindex hex, z. B. 1018:02 (Produktcode) oder 6000:07' },
       { name: 'Datentyp', default: 'UNSIGNED32', coreText: true, help: 'BOOLEAN, INTEGER8/16/24/32, UNSIGNED8/16/24/32, REAL32 (wie in der EDS)' },
       { name: 'Periode', default: 0.5, help: 'Abstand der Anfragen in s (> 0). Kommt bis zur nächsten Anfrage keine Antwort: Fehler Zeitüberschreitung' },
+      { name: 'Anfangswert', default: 0, help: 'Wert, bis die erste Antwort kommt' },
+      { name: 'Kanal', default: '', coreText: true, help: 'Kanal im CAN-Hub; leer: der erste' }] },
+  // OBD-2 (Simulation/ObdBlocks.cs, docs/can-obd.md): ein Messwert mit Dienst 01, zyklisch. Nur Simulation.
+  { type: 'ObdPidRead', category: 'Hardware', label: 'OBD-PID lesen', inputs: 0, outputs: 2, directFeedthrough: false,
+    range: r => { const p = obdPidOf(r.s?.PID); return `Ausgang 1: ${p ? `${p.name}${p.einheit ? ` in ${p.einheit}` : ''}` : 'PID steht nicht in der Tabelle'}, Ausgang 2: Fehler (0 in Ordnung, 1 keine Antwort, sonst Ablehnungsgrund des Steuergeräts)`; },
+    params: [{ name: 'PID', default: '0C', coreText: true, help: 'Messwert hex, z. B. 0C Motordrehzahl, 0D Geschwindigkeit, 05 Kühlmitteltemperatur, 11 Drosselklappe. Alle: CAN-Messung, Modus OBD-2, und docs/can-obd.md' },
+      { name: 'Steuergeraet', default: '7E8', coreText: true, help: 'Kennung seiner Antwort hex: 7E8 (meist der Motor) … 7EF, bei 29 Bit 18DAF1xx. Steht in der CAN-Messung nach „Steuergeräte suchen“' },
+      { name: 'Periode', default: 0.5, help: 'Abstand der Anfragen in s (> 0). Mehrere Blöcke am selben Steuergerät fragen nacheinander' },
       { name: 'Anfangswert', default: 0, help: 'Wert, bis die erste Antwort kommt' },
       { name: 'Kanal', default: '', coreText: true, help: 'Kanal im CAN-Hub; leer: der erste' }] },
   // Eingänge R, G, B je 0 bis 255. Der Block zeigt die Farbe auch ohne Gerät.

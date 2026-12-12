@@ -7,6 +7,8 @@
     <Compile Remove="Api/**" />
     <!-- BlockApi.cs geht als Quelltext in jede Block-Kompilierung. Die übrigen Dateien unter Api/ sind die Skript-API:
          beim Bauen übersetzt (MatPerfekt.ScriptApi), hier als fertige DLL mit XML-Doku eingebettet (ScriptRunner.Api). -->
+    <!-- Messwerte für den Block „OBD-PID lesen“: dieselbe Tabelle wie in der App -->
+    <EmbeddedResource Include="../../web/src/can/diag-tables/obd-pids.json" LogicalName="MatPerfekt.ObdPids.json" />
     <EmbeddedResource Include="Api/BlockApi.cs" LogicalName="MatPerfekt.BlockApi.cs" />
     <EmbeddedResource Include="../MatPerfekt.ScriptApi/bin/$(Configuration)/$(TargetFramework)/MatPerfekt.ScriptApi.dll" LogicalName="MatPerfekt.ScriptApi.dll" />
     <EmbeddedResource Include="../MatPerfekt.ScriptApi/bin/$(Configuration)/$(TargetFramework)/MatPerfekt.ScriptApi.xml" LogicalName="MatPerfekt.ScriptApi.xml" />

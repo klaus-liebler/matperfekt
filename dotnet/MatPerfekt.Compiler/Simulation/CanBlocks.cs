@@ -33,6 +33,10 @@ public sealed class CanBus
         Channels.Add(name);
         return Channels.Count - 1;
     }
+    private readonly Dictionary<(int, uint), Queue<object>> lines = new();
+    /// <summary>Warteschlange der Blöcke, die dasselbe Gerät fragen (Kennung seiner Antwort): Nur der vorderste sendet</summary>
+    internal Queue<object> Line(int channel, uint rx) =>
+        lines.TryGetValue((channel, rx), out var q) ? q : lines[(channel, rx)] = new();
     private readonly List<CanBusFrame> outbox = new();
     /// <summary>Alle gesendeten Botschaften des Laufs (höchstens MaxLog, danach die ältesten verworfen)</summary>
     public List<CanBusFrame> Log { get; } = new();

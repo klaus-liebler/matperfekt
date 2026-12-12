@@ -35,8 +35,8 @@ export function kept(m: Model, r: SimResult) {
   return `, Speicher ${span.toFixed(0)} von ${full} s`;
 }
 
-/** Blöcke am CAN-Bus des Laufs (CanBlocks.cs, CanopenBlocks.cs) */
-export const CAN_BLOCKS = new Set(['CanReceive', 'CanSend', 'CanopenPdoReceive', 'CanopenPdoSend', 'CanopenSdoRead']);
+/** Blöcke am CAN-Bus des Laufs (CanBlocks.cs, CanopenBlocks.cs, ObdBlocks.cs) */
+export const CAN_BLOCKS = new Set(['CanReceive', 'CanSend', 'CanopenPdoReceive', 'CanopenPdoSend', 'CanopenSdoRead', 'ObdPidRead']);
 
 /** Kanäle der CAN-Blöcke (Parameter Kanal) für den Kern: Eintrag 0 ist der leere Name = erster Kanal des Hubs */
 export function canChannels(m: Model): string[] {

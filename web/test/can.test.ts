@@ -12,6 +12,7 @@ import { AggregatedTrace, candumpText, dataText, TraceDbc } from '../src/can/tra
 import { resolve, inputsOf, outputsOf } from '../src/engine/block';
 import { canChannels, Realtime } from '../src/engine/realtime';
 import { CanRing, hub, VirtualCanAdapter, VirtualCanBus } from '../src/hw/can-hub';
+import { VirtualCar } from '../src/can/diag-virtual';
 import type { SerialPortLike } from '../src/hw/esp-flasher';
 import type { Model } from '../src/engine/model';
 
@@ -114,6 +115,25 @@ describe('CAN in Echtzeit', () => {
     expect(sentByEcu.length).toBeGreaterThan(0);
     expect(frameText(sentByEcu[0])).toBe('200#A00F000000000000');
     expect((hub.channel('can0')!.adapter as FakeAdapter).sent.length).toBe(0);
+    r.stop(); hub.reset();
+  });
+  it('„OBD-PID lesen“ fragt das virtuelle Fahrzeug ab', async () => {
+    hub.reset();
+    const bus = new VirtualCanBus(), car = new VirtualCar(bus);
+    hub.add('virtuell0', new VirtualCanAdapter(bus)); car.start();
+    const obd: Model = { stopTime: 10, step: 0.01,
+      blocks: [B('D', 'ObdPidRead', { Periode: 0.1, Kanal: 'virtuell0' }), B('T', 'ObdPidRead', { PID: '05', Periode: 0.1, Kanal: 'virtuell0' }), B('X', 'ObdPidRead', { PID: '0B', Periode: 0.1, Kanal: 'virtuell0' }),
+        ...['d', 't', 'x'].map(v => B(v, 'ToWorkspace', { Variable: v }))],
+      lines: [{ from: { block: 'D', port: 0 }, to: { block: 'd', port: 0 } }, { from: { block: 'T', port: 0 }, to: { block: 't', port: 0 } }, { from: { block: 'X', port: 1 }, to: { block: 'x', port: 0 } }] };
+    let t = 0;
+    const r = new Realtime(obd, undefined, () => t), last = (id: string) => r.result.recorded.get(id)!.at(-1);
+    const run = async (ms: number) => { for (let i = 0; i < ms; i += 20) { t += 20; r.tick(); await r.settled; await new Promise(f => setTimeout(f, 1)); } };
+    await run(300);
+    expect([last('d'), last('t'), last('x')]).toEqual([850, 88, 0x11]);   // 0B kennt das Fahrzeug nicht: abgelehnt
+    car.engine.values.rpm = 3000; await run(300);
+    expect(last('d')).toBe(3000);
+    car.stop(); await run(1500);
+    expect([last('d'), last('x')]).toEqual([3000, 0x11]);
     r.stop(); hub.reset();
   });
   it('ohne Adapter bleibt alles in der Simulation (Rückschleife)', async () => {
