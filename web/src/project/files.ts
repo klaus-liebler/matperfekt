@@ -2,19 +2,21 @@
 // dieselbe Schnittstelle FileSystemDirectoryHandle, deshalb gibt es hier nur eine Umsetzung. Pfade mit "/".
 import { FILE_EXT } from '../model-io';
 
-export type FileKind = 'model' | 'script' | 'blocks' | 'plotstyle' | 'can';
-export const EXT: Record<FileKind, string> = { model: FILE_EXT, script: '.cs', blocks: '.blocks.cs', plotstyle: '.mpstyle.json', can: '.mpcan.json' };
+export type FileKind = 'model' | 'script' | 'blocks' | 'plotstyle' | 'can' | 'circuit';
+export const EXT: Record<FileKind, string> = { model: FILE_EXT, script: '.cs', blocks: '.blocks.cs', plotstyle: '.mpstyle.json', can: '.mpcan.json', circuit: '.cir' };
 /** Alle Arten (Neu-Menü, Wiederherstellen der Tabs) */
-export const KINDS: FileKind[] = ['model', 'script', 'blocks', 'plotstyle', 'can'];
+export const KINDS: FileKind[] = ['model', 'script', 'blocks', 'plotstyle', 'can', 'circuit'];
+/** SPICE-Netzlisten (Schaltung): .cir wie LTspice, dazu .net, .sp und .spice */
+export const CIRCUIT_EXT = /\.(cir|net|sp|spice)$/i;
 
 /** Art einer Projektdatei nach ihrer Endung; undefined: gehört nicht zum Projekt. */
 export function kindOf(path: string): FileKind | undefined {
   const p = path.toLowerCase();
-  return p.endsWith(EXT.model) ? 'model' : p.endsWith(EXT.plotstyle) ? 'plotstyle' : p.endsWith(EXT.can) ? 'can' : p.endsWith(EXT.blocks) ? 'blocks' : p.endsWith(EXT.script) ? 'script' : undefined;
+  return p.endsWith(EXT.model) ? 'model' : p.endsWith(EXT.plotstyle) ? 'plotstyle' : p.endsWith(EXT.can) ? 'can' : p.endsWith(EXT.blocks) ? 'blocks' : p.endsWith(EXT.script) ? 'script' : CIRCUIT_EXT.test(p) ? 'circuit' : undefined;
 }
 
 export const fileName = (path: string) => path.slice(path.lastIndexOf('/') + 1);
-export const stem = (path: string) => { const k = kindOf(path), n = fileName(path); return k ? n.slice(0, -EXT[k].length) : n; };
+export const stem = (path: string) => { const k = kindOf(path), n = fileName(path); return k === 'circuit' ? n.replace(CIRCUIT_EXT, '') : k ? n.slice(0, -EXT[k].length) : n; };
 
 /** Ergänzt die Endung, falls sie fehlt. */
 export const withExt = (path: string, kind: FileKind) => (kindOf(path) === kind ? path : path + EXT[kind]);

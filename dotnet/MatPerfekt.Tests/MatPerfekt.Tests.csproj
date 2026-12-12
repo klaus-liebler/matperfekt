@@ -15,5 +15,9 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../MatPerfekt.Compiler/MatPerfekt.Compiler.csproj" />
+    <!-- Schaltungssimulation (Api/Circuit.cs): SpiceSharp als Quelltext unter third_party -->
+    <ProjectReference Include="../third_party/SpiceSharp/SpiceSharp/SpiceSharp.csproj" />
+    <ProjectReference Include="../third_party/SpiceSharp/SpiceSharpBehavioral/SpiceSharpBehavioral.csproj" />
+    <ProjectReference Include="../third_party/SpiceSharp/SpiceSharpParser/SpiceSharpParser.csproj" />
   </ItemGroup>
 </Project>

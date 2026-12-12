@@ -31,6 +31,9 @@ monitor-app .mon-params { grid-row: 1 / span 2; grid-column: 2; }
 script-app { height: 100%; min-height: 0; }
 script-app:not([hidden]) { display: grid !important; }
 script-app { grid-template-columns: minmax(0, 1fr) minmax(320px, 42%); }
+/* Schaltung (workspaces/circuit-app.ts): Netzliste links, Diagramme rechts wie bei Skripten */
+circuit-app { height: 100%; min-height: 0; grid-template-columns: minmax(0, 1fr) minmax(320px, 50%); }
+circuit-app:not([hidden]) { display: grid !important; }
 .sa-editor { min-height: 0; min-width: 0; }
 .ws { overflow: auto; border-left: 1px solid var(--ui-color-border); background: var(--ui-color-bg-surface); font-size: 13px; }
 .ws > p { margin: 8px 10px; }

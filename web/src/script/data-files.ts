@@ -3,7 +3,7 @@
 // in den Projektordner schreibt, und in die mitgegebenen Dateien, damit derselbe Lauf sie wieder lesen kann.
 
 /** Dateiendungen, die Skripte lesen können */
-export const DATA_EXT = /\.(csv|txt|dat|tsv|log|asc|dbc|mpws|simstate\.json)$/i;
+export const DATA_EXT = /\.(csv|txt|dat|tsv|log|asc|dbc|mpws|simstate\.json|cir|net|sp|spi|spice|lib|inc|mod)$/i;
 /** .mat (MATLAB): kommt als Workspace-Datei (*.mpws-Text) übersetzt mit, workspace-file.ts */
 export const MAT_EXT = /\.mat$/i;
 /** Markiert eine .mat-Datei, die sich nicht übersetzen ließ; dahinter der Grund */
@@ -12,7 +12,7 @@ export const UNREADABLE = '\u0000Fehler:';
 export const DATA_LIMIT = 32 * 1024 * 1024;
 
 /** Liest das Skript Dateien? */
-export const readsFiles = (source: string) => /\b(Readmatrix|Readtable|Readlines|readmatrix|readtable|readlines|SimState\.Load|Dbc\.Load|CanLog\.Load|Plotstyle|Save|Load|save|load)\s*\(/.test(source)
+export const readsFiles = (source: string) => /\b(Readmatrix|Readtable|Readlines|readmatrix|readtable|readlines|SimState\.Load|Dbc\.Load|CanLog\.Load|Plotstyle|Spice|Save|Load|save|load)\s*\(/.test(source)
   // Command Window: "load dryer", "save versuch u y"
   || /^\s*(save|load)\s+[\w.\/-]/im.test(source);
 

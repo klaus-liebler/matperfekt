@@ -41,8 +41,8 @@ shell.addEventListener('click', e => { if ((e.target as Element).closest('.shell
 // Ohne offenen Ordner gibt es keine Dokumente.
 void shell.updateComplete.then(async () => {
   await studio.updateComplete;
-  const { model: modelApp, code: codeApp, script: scriptApp, monitor, styleView, canView } = studio;
-  await Promise.all([modelApp, codeApp, scriptApp, monitor, styleView, canView].map(a => a.updateComplete));
+  const { model: modelApp, code: codeApp, script: scriptApp, monitor, styleView, canView, circuitView } = studio;
+  await Promise.all([modelApp, codeApp, scriptApp, monitor, styleView, canView, circuitView].map(a => a.updateComplete));
 
   csharp.compiled = () => codeApp.compiled;
   csharp.compile = d => codeApp.compile(d);
@@ -55,6 +55,7 @@ void shell.updateComplete.then(async () => {
   documents.bind('blocks', d => codeApp.showDoc(d));
   documents.bind('plotstyle', d => styleView.showDoc(d));
   documents.bind('can', d => void canView.showDoc(d));
+  documents.bind('circuit', d => circuitView.showDoc(d));
   documents.bind('device', d => { if (!d) monitor.disconnect(); });
   modelApp.showDoc(undefined);
 
@@ -148,6 +149,8 @@ void shell.updateComplete.then(async () => {
     runScript: (src?: string) => { if (src !== undefined) scriptApp.source = src; return scriptApp.run(); },
     stopScript: () => scriptApp.stop(),
     command: (s: string) => scripts.command(s),
+    /** Läuft ein Skript (auch „Simulieren“ einer Schaltung)? */
+    busy: () => scripts.busy,
     /** Diagramme der Skripte (Blickrichtung von 3D-Bildern in test/e2e-drawings.mjs) */
     figures: () => scripts.figures,
     samples: () => ({ control: sampleControl }),

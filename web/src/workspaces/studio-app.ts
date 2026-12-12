@@ -36,6 +36,8 @@ import './style-app';
 import type { StyleApp } from './style-app';
 import './can-app';
 import type { CanApp } from './can-app';
+import './circuit-app';
+import type { CircuitApp } from './circuit-app';
 
 const KINDS = Object.keys(KIND_LABEL) as FileKind[];
 
@@ -47,6 +49,7 @@ export class StudioApp extends LitElement implements WorkspaceApp {
   @query('monitor-app') monitor!: MonitorApp;
   @query('style-app') styleView!: StyleApp;
   @query('can-app') canView!: CanApp;
+  @query('circuit-app') circuitView!: CircuitApp;
   @state() private kind?: DocKind;
   private view?: HTMLElement & WorkspaceApp;
   private front?: Doc;
@@ -89,7 +92,7 @@ export class StudioApp extends LitElement implements WorkspaceApp {
   }
 
   protected updated() {
-    const next = this.kind && { model: this.model, script: this.script, blocks: this.code, device: this.monitor, plotstyle: this.styleView, can: this.canView }[this.kind];
+    const next = this.kind && { model: this.model, script: this.script, blocks: this.code, device: this.monitor, plotstyle: this.styleView, can: this.canView, circuit: this.circuitView }[this.kind];
     if (next === this.view) return;
     this.view?.onHide();
     this.view = next;
@@ -239,6 +242,7 @@ export class StudioApp extends LitElement implements WorkspaceApp {
       <model-app ?hidden=${k !== 'model'}></model-app><script-app ?hidden=${k !== 'script'}></script-app>
       <code-app ?hidden=${k !== 'blocks'}></code-app><monitor-app ?hidden=${k !== 'device'}></monitor-app>
       <style-app ?hidden=${k !== 'plotstyle'}></style-app><can-app ?hidden=${k !== 'can'}></can-app>
+      <circuit-app ?hidden=${k !== 'circuit'}></circuit-app>
       <output-panel></output-panel><learn-panel></learn-panel>`;
   }
 }

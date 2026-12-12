@@ -21,5 +21,9 @@
     <!-- Gemeinsamer Rechenkern (QP-Löser, MPC), auch im Simulationskern übersetzt -->
     <Compile Include="../MatPerfekt.Compiler/Shared/*.cs" Link="Shared/%(Filename)%(Extension)" />
     <PackageReference Include="MathNet.Numerics" Version="5.0.0" />
+    <!-- Schaltungssimulation (Api/Circuit.cs): SpiceSharp als Quelltext unter third_party -->
+    <ProjectReference Include="../third_party/SpiceSharp/SpiceSharp/SpiceSharp.csproj" />
+    <ProjectReference Include="../third_party/SpiceSharp/SpiceSharpBehavioral/SpiceSharpBehavioral.csproj" />
+    <ProjectReference Include="../third_party/SpiceSharp/SpiceSharpParser/SpiceSharpParser.csproj" />
   </ItemGroup>
 </Project>

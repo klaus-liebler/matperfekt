@@ -40,6 +40,7 @@ Test: `web/test/e2e-start-window.mjs`.
 | Modellprädiktive Regelung (MPC) | [docs/mpc.md](docs/mpc.md) |
 | Zustandsschätzung und Sensorfusion | [docs/zustandsschaetzung.md](docs/zustandsschaetzung.md) |
 | Fuzzy-Regler | [docs/fuzzy.md](docs/fuzzy.md) |
+| Schaltungssimulation (SPICE, wie LTspice) | [docs/schaltung.md](docs/schaltung.md) |
 | Block „Zustandsautomat“ (Stateflow-Teilmenge) | [docs/zustandsautomat.md](docs/zustandsautomat.md) |
 | Block „C#-Funktion“ | [docs/csharp-funktion.md](docs/csharp-funktion.md) |
 | CAN und DBC (Blöcke, CANable, CAN-Messung mit Trace und CANopen) | [docs/can.md](docs/can.md) |

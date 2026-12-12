@@ -9,13 +9,14 @@ import { sampleControl } from '../script/sample-control';
 import { sampleScript } from '../script/sample-script';
 import { EXAMPLE_STYLES, NEW_STYLE, styleText } from '../ui/plot-style';
 import { EXAMPLE_MEASUREMENT, measurementText, NEW_MEASUREMENT } from '../can/measurement';
+import { CIRCUIT_EXAMPLES, NEW_CIRCUIT } from '../circuit/samples';
 import { DeviceDoc, ModelDoc, TextDoc, documents, type Doc, type FileDoc } from './documents';
 import { EXT, fileName, kindOf, nameProblem, stem, withExt, type FileKind } from './files';
 import { project } from './project';
 import { dropSession } from './session';
 import { loadWorkspaceFile } from '../script/workspace-dialogs';
 
-export const KIND_LABEL: Record<FileKind, string> = { model: 'Modell', script: 'Skript', blocks: 'C#-Blöcke', plotstyle: 'Plot-Style', can: 'CAN-Messung' };
+export const KIND_LABEL: Record<FileKind, string> = { model: 'Modell', script: 'Skript', blocks: 'C#-Blöcke', plotstyle: 'Plot-Style', can: 'CAN-Messung', circuit: 'Schaltung' };
 
 const modelText = (name: string, empty = false) => serialize({ name, model: { ...exampleModel(), ...(empty ? { blocks: [], lines: [] } : {}) }, csharp: '' });
 const EMPTY: Record<FileKind, () => string> = {
@@ -32,6 +33,7 @@ public sealed class MeinBlock : Block
 `,
   plotstyle: () => styleText(NEW_STYLE),
   can: () => measurementText(NEW_MEASUREMENT),
+  circuit: () => NEW_CIRCUIT,
 };
 /** Beispiele: werden als neue Datei im Projekt angelegt. */
 export const EXAMPLES: Record<FileKind, { name: string; text: () => string }[]> = {
@@ -40,6 +42,7 @@ export const EXAMPLES: Record<FileKind, { name: string; text: () => string }[]> 
   blocks: [{ name: 'Beispielblöcke', text: () => sampleCs }],
   plotstyle: EXAMPLE_STYLES.map(e => ({ name: e.name, text: () => styleText(e.style) })),
   can: [{ name: 'Virtueller Prüfstand', text: () => measurementText(EXAMPLE_MEASUREMENT) }],
+  circuit: CIRCUIT_EXAMPLES.map(e => ({ name: e.name, text: () => e.text })),
 };
 
 /** Zeigt Fehler als Dialog und in den Meldungen. */
