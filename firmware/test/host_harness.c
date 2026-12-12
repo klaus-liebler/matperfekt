@@ -48,12 +48,32 @@ static const mt_io_driver_t io = {pins, 3, 4, 8, 20, 19531, configure, rd, set, 
 static const mt_io_driver_t io = {pins, 3, 4, 8, 20, 19531, configure, rd, set, capture, captured, 0};
 #endif
 
+#ifndef MT_NO_MODELS
+// Messkarte: merkt sich die Einrichtung, zählt beim Laufen je Meldung 168 Wertepaare (ein Block)
+static mt_daq_config_t daq_conf;
+static uint8_t daq_st;
+static uint32_t daq_pairs;
+static const char *daq_configure(const mt_daq_config_t *c) {
+    if (c->mode != MT_DAQ_TEST) return "Bisher nur das Testmuster";
+    if (c->inputs & ~3u) return "Eingang gibt es nicht";
+    daq_conf = *c; daq_st = MT_DAQ_READY; daq_pairs = 0;
+    return NULL;
+}
+static const char *daq_start(uint8_t flags) { (void)flags; daq_st = MT_DAQ_RUNNING; return NULL; }
+static void daq_stop(void) { daq_st = MT_DAQ_OFF; }
+static void daq_state(mt_daq_state_t *s) {
+    if (daq_st == MT_DAQ_RUNNING) daq_pairs += 168;
+    s->state = daq_st; s->rate_hz = (float)daq_conf.rate_hz; s->clock_ppm = -1234; s->pairs = daq_pairs; s->fill_permille = 250;
+}
+static const mt_daq_driver_t daq = {daq_configure, daq_start, daq_stop, daq_state};
+#endif
+
 int main(int argc, char **argv) {
     int ticks = argc > 1 ? atoi(argv[1]) : 1000;
 #ifdef MT_NO_MODELS   // meldet ein Board
-    mt_config_t cfg = {"Host-Test", 1000, signals, 4, params, 3, wr, NULL, &io, NULL, NULL, NULL, "klein"};
+    mt_config_t cfg = {"Host-Test", 1000, signals, 4, params, 3, wr, NULL, &io, NULL, NULL, NULL, "klein", NULL};
 #else
-    mt_config_t cfg = {"Host-Test", 1000, signals, 4, params, 3, wr, NULL, &io, NULL, NULL, NULL, NULL};
+    mt_config_t cfg = {"Host-Test", 1000, signals, 4, params, 3, wr, NULL, &io, NULL, NULL, NULL, NULL, &daq};
 #endif
     mt_init(&cfg);
     static uint8_t in[65536];

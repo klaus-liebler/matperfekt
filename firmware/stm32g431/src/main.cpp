@@ -4,7 +4,8 @@
 // Ein- und Ausgänge für Modelle im Browser bereit (io.cpp).
 //
 // Threads und Interrupts:
-//   usb      (Priorität 2) bedient den USB-Stack von rto5s; der USB-Interrupt weckt ihn.
+//   usb      (Priorität 2) bedient den USB-Stack von rto5s; der USB-Interrupt weckt ihn. Er füllt auch die Blöcke der
+//            Messkarte nach (daq.cpp); solange sie läuft, weckt ihn zusätzlich der Regel-Thread jeden Takt.
 //   control  (Priorität 4) die Regelschleife: Empfangenes an mt_rx, dann mt_model_tick() bzw. mt_sample().
 //   TIM7     1 kHz, weckt nur den Regel-Thread.
 // Warum der Takt-Interrupt nur weckt, statt selbst zu rechnen: Ein Schritt eines geladenen Modells darf fast 1 ms
@@ -19,6 +20,7 @@
 #include <string_view>
 
 #include "board.hpp"
+#include "daq.hpp"
 #include "mt_protocol.h"
 #include "mp_version.h"
 #include "rtos/port/cm4/port.hpp"
@@ -69,10 +71,13 @@ alignas(8) std::array<std::byte, MP_CONTROL_STACK> control_stack;
 // eigene PID bei pid.codes beantragen (kostenlos für offene Hard- und Software) und hier sowie in
 // web/src/hw/webusb.ts eintragen.
 constexpr std::uint16_t usb_vid = 0x1209, usb_pid = 0x0001;
+// release 1.01: zweites Bulk-Paar (Messkarte); Windows merkt sich Deskriptoren je VID/PID/release
 constexpr auto device_descriptor =
-    usb::device_descriptor({.vendor = usb_vid, .product = usb_pid, .release = 0x0100, .usb_version = 0x0210});
+    usb::device_descriptor({.vendor = usb_vid, .product = usb_pid, .release = 0x0101, .usb_version = 0x0210});
+// Schnittstelle 0: EP1 OUT/IN das Protokoll (ein Rahmen je Paketfolge), EP2 OUT/IN der Strom der Messkarte
+constexpr usb::WebUsbInfo web_info{.interface = 0, .string = 4, .stream_out_ep = 0x02, .stream_in_ep = 0x82};
 constexpr auto configuration_descriptor =
-    usb::configuration_descriptor({.max_power_ma = 100}, usb::webusb_function({.interface = 0, .string = 4}));
+    usb::configuration_descriptor({.max_power_ma = 100}, usb::webusb_stream_function(web_info));
 // dieselbe DeviceInterfaceGUID wie die ESP32-S3-Firmware: dasselbe Protokoll
 constexpr auto winusb = usb::ms_os_20_winusb("{6B1E0561-3C7A-4E2B-9B31-5A7C02DE4F1A}");
 constexpr auto bos = usb::webusb_bos(winusb);
@@ -84,7 +89,7 @@ const std::array<std::string_view, 4> strings{"MatPerfekt", board::name, std::st
 
 g4::UsbFs<> usb_fs;
 // 32 Pakete senden: ein ganzer Rahmen (bis 4 + 1024 Byte = 17 Pakete) passt immer auf einmal hinein
-usb::WebUsb<8, 32> web{{.interface = 0}};
+daq::Web web{web_info};
 std::array<usb::Function*, 1> functions{&web};
 usb::Device<g4::UsbFs<>> device{usb_fs,
                                 {.device = device_descriptor,
@@ -167,6 +172,7 @@ const mt_config_t mt_cfg = {
     .firmware = firmware,
     .bootloader = reboot_bootloader,
     .board = board::id,
+    .daq = &daq_driver,
 };
 
 // ---- Takt ------------------------------------------------------------------------------------------------------
@@ -178,9 +184,12 @@ void usb_main(void*) {
     cortex_m::nvic::ipr(g4::UsbHardware::irq) = Port::priority(level_usb);
     cortex_m::nvic::enable(g4::UsbHardware::irq);
     device.connect();
+    daq::attach(web);
     for (;;) {
         (void)kernel.notify_wait(slot);
-        device.service();
+        device.service();  // fertige Übertragungen: Blöcke der Messkarte werden frei
+        daq::pump();
+        device.service();  // neue Blöcke gleich auf den Weg bringen
     }
 }
 
@@ -204,7 +213,7 @@ void control_main(void*) {
         if (!mt_model_tick()) {  // kein Modell geladen: nur die Pins für Modelle im Browser
             mt_sample(tick++);
         }
-        if (received || tx_queued) {  // Empfang wieder freigeben, Gesendetes auf den Weg bringen
+        if (received || tx_queued || daq::running()) {  // Empfang freigeben, Gesendetes und Messkarte auf den Weg bringen
             tx_queued = false;
             kernel.notify(usb_tcb, slot, 1);
         }

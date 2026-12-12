@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 import { hostCc } from './host-cc';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { deviceModel } from '../src/engine/device-model';
-import { encode, FrameDecoder, withCrc, type DeviceMessage } from '../src/hw/protocol';
+import { DaqMode, DaqRun, encode, FrameDecoder, withCrc, type DaqConfig, type DeviceMessage } from '../src/hw/protocol';
 import { servoConfig, servoUs, SERVO_MODE } from '../src/engine/io';
 
 const fw = resolve(__dirname, '../../firmware');
@@ -187,5 +187,33 @@ describe('Monitor & Tune Protokoll', () => {
       const m = run([...load(), ...encode.modelLoad(new Uint8Array()), encode.hello()], 5);
       expect(m.at(-1)).toMatchObject({ type: 'info', info: { nSignals: 4 } });
     });
+  });
+});
+
+describe('Messkarte (DAQ_CONFIG, DAQ_START, DAQ_STOP, DAQ_STATE)', () => {
+  const test: DaqConfig = { rateHz: 0, inputs: 3, outputs: 0, mode: DaqMode.Test, pairs: 0, oversampling: 0, sampleTime: 0 };
+  const states = (m: DeviceMessage[]) => m.flatMap(x => (x.type === 'daqState' ? [x.daq] : []));
+
+  it('richtet ein, startet, meldet etwa alle 200 ms und hält an', () => {
+    const m = run([encode.daqConfig({ ...test, rateHz: 48000 }), encode.daqStart(), encode.daqStop()], 0);
+    expect(states(m).map(s => s.state)).toEqual([DaqRun.Ready, DaqRun.Running, DaqRun.Off]);
+    expect(states(m)[0]).toEqual({ state: DaqRun.Ready, rateHz: 48000, clockPpm: -1234, pairs: 0, fillPermille: 250 });
+    const running = run([encode.daqConfig(test), encode.daqStart()], 1000);
+    expect(states(running).length).toBe(2 + 5);   // Antworten auf CONFIG und START, dann alle 200 Takte
+    expect(states(running).at(-1)!.pairs).toBeGreaterThan(0);
+  });
+
+  it('meldet Fehler des Treibers, falsche Länge und START ohne CONFIG', () => {
+    const m = run([encode.daqConfig({ ...test, mode: DaqMode.Stream }), encode.daqStart(),
+      encode.daqConfig({ ...test, inputs: 4 }), new Uint8Array([0xa5, 0x0e, 1, 0, 0])], 0);
+    expect(m.map(x => x.type === 'error' ? x.message : x.type)).toEqual(['Bisher nur das Testmuster',
+      'Messkarte erst mit DAQ_CONFIG einrichten', 'Eingang gibt es nicht', 'DAQ_CONFIG erwartet 13 Byte']);
+  });
+
+  it('IO-Monitor und Aufzeichnen halten die Messkarte an; Geräte ohne Messkarte lehnen ab', () => {
+    const m = run([encode.daqConfig(test), encode.daqStart(), encode.ioConfig([{ pin: 1, mode: 3, freq: 0 }], 1000, 0), encode.daqStop()], 0);
+    expect(states(m).map(s => s.state)).toEqual([DaqRun.Ready, DaqRun.Running, DaqRun.Off]);
+    expect(states(run([encode.daqConfig(test), encode.daqStart()], 1000)).at(-1)!.state).toBe(DaqRun.Running);
+    expect(run([encode.daqConfig(test)], 0, true)[0]).toMatchObject({ type: 'error', message: expect.stringMatching(/keine Messkarte/) });
   });
 });

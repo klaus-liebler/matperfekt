@@ -39,6 +39,9 @@ USB sichert die Pakete bereits per CRC ab, daher hat der Rahmen keine eigene Pr�
 | `0x0B` | MODEL_RUN | u16 Zeitlimit in ms (0: keines) |
 | `0x0C` | CAPTURE_END | – |
 | `0x0D` | BOOTLOADER | – (Neustart in den ROM-Bootloader zum Flashen: ESP32-S3 als serielle Schnittstelle über USB-Serial/JTAG, STM32G431 als USB-DFU 0483:DF11; keine Antwort, ERROR 4, wenn das Gerät es nicht kann, z. B. Arduino Mega) |
+| `0x0E` | DAQ_CONFIG | u32 Rate in Hz (0 beim Testmuster: so schnell wie möglich), u8 Eingänge (Bitmaske), u8 Ausgänge (Bitmaske), u8 Art (0 Strom, 1 Block im RAM, 2 Testmuster), u32 Wertepaare (0: bis DAQ_STOP), u8 Oversampling als Zweierpotenz, u8 Abtastzeit-Stufe (s. „Messkarte“) |
+| `0x10` | DAQ_START | u8 Schalter (Bit 0: Ausgabe aus der Kurventabelle) |
+| `0x11` | DAQ_STOP | – |
 
 ## Gerät → Host
 
@@ -53,6 +56,7 @@ USB sichert die Pakete bereits per CRC ab, daher hat der Rahmen keine eigene Pr�
 | `0x88` | IO_VALUES | u32 Takt, u8 Anzahl Eingänge, dann je u16 Wert |
 | `0x89` | CAPTURE_DATA | u32 Gesamtzahl der Werte, u32 Nummer des ersten Werts, dann u16 Werte (reihum je Pin) |
 | `0x8A` | MODEL_STATE | u8 läuft (0/1), u32 Takt, u32 längste Rechenzeit eines Schritts in µs seit der letzten Meldung, str Meldung |
+| `0x8B` | DAQ_STATE | u8 Zustand (0 aus, 1 bereit, 2 läuft, 3 Überlauf), f32 Rate in Hz, i32 Abweichung des Gerätetakts in ppm, u32 Wertepaare, u16 höchster Füllstand des Sendepuffers seit der letzten Meldung in Promille |
 | `0xEE` | ERROR | u8 Fehlercode, str Meldung |
 
 Antworten: HELLO → INFO. LIST → SIGNALS, dann PARAMS. SET_PARAM → PARAM_VALUE.
@@ -101,6 +105,28 @@ CAPTURE gibt alle Pins frei, misst die analogen Pins in den Speicher des Geräts
 Grenzen des ESP32-S3: 100000 Werte insgesamt, Abtastrate mal Zahl der Pins zwischen 611 und 83333 Hz.
 STM32G431: 6000 Werte, Abtastrate 1000 Hz geteilt durch eine ganze Zahl, höchstens 8 Pins. Arduino Mega: 1500 Werte,
 Abtastrate 1000 Hz geteilt durch eine ganze Zahl, Abtastrate mal Zahl der Pins höchstens 4000 Hz.
+
+## Messkarte
+
+Nur STM32G431 (Spezifikation: Claude-Doc „Messkarte über WebUSB“). Zwei Eingänge (PA1 an ADC1, PB2 an ADC2) und zwei
+Ausgänge (PA4, PA5 an DAC1), auf beiden Boards gleich; Testbrücke PA4→PA1, PA5→PB2. Gesteuert wird über die Befehle
+oben, die Messwerte kommen über einen eigenen Bulk-Endpunkt derselben Schnittstelle (EP2 IN; EP2 OUT für einen
+späteren Ausgabestrom). Stand: Schritt 1, nur das Testmuster (Art 2) zum Messen des USB-Durchsatzes.
+
+DAQ_CONFIG richtet ein und gibt vorher alle Pins frei (wie IO_CONFIG), Antwort DAQ_STATE oder ERROR. DAQ_START startet,
+DAQ_STOP hält an; beide antworten mit DAQ_STATE. Solange eingerichtet, kommt DAQ_STATE etwa alle 200 ms. IO_CONFIG,
+CAPTURE, MODEL_LOAD und Trennen von USB halten die Messkarte an; mit geladenem Modell lehnt das Gerät DAQ_… ab.
+Geräte ohne Messkarte antworten mit ERROR 4.
+
+**Strom (EP2 IN):** Blöcke zu höchstens 512 Byte, jeder eine Bulk-Übertragung (`firmware/common/mt_daq.h`,
+`web/src/hw/daq.ts`). Kopf 8 Byte: u32 Nummer des ersten Wertepaars seit dem Start, u16 Zahl der Wertepaare, u8
+Schalter (Bit 0 letzter Block, Bit 1 davor gingen Werte verloren), u8 Format (0). Dann je Wertepaar 3 Byte: Eingang 1 in
+den unteren 12 Bit, Eingang 2 in den oberen 12 Bit (Little Endian); ein voller Block hat 168 Wertepaare. Ein voller Block
+endet ohne leeres Paket: Die App liest mit `transferIn(2, 512)` und hält vier solche Übertragungen gleichzeitig offen.
+
+**Testmuster:** Wertepaar n hat Eingang 1 = n mod 4096 und Eingang 2 = 4095 − Eingang 1. Bei Rate 0 füllt das Gerät
+Blöcke, so schnell der Rechner sie abholt; bei Rate > 0 hält es die Rate am Zyklenzähler ein und meldet Überlauf, wenn
+mehr als vier Blöcke im Rückstand sind. Die App misst damit im Tab „Gerät“ unter „Messkarte“ den Durchsatz.
 
 ## Modelle auf dem Gerät
 
@@ -168,6 +194,8 @@ Typen und Parameter stehen in `firmware/common/mp_model.c` und `web/src/engine/d
 - BOS enthält die WebUSB Platform Capability und einen Microsoft OS 2.0 Deskriptor (WinUSB),
   damit Windows ohne Treiberinstallation funktioniert.
 - Unter Linux braucht der Benutzer Zugriff auf das Gerät (udev-Regel, siehe [firmware/README.md](../firmware/README.md)).
+- STM32G431: Die Vendor-Schnittstelle hat zwei Bulk-Paare, EP1 für das Protokoll und EP2 für den Strom der Messkarte
+  (release 1.01 im Gerätedeskriptor). Die App nimmt das Paar mit der kleineren Nummer für das Protokoll.
 - USB-IDs (`web/src/hw/webusb.ts`): ESP32-S3 `303A:8150` (Test-PID unter der Espressif-VID), STM32G431 `1209:0001`
   (Test-PID von pid.codes). Der ROM-Bootloader des STM32G431 meldet sich als `0483:DF11` (DfuSe, `web/src/hw/dfuse.ts`).
 
