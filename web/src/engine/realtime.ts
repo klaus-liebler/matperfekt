@@ -1,5 +1,6 @@
 // Modell im Takt der Uhr rechnen und dabei mit einem Gerät verbinden (Blöcke der Gruppe Hardware).
 import { ioPins, toOutput, type IoPin } from './io';
+import { sensorKeys } from './sensors';
 import { byType } from './library';
 import { SimulationError, trimResult, type SimResult } from './simulator';
 import { applyTriggers, type TriggerState } from './trigger';
@@ -83,7 +84,8 @@ export class Realtime implements LiveRun {
   constructor(private model: Model, private hw: Hardware | undefined, private now: () => number, private where = '', csharp = '') {
     const pins = ioPins(model.blocks);
     this.outputs = pins.filter(p => p.output);
-    this.inputs = pins.filter(p => !p.output).map(p => p.pin);
+    // dazu die Werte der Sensoren an I2C und 1-Wire, unter ihren Schlüsseln (engine/sensors.ts)
+    this.inputs = [...pins.filter(p => !p.output).map(p => p.pin), ...sensorKeys(model.blocks)];
     this.key = structure(model);
     this.last = Math.round(model.stopTime / model.step);
     this.start = now();

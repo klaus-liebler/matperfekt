@@ -1,0 +1,220 @@
+{
+  "format": "matperfekt-model",
+  "version": 1,
+  "name": "g431-ds18b20-regelung",
+  "model": {
+    "stopTime": 600,
+    "step": 0.1,
+    "solver": "rk4",
+    "board": "stm32g431-weact",
+    "shapes": [
+      {
+        "type": "text",
+        "x": 20,
+        "y": -70,
+        "w": 0,
+        "h": 0,
+        "text": "Zweipunktregelung mit DS18B20 am WeAct G431",
+        "size": 16,
+        "color": "#111827",
+        "bold": true
+      },
+      {
+        "type": "text",
+        "x": 20,
+        "y": -46,
+        "w": 0,
+        "h": 0,
+        "text": "DS18B20: DQ an PB10 mit 4,7 kΩ nach 3,3 V, VDD an 3,3 V, GND an GND (am HSOS MiniG431 sitzt der Pull-up an PB10 schon auf der Platine).",
+        "size": 12,
+        "color": "#475569"
+      },
+      {
+        "type": "text",
+        "x": 20,
+        "y": -28,
+        "w": 0,
+        "h": 0,
+        "text": "Fühler in der Hand anwärmen: Über dem Sollwert + 0,5 °C geht die LED an PC6 aus („nicht heizen“), unter Sollwert − 0,5 °C wieder an.",
+        "size": 12,
+        "color": "#475569"
+      },
+      {
+        "type": "text",
+        "x": 20,
+        "y": -10,
+        "w": 0,
+        "h": 0,
+        "text": "Sollwert am Schieber (↑/↓). Mehrere Fühler am selben Pin: je einen Block mit Nummer 0, 1, … Die Messung dauert 750 ms, ein Wert je Sekunde.",
+        "size": 12,
+        "color": "#475569"
+      }
+    ],
+    "blocks": [
+      {
+        "id": "DS18B20 PB10",
+        "type": "Ds18b20",
+        "x": 20,
+        "y": 140,
+        "params": {
+          "Pin": 26,
+          "Nummer": 0,
+          "Testwert": 21
+        }
+      },
+      {
+        "id": "Sollwert °C",
+        "type": "VariableValue",
+        "x": 20,
+        "y": 20,
+        "params": {
+          "Startwert": 30,
+          "Min": 15,
+          "Max": 40,
+          "Skalierung": 0,
+          "Schrittweite": 0.5,
+          "TasteAuf": "ArrowUp",
+          "TasteAb": "ArrowDown"
+        }
+      },
+      {
+        "id": "Regelfehler",
+        "type": "Sum",
+        "x": 260,
+        "y": 60,
+        "params": {
+          "Vorzeichen2": -1,
+          "Vorzeichen3": 0
+        }
+      },
+      {
+        "id": "Zweipunkt",
+        "type": "Relay",
+        "x": 420,
+        "y": 60,
+        "params": {
+          "Ein_ab": 0.5,
+          "Aus_ab": -0.5,
+          "Wert_Ein": 1,
+          "Wert_Aus": 0
+        }
+      },
+      {
+        "id": "Heizen LED PC6",
+        "type": "DigitalOut",
+        "x": 600,
+        "y": 60,
+        "params": {
+          "Pin": 38
+        }
+      },
+      {
+        "id": "Temperatur",
+        "type": "Display",
+        "x": 260,
+        "y": 200,
+        "params": {
+          "Stellen": 2,
+          "Einheit": "°C"
+        }
+      },
+      {
+        "id": "Verlauf",
+        "type": "Scope",
+        "x": 600,
+        "y": 160,
+        "params": {
+          "Eingaenge": 3,
+          "Achsen": 0,
+          "Zeitfenster": 0
+        }
+      }
+    ],
+    "lines": [
+      {
+        "from": {
+          "block": "Sollwert °C",
+          "port": 0
+        },
+        "to": {
+          "block": "Regelfehler",
+          "port": 0
+        },
+        "name": "w"
+      },
+      {
+        "from": {
+          "block": "DS18B20 PB10",
+          "port": 0
+        },
+        "to": {
+          "block": "Regelfehler",
+          "port": 1
+        },
+        "name": "x"
+      },
+      {
+        "from": {
+          "block": "Regelfehler",
+          "port": 0
+        },
+        "to": {
+          "block": "Zweipunkt",
+          "port": 0
+        },
+        "name": "e"
+      },
+      {
+        "from": {
+          "block": "Zweipunkt",
+          "port": 0
+        },
+        "to": {
+          "block": "Heizen LED PC6",
+          "port": 0
+        },
+        "name": "heizen"
+      },
+      {
+        "from": {
+          "block": "DS18B20 PB10",
+          "port": 0
+        },
+        "to": {
+          "block": "Temperatur",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "Sollwert °C",
+          "port": 0
+        },
+        "to": {
+          "block": "Verlauf",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "DS18B20 PB10",
+          "port": 0
+        },
+        "to": {
+          "block": "Verlauf",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "Zweipunkt",
+          "port": 0
+        },
+        "to": {
+          "block": "Verlauf",
+          "port": 2
+        }
+      }
+    ]
+  }
+}

@@ -63,10 +63,10 @@ export const stmPinName = (pin: number) => `P${'ABCDEFG'[pin >> 4]}${pin & 15}`;
 const G = { DI: Cap.DI, DO: Cap.DO, AI: Cap.AI, PWM: Cap.PWM | Cap.SERVO };
 /** [Pin, Fähigkeiten, Timer (PWM-Gruppe, 0: keiner)] */
 type StmPin = [string, number, number];
-const stmCaps = (pins: StmPin[]): IoCaps => {
+const stmCaps = (pins: StmPin[], buses: number): IoCaps => {
   const list = pins.map(([name, caps, timer]) => ({ pin: stmPin(name[1], +name.slice(2)), caps, group: timer || FREE }));
   return { timers: new Set(list.filter(p => p.group !== FREE).map(p => p.group)).size, channels: list.filter(p => p.group !== FREE).length,
-    minHz: 1, maxHz: 40000, pins: list };
+    minHz: 1, maxHz: 40000, pins: list, sensors: { buses } };
 };
 /** HSOS_MiniG431 (Platine HSOS_MiniG431.kicad_pcb): Pins an den Stiftleisten, Motortreiber, Servo-Ausgängen und Steckern */
 export const G431_MINI: IoCaps = stmCaps([
@@ -77,7 +77,7 @@ export const G431_MINI: IoCaps = stmCaps([
   ['PB12', G.DI | G.DO | G.AI, 0], ['PB13', G.DI | G.DO, 0], ['PB14', G.DO | G.PWM, 15], ['PB15', G.DO | G.PWM, 15],
   ['PC4', G.DI | G.DO | G.AI, 0], ['PC10', G.DI | G.DO, 0], ['PC11', G.DI | G.DO, 0], ['PC13', G.DI, 0], ['PC14', G.DI | G.DO, 0],
   ['PC15', G.DI | G.DO, 0], ['PF0', G.DI | G.DO | G.AI, 0], ['PF1', G.DI | G.DO | G.AI, 0],
-]);
+], 2);
 /** WeAct STM32G431 Core Board: alle Pins außer USB, SWD und den Quarzen */
 export const G431_WEACT: IoCaps = stmCaps([
   ['PA0', G.DI | G.DO | G.AI | G.PWM, 2], ['PA1', G.DI | G.DO | G.AI | G.PWM, 2], ['PA2', G.DI | G.DO | G.AI | G.PWM, 15], ['PA3', G.DI | G.DO | G.AI | G.PWM, 15],
@@ -88,7 +88,7 @@ export const G431_WEACT: IoCaps = stmCaps([
   ['PB8', G.DI, 0], ['PB9', G.DI | G.DO | G.PWM, 4], ['PB10', G.DI | G.DO | G.PWM, 2], ['PB11', G.DI | G.DO | G.AI | G.PWM, 2],
   ['PB12', G.DI | G.DO | G.AI, 0], ['PB13', G.DI | G.DO, 0], ['PB14', G.DI | G.DO | G.AI, 0], ['PB15', G.DI | G.DO | G.AI, 0],
   ['PC4', G.DI | G.DO | G.AI, 0], ['PC6', G.DO, 0], ['PC10', G.DI | G.DO, 0], ['PC11', G.DI | G.DO, 0], ['PC13', G.DI, 0],
-]);
+], 1);
 /** So viele Messwerte fasst der Heap des STM32G431 beim Aufzeichnen (MP_CAPTURE_VALUES in firmware/stm32g431/CMakeLists.txt) */
 export const G431_CAPTURE_VALUES = 6000;
 const g431Rate = (rate: number, pins: number) => !Number.isInteger(1000 / rate) ? 'STM32G431: Abtastrate muss 1000 Hz geteilt durch eine ganze Zahl sein (1000, 500, 250, 200, 100, …)'
@@ -138,6 +138,8 @@ const miniNote = (pin: number): string | undefined => ({
 const weactNote = (pin: number): string | undefined => ({
   [stmPin('C', 6)]: 'An PC6 sitzt die LED des Boards',
   [stmPin('C', 13)]: 'PC13 ist der Taster KEY', [stmPin('B', 8)]: 'PB8 ist der Taster BOOT0 (beim Einschalten nicht drücken)',
+  [stmPin('A', 15)]: 'PA15 ist SCL von I2C1 für Sensoren (Pull-up 4,7 kΩ extern)', [stmPin('B', 7)]: 'PB7 ist SDA von I2C1 für Sensoren (Pull-up 4,7 kΩ extern)',
+  [stmPin('B', 10)]: 'PB10 ist der übliche 1-Wire-Pin (Pull-up 4,7 kΩ extern)',
 } as Record<number, string>)[pin];
 
 export const BOARDS: Record<BoardId, Board> = {

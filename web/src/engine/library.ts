@@ -3,6 +3,7 @@ import { sumSigns } from './sum-round';
 import { PWM_HZ, RGB_BRIGHTNESS, RGB_PIN, SERVO_PIN, SERVO_US } from './io';
 import { EXTRAPOLATION, INTERPOLATION, lookup, lookupProblem, splineM } from './lookup';
 import { ptnOf } from './ptn';
+import { CHIP_DS2482, CHIP_MS4525, DEFAULT_CHIP, I2C_BUSES, I2C_CHIPS, i2cChip, ONE_WIRE_PIN } from './sensors';
 import { SCALES, WINDOWS } from './spectrum';
 import obdPids from '../can/diag-tables/obd-pids.json';
 import { type BlockType, type Domain, type ParamDef, type Resolved } from './block';
@@ -597,6 +598,21 @@ export const library: BlockType[] = [
       { name: 'Periode', default: 0.5, help: 'Abstand der Anfragen in s (> 0). Mehrere Blöcke am selben Steuergerät fragen nacheinander' },
       { name: 'Anfangswert', default: 0, help: 'Wert, bis die erste Antwort kommt' },
       { name: 'Kanal', default: '', coreText: true, help: 'Kanal im CAN-Hub; leer: der erste' }] },
+  // Sensoren an I2C und 1-Wire (engine/sensors.ts, firmware/common/mt_sensor.c): Die Firmware fragt sie im Hintergrund ab,
+  // der Block liest in jedem Schritt die letzte Messung; ohne Gerät liefert er die Testwerte. Nur STM32G431.
+  { type: 'I2cSensor', category: 'Hardware', label: 'I2C-Sensor', inputs: 0, outputs: r => i2cChip(r.p.Chip).values.length, directFeedthrough: false,
+    range: r => { const c = i2cChip(r.p.Chip); return `Ausgänge: ${c.values.map(v => `${v.name}${v.unit ? ` in ${v.unit}` : ''}`).join(', ')}. Letzte Messung des Geräts${c.note ? `. ${c.note}` : ''}`; },
+    params: [{ name: 'Chip', default: DEFAULT_CHIP, options: I2C_CHIPS.map(c => c.name), help: 'Baustein am I2C-Bus. Nur STM32G431 (HSOS MiniG431, WeAct G431). Anschluss: VCC 3,3 V, GND, SCL, SDA' },
+      { name: 'Bus', default: 0, options: I2C_BUSES.map(b => b.label), help: 'I2C1 auf beiden Boards (WeAct: Pull-ups 4,7 kΩ nach 3,3 V, meist schon auf dem Breakout), I2C2 am Grove-Stecker des MiniG431' },
+      { name: 'Adresse', default: 0, help: 'I2C-Adresse (7 Bit, z. B. 0x77 = 119). 0: Standard des Chips (BME280 0x76, BME680 0x77, MPU6050 0x68, …; Liste in docs/protocol.md)' },
+      { name: 'Nummer', default: 0, help: 'Fühler am 1-Wire-Bus hinter dem DS2482: 0 ist der erste in der Reihenfolge der ROM-Suche', when: p => i2cChip(p.Chip).id === CHIP_DS2482 },
+      { name: 'Messbereich_psi', default: 1, help: 'Messbereich des MS4525DO in psi (±, Typ A), steht in der Bestellnummer: 001 = 1 psi', when: p => i2cChip(p.Chip).id === CHIP_MS4525 },
+      { name: 'Testwerte', default: [], help: 'Werte der Ausgänge, wenn kein Gerät mitläuft; leer: typische Werte des Chips' }] },
+  { type: 'Ds18b20', category: 'Hardware', label: 'DS18B20 (1-Wire)', inputs: 0, outputs: 1, directFeedthrough: false,
+    range: 'Ausgang Temperatur in °C (12 Bit, 0,0625 °C), eine Messung je Sekunde',
+    params: [{ name: 'Pin', default: ONE_WIRE_PIN, help: 'Datenleitung (DQ) mit Pull-up 4,7 kΩ nach 3,3 V (am MiniG431 an PB10 auf der Platine). VDD an 3,3 V, keine parasitäre Speisung. Nur STM32G431' },
+      { name: 'Nummer', default: 0, help: 'Mehrere Fühler am selben Pin: 0 ist der erste in der Reihenfolge der ROM-Suche (nach Seriennummer)' },
+      { ...TEST, default: 21, help: 'Temperatur in °C, wenn kein Gerät mitläuft' }] },
   // Eingänge R, G, B je 0 bis 255. Der Block zeigt die Farbe auch ohne Gerät.
   { type: 'RgbLed', category: 'Hardware', label: 'On Board RGB LED', inputs: 3, outputs: 0, directFeedthrough: true, record: true,
     range: 'Eingänge R, G, B je 0 … 255 (8 Bit); gerundet, außerhalb begrenzt. Helligkeit 0 … 100 %',

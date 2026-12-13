@@ -12,6 +12,7 @@ import type { DeviceLink, ModelEvents } from '../engine/device-run';
 import type { Hardware } from '../engine/realtime';
 import { drawScope } from './scope';
 import { firmwareProblem } from '../hw/firmware-check';
+import { chipById, sensorKey, sensorName, sensorStatus, type SensorConfig } from '../engine/sensors';
 
 const WINDOW_S = 10;
 const TARGET_RATE_HZ = 200;
@@ -40,6 +41,9 @@ export class Monitor implements Hardware, DeviceLink {
   io?: IoCaps;
   private pins: IoPin[] = [];
   private inputs = new Map<number, number>();
+  /** Sensoren an I2C und 1-Wire des laufenden Modells; status: zuletzt gemeldeter Zustand je Sensor (für das Log) */
+  private sensors: SensorConfig[] = [];
+  private sensorState: number[] = [];
   private sent = { key: '', at: 0, busy: false };
   private onCapture?: (m: DeviceMessage) => void;
   /** Messkarte: Zustandsmeldungen und Fehler während einer Messung */
@@ -98,8 +102,8 @@ export class Monitor implements Hardware, DeviceLink {
   }
 
   // ---- für Modelle in Echtzeit ----
-  /** Richtet die Pins ein und wartet auf die ersten Messwerte. */
-  async configure(pins: IoPin[]) {
+  /** Richtet die Pins und die Sensoren ein und wartet auf die ersten Messwerte. */
+  async configure(pins: IoPin[], sensors: SensorConfig[] = []) {
     await this.ioCaps();
     this.stopWatch(false);
     this.view = IoWatch.ofModel(pins);
@@ -110,6 +114,14 @@ export class Monitor implements Hardware, DeviceLink {
     await this.settled;
     const base = this.info?.baseRateHz ?? 1000;
     await this.ask('ioValues', [encode.ioConfig(pins, Math.max(1, Math.round(base / TARGET_RATE_HZ)), 500)]);
+    // erst nach IO_CONFIG: das hält die Sensoren an (docs/protocol.md, „Sensoren“)
+    this.sensors = []; this.sensorState = [];
+    if (sensors.length) {
+      await this.ask('sensorValues', [encode.sensorConfig(sensors)]);
+      this.sensors = sensors;
+      // Bis zur ersten Messung 0, nicht die Testwerte der Blöcke
+      for (const c of sensors) for (let k = 0; k < (chipById(c.chip)?.values.length ?? 0); k++) this.inputs.set(sensorKey(c, k), 0);
+    }
   }
   /** Sendet und wartet auf die Antwort. */
   private async ask(type: DeviceMessage['type'], frames: Uint8Array<ArrayBuffer>[]) {
@@ -197,7 +209,9 @@ export class Monitor implements Hardware, DeviceLink {
   }
   release() {
     if (this.pins.length) this.dev?.send(encode.ioConfig([], 1, 0)).catch(() => {}); // weg: dann schaltet das Gerät selbst ab
+    else if (this.sensors.length) this.dev?.send(encode.sensorConfig([])).catch(() => {});   // IO_CONFIG hält auch die Sensoren an
     this.pins = [];
+    this.sensors = [];
     if (this.view) { this.view = undefined; this.renderWatch(); }
   }
 
@@ -350,8 +364,9 @@ export class Monitor implements Hardware, DeviceLink {
       }
       case 'ioPins': {
         // Standardfrequenzen der Timer (Arduino Mega) meldet die Firmware nicht: vom Board
-        const std = this.board?.caps.std;
-        const io: IoCaps = std ? { ...m.caps, std } : m.caps;
+        // ebenso, ob es Sensoren an I2C und 1-Wire kann (STM32G431)
+        const std = this.board?.caps.std, sensors = this.board?.caps.sensors;
+        const io: IoCaps = { ...m.caps, ...(std ? { std } : {}), ...(sensors ? { sensors } : {}) };
         this.io = io;
         try { this.watch.load(localStorage.getItem(this.watchKey), io); } catch { this.watch.load(null, io); }
         this.renderWatch(); this.renderDaq(); this.renderPins(); this.startLoop(); this.onChange();
@@ -363,6 +378,20 @@ export class Monitor implements Hardware, DeviceLink {
         if (shown && m.tick !== 0) { shown.onValues(performance.now() / 1000, m.values); this.showValues(); }
         this.pins.filter(p => !p.output).forEach((p, i) => this.inputs.set(p.pin, m.values[i]));
         this.answered('ioValues');
+        break;
+      }
+      case 'sensorValues': {
+        this.answered('sensorValues');
+        const name = this.board?.pinName ?? String;
+        m.sensors.forEach((r, i) => {
+          const c = this.sensors[i];
+          if (!c) return;
+          if (r.status === 0 || r.status === 1) r.values.forEach((v, k) => this.inputs.set(sensorKey(c, k), v));
+          // Fehler nur beim Wechsel ins Log, nicht alle 200 ms
+          if (r.status !== this.sensorState[i] && r.status > 1) this.log(`Sensor ${sensorName(c, name)}: ${sensorStatus(r.status)}`, 'warn');
+          else if (r.status === 0 && (this.sensorState[i] ?? 0) > 1) this.log(`Sensor ${sensorName(c, name)} misst wieder`);
+          this.sensorState[i] = r.status;
+        });
         break;
       }
       case 'capture': this.onCapture?.(m); break;
@@ -430,7 +459,7 @@ export class Monitor implements Hardware, DeviceLink {
   private get watchKey() { return `mp.watch.${this.board?.id ?? 'esp32s3'}`; }
   private get vref() { return this.board?.id === 'mega2560' ? 5 : 3.3; }
   /** Darf der IO-Monitor das Gerät einrichten? Nicht, solange ein Modell oder eine Aufzeichnung es braucht */
-  private get busy() { return !!(this.pins.length || this.model || this.capturing); }
+  private get busy() { return !!(this.pins.length || this.sensors.length || this.model || this.capturing); }
 
   /** IO-Monitor starten (oder mit geänderter Liste neu einrichten) */
   async startWatch() {

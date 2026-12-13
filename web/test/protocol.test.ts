@@ -37,6 +37,23 @@ function run(frames: Uint8Array[], ticks = 1000, tiny = false): DeviceMessage[] 
   return msgs;
 }
 
+describe('Sensoren an I2C und 1-Wire (Protokoll)', () => {
+  const bme = { chip: 4, bus: 1, addr: 0x76, index: 0 }, ds = { chip: 14, bus: 26, addr: 0, index: 1 };
+  it('SENSOR_CONFIG: Bestätigung mit Takt 0, dann alle 200 ms die letzten Werte', () => {
+    const m = run([encode.sensorConfig([bme, ds])], 450).filter(x => x.type === 'sensorValues');
+    expect(m[0]).toEqual({ type: 'sensorValues', tick: 0, sensors: [{ status: 0, values: [40, 41, 42] }, { status: 0, values: [140, 141, 142] }] });
+    expect(m.map(x => x.type === 'sensorValues' && x.tick)).toEqual([0, 199, 399]);
+  });
+  it('IO_CONFIG und leeres SENSOR_CONFIG halten die Sensoren an, Fehler des Treibers als ERROR', () => {
+    expect(run([encode.sensorConfig([bme]), encode.ioConfig([], 1, 0)], 450).filter(x => x.type === 'sensorValues')).toHaveLength(1);
+    expect(run([encode.sensorConfig([bme]), encode.sensorConfig([])], 450).filter(x => x.type === 'sensorValues').map(x => x.type === 'sensorValues' && x.sensors.length)).toEqual([1, 0]);
+    expect(run([encode.sensorConfig([{ chip: 99, bus: 1, addr: 0, index: 0 }])], 0)[0]).toMatchObject({ type: 'error', code: 5, message: 'Unbekannter Sensor-Chip' });
+  });
+  it('Geräte ohne Sensor-Anschlüsse (Arduino Mega) lehnen ab', () => {
+    expect(run([encode.sensorConfig([bme])], 0, true)[0]).toMatchObject({ type: 'error', code: 4, message: expect.stringMatching(/keine Sensor-Anschlüsse/) });
+  });
+});
+
 describe('Monitor & Tune Protokoll', () => {
   it('beantwortet HELLO und LIST', () => {
     const m = run([encode.hello(), encode.list()], 0);

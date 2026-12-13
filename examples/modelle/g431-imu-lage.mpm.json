@@ -1,0 +1,309 @@
+{
+  "format": "matperfekt-model",
+  "version": 1,
+  "name": "g431-imu-lage",
+  "model": {
+    "stopTime": 60,
+    "step": 0.01,
+    "solver": "rk4",
+    "board": "stm32g431-mini",
+    "shapes": [
+      {
+        "type": "text",
+        "x": 20,
+        "y": -70,
+        "w": 0,
+        "h": 0,
+        "text": "Lage aus einer IMU (MPU6050) mit Komplementärfilter",
+        "size": 16,
+        "color": "#111827",
+        "bold": true
+      },
+      {
+        "type": "text",
+        "x": 20,
+        "y": -46,
+        "w": 0,
+        "h": 0,
+        "text": "MPU6050 an I2C1: SCL an PA15, SDA an PB7, VCC an 3,3 V, GND an GND (Adresse 0x68). LSM6DS3: im Block den Chip umstellen, die Ausgänge sind gleich.",
+        "size": 12,
+        "color": "#475569"
+      },
+      {
+        "type": "text",
+        "x": 20,
+        "y": -28,
+        "w": 0,
+        "h": 0,
+        "text": "Rollwinkel aus der Beschleunigung: φ_acc = atan(ay/az), rauscht, aber driftet nicht. Aus der Drehrate gx integriert: glatt, aber driftet.",
+        "size": 12,
+        "color": "#475569"
+      },
+      {
+        "type": "text",
+        "x": 20,
+        "y": -10,
+        "w": 0,
+        "h": 0,
+        "text": "Der Filter verbindet beides: φ' = gx + (φ_acc − φ)/T mit T = 0,5 s. Dreht der Winkel gegen die Rechnung, Gain −1 vor gx setzen.",
+        "size": 12,
+        "color": "#475569"
+      },
+      {
+        "type": "text",
+        "x": 20,
+        "y": 8,
+        "w": 0,
+        "h": 0,
+        "text": "Läuft in Echtzeit und Auf Gerät (100 Hz, die IMU misst alle 10 ms).",
+        "size": 12,
+        "color": "#475569"
+      }
+    ],
+    "blocks": [
+      {
+        "id": "IMU",
+        "type": "I2cSensor",
+        "x": 20,
+        "y": 80,
+        "params": {
+          "Chip": 8,
+          "Bus": 0,
+          "Adresse": 0
+        }
+      },
+      {
+        "id": "ay/az",
+        "type": "Divide",
+        "x": 220,
+        "y": 20,
+        "params": {}
+      },
+      {
+        "id": "atan",
+        "type": "MathFcn",
+        "x": 360,
+        "y": 20,
+        "params": {
+          "Funktion": 5
+        }
+      },
+      {
+        "id": "rad → °",
+        "type": "Gain",
+        "x": 500,
+        "y": 20,
+        "params": {
+          "K": 57.29578
+        }
+      },
+      {
+        "id": "φ_acc − φ",
+        "type": "Sum",
+        "x": 640,
+        "y": 60,
+        "params": {
+          "Vorzeichen2": -1,
+          "Vorzeichen3": 0
+        }
+      },
+      {
+        "id": "1/T",
+        "type": "Gain",
+        "x": 780,
+        "y": 60,
+        "params": {
+          "K": 2
+        }
+      },
+      {
+        "id": "+ gx",
+        "type": "Sum",
+        "x": 920,
+        "y": 120,
+        "params": {
+          "Vorzeichen2": 1,
+          "Vorzeichen3": 0
+        }
+      },
+      {
+        "id": "φ",
+        "type": "Integrator",
+        "x": 1060,
+        "y": 120,
+        "params": {
+          "Startwert": 0,
+          "Reset": 0
+        }
+      },
+      {
+        "id": "Winkel",
+        "type": "Scope",
+        "x": 1220,
+        "y": 60,
+        "params": {
+          "Eingaenge": 3,
+          "Achsen": 0,
+          "Zeitfenster": 10
+        }
+      },
+      {
+        "id": "Rollwinkel",
+        "type": "Display",
+        "x": 1220,
+        "y": 200,
+        "params": {
+          "Stellen": 1,
+          "Einheit": "°"
+        }
+      }
+    ],
+    "lines": [
+      {
+        "from": {
+          "block": "IMU",
+          "port": 1
+        },
+        "to": {
+          "block": "ay/az",
+          "port": 0
+        },
+        "name": "ay"
+      },
+      {
+        "from": {
+          "block": "IMU",
+          "port": 2
+        },
+        "to": {
+          "block": "ay/az",
+          "port": 1
+        },
+        "name": "az"
+      },
+      {
+        "from": {
+          "block": "ay/az",
+          "port": 0
+        },
+        "to": {
+          "block": "atan",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "atan",
+          "port": 0
+        },
+        "to": {
+          "block": "rad → °",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "rad → °",
+          "port": 0
+        },
+        "to": {
+          "block": "φ_acc − φ",
+          "port": 0
+        },
+        "name": "φ_acc"
+      },
+      {
+        "from": {
+          "block": "φ",
+          "port": 0
+        },
+        "to": {
+          "block": "φ_acc − φ",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "φ_acc − φ",
+          "port": 0
+        },
+        "to": {
+          "block": "1/T",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "1/T",
+          "port": 0
+        },
+        "to": {
+          "block": "+ gx",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "IMU",
+          "port": 3
+        },
+        "to": {
+          "block": "+ gx",
+          "port": 1
+        },
+        "name": "gx"
+      },
+      {
+        "from": {
+          "block": "+ gx",
+          "port": 0
+        },
+        "to": {
+          "block": "φ",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "rad → °",
+          "port": 0
+        },
+        "to": {
+          "block": "Winkel",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "φ",
+          "port": 0
+        },
+        "to": {
+          "block": "Winkel",
+          "port": 1
+        },
+        "name": "φ"
+      },
+      {
+        "from": {
+          "block": "IMU",
+          "port": 3
+        },
+        "to": {
+          "block": "Winkel",
+          "port": 2
+        }
+      },
+      {
+        "from": {
+          "block": "φ",
+          "port": 0
+        },
+        "to": {
+          "block": "Rollwinkel",
+          "port": 0
+        }
+      }
+    ]
+  }
+}

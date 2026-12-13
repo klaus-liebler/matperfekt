@@ -1,12 +1,13 @@
 // MatPerfekt Monitor & Tune – Binärprotokoll, Hostseite. Spezifikation: docs/protocol.md
 import type { IoCaps, IoPin } from '../engine/io';
+import type { SensorConfig } from '../engine/sensors';
 
 export const SYNC = 0xa5;
 export const MAX_PAYLOAD = 1024;
 export const Msg = {
   Hello: 0x01, List: 0x02, Start: 0x03, Stop: 0x04, SetParam: 0x05, IoList: 0x06, IoConfig: 0x07, IoWrite: 0x08, Capture: 0x09, ModelLoad: 0x0a, ModelRun: 0x0b, CaptureEnd: 0x0c, Bootloader: 0x0d,
-  DaqConfig: 0x0e, DaqStart: 0x10, DaqStop: 0x11,
-  Info: 0x81, Signals: 0x82, Params: 0x83, Data: 0x85, ParamValue: 0x86, IoPins: 0x87, IoValues: 0x88, CaptureData: 0x89, ModelState: 0x8a, DaqState: 0x8b, Error: 0xee,
+  DaqConfig: 0x0e, DaqStart: 0x10, DaqStop: 0x11, SensorConfig: 0x12,
+  Info: 0x81, Signals: 0x82, Params: 0x83, Data: 0x85, ParamValue: 0x86, IoPins: 0x87, IoValues: 0x88, CaptureData: 0x89, ModelState: 0x8a, DaqState: 0x8b, SensorValues: 0x8c, Error: 0xee,
 } as const;
 
 /** firmware: Fassung der Firmware mit Kennung des App-Bilds ("2026.12.6 1a2b3c4d"), fehlt bei älterer Firmware */
@@ -21,6 +22,8 @@ export const DaqRun = { Off: 0, Ready: 1, Running: 2, Overflow: 3 } as const;
 export interface DaqConfig { rateHz: number; inputs: number; outputs: number; mode: number; pairs: number; oversampling: number; sampleTime: number }
 /** clockPpm: Abweichung des Gerätetakts gegen den Rechner; fillPermille: höchster Füllstand des Sendepuffers seit der letzten Meldung */
 export interface DaqState { state: number; rateHz: number; clockPpm: number; pairs: number; fillPermille: number }
+/** Ein Sensor in SENSOR_VALUES: status 0 gut, 1 wartet, 2 antwortet nicht, 3 anderer Chip, 4 Busfehler, 5 Prüfsumme */
+export interface SensorReading { status: number; values: number[] }
 export interface DataFrame { seq: number; tick: number; nSignals: number; nSamples: number; values: Float32Array }
 
 export type DeviceMessage =
@@ -35,6 +38,7 @@ export type DeviceMessage =
   /** us: längste Rechenzeit eines Schritts seit der letzten Meldung */
   | { type: 'modelState'; running: boolean; tick: number; us: number; message: string }
   | { type: 'daqState'; daq: DaqState }
+  | { type: 'sensorValues'; tick: number; sensors: SensorReading[] }
   | { type: 'error'; code: number; message: string }
   | { type: 'unknown'; msgType: number; payload: Uint8Array };
 
@@ -103,6 +107,10 @@ export const encode = {
   /** outputFromTable: Ausgänge aus der Kurventabelle */
   daqStart(outputFromTable = false) { return frame(Msg.DaqStart, new Uint8Array([outputFromTable ? 1 : 0])); },
   daqStop: () => frame(Msg.DaqStop),
+  /** Sensoren an I2C und 1-Wire einrichten (leer: aus); Antwort sensorValues oder error */
+  sensorConfig(list: SensorConfig[]) {
+    return frame(Msg.SensorConfig, new Uint8Array([list.length, ...list.flatMap(c => [c.chip, c.bus, c.addr, c.index])]));
+  },
   ioWrite(values: number[]) {
     const p = new DataView(new ArrayBuffer(1 + 2 * values.length));
     p.setUint8(0, values.length);
@@ -153,6 +161,10 @@ export function decodePayload(type: number, p: Uint8Array): DeviceMessage {
     case Msg.DaqState: {
       const state = r.u8(), rateHz = r.f32(), clockPpm = r.u32() | 0, pairs = r.u32(), fillPermille = r.u16();
       return { type: 'daqState', daq: { state, rateHz, clockPpm, pairs, fillPermille } };
+    }
+    case Msg.SensorValues: {
+      const tick = r.u32(), n = r.u8();
+      return { type: 'sensorValues', tick, sensors: Array.from({ length: n }, () => { const status = r.u8(), k = r.u8(); return { status, values: Array.from({ length: k }, () => r.f32()) }; }) };
     }
     case Msg.Error: return { type: 'error', code: r.u8(), message: r.str() };
     default: return { type: 'unknown', msgType: type, payload: p };

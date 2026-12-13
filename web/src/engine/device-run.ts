@@ -87,6 +87,8 @@ export class DeviceRun implements LiveRun, ModelEvents {
     this.us = us;
     this.usMax = Math.max(this.usMax, us);
     if (!running && message) this.error = message;
+    // Im Lauf: Hinweis des Geräts (Sensor antwortet nicht …) in der Statuszeile, bis er weg ist
+    this.note = running ? message : '';
     if (!this.device.recorders.length) this.reached(tick);
   }
   private reached(tick: number) {
@@ -94,8 +96,10 @@ export class DeviceRun implements LiveRun, ModelEvents {
     if (this.time >= this.model.stopTime - 1e-9) this.stop();
   }
 
+  /** Hinweis des Geräts im Lauf, z. B. „Sensor 2 antwortet nicht“ */
+  private note = '';
   get status() {
-    return `Auf dem Gerät: t = ${this.time.toFixed(1)} s${triggerText(this.trigger)}${kept(this.model, this.result)}, ${this.us} µs Rechenzeit je Schritt (${this.load})${this.lost ? `, ${this.lost} Werte verloren` : ''}`;
+    return `Auf dem Gerät: t = ${this.time.toFixed(1)} s${triggerText(this.trigger)}${kept(this.model, this.result)}, ${this.us} µs Rechenzeit je Schritt (${this.load})${this.lost ? `, ${this.lost} Werte verloren` : ''}${this.note ? `. ${this.note}` : ''}`;
   }
   /** Auslastung: größte Rechenzeit je Schritt im Verhältnis zur Schrittweite */
   get load() { return `höchstens ${this.usMax} µs, ${loadPercent(this.usMax, this.model.step)} % der Schrittweite`; }

@@ -4,6 +4,7 @@
 // Danach werden <ticks> Basistakte simuliert; Signal i hat den Wert tick*10 + i.
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "mt_protocol.h"
 
 static volatile float sig[4], par[3] = {1.0f, 2.0f, 3.0f};
@@ -68,12 +69,31 @@ static void daq_state(mt_daq_state_t *s) {
 static const mt_daq_driver_t daq = {daq_configure, daq_start, daq_stop, daq_state};
 #endif
 
+#ifndef MT_NO_MODELS
+// Sensoren: nachgebildet; Chip 99 gibt es nicht. Werte: chip · 10 + Nummer des Werts, drei je Sensor
+static mt_sensor_cfg_t sens[MT_MAX_SENSORS];
+static uint8_t n_sens_cfg;
+static const char *sens_configure(const mt_sensor_cfg_t *list, uint8_t n) {
+    for (uint8_t i = 0; i < n; i++) if (list[i].chip == 99) return "Unbekannter Sensor-Chip";
+    memcpy(sens, list, n * sizeof *list);
+    n_sens_cfg = n;
+    return NULL;
+}
+static uint8_t sens_read(uint8_t i, float *v, uint8_t *k) {
+    *k = 3;
+    for (uint8_t j = 0; j < 3; j++) v[j] = i < n_sens_cfg ? sens[i].chip * 10.0f + j : 0;
+    return i < n_sens_cfg ? MT_SENSOR_OK : MT_SENSOR_ABSENT;
+}
+static uint32_t sens_fresh(void) { return 0; }
+static const mt_sensor_driver_t sensors = {sens_configure, sens_read, sens_fresh};
+#endif
+
 int main(int argc, char **argv) {
     int ticks = argc > 1 ? atoi(argv[1]) : 1000;
 #ifdef MT_NO_MODELS   // meldet ein Board
-    mt_config_t cfg = {"Host-Test", 1000, signals, 4, params, 3, wr, NULL, &io, NULL, NULL, NULL, "klein", NULL};
+    mt_config_t cfg = {"Host-Test", 1000, signals, 4, params, 3, wr, NULL, &io, NULL, NULL, NULL, "klein", NULL, NULL};
 #else
-    mt_config_t cfg = {"Host-Test", 1000, signals, 4, params, 3, wr, NULL, &io, NULL, NULL, NULL, NULL, &daq};
+    mt_config_t cfg = {"Host-Test", 1000, signals, 4, params, 3, wr, NULL, &io, NULL, NULL, NULL, NULL, &daq, &sensors};
 #endif
     mt_init(&cfg);
     static uint8_t in[65536];

@@ -26,7 +26,7 @@ add_subdirectory(rto5s EXCLUDE_FROM_ALL)
 # MP_HEAP_BYTES: Heap für Modellbild, Modell und Aufzeichnung (src/heap.cpp). Das Bild liegt nur beim Laden im Heap,
 # danach die Blöcke des Modells (höchstens MP_MAX_MEMORY). MP_CAPTURE_VALUES: so viele Messwerte beim Aufzeichnen
 # (web/src/engine/boards.ts: captureValues).
-set(MP_LIMITS MT_MAX_PAYLOAD=1024 MT_MAX_IO=32 MP_MAX_IMAGE=6144 MP_MAX_MEMORY=10240 MP_HEAP_BYTES=14336
+set(MP_LIMITS MT_MAX_PAYLOAD=1024 MT_MAX_IO=32 MP_MAX_IMAGE=6144 MP_MAX_MEMORY=10240 MP_HEAP_BYTES=13312
               MP_CAPTURE_VALUES=6000 MP_CONTROL_STACK=2048)
 
 # ---- Fassung (src/mp_version.h im Baum, firmware.txt für npm run copy:firmware:g431) ----------------------------
@@ -45,7 +45,8 @@ add_custom_command(
 add_custom_target(mp_version DEPENDS ${gen}/mp_version.h)
 
 # ---- firmware/common (C, wie bei ESP32-S3 und Mega) ------------------------------------------------------------
-add_library(mp_common STATIC ${common}/mt_protocol.c ${common}/mt_daq.c ${common}/mp_model.c ${common}/mp_vm.c)
+add_library(mp_common STATIC ${common}/mt_protocol.c ${common}/mt_daq.c ${common}/mp_model.c ${common}/mp_vm.c
+            ${common}/mt_sensor.c)
 target_include_directories(mp_common PUBLIC ${common})
 target_compile_definitions(mp_common PUBLIC ${MP_LIMITS})
 target_compile_options(mp_common PRIVATE -Wall -Wextra -Werror -Os)
@@ -54,7 +55,7 @@ target_compile_options(mp_common PRIVATE -Wall -Wextra -Werror -Os)
 foreach(board mini weact)
     string(TOUPPER ${board} BOARD)
     rtos_add_firmware(matperfekt_${board}
-        SOURCES src/main.cpp src/io.cpp src/heap.cpp src/daq.cpp
+        SOURCES src/main.cpp src/io.cpp src/heap.cpp src/daq.cpp src/sensors.cpp
         LIBRARIES rtos_stm32g431 mp_common)
     target_compile_definitions(matperfekt_${board} PRIVATE MP_BOARD_${BOARD})
     target_include_directories(matperfekt_${board} PRIVATE src ${gen})

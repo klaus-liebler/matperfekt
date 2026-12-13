@@ -1,21 +1,21 @@
 {
   "chip": "STM32G431",
   "version": "2026.12.8",
-  "id": "6b4ad6f0",
-  "firmware": "2026.12.8 6b4ad6f0",
+  "id": "015d5f67",
+  "firmware": "2026.12.8 015d5f67",
   "files": [
     {
       "offset": 134217728,
       "name": "stm32g431-mini.bin",
-      "size": 63108,
-      "md5": "a2779cb0a2c7ca780bc008c74f7d032a",
+      "size": 83156,
+      "md5": "6c745f9d92dc559687443a15cae4a7a5",
       "board": "stm32g431-mini"
     },
     {
       "offset": 134217728,
       "name": "stm32g431-weact.bin",
-      "size": 63092,
-      "md5": "c836b4a111808ed46706e6faca5a9a34",
+      "size": 82508,
+      "md5": "5d44b79a77fd87735db0aeae180e5e34",
       "board": "stm32g431-weact"
     }
   ]

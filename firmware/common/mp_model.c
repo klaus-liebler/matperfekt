@@ -526,6 +526,10 @@ OUT(dss) {
     Y = b->m;
 }
 
+// Sensor an I2C oder 1-Wire (mt_sensor.h): P(0) Stelle in mp_model.sensors, P(1) welcher Wert; im Hauptschritt gelesen
+float (*mp_sensor_value)(uint8_t slot, uint8_t k);
+OUT(sensor) { if (major) b->m = mp_sensor_value ? mp_sensor_value((uint8_t)P(0), (uint8_t)P(1)) : 0; Y = b->m; }
+
 /** Die Nummer ist Teil des Formats (web/src/engine/device-model.ts): nur hinten anfügen. */
 static const type_t types[] = {
     [0] = {0, 4, 0, 0, NULL, sine_out, NULL, NULL},
@@ -589,6 +593,7 @@ static const type_t types[] = {
     [58] = {1, 1, 0, 6, dtf_init, dtf_out, NULL, dvec_update},
     [59] = {1, 1, 0, 7, dss_init, dss_out, NULL, dvec_update},
     [60] = {0, 2, 0, 0, encoder_init, encoder_out, NULL, NULL},
+    [61] = {0, 2, 0, 0, NULL, sensor_out, NULL, NULL},
 };
 
 // ---- Rechnen ---------------------------------------------------------------------------
@@ -776,6 +781,17 @@ static const char *load(void) {
             last = block;
         }
     }
+    // Optional, nur nach den Verknüpfungen: Sensoren (chip, bus, addr, index je ein Byte)
+    mp_model.n_sensors = 0;
+    if (in < end) {
+        uint8_t n = u8();
+        mt_sensor_cfg_t *c = take(n, sizeof *c);
+        if (!c || n > MT_MAX_SENSORS) return n > MT_MAX_SENSORS ? "Zu viele Sensoren" : MEMORY;
+        for (uint8_t i = 0; i < n; i++) { c[i].chip = u8(); c[i].bus = u8(); c[i].addr = u8(); c[i].index = u8(); }
+        mp_model.sensors = c; mp_model.n_sensors = n;
+    }
+    for (const block_t *b = blocks; b < blocks + n_blocks; b++)
+        if (b->type == &types[61] && !(P(0) >= 0 && P(0) < mp_model.n_sensors && P(1) >= 0 && P(1) < MT_SENSOR_MAX_VALUES)) return INVALID;
     return bad || in != end ? INVALID : NULL;
 }
 

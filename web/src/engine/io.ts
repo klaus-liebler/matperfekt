@@ -1,5 +1,6 @@
 // Ein- und Ausgänge eines Geräts: Welche Pins braucht das Modell, und geht das zusammen?
 import type { BlockInstance } from './model';
+import { sensorProblems } from './sensors';
 
 export const Cap = { DI: 1, DO: 2, AI: 4, PWM: 8, RGB: 16, ENC: 32, SERVO: 64, CNT: 128 } as const;
 /** Modus der drei Kanäle einer RGB-LED (WS2812): Rot, Grün, Blau auf demselben Pin */
@@ -27,8 +28,9 @@ export interface PinInfo { pin: number; caps: number; group: number }
  *  Fehlt: Servos teilen sich einen eigenen Timer, der wie eine weitere PWM-Frequenz zählt, und je einen PWM-Kanal (ESP32-S3) */
 /** std: Das Board hat je Timer (PWM-Gruppe) eine Standardfrequenz, die PWM-Frequenz 0 wählt (Arduino Mega: wie analogWrite).
  *  fixed: Der Timer geht nur so. Ohne std heißt Frequenz 0 PWM_HZ */
+/** sensors: Sensoren an I2C und 1-Wire (engine/sensors.ts), buses: so viele I2C-Busse (STM32G431: Mini 2, WeAct 1); fehlt: keine */
 export interface IoCaps { timers: number; channels: number; minHz: number; maxHz: number; pins: PinInfo[]; servoGroup?: number;
-  std?: Record<number, { hz: number; fixed?: boolean }> }
+  std?: Record<number, { hz: number; fixed?: boolean }>; sensors?: { buses: number } }
 /** Servos an einem Timer (Arduino Mega): je bis 2,5 ms Puls nacheinander in 20 ms */
 export const MAX_TIMER_SERVOS = 8;
 /** mode: wie im Protokoll (docs/protocol.md). freq: PWM-Frequenz, bei der RGB-LED Farbfolge und Helligkeit. port: Eingang des Blocks */
@@ -130,6 +132,7 @@ export function ioProblems(blocks: BlockInstance[], caps: IoCaps, pinName?: (pin
     }
     if (e) out.set(p.block, e);
   }
+  for (const [block, e] of sensorProblems(blocks, caps, pins, name)) out.set(block, e);
   return out;
 }
 

@@ -42,6 +42,8 @@ Kern neu bauen kann: Der vollständige Quelltext der Firmware liegt in `firmware
 | [JAMA](https://math.nist.gov/javanumerics/jama/) (orthes/hqr2), NIST/MathWorks | Schur-Zerlegung in `dotnet/MatPerfekt.Compiler/Api/LinAlg.cs` | gemeinfrei |
 | [SciPy](https://scipy.org) Testsuite: CAREX/DAREX-Fälle (`test_solvers.py`, `carex_*_data.npz`), Matrixexponential-Fälle (`test_matfuncs.py`), Copyright SciPy Developers | `dotnet/MatPerfekt.Tests/AreBenchmarkData.cs`, `LinAlgReferenceTests.cs`, `LinAlgExtensionTests.cs` | BSD-3-Clause |
 | [AgIsoStack++](https://github.com/Open-Agriculture/AgIsoStack-plus-plus) | Vorlage für PGN-Nummern, Zeitgrenzen, NAME-Felder und Adressvergabe in `web/src/hw/diag/j1939.ts`, Gerätebeschreibung in `ddop.ts`, Task Controller in `web/src/can/isobus.ts`, Tabelle `web/src/can/diag-tables/isobus.json` (Zahlenwerte und Abläufe, kein Code) | MIT |
+| [VL53L0X API](https://www.st.com/en/embedded-software/stsw-img005.html), Copyright STMicroelectronics, in der Fassung von [vl53l0x-arduino](https://github.com/pololu/vl53l0x-arduino), Copyright Pololu | Einschalt- und Abgleichfolge (Registerwerte und Reihenfolge) des VL53L0X in `firmware/common/mt_sensor.c`, in C neu geschrieben | BSD-3-Clause, MIT |
+| Datenblätter von Bosch (BME280, BMP280, BME680), Sensirion/Aosong (AHT10/20), TI (HDC1080, ADS1115), ams (TCS34725, CCS811), Maxim (DS18B20, DS2482) u. a. | Ausgleichsformeln und Registerfolgen der Sensoren in `firmware/common/mt_sensor.c`; Prüfwerte in `firmware/test/sensor_harness.c` | Datenblatt, kein Code übernommen |
 
 ## Verträglichkeit mit der EUPL-1.2
 

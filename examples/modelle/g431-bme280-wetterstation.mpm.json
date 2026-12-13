@@ -1,0 +1,173 @@
+{
+  "format": "matperfekt-model",
+  "version": 1,
+  "name": "g431-bme280-wetterstation",
+  "model": {
+    "stopTime": 60,
+    "step": 0.1,
+    "solver": "rk4",
+    "board": "stm32g431-mini",
+    "shapes": [
+      {
+        "type": "text",
+        "x": 20,
+        "y": -70,
+        "w": 0,
+        "h": 0,
+        "text": "Wetterstation mit BME280 am STM32G431",
+        "size": 16,
+        "color": "#111827",
+        "bold": true
+      },
+      {
+        "type": "text",
+        "x": 20,
+        "y": -46,
+        "w": 0,
+        "h": 0,
+        "text": "BME280-Breakout an I2C1: SCL an PA15, SDA an PB7, VCC an 3,3 V, GND an GND (Adresse 0x76; mit SDO an 3,3 V 0x77, dann Adresse 119).",
+        "size": 12,
+        "color": "#475569"
+      },
+      {
+        "type": "text",
+        "x": 20,
+        "y": -28,
+        "w": 0,
+        "h": 0,
+        "text": "Geht am HSOS MiniG431 und am WeAct G431 (dort Pull-ups 4,7 kΩ nach 3,3 V, die meisten Breakouts haben sie). Ein BMP280 misst keine Feuchte (0).",
+        "size": 12,
+        "color": "#475569"
+      },
+      {
+        "type": "text",
+        "x": 20,
+        "y": -10,
+        "w": 0,
+        "h": 0,
+        "text": "Hardware ▸ Verbinden, dann Echtzeit oder Auf Gerät. Ohne Gerät zeigt der Block seine Testwerte.",
+        "size": 12,
+        "color": "#475569"
+      }
+    ],
+    "blocks": [
+      {
+        "id": "BME280",
+        "type": "I2cSensor",
+        "x": 20,
+        "y": 60,
+        "params": {
+          "Chip": 3,
+          "Bus": 0,
+          "Adresse": 0
+        }
+      },
+      {
+        "id": "Temperatur",
+        "type": "Display",
+        "x": 300,
+        "y": 0,
+        "params": {
+          "Stellen": 1,
+          "Einheit": "°C"
+        }
+      },
+      {
+        "id": "Luftdruck",
+        "type": "Display",
+        "x": 300,
+        "y": 80,
+        "params": {
+          "Stellen": 1,
+          "Einheit": "hPa"
+        }
+      },
+      {
+        "id": "Feuchte",
+        "type": "Display",
+        "x": 300,
+        "y": 160,
+        "params": {
+          "Stellen": 0,
+          "Einheit": "%"
+        }
+      },
+      {
+        "id": "Verlauf",
+        "type": "Scope",
+        "x": 520,
+        "y": 60,
+        "params": {
+          "Eingaenge": 3,
+          "Achsen": 1,
+          "Zeitfenster": 0
+        }
+      }
+    ],
+    "lines": [
+      {
+        "from": {
+          "block": "BME280",
+          "port": 0
+        },
+        "to": {
+          "block": "Temperatur",
+          "port": 0
+        },
+        "name": "T"
+      },
+      {
+        "from": {
+          "block": "BME280",
+          "port": 1
+        },
+        "to": {
+          "block": "Luftdruck",
+          "port": 0
+        },
+        "name": "p"
+      },
+      {
+        "from": {
+          "block": "BME280",
+          "port": 2
+        },
+        "to": {
+          "block": "Feuchte",
+          "port": 0
+        },
+        "name": "RH"
+      },
+      {
+        "from": {
+          "block": "BME280",
+          "port": 0
+        },
+        "to": {
+          "block": "Verlauf",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "BME280",
+          "port": 1
+        },
+        "to": {
+          "block": "Verlauf",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "BME280",
+          "port": 2
+        },
+        "to": {
+          "block": "Verlauf",
+          "port": 2
+        }
+      }
+    ]
+  }
+}

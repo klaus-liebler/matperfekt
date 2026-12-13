@@ -1,0 +1,278 @@
+{
+  "format": "matperfekt-model",
+  "version": 1,
+  "name": "g431-tcs34725-farbe",
+  "model": {
+    "stopTime": 60,
+    "step": 0.1,
+    "solver": "rk4",
+    "board": "stm32g431-mini",
+    "shapes": [
+      {
+        "type": "text",
+        "x": 20,
+        "y": -70,
+        "w": 0,
+        "h": 0,
+        "text": "Farbe messen mit dem TCS34725",
+        "size": 16,
+        "color": "#111827",
+        "bold": true
+      },
+      {
+        "type": "text",
+        "x": 20,
+        "y": -46,
+        "w": 0,
+        "h": 0,
+        "text": "TCS34725 an I2C1: SCL an PA15, SDA an PB7, VIN an 3,3 V, GND an GND (Adresse 0x29). Die weiße LED des Breakouts beleuchtet das Objekt (LED-Pin offen: an).",
+        "size": 12,
+        "color": "#475569"
+      },
+      {
+        "type": "text",
+        "x": 20,
+        "y": -28,
+        "w": 0,
+        "h": 0,
+        "text": "Rot, Grün und Blau geteilt durch den Klarkanal C: der Farbanteil, fast unabhängig von der Helligkeit. Farbige Gegenstände vor den Sensor halten.",
+        "size": 12,
+        "color": "#475569"
+      },
+      {
+        "type": "text",
+        "x": 20,
+        "y": -10,
+        "w": 0,
+        "h": 0,
+        "text": "Am selben Bus kein VL53L0X (gleiche Adresse 0x29).",
+        "size": 12,
+        "color": "#475569"
+      }
+    ],
+    "blocks": [
+      {
+        "id": "TCS34725",
+        "type": "I2cSensor",
+        "x": 20,
+        "y": 80,
+        "params": {
+          "Chip": 12,
+          "Bus": 0,
+          "Adresse": 0
+        }
+      },
+      {
+        "id": "R/C",
+        "type": "Divide",
+        "x": 260,
+        "y": 0,
+        "params": {}
+      },
+      {
+        "id": "G/C",
+        "type": "Divide",
+        "x": 260,
+        "y": 100,
+        "params": {}
+      },
+      {
+        "id": "B/C",
+        "type": "Divide",
+        "x": 260,
+        "y": 200,
+        "params": {}
+      },
+      {
+        "id": "Rot",
+        "type": "Bargraph",
+        "x": 460,
+        "y": 0,
+        "params": {
+          "Min": 0,
+          "Max": 0.6
+        }
+      },
+      {
+        "id": "Grün",
+        "type": "Bargraph",
+        "x": 460,
+        "y": 100,
+        "params": {
+          "Min": 0,
+          "Max": 0.6
+        }
+      },
+      {
+        "id": "Blau",
+        "type": "Bargraph",
+        "x": 460,
+        "y": 200,
+        "params": {
+          "Min": 0,
+          "Max": 0.6
+        }
+      },
+      {
+        "id": "Helligkeit",
+        "type": "Display",
+        "x": 260,
+        "y": 300,
+        "params": {
+          "Stellen": 0,
+          "Einheit": ""
+        }
+      },
+      {
+        "id": "Anteile",
+        "type": "Scope",
+        "x": 680,
+        "y": 100,
+        "params": {
+          "Eingaenge": 3,
+          "Achsen": 0,
+          "Zeitfenster": 10
+        }
+      }
+    ],
+    "lines": [
+      {
+        "from": {
+          "block": "TCS34725",
+          "port": 1
+        },
+        "to": {
+          "block": "R/C",
+          "port": 0
+        },
+        "name": "R"
+      },
+      {
+        "from": {
+          "block": "TCS34725",
+          "port": 0
+        },
+        "to": {
+          "block": "R/C",
+          "port": 1
+        },
+        "name": "C"
+      },
+      {
+        "from": {
+          "block": "TCS34725",
+          "port": 2
+        },
+        "to": {
+          "block": "G/C",
+          "port": 0
+        },
+        "name": "G"
+      },
+      {
+        "from": {
+          "block": "TCS34725",
+          "port": 0
+        },
+        "to": {
+          "block": "G/C",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "TCS34725",
+          "port": 3
+        },
+        "to": {
+          "block": "B/C",
+          "port": 0
+        },
+        "name": "B"
+      },
+      {
+        "from": {
+          "block": "TCS34725",
+          "port": 0
+        },
+        "to": {
+          "block": "B/C",
+          "port": 1
+        }
+      },
+      {
+        "from": {
+          "block": "R/C",
+          "port": 0
+        },
+        "to": {
+          "block": "Rot",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "G/C",
+          "port": 0
+        },
+        "to": {
+          "block": "Grün",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "B/C",
+          "port": 0
+        },
+        "to": {
+          "block": "Blau",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "TCS34725",
+          "port": 0
+        },
+        "to": {
+          "block": "Helligkeit",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "R/C",
+          "port": 0
+        },
+        "to": {
+          "block": "Anteile",
+          "port": 0
+        },
+        "name": "r"
+      },
+      {
+        "from": {
+          "block": "G/C",
+          "port": 0
+        },
+        "to": {
+          "block": "Anteile",
+          "port": 1
+        },
+        "name": "g"
+      },
+      {
+        "from": {
+          "block": "B/C",
+          "port": 0
+        },
+        "to": {
+          "block": "Anteile",
+          "port": 2
+        },
+        "name": "b"
+      }
+    ]
+  }
+}

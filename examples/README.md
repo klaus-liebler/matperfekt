@@ -26,6 +26,11 @@ Ein Modell simuliert sofort nach dem Öffnen. Parameter lassen sich rechts ände
 | `mega-blink` | Erster Versuch am **Arduino Mega 2560** ohne Verdrahtung: Puls (1 Hz) → Digitaler Ausgang Pin 13, die LED „L“ blinkt. **Hardware ▸ Verbinden**, **Echtzeit**, **Stopp**. Periode 0,2 s: 5 Hz |
 | `g431-blink` | Erster Versuch am **WeAct G431 Core** (STM32G431) ohne Verdrahtung: Puls (1 Hz) → Digitaler Ausgang PC6, die blaue LED blinkt. **Hardware ▸ Verbinden**, **Echtzeit**, **Stopp**. Am 8.12.2026 geprüft |
 | `g431-analog` | WeAct G431 Core: Analogeingang PA0 (0 … 3,3 V) im Scope, PWM 2 Hz an PA8 mit Schieber für den Tastgrad (↑/↓). Brücke PA8 → PA0 zeigt die Pulse. Abgetastet wird mit 200 Hz: Eine PWM mit 100 Hz oder mehr verletzt das Abtasttheorem, dann über ein RC-Glied (10 kΩ, 10 µF) den Mittelwert messen. Am 8.12.2026 mit dem WeAct G431 geprüft |
+| `g431-bme280-wetterstation` | Wetterstation: BME280 an I2C1 (SCL PA15, SDA PB7, 3,3 V, GND) am HSOS MiniG431 oder WeAct G431, Temperatur, Luftdruck und Feuchte als Anzeige und im Scope. **Hardware ▸ Verbinden**, dann **Echtzeit** oder **Auf Gerät** |
+| `g431-imu-lage` | Rollwinkel aus einer IMU (MPU6050 an I2C1, wahlweise LSM6DS3): Komplementärfilter aus Blöcken, atan(ay/az) gegen die integrierte Drehrate gx, Zeitkonstante 0,5 s |
+| `g431-ds18b20-regelung` | Zweipunktregelung mit einem DS18B20 an PB10 (4,7 kΩ nach 3,3 V; am MiniG431 auf der Platine): Sollwert am Schieber, die LED an PC6 zeigt „heizen“ |
+| `g431-vl53l0x-abstand` | Laufzeitsensor VL53L0X an I2C1: Abstand in mm als Anzeige, Balken und Scope |
+| `g431-tcs34725-farbe` | Farbsensor TCS34725 an I2C1: Rot-, Grün- und Blauanteil (R/C, G/C, B/C) als Balken |
 | `can-netz` | CAN ohne Adapter: Steuerung sendet einen Drehzahlsollwert, der Motor (PT1) antwortet mit Drehzahl, Temperatur und Gang, die Anzeige empfängt; DBC in den Blöcken (`docs/can.md`). Mit CANable in Echtzeit auf dem Bus |
 | `fuellstand` | Lehrstrecke Füllstand: Tank als Submodell mit Pumpenkennlinie (Kennlinie), Ablauf nach Torricelli q_ab = A_ab·√(2gh) und begrenztem Integrator 0 ≤ h ≤ 1 m, PI-Regler mit Stellgrößenbegrenzung. Auswertung: `skripte/09-fuellstand-auswertung` |
 | `submodell-regelkreis` | Regelkreis mit der Strecke als Submodell, beschriftet mit Text und Rechteck |

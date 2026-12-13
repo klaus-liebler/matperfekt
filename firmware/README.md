@@ -162,6 +162,23 @@ Arduino Mega 2560: `mega2560/src/io.cpp`, Pins in [docs/arduino-mega.md](../docs
 `stm32g431/src/io.cpp` mit den Pintabellen in `stm32g431/src/board.hpp` (digital, analog, PWM, Servo).
 Für einen anderen Chip füllt eine eigene `mt_io_driver_t` dieselben Funktionen, siehe `common/mt_protocol.h`.
 
+## Sensoren an I2C und 1-Wire (STM32G431)
+
+Die Blöcke **I2C-Sensor** und **DS18B20** (Kategorie Hardware) lesen Messwerte ins Modell, in **Echtzeit** und **Auf
+Gerät**. Die Firmware misst in einem eigenen Thread (`stm32g431/src/sensors.cpp`, Treiber in `common/mt_sensor.c`), das
+Modell liest die letzte Messung. Protokoll und Chipliste: [docs/protocol.md](../docs/protocol.md), Abschnitt „Sensoren“.
+
+| Anschluss | HSOS MiniG431 | WeAct G431 Core |
+|---|---|---|
+| I2C1 | SCL PA15, SDA PB7 | SCL PA15, SDA PB7, Pull-ups 4,7 kΩ nach 3,3 V extern (die meisten Breakouts haben sie) |
+| I2C2 (Grove) | SCL PC4, SDA PA8, Pull-ups 2,2 kΩ auf der Platine | – |
+| 1-Wire (DS18B20) | PB10, 4,7 kΩ auf der Platine | PB10, 4,7 kΩ nach 3,3 V extern |
+
+Chips: AHT10, AHT20, BH1750, BME280/BMP280, BME680, CCS811 (WAKE an GND), HDC1080, LSM6DS3, MPU6050, MS4525DO,
+VL53L0X, ADS1115, TCS34725, DS18B20 direkt am Pin (mit VDD, keine parasitäre Speisung) und hinter einer DS2482-100.
+100 kHz, höchstens 6 Sensoren; ein Sensor, der nicht antwortet, meldet sich in der Statuszeile und wird alle 0,5 s
+neu versucht. Host-Test gegen nachgebildete Chips: `web/test/sensors.test.ts`. Beispiele: `examples/modelle/g431-*`.
+
 ## VID/PID
 
 `0x303A:0x8150` ist eine Test-PID unter der Espressif-VID. Für eine Veröffentlichung eine eigene PID

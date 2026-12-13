@@ -7,6 +7,7 @@
 //   usb      (Priorität 2) bedient den USB-Stack von rto5s; der USB-Interrupt weckt ihn. Er füllt auch die Blöcke der
 //            Messkarte nach (daq.cpp); solange sie läuft, weckt ihn zusätzlich der Regel-Thread jeden Takt.
 //   control  (Priorität 4) die Regelschleife: Empfangenes an mt_rx, dann mt_model_tick() bzw. mt_sample().
+//   sensor   (Priorität 6) fragt Sensoren an I2C und 1-Wire ab (sensors.cpp), schläft dazwischen.
 //   TIM7     1 kHz, weckt nur den Regel-Thread.
 // Warum der Takt-Interrupt nur weckt, statt selbst zu rechnen: Ein Schritt eines geladenen Modells darf fast 1 ms
 // dauern (mt_protocol.c hält erst bei 90 % an). Im Interrupt über der Kernel-Maske würde er so lange den USB-Interrupt
@@ -23,6 +24,7 @@
 #include "daq.hpp"
 #include "mt_protocol.h"
 #include "mp_version.h"
+#include "sensors.hpp"
 #include "rtos/port/cm4/port.hpp"
 #include "rtos/port/cortex_m/cycle_counter.hpp"
 #include "rtos/port/stm32g4/chip.hpp"
@@ -44,7 +46,7 @@ namespace usb = rtos::usb;
 using Port = rtos::port::cm4::Cm4Port;
 
 struct KernelConfig : rtos::DefaultConfig {
-    static constexpr std::size_t max_threads = 2;
+    static constexpr std::size_t max_threads = 3;
     static constexpr std::size_t notify_slots = 1;
     static constexpr std::size_t idle_stack_bytes = 384;
 };
@@ -61,8 +63,9 @@ constexpr std::size_t slot = 0;
 /// NVIC-Prioritäten: beide kernel-bewusst (≥ RTOS_CM4_KERNEL_PRIORITY), der Takt dringender als USB
 constexpr unsigned level_sample = 6, level_usb = 7;
 
-Kernel::Thread usb_tcb, control_tcb;
+Kernel::Thread usb_tcb, control_tcb, sensor_tcb;
 alignas(8) std::array<std::byte, 1024> usb_stack;
+alignas(8) std::array<std::byte, 768> sensor_stack;
 alignas(8) std::array<std::byte, MP_CONTROL_STACK> control_stack;
 
 // ---- USB: WebUSB wie beim ESP32-S3 ---------------------------------------------------------------------------
@@ -173,6 +176,7 @@ const mt_config_t mt_cfg = {
     .bootloader = reboot_bootloader,
     .board = board::id,
     .daq = &daq_driver,
+    .sensors = &sensor_driver,
 };
 
 // ---- Takt ------------------------------------------------------------------------------------------------------
@@ -217,6 +221,13 @@ void control_main(void*) {
             tx_queued = false;
             kernel.notify(usb_tcb, slot, 1);
         }
+    }
+}
+
+void sensor_main(void*) {
+    for (;;) {
+        const std::uint32_t ms = sensors::service();
+        kernel.sleep(ms ? ms : 1);
     }
 }
 
@@ -285,6 +296,8 @@ int main() {
     cortex_m::nvic::enable(SampleClock::irq);
 
     kernel.create_thread(usb_tcb, {.name = "usb", .entry = &usb_main, .stack = usb_stack, .priority = 2});
+    sensors::init([] { return static_cast<std::uint32_t>(kernel.now()); }, [](std::uint32_t ms) { kernel.sleep(ms); });
+    kernel.create_thread(sensor_tcb, {.name = "sensor", .entry = &sensor_main, .stack = sensor_stack, .priority = 6});
     kernel.create_thread(control_tcb, {.name = "control", .entry = &control_main, .stack = control_stack, .priority = 4});
     kernel.start();
 }

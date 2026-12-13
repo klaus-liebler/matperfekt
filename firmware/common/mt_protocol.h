@@ -24,9 +24,10 @@ enum {
     MT_HELLO = 0x01, MT_LIST = 0x02, MT_START = 0x03, MT_STOP = 0x04, MT_SET_PARAM = 0x05,
     MT_IO_LIST = 0x06, MT_IO_CONFIG = 0x07, MT_IO_WRITE = 0x08, MT_CAPTURE = 0x09,
     MT_MODEL_LOAD = 0x0A, MT_MODEL_RUN = 0x0B, MT_CAPTURE_END = 0x0C, MT_BOOTLOADER = 0x0D,
-    MT_DAQ_CONFIG = 0x0E, MT_DAQ_START = 0x10, MT_DAQ_STOP = 0x11,
+    MT_DAQ_CONFIG = 0x0E, MT_DAQ_START = 0x10, MT_DAQ_STOP = 0x11, MT_SENSOR_CONFIG = 0x12,
     MT_INFO = 0x81, MT_SIGNALS = 0x82, MT_PARAMS = 0x83, MT_DATA = 0x85, MT_PARAM_VALUE = 0x86,
     MT_IO_PINS = 0x87, MT_IO_VALUES = 0x88, MT_CAPTURE_DATA = 0x89, MT_MODEL_STATE = 0x8A, MT_DAQ_STATE = 0x8B,
+    MT_SENSOR_VALUES = 0x8C,
     MT_ERROR = 0xEE,
 };
 enum { MT_ERR_UNKNOWN_TYPE = 1, MT_ERR_LENGTH = 2, MT_ERR_PARAM_ID = 3, MT_ERR_ARG = 4, MT_ERR_IO = 5, MT_ERR_MODEL = 6 };
@@ -113,6 +114,33 @@ typedef struct {
     void (*state)(mt_daq_state_t *s);
 } mt_daq_driver_t;
 
+// ---- Sensoren an I2C und 1-Wire (docs/protocol.md, „Sensoren“) ---------------------------
+#ifndef MT_MAX_SENSORS
+#define MT_MAX_SENSORS 6
+#endif
+/** So viele Werte liefert ein Sensor höchstens (MPU6050: 3 Beschleunigungen, 3 Drehraten, Temperatur) */
+#define MT_SENSOR_MAX_VALUES 7
+/** Chips; die Nummern sind Teil des Protokolls (web/src/engine/sensors.ts): nur hinten anfügen */
+enum {
+    MT_CHIP_AHT10 = 1, MT_CHIP_AHT20 = 2, MT_CHIP_BH1750 = 3, MT_CHIP_BME280 = 4, MT_CHIP_BME680 = 5, MT_CHIP_CCS811 = 6,
+    MT_CHIP_HDC1080 = 7, MT_CHIP_LSM6DS3 = 8, MT_CHIP_MPU6050 = 9, MT_CHIP_MS4525DO = 10, MT_CHIP_VL53L0X = 11,
+    MT_CHIP_ADS1115 = 12, MT_CHIP_TCS34725 = 13, MT_CHIP_DS18B20 = 14, MT_CHIP_DS2482 = 15, MT_CHIP_COUNT = 16,
+};
+/** Zustand eines Sensors in SENSOR_VALUES */
+enum { MT_SENSOR_OK = 0, MT_SENSOR_WAIT = 1, MT_SENSOR_ABSENT = 2, MT_SENSOR_WRONG = 3, MT_SENSOR_BUS = 4, MT_SENSOR_CRC = 5 };
+/** chip: MT_CHIP_…; bus: I2C 1 oder 2, beim DS18B20 der Pin (Port · 16 + Nummer); addr: 7 Bit, 0 = Standard des Chips;
+ *  index: DS18B20 und DS2482 die Nummer des Fühlers am 1-Wire-Bus (0 = erster), MS4525DO der Messbereich in psi */
+typedef struct { uint8_t chip, bus, addr, index; } mt_sensor_cfg_t;
+typedef struct {
+    /** Richtet die Sensoren ein (n = 0: alle aus, Pins frei); die Abfrage läuft danach im Hintergrund.
+        Ergebnis: NULL oder Fehlermeldung, dann ist keiner eingerichtet. */
+    const char *(*configure)(const mt_sensor_cfg_t *list, uint8_t n);
+    /** Neueste Werte des Sensors i (Stelle in der Liste) nach v, ihre Zahl nach *k; Ergebnis MT_SENSOR_… */
+    uint8_t (*read)(uint8_t i, float *v, uint8_t *k);
+    /** Zählt jede neue Messung (für SENSOR_VALUES: nur senden, wenn sich etwas getan hat) */
+    uint32_t (*fresh)(void);
+} mt_sensor_driver_t;
+
 typedef struct {
     const char *device_name;
     uint32_t base_rate_hz;
@@ -127,6 +155,7 @@ typedef struct {
     void (*bootloader)(void);   // Neustart in den Bootloader zum Flashen (kehrt nicht zurück), NULL: geht nicht
     const char *board;          // Kennung des Boards für INFO ("esp32s3", "mega2560"), NULL: leer (gilt als ESP32-S3)
     const mt_daq_driver_t *daq; // Messkarte, NULL: keine
+    const mt_sensor_driver_t *sensors; // Sensoren an I2C und 1-Wire, NULL: keine
 } mt_config_t;
 
 void mt_init(const mt_config_t *cfg);

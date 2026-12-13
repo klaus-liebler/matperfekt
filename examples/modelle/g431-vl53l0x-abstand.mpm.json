@@ -1,0 +1,151 @@
+{
+  "format": "matperfekt-model",
+  "version": 1,
+  "name": "g431-vl53l0x-abstand",
+  "model": {
+    "stopTime": 60,
+    "step": 0.05,
+    "solver": "rk4",
+    "board": "stm32g431-mini",
+    "shapes": [
+      {
+        "type": "text",
+        "x": 20,
+        "y": -70,
+        "w": 0,
+        "h": 0,
+        "text": "Abstand mit dem Laufzeitsensor VL53L0X",
+        "size": 16,
+        "color": "#111827",
+        "bold": true
+      },
+      {
+        "type": "text",
+        "x": 20,
+        "y": -46,
+        "w": 0,
+        "h": 0,
+        "text": "VL53L0X an I2C1: SCL an PA15, SDA an PB7, VIN an 3,3 V, GND an GND (Adresse 0x29). Misst etwa 30 … 1200 mm, eine Messung alle 33 ms.",
+        "size": 12,
+        "color": "#475569"
+      },
+      {
+        "type": "text",
+        "x": 20,
+        "y": -28,
+        "w": 0,
+        "h": 0,
+        "text": "Ohne Ziel meldet der Sensor 8190 mm oder mehr: die Begrenzung auf 2000 mm hält den Scope lesbar. Hand über den Sensor halten und bewegen.",
+        "size": 12,
+        "color": "#475569"
+      },
+      {
+        "type": "text",
+        "x": 20,
+        "y": -10,
+        "w": 0,
+        "h": 0,
+        "text": "Am selben Bus kein TCS34725 (gleiche Adresse 0x29); am MiniG431 dafür I2C2 am Grove-Stecker nehmen.",
+        "size": 12,
+        "color": "#475569"
+      }
+    ],
+    "blocks": [
+      {
+        "id": "VL53L0X",
+        "type": "I2cSensor",
+        "x": 20,
+        "y": 60,
+        "params": {
+          "Chip": 10,
+          "Bus": 0,
+          "Adresse": 0
+        }
+      },
+      {
+        "id": "bis 2000 mm",
+        "type": "Saturation",
+        "x": 220,
+        "y": 60,
+        "params": {
+          "Min": 0,
+          "Max": 2000
+        }
+      },
+      {
+        "id": "Abstand",
+        "type": "Display",
+        "x": 420,
+        "y": 0,
+        "params": {
+          "Stellen": 0,
+          "Einheit": "mm"
+        }
+      },
+      {
+        "id": "Balken",
+        "type": "Bargraph",
+        "x": 420,
+        "y": 80,
+        "params": {
+          "Min": 0,
+          "Max": 1000
+        }
+      },
+      {
+        "id": "Verlauf",
+        "type": "Scope",
+        "x": 420,
+        "y": 160,
+        "params": {
+          "Eingaenge": 1,
+          "Achsen": 0,
+          "Zeitfenster": 10
+        }
+      }
+    ],
+    "lines": [
+      {
+        "from": {
+          "block": "VL53L0X",
+          "port": 0
+        },
+        "to": {
+          "block": "bis 2000 mm",
+          "port": 0
+        },
+        "name": "d"
+      },
+      {
+        "from": {
+          "block": "bis 2000 mm",
+          "port": 0
+        },
+        "to": {
+          "block": "Abstand",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "bis 2000 mm",
+          "port": 0
+        },
+        "to": {
+          "block": "Balken",
+          "port": 0
+        }
+      },
+      {
+        "from": {
+          "block": "bis 2000 mm",
+          "port": 0
+        },
+        "to": {
+          "block": "Verlauf",
+          "port": 0
+        }
+      }
+    ]
+  }
+}

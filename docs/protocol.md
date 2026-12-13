@@ -42,6 +42,7 @@ USB sichert die Pakete bereits per CRC ab, daher hat der Rahmen keine eigene Pr�
 | `0x0E` | DAQ_CONFIG | u32 Rate in Hz (0 beim Testmuster: so schnell wie möglich), u8 Eingänge (Bitmaske), u8 Ausgänge (Bitmaske), u8 Art (0 Strom, 1 Block im RAM, 2 Testmuster), u32 Wertepaare (0: bis DAQ_STOP), u8 Oversampling als Zweierpotenz, u8 Abtastzeit-Stufe (s. „Messkarte“) |
 | `0x10` | DAQ_START | u8 Schalter (Bit 0: Ausgabe aus der Kurventabelle) |
 | `0x11` | DAQ_STOP | – |
+| `0x12` | SENSOR_CONFIG | u8 Anzahl (höchstens 6), dann je: u8 Chip, u8 Bus (I2C 1 oder 2; DS18B20: Pin), u8 Adresse (7 Bit, 0: Standard des Chips), u8 Nummer (s. „Sensoren“) |
 
 ## Gerät → Host
 
@@ -57,6 +58,7 @@ USB sichert die Pakete bereits per CRC ab, daher hat der Rahmen keine eigene Pr�
 | `0x89` | CAPTURE_DATA | u32 Gesamtzahl der Werte, u32 Nummer des ersten Werts, dann u16 Werte (reihum je Pin) |
 | `0x8A` | MODEL_STATE | u8 läuft (0/1), u32 Takt, u32 längste Rechenzeit eines Schritts in µs seit der letzten Meldung, str Meldung |
 | `0x8B` | DAQ_STATE | u8 Zustand (0 aus, 1 bereit, 2 läuft, 3 Überlauf), f32 Rate in Hz, i32 Abweichung des Gerätetakts in ppm, u32 Wertepaare, u16 höchster Füllstand des Sendepuffers seit der letzten Meldung in Promille |
+| `0x8C` | SENSOR_VALUES | u32 Takt, u8 Anzahl Sensoren, dann je: u8 Zustand (0 gut, 1 wartet auf die erste Messung, 2 antwortet nicht, 3 anderer Chip, 4 Busfehler, 5 Prüfsumme falsch), u8 Anzahl Werte k, k × f32 (letzte gute Messung) |
 | `0xEE` | ERROR | u8 Fehlercode, str Meldung |
 
 Antworten: HELLO → INFO. LIST → SIGNALS, dann PARAMS. SET_PARAM → PARAM_VALUE.
@@ -145,6 +147,47 @@ Im Gerätemonitor misst „Messen“ beide Eingänge mit Rate und Dauer und zeig
 Blöcke, so schnell der Rechner sie abholt; bei Rate > 0 hält es die Rate am Zyklenzähler ein und meldet Überlauf, wenn
 mehr als vier Blöcke im Rückstand sind. Die App misst damit im Tab „Gerät“ unter „Messkarte“ den Durchsatz.
 
+## Sensoren
+
+Nur STM32G431 (beide Boards). Sensoren an I2C und 1-Wire liefern Messwerte ins Modell, in Echtzeit (Modell im Browser)
+wie auf dem Gerät. Die Firmware fragt sie in einem eigenen Thread niedriger Priorität ab, jeden in seinem Takt
+(`firmware/common/mt_sensor.c`); das Modell liest in jedem Schritt die letzte Messung.
+
+**Anschlüsse:** I2C1 an PA15 (SCL) und PB7 (SDA), 100 kHz, beide Boards; I2C2 (Grove) an PC4 (SCL) und PA8 (SDA), nur
+HSOS MiniG431 (dort 2,2 kΩ Pull-ups auf der Platine). Am WeAct G431 braucht I2C1 Pull-ups von 4,7 kΩ nach 3,3 V (die
+meisten Breakout-Platinen haben sie). 1-Wire direkt an einem Pin (Standard PB10; am MiniG431 4,7 kΩ auf der Platine,
+sonst extern 4,7 kΩ nach 3,3 V) oder über einen DS2482-100 an I2C. Ein Pin für 1-Wire oder I2C darf nicht zugleich als
+Ein- oder Ausgang eingerichtet sein.
+
+SENSOR_CONFIG richtet ein (Anzahl 0: alle aus, Pins frei), Antwort SENSOR_VALUES mit Takt 0 oder ERROR. Danach kommt
+SENSOR_VALUES nach jeder neuen Messung (höchstens alle 10 ms), sonst alle 200 ms. IO_CONFIG, CAPTURE, DAQ_CONFIG,
+MODEL_LOAD und Trennen von USB halten die Sensoren an; die App schickt deshalb erst IO_CONFIG, dann SENSOR_CONFIG.
+Geräte ohne Sensor-Anschlüsse antworten mit ERROR 4. Ein Sensor, der nicht antwortet, wird alle 0,5 s neu eingerichtet.
+
+| Chip | Nr. | Adresse | Werte (Einheit) | Takt |
+|---|---|---|---|---|
+| AHT10 | 1 | 0x38 | Temperatur (°C), Feuchte (%) | 0,5 s |
+| AHT20 / AHT21 | 2 | 0x38 | Temperatur (°C), Feuchte (%) | 0,5 s |
+| BH1750 | 3 | 0x23 (0x5C) | Beleuchtungsstärke (lx) | 150 ms |
+| BME280 / BMP280 | 4 | 0x76 (0x77) | Temperatur (°C), Druck (hPa), Feuchte (%; BMP280: 0) | 100 ms |
+| BME680 | 5 | 0x77 (0x76) | Temperatur (°C), Druck (hPa), Feuchte (%), Gaswiderstand (kΩ) | 1 s |
+| CCS811 | 6 | 0x5A (0x5B) | eCO2 (ppm), TVOC (ppb); WAKE an GND | 1 s |
+| HDC1080 | 7 | 0x40 | Temperatur (°C), Feuchte (%) | 200 ms |
+| LSM6DS3 / LSM6DSL | 8 | 0x6A (0x6B) | ax ay az (m/s², ±4 g), gx gy gz (°/s, ±500), Temperatur (°C) | 10 ms |
+| MPU6050 / MPU6500 / MPU9250 | 9 | 0x68 (0x69) | wie LSM6DS3 | 10 ms |
+| MS4525DO (Typ A) | 10 | 0x28 | Differenzdruck (Pa), Temperatur (°C); Nummer = Messbereich in psi (0: 1 psi) | 10 ms |
+| VL53L0X | 11 | 0x29 | Abstand (mm; 8190 und mehr: kein Ziel) | 33 ms |
+| ADS1115 | 12 | 0x48 (…0x4B) | AIN0…AIN3 gegen GND (V, ±4,096 V) | 12 ms |
+| TCS34725 | 13 | 0x29 | Klar, Rot, Grün, Blau (Zählwerte, 101 ms, Verstärkung 4) | 105 ms |
+| DS18B20 am Pin | 14 | – (Bus = Pin) | Temperatur (°C); Nummer = Fühler am Bus (0: erster) | 1 s |
+| DS18B20 über DS2482-100 | 15 | 0x18 (…0x1B) | Temperatur (°C); Nummer = Fühler am Bus | 1 s |
+
+Mehrere DS18B20 am selben Pin sind in der Reihenfolge der ROM-Suche nummeriert (aufsteigend nach Seriennummer, vom
+niederwertigen Bit an). Sie brauchen VDD an 3,3 V (keine parasitäre Speisung). VL53L0X und TCS34725 haben beide
+0x29 und passen nur an verschiedene Busse. Werte im Browser: Blöcke „I2C-Sensor“ und „DS18B20“ (Bibliothek Hardware);
+ohne Gerät liefern sie ihre Testwerte. Geprüft mit nachgebildeten Chips in `firmware/test/sensor_harness.c`
+(`web/test/sensors.test.ts`).
+
 ## Modelle auf dem Gerät
 
 1. MODEL_LOAD schickt das Bild in Stücken, der Reihe nach. Das erste Stück entfernt das bisherige Modell und gibt alle Pins frei. Nach dem letzten antwortet das Gerät mit MODEL_STATE oder ERROR.
@@ -190,6 +233,7 @@ Geprüft in `web/test/device-model.test.ts` (Schalter im C-Interpreter, Umschalt
 | u8, je Signal | u16 Quelle, str Name |
 | u8, je Parameter | u16 Block, u8 Nummer im Block, f32 Min, f32 Max, str Name |
 | optional: u8, je Verknüpfung | Parameter als Eingang, nach Blöcken geordnet: u16 Block, u8 Nummer im Block, u16 Quelle. Vor jedem Rechnen des Blocks gilt Parameter = Signal der Quelle. Fehlt der Abschnitt, endet das Bild nach den Parametern (ältere Firmware lehnt Bilder mit dem Abschnitt als beschädigt ab) |
+| optional: u8, je Sensor | nur nach den Verknüpfungen (dann ggf. mit Anzahl 0): u8 Chip, u8 Bus, u8 Adresse, u8 Nummer wie SENSOR_CONFIG. MODEL_RUN richtet sie ein; Blocktyp 61 (Parameter: Sensor, Wert) liest Wert k des Sensors. Meldet ein Sensor einen Fehler, steht er im Text von MODEL_STATE („Sensor 2 antwortet nicht“) |
 
 Die Blöcke stehen in der Reihenfolge der Ausführung. Eine Quelle ist die Nummer eines Blocks, `0xFFFF` heißt nicht verbunden.
 Typen und Parameter stehen in `firmware/common/mp_model.c` und `web/src/engine/device-model.ts`.

@@ -58,7 +58,7 @@ const SIM_ONLY_BORIS = ['LeadLag', 'Allpass', 'AsymPT1', 'IndustrialPID', 'RSFli
 describe('Modell auf dem Gerät', () => {
   it('rechnet jeden Block wie der Simulator, mit jedem Solver', () => {
     // Alle Blöcke hängen an Quellen mit verschiedenen Signalen
-    const skip = new Set(['Scope', 'ToWorkspace', 'CharacteristicSweep', 'DigitalOut', 'PwmOut', 'DigitalIn', 'AnalogIn', 'EncoderIn', 'PulseIn', 'Submodel', 'Mux', 'Demux', 'RecursiveArx', 'KalmanFilter', 'Luenberger', 'Mpc', 'CsFunction', 'StateChart', 'FuzzyLogic', 'CanReceive', 'CanSend', 'CanopenPdoReceive', 'CanopenPdoSend', 'CanopenSdoRead', 'ObdPidRead', 'TriggerStop', 'StopSimulation', 'Terminator', 'Goto', 'From',
+    const skip = new Set(['Scope', 'ToWorkspace', 'CharacteristicSweep', 'DigitalOut', 'PwmOut', 'DigitalIn', 'AnalogIn', 'EncoderIn', 'PulseIn', 'I2cSensor', 'Ds18b20', 'Submodel', 'Mux', 'Demux', 'RecursiveArx', 'KalmanFilter', 'Luenberger', 'Mpc', 'CsFunction', 'StateChart', 'FuzzyLogic', 'CanReceive', 'CanSend', 'CanopenPdoReceive', 'CanopenPdoSend', 'CanopenSdoRead', 'ObdPidRead', 'TriggerStop', 'StopSimulation', 'Terminator', 'Goto', 'From',
       ...SIM_ONLY_BORIS]); // Trigger Stop: eigener Test // Vektoren, MPC, C#-Funktion: nicht auf dem Gerät
     const all = library.filter(t => !skip.has(t.type) && !t.type.startsWith('cs:') && !t.physical); // Physik: nur Simulation
     expect(all.length).toBeGreaterThan(25);
@@ -270,6 +270,24 @@ describe('Modell auf dem Gerät', () => {
       compare({ stopTime: 3, step: 0.01, blocks: [block('d', 'cs:Dreieck', { Periode: 0.9 }), ported('s', 'cs:Saettigung', { Min: -1.5 }, ['Max']), block('c', 'Sine', { Frequenz_Hz: 0.3, Offset: 0.6 })],
         lines: [line('d', 's'), line('c', 's', 1)] }, 2e-3, CS_BLOCKS);
     } finally { replaceBlocks('cs:', []); }
+  });
+
+  it('Sensoren an I2C und 1-Wire: je Wert ein Block, Abschnitt mit den Sensoren am Ende des Bilds', () => {
+    const m: Model = { stopTime: 0.05, step: 0.01, solver: 'euler', board: 'stm32g431-mini', blocks: [
+      block('IMU', 'I2cSensor', { Chip: 8, Bus: 0, Adresse: 0 }), block('Wetter', 'I2cSensor', { Chip: 3, Bus: 1, Adresse: 119 }),
+      block('Fühler', 'Ds18b20', { Pin: 26, Nummer: 1 }), block('Fühler2', 'Ds18b20', { Pin: 26, Nummer: 1 }), block('K', 'Gain', { K: 2 }),
+      block('az', 'ToWorkspace', { Variable: 'az' }), block('gx', 'ToWorkspace', { Variable: 'gx' }), block('p', 'ToWorkspace', { Variable: 'p' }),
+      block('T', 'ToWorkspace', { Variable: 'T' }), block('T2', 'ToWorkspace', { Variable: 'T2' }), block('2az', 'ToWorkspace', { Variable: 'zweiaz' })],
+    lines: [{ from: { block: 'IMU', port: 2 }, to: { block: 'az', port: 0 } }, { from: { block: 'IMU', port: 3 }, to: { block: 'gx', port: 0 } },
+      { from: { block: 'Wetter', port: 1 }, to: { block: 'p', port: 0 } }, line('Fühler', 'T'), line('Fühler2', 'T2'),
+      { from: { block: 'IMU', port: 2 }, to: { block: 'K', port: 0 } }, line('K', '2az')] };
+    const d = deviceModel(m, boardOf('stm32g431-mini').caps), out = runImage(d.image, 2).split('\n');
+    // zwei Blöcke für denselben DS18B20 teilen sich einen Sensor
+    expect(out[0]).toBe('Sensoren 9:1:104:0 4:2:119:0 14:26:0:1');
+    const row = out[1].trim().split(' ').map(Number), at = (v: string) => row[d.recorders.indexOf(v)];
+    expect([at('az'), at('gx'), at('p'), at('T'), at('T2'), at('2az')]).toEqual([2.5, 3.5, 11.5, 20.5, 20.5, 5]);
+    expect(() => deviceModel(m, boardOf('esp32s3').caps)).toThrow(/nur an den STM32G431/);
+    expect(() => deviceModel(m, boardOf('stm32g431-weact').caps)).toThrow(/I2C2 \(Grove\) gibt es nur am HSOS MiniG431/);
   });
 
   it('lehnt ab, was nicht geht', () => {

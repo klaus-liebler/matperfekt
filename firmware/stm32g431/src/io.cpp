@@ -450,6 +450,15 @@ void adc_taken() noexcept {
 
 void set_analog(gpio::Pin p) noexcept { set_pin(p, Mode::Analog); }
 
+bool pin_used(std::uint8_t number) noexcept {
+    for (std::uint8_t i = 0; i < n_conf; ++i) {
+        if (conf[i].def->number() == number) {
+            return true;
+        }
+    }
+    return false;
+}
+
 }  // namespace io
 
 extern "C" const mt_io_driver_t io_driver = {

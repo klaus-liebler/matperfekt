@@ -24,7 +24,7 @@ public static class Library
         ["VariableValue"] = () => new VariableValue(), ["Toggle"] = () => new Toggle(),
         ["Mux"] = () => new Mux(), ["Demux"] = () => new Demux(),
         ["Submodel"] = () => new Submodel(), ["SubIn"] = () => new PassThrough(), ["SubOut"] = () => new PassThrough(),
-        ["DigitalIn"] = () => new DigitalIn(), ["DigitalOut"] = () => new Recorder(), ["AnalogIn"] = () => new AnalogIn(), ["EncoderIn"] = () => new EncoderIn(), ["PulseIn"] = () => new PulseIn(), ["PwmOut"] = () => new Recorder(), ["Servo"] = () => new Recorder(), ["RgbLed"] = () => new RgbLed(), ["CharacteristicSweep"] = () => new CharacteristicSweep(),
+        ["DigitalIn"] = () => new DigitalIn(), ["DigitalOut"] = () => new Recorder(), ["AnalogIn"] = () => new AnalogIn(), ["EncoderIn"] = () => new EncoderIn(), ["PulseIn"] = () => new PulseIn(), ["PwmOut"] = () => new Recorder(), ["Servo"] = () => new Recorder(), ["RgbLed"] = () => new RgbLed(), ["I2cSensor"] = () => new SensorBlock(), ["Ds18b20"] = () => new SensorBlock(), ["CharacteristicSweep"] = () => new CharacteristicSweep(),
         ["TriggerStart"] = () => new TriggerStart(), ["TriggerStop"] = () => new TriggerStop(), ["StopSimulation"] = () => new StopSimulation(),
         ["RepeatingSequence"] = () => new RepeatingSequence(), ["SignalEditor"] = () => new SignalEditor(), ["PwmGenerator"] = () => new PwmGenerator(), ["MinMax"] = () => new MinMax(), ["Divide"] = () => new Divide(),
         ["RelationalOperator"] = () => new Relational(false), ["CompareToConstant"] = () => new Relational(true), ["LogicalOperator"] = () => new Logical(),
@@ -1053,6 +1053,51 @@ internal sealed class CharacteristicSweep : SimBlock
 internal sealed class AnalogIn : Source
 {
     public override void Output(Ctx c) => c.Y[0] = c.P("Min") + (c.Hw?.Read((int)c.P("Pin"), c.T) ?? c.P("Testwert")) * (c.P("Max") - c.P("Min")) / 4095;
+}
+
+/// <summary>Sensor an I2C oder 1-Wire (Blöcke „I2C-Sensor“ und „DS18B20“, web/src/engine/sensors.ts). In Echtzeit liefert das
+/// Gerät die letzte Messung je Wert unter einem Schlüssel (Key); ohne Gerät gelten die Testwerte.</summary>
+internal sealed class SensorBlock : Source
+{
+    /// <summary>Wie I2C_CHIPS in sensors.ts, in der Reihenfolge der Auswahl: Nummer des Chips, Standardadresse, Testwerte</summary>
+    private static readonly (int Id, int Addr, double[] Test)[] Chips =
+    [
+        (1, 0x38, [22, 45]), (2, 0x38, [22, 45]), (3, 0x23, [300]), (4, 0x76, [22, 1013.25, 45]), (5, 0x77, [22, 1013.25, 45, 50]),
+        (6, 0x5a, [400, 0]), (7, 0x40, [22, 45]), (8, 0x6a, [0, 0, 9.81, 0, 0, 0, 25]), (9, 0x68, [0, 0, 9.81, 0, 0, 0, 25]),
+        (10, 0x28, [0, 22]), (11, 0x29, [200]), (12, 0x48, [0, 0, 0, 0]), (13, 0x29, [1000, 400, 300, 300]), (15, 0x18, [21]),
+    ];
+    private const int Ds18b20 = 14, Ds2482 = 15, Ms4525 = 10;
+    private int chip, bus, addr, index;
+    private double[] test = [];
+
+    private static (int Id, int Addr, double[] Test) ChipOf(Resolved r) => Chips[(int)Math.Clamp(Simulator.JsRound(double.IsNaN(r["Chip"]) ? 3 : r["Chip"]), 0, Chips.Length - 1)];
+    private static bool OneWire(Resolved r) => double.IsNaN(r["Chip"]);   // DS18B20 hat keinen Parameter Chip
+    public override int Outputs(Resolved r) => OneWire(r) ? 1 : ChipOf(r).Test.Length;
+
+    /// <summary>Wie sensorKey in sensors.ts</summary>
+    public static int Key(int chip, int bus, int addr, int index, int k) => (1 << 30) + (k << 27) + (chip << 22) + (bus << 14) + (addr << 7) + index;
+
+    public override void Init(Ctx c)
+    {
+        static int Round(double v, int d) => double.IsNaN(v) ? d : (int)Simulator.JsRound(v);
+        if (OneWire(c.R))
+        {
+            chip = Ds18b20; bus = Round(c.P("Pin"), 26); addr = 0; index = Round(c.P("Nummer"), 0);
+            test = [c.P("Testwert")];
+            return;
+        }
+        var q = ChipOf(c.R);
+        chip = q.Id; bus = Round(c.P("Bus"), 0) + 1; addr = Round(c.P("Adresse"), 0) is var a && a != 0 ? a : q.Addr;
+        index = chip == Ds2482 ? Round(c.P("Nummer"), 0) : chip == Ms4525 ? Round(c.P("Messbereich_psi"), 1) : 0;
+        var t = c.V("Testwerte");
+        if (t.Length != 0 && t.Length != q.Test.Length) throw new Exception($"Testwerte: {q.Test.Length} Werte (einer je Ausgang) oder leer");
+        test = t.Length != 0 ? t : q.Test;
+    }
+
+    public override void Output(Ctx c)
+    {
+        for (var k = 0; k < c.Y.Length; k++) c.Y[k] = c.Hw?.Read(Key(chip, bus, addr, index, k), c.T) ?? test[k];
+    }
 }
 
 // ---- Weitere Quellen, Mathematik, Logik, Unstetigkeiten, Signalführung (wie in mp_model.c) ---------------------

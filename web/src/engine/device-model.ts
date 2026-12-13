@@ -11,6 +11,7 @@ import { splineM } from './lookup';
 import { expandSignal } from './signal-editor';
 import type { Model } from './model';
 import { Graph, SimulationError, type Node } from './simulator';
+import { chipById, isSensor, sensorList, sensorOf, sensorSlot } from './sensors';
 
 /** Höchstgrenzen des Protokolls (firmware/common/mt_protocol.h) */
 const MAX_SIGNALS = 32, MAX_PAYLOAD = 1024, MAX_NAME = 29, MAX_IMAGE = 65535;
@@ -22,6 +23,8 @@ interface Code {
   csharp?: number[];
 }
 const CS_TYPE = 39;
+/** Sensor an I2C oder 1-Wire: je Wert ein Block dieses Typs (Parameter: Sensor, Wert) */
+const SENSOR_TYPE = 61;
 /** Eigener C#-Block: Bytecode aus dotnet/MatPerfekt.Compiler/DeviceCode.cs für firmware/common/mp_vm.c */
 function csharpCode(n: Node): Code {
   const d = n.bt.device;
@@ -155,7 +158,7 @@ export function deviceModel(model: Model, caps: IoCaps = ESP32S3): DeviceModel {
   const ms = Math.round(model.step * 1000);
   if (model.solver === 'ode45') throw new SimulationError('Auf dem Gerät rechnet nur ein Solver mit fester Schrittweite (Runge-Kutta, Heun oder Euler), nicht ode45');
   if (!(ms >= 1) || Math.abs(model.step * 1000 - ms) > 1e-9 || 1000 % ms) throw new SimulationError('Auf dem Gerät muss die Schrittweite 1, 2, 4, 5, 8, 10, 20, 25, 40, 50, 100 … Millisekunden sein');
-  const foreign = model.blocks.find(b => !SINKS.has(b.type) && !Object.hasOwn(CODE, b.type) && !b.type.startsWith('cs:'));
+  const foreign = model.blocks.find(b => !SINKS.has(b.type) && !Object.hasOwn(CODE, b.type) && !b.type.startsWith('cs:') && !isSensor(b.type));
   if (foreign) throw new SimulationError(foreign.type === 'Mux' || foreign.type === 'Demux'
     ? `${foreign.id}: Vektorsignale (Mux, Demux) laufen noch nicht auf dem Gerät`
     : foreign.type === 'CharacteristicSweep' ? `${foreign.id}: Kennlinie messen geht nur in Echtzeit (Doppelklick auf den Block, Start)` : `${foreign.id}: Dieser Block läuft nicht auf dem Gerät`, foreign.id);
@@ -165,20 +168,30 @@ export function deviceModel(model: Model, caps: IoCaps = ESP32S3): DeviceModel {
   if (problem) throw new SimulationError(`${problem[0]}: ${problem[1]}`, problem[0]);
 
   // Die Werte der Parameter prüft der Simulationskern (validate in sim-core.ts), bevor das Modell aufs Gerät geht
-  const { nodes, order } = new Graph(model), pins = ioPins(model.blocks), w = new Writer();
-  const blocks = order.filter(n => !SINKS.has(n.bt.type)), index = new Map(blocks.map((n, i) => [n, i]));
-  const source = (n: Node, port: number) => { const s = n.src[port]; return s ? index.get(s.node)! : NONE; };
-  if (blocks.length >= NONE) throw new SimulationError('Zu viele Blöcke für das Gerät');
+  const { nodes, order } = new Graph(model), pins = ioPins(model.blocks), w = new Writer(), sensors = sensorList(model.blocks);
+  // Ein Sensor-Block hat mehrere Ausgänge, ein Block auf dem Gerät einen: je Wert ein Block (Typ 61), hintereinander
+  const blocks = order.filter(n => !SINKS.has(n.bt.type)), index = new Map<Node, number>();
+  let count = 0;
+  for (const n of blocks) { index.set(n, count); count += isSensor(n.bt.type) ? n.no : 1; }
+  const source = (n: Node, port: number) => { const s = n.src[port]; return s ? index.get(s.node)! + (isSensor(s.node.bt.type) ? s.port : 0) : NONE; };
+  if (count >= NONE) throw new SimulationError('Zu viele Blöcke für das Gerät');
   if (pins.length > 32) throw new SimulationError('Höchstens 32 Hardware-Kanäle (eine RGB-LED zählt drei)');
 
   w.u8(1);
   w.u8({ rk4: 0, heun: 1, euler: 2 }[model.solver ?? 'rk4']);
-  w.u16(ms); w.u16(blocks.length); w.u8(pins.length);
+  w.u16(ms); w.u16(count); w.u8(pins.length);
   for (const q of pins) { w.u8(q.pin); w.u8(q.mode); w.u32(q.freq); w.u16(q.output ? source(nodes.find(n => n.id === q.block)!, q.port ?? 0) : NONE); }
 
   const tunable: (DeviceParam & { block: number; param: number; knob: boolean })[] = [];
   const links: { block: number; param: number; source: number }[] = [];
-  for (const [i, n] of blocks.entries()) {
+  for (const n of blocks) {
+    const i = index.get(n)!;
+    if (isSensor(n.bt.type)) {
+      const slot = sensorSlot(sensors, sensorOf(model.blocks.find(b => b.id === n.id)!)!), k = chipById(sensors[slot].chip)?.values.length ?? 0;
+      if (k !== n.no) throw new SimulationError(`${n.id}: Zahl der Ausgänge passt nicht zum Chip`, n.id);
+      for (let j = 0; j < k; j++) { w.u8(SENSOR_TYPE); w.f64(slot); w.f64(j); }
+      continue;
+    }
     try {
       const base = CODE[n.bt.type] ?? csharpCode(n), code = base.pick?.(n) ?? base, names = code.params ?? [];
       const values = code.values?.(n, pins.findIndex(p => p.block === n.id)) ?? names.map(k => n.p[k]);
@@ -233,11 +246,16 @@ export function deviceModel(model: Model, caps: IoCaps = ESP32S3): DeviceModel {
   }
   w.u8(params.length);
   for (const q of params) { w.u16(q.block); w.u8(q.param); w.f32(q.min); w.f32(q.max); w.text(short(q.name)); }
-  // Optional: herausgeführte Parameter (Block, Parameter, Quelle); ältere Bilder enden vorher
-  if (links.length) {
+  // Optional: herausgeführte Parameter (Block, Parameter, Quelle); ältere Bilder enden vorher. Mit Sensoren immer (dann ggf. 0)
+  if (links.length || sensors.length) {
     if (links.length > 255) throw new SimulationError('Höchstens 255 Parameter als Eingang auf dem Gerät');
     w.u8(links.length);
     for (const q of links) { w.u16(q.block); w.u8(q.param); w.u16(q.source); }
+  }
+  // Optional, nach den Verknüpfungen: Sensoren an I2C und 1-Wire (wie SENSOR_CONFIG)
+  if (sensors.length) {
+    w.u8(sensors.length);
+    for (const c of sensors) { w.u8(c.chip); w.u8(c.bus); w.u8(c.addr); w.u8(c.index); }
   }
   if (w.bytes.length > MAX_IMAGE) throw new SimulationError('Das Modell ist zu groß für das Gerät');
   return { image: new Uint8Array(w.bytes), recorders: recorders.map(n => n.id), params, fixed };
