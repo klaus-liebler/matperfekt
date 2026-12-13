@@ -159,7 +159,7 @@ export class StudioApp extends LitElement implements WorkspaceApp {
    * Reiter „Hardware“, immer da: die Gruppe „Gerät“ (Verbinden, Trennen, Gerätemonitor, Firmware). Ist ein Modell vorn,
    * kommen dessen Gruppen dazu (model-app.ts, Reiter model-hw): Zielhardware, Ausführen, Zeit und Solver; ist der
    * Gerätemonitor vorn, die Gruppe CAN (monitor-app.ts, Reiter device-hw).
-   * Mit Modell verbindet „Verbinden“ das Board unter „Zielhardware“, ohne Modell gibt es USB und Arduino zur Wahl.
+   * Mit Modell verbindet „Verbinden“ das Board unter „Zielhardware“, ohne Modell gibt es WebUSB und USB CDC zur Wahl.
    */
   private hardwareTab(hw?: RibbonTab): RibbonTab {
     const isModel = hw?.id === 'model-hw', on = !!connectedDevice(), board = isModel ? boardOf(model.board) : undefined, busy = isModel && this.model.running;
@@ -172,11 +172,11 @@ export class StudioApp extends LitElement implements WorkspaceApp {
     const only = (t: Transport) => (can(t) ? '' : ' – nur mit Chrome oder Edge, dieser Browser kann kein ' + way(t));
     const connect: RibbonCommand[] = board
       ? [{ id: 'hw-connect', label: 'Verbinden', icon: 'network', disabled: on, title: `${board.name} verbinden (${way(board.transport)}, Chrome/Edge): das Board unter „Zielhardware“${only(board.transport)}`, run: can(board.transport) ? () => this.connectDevice(board.transport) : noHw(board.transport) }]
-      : [{ id: 'hw-connect', label: 'USB verbinden', icon: 'network', disabled: on, title: `ESP32-S3 oder STM32G431 über WebUSB verbinden (Chrome/Edge)${only('usb')}`, run: usb ? () => this.connectDevice('usb') : noHw('usb') },
-         { id: 'hw-connect-serial', label: 'Arduino verbinden', icon: 'network', size: 'small', disabled: on, title: `Arduino Mega 2560 über Web Serial verbinden (Chrome/Edge)${only('serial')}`, run: serial ? () => this.connectDevice('serial') : noHw('serial') }];
+      : [{ id: 'hw-connect', label: 'WebUSB verbinden', icon: 'network', disabled: on, title: `ESP32-S3- oder STM32G431-Board über WebUSB verbinden (Chrome/Edge): für Boards, auf die vorher die MatPerfekt-Firmware aufgespielt wurde (Firmware installieren)${only('usb')}`, run: usb ? () => this.connectDevice('usb') : noHw('usb') },
+         { id: 'hw-connect-serial', label: 'USB CDC verbinden', icon: 'network', disabled: on, title: `Arduino Mega 2560 über USB CDC (Web Serial, Chrome/Edge) verbinden: für Boards mit Arduino-Bootloader, die MatPerfekt-Firmware kommt über „Firmware installieren“ drauf${only('serial')}`, run: serial ? () => this.connectDevice('serial') : noHw('serial') }];
     const device: RibbonGroup = { label: 'Gerät', commands: [
       ...connect,
-      withIcon({ id: 'hw-disconnect', label: 'Trennen', icon: 'power', size: 'small', disabled: !on || !!busy, title: busy ? 'Erst den Lauf stoppen' : 'Verbindung zum Gerät trennen', run: () => this.monitor.disconnect() }),
+      withIcon({ id: 'hw-disconnect', label: 'Trennen', icon: 'power', disabled: !on || !!busy, title: busy ? 'Erst den Lauf stoppen' : 'Verbindung zum Gerät trennen', run: () => this.monitor.disconnect() }),
       { id: 'monitor', label: 'Gerätemonitor', icon: 'hmi', size: 'small', title: `Signale des Geräts live, Parameter verstellen (Monitor & Tune); verbindet auch${usb || serial ? '' : only('usb')}`, run: usb || serial ? () => this.openDevice() : noHw('usb') },
       { id: 'firmware', label: 'Firmware installieren', icon: 'download', size: 'small', title: board ? `MatPerfekt-Firmware auf ${board.name} (Zielhardware) flashen, auch zum Aktualisieren` : `MatPerfekt-Firmware auf einen ESP32-S3, Arduino Mega 2560 (Web Serial) oder STM32G431 (WebUSB) flashen (Chrome/Edge), auch zum Aktualisieren${usb || serial ? '' : only('usb')}`, run: usb || serial ? () => void this.monitor.installFirmware(board?.id) : noHw(board?.transport ?? 'usb') },
     ] };

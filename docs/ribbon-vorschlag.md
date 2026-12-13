@@ -22,7 +22,7 @@ Reiterfolge: **Start · [Reiter des Dokuments] · Hardware · Apps · Lernen · 
 | Apps | Regelungstechnik · Systemidentifikation (Systemidentifikation, Kennlinie erstellen) · Signale |
 | Lernen | Kurse (Kursübersicht, Regelungstechnik-Labor, je Kurs) · Panel (Lernpanel, Kurse neu laden) · Fortschritt |
 
-Gruppe **Gerät** im Reiter Hardware: mit offenem Modell ein **Verbinden** für das Board unter „Zielhardware“, sonst **USB verbinden** (ESP32-S3, STM32G431) und **Arduino verbinden**; dazu Trennen (gesperrt, solange das Modell in Echtzeit oder auf dem Gerät läuft), Gerätemonitor, Firmware installieren (mit Modell für dessen Board).
+Gruppe **Gerät** im Reiter Hardware: mit offenem Modell ein **Verbinden** für das Board unter „Zielhardware“, sonst **WebUSB verbinden** (ESP32-S3, STM32G431) und **USB CDC verbinden** (Arduino Mega), alle drei groß mit Trennen; dazu Trennen (gesperrt, solange das Modell in Echtzeit oder auf dem Gerät läuft), Gerätemonitor, Firmware installieren (mit Modell für dessen Board).
 
 Abweichungen vom Vorschlag:
 - Klaus (08.12.): Die Gruppe „Gerät“ steht nicht in Start, sondern im Reiter **Hardware**, und der ist immer sichtbar. Dadurch gibt es „Verbinden“ nur einmal; der Gerätemonitor hat keinen eigenen Reiter mehr, seine CAN-Gruppe geht im Reiter Hardware auf (`studio-app.ts` `hardwareTab`, Reiter-IDs `model-hw` und `device-hw`).

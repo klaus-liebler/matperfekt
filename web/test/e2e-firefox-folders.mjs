@@ -144,11 +144,11 @@ try {
 
   // Hardware: Hinweis statt Fehler
   await page.click('.rb-tab:text-is("Hardware")');
-  await page.locator('.rb-cmd', { has: page.locator('.rb-label:text-is("USB verbinden")') }).click();
+  await page.locator('.rb-cmd', { has: page.locator('.rb-label:text-is("WebUSB verbinden")') }).click();
   const hw = page.locator('dialog.ui-dialog[open]');
   await hw.waitFor();
   const hwText = await hw.textContent();
-  check(/nur mit Chrome oder Edge/.test(hwText) && /WebUSB/.test(hwText), `„USB verbinden“: Hinweis „Hardware nur mit Chrome oder Edge“`);
+  check(/nur mit Chrome oder Edge/.test(hwText) && /WebUSB/.test(hwText), `„WebUSB verbinden“: Hinweis „Hardware nur mit Chrome oder Edge“`);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/firefox-hardware.png` });
   await hw.locator('button').last().click();
 } catch (e) {

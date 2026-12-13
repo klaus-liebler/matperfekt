@@ -158,7 +158,7 @@ export class FirmwareDialog extends LitElement {
       await new Promise(r => setTimeout(r, 700));
       if (await this.device?.reconnect(transport)) return `Firmware ${m.firmware} installiert, Gerät ist wieder verbunden.`;
     }
-    return transport === 'serial' ? `Firmware ${m.firmware} installiert. Jetzt über „Arduino verbinden“ den Port des Mega wählen.`
+    return transport === 'serial' ? `Firmware ${m.firmware} installiert. Jetzt über „USB CDC verbinden“ den Port des Mega wählen.`
       : `Firmware ${m.firmware} installiert. Jetzt über „Verbinden“ das Gerät wählen (Eintrag „${BOARDS[this.board].firmware === 'esp32s3' ? 'MatPerfekt ESP32-S3' : this.dfuName}“).`;
   }
 

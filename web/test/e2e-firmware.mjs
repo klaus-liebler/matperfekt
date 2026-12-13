@@ -103,11 +103,11 @@ try {
   check(!!manifestPath, 'Die Firmware gehört zu den Dateien, die der Service Worker offline bereithält');
   const manifest = await page.evaluate(p => fetch(p).then(r => r.json()), manifestPath);
   await page.evaluate(shipped => { window.shipped = shipped; }, manifest.firmware);
-  await page.click('.rb-tab:text-is("Hardware")'); // Reiter Hardware: ohne Modell „USB verbinden“ und „Arduino verbinden“
-  await cmd('USB verbinden').waitFor();
+  await page.click('.rb-tab:text-is("Hardware")'); // Reiter Hardware: ohne Modell „WebUSB verbinden“ und „USB CDC verbinden“
+  await cmd('WebUSB verbinden').waitFor();
 
   // Gerät mit alter Firmware verbinden: gleich der Dialog „Firmware aktualisieren“ (hw/firmware-check.ts, alle Boards gleich)
-  await cmd('USB verbinden').click();
+  await cmd('WebUSB verbinden').click();
   await page.waitForSelector('dialog.fw-dialog[open] .fw-reason');
   const text = await page.textContent('dialog.fw-dialog');
   check(/^Firmware aktualisieren/.test(text.trim()) && /nicht die aktuelle/.test(text) && text.includes(manifest.firmware) && /BOOT.*RESET/.test(text),

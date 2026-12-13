@@ -425,10 +425,10 @@ try {
   check(!(await page.$('.log-table')), 'Das Panel lässt sich einklappen');
   await page.evaluate(() => { navigator.usb.requestDevice = async () => { throw new DOMException('kein Gerät', 'NotFoundError'); }; });
   await menu('Hardware');
-  check(await cmd('Verbinden').count() === 0 && await cmd('Arduino verbinden').isVisible(), 'Hardware ohne Modell: USB oder Arduino verbinden');
-  await cmd('USB verbinden').click();
+  check(await cmd('Verbinden').count() === 0 && await cmd('USB CDC verbinden').isVisible(), 'Hardware ohne Modell: WebUSB oder USB CDC verbinden');
+  await cmd('WebUSB verbinden').click();
   await page.waitForFunction(() => window.mp.log().some(e => e.text.includes('nativen USB-Buchse')));
-  check(!(await tabs()).includes('Gerät'), 'USB verbinden öffnet keinen Tab; ohne Gerät kommt der Hinweis auf die native USB-Buchse');
+  check(!(await tabs()).includes('Gerät'), 'WebUSB verbinden öffnet keinen Tab; ohne Gerät kommt der Hinweis auf die native USB-Buchse');
   await cmd('Gerätemonitor').click();
   await page.waitForSelector('monitor-app:not([hidden])');
   await page.waitForFunction(() => document.querySelector('.rb-tab-active')?.textContent.trim() === 'Hardware');
