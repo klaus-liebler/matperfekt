@@ -41,34 +41,67 @@ export function testPatternErrors(blk: DaqBlock): number {
   return bad;
 }
 
-/** Zählt mit, was über den Strom-Endpunkt kommt: Durchsatz, Lücken, Fehler im Testmuster */
+/**
+ * Zählt mit, was über den Strom-Endpunkt kommt (Durchsatz, Fehler im Testmuster), und gibt die Blöcke in der
+ * Reihenfolge des Geräts weiter. Die App hält mehrere Übertragungen gleichzeitig offen (MtDevice.STREAM_PARALLEL);
+ * ihr Ende kommt nicht immer der Reihe nach an (Durchsatztest am WeAct G431 unter Chrome/Windows, 12.12.2026: 35 und
+ * 102 „Lücken“ bei rund 8180 Blöcken, obwohl das Testmuster nichts verwirft). Darum sortiert der Messer nach der Nummer des ersten Wertepaars und wartet auf einen fehlenden
+ * Block, bis `window` spätere angekommen sind; erst dann gilt er als verloren.
+ */
 export class DaqMeter {
   bytes = 0;
   blocks = 0;
   pairs = 0;
-  /** Wertepaare, die zwischen zwei Blöcken fehlen (oder vom Gerät als verloren gemeldet) */
-  gaps = 0;
+  /** Blöcke, die nach einem späteren ankamen (wieder einsortiert, nichts verloren) */
+  reordered = 0;
+  /** Wertepaare, die in der Folge fehlen (nicht oder zu spät angekommen; darin auch, was das Gerät verworfen hat) */
+  missing = 0;
+  /** Blöcke, vor denen das Gerät Werte verworfen hat (Schalter „Werte verloren“: der Rechner holte nicht schnell genug ab) */
+  dropped = 0;
   /** Werte, die nicht zum Testmuster passen */
   errors = 0;
+  /** Der letzte Block (Schalter) ist in der Reihenfolge angekommen */
   last = false;
   private next = 0;
+  private maxFirst = -1;
+  private pending: DaqBlock[] = [];
   private t0 = 0;
   private t1 = 0;
 
-  constructor(private test = true) {}
+  constructor(private test = true, private window = 16) {}
 
-  feed(raw: Uint8Array, nowMs: number) {
+  /** Nimmt einen Block an; Ergebnis: die Blöcke, die damit in der richtigen Reihenfolge feststehen (oft keiner oder einer) */
+  feed(raw: Uint8Array, nowMs: number): DaqBlock[] {
     const blk = parseDaqBlock(raw);
     if (!this.blocks) this.t0 = nowMs;
     this.t1 = nowMs;
-    if (blk.first !== this.next || blk.flags & DaqFlag.Lost) this.gaps++;
-    this.next = blk.first + blk.count;
     this.bytes += raw.length;
     this.blocks++;
     this.pairs += blk.count;
     if (this.test) this.errors += testPatternErrors(blk);
-    if (blk.flags & DaqFlag.Last) this.last = true;
-    return blk;
+    if (blk.first < this.maxFirst) this.reordered++;
+    this.maxFirst = Math.max(this.maxFirst, blk.first);
+    if (blk.first < this.next) return [];  // zu spät: schon als fehlend gezählt und übergangen
+    let i = this.pending.length;
+    while (i > 0 && this.pending[i - 1].first > blk.first) i--;
+    this.pending.splice(i, 0, blk);
+    return this.release(false);
+  }
+
+  /** Am Ende der Messung: alles, was noch wartet, in der Reihenfolge herausgeben (Fehlendes zählt als fehlend) */
+  flush(): DaqBlock[] { return this.release(true); }
+
+  private release(all: boolean) {
+    const out: DaqBlock[] = [];
+    while (this.pending.length && (this.pending[0].first === this.next || all || this.pending.length > this.window)) {
+      const b = this.pending.shift()!;
+      this.missing += Math.max(0, b.first - this.next);
+      if (b.flags & DaqFlag.Lost) this.dropped++;
+      if (b.flags & DaqFlag.Last) this.last = true;
+      this.next = b.first + b.count;
+      out.push(b);
+    }
+    return out;
   }
 
   /** Zeit vom ersten bis zum letzten Block in s */
@@ -77,6 +110,12 @@ export class DaqMeter {
   get bytesPerSecond() { return this.blocks > 1 && this.seconds > 0 ? (this.bytes - this.bytes / this.blocks) / this.seconds : 0; }
   /** Wertepaare je Sekunde = Abtastrate je Kanal */
   get pairsPerSecond() { return this.blocks > 1 && this.seconds > 0 ? (this.pairs - this.pairs / this.blocks) / this.seconds : 0; }
+}
+
+/** Verluste einer Messung als Text: fehlend (in der Folge), davon vom Gerät verworfen, vertauscht (einsortiert) */
+export function daqLosses(m: Pick<DaqMeter, 'missing' | 'dropped' | 'reordered'>) {
+  const dropped = m.dropped ? ` (Gerät hat ${m.dropped}× verworfen)` : '';
+  return `fehlend: ${m.missing} Wertepaare${dropped}, vertauscht angekommen: ${m.reordered} Blöcke`;
 }
 
 /** Kennwerte eines Eingangs über alle empfangenen Wertepaare (Rohwerte 0…4095) */

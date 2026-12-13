@@ -6,7 +6,7 @@ import { boardOf, pinChoices, type Board } from '../engine/boards';
 import { Cap } from '../engine/io';
 import { IoWatch, WATCH_MODES, type WatchMode } from './io-watch';
 import { DaqMode, encode, type DaqState, type DeviceMessage, type Info, type ParamDesc, type SignalDesc } from '../hw/protocol';
-import { DaqMeter, DaqStats, daqVolts } from '../hw/daq';
+import { DaqMeter, DaqStats, daqLosses, daqVolts } from '../hw/daq';
 import { Recording, type IoCaps, type IoPin } from '../engine/io';
 import type { DeviceLink, ModelEvents } from '../engine/device-run';
 import type { Hardware } from '../engine/realtime';
@@ -504,7 +504,7 @@ export class Monitor implements Hardware, DeviceLink {
     this.panel.appendChild(box);
   }
 
-  /** Misst PA1 und PB2 mit der Messkarte (Strom oder Block) und gibt Rate, Lücken und Kennwerte je Eingang als Text. */
+  /** Misst PA1 und PB2 mit der Messkarte (Strom oder Block) und gibt Rate, Verluste und Kennwerte je Eingang als Text. */
   async measureInputs(o: { rateHz: number; seconds: number; mode: number }, progress: (text: string) => void = () => {}) {
     const dev = this.dev;
     if (!(dev instanceof MtDevice) || !dev.hasStream) throw new Error('Das Gerät hat keine Messkarte');
@@ -516,7 +516,7 @@ export class Monitor implements Hardware, DeviceLink {
     const pairs = block ? Math.min(2688, Math.max(1, Math.round(o.rateHz * o.seconds))) : 0;
     const meter = new DaqMeter(false), stats = new DaqStats(), sleep = (t: number) => new Promise(r => setTimeout(r, t));
     let failed: Error | undefined, state: DaqState | undefined;
-    dev.onStreamBlock = b => { try { stats.add(meter.feed(b, performance.now())); } catch { meter.errors++; } };
+    dev.onStreamBlock = b => { try { for (const blk of meter.feed(b, performance.now())) stats.add(blk); } catch { meter.errors++; } };
     this.onDaq = s => { if (s instanceof Error) failed = s; else state = s; };
     try {
       await dev.send(encode.daqConfig({ rateHz: o.rateHz, inputs: 3, outputs: 0, mode: o.mode, pairs, oversampling: 0, sampleTime: 0 }));
@@ -528,6 +528,7 @@ export class Monitor implements Hardware, DeviceLink {
       }
       await dev.send(encode.daqStop());
       await sleep(200);
+      for (const blk of meter.flush()) stats.add(blk);
       if (failed) throw failed;
       const v = (k: 0 | 1) => {
         const c = stats.channel(k);
@@ -535,7 +536,7 @@ export class Monitor implements Hardware, DeviceLink {
       };
       const rate = state ? `${state.rateHz.toFixed(1)} Hz` : `${o.rateHz} Hz`;
       const fill = state ? `, Ring höchstens ${(state.fillPermille / 10).toFixed(0)} %` : '';
-      return `${meter.pairs} Wertepaare mit ${rate}, Lücken: ${meter.gaps}${fill}. PA1: ${v(0)}, PB2: ${v(1)}`;
+      return `${meter.pairs} Wertepaare mit ${rate}, ${daqLosses(meter)}${fill}. PA1: ${v(0)}, PB2: ${v(1)}`;
     } finally {
       dev.onStreamBlock = () => {};
       this.onDaq = undefined;
@@ -543,7 +544,7 @@ export class Monitor implements Hardware, DeviceLink {
     }
   }
 
-  /** Testmuster über den Strom-Endpunkt: Durchsatz, Lücken und Fehler. Ergebnis als Text. */
+  /** Testmuster über den Strom-Endpunkt: Durchsatz, Verluste und Fehler. Ergebnis als Text. */
   async measureThroughput(ms: number, progress: (text: string) => void = () => {}) {
     const dev = this.dev;
     if (!(dev instanceof MtDevice) || !dev.hasStream) throw new Error('Das Gerät hat keine Messkarte');
@@ -564,10 +565,11 @@ export class Monitor implements Hardware, DeviceLink {
       }
       await dev.send(encode.daqStop());
       await sleep(300);   // letzte Blöcke
+      meter.flush();
       if (failed) throw failed;
       const fill = state ? `, Sendepuffer höchstens ${(state.fillPermille / 10).toFixed(0)} %` : '';
       return `${(meter.bytesPerSecond / 1000).toFixed(0)} kB/s = ${(meter.pairsPerSecond / 1000).toFixed(1)} kHz je Kanal `
-        + `(2 × 12 Bit), ${meter.blocks} Blöcke, Lücken: ${meter.gaps}, Fehler im Muster: ${meter.errors}${fill}`;
+        + `(2 × 12 Bit), ${meter.blocks} Blöcke, ${daqLosses(meter)}, Fehler im Muster: ${meter.errors}${fill}`;
     } finally {
       dev.onStreamBlock = () => {};
       this.onDaq = undefined;

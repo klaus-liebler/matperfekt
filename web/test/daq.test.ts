@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { hostCc } from './host-cc';
-import { DAQ_BLOCK_PAIRS, DaqFlag, DaqMeter, DaqStats, daqVolts, parseDaqBlock, testPatternErrors } from '../src/hw/daq';
+import { DAQ_BLOCK_PAIRS, DaqFlag, DaqMeter, DaqStats, daqLosses, daqVolts, parseDaqBlock, testPatternErrors } from '../src/hw/daq';
 
 const fw = resolve(__dirname, '../../firmware');
 let blocks: Uint8Array[] = [];
@@ -51,18 +51,59 @@ describe('Messkarte: Blöcke des Messstroms', () => {
     expect(() => parseDaqBlock(new Uint8Array(4))).toThrow(/zu kurz/);
   });
 
-  it('Messer zählt Durchsatz, Lücken und Musterfehler', () => {
+  it('Messer zählt Durchsatz, Fehlendes, Verworfenes und Musterfehler', () => {
     const m = new DaqMeter(true);
-    m.feed(blocks[0], 0);      // ab 4000, der Messer erwartet aber 0: eine Lücke
-    m.feed(blocks[1], 10);     // schließt lückenlos an
-    expect(m.gaps).toBe(1);
+    expect(m.feed(blocks[0], 0)).toEqual([]);  // ab 4000, der Messer erwartet aber 0: wartet auf die Vorgänger
+    expect(m.feed(blocks[1], 10)).toEqual([]);
+    expect(m.flush().map(b => b.first)).toEqual([4000, 4168]);  // Ende der Messung: 0…3999 fehlen
+    expect(m.missing).toBe(4000);
+    expect(m.reordered).toBe(0);
     expect(m.errors).toBe(0);
     expect(m.last).toBe(true);
     expect(m.pairs).toBe(173);
     expect(m.bytesPerSecond).toBeCloseTo((535 - 535 / 2) / 0.01, 6);
-    m.feed(blocks[2], 20);     // Verlust gemeldet, Muster passt nicht
-    expect(m.gaps).toBe(2);
+    m.feed(blocks[2], 20);     // Verlust am Gerät gemeldet, Muster passt nicht, kam nach einem späteren an
+    expect(m.flush()).toEqual([]);  // liegt vor dem schon Herausgegebenen: übergangen
+    expect(m.reordered).toBe(1);
     expect(m.errors).toBeGreaterThan(0);
+  });
+
+  // Testmuster-Block wie mt_daq_test_block (Kopf: u32 erstes Paar, u16 Zahl, u8 Schalter, u8 Format; je Paar 3 Byte)
+  const block = (first: number, count = DAQ_BLOCK_PAIRS, flags = 0) => {
+    const b = new Uint8Array(8 + 3 * count), v = new DataView(b.buffer);
+    v.setUint32(0, first, true); v.setUint16(4, count, true); b[6] = flags;
+    for (let i = 0; i < count; i++) {
+      const a = (first + i) & 0xfff, c = 4095 - a;
+      b.set([a & 0xff, (a >> 8) | ((c & 0x0f) << 4), c >> 4], 8 + 3 * i);
+    }
+    return b;
+  };
+  const n = (k: number) => k * DAQ_BLOCK_PAIRS;
+
+  it('sortiert vertauscht ankommende Blöcke ohne Verlust (mehrere offene USB-Übertragungen)', () => {
+    // Am WeAct G431 unter Chrome/Windows: das Ende paralleler transferIn kommt nicht immer der Reihe nach
+    const m = new DaqMeter(true), out: number[] = [];
+    for (const k of [0, 2, 1, 3, 5, 6, 4, 7]) for (const b of m.feed(block(n(k), DAQ_BLOCK_PAIRS, k === 7 ? DaqFlag.Last : 0), k)) out.push(b.first);
+    expect(out).toEqual([0, 1, 2, 3, 4, 5, 6, 7].map(n));
+    expect(m.last).toBe(true);
+    expect({ missing: m.missing, dropped: m.dropped, reordered: m.reordered, errors: m.errors }).toEqual({ missing: 0, dropped: 0, reordered: 2, errors: 0 });
+    expect(daqLosses(m)).toBe('fehlend: 0 Wertepaare, vertauscht angekommen: 2 Blöcke');
+  });
+
+  it('gibt einen fehlenden Block erst nach dem Fenster verloren; zu spät ankommend wird er übergangen', () => {
+    const m = new DaqMeter(true, 3), out: number[] = [];
+    const feed = (k: number, flags = 0) => { for (const b of m.feed(block(n(k), DAQ_BLOCK_PAIRS, flags), 0)) out.push(b.first / DAQ_BLOCK_PAIRS); };
+    feed(0); feed(2); feed(3); feed(4);
+    expect(out).toEqual([0]);            // wartet noch auf 1
+    feed(5);                             // mehr als 3 warten: 1 gilt als verloren
+    expect(out).toEqual([0, 2, 3, 4, 5]);
+    expect(m.missing).toBe(DAQ_BLOCK_PAIRS);
+    feed(1);                             // kommt doch noch: zu spät, nicht doppelt
+    feed(9, DaqFlag.Lost);               // das Gerät hat 6…8 verworfen und meldet es
+    expect(m.flush().map(b => b.first)).toEqual([n(9)]);
+    expect(out).toEqual([0, 2, 3, 4, 5]);
+    expect({ missing: m.missing, dropped: m.dropped }).toEqual({ missing: 4 * DAQ_BLOCK_PAIRS, dropped: 1 });
+    expect(daqLosses(m)).toBe(`fehlend: ${4 * DAQ_BLOCK_PAIRS} Wertepaare (Gerät hat 1× verworfen), vertauscht angekommen: 1 Blöcke`);
   });
 
   it('Kennwerte je Eingang über mehrere Blöcke (Messen im Gerätemonitor)', () => {
