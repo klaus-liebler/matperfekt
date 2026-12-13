@@ -3,13 +3,15 @@
 // (LTspice-Raster), so bleibt der Anschlussabstand ein Vielfaches von 2M wie in der Norm verlangt. Die Maße sind aus
 // den KiCad-Symbolen abgelesen und selbst gezeichnet, nicht kopiert. Koordinaten lokal, unverdreht; LTspice-Pläne
 // bekommt asc.ts über kurze Leitungsstücke angeschlossen.
-import type { PartKind, Pt } from './model';
+import type { Part, PartKind, Pt } from './model';
 
 export interface Symbol {
   kind: PartKind;
   label: string;
   /** Gruppe im Auswahlfenster „Bauteil…“ */
-  category: 'Passive Bauteile' | 'Halbleiter' | 'Quellen' | 'Verstärker';
+  category: 'Passive Bauteile' | 'Halbleiter' | 'Quellen' | 'Verstärker' | 'Unterschaltungen';
+  /** Nicht im Auswahlfenster als eigenes Symbol (IC entsteht aus einer Unterschaltung) */
+  hidden?: boolean;
   /** Weitere Suchbegriffe im Auswahlfenster */
   keywords?: string;
   /** Erster Buchstabe des SPICE-Namens */
@@ -23,6 +25,8 @@ export interface Symbol {
   /** Gefüllte Pfade (Pfeilspitzen) */
   filled?: string[];
   circles?: { c: Pt; r: number }[];
+  /** Anschlussnamen im Kasten (IC); side l: Text läuft nach rechts, r: nach links */
+  pinText?: { at: Pt; text: string; side: 'l' | 'r' }[];
   /** Kleine Beschriftungen am Symbol (+ an der Quelle) */
   marks?: { at: Pt; text: string }[];
   /** Wo Name und Wert stehen (lokal, Text bleibt beim Drehen aufrecht) */
@@ -154,7 +158,38 @@ export const SYMBOLS: Record<PartKind, Symbol> = {
     marks: [{ at: [56 + 1.8 * M, -16 + 1.2 * M], text: '∞' }],
     text: [84, 60], box: [0, -32, 96, 64], help: 'Operationsverstärker als Unterschaltung: Modellname (OPV oder .subckt aus einer .lib), Anschlüsse + − V+ V− Ausgang',
     line: (n, ns, v) => `${n} ${ns.join(' ')} ${v}` },
+  get IC() { return icSymbol(['1', '2', '3', '4']); },
 };
+
+/** Allgemeines Schaltzeichen für Unterschaltungen (ICs) als Kasten, 02-01-01 bzw. Funktionsblock nach Teil 12/13
+ *  (Rechteck, Kennzeichen innen): Anschlüsse in .subckt-Reihenfolge, erste Hälfte links von oben nach unten, der Rest rechts
+ *  von oben nach unten, Abstand ein Raster (2M) wie bei KiCad, Anschlusslänge 2M. Die Breite richtet sich nach den
+ *  längsten Anschlussnamen, damit sie innen lesbar bleiben. */
+const icCache = new Map<string, Symbol>();
+export function icSymbol(pins: string[]): Symbol {
+  const k = pins.join('\u0001');
+  const hit = icCache.get(k);
+  if (hit) return hit;
+  const n = Math.max(pins.length, 1), nl = Math.ceil(n / 2), rows = Math.max(nl, n - nl, 1);
+  const len = (a: string[]) => Math.max(0, ...a.map(t => t.length));
+  const W = Math.max(32, Math.ceil(((len(pins.slice(0, nl)) + len(pins.slice(nl))) * 5.5 + 14) / 16) * 16);
+  const x0 = 16, x1 = 16 + W, xr = x1 + 16, h = (rows - 1) * 16;
+  const at = (i: number): Pt => (i < nl ? [0, 16 * i] : [xr, 16 * (i - nl)]);
+  const sym: Symbol = {
+    kind: 'IC', category: 'Unterschaltungen', hidden: true, label: `IC (${pins.length} Anschlüsse)`, keywords: 'Unterschaltung subckt IC Baustein', prefix: 'X', value: '',
+    pins: pins.map((name, i) => ({ at: at(i), name })),
+    paths: [`M${x0} -8H${x1}V${h + 8}H${x0}Z`, ...pins.map((_, i) => (i < nl ? `M0 ${16 * i}H${x0}` : `M${x1} ${16 * (i - nl)}H${xr}`))],
+    pinText: pins.map((text, i) => (i < nl ? { at: [x0 + 3, 16 * i] as Pt, text, side: 'l' as const } : { at: [x1 - 3, 16 * (i - nl)] as Pt, text, side: 'r' as const })),
+    text: [(x0 + x1) / 2, -12], box: [0, -8, xr, h + 8],
+    help: 'Unterschaltung (.subckt) als Kasten, Anschlüsse in der Reihenfolge der .subckt-Zeile',
+    line: (nm, ns, v) => `${nm} ${ns.join(' ')} ${v}`,
+  };
+  icCache.set(k, sym);
+  return sym;
+}
+
+/** Schaltzeichen eines Bauteils: IC aus seinen Anschlussnamen, sonst fest je Art */
+export const symbolOf = (p: Pick<Part, 'kind' | 'pins'>): Symbol => (p.kind === 'IC' ? icSymbol(p.pins ?? ['1', '2', '3', '4']) : SYMBOLS[p.kind]);
 
 export const PART_KINDS = Object.keys(SYMBOLS) as PartKind[];
 

@@ -17,8 +17,8 @@ Arbeitspunkt (`.op`), Gleichstromkennlinie (`.dc`), Frequenzgang (`.ac`), Zeitve
 Diagramme. Im Reiter **Schaltplan**:
 
 - **Bauteile**: **Bauteil…** (Taste A) öffnet die Auswahl mit Suche, Kategorien (Passive Bauteile, Halbleiter, Quellen,
-  Verstärker, Modelle im Plan, Bibliothek) und Vorschau; Pfeiltasten wählen, Enter oder Doppelklick setzt das Bauteil
-  an die Maus. Direkt im Reiter: Widerstand (Taste R), Kondensator (C), Spule (L), Diode (D), Spannungsquelle (V),
+  Verstärker, Modelle im Plan, Bibliothek) und Vorschau; Pfeiltasten (auch Bild auf/ab) wählen im Suchfeld wie in der
+  Liste, Enter oder Doppelklick setzt das Bauteil an die Maus. Direkt im Reiter: Widerstand (Taste R), Kondensator (C), Spule (L), Diode (D), Spannungsquelle (V),
   Stromquelle (I). Das Bauteil hängt an der Maus, Strg+R dreht, Y/X spiegeln, jeder Klick setzt eins, Esc beendet.
 - **Verbinden**: Leitung (W) zieht rechtwinklige Leitungen, Klick je Knick; sie endet von selbst auf einem Anschluss
   oder einer Leitung (T-Abzweig mit Verbindungspunkt). Leitungen, die sich nur kreuzen, sind nicht verbunden.
@@ -67,18 +67,22 @@ SPICE-Dateien mit `.model`- und `.subckt`-Definitionen (Endungen `.lib`, `.mod`,
 Auswahlfenster:
 
 - **Im Projekt**: Gruppe „Projekt“. Beim Platzieren kommt `.include <Pfad>` (relativ zum Schaltplan) in den Plan.
-- **Bibliotheksordner** (Knopf „Bibliotheksordner…“ im Auswahlfenster, Chrome/Edge): ein Ordner auf dem Rechner,
-  etwa eine Sammlung von Herstellermodellen, den MatPerfekt sich merkt; eigene Gruppe „Ordner <Name>“. Nach einem
+- **Bibliotheksordner** (Knopf „Bibliotheksordner festlegen…“ bzw. „… hinzufügen…“ im Auswahlfenster, Chrome/Edge):
+  Ordner auf dem Rechner, etwa eine Sammlung von Herstellermodellen, die MatPerfekt sich merkt; je Ordner eine Gruppe
+  „Ordner <Name>“, auch wenn er gerade nicht lesbar ist. Ohne Ordner steht dort grau „Bibliotheksordner – nicht
+  festgelegt“. Der Papierkorb am Ordner nimmt ihn aus der Liste (die Dateien bleiben unberührt). Nach einem
   Neustart fragt der Browser beim ersten Öffnen erneut nach dem Zugriff („Zugriff erlauben“). Beim Platzieren wird die
   Datei nach `bibliotheken/` ins Projekt kopiert und eingebunden; so bleibt das Projekt vollständig und rechnet auch
   auf anderen Rechnern.
 
 Das Symbol ergibt sich aus der Definition: `.model` nach Typ (D, NPN, PNP, NMOS, PMOS; Dioden als LED oder Z-Diode,
 wenn Typenbezeichnung oder Beschreibung es sagen), Unterschaltungen nach Anschlusszahl und Innenleben (2: Diode,
-3 mit Transistor: NPN/PNP, 3 mit MOSFET: N-/P-MOSFET, 5: OPV mit Versorgung). Die Anschlüsse werden in der
+3 mit Transistor: NPN/PNP, 3 mit MOSFET: N-/P-MOSFET, 5: OPV mit Versorgung). Jede andere Unterschaltung (ICs,
+Doppeldioden …) wird ein Kasten (IC) mit ihren Anschlussnamen: erste Hälfte links von oben nach unten, der Rest rechts,
+ein Raster Abstand, Breite nach den Namen; gedreht stehen die Namen senkrecht. Die Anschlüsse werden in der
 SPICE-Reihenfolge des Symbols übergeben (A K, C B E, D G S, + − V+ V− Ausgang), wie bei Herstellermodellen üblich;
-Bauteile mit Unterschaltung ruft die Netzliste als `X…` auf. Was zu keinem Symbol passt (z. B. Doppeldiode mit drei
-Anschlüssen, VDMOS), steht ausgegraut mit Grund in der Liste. Das Eigenschaften-Fenster zeigt bei solchen Modellen die
+Bauteile mit Unterschaltung ruft die Netzliste als `X…` auf. Was nicht rechnet (VDMOS-Modelle), steht ausgegraut mit
+Grund in der Liste. Das Eigenschaften-Fenster zeigt bei solchen Modellen die
 Parameter aus der Datei nur an; gefundene, aber nicht eingebundene Modelle meldet die Netzliste mit Dateinamen.
 
 Herstellermodelle bringen oft Angaben anderer Simulatoren mit. Wie LTspice liest MatPerfekt sie trotzdem: unbekannte

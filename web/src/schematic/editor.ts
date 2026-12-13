@@ -3,7 +3,7 @@
 // nach dem Rechnen Sonden auf Netze und Quellen. Der Inhalt gehört dem Dokument; jede fertige Änderung meldet onChange.
 import { GRID, inside, key, place, samePt, type Flag, type Note, type Part, type PartKind, type Pt, type Rot, type Schematic, type Wire } from './model';
 import { connectivity, junctions, netAt, pinsOf, tidyWires, type Net } from './netlist';
-import { SYMBOLS } from './symbols';
+import { SYMBOLS, symbolOf } from './symbols';
 
 const NS = 'http://www.w3.org/2000/svg';
 const el = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number>, parent?: Element) => {
@@ -90,9 +90,9 @@ export class SchematicEditor {
   }
 
   /** Bauteil zum Platzieren: hängt an der Maus, bis Klick (danach gleich das nächste) oder Esc */
-  startPlace(kind: PartKind, value?: string) {
-    const sym = SYMBOLS[kind];
-    this.setMode({ m: 'place', part: { kind, name: this.freeName(sym.prefix), value: value ?? sym.value, x: this.cursor[0], y: this.cursor[1] } });
+  startPlace(kind: PartKind, value?: string, pins?: string[]) {
+    const sym = symbolOf({ kind, pins });
+    this.setMode({ m: 'place', part: { kind, name: this.freeName(sym.prefix), value: value ?? sym.value, x: this.cursor[0], y: this.cursor[1], ...(kind === 'IC' && pins ? { pins } : {}) } });
   }
 
   /** Freier Name mit Präfix; wish: gewünschter Name (beim Einfügen), wenn er noch frei ist */
@@ -127,7 +127,7 @@ export class SchematicEditor {
     const xs: number[] = [], ys: number[] = [];
     const addPt = ([x, y]: Pt) => { xs.push(x); ys.push(y); };
     for (const p of this.s.parts) {
-      const sym = SYMBOLS[p.kind], [x0, y0, x1, y1] = sym.box, a = place(p, [x0, y0]), b = place(p, [x1, y1]);
+      const sym = symbolOf(p), [x0, y0, x1, y1] = sym.box, a = place(p, [x0, y0]), b = place(p, [x1, y1]);
       addPt(a); addPt(b);
       // Name und Wert gehören dazu, sonst schneidet „Einpassen“ sie ab
       const [tx, ty] = place(p, sym.text), w = Math.max(textWidth(p.name), textWidth(p.value)), cx = (a[0] + b[0]) / 2;
@@ -510,7 +510,7 @@ export class SchematicEditor {
   }
 
   private drawPart(p: Part, parent: SVGGElement, ref: string, sel: boolean, probed: boolean, ghost = false) {
-    const sym = SYMBOLS[p.kind];
+    const sym = symbolOf(p);
     const o = place(p, [0, 0]), ex = place(p, [1, 0]), ey = place(p, [0, 1]);
     const grp = el('g', { class: `sch-part${sel ? ' sel' : ''}${ghost ? ' ghost' : ''}${probed ? ' probed' : ''}`, ...(ref ? { 'data-ref': ref } : {}) }, parent);
     const body = el('g', { transform: `matrix(${ex[0] - o[0]} ${ex[1] - o[1]} ${ey[0] - o[0]} ${ey[1] - o[1]} ${o[0]} ${o[1]})` }, grp);
@@ -522,6 +522,15 @@ export class SchematicEditor {
     for (const mk of sym.marks ?? []) {
       const [mx, my] = place(p, mk.at);
       el('text', { x: mx, y: my + 3.5, class: 'sch-mark' }, grp).textContent = mk.text;
+    }
+    // Anschlussnamen im IC-Kasten aufrecht; die Leserichtung folgt der gedrehten Seite des Kastens
+    for (const pt of sym.pinText ?? []) {
+      const [px, py] = place(p, pt.at), dir = place(p, [pt.at[0] + (pt.side === 'l' ? 1 : -1), pt.at[1]]);
+      const dx = dir[0] - px, dy = dir[1] - py;
+      // waagrechte Seite: normal lesbar; gedreht: senkrecht, von unten nach oben zu lesen (wie KiCad)
+      const flat = Math.abs(dx) >= Math.abs(dy);
+      const anchor = flat ? (dx > 0 ? 'start' : 'end') : dy < 0 ? 'start' : 'end';
+      el('text', { x: flat ? px : px + 3, y: flat ? py + 3 : py, class: 'sch-pintext', 'text-anchor': anchor, ...(flat ? {} : { transform: `rotate(-90 ${px + 3} ${py})` }) }, grp).textContent = pt.text;
     }
     // Name und Wert aufrecht neben dem Symbol: auf der Seite, auf die der Textpunkt nach dem Drehen zeigt
     const [tx0, ty0] = place(p, sym.text), [cx, cy] = place(p, [(bx0 + bx1) / 2, (by0 + by1) / 2]);

@@ -9,7 +9,7 @@ export const GRID = 16;
 
 export type Pt = readonly [number, number];
 export type Rot = 0 | 90 | 180 | 270;
-export type PartKind = 'R' | 'C' | 'CP' | 'L' | 'D' | 'ZD' | 'LED' | 'V' | 'I' | 'NPN' | 'PNP' | 'NMOS' | 'PMOS' | 'OPAMP' | 'OPAMP5';
+export type PartKind = 'R' | 'C' | 'CP' | 'L' | 'D' | 'ZD' | 'LED' | 'V' | 'I' | 'NPN' | 'PNP' | 'NMOS' | 'PMOS' | 'OPAMP' | 'OPAMP5' | 'IC';
 
 export interface Part {
   kind: PartKind;
@@ -22,6 +22,8 @@ export interface Part {
   rot?: Rot;
   /** Gespiegelt (vor dem Drehen, wie LTspice M0/M90/…) */
   mirror?: boolean;
+  /** Nur IC (Unterschaltung als Kasten): Anschlussnamen in der Reihenfolge der .subckt-Zeile */
+  pins?: string[];
 }
 
 /** Gerades Leitungsstück */

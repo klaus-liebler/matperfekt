@@ -99,7 +99,9 @@ export function indexLibrary(text: string, file: string): { entries: LibEntry[];
       else if (pins.length === 3 && body.some(b => /^m/i.test(b))) kinds = [typeOf('M') === 'PMOS' || typeOf('M') === 'VDMOS' && /pchan/i.test(body.join(' ')) ? 'PMOS' : 'NMOS'];
       else if (pins.length === 3 && body.some(b => /^q/i.test(b))) kinds = [typeOf('Q') === 'PNP' ? 'PNP' : 'NPN'];
       else if (pins.length === 2) kinds = diodeKinds(w[1], l.comment || head, {});
-      else note = `Unterschaltung mit ${pins.length} Anschlüssen: kein passendes Symbol`;
+      // jede Unterschaltung geht auch als Kasten mit ihren Anschlussnamen (ICs, Doppeldioden …)
+      if (pins.length) kinds = [...kinds, 'IC'];
+      else note = 'Unterschaltung ohne Anschlüsse';
       entries.push({ name: w[1], type: 'SUBCKT', pins, kinds, file, line: l.line, params: {}, comment: l.comment || head, ...(note ? { note } : {}) });
       i = j;
     }

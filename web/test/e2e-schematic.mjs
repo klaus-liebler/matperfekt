@@ -57,6 +57,13 @@ TEXT 96 256 Left 2 !.op
 `;
 
 // Bibliotheksdatei im Projekt (Aufbau wie ein Herstellermodell): Unterschaltung C B E
+const DUAL = `* DUALX Doppeldiode in Reihe
+.SUBCKT DUALX A1 K2 COM
+D1 A1 COM DX
+D2 COM K2 DX
+.MODEL DX D(IS=1n)
+.ENDS
+`;
 const BCX = `* BCX99
 * General purpose NPN transistor
 .SUBCKT BCX99 1 2 3
@@ -77,7 +84,7 @@ try {
       const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
       await w.write(text); await w.close();
     }
-  }, { 'rc.mpsch': RC, 'teiler.asc': ASC, 'libs/bcx.spice': BCX });
+  }, { 'rc.mpsch': RC, 'teiler.asc': ASC, 'libs/bcx.spice': BCX, 'libs/dual.spice': DUAL });
   await page.click('start-page .sp-main');
   await page.waitForSelector('.pe-file[data-file="rc.mpsch"]');
 
@@ -206,6 +213,32 @@ try {
   await cmd('Netzliste').click();
   const xq = await page.waitForFunction(() => /XQ1 \S+ \S+ \S+ BCX99/.test(document.querySelector('circuit-app:not([hidden]) .view-lines')?.textContent?.replace(/\s+/g, ' ') ?? ''), null, { timeout: 15_000 }).then(() => true, () => false);
   check(xq, 'Netzliste ruft die Unterschaltung auf (XQ1 … BCX99)');
+
+  // Unterschaltung ohne eigenes Schaltzeichen: Kasten (IC) mit den Anschlussnamen; Liste mit Pfeiltasten; Ordner-Eintrag
+  await page.locator('doc-tabs .dt[title$="/neu.mpsch"]').first().click();
+  await page.waitForSelector('schematic-app:not([hidden]) .sch-part');
+  await page.locator('schematic-app .sch-main').focus();
+  await page.keyboard.press('a');
+  await page.waitForSelector('dialog.sch-pick[open] .sch-pick-search');
+  await page.waitForFunction(() => !document.querySelector('dialog.sch-pick[open]')?.textContent?.includes('werden gelesen'));
+  check(await page.locator('dialog.sch-pick[open] .sch-pick-groups li.unset', { hasText: 'nicht festgelegt' }).count() === 1, 'Bibliotheksordner „nicht festgelegt“ in der Gruppenliste');
+  check(await page.locator('dialog.sch-pick[open] button', { hasText: 'Bibliotheksordner festlegen' }).count() === 1, 'Knopf „Bibliotheksordner festlegen…“ ohne Ordner');
+  const first = await page.locator('dialog.sch-pick[open] .sch-pick-list li.on').getAttribute('data-value');
+  await page.locator('dialog.sch-pick[open] .sch-pick-list li').nth(2).click();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  const third = await page.locator('dialog.sch-pick[open] .sch-pick-list li').nth(4).getAttribute('data-value');
+  check(await page.locator('dialog.sch-pick[open] .sch-pick-list li.on').getAttribute('data-value') === third && third !== first, 'Pfeiltasten bewegen die Auswahl in der Liste');
+  await page.locator('dialog.sch-pick[open] .sch-pick-search').fill('dualx');
+  check(await page.locator('dialog.sch-pick[open] .sch-pick-list li.on').getAttribute('data-value') === 'DUALX', 'Suche findet die Unterschaltung DUALX');
+  check(await page.locator('dialog.sch-pick[open] .sch-pick-preview .sch-pintext').count() === 3, 'Vorschau zeigt den Kasten mit drei Anschlussnamen');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelector('schematic-app').editor.mode.m === 'place');
+  await clickAt(mx + 64, my + 96);
+  await page.keyboard.press('Escape');
+  const ic = await page.evaluate(() => document.querySelector('schematic-app').editor.s.parts.at(-1));
+  check(ic?.kind === 'IC' && ic.name === 'X1' && ic.value === 'DUALX' && ic.pins?.join(' ') === 'A1 K2 COM', `IC DUALX platziert (${JSON.stringify(ic)})`);
+  check(await page.locator('schematic-app .sch-part .sch-pintext', { hasText: 'COM' }).count() >= 1, 'Anschlussnamen stehen im Kasten');
 
   // Bedienung: ganze Verbindung markieren und löschen, Spiegeln oben/unten, Ziehen bleibt rechtwinklig, Duplizieren
   await page.locator('doc-tabs .dt[title$="/neu.mpsch"]').first().click();

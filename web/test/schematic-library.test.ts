@@ -30,18 +30,18 @@ describe('Schaltplan: Modellbibliothek', () => {
     expect(parseModel('.MODEL d1 d is=1n rs = 2')).toEqual({ name: 'd1', type: 'D', params: { IS: '1n', RS: '2' } });
     expect(formatModel('X', 'D', { IS: '1n', RS: '', N: '2' })).toBe('.model X D(IS=1n N=2)');
     expect(planModels([{ text: '.tran 1m\n.model A D(IS=1n)' }, { text: '.model B NPN', comment: true }, { text: '.subckt OP a b c\n.ends' }]))
-      .toEqual([{ name: 'A', type: 'D', params: { IS: '1n' }, note: 0, line: 1 }, { name: 'OP', type: 'SUBCKT', params: {}, note: 2, line: 0 }]);
+      .toEqual([{ name: 'A', type: 'D', params: { IS: '1n' }, note: 0, line: 1 }, { name: 'OP', type: 'SUBCKT', params: {}, note: 2, line: 0, pins: ['a', 'b', 'c'] }]);
   });
 
   it('jedes Bibliotheksmodell passt zu seinen Symbolen; jedes Modellsymbol hat ein Vorgabemodell in der Bibliothek', () => {
     for (const m of LIBRARY) for (const k of m.kinds) expect(MODEL_TYPE[k], m.name).toBe(m.type);
-    for (const [k] of Object.entries(MODEL_TYPE)) expect(libModel(SYMBOLS[k as keyof typeof SYMBOLS].value), k).toBeDefined();
+    for (const [k] of Object.entries(MODEL_TYPE)) if (k !== 'IC') expect(libModel(SYMBOLS[k as keyof typeof SYMBOLS].value), k).toBeDefined();
   });
 
   it('Auswahlfenster: Symbole, Bibliothek und Modelle des Plans', () => {
     const s = { ...emptySchematic(), notes: [{ x: 0, y: 0, text: '.model BC547B NPN(BF=300)' }] };
     const e = pickEntries(s);
-    expect(e.filter(x => x.group !== 'Bibliothek' && x.group !== 'Modelle im Plan')).toHaveLength(Object.keys(SYMBOLS).length);
+    expect(e.filter(x => x.group !== 'Bibliothek' && x.group !== 'Modelle im Plan')).toHaveLength(Object.values(SYMBOLS).filter(x => !x.hidden).length);
     expect(e.find(x => x.value === 'BC547B')).toMatchObject({ kind: 'NPN', group: 'Modelle im Plan' });
     expect(e.find(x => x.value === 'LEDROT' && x.group === 'Bibliothek')).toMatchObject({ kind: 'LED', group: 'Bibliothek' });
     expect(e.some(x => x.value === 'NPN' && x.group === 'Bibliothek')).toBe(false);

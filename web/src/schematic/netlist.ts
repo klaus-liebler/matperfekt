@@ -2,7 +2,7 @@
 // Netznamen, auch ein Ende mitten auf einer Leitung (T-Abzweig). Leitungen, die sich nur kreuzen, sind nicht verbunden.
 // Netze heißen wie ihr Netzname, Masse "0", sonst N001, N002 … wie in LTspice.
 import { inside, key, place, samePt, type Part, type Pt, type Schematic } from './model';
-import { SYMBOLS } from './symbols';
+import { SYMBOLS, symbolOf } from './symbols';
 import { libModel, MODEL_TYPE, modelText } from './library';
 import type { LibEntry } from './libfiles';
 
@@ -21,7 +21,7 @@ export interface Netlist {
 }
 
 /** Anschlüsse eines Bauteils auf dem Blatt */
-export const pinsOf = (p: Part): Pt[] => SYMBOLS[p.kind].pins.map(pin => place(p, pin.at));
+export const pinsOf = (p: Part): Pt[] => symbolOf(p).pins.map(pin => place(p, pin.at));
 
 class Union {
   private parent = new Map<string, string>();
@@ -108,7 +108,7 @@ export function netlist(s: Schematic, title = 'Schaltplan', libs: LibContext = {
   const parts = [...s.parts].sort((a, b) => a.name.localeCompare(b.name, 'de', { numeric: true }));
   if (!parts.length) warnings.push('Der Schaltplan hat keine Bauteile');
   for (const p of parts) {
-    const sym = SYMBOLS[p.kind];
+    const sym = symbolOf(p);
     if (names.has(p.name.toUpperCase())) warnings.push(`${p.name} gibt es zweimal`);
     names.add(p.name.toUpperCase());
     const pins = pinsOf(p), ns = pins.map(pt => netOf.get(key(pt))!.name);

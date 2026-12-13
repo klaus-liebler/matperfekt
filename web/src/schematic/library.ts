@@ -19,7 +19,7 @@ export interface LibModel {
 
 /** Modelltyp, den ein Symbol erwartet (undefined: Bauteil ohne Modell, Wert ist eine Zahl oder Quellenangabe) */
 export const MODEL_TYPE: Partial<Record<PartKind, ModelType>> = {
-  D: 'D', ZD: 'D', LED: 'D', NPN: 'NPN', PNP: 'PNP', NMOS: 'NMOS', PMOS: 'PMOS', OPAMP5: 'SUBCKT',
+  D: 'D', ZD: 'D', LED: 'D', NPN: 'NPN', PNP: 'PNP', NMOS: 'NMOS', PMOS: 'PMOS', OPAMP5: 'SUBCKT', IC: 'SUBCKT',
 };
 
 export const LIBRARY: LibModel[] = [
@@ -124,14 +124,15 @@ export function modelText(m: LibModel): string {
 
 /** Modelle, die im Plan per .model definiert sind (Name → Zeile, Typ, Parameter, Index der Notiz) */
 export function planModels(directives: { text: string; comment?: boolean }[]) {
-  const out: { name: string; type: string; params: Record<string, string>; note: number; line: number }[] = [];
+  const out: { name: string; type: string; params: Record<string, string>; note: number; line: number; pins?: string[] }[] = [];
   directives.forEach((n, i) => {
     if (n.comment) return;
     n.text.split(/\r?\n/).forEach((l, j) => {
       const m = parseModel(l);
       if (m) out.push({ ...m, note: i, line: j });
       const sub = /^\.subckt\s+(\S+)/i.exec(l.trim());
-      if (sub) out.push({ name: sub[1], type: 'SUBCKT', params: {}, note: i, line: j });
+      if (sub) out.push({ name: sub[1], type: 'SUBCKT', params: {}, note: i, line: j,
+        pins: l.trim().split(/\s+/).slice(2).filter(t => !/[=:]/.test(t) && !/^params$/i.test(t)) });
     });
   });
   return out;

@@ -6,6 +6,7 @@ import { includedFiles, indexLibrary, LIB_EXT, logicalLines, paramList, relPath,
 import { emptySchematic, type Schematic } from '../src/schematic/model';
 import { netlist } from '../src/schematic/netlist';
 import { pickEntries } from '../src/workspaces/schematic-dialogs';
+import { icSymbol } from '../src/schematic/symbols';
 
 const BJT = `**********************************
 *
@@ -71,13 +72,14 @@ describe('Bibliotheksdateien', () => {
     const bjt = indexLibrary(BJT, 'libs/BC999X.spice');
     expect(bjt.netlist).toBe(false);
     expect(bjt.entries).toHaveLength(1);   // innere .model gehören zur Unterschaltung
-    expect(bjt.entries[0]).toMatchObject({ name: 'BC999X', type: 'SUBCKT', pins: ['1', '2', '3'], kinds: ['NPN'], comment: 'BC999X General purpose NPN transistor', line: 7 });
-    expect(indexLibrary(OPV, 'o.lib').entries[0]).toMatchObject({ name: 'OPX', pins: ['1', '2', '99', '50', '28'], kinds: ['OPAMP5'] });
-    expect(indexLibrary(MOS, 'm.spice').entries[0].kinds).toEqual(['NMOS']);
-    expect(indexLibrary(OWN, 'own.spice').entries[0]).toMatchObject({ name: 'MOSY', kinds: ['NMOS'] });
+    expect(bjt.entries[0]).toMatchObject({ name: 'BC999X', type: 'SUBCKT', pins: ['1', '2', '3'], kinds: ['NPN', 'IC'], comment: 'BC999X General purpose NPN transistor', line: 7 });
+    expect(indexLibrary(OPV, 'o.lib').entries[0]).toMatchObject({ name: 'OPX', pins: ['1', '2', '99', '50', '28'], kinds: ['OPAMP5', 'IC'] });
+    expect(indexLibrary(MOS, 'm.spice').entries[0].kinds).toEqual(['NMOS', 'IC']);
+    expect(indexLibrary(OWN, 'own.spice').entries[0]).toMatchObject({ name: 'MOSY', kinds: ['NMOS', 'IC'] });
     const three = indexLibrary('.SUBCKT DUAL 1 2 3\nD1 1 3 DM\nD2 3 2 DM\n.MODEL DM D(IS=1n)\n.ENDS\n', 'd.spice').entries[0];
-    expect(three.kinds).toEqual([]);
-    expect(three.note).toMatch(/3 Anschlüssen/);
+    // ohne eigenes Schaltzeichen: Kasten (IC) mit den Anschlussnamen der .subckt-Zeile
+    expect(three.kinds).toEqual(['IC']);
+    expect(three.note).toBeUndefined();
   });
 
   it('.model: Typ, Parameter und Diodenart (LED, Z-Diode) aus Name und Beschreibung', () => {
@@ -114,11 +116,30 @@ describe('Bibliotheksdateien', () => {
     expect(netlist(s, 'T').warnings).toEqual([]);
   });
 
-  it('Auswahlfenster zeigt Modelle aus Dateien in eigener Gruppe, ohne Symbol gesperrt', () => {
+  it('Auswahlfenster zeigt Modelle aus Dateien in eigener Gruppe; Unterschaltungen ohne eigenes Symbol als IC', () => {
     const libs = [...indexLibrary(BJT, 'bibliotheken/BC999X.spice').entries,
-      ...indexLibrary('.SUBCKT DUAL 1 2 3\nD1 1 3 DM\n.ENDS\n', 'bibliotheken/d.spice').entries];
+      ...indexLibrary('.SUBCKT DUAL A1 K2 COM\nD1 A1 COM DM\n.ENDS\n', 'bibliotheken/d.spice').entries,
+      ...indexLibrary('.model VX VDMOS(Rg=3)\n', 'bibliotheken/v.lib').entries];
     const e = pickEntries(emptySchematic(), libs);
     expect(e.find(x => x.value === 'BC999X')).toMatchObject({ kind: 'NPN', group: 'Projekt' });
-    expect(e.find(x => x.value === 'DUAL')?.disabled).toMatch(/kein passendes Symbol/);
+    expect(e.find(x => x.value === 'DUAL')).toMatchObject({ kind: 'IC', pins: ['A1', 'K2', 'COM'] });
+    expect(e.find(x => x.value === 'DUAL')?.disabled).toBeUndefined();
+    expect(e.find(x => x.value === 'VX')?.disabled).toMatch(/VDMOS/);
+    // generischer Kasten taucht nicht als eigenes Symbol auf
+    expect(e.some(x => x.kind === 'IC' && !x.lib)).toBe(false);
+  });
+
+  it('IC-Symbol: Anschlüsse auf dem Raster, links die erste Hälfte, Netzliste als X-Aufruf in .subckt-Reihenfolge', () => {
+    const sym = icSymbol(['IN+', 'IN-', 'VCC', 'GND', 'OUT']);
+    expect(sym.pins.map(p => p.at)).toEqual([[0, 0], [0, 16], [0, 32], [80, 0], [80, 16]]);
+    for (const p of sym.pins) expect(p.at.map(v => v % 16)).toEqual([0, 0]);
+    expect(sym.pinText?.map(t => t.side)).toEqual(['l', 'l', 'l', 'r', 'r']);
+    // lange Namen machen den Kasten breiter, bleibt auf dem Raster
+    const wide = icSymbol(['VERY_LONG_INPUT', 'OUTPUT_NAME']);
+    expect(wide.pins[1].at[0] % 16).toBe(0);
+    expect(wide.pins[1].at[0]).toBeGreaterThan(80);
+    const s: Schematic = { ...emptySchematic(), parts: [{ kind: 'IC', name: 'X1', value: 'DUAL', x: 0, y: 0, pins: ['A1', 'K2', 'COM'] }],
+      flags: [{ x: 0, y: 0, name: 'a' }, { x: 0, y: 16, name: '0' }, { x: 80, y: 0, name: 'c' }] };
+    expect(netlist(s).text).toContain('X1 a 0 c DUAL');
   });
 });

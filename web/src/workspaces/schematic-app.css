@@ -25,6 +25,7 @@ rect.sch-hit { stroke-width: 0; }
 .sch-label { font: 11px/1 Arial, sans-serif; fill: #1f2937; pointer-events: none; }
 .sch-name { font-weight: 700; }
 .sch-value { fill: #334155; }
+.sch-pintext { font: 9px Arial, sans-serif; fill: #1f2937; pointer-events: none; }
 .sch-mark { font: 700 10px Arial, sans-serif; fill: #1f2937; text-anchor: middle; pointer-events: none; }
 .sch-netname { font: 700 11px Arial, sans-serif; fill: #b45309; }
 .sch-flag.sel .sch-netname, .sch-flag.sel .sch-stroke { fill: #16a34a; stroke: #16a34a; }
@@ -72,7 +73,16 @@ rect.sch-hit { stroke-width: 0; }
 .sch-edit .hint { margin: 0; color: #64748b; font-size: 12px; }
 .sch-edit .error { margin: 0; color: #b91c1c; }
 .sch-dialog-buttons .left { margin-right: auto; }
-.sch-pick-groups li.locked { color: #b45309; font-size: 12px; }
+.sch-pick-groups li { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.sch-pick-groups li span { display: flex; flex-direction: column; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sch-pick-groups li small { font-size: 11px; color: #64748b; }
+.sch-pick-groups li.locked small { color: #b45309; }
+.sch-pick-groups li.unset { color: #94a3b8; font-style: italic; }
+.sch-pick-groups li.unset small { color: #94a3b8; }
+.sch-trash { flex: none; display: inline-flex; padding: 2px !important; border: 0 !important; background: none !important; color: #64748b; cursor: pointer; visibility: hidden; }
+.sch-pick-groups li:hover .sch-trash, .sch-pick-groups li.on .sch-trash { visibility: visible; }
+.sch-trash:hover { color: #b91c1c; }
+.sch-pick-list:focus { outline: 2px solid #93c5fd; outline-offset: -2px; }
 .sch-pick-list li.disabled b { color: #94a3b8; font-weight: 400; }
 .sch-pick-preview .hint { color: #64748b; font-size: 12px; }
 .sch-pick-preview .error { margin: 0; color: #b91c1c; font-size: 12px; }

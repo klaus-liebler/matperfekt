@@ -18,9 +18,9 @@ import './script-figures';
 import { circuitScript, CIRCUIT_VAR } from '../circuit/script';
 import { SchematicEditor, type Ref } from '../schematic/editor';
 import { netlist } from '../schematic/netlist';
-import { nameProblem, SYMBOLS } from '../schematic/symbols';
+import { nameProblem, SYMBOLS, symbolOf } from '../schematic/symbols';
 import { editPart, pickPart, type LibSource } from './schematic-dialogs';
-import { addLibFolder, adoptModel, canAddFolder, folderAccess, libContext, libFolders, scanFolder, scanProject, type FoundModel, type LibFolder } from './schematic-libs';
+import { addLibFolder, adoptModel, removeLibFolder, canAddFolder, folderAccess, libContext, libFolders, scanFolder, scanProject, type FoundModel, type LibFolder } from './schematic-libs';
 import { includedFiles, relPath } from '../schematic/libfiles';
 import { formatModel, planModels } from '../schematic/library';
 import { opValues, partLines, probeScript } from '../schematic/run';
@@ -99,14 +99,15 @@ export class SchematicApp extends LitElement implements WorkspaceApp {
   private libSource(): LibSource {
     return {
       load: async (ask: boolean) => {
-        const models: FoundModel[] = await scanProject().catch(() => []), locked: LibFolder[] = [];
-        for (const f of await libFolders()) {
+        const models: FoundModel[] = await scanProject().catch(() => []), locked: LibFolder[] = [], folders = await libFolders();
+        for (const f of folders) {
           if (!(await folderAccess(f, ask))) { locked.push(f); continue; }
           models.push(...await scanFolder(f).catch(() => []));
         }
-        return { models, locked };
+        return { models, locked, folders };
       },
       ...(canAddFolder() ? { addFolder: async () => !!(await addLibFolder()) } : {}),
+      removeFolder: removeLibFolder,
     };
   }
 
@@ -198,6 +199,7 @@ export class SchematicApp extends LitElement implements WorkspaceApp {
     this.change(() => {
       p.name = r.name;
       p.value = r.value;
+      if (r.pins) p.pins = r.pins;
       if (r.model) this.upsertModel(formatModel(r.model.name, r.model.type, r.model.params));
     });
     if (r.lib) await this.includeLib(r.lib);
@@ -231,7 +233,7 @@ export class SchematicApp extends LitElement implements WorkspaceApp {
     if (!r) return;
     this.lastPick = r.value;
     if (r.lib) await this.includeLib(r.lib);
-    e.startPlace(r.kind, r.value);
+    e.startPlace(r.kind, r.value, r.pins);
   }
 
   private change(f: () => void) { f(); this.editor!.render(); this.doc?.update(this.editor!.s); this.tick++; }
@@ -312,7 +314,7 @@ export class SchematicApp extends LitElement implements WorkspaceApp {
     if (r.t === 'part') {
       const p = e.s.parts[r.i];
       if (!p) return nothing;
-      const sym = SYMBOLS[p.kind], problem = nameProblem(p.kind, p.name);
+      const sym = symbolOf(p), problem = nameProblem(p.kind, p.name);
       return html`<div class="sch-props">
         <b>${sym.label}</b>
         <label>Name <input class="name" size="6" .value=${live(p.name)} @change=${(ev: Event) => {
