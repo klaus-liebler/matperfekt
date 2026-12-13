@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { hostCc } from './host-cc';
-import { DAQ_BLOCK_PAIRS, DaqFlag, DaqMeter, DaqStats, daqLosses, daqVolts, parseDaqBlock, testPatternErrors } from '../src/hw/daq';
+import { DAQ_BLOCK_PAIRS, DaqFlag, DaqMeter, DaqStats, daqLosses, daqPairs, daqVolts, parseDaqBlock, testPatternErrors } from '../src/hw/daq';
 
 const fw = resolve(__dirname, '../../firmware');
 let blocks: Uint8Array[] = [];
@@ -104,6 +104,24 @@ describe('Messkarte: Blöcke des Messstroms', () => {
     expect(out).toEqual([0, 2, 3, 4, 5]);
     expect({ missing: m.missing, dropped: m.dropped }).toEqual({ missing: 4 * DAQ_BLOCK_PAIRS, dropped: 1 });
     expect(daqLosses(m)).toBe(`fehlend: ${4 * DAQ_BLOCK_PAIRS} Wertepaare (Gerät hat 1× verworfen), vertauscht angekommen: 1 Blöcke`);
+  });
+
+  it('Messen: genau Rate · Dauer Wertepaare, im Strom wie im Block; das Gerät kürzt den letzten Block', () => {
+    expect(daqPairs(false, 10000, 1)).toBe(10000);   // früher Strom ohne Grenze: je nach Zeitpunkt 10080 oder 10248
+    expect(daqPairs(false, 250000, 10)).toBe(2500000);
+    expect(daqPairs(true, 10000, 1)).toBe(2688);
+    expect(daqPairs(true, 1, 0.1)).toBe(1);
+    // Strom mit Grenze 10000: 59 volle Blöcke und ein letzter mit 88 Paaren, Schalter „letzter“
+    const block = (first: number, count: number, flags: number) => {
+      const b = new Uint8Array(8 + 3 * count), v = new DataView(b.buffer);
+      v.setUint32(0, first, true); v.setUint16(4, count, true); b[6] = flags;
+      return b;
+    };
+    const meter = new DaqMeter(false);
+    for (let k = 0; k < 59; k++) meter.feed(block(k * DAQ_BLOCK_PAIRS, DAQ_BLOCK_PAIRS, 0), k);
+    meter.feed(block(59 * DAQ_BLOCK_PAIRS, 10000 - 59 * DAQ_BLOCK_PAIRS, DaqFlag.Last), 60);
+    meter.flush();
+    expect([meter.pairs, meter.last, meter.missing]).toEqual([10000, true, 0]);
   });
 
   it('Kennwerte je Eingang über mehrere Blöcke (Messen im Gerätemonitor)', () => {

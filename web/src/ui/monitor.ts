@@ -6,7 +6,7 @@ import { boardOf, pinChoices, type Board } from '../engine/boards';
 import { Cap } from '../engine/io';
 import { IoWatch, WATCH_MODES, type WatchMode } from './io-watch';
 import { DaqMode, encode, type DaqState, type DeviceMessage, type Info, type ParamDesc, type SignalDesc } from '../hw/protocol';
-import { DaqMeter, DaqStats, daqLosses, daqVolts } from '../hw/daq';
+import { DaqMeter, DaqStats, daqLosses, daqPairs, daqVolts } from '../hw/daq';
 import { Recording, type IoCaps, type IoPin } from '../engine/io';
 import type { DeviceLink, ModelEvents } from '../engine/device-run';
 import type { Hardware } from '../engine/realtime';
@@ -542,15 +542,15 @@ export class Monitor implements Hardware, DeviceLink {
     this.stopWatch();
     this.daqBusy = true;
     const block = o.mode === DaqMode.Block;
-    const pairs = block ? Math.min(2688, Math.max(1, Math.round(o.rateHz * o.seconds))) : 0;
+    const want = daqPairs(block, o.rateHz, o.seconds);
     const meter = new DaqMeter(false), stats = new DaqStats(), sleep = (t: number) => new Promise(r => setTimeout(r, t));
     let failed: Error | undefined, state: DaqState | undefined;
     dev.onStreamBlock = b => { try { for (const blk of meter.feed(b, performance.now())) stats.add(blk); } catch { meter.errors++; } };
     this.onDaq = s => { if (s instanceof Error) failed = s; else state = s; };
     try {
-      await dev.send(encode.daqConfig({ rateHz: o.rateHz, inputs: 3, outputs: 0, mode: o.mode, pairs, oversampling: 0, sampleTime: 0 }));
+      await dev.send(encode.daqConfig({ rateHz: o.rateHz, inputs: 3, outputs: 0, mode: o.mode, pairs: want, oversampling: 0, sampleTime: 0 }));
       await dev.send(encode.daqStart());
-      const t0 = performance.now(), limit = block ? o.seconds * 1000 + 2000 : o.seconds * 1000;
+      const t0 = performance.now(), limit = o.seconds * 1000 + 2000;
       while (performance.now() - t0 < limit && !failed && !meter.last) {
         await sleep(100);
         progress(`läuft … ${meter.pairs} Wertepaare`);
@@ -565,7 +565,8 @@ export class Monitor implements Hardware, DeviceLink {
       };
       const rate = state ? `${state.rateHz.toFixed(1)} Hz` : `${o.rateHz} Hz`;
       const fill = state ? `, Ring höchstens ${(state.fillPermille / 10).toFixed(0)} %` : '';
-      return `${meter.pairs} Wertepaare mit ${rate}, ${daqLosses(meter)}${fill}. PA1: ${v(0)}, PB2: ${v(1)}`;
+      const short = meter.last ? '' : ` (unvollständig, erwartet ${want})`;
+      return `${meter.pairs} Wertepaare${short} mit ${rate}, ${daqLosses(meter)}${fill}. PA1: ${v(0)}, PB2: ${v(1)}`;
     } finally {
       dev.onStreamBlock = () => {};
       this.onDaq = undefined;

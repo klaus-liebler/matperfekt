@@ -149,3 +149,8 @@ export class DaqStats {
 
 /** Rohwert (12 Bit, 0…3,3 V) in Volt */
 export const daqVolts = (raw: number) => raw * 3.3 / 4095;
+
+/** Wertepaare für „Messen“: genau Rate · Dauer. Das Gerät endet damit selbst mit dem letzten Block, im Strom wie im Block
+ *  (nicht nach der Uhr des Browsers, sonst kämen je nach Zeitpunkt 60 oder 61 volle Blöcke). Block: höchstens der Ring. */
+export const daqPairs = (block: boolean, rateHz: number, seconds: number) =>
+  Math.min(block ? 2688 : 0xffffffff, Math.max(1, Math.round(rateHz * seconds)));
