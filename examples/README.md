@@ -90,3 +90,21 @@ Mit F5 ausführen.
 | `FactoryControlUnit.eds` | EDS der Factory Control Unit (FCU v3), von der FCU selbst erzeugt (Builder, `CanOpenGenerator`) und aus `factory_in_a_box/firmware_factory_control_unit/generated/` kopiert (Stand FCU-Commit e9cd96d5, Generator universal_register_access 1202585 mit deutschen Namen, 11.12.2026), Node-ID 20h, 500 kbit/s. In einer CAN-Messung unter `canopen.knoten[].eds` eintragen oder **Apps ▸ CANopen ▸ Virtuelle FCU** nehmen (`docs/canopen.md`) |
 | `fcu-netz.mpcan.json` | CAN-Messung mit einem virtuellen Kanal und der FCU (aus der EDS oben) als virtuellem Knoten 20h, Heartbeat überwacht. Öffnen, **CAN ▸ Modus ▸ CANopen**, **Start**: Boot-up, dann NMT, SDO lesen/schreiben, PDO-Werte |
 | `fcu-echt.mpcan.json` | Dieselbe Messung für die echte FCU: Kanal can0 über einen slcan-Adapter (z. B. WeAct USB2CAN), 500 kbit/s, Knoten 20h nicht virtuell. **Verbinden**, Adapter wählen, **Start** |
+
+## Schaltpläne (`schaltungen/`)
+
+Doppelklick öffnet den Schaltplan, **Schaltplan ▸ Simulieren** rechnet ihn. Mit **Sonde** ein Netz anklicken, dann erscheint seine Spannung im Diagramm. Beschreibung: `docs/schaltung.md`.
+
+| Datei | Inhalt |
+|---|---|
+| `01-spannungsteiler` | Arbeitspunkt (`.op`): Die Spannungen stehen nach dem Simulieren an den Netzen, V(out) = 8 V |
+| `02-rc-tiefpass` | Sprungantwort (`.tran`) und Bode-Diagramm (`.ac`) eines RC-Glieds mit τ = 1 ms, `.meas` misst t63 |
+| `03-einweggleichrichter` | Diode mit eigenem `.model`, Glättungskondensator und Last; Sonde auf `in` und `out` |
+| `04-emitterschaltung` | NPN-Verstärker mit Basisteiler und Emitterwiderstand, Netznamen `vcc` statt Leitungen, Verstärkung ≈ −2,2 |
+| `05-mosfet-schalter` | N-Kanal-MOSFET schaltet eine Last an 12 V, Gate-Puls 0/5 V |
+| `06-opv-invertierer` | Idealer Operationsverstärker, Verstärkung −R2/R1 = −10 |
+| `07-schwingkreis` | Parallelschwingkreis als Bandpass, `.ac` mit Resonanz bei 5 kHz, `.meas` findet das Maximum |
+| `08-diodenkennlinie` | Gleichstrom-Sweep (`.dc`) mit einer Stromquelle: Kennlinie der 1N4148 |
+| `09-emitterfolger-ltspice.asc` | LTspice-Schaltplan zum Ausprobieren des Imports: öffnet sich als neuer Schaltplan, die Anschlüsse werden über kurze Leitungsstücke angebunden; Speichern legt eine `.mpsch` an |
+| `10-opv-mit-versorgung` | Operationsverstärker mit Versorgungsanschlüssen (Modell `OPV` der Bibliothek) an ±12 V: Verstärkung −10, bei 2 V Eingang begrenzt der Ausgang kurz unter der Versorgung |
+| `11-z-diode-led` | Z-Diode `Z5V1` und rote LED `LEDROT` aus der Bibliothek, Gleichstrom-Sweep 0 … 15 V. Doppelklick auf ein Bauteil öffnet Modell und Parameter |

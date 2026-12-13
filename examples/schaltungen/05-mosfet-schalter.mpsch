@@ -1,0 +1,30 @@
+{
+  "format": "matperfekt-schematic",
+  "version": 1,
+  "parts": [
+    {"kind":"NMOS","name":"M1","value":"NM","x":416,"y":160},
+    {"kind":"R","name":"RL","value":"100","x":464,"y":64},
+    {"kind":"R","name":"RG","value":"100","x":368,"y":208,"rot":90},
+    {"kind":"V","name":"V1","value":"PULSE(0 5 0 10u 10u 0.5m 1m)","x":192,"y":208},
+    {"kind":"V","name":"V2","value":"12","x":656,"y":96}
+  ],
+  "wires": [
+    {"a":[464,112],"b":[464,160]},
+    {"a":[368,208],"b":[416,208]},
+    {"a":[192,208],"b":[320,208]}
+  ],
+  "flags": [
+    {"x":464,"y":64,"name":"vdd"},
+    {"x":656,"y":96,"name":"vdd"},
+    {"x":656,"y":160,"name":"0"},
+    {"x":464,"y":224,"name":"0"},
+    {"x":192,"y":272,"name":"0"},
+    {"x":464,"y":128,"name":"drain"},
+    {"x":256,"y":208,"name":"gate"}
+  ],
+  "notes": [
+    {"x":192,"y":0,"text":"N-Kanal-MOSFET als Schalter (Low-Side): Gate 0/5 V, Last 100 Ω an 12 V","comment":true},
+    {"x":192,"y":320,"text":".tran 3m"},
+    {"x":192,"y":352,"text":".model NM NMOS(VTO=2 KP=0.5)"}
+  ]
+}

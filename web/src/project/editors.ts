@@ -10,13 +10,16 @@ import { sampleScript } from '../script/sample-script';
 import { EXAMPLE_STYLES, NEW_STYLE, styleText } from '../ui/plot-style';
 import { EXAMPLE_MEASUREMENT, measurementText, NEW_MEASUREMENT } from '../can/measurement';
 import { CIRCUIT_EXAMPLES, NEW_CIRCUIT } from '../circuit/samples';
-import { DeviceDoc, ModelDoc, TextDoc, documents, type Doc, type FileDoc } from './documents';
+import { NEW_SCHEMATIC, SCHEMATIC_EXAMPLES } from '../schematic/samples';
+import { schematicText } from '../schematic/model';
+import { decodeAsc, parseAsc } from '../schematic/asc';
+import { DeviceDoc, ModelDoc, SchematicDoc, TextDoc, documents, type Doc, type FileDoc } from './documents';
 import { EXT, fileName, kindOf, nameProblem, stem, withExt, type FileKind } from './files';
 import { project } from './project';
 import { dropSession } from './session';
 import { loadWorkspaceFile } from '../script/workspace-dialogs';
 
-export const KIND_LABEL: Record<FileKind, string> = { model: 'Modell', script: 'Skript', blocks: 'C#-Blöcke', plotstyle: 'Plot-Style', can: 'CAN-Messung', circuit: 'Schaltung' };
+export const KIND_LABEL: Record<FileKind, string> = { model: 'Modell', script: 'Skript', blocks: 'C#-Blöcke', plotstyle: 'Plot-Style', can: 'CAN-Messung', circuit: 'Schaltung', schematic: 'Schaltplan' };
 
 const modelText = (name: string, empty = false) => serialize({ name, model: { ...exampleModel(), ...(empty ? { blocks: [], lines: [] } : {}) }, csharp: '' });
 const EMPTY: Record<FileKind, () => string> = {
@@ -34,6 +37,7 @@ public sealed class MeinBlock : Block
   plotstyle: () => styleText(NEW_STYLE),
   can: () => measurementText(NEW_MEASUREMENT),
   circuit: () => NEW_CIRCUIT,
+  schematic: () => schematicText(NEW_SCHEMATIC),
 };
 /** Beispiele: werden als neue Datei im Projekt angelegt. */
 export const EXAMPLES: Record<FileKind, { name: string; text: () => string }[]> = {
@@ -43,6 +47,7 @@ export const EXAMPLES: Record<FileKind, { name: string; text: () => string }[]> 
   plotstyle: EXAMPLE_STYLES.map(e => ({ name: e.name, text: () => styleText(e.style) })),
   can: [{ name: 'Virtueller Prüfstand', text: () => measurementText(EXAMPLE_MEASUREMENT) }],
   circuit: CIRCUIT_EXAMPLES.map(e => ({ name: e.name, text: () => e.text })),
+  schematic: SCHEMATIC_EXAMPLES.map(e => ({ name: e.name, text: () => e.text })),
 };
 
 /** Zeigt Fehler als Dialog und in den Meldungen. */
@@ -55,6 +60,7 @@ export async function guarded(what: string, action: () => Promise<unknown>): Pro
 
 /** Dokument aus einem Dateiinhalt. Wirft bei kaputten Dateien. */
 export function docFromText(kind: FileKind, name: string, text: string, saved = true): FileDoc {
+  if (kind === 'schematic') return new SchematicDoc(name, text, saved);
   if (kind !== 'model') return new TextDoc(kind, name, text, saved);
   const file = parse(text);
   // Der C#-Code im Modell bekommt erst einen Tab, wenn man ihn öffnet
@@ -156,6 +162,7 @@ export async function openProjectFile(path: string): Promise<void> {
   const kind = kindOf(path);
   // Workspace-Dateien: Inhalt zeigen und in den Workspace laden (wie load in MATLAB)
   if (/\.(mpws|mat)$/i.test(path)) return loadWorkspaceFile(path);
+  if (/\.asc$/i.test(path)) return importAsc(path);
   if (!kind) return openOther(path);
   let d = documents.files.find(o => o.file === path);
   if (!d) {
@@ -164,6 +171,16 @@ export async function openProjectFile(path: string): Promise<void> {
     if (!d) { d = docFromText(kind, stem(path), text); d.attach(path, text); }
   }
   documents.activate(d);
+}
+
+/** LTspice-Schaltplan übernehmen: wird ein neuer, ungespeicherter Schaltplan (Speichern legt eine .mpsch daneben an) */
+export async function importAsc(path: string): Promise<void> {
+  const { schematic, warnings } = parseAsc(decodeAsc(new Uint8Array(await (await project.readFile(path)).arrayBuffer())));
+  const name = fileName(path).replace(/\.asc$/i, ''), d = new SchematicDoc(name, schematicText(schematic), false);
+  documents.activate(d);
+  log('Projekt', `${path} aus LTspice übernommen: ${schematic.parts.length} Bauteile, ${schematic.wires.length} Leitungen. Speichern legt ${name}.mpsch an.`);
+  for (const w of warnings) log('Projekt', `${path}: ${w}`, 'warn');
+  if (warnings.length) await messageDialog({ title: 'LTspice-Schaltplan übernommen', message: [`${schematic.parts.length} Bauteile übernommen. Nicht übernommen:`, ...warnings] });
 }
 
 const problem = (v: string, kind: FileKind) => nameProblem(v) ??

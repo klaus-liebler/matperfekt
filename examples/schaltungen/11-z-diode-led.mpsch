@@ -1,0 +1,25 @@
+{
+  "format": "matperfekt-schematic",
+  "version": 1,
+  "parts": [
+    {"kind":"V","name":"V1","value":"12","x":192,"y":96},
+    {"kind":"R","name":"R1","value":"1k","x":288,"y":96},
+    {"kind":"ZD","name":"D1","value":"Z5V1","x":288,"y":192,"rot":180},
+    {"kind":"R","name":"R2","value":"470","x":384,"y":96},
+    {"kind":"LED","name":"D2","value":"LEDROT","x":384,"y":144}
+  ],
+  "wires": [
+    {"a":[192,96],"b":[384,96]}
+  ],
+  "flags": [
+    {"x":192,"y":160,"name":"0"},
+    {"x":288,"y":192,"name":"0"},
+    {"x":384,"y":192,"name":"0"},
+    {"x":288,"y":144,"name":"z"},
+    {"x":384,"y":144,"name":"led"}
+  ],
+  "notes": [
+    {"x":192,"y":-16,"text":"Z-Diode und LED aus der Bibliothek, Eingang 0 … 15 V:\nSonde auf „z“, „led“ oder R2 (LED-Strom),\nDoppelklick auf D1/D2: Modell und Parameter","comment":true},
+    {"x":192,"y":240,"text":".dc V1 0 15 0.1"}
+  ]
+}

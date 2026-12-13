@@ -1,0 +1,38 @@
+{
+  "format": "matperfekt-schematic",
+  "version": 1,
+  "parts": [
+    {"kind":"NPN","name":"Q1","value":"BC547B","x":416,"y":160},
+    {"kind":"R","name":"RC","value":"2.2k","x":464,"y":64},
+    {"kind":"R","name":"RE","value":"1k","x":464,"y":240},
+    {"kind":"R","name":"R1","value":"47k","x":352,"y":64},
+    {"kind":"R","name":"R2","value":"10k","x":352,"y":208},
+    {"kind":"C","name":"C1","value":"10u","x":304,"y":192,"rot":90},
+    {"kind":"V","name":"V1","value":"SINE(0 0.1 1k)","x":192,"y":192},
+    {"kind":"V","name":"V2","value":"12","x":656,"y":96}
+  ],
+  "wires": [
+    {"a":[464,112],"b":[464,160]},
+    {"a":[464,224],"b":[464,240]},
+    {"a":[352,112],"b":[352,208]},
+    {"a":[304,192],"b":[352,192]},
+    {"a":[352,192],"b":[416,192]},
+    {"a":[192,192],"b":[256,192]}
+  ],
+  "flags": [
+    {"x":352,"y":64,"name":"vcc"},
+    {"x":464,"y":64,"name":"vcc"},
+    {"x":656,"y":96,"name":"vcc"},
+    {"x":656,"y":160,"name":"0"},
+    {"x":464,"y":288,"name":"0"},
+    {"x":352,"y":256,"name":"0"},
+    {"x":192,"y":256,"name":"0"},
+    {"x":464,"y":128,"name":"out"},
+    {"x":384,"y":192,"name":"basis"}
+  ],
+  "notes": [
+    {"x":192,"y":0,"text":"Emitterschaltung mit Stromgegenkopplung: Verstärkung ≈ −RC/RE = −2,2; Netznamen „vcc“ verbinden ohne Leitung","comment":true},
+    {"x":192,"y":320,"text":".tran 0 5m 0 5u"},
+    {"x":192,"y":352,"text":".model BC547B NPN(IS=2.39E-14 BF=294.3 VAF=63.2 IKF=0.1357 NE=1.6 ISE=3.55E-15 BR=7.65 CJE=1.2E-11 CJC=5.25E-12 TF=4.1E-10 TR=1E-8)"}
+  ]
+}

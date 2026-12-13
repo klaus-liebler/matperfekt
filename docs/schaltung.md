@@ -1,6 +1,6 @@
 # Schaltungssimulation (SPICE)
 
-Elektrische Schaltungen wie in LTspice: Netzliste schreiben, simulieren, Spannungen und Ströme ansehen. MatPerfekt
+Elektrische Schaltungen wie in LTspice: Schaltplan zeichnen oder Netzliste schreiben, simulieren, Spannungen und Ströme ansehen. MatPerfekt
 liest SPICE-Netzlisten im Dialekt von LTspice (Vorgabe), PSpice oder Berkeley SPICE 3 und rechnet alle Analysen:
 Arbeitspunkt (`.op`), Gleichstromkennlinie (`.dc`), Frequenzgang (`.ac`), Zeitverlauf (`.tran`), Parameterläufe
 (`.step`) und Messungen (`.meas`).
@@ -10,6 +10,110 @@ Arbeitspunkt (`.op`), Gleichstromkennlinie (`.dc`), Frequenzgang (`.ac`), Zeitve
 - Rechenkern: SpiceSharp, SpiceSharpBehavioral und SpiceSharpParser (MIT) als Quelltext unter `dotnet/third_party/SpiceSharp`,
   ohne Reflection (siehe dortige README und `docs/entscheidungen.md`)
 - Tests: `dotnet/MatPerfekt.Tests/SpiceTests.cs` (gegen analytische Lösungen), `web/test/circuit.test.ts`, die Beispiele hier (`npm run test:docs`)
+
+## Schaltplan
+
+**Start ▸ Datei ▸ Schaltplan** legt eine `.mpsch`-Datei an: ein Schaltplan wie in LTspice, links das Blatt, rechts die
+Diagramme. Im Reiter **Schaltplan**:
+
+- **Bauteile**: **Bauteil…** (Taste A) öffnet die Auswahl mit Suche, Kategorien (Passive Bauteile, Halbleiter, Quellen,
+  Verstärker, Modelle im Plan, Bibliothek) und Vorschau; Pfeiltasten wählen, Enter oder Doppelklick setzt das Bauteil
+  an die Maus. Direkt im Reiter: Widerstand (Taste R), Kondensator (C), Spule (L), Diode (D), Spannungsquelle (V),
+  Stromquelle (I). Das Bauteil hängt an der Maus, Strg+R dreht, Y/X spiegeln, jeder Klick setzt eins, Esc beendet.
+- **Verbinden**: Leitung (W) zieht rechtwinklige Leitungen, Klick je Knick; sie endet von selbst auf einem Anschluss
+  oder einer Leitung (T-Abzweig mit Verbindungspunkt). Leitungen, die sich nur kreuzen, sind nicht verbunden.
+  Masse (G) ist das Netz `0`, **Netzname** benennt ein Netz (gleiche Namen sind verbunden, der Name erscheint in den
+  Diagrammen). **SPICE-Anweisung** setzt `.tran`, `.ac`, `.dc`, `.op`, `.model`, `.param`, `.meas` … aufs Blatt.
+- **Bearbeiten**: Klick markiert, Ziehen verschiebt (Leitungen gehen mit und bleiben rechtwinklig: am bewegten Ende
+  entsteht ein Knick), Rahmen markiert mehrere, Entf löscht, Strg+Z/Strg+Y. **Doppelklick auf eine Leitung** (oder
+  Taste U) markiert die ganze Verbindung bis zu den Bauteilen, Entf löscht sie auf einmal. Strg+C, Strg+X, Strg+V
+  (eingefügt wird an der Maus, Namen werden neu vergeben), Strg+D dupliziert versetzt, Pfeiltasten verschieben um ein
+  Raster, Esc hebt die Markierung auf, Pos1 zeigt den ganzen Plan. Leitungsstücke auf einer Linie fasst der Editor
+  zusammen, wo kein Anschluss, Netzname oder Abzweig dazwischen liegt. Ein markiertes Bauteil zeigt oben Name und
+  Wert zum schnellen Ändern; **Doppelklick** auf ein Bauteil öffnet das Eigenschaften-Fenster (siehe unten).
+- **Drehen und Spiegeln** (beim Platzieren und für Markiertes): Strg+R dreht um 90°, Y spiegelt links/rechts (auch
+  Strg+E), X spiegelt oben/unten, wie in KiCad.
+- **Simulieren** (F5) macht aus dem Plan eine Netzliste und rechnet sie wie eine `.cir`; Fehler markieren das Bauteil.
+  Bei `.op` stehen die Knotenspannungen am Netz. **Sonde**: Klick auf ein Netz zeichnet seine Spannung, auf eine
+  Quelle oder einen Widerstand den Strom; ein zweiter Klick nimmt die Sonde weg.
+- **Netzliste** öffnet die erzeugte Netzliste in einem neuen Tab.
+
+Offene Anschlüsse sind rot umrandet. Netze ohne Namen heißen N001, N002 … wie in LTspice.
+
+### Symbol, Modell, Eigenschaften
+
+Symbol und Modell sind getrennt: das Symbol (Diode, Z-Diode, LED, NPN …) legt Form und Anschlüsse fest, der Wert des
+Bauteils nennt das Modell. Ein Modell kommt aus dem Plan (`.model`/`.subckt` als SPICE-Anweisung) oder aus der
+eingebauten Bibliothek; Bibliotheksmodelle, die im Plan nicht definiert sind, hängt die Netzliste von selbst an. Fehlt
+ein Modell an beiden Stellen, warnt die Netzliste (außer der Plan bindet mit `.include`/`.lib` eine Datei ein).
+
+| Symbol | Modelle der Bibliothek |
+|---|---|
+| Diode | `D` (SPICE-Vorgabe), `DSI` Silizium-Universaldiode, `DGL` Gleichrichterdiode, `DSCH` Schottkydiode |
+| Z-Diode | `Z5V1`, `Z12` |
+| LED | `LEDROT`, `LEDGRUEN`, `LEDBLAU` |
+| NPN / PNP | `NPN`/`PNP` (Vorgabe), `NPNKS`/`PNPKS` Kleinsignal, `NPNLEIST` Leistung |
+| N-/P-MOSFET | `NMOS`/`PMOS` (Vorgabe), `NMOSKS`, `NMOSLL` Logikpegel, `PMOSKS` |
+| OPV mit Versorgung | `OPV`: Unterschaltung mit Verstärkung 10⁵, Grenzfrequenz 10 Hz (GBW 1 MHz), Ausgang 50 mV unter den Versorgungen begrenzt |
+
+Die Bibliotheksmodelle sind allgemeine, selbst festgelegte Werte für typische Bauteile, keine Herstellermodelle.
+Weitere Bauteile: Elko (gepolt, `+` oben), OPV ideal (3 Anschlüsse, E-Quelle) und OPV mit Versorgung (5 Anschlüsse:
++, −, V+, V−, Ausgang).
+
+### Bibliotheken aus Dateien (Herstellermodelle)
+
+SPICE-Dateien mit `.model`- und `.subckt`-Definitionen (Endungen `.lib`, `.mod`, `.sub`, `.inc`, `.spice`, `.sp`,
+`.cir`, `.ckt`, `.model`; Dateien mit Analysen wie `.tran` zählen als Schaltung, nicht als Bibliothek) erscheinen im
+Auswahlfenster:
+
+- **Im Projekt**: Gruppe „Projekt“. Beim Platzieren kommt `.include <Pfad>` (relativ zum Schaltplan) in den Plan.
+- **Bibliotheksordner** (Knopf „Bibliotheksordner…“ im Auswahlfenster, Chrome/Edge): ein Ordner auf dem Rechner,
+  etwa eine Sammlung von Herstellermodellen, den MatPerfekt sich merkt; eigene Gruppe „Ordner <Name>“. Nach einem
+  Neustart fragt der Browser beim ersten Öffnen erneut nach dem Zugriff („Zugriff erlauben“). Beim Platzieren wird die
+  Datei nach `bibliotheken/` ins Projekt kopiert und eingebunden; so bleibt das Projekt vollständig und rechnet auch
+  auf anderen Rechnern.
+
+Das Symbol ergibt sich aus der Definition: `.model` nach Typ (D, NPN, PNP, NMOS, PMOS; Dioden als LED oder Z-Diode,
+wenn Typenbezeichnung oder Beschreibung es sagen), Unterschaltungen nach Anschlusszahl und Innenleben (2: Diode,
+3 mit Transistor: NPN/PNP, 3 mit MOSFET: N-/P-MOSFET, 5: OPV mit Versorgung). Die Anschlüsse werden in der
+SPICE-Reihenfolge des Symbols übergeben (A K, C B E, D G S, + − V+ V− Ausgang), wie bei Herstellermodellen üblich;
+Bauteile mit Unterschaltung ruft die Netzliste als `X…` auf. Was zu keinem Symbol passt (z. B. Doppeldiode mit drei
+Anschlüssen, VDMOS), steht ausgegraut mit Grund in der Liste. Das Eigenschaften-Fenster zeigt bei solchen Modellen die
+Parameter aus der Datei nur an; gefundene, aber nicht eingebundene Modelle meldet die Netzliste mit Dateinamen.
+
+Herstellermodelle bringen oft Angaben anderer Simulatoren mit. Wie LTspice liest MatPerfekt sie trotzdem: unbekannte
+Modellparameter (z. B. `TRS1`, `T_MEASURED`, `BETA` bei Level 1) werden mit Warnung übersprungen, `FC=0` ist an
+Dioden erlaubt, `TC=a b` gilt wie `TC=a,b`, eine Zeile nur mit `)` schließt die Klammer der vorigen, und ein Modell mit
+dem Namen eines Bauteils der Unterschaltung (`DBD S D DBD`) bekommt intern einen eigenen Namen. Mit Klaus'
+Modellsammlung (Diodes, Nexperia, National, OSRAM, Vishay, MODPEX) geprüft: dieselben Arbeitspunkte wie ngspice 42
+(bis 0,03 %); zwei Dateien, die ngspice ablehnt, rechnen hier mit Warnung.
+
+Das **Eigenschaften-Fenster** (Doppelklick auf ein Bauteil) zeigt Name und Wert; bei Quellen die Form (DC, Sinus,
+Puls, frei) mit Feldern und die AC-Amplitude, bei Halbleitern die Modellauswahl (Plan und Bibliothek), weitere Angaben
+(z. B. Fläche) und die Parametertabelle des Modelltyps mit Bedeutung, Einheit und SPICE-Vorgabe. Geänderte Parameter
+schreibt **Übernehmen** als `.model NAME TYP(…)` in den Plan: eine vorhandene Zeile wird ersetzt, sonst kommt eine neue
+SPICE-Anweisung unter die anderen. Sie gilt dann für alle Bauteile mit diesem Modell.
+
+**LTspice-Schaltpläne** (`.asc`) öffnen sich per Doppelklick im Projekt als neuer Schaltplan; Speichern legt daneben
+eine `.mpsch` an. Übernommen werden Leitungen, Netznamen, Masse, Texte und die Grundbauteile (res, cap, ind, diode,
+voltage, current, npn, pnp, nmos, pmos); andere Symbole meldet ein Hinweis. Weil die eigenen Anschlüsse anders liegen
+als in LTspice, verbindet der Import sie mit kurzen Leitungsstücken mit den LTspice-Anschlusspunkten. Dass dabei alle
+Grundbauteile in allen acht Lagen richtig verbunden werden, ist gegen die Netzliste von LTspice 26 geprüft
+(`web/test/fixtures/schematic/pins.*`).
+
+**Schaltzeichen: Formen nach DIN EN 60617, Maße wie KiCad.** KiCads Anschlussraster 100 mil entspricht hier 2M = 5 mm
+(16 Einheiten, wie das LTspice-Raster); damit ist jeder Anschlussabstand ein Vielfaches von 2M, wie die Norm verlangt.
+Größen und Anschlusslagen folgen den KiCad-Grundsymbolen (Zweipole 3 Raster lang, Quellen 4, Transistoren mit
+Gehäusekreis), die Formen der Norm (Widerstand 04-01-01, Kondensator 04-02-01, Spule 04-03-01, Diode 05-03-01,
+Z-Diode 05-03-06, LED 05-03-02, Elko 04-02-05, Transistoren 05-05-01/02, MOSFET 05-05-14 mit Gate auf Höhe der Source, Quellen 02-16-01/02, Operationsverstärker
+13-09-01 als Rechteck, Masse 02-15-04 ohne Schraffur). Die Norm erlaubt andere Abmessungen und Proportionen, wenn der
+Schaltplan dadurch besser lesbar wird.
+
+- Code: `web/src/schematic/` (model, symbols, library, sources, netlist, asc, editor, run),
+  `web/src/workspaces/schematic-app.ts`, `schematic-dialogs.ts` (Auswahl, Eigenschaften), `schematic-libs.ts`
+  (Bibliotheksdateien lesen), `web/src/schematic/libfiles.ts` (Modelle finden, Symbol zuordnen)
+- Tests: `web/test/schematic.test.ts`, `web/test/schematic-library.test.ts`, `web/test/schematic-libfiles.test.ts`,
+  `web/test/e2e-schematic.mjs`, `dotnet/MatPerfekt.Tests/SpiceTests.cs` (`HerstellermodelleWieLtspice`)
 
 ## Schaltung als Datei
 

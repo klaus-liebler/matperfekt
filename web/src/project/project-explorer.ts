@@ -11,7 +11,7 @@ import { importMFiles, isMFile, pickAndImportM } from './m-import';
 import './project-explorer.css';
 
 interface Folder { folders: Map<string, Folder>; files: string[] }
-export const KIND_ICON: Record<DocKind, IconName> = { model: 'simulator', script: 'terminal', blocks: 'build', device: 'device', plotstyle: 'theme', can: 'can', circuit: 'chip' };
+export const KIND_ICON: Record<DocKind, IconName> = { model: 'simulator', script: 'terminal', blocks: 'build', device: 'device', plotstyle: 'theme', can: 'can', circuit: 'chip', schematic: 'power' };
 /** Symbol für Dateien, die MatPerfekt nicht selbst öffnet (Doppelklick: Vorschau im Browser-Tab) */
 export function otherIcon(path: string): IconName {
   const p = path.toLowerCase();
@@ -19,6 +19,7 @@ export function otherIcon(path: string): IconName {
   if (/\.(csv|tsv|dat|txt|log)$/.test(p)) return 'registers';
   if (p.endsWith('.dbc')) return 'can';
   if (p.endsWith('.m')) return 'import';
+  if (p.endsWith('.asc')) return 'power'; // LTspice-Schaltplan: Doppelklick übernimmt ihn
   return 'page';
 }
 const COLLAPSED = 'matperfekt.explorerCollapsed';

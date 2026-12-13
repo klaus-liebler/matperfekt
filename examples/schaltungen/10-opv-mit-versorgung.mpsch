@@ -1,0 +1,38 @@
+{
+  "format": "matperfekt-schematic",
+  "version": 1,
+  "parts": [
+    {"kind":"OPAMP5","name":"XU1","value":"OPV","x":416,"y":160},
+    {"kind":"R","name":"R1","value":"1k","x":400,"y":160,"rot":90},
+    {"kind":"R","name":"R2","value":"10k","x":496,"y":64,"rot":90},
+    {"kind":"V","name":"V1","value":"SINE(0 2 1k)","x":256,"y":160},
+    {"kind":"V","name":"VP","value":"12","x":672,"y":96},
+    {"kind":"V","name":"VN","value":"-12","x":752,"y":96}
+  ],
+  "wires": [
+    {"a":[256,160],"b":[352,160]},
+    {"a":[400,160],"b":[416,160]},
+    {"a":[400,160],"b":[400,64]},
+    {"a":[400,64],"b":[448,64]},
+    {"a":[496,64],"b":[544,64]},
+    {"a":[544,64],"b":[544,192]},
+    {"a":[512,192],"b":[576,192]},
+    {"a":[384,192],"b":[416,192]}
+  ],
+  "flags": [
+    {"x":256,"y":224,"name":"0"},
+    {"x":384,"y":192,"name":"0"},
+    {"x":576,"y":192,"name":"out"},
+    {"x":464,"y":128,"name":"vp"},
+    {"x":464,"y":224,"name":"vn"},
+    {"x":672,"y":96,"name":"vp"},
+    {"x":672,"y":160,"name":"0"},
+    {"x":752,"y":96,"name":"vn"},
+    {"x":752,"y":160,"name":"0"},
+    {"x":304,"y":160,"name":"in"}
+  ],
+  "notes": [
+    {"x":192,"y":-16,"text":"OPV mit Versorgung (Modell OPV der Bibliothek) an ±12 V:\nVerstärkung −10, bei 2 V Eingang begrenzt der Ausgang","comment":true},
+    {"x":192,"y":288,"text":".tran 3m"}
+  ]
+}

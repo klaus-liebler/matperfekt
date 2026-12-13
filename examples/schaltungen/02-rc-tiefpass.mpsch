@@ -1,0 +1,24 @@
+{
+  "format": "matperfekt-schematic",
+  "version": 1,
+  "parts": [
+    {"kind":"V","name":"V1","value":"PULSE(0 1 0 1u 1u 10m 20m) AC 1","x":192,"y":96},
+    {"kind":"R","name":"R1","value":"1k","x":304,"y":96,"rot":90},
+    {"kind":"C","name":"C1","value":"1u","x":352,"y":96}
+  ],
+  "wires": [
+    {"a":[192,96],"b":[256,96]},
+    {"a":[304,96],"b":[352,96]}
+  ],
+  "flags": [
+    {"x":192,"y":160,"name":"0"},
+    {"x":352,"y":144,"name":"0"},
+    {"x":352,"y":96,"name":"out"}
+  ],
+  "notes": [
+    {"x":192,"y":32,"text":"RC-Tiefpass, τ = 1 ms: Sprungantwort (.tran) und Bode-Diagramm (.ac); Sonde auf „out“ klicken","comment":true},
+    {"x":192,"y":208,"text":".tran 5m"},
+    {"x":192,"y":240,"text":".ac dec 20 1 100k"},
+    {"x":192,"y":272,"text":".meas tran t63 WHEN V(out)=0.632 RISE=1"}
+  ]
+}

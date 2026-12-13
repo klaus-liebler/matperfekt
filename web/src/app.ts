@@ -41,8 +41,8 @@ shell.addEventListener('click', e => { if ((e.target as Element).closest('.shell
 // Ohne offenen Ordner gibt es keine Dokumente.
 void shell.updateComplete.then(async () => {
   await studio.updateComplete;
-  const { model: modelApp, code: codeApp, script: scriptApp, monitor, styleView, canView, circuitView } = studio;
-  await Promise.all([modelApp, codeApp, scriptApp, monitor, styleView, canView, circuitView].map(a => a.updateComplete));
+  const { model: modelApp, code: codeApp, script: scriptApp, monitor, styleView, canView, circuitView, schematicView } = studio;
+  await Promise.all([modelApp, codeApp, scriptApp, monitor, styleView, canView, circuitView, schematicView].map(a => a.updateComplete));
 
   csharp.compiled = () => codeApp.compiled;
   csharp.compile = d => codeApp.compile(d);
@@ -56,6 +56,7 @@ void shell.updateComplete.then(async () => {
   documents.bind('plotstyle', d => styleView.showDoc(d));
   documents.bind('can', d => void canView.showDoc(d));
   documents.bind('circuit', d => circuitView.showDoc(d));
+  documents.bind('schematic', d => schematicView.showDoc(d));
   documents.bind('device', d => { if (!d) monitor.disconnect(); });
   modelApp.showDoc(undefined);
 
