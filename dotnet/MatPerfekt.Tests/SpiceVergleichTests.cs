@@ -53,7 +53,7 @@ public class SpiceVergleichTests
                              .Select(p => (p[0].Trim(), double.Parse(p[1], CultureInfo.InvariantCulture))))
                 {
                     var ist = r.Meas.TryGetValue(m, out var v) ? v : double.NaN;
-                    zeilen.Add(new(name, $".meas {m}", Math.Abs(ist - soll) / Math.Max(Math.Abs(soll), 1e-12), tol["meas"], $"{ist:G6} statt {soll:G6}"));
+                    zeilen.Add(new(name, $".meas {m}", Math.Abs(ist - soll) / Math.Max(Math.Abs(soll), 1e-12), tol["meas"], string.Create(CultureInfo.InvariantCulture, $"{ist:G6} statt {soll:G6}")));
                 }
         }
         if (!Directory.Exists(refDir)) { output.WriteLine($"Keine Referenzen unter {refDir}: {(quelle == "ltspice" ? "ltspice-referenz.ps1" : "ngspice-referenz.sh")} ausführen"); return; }
@@ -114,7 +114,7 @@ public class SpiceVergleichTests
                     case "op":
                     {
                         double s = soll[0].Real, ist = a.Value(n);
-                        yield return new(name, $"op {n}", Math.Abs(ist - s) / Math.Max(Math.Abs(s), 1e-6), tol["op"], $"{ist:G6} statt {s:G6}");
+                        yield return new(name, $"op {n}", Math.Abs(ist - s) / Math.Max(Math.Abs(s), 1e-6), tol["op"], string.Create(CultureInfo.InvariantCulture, $"{ist:G6} statt {s:G6}"));
                         break;
                     }
                     case "ac":
@@ -144,7 +144,7 @@ public class SpiceVergleichTests
                         int bei = 0;
                         for (int i = 0; i < a.X.Length; i++)
                             if (Interp(x, soll, a.X[i]) is { } sv && Math.Abs(ist[i] - sv.Real) / skala is var e && e > fehler) (fehler, bei) = (e, i);
-                        yield return new(name, $"{a.Kind}{schritt} {n}", fehler, tol[a.Kind == "tran" ? "tran" : "dc"], fehler > 0 ? $"größte bei {a.XName.Split(' ')[0]} = {a.X[bei]:G4}" : "");
+                        yield return new(name, $"{a.Kind}{schritt} {n}", fehler, tol[a.Kind == "tran" ? "tran" : "dc"], fehler > 0 ? string.Create(CultureInfo.InvariantCulture, $"größte bei {a.XName.Split(' ')[0]} = {a.X[bei]:G4}") : "");
                         break;
                     }
                 }

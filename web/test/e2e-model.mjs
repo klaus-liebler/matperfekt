@@ -181,7 +181,9 @@ try {
   const ranNoName = await page.evaluate(() => window.mp.run());
   check(!/Fehler/i.test(String(ranNoName?.error ?? '')), 'Modell mit unbenanntem Block rechnet');
   await page.fill('.ma-name', 'Verstärkung'); await page.press('.ma-name', 'Tab');
-  check((await page.textContent('[data-block="Verstärkung"] .lbl')) === 'Verstärkung' && !(await page.evaluate(() => window.mp.model.blocks.find(b => b.id === 'Verstärkung')?.hideName)), 'Name wieder eingetragen: Beschriftung wieder da');
+  // Je nach Schrift bricht „Verstärkung“ in zwei Zeilen um („Verstär-“ „kung“, so auf dem CI-Runner): Zeilen ohne Trennstrich zusammensetzen
+  const again = await page.$$eval('[data-block="Verstärkung"] .lbl tspan', t => t.map(e => e.textContent.replace(/-$/, '')).join(''));
+  check(again === 'Verstärkung' && !(await page.evaluate(() => window.mp.model.blocks.find(b => b.id === 'Verstärkung')?.hideName)), `Name wieder eingetragen: Beschriftung wieder da (${again})`);
   // Langer Name: mehrzeilig, aber nie in den Block hinein (unter dem Block nach unten, über ihm nach oben)
   await page.fill('.ma-name', 'Sehr_langer_Verstaerkungsname_mit_vielen_Silben_fuer_mindestens_drei_Zeilen_unter_dem_Block'); await page.press('.ma-name', 'Tab');
   const long = await page.evaluate(() => { const g = document.querySelector('[data-block="Sehr_langer_Verstaerkungsname_mit_vielen_Silben_fuer_mindestens_drei_Zeilen_unter_dem_Block"]'), b = g.querySelector('.hitbox').getBoundingClientRect(), t = g.querySelector('.lbl').getBoundingClientRect();

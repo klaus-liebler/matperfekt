@@ -176,11 +176,12 @@ try {
   const inkAlong = () => sw.evaluate((w, i) => {
     const a = w.drawAxes[0], p = a.plotted, c = w.querySelector('canvas'), g = c.getContext('2d'), k = c.width / c.clientWidth;
     const row = Math.round(p.py(w.tools.current()[0][i].y) * k), { x: L, w: W } = p.area;
-    // Anteil der Abschnitte (je 12 px) über die Breite, in denen die gestrichelte Linie Farbe hat
+    // Anteil der Abschnitte (je 12 px) über die Breite, in denen die gestrichelte Linie Farbe hat. Liegt die Linie nicht
+    // mittig auf einer Pixelzeile, verteilt sie sich auf zwei Zeilen mit Deckkraft um 190 (so mit der Schrift des CI-Runners)
     let hit = 0, n = 0;
     for (let x = L + 30; x + 12 <= L + W - 2; x += 12, n++) {
       const d = g.getImageData(Math.round(x * k), row - 1, Math.round(12 * k), 3).data;
-      for (let q = 0; q < d.length; q += 4) if (d[q + 3] > 200 && d[q] + d[q + 1] + d[q + 2] < 600) { hit++; break; }
+      for (let q = 0; q < d.length; q += 4) if (d[q + 3] > 100 && d[q] + d[q + 1] + d[q + 2] < 600) { hit++; break; }
     }
     return [hit / n, p.xlim];
   }, hIdx);
