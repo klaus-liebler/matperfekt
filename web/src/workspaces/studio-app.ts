@@ -37,6 +37,8 @@ import type { StyleApp } from './style-app';
 import './can-app';
 import type { CanApp } from './can-app';
 import './circuit-app';
+import './schematic-app';
+import type { SchematicApp } from './schematic-app';
 import type { CircuitApp } from './circuit-app';
 
 const KINDS = Object.keys(KIND_LABEL) as FileKind[];
@@ -50,6 +52,7 @@ export class StudioApp extends LitElement implements WorkspaceApp {
   @query('style-app') styleView!: StyleApp;
   @query('can-app') canView!: CanApp;
   @query('circuit-app') circuitView!: CircuitApp;
+  @query('schematic-app') schematicView!: SchematicApp;
   @state() private kind?: DocKind;
   private view?: HTMLElement & WorkspaceApp;
   private front?: Doc;
@@ -85,14 +88,17 @@ export class StudioApp extends LitElement implements WorkspaceApp {
       this.front = d;
       // Zum Dokument gehört sein Reiter. Eingeklappt bleibt das Ribbon zu.
       if (d) void this.updateComplete.then(() => setTimeout(() => {
-        if (documents.front === d && !document.querySelector('.shell-ribbon-collapsed')) document.querySelectorAll<HTMLElement>('.rb-tab')[1]?.click();
+        if (documents.front !== d || document.querySelector('.shell-ribbon-collapsed')) return;
+        // Kontextreiter (z. B. Schaltplan) stehen ganz rechts: den ersten Reiter des Dokuments über seine Beschriftung suchen
+        const first = this.ribbon?.find(t => t.id !== 'model-hw' && t.id !== 'device-hw')?.label, tabs = [...document.querySelectorAll<HTMLElement>('.rb-tab')];
+        (tabs.find(t => first && t.textContent?.trim() === first) ?? tabs[1])?.click();
       }));
     }
     this.publish();
   }
 
   protected updated() {
-    const next = this.kind && { model: this.model, script: this.script, blocks: this.code, device: this.monitor, plotstyle: this.styleView, can: this.canView, circuit: this.circuitView }[this.kind];
+    const next = this.kind && { model: this.model, script: this.script, blocks: this.code, device: this.monitor, plotstyle: this.styleView, can: this.canView, circuit: this.circuitView, schematic: this.schematicView }[this.kind];
     if (next === this.view) return;
     this.view?.onHide();
     this.view = next;
@@ -242,7 +248,7 @@ export class StudioApp extends LitElement implements WorkspaceApp {
       <model-app ?hidden=${k !== 'model'}></model-app><script-app ?hidden=${k !== 'script'}></script-app>
       <code-app ?hidden=${k !== 'blocks'}></code-app><monitor-app ?hidden=${k !== 'device'}></monitor-app>
       <style-app ?hidden=${k !== 'plotstyle'}></style-app><can-app ?hidden=${k !== 'can'}></can-app>
-      <circuit-app ?hidden=${k !== 'circuit'}></circuit-app>
+      <circuit-app ?hidden=${k !== 'circuit'}></circuit-app><schematic-app ?hidden=${k !== 'schematic'}></schematic-app>
       <output-panel></output-panel><learn-panel></learn-panel>`;
   }
 }

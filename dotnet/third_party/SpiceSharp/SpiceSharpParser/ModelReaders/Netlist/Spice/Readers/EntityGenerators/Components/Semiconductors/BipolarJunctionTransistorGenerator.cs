@@ -20,7 +20,9 @@ namespace SpiceSharpParser.ModelReaders.Netlist.Spice.Readers.EntityGenerators.C
                 return null;
             }
 
-            var modelParameter = parameters.Skip(3).FirstOrDefault(p => p is WordParameter ag && context.ModelsRegistry.FindModel(ag.Value) != null);
+            // MatPerfekt: Modellnamen, die mit einer Ziffer beginnen (2N3904, wie in LTspice üblich), liest der Lexer als Zahl;
+            // deshalb jeden einfachen Parameter prüfen, nicht nur Wörter
+            var modelParameter = parameters.Skip(3).FirstOrDefault(p => p is SingleParameter ag && context.ModelsRegistry.FindModel(ag.Value) != null);
 
             if (modelParameter == null)
             {

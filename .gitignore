@@ -10,3 +10,5 @@ web/test/hw/ergebnis-mega.json
 .pio/
 # Publish-Berichte, wenn der Beispielordner als Projekt offen ist
 examples/html/
+# Normblätter (DIN EN 60617), nur lokal: Lizenz erlaubt keine Weitergabe
+normen_do_not_commit/

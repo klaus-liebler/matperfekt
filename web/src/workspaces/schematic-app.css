@@ -1,0 +1,88 @@
+/* Schaltplan (workspaces/schematic-app.ts): Blatt links, Diagramme rechts wie bei Schaltung und Skript */
+schematic-app { height: 100%; min-height: 0; grid-template-columns: minmax(0, 1fr) minmax(320px, 42%); }
+schematic-app:not([hidden]) { display: grid !important; }
+.sch-main { position: relative; min-height: 0; min-width: 0; outline: none; background: #fff; overflow: hidden; }
+.sch-canvas { width: 100%; height: 100%; display: block; user-select: none; }
+.sch-empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ui-color-text-muted); pointer-events: none; }
+.sch-griddot { fill: #9aa7b6; }
+.sch-griddot.fine { fill: #cbd3dc; }
+.sch-stroke { fill: none; stroke: #1f2937; stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; }
+.sch-stroke.ground { stroke-width: 3; stroke-linecap: butt; }
+.sch-fill { fill: #1f2937; stroke: none; }
+.sch-hit { fill: transparent; stroke: transparent; stroke-width: 10; }
+rect.sch-hit { stroke-width: 0; }
+.sch-wire { stroke: #1d4ed8; stroke-width: 1.4; stroke-linecap: square; }
+.sch-wire.hot { stroke: #f59e0b; stroke-width: 3; }
+.sch-wire.probed { stroke: #dc2626; stroke-width: 3; }
+.sch-wire.sel { stroke: #16a34a; stroke-width: 3.5; }
+.sch-wire.ghost { stroke-dasharray: 4 3; }
+.sch-junction { fill: #1d4ed8; }
+.sch-open { fill: none; stroke: #dc2626; stroke-width: 1.2; }
+.sch-part.sel .sch-stroke { stroke: #16a34a; }
+.sch-part.sel .sch-fill { fill: #16a34a; }
+.sch-part.probed .sch-stroke { stroke: #dc2626; }
+.sch-part.ghost, .sch-flag.ghost, .sch-note.ghost { opacity: .5; pointer-events: none; }
+.sch-label { font: 11px/1 Arial, sans-serif; fill: #1f2937; pointer-events: none; }
+.sch-name { font-weight: 700; }
+.sch-value { fill: #334155; }
+.sch-pintext { font: 9px Arial, sans-serif; fill: #1f2937; pointer-events: none; }
+.sch-mark { font: 700 10px Arial, sans-serif; fill: #1f2937; text-anchor: middle; pointer-events: none; }
+.sch-netname { font: 700 11px Arial, sans-serif; fill: #b45309; }
+.sch-flag.sel .sch-netname, .sch-flag.sel .sch-stroke { fill: #16a34a; stroke: #16a34a; }
+.sch-note { font: 12px Consolas, ui-monospace, monospace; fill: #1d4ed8; cursor: default; }
+.sch-note.comment { font-family: Arial, sans-serif; fill: #475569; font-style: italic; }
+.sch-note.sel { fill: #16a34a; }
+.sch-op { font: 700 11px Arial, sans-serif; fill: #7c3aed; pointer-events: none; }
+.sch-cursor { fill: none; stroke: #1d4ed8; stroke-width: 1; }
+.sch-rubber { fill: rgba(59, 130, 246, .08); stroke: #3b82f6; stroke-dasharray: 4 3; }
+.sch-props { position: absolute; left: 8px; top: 8px; right: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 10px;
+  background: var(--ui-color-bg-surface, #fff); border: 1px solid var(--ui-color-border); border-radius: 4px; box-shadow: 0 2px 6px rgba(0,0,0,.08); font-size: 13px; }
+.sch-props input, .sch-props textarea { font: 13px Consolas, ui-monospace, monospace; }
+.sch-props .hint { color: var(--ui-color-text-muted); font-size: 12px; }
+
+/* Fenster „Bauteil…“ und Eigenschaften (workspaces/schematic-dialogs.ts) */
+.sch-dialog { border: 1px solid var(--ui-color-border, #cbd5e1); border-radius: 6px; padding: 0; box-shadow: 0 10px 30px rgba(0,0,0,.25); font: 13px/1.4 var(--ui-font, Arial, sans-serif); color: #1f2937; }
+.sch-dialog::backdrop { background: rgba(15, 23, 42, .25); }
+.sch-dialog form { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; }
+.sch-dialog h3 { margin: 0; font-size: 15px; }
+.sch-dialog-buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.sch-dialog button { padding: 5px 14px; border: 1px solid #94a3b8; border-radius: 4px; background: #f8fafc; cursor: pointer; }
+.sch-dialog button.primary { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+.sch-dialog button:disabled { opacity: .5; cursor: default; }
+.sch-dialog input, .sch-dialog select { font: 13px Consolas, ui-monospace, monospace; padding: 3px 5px; }
+.sch-preview .sch-stroke { stroke-width: 1.6; }
+.sch-pick form { width: min(860px, 92vw); }
+.sch-pick-search { font-family: inherit !important; font-size: 14px !important; padding: 6px 8px !important; }
+.sch-pick-body { display: grid; grid-template-columns: 150px 1fr 220px; gap: 8px; height: 360px; }
+.sch-pick-body ul { list-style: none; margin: 0; padding: 0; overflow: auto; border: 1px solid #e2e8f0; border-radius: 4px; }
+.sch-pick-groups li { padding: 5px 8px; cursor: pointer; }
+.sch-pick-list li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 8px; cursor: pointer; }
+.sch-pick-list li span { color: #64748b; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sch-pick-body li.on { background: #dbeafe; }
+.sch-pick-body li.none { color: #64748b; cursor: default; }
+.sch-pick-preview { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px; border: 1px solid #e2e8f0; border-radius: 4px; text-align: center; overflow: auto; }
+.sch-pick-preview p { margin: 0; color: #475569; font-size: 12px; }
+.sch-edit form { min-width: 420px; max-width: min(760px, 94vw); max-height: 86vh; overflow: auto; }
+.sch-edit-head { display: flex; align-items: center; gap: 10px; }
+.sch-edit .row { display: grid; grid-template-columns: 130px 1fr; align-items: center; gap: 2px 8px; }
+.sch-edit .row small { grid-column: 2; color: #64748b; }
+.sch-src-kinds { display: flex; gap: 14px; }
+.sch-params { border-collapse: collapse; font-size: 12px; }
+.sch-params th, .sch-params td { border-bottom: 1px solid #e2e8f0; padding: 2px 6px; text-align: left; }
+.sch-params td:first-child { font-family: Consolas, ui-monospace, monospace; font-weight: 700; }
+.sch-edit .hint { margin: 0; color: #64748b; font-size: 12px; }
+.sch-edit .error { margin: 0; color: #b91c1c; }
+.sch-dialog-buttons .left { margin-right: auto; }
+.sch-pick-groups li { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.sch-pick-groups li span { display: flex; flex-direction: column; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sch-pick-groups li small { font-size: 11px; color: #64748b; }
+.sch-pick-groups li.locked small { color: #b45309; }
+.sch-pick-groups li.unset { color: #94a3b8; font-style: italic; }
+.sch-pick-groups li.unset small { color: #94a3b8; }
+.sch-trash { flex: none; display: inline-flex; padding: 2px !important; border: 0 !important; background: none !important; color: #64748b; cursor: pointer; visibility: hidden; }
+.sch-pick-groups li:hover .sch-trash, .sch-pick-groups li.on .sch-trash { visibility: visible; }
+.sch-trash:hover { color: #b91c1c; }
+.sch-pick-list:focus { outline: 2px solid #93c5fd; outline-offset: -2px; }
+.sch-pick-list li.disabled b { color: #94a3b8; font-weight: 400; }
+.sch-pick-preview .hint { color: #64748b; font-size: 12px; }
+.sch-pick-preview .error { margin: 0; color: #b91c1c; font-size: 12px; }

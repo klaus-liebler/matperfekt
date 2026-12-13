@@ -1,0 +1,26 @@
+{
+  "format": "matperfekt-schematic",
+  "version": 1,
+  "parts": [
+    {"kind":"V","name":"V1","value":"SINE(0 10 50)","x":192,"y":96},
+    {"kind":"D","name":"D1","value":"1N4148","x":256,"y":96,"rot":270},
+    {"kind":"C","name":"C1","value":"100u","x":352,"y":96},
+    {"kind":"R","name":"R1","value":"1k","x":416,"y":96}
+  ],
+  "wires": [
+    {"a":[192,96],"b":[256,96]},
+    {"a":[304,96],"b":[416,96]}
+  ],
+  "flags": [
+    {"x":192,"y":160,"name":"0"},
+    {"x":352,"y":144,"name":"0"},
+    {"x":416,"y":144,"name":"0"},
+    {"x":352,"y":96,"name":"out"},
+    {"x":224,"y":96,"name":"in"}
+  ],
+  "notes": [
+    {"x":192,"y":32,"text":"Einweggleichrichter mit Glättung: Sonde auf „in“ und „out“, Brummspannung ablesen","comment":true},
+    {"x":192,"y":208,"text":".tran 0 100m 0 50u"},
+    {"x":192,"y":240,"text":".model 1N4148 D(IS=2.52n RS=0.568 N=1.752 CJO=4p M=0.4 TT=20n BV=100)"}
+  ]
+}

@@ -130,7 +130,7 @@ namespace SpiceSharp.Components.Diodes
         /// The forward bias junction fit parameter.
         /// </value>
         [ParameterName("fc"), ParameterInfo("Forward bias junction fit parameter")]
-        [GreaterThan(0), UpperLimit(0.95), Finite]
+        [GreaterThanOrEquals(0), UpperLimit(0.95), Finite]
         private double _depletionCapCoefficient = 0.5;
 
         /// <summary>

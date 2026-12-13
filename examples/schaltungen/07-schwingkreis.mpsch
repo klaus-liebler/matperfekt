@@ -1,0 +1,25 @@
+{
+  "format": "matperfekt-schematic",
+  "version": 1,
+  "parts": [
+    {"kind":"V","name":"V1","value":"AC 1","x":192,"y":96},
+    {"kind":"R","name":"R1","value":"1k","x":336,"y":96,"rot":90},
+    {"kind":"L","name":"L1","value":"10m","x":384,"y":96},
+    {"kind":"C","name":"C1","value":"100n","x":448,"y":96}
+  ],
+  "wires": [
+    {"a":[192,96],"b":[288,96]},
+    {"a":[336,96],"b":[448,96]}
+  ],
+  "flags": [
+    {"x":192,"y":160,"name":"0"},
+    {"x":384,"y":144,"name":"0"},
+    {"x":448,"y":144,"name":"0"},
+    {"x":416,"y":96,"name":"out"}
+  ],
+  "notes": [
+    {"x":192,"y":32,"text":"Parallelschwingkreis am Widerstand: Bandpass mit f0 = 1/(2π√(LC)) ≈ 5,03 kHz","comment":true},
+    {"x":192,"y":208,"text":".ac dec 50 100 100k"},
+    {"x":192,"y":240,"text":".meas ac fmax MAX mag(V(out))"}
+  ]
+}

@@ -4,6 +4,7 @@ import { monacoNow, type Monaco } from '../editor/monaco';
 import type { Model } from '../engine/model';
 import { History, modelOf, modelText, serialize, usesCSharp } from '../model-io';
 import { fileName, KINDS, type FileKind } from './files';
+import { parseSchematic, schematicText, type Schematic } from '../schematic/model';
 import { project } from './project';
 
 export type DocKind = FileKind | 'device';
@@ -78,6 +79,28 @@ export class ModelDoc extends BaseDoc {
   }
 }
 
+/** Schaltplan (*.mpsch): Inhalt als JSON-Text mit eigenem Rückgängig-Verlauf wie ein Modell */
+export class SchematicDoc extends BaseDoc {
+  readonly kind = 'schematic';
+  readonly history: History;
+  private saved?: string;
+  /** Ansicht (Verschiebung, Zoom), solange der Tab offen ist */
+  view?: { x: number; y: number; k: number };
+  constructor(name: string, text: string, saved = true) {
+    super(name);
+    this.history = new History(schematicText(parseSchematic(text)));
+    this.mark(saved);
+  }
+  get schematic(): Schematic { return parseSchematic(this.history.state); }
+  get text() { return this.history.state; }
+  set text(s: string) { this.history.push(schematicText(parseSchematic(s))); project.changed(); }
+  /** Änderung als Schritt zum Rückgängigmachen eintragen */
+  update(s: Schematic) { this.history.push(schematicText(s)); project.changed(); }
+  get dirty() { return this.history.state !== this.saved; }
+  fileText() { return this.history.state; }
+  mark(saved: boolean) { this.saved = saved ? this.history.state : undefined; }
+}
+
 /** Monitor & Tune als Tab: hat keine Datei und gehört zu keinem Ordner. */
 export class DeviceDoc extends BaseDoc {
   readonly kind = 'device';
@@ -88,9 +111,9 @@ export class DeviceDoc extends BaseDoc {
 }
 
 /** Dokumente, die in Dateien stehen. */
-export type FileDoc = TextDoc | ModelDoc;
+export type FileDoc = TextDoc | ModelDoc | SchematicDoc;
 export type Doc = FileDoc | DeviceDoc;
-type DocOf<K extends DocKind> = K extends 'model' ? ModelDoc : K extends 'device' ? DeviceDoc : TextDoc;
+type DocOf<K extends DocKind> = K extends 'model' ? ModelDoc : K extends 'device' ? DeviceDoc : K extends 'schematic' ? SchematicDoc : TextDoc;
 
 class Documents {
   list: Doc[] = [];

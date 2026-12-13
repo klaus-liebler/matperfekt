@@ -2,7 +2,7 @@
 // Gespeicherte Dokumente kommen aus ihrer Datei, nur ungespeicherte Inhalte stehen im Browser.
 import type { Model } from '../engine/model';
 import { log } from '../log';
-import { DeviceDoc, ModelDoc, TextDoc, documents, type FileDoc } from './documents';
+import { DeviceDoc, ModelDoc, SchematicDoc, TextDoc, documents, type FileDoc } from './documents';
 import { docFromText } from './editors';
 import { KINDS, type FileKind } from './files';
 import { project } from './project';
@@ -47,7 +47,7 @@ export async function loadSession(): Promise<void> {
           const text = await project.read(d.file);
           (docs[i] = docFromText(d.kind, d.name, text)).attach(d.file, text);
         } else {
-          const doc = d.kind === 'model' ? new ModelDoc(d.name, d.model!, docs[d.code ?? -1] as TextDoc | undefined, d.clean) : new TextDoc(d.kind, d.name, d.text!, d.clean);
+          const doc = d.kind === 'model' ? new ModelDoc(d.name, d.model!, docs[d.code ?? -1] as TextDoc | undefined, d.clean) : d.kind === 'schematic' ? new SchematicDoc(d.name, d.text!, d.clean) : new TextDoc(d.kind, d.name, d.text!, d.clean);
           docs[i] = Object.assign(doc, { file: d.file, synced: d.synced });
         }
       } catch (e) { log('Projekt', `${d.file ?? d.name} ließ sich nicht wieder öffnen: ${(e as Error).message}`, 'warn'); }

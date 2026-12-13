@@ -77,6 +77,56 @@ public class SpiceTests
         Assert.Equal(h.Magnitude, ac["V(out)"][k], 12); // Signals: Betrag
     }
 
+    /// <summary>Modellnamen mit Ziffer vorn (2N3904 wie in LTspice) auch beim Transistor; der Lexer liest sie als Zahl</summary>
+    [Fact]
+    public void TransistormodellMitZifferVorn()
+    {
+        var r = Spice("""
+            Emitterfolger
+            V1 vcc 0 12
+            V2 b 0 5
+            Q1 vcc b e 2N3904
+            R1 e 0 1k
+            .model 2N3904 NPN(IS=6.734f BF=416.4)
+            .op
+            .end
+            """);
+        Assert.InRange(r.Op.Value("e"), 4.2, 4.4);
+    }
+
+    /// <summary>
+    /// Herstellermodelle so lesen wie LTspice (aus Klaus' Sammlung spice-libs nachgebaut, die Dateien selbst liegen
+    /// nicht im Repo): unbekannte Modellparameter (TRS1, T_MEASURED) nur als Warnung, FC=0 an der Diode,
+    /// „TC=a b“ mit Leerzeichen, eine Zeile nur mit „)“ und ein Modell mit demselben Namen wie ein Bauteil.
+    /// Geprüft gegen ngspice-42 mit den Originaldateien (gleiche Arbeitspunkte bis auf 0,03 %).
+    /// </summary>
+    [Fact]
+    public void HerstellermodelleWieLtspice()
+    {
+        var r = Spice("""
+            Herstellermodelle
+            I1 0 a 10m
+            D1 a 0 DX
+            .model DX D(IS=390n RS=0.115 N=1.70 FC=0 TRS1=-0.005 T_MEASURED=25)
+            V1 b 0 1
+            R1 b 0 1k TC=1e-3 2e-5
+            I2 0 c 1m
+            X1 c 0 PAR
+            .subckt PAR 1 2
+            DBD 1 2 DBD
+            .MODEL DBD D (
+            + IS=1e-14
+            )
+            .ends
+            .op
+            .end
+            """);
+        Assert.InRange(r.Op.Value("a"), 0.44, 0.46);
+        Assert.InRange(r.Op.Value("c"), 0.64, 0.67);
+        Assert.Contains(r.Warnings, w => w.Contains("TRS1"));
+        Assert.Contains(r.Warnings, w => w.Contains("T_MEASURED"));
+    }
+
     [Fact]
     public void ArbeitspunktMitDiodeUndSpannungsteiler()
     {

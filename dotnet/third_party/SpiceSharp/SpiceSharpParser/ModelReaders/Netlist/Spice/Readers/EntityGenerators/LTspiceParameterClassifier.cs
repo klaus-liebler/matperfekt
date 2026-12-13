@@ -461,6 +461,32 @@ namespace SpiceSharpParser.ModelReaders.Netlist.Spice.Readers.EntityGenerators
             return new AssignmentParameter(name, null, new List<string> { value }, false, lineInfo);
         }
 
+        /// <summary>
+        /// MatPerfekt: Im LTspice-Dialekt wird ein Modellparameter, den das Modell nicht kennt, mit Warnung übersprungen
+        /// (wie LTspice und ngspice); Herstellermodelle bringen oft Parameter anderer Simulatoren mit.
+        /// </summary>
+        public static bool TryIgnoreUnknownModelParameter(IReadingContext context, string modelName, AssignmentParameter parameter, Exception exception)
+        {
+            if (!IsLTspice(context))
+            {
+                return false;
+            }
+
+            for (var e = exception; e != null; e = e.InnerException)
+            {
+                if (e is SpiceSharp.Diagnostics.ParameterNotFoundException)
+                {
+                    context.Result.ValidationResult.AddWarning(
+                        ValidationEntrySource.Reader,
+                        $"Ignored unknown model parameter '{parameter.Name}' on model '{modelName}'.",
+                        parameter.LineInfo);
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         private static bool IsLTspice(IReadingContext context)
         {
             return context?.ReaderSettings?.Compatibility?.IsLTspice == true;

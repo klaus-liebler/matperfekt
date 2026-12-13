@@ -146,7 +146,7 @@ namespace MatPerfekt.Scripting
             string Read(string full)
             {
                 var p = Normalize(full);
-                if (!cache.TryGetValue(p, out var t)) cache[p] = t = readFile?.Invoke(p);
+                if (!cache.TryGetValue(p, out var t)) cache[p] = t = Compat(readFile?.Invoke(p));
                 return t;
             }
             var options = new SpiceCompileOptions
@@ -160,7 +160,7 @@ namespace MatPerfekt.Scripting
                     s.FileReader = new ProjectFiles(f => Read(f) ?? throw new System.IO.FileNotFoundException(f));
                 },
             };
-            var compiled = SpiceCompiler.CompileText(text, string.IsNullOrEmpty(path) ? "Netzliste" : path, options);
+            var compiled = SpiceCompiler.CompileText(Compat(text), string.IsNullOrEmpty(path) ? "Netzliste" : path, options);
             static string Where(SpiceDiagnostic d) => d.Span.IsKnown ? $"Zeile {d.Span.Start.Line}: " : "";
             var errors = compiled.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).ToArray();
             if (errors.Length > 0 || compiled.Model == null)
@@ -267,6 +267,41 @@ namespace MatPerfekt.Scripting
                 parts.Add(p);
             }
             return string.Join("/", parts);
+        }
+
+        /// <summary>
+        /// Herstellermodelle so angleichen, wie LTspice sie liest: eine Zeile nur mit „)“ schließt die Klammer der
+        /// vorigen Zeile (ohne „+“); ein .model mit dem Namen eines Bauteils (z. B. „DBD S D DBD“) bekommt einen eigenen
+        /// Namen, weil SpiceSharp Bauteile und Modelle in einem Namensraum führt. Zeilennummern bleiben erhalten.
+        /// </summary>
+        internal static string Compat(string text)
+        {
+            if (text == null) return null;
+            var lines = text.Replace("\r\n", "\n").Split('\n');
+            for (var i = 0; i < lines.Length; i++)
+                if (lines[i].Trim() == ")") lines[i] = "+ )";
+            static string First(string l) { var t = l.TrimStart(); var k = t.IndexOfAny([' ', '\t']); return k < 0 ? t : t[..k]; }
+            var models = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var l in lines)
+                if (First(l).Equals(".model", StringComparison.OrdinalIgnoreCase))
+                {
+                    var parts = l.Trim().Split([' ', '\t', '('], StringSplitOptions.RemoveEmptyEntries);
+                    if (parts.Length > 1) models.Add(parts[1]);
+                }
+            var clash = lines.Select(First).Where(f => f.Length > 0 && char.IsLetter(f[0]) && models.Contains(f)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (clash.Count == 0) return string.Join("\n", lines);
+            for (var i = 0; i < lines.Length; i++)
+            {
+                var l = lines[i];
+                var lead = l.Length - l.TrimStart().Length;
+                var tokens = System.Text.RegularExpressions.Regex.Split(l.Substring(lead), @"(\s+|\(|\))");
+                // ab dem zweiten Wort (beim Bauteil) bzw. das Wort nach .model umbenennen
+                var start = First(l).Equals(".model", StringComparison.OrdinalIgnoreCase) || !First(l).StartsWith('.') ? 1 : int.MaxValue;
+                for (var k = start; k < tokens.Length; k++)
+                    if (clash.Contains(tokens[k])) tokens[k] += "__modell";
+                lines[i] = l[..lead] + string.Concat(tokens);
+            }
+            return string.Join("\n", lines);
         }
 
         private sealed class ProjectFiles(Func<string, string> read) : SpiceSharpParser.Common.FileSystem.IFileReader

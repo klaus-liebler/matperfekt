@@ -20,6 +20,7 @@ namespace SpiceSharpParser.ModelReaders.Netlist.Spice.Readers.EntityGenerators.C
 
         public override IEntity Generate(string componentIdentifier, string originalName, string type, ParameterCollection parameters, IReadingContext context)
         {
+            MergeSpaceSeparatedTc(parameters);
             switch (type.ToLower())
             {
                 case "r": return GenerateRes(componentIdentifier, originalName, parameters, context);
@@ -29,6 +30,23 @@ namespace SpiceSharpParser.ModelReaders.Netlist.Spice.Readers.EntityGenerators.C
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// MatPerfekt: „TC=1e-3 2e-5“ (zweiter Koeffizient mit Leerzeichen statt Komma, in Herstellermodellen üblich)
+        /// wie „TC=1e-3, 2e-5“ lesen.
+        /// </summary>
+        private static void MergeSpaceSeparatedTc(ParameterCollection parameters)
+        {
+            for (var i = 0; i < parameters.Count - 1; i++)
+            {
+                if (parameters[i] is AssignmentParameter ap && ap.Name.Equals("tc", StringComparison.OrdinalIgnoreCase)
+                    && ap.Values.Count == 1 && parameters[i + 1] is ValueParameter next)
+                {
+                    ap.Values.Add(next.Value);
+                    parameters.RemoveAt(i + 1);
+                }
+            }
         }
 
         /// <summary>

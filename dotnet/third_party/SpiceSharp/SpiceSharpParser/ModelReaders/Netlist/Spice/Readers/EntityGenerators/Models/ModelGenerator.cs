@@ -61,7 +61,12 @@ namespace SpiceSharpParser.ModelReaders.Netlist.Spice.Readers.EntityGenerators.M
                     }
                     catch (Exception ex) when (ReaderExceptionClassifier.IsRecoverableInputException(ex))
                     {
-                        context.Result.ValidationResult.AddError(ValidationEntrySource.Reader, $"Problem with setting parameter: {parameter}", parameter.LineInfo, ex);
+                        // MatPerfekt: unbekannte Modellparameter (Herstellermodelle mit TRS1, T_MEASURED …) wie LTspice und
+                        // ngspice nur als Warnung überspringen
+                        if (!LTspiceParameterClassifier.TryIgnoreUnknownModelParameter(context, model.Name, ap, ex))
+                        {
+                            context.Result.ValidationResult.AddError(ValidationEntrySource.Reader, $"Problem with setting parameter: {parameter}", parameter.LineInfo, ex);
+                        }
                     }
                 }
                 else

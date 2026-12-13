@@ -3,6 +3,7 @@
 // eine Stilregel blendet daran das Symbol von ui-shell aus und setzt das eigene davor, groß 32 px, klein 16 px, im
 // Gruppenmenü 20 px. Dieselbe Technik nutzen die Apps (apps.ts).
 import type { RibbonCommand } from '@klaus-liebler/ui-shell/shell/ribbon.ts';
+import { SYMBOLS } from '../schematic/symbols';
 
 // Farben wie die Symbole von ui-shell
 const B = '#3b82f6', BD = '#1d4ed8', O = '#f59e0b', OD = '#b45309', G = '#22c55e', GD = '#15803d', S = '#94a3b8', SD = '#475569', R = '#ef4444', RD = '#b91c1c', Y = '#fcd34d';
@@ -42,6 +43,27 @@ export const RIBBON_ICONS: Record<string, string> = {
 };
 RIBBON_ICONS['CAN trennen'] = RIBBON_ICONS['Trennen'];
 RIBBON_ICONS['Startseite'] = `<path d="M4 15L16 5l12 10" fill="none" stroke="${SD}" stroke-width="2.2" stroke-linejoin="round"/><path d="M7 13v15h18V13" fill="${B}" stroke="${BD}" stroke-width="1.5"/><rect x="13" y="19" width="6" height="9" fill="#fff" stroke="${BD}"/>`;
+
+// Schaltplan: die Schaltzeichen selbst als Symbole der Bauteilbefehle
+for (const sym of Object.values(SYMBOLS)) {
+  const [x0, y0, x1, y1] = sym.box, pad = 4, k = Math.min((32 - 2 * pad) / (x1 - x0), (32 - 2 * pad) / (y1 - y0));
+  const tx = (32 - (x1 - x0) * k) / 2 - x0 * k, ty = (32 - (y1 - y0) * k) / 2 - y0 * k, w = 2.2 / k;
+  RIBBON_ICONS[sym.label] = `<g transform="translate(${tx} ${ty}) scale(${k})" fill="none" stroke="${SD}" stroke-width="${w}">` +
+    sym.paths.map(d => `<path d="${d}"/>`).join('') + (sym.circles ?? []).map(c => `<circle cx="${c.c[0]}" cy="${c.c[1]}" r="${c.r}"/>`).join('') +
+    (sym.filled ?? []).map(d => `<path d="${d}" fill="${SD}" stroke="none"/>`).join('') + '</g>';
+}
+RIBBON_ICONS['Bauteil…'] = `<rect x="3" y="6" width="7" height="18" fill="#fff" stroke="${SD}" stroke-width="1.6"/><path d="M6.5 2v4M6.5 24v4" stroke="${SD}" stroke-width="1.6"/><circle cx="20" cy="15" r="6" fill="#fff" stroke="${BD}" stroke-width="2.2"/><path d="M24.5 19.5L29 24" stroke="${BD}" stroke-width="3" stroke-linecap="round"/>`;
+RIBBON_ICONS['Masse'] = `<path d="M16 5v13M6 18h20" stroke="${SD}" stroke-width="3"/>`;
+RIBBON_ICONS['Spiegeln ↔'] = RIBBON_ICONS['Spiegeln'];
+RIBBON_ICONS['Spiegeln ↕'] = `<path d="M3 16h26" stroke="${SD}" stroke-width="1.5" stroke-dasharray="3 2"/><path d="M8 13h16L24 3z" fill="${B}" stroke="${BD}"/><path d="M8 19h16l0 10z" fill="#fff" stroke="${BD}"/>`;
+RIBBON_ICONS['Verbindung'] = `<path d="M4 8h14v16h10" fill="none" stroke="${O}" stroke-width="4" opacity=".5"/><path d="M4 8h14v16h10" fill="none" stroke="${B}" stroke-width="2"/><rect x="1" y="5" width="6" height="6" fill="#fff" stroke="${SD}"/><rect x="25" y="21" width="6" height="6" fill="#fff" stroke="${SD}"/>`;
+RIBBON_ICONS['Duplizieren'] = `${sheet(4, 4)}${sheet(12, 10, '#dbeafe')}`;
+RIBBON_ICONS['Leitung'] = `<path d="M4 8h14v16h10" fill="none" stroke="${B}" stroke-width="3"/><circle cx="4" cy="8" r="3" fill="${BD}"/><circle cx="28" cy="24" r="3" fill="${BD}"/>`;
+RIBBON_ICONS['Netzname'] = `<path d="M3 24h26" stroke="${B}" stroke-width="3"/><circle cx="6" cy="24" r="3" fill="${BD}"/><text x="6" y="17" font-family="Arial, sans-serif" font-size="11" font-weight="700" fill="${OD}">out</text>`;
+RIBBON_ICONS['SPICE-Anweisung'] = `<text x="2" y="21" font-family="Consolas, monospace" font-size="13" font-weight="700" fill="${BD}">.tran</text>`;
+RIBBON_ICONS['Kommentar'] = `<path d="M4 6h24v15H13l-6 6v-6H4z" fill="#fff" stroke="${SD}" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 11h16M8 16h11" stroke="${S}" stroke-width="1.5"/>`;
+RIBBON_ICONS['Sonde'] = `<path d="M3 26h26" stroke="${B}" stroke-width="2.5"/><path d="M20 4l8 8-9 9-4 1 1-4z" fill="${R}" stroke="${RD}" stroke-linejoin="round"/><path d="M15 18l-6 7" stroke="${RD}" stroke-width="2.5"/>`;
+RIBBON_ICONS['Netzliste'] = sheet(8, 3) + `<path d="M11 10h8M11 14h9M11 18h6" stroke="${B}" stroke-width="1.5"/>`;
 
 /** Befehl mit eigenem Symbol: Tooltip beginnt mit „Beschriftung:“ (daran hängt die Stilregel) */
 export function withIcon(c: RibbonCommand): RibbonCommand {

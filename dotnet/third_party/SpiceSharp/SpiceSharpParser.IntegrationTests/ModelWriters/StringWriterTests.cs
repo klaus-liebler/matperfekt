@@ -20,7 +20,9 @@ namespace SpiceSharpParser.IntegrationTests.ModelWriters
 
             var writer = new SpiceSharpParser.ModelWriters.Netlist.StringWriter();
             var writerContent = writer.Write(parseResult.FinalModel);
-            Assert.Equal(netlistContent, writerContent);
+            // MatPerfekt: Der Writer schreibt Environment.NewLine (Windows: CRLF), das Repo hält die Beispiele mit LF
+            // (.gitattributes eol=lf); verglichen wird der Inhalt, nicht die Zeilenenden
+            Assert.Equal(netlistContent.Replace("\r\n", "\n"), writerContent.Replace("\r\n", "\n"));
 
             parseResult = parser.ParseNetlist(writerContent);
 
