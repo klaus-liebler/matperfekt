@@ -5,8 +5,11 @@ import { launch } from './browser.mjs';
 import { preview } from 'vite';
 
 const dir = new URL('../../examples/', import.meta.url);
-const files = readdirSync(dir, { recursive: true }).map(f => f.replaceAll('\\', '/')).filter(f => /\.(cs|json)$/.test(f)).sort()
+// Alles, was die App als Beispiel kennt (src/project/example-files.ts), kommt in den Ordner, auch Zusatzdateien wie die
+// EDS der CANopen-Beispiele; geöffnet und geprüft werden Modelle, Skripte, CAN-Messungen und Fahrzeugdiagnosen
+const all = readdirSync(dir, { recursive: true }).map(f => f.replaceAll('\\', '/')).filter(f => !f.startsWith('html/') && /\.(json|cs|md|eds|dcf|mpsch|asc)$/.test(f)).sort()
   .map(f => [f, readFileSync(new URL(f, dir), 'utf8')]);
+const files = all.filter(([f]) => /\.(cs|json)$/.test(f));
 const server = await preview({ preview: { port: 4175, strictPort: true } });
 const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 1380, height: 820 } });
@@ -30,10 +33,10 @@ try {
       await w.write(text);
       await w.close();
     }
-  }, files);
+  }, all);
   await page.click('start-page .sp-main');
   await page.waitForSelector('.pe-file');
-  check((await page.$$('.pe-file')).length === files.length, `Explorer zeigt alle ${files.length} Dateien`);
+  check((await page.$$('.pe-file')).length === all.length, `Explorer zeigt alle ${all.length} Dateien`);
   // Dateinamen: volle Breite (Umbenennen/Löschen nur beim Zeigen darüber), Explorer am rechten Rand breiter ziehen
   const cut = () => page.$$eval('.pe-name', e => e.filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.textContent));
   const before = await cut(), s = await page.locator('.pe-split').boundingBox();
@@ -96,6 +99,17 @@ try {
         const [r, g, b] = [0, 2.0944, 4.1888].map(ph => Math.round(127.5 + 127.5 * Math.sin(2 * Math.PI * 0.25 * 60 + ph)));
         check(led.fill === `rgb(${r}, ${g}, ${b})` && led.title === `R ${r}, G ${g}, B ${b}`, `RGB-LED zeigt die Farbe im Block (${led.fill}, ${led.title})`);
       }
+    } else if (path.endsWith('.diag.json')) {
+      // Fahrzeugvorlagen der OBD-Diagnose: in die App eingebaut (src/can/diag-vehicle.ts), geprüft in e2e-obd
+      check(!!JSON.parse(text), `${path} ist gültiges JSON`);
+    } else if (path.endsWith('.mpcan.json')) {
+      // CAN-Messung: öffnet die CAN-App, CANopen-Knoten finden ihre EDS im Ordner
+      const before = (await problems()).length;
+      await page.dblclick(`.pe-file[data-file="${path}"] .pe-name`);
+      const ok = await page.waitForSelector('can-app .ca-channels', { timeout: 30000 }).then(() => true, () => false);
+      await page.waitForTimeout(1000);
+      const p = (await problems()).slice(before).replace(/^ \/ /, '');
+      check(ok && !p, `${path} öffnet die CAN-App${p ? ': ' + p : ''}`);
     } else if (path.endsWith('.blocks.cs')) {
       await open(path);
       check(await page.evaluate(() => window.mp.compile()), `${path} übersetzt`);

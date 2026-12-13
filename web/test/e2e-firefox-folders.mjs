@@ -14,7 +14,7 @@ const server = await preview({ preview: { port: 4191, strictPort: true } });
 const browser = await launch();
 let failed = false;
 const check = (ok, msg) => { console.log(`${ok ? '✓' : '✗'} ${msg}`); if (!ok) failed = true; };
-const count = d => readdirSync(d, { withFileTypes: true }).reduce((n, e) => e.name === 'html' ? n : n + (e.isDirectory() ? count(`${d}/${e.name}`) : /\.(json|cs|md)$/.test(e.name) ? 1 : 0), 0);
+const count = d => readdirSync(d, { withFileTypes: true }).reduce((n, e) => e.name === 'html' ? n : n + (e.isDirectory() ? count(`${d}/${e.name}`) : /\.(json|cs|md|eds|dcf|mpsch|asc)$/.test(e.name) ? 1 : 0), 0);
 const examples = count('../examples');
 /** Einträge eines ZIP (ohne Kompression): Name, Daten, CRC stimmt */
 const unzip = buf => {
