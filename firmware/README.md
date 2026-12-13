@@ -178,6 +178,8 @@ Chips: AHT10, AHT20, BH1750, BME280/BMP280, BME680, CCS811 (WAKE an GND), HDC108
 VL53L0X, ADS1115, TCS34725, DS18B20 direkt am Pin (mit VDD, keine parasitäre Speisung) und hinter einer DS2482-100.
 100 kHz, höchstens 6 Sensoren; ein Sensor, der nicht antwortet, meldet sich in der Statuszeile und wird alle 0,5 s
 neu versucht. Host-Test gegen nachgebildete Chips: `web/test/sensors.test.ts`. Beispiele: `examples/modelle/g431-*`.
+**Am WeAct G431 Core geprüft am 13.12.2026:** BME280 an I2C1 (Beispiel `g431-bme280-wetterstation`), danach die
+Messkarte mit derselben Firmware (Testmuster 257,4 kHz je Kanal, keine Verluste). Die übrigen Chips nur gegen die Nachbildungen.
 
 ## VID/PID
 
