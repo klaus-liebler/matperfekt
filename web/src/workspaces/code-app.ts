@@ -1,9 +1,9 @@
 // Ansicht für C#-Blöcke: Monaco-Editor, Kompilieren mit Roslyn im Browser (.NET WebAssembly).
 import { LitElement, html } from 'lit';
 import { customElement, query, state } from 'lit/decorators.js';
-import type { WorkspaceApp } from '@klaus-liebler/ui-shell/shell/workspace-app.ts';
-import { setAppStatus, type StatusKind } from '@klaus-liebler/ui-shell/shell/status-bar.ts';
-import { setAppRibbon } from '@klaus-liebler/ui-shell/shell/ribbon.ts';
+import type { WorkspaceApp } from '@rto5s/ui-shell/shell/workspace-app.ts';
+import { setAppStatus, type StatusKind } from '@rto5s/ui-shell/shell/status-bar.ts';
+import { setAppRibbon } from '@rto5s/ui-shell/shell/ribbon.ts';
 import { CS_PREFIX } from '../csharp/dotnet';
 import { loadMonaco, monacoNow, type Monaco } from '../editor/monaco';
 import { scripts } from '../script/engine';

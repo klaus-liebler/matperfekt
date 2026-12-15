@@ -34,7 +34,7 @@ Geprüft: `e2e-csharp` (Reiterfolge je Dokumentart, Hardware ohne Modell, Gerät
 
 ## 0 Rahmen: Was ui-shell kann
 
-`RibbonCommand` (`node_modules/@klaus-liebler/ui-shell/src/shell/ribbon.ts`):
+`RibbonCommand` (`node_modules/@rto5s/ui-shell/src/shell/ribbon.ts`):
 
 | Feld | Bedeutung |
 |---|---|

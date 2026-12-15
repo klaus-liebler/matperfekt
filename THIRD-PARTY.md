@@ -8,7 +8,7 @@
 | [SpiceSharp](https://github.com/SpiceSharp/SpiceSharp) (fcdb729), [SpiceSharpBehavioral](https://github.com/SpiceSharp/SpiceSharpBehavioral) (37cefa9), [SpiceSharpParser](https://github.com/SpiceSharp/SpiceSharpParser) (d8fb6dc), Copyright Sven Boulanger und andere | Schaltungssimulator, B-Quellen, Netzlisten-Parser; als Quelltext in `dotnet/third_party/SpiceSharp`, von uns geändert (README dort) | MIT |
 | [Monaco Editor](https://github.com/microsoft/monaco-editor) | Code-Editor | MIT |
 | [Lit](https://lit.dev) | Oberfläche | BSD-3-Clause |
-| [@klaus-liebler/ui-shell](https://github.com/klaus-liebler) (eigenes Paket, eigenes Repository) | Ribbon, Fenster, Dialoge | MIT |
+| [@rto5s/ui-shell](https://github.com/klaus-liebler) (eigenes Paket, eigenes Repository) | Ribbon, Fenster, Dialoge | MIT |
 
 ## Firmware
 

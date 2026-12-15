@@ -1,7 +1,7 @@
 // Service Worker (dist/sw.js, erzeugt von scripts/sw.mjs): MatPerfekt läuft nach dem ersten Besuch auch offline.
 // Eine neue Fassung lädt der Browser im Hintergrund; dann erscheint „Neue Version verfügbar – neu laden“.
 // WebUSB und die File System Access API laufen nicht über fetch und sind davon nicht berührt.
-import { onAppStatusChange } from '@klaus-liebler/ui-shell/shell/status-bar.ts';
+import { onAppStatusChange } from '@rto5s/ui-shell/shell/status-bar.ts';
 import { beginLoading } from './ui/loading';
 import { subscribeLog } from './log';
 

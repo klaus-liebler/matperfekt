@@ -1,10 +1,10 @@
 // Monitor & Tune (Tab "Gerät"): Live-Signale eines Geräts über WebUSB, Parameter im Betrieb verstellen.
 import { LitElement, html } from 'lit';
 import { customElement, query, state } from 'lit/decorators.js';
-import type { WorkspaceApp } from '@klaus-liebler/ui-shell/shell/workspace-app.ts';
-import { setAppStatus } from '@klaus-liebler/ui-shell/shell/status-bar.ts';
-import { setAppRibbon } from '@klaus-liebler/ui-shell/shell/ribbon.ts';
-import type { ConnectionState } from '@klaus-liebler/ui-shell/shell/app-shell.ts';
+import type { WorkspaceApp } from '@rto5s/ui-shell/shell/workspace-app.ts';
+import { setAppStatus } from '@rto5s/ui-shell/shell/status-bar.ts';
+import { setAppRibbon } from '@rto5s/ui-shell/shell/ribbon.ts';
+import type { ConnectionState } from '@rto5s/ui-shell/shell/app-shell.ts';
 import { Monitor } from '../ui/monitor';
 import type { Transport } from '../hw/link';
 import type { BoardId } from '../engine/boards';

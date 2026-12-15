@@ -26,7 +26,7 @@ export default defineConfig({
     __FIRMWARE__: JSON.stringify(esp.firmware),
     __FIRMWARES__: JSON.stringify({ esp32s3: esp, mega2560: mega, stm32g431: g431 }),
   },
-  // @klaus-liebler/ui-shell kommt per file:-Link aus ../../npm-packages: lit nur einmal bündeln
+  // @rto5s/ui-shell kommt per file:-Link aus ../../npm-packages: lit nur einmal bündeln
   resolve: { dedupe: ['lit', 'lit-html', '@lit/reactive-element'] },
   // Beispiele aus ../docs werden eingebettet (src/script/doc-examples.ts): im Entwicklungsserver lesbar machen
   server: { fs: { allow: [searchForWorkspaceRoot(process.cwd()), '../docs'] } },

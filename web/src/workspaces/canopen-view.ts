@@ -2,7 +2,7 @@
 // lesen/schreiben, PDO-Werte, EMCY-Protokoll. Logik in can/canopen/*; hier nur Zeichnen, Nachfragen und Protokoll.
 import { LitElement, html, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
-import { confirmDialog, promptDialog } from '@klaus-liebler/ui-shell/shell/dialogs.ts';
+import { confirmDialog, promptDialog } from '@rto5s/ui-shell/shell/dialogs.ts';
 import { log } from '../log';
 import { project } from '../project/project';
 import type { CanSession } from '../can/session';

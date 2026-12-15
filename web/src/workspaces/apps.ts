@@ -1,10 +1,10 @@
 // Ribbon-Reiter „Apps“ wie in MATLAB: je App ein großes Symbol mit Beschriftung. Die Apps stehen als Liste
 // {id, Titel, Symbol, start()}; eine neue App ist ein Eintrag mehr. Noch nicht vorhandene stehen deaktiviert da
 // (Tooltip „folgt“), damit man sieht, was kommt.
-// Die Symbole sind eigene SVGs: Das Ribbon von @klaus-liebler/ui-shell kennt nur seine festen Symbole, deshalb
+// Die Symbole sind eigene SVGs: Das Ribbon von @rto5s/ui-shell kennt nur seine festen Symbole, deshalb
 // verdeckt eine Stilregel (appIconStyles) dessen Platzhalter je App über den Anfang des Tooltips.
-import type { RibbonCommand, RibbonTab } from '@klaus-liebler/ui-shell/shell/ribbon.ts';
-import { listDialog, messageDialog, type ListDialogItem } from '@klaus-liebler/ui-shell/shell/dialogs.ts';
+import type { RibbonCommand, RibbonTab } from '@rto5s/ui-shell/shell/ribbon.ts';
+import { listDialog, messageDialog, type ListDialogItem } from '@rto5s/ui-shell/shell/dialogs.ts';
 import { documents } from '../project/documents';
 import { model } from '../model-store';
 import { scripts } from '../script/engine';

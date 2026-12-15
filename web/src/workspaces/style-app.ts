@@ -2,9 +2,9 @@
 // Der Text des Dokuments ist maßgeblich; das Formular liest ihn und schreibt Änderungen als Bearbeitung zurück (Strg+Z geht).
 import { LitElement, html, nothing, type TemplateResult } from 'lit';
 import { customElement, query, state } from 'lit/decorators.js';
-import type { WorkspaceApp } from '@klaus-liebler/ui-shell/shell/workspace-app.ts';
-import { setAppStatus } from '@klaus-liebler/ui-shell/shell/status-bar.ts';
-import { setAppRibbon } from '@klaus-liebler/ui-shell/shell/ribbon.ts';
+import type { WorkspaceApp } from '@rto5s/ui-shell/shell/workspace-app.ts';
+import { setAppStatus } from '@rto5s/ui-shell/shell/status-bar.ts';
+import { setAppRibbon } from '@rto5s/ui-shell/shell/ribbon.ts';
 import { loadMonaco, type Monaco } from '../editor/monaco';
 import { documents, type TextDoc } from '../project/documents';
 import { project } from '../project/project';

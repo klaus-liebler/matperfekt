@@ -1,7 +1,7 @@
 // Führt Skripte, Abschnitte und Befehle in einem Web Worker aus. Alle teilen sich dort einen Workspace.
 import type { Values } from '../engine/expressions';
 import type { Model } from '../engine/model';
-import type { StatusKind } from '@klaus-liebler/ui-shell/shell/status-bar.ts';
+import type { StatusKind } from '@rto5s/ui-shell/shell/status-bar.ts';
 import type { Assist, AssistKind, CompileResult, Diagnostic } from '../csharp/dotnet';
 import type { BlockType } from '../engine/block';
 import { loadingRelay } from '../ui/loading';
@@ -14,7 +14,7 @@ import { parse } from '../model-io';
 import { output } from '../workspaces/output-panel';
 import type { Figure } from './host';
 import type { ScriptLink, ScriptLinkHost, ScriptOp } from '../can/script-link';
-import { confirmDialog } from '@klaus-liebler/ui-shell/shell/dialogs.ts';
+import { confirmDialog } from '@rto5s/ui-shell/shell/dialogs.ts';
 import type { LivePrint } from './live';
 import type { FromWorker, Run, ToWorker } from './worker';
 import { ExperimentSession } from '../experiment/session';

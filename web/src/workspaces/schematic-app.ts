@@ -5,10 +5,10 @@
 import { LitElement, html, nothing } from 'lit';
 import { customElement, query, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
-import type { WorkspaceApp } from '@klaus-liebler/ui-shell/shell/workspace-app.ts';
-import { setAppStatus } from '@klaus-liebler/ui-shell/shell/status-bar.ts';
-import { setAppRibbon } from '@klaus-liebler/ui-shell/shell/ribbon.ts';
-import { promptDialog } from '@klaus-liebler/ui-shell/shell/dialogs.ts';
+import type { WorkspaceApp } from '@rto5s/ui-shell/shell/workspace-app.ts';
+import { setAppStatus } from '@rto5s/ui-shell/shell/status-bar.ts';
+import { setAppRibbon } from '@rto5s/ui-shell/shell/ribbon.ts';
+import { promptDialog } from '@rto5s/ui-shell/shell/dialogs.ts';
 import type { SchematicDoc } from '../project/documents';
 import { documents, TextDoc } from '../project/documents';
 import { scripts } from '../script/engine';

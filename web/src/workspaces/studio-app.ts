@@ -2,9 +2,9 @@
 // Das Ribbon hat immer "Start"; dazu kommt der Reiter der Ansicht, die das sichtbare Dokument zeigt.
 import { LitElement, html } from 'lit';
 import { customElement, query, state } from 'lit/decorators.js';
-import type { WorkspaceApp } from '@klaus-liebler/ui-shell/shell/workspace-app.ts';
-import { appStatusOf, onAppStatusChange, setAppStatus, type AppStatus } from '@klaus-liebler/ui-shell/shell/status-bar.ts';
-import { appRibbonOf, onAppRibbonChange, setAppRibbon, type RibbonCommand, type RibbonGroup, type RibbonTab } from '@klaus-liebler/ui-shell/shell/ribbon.ts';
+import type { WorkspaceApp } from '@rto5s/ui-shell/shell/workspace-app.ts';
+import { appStatusOf, onAppStatusChange, setAppStatus, type AppStatus } from '@rto5s/ui-shell/shell/status-bar.ts';
+import { appRibbonOf, onAppRibbonChange, setAppRibbon, type RibbonCommand, type RibbonGroup, type RibbonTab } from '@rto5s/ui-shell/shell/ribbon.ts';
 import { DeviceDoc, documents, type Doc, type DocKind } from '../project/documents';
 import { EXAMPLES, KIND_LABEL, closeProject, createFile, guarded, save } from '../project/editors';
 import type { FileKind } from '../project/files';
@@ -28,7 +28,7 @@ import '../learn/learn-panel';
 import type { Transport } from '../hw/link';
 import { APPS, appCommand, appsTab, installAppIcons } from './apps';
 import { openStartWindow } from '../ui/start-window';
-import { messageDialog } from '@klaus-liebler/ui-shell/shell/dialogs.ts';
+import { messageDialog } from '@rto5s/ui-shell/shell/dialogs.ts';
 import { withIcon } from './ribbon-icons';
 import { model } from '../model-store';
 import { boardOf } from '../engine/boards';

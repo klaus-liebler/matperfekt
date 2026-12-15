@@ -1,7 +1,7 @@
 // Projekt-Explorer: Baum aller Projektdateien links neben den Dokumenten.
 import { LitElement, html, nothing, type TemplateResult } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
-import { icon, type IconName } from '@klaus-liebler/ui-shell/shell/icons.ts';
+import { icon, type IconName } from '@rto5s/ui-shell/shell/icons.ts';
 import { documents, type DocKind } from './documents';
 import { closeProject, deleteFile, guarded, newFile, openProjectFile, renameFile } from './editors';
 import { fileName, kindOf, type FileKind } from './files';

@@ -1,7 +1,7 @@
 // .m-Import: MATLAB-Skripte nach C# übertragen (dotnet/MatPerfekt.Compiler/MImport). Aus der Dateiauswahl (Projekt-Explorer,
 // App „.m-Import“) oder per Drag & Drop auf den Explorer. Je .m-Datei entsteht daneben <name>.cs im aktuellen Ordner des
 // Projekts; unsichere Stellen stehen dort als #warning, nicht übersetzte als #error mit dem MATLAB-Text als Kommentar.
-import { messageDialog } from '@klaus-liebler/ui-shell/shell/dialogs.ts';
+import { messageDialog } from '@rto5s/ui-shell/shell/dialogs.ts';
 import { importM, type MNote } from '../csharp/dotnet';
 import { output } from '../workspaces/output-panel';
 import { openProjectFile } from './editors';
