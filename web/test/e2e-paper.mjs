@@ -225,6 +225,19 @@ try {
   await page.waitForFunction(() => /MISRA~C:2012 \(2023\)/.test(document.querySelector('latex-app').doc.text) && /\n    Neu & — & {2}\\\\\[2pt\]/.test(document.querySelector('latex-app').doc.text), null, { timeout: 5000 })
     .catch(async e => { console.log((await app()).text.split('\n').filter(l => /MISRA|Neu/.test(l)).join('\n')); throw e; });
   check(await page.locator('.pp-table tr').count() === 5, 'Zelle geändert, Zeile eingefügt (Tab springt in die nächste Zelle)');
+  // Ausrichtung je Zelle (cellAlignDecorations): p{…} → pp-p; neue Spalte (l) ohne Klasse, nach dem Löschen wie vorher
+  const aligns = () => page.$$eval('.pp-table tr', rs => rs.map(r => [...r.querySelectorAll('td')].map(td => td.className.replace(/\s+/g, ' ').trim()).join('|')));
+  const a0 = await aligns();
+  check(a0.length === 5 && a0.every(r => r === 'pp-p|pp-p|pp-p'), `Ausrichtung je Zelle: p-Spalten als Blocksatz ${JSON.stringify(a0[0])}`);
+  await page.click('.pp-table tr:nth-child(2) td:nth-child(1)');
+  await cmd('Spalte einfügen').click();
+  await page.waitForFunction(() => document.querySelectorAll('.pp-table tr:nth-child(2) td').length === 4, null, { timeout: 5000 });
+  const a1 = await aligns();
+  check(a1.every(r => r === 'pp-p||pp-p|pp-p'), `Spalte eingefügt: Klassen nachgeführt ${JSON.stringify(a1[0])}`);
+  await page.click('.pp-table tr:nth-child(2) td:nth-child(2)');
+  await cmd('Spalte löschen').click();
+  await page.waitForFunction(() => document.querySelectorAll('.pp-table tr:nth-child(2) td').length === 3, null, { timeout: 5000 });
+  check((await aligns()).every(r => r === 'pp-p|pp-p|pp-p'), 'Spalte gelöscht: Klassen wie vorher');
   const before2 = await page.evaluate(() => document.querySelector('latex-app').doc.pdfAt);
   await tab('Dokument').click();
   await cmd('Übersetzen').click();

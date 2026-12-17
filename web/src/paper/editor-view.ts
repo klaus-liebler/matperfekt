@@ -3,8 +3,8 @@
 // seinem Quelltext an seiner Stelle und lässt sich dort direkt bearbeiten (Klaus, 16.12.2026).
 // Das Dokument kommt aus latex-io.ts (parse) und geht dorthin zurück (serialize); unveränderte Blöcke bleiben zeichengenau.
 import { valueDisplay } from './paper-link';
-import { EditorState, NodeSelection, Selection, TextSelection, type Command, type Transaction } from 'prosemirror-state';
-import { EditorView, type NodeView } from 'prosemirror-view';
+import { EditorState, NodeSelection, Plugin, Selection, TextSelection, type Command, type Transaction } from 'prosemirror-state';
+import { Decoration, DecorationSet, EditorView, type NodeView } from 'prosemirror-view';
 import type { Node as PNode, MarkType } from 'prosemirror-model';
 import { history, undo, redo } from 'prosemirror-history';
 import { keymap } from 'prosemirror-keymap';
@@ -372,15 +372,37 @@ class TableView implements NodeView {
     const widths = cols.map((_, k) => (shares[k] ? `${shares[k]! * 100}%` : ''));
     if (widths.join() !== [...this.cols.children].map(c => (c as HTMLElement).style.width).join() || widths.length !== this.cols.children.length)
       this.cols.replaceChildren(...widths.map(w => { const e = document.createElement('col'); e.style.width = w; return e; }));
-    // Ausrichtung über Klassen an der Tabelle (latex-app.css: pp-a<Spalte><c|r>), nicht an den Zellen: ProseMirror würde
-    // geänderte Zellattribute als Eingabe lesen und die Zellen neu zeichnen
-    const align = cols.map((c, k) => (c.align !== 'l' && k < 12 ? `pp-a${k + 1}${c.align}` : '')).filter(Boolean);
-    this.table.className = [this.table.className, ...align].filter(Boolean).join(' ');
+    // Ausrichtung je Zelle: Dekorationen (alignCells), nicht hier – geänderte Zellattribute läse ProseMirror als Eingabe
   }
   update(node: PNode) { if (node.type !== this.node.type) return false; this.node = node; this.refresh(); return true; }
   stopEvent(e: Event) { return (e.target as HTMLElement).closest?.('input') != null; }
   ignoreMutation(m: MutationRecord | { type: 'selection'; target: Node }) { return m.type === 'attributes' || !this.contentDOM.contains(m.target); }
 }
+
+/** Ausrichtung der Tabellenzellen nach dem Spaltenformat: Klasse pp-c/pp-r/pp-p an jeder Zelle (latex-app.css; l ohne
+ *  Klasse). text-align auf <col> wirkt in CSS nicht, darum an der Zelle; als Dekoration, damit ProseMirror die Klasse
+ *  selbst setzt und beim Einfügen/Löschen von Spalten oder Ändern des Formats nachführt. Keine Grenze der Spaltenzahl. */
+export function cellAlignDecorations(doc: PNode): DecorationSet {
+  const decos: Decoration[] = [];
+  doc.descendants((node, pos) => {
+    if (node.type !== N.table) return !node.isTextblock;
+    const cols = specColumns(node.attrs.spec);
+    node.forEach((row, rowOff) => {
+      let p = pos + 1 + rowOff + 1;
+      row.forEach((cell, _o, k) => {
+        const c = cols[k], cls = !c ? '' : c.width ? 'pp-p' : c.align === 'c' ? 'pp-c' : c.align === 'r' ? 'pp-r' : '';
+        if (cls) decos.push(Decoration.node(p, p + cell.nodeSize, { class: cls }));
+        p += cell.nodeSize;
+      });
+    });
+    return false;
+  });
+  return DecorationSet.create(doc, decos);
+}
+const alignCells = new Plugin<DecorationSet>({
+  state: { init: (_, s) => cellAlignDecorations(s.doc), apply: (tr, old) => (tr.docChanged ? cellAlignDecorations(tr.doc) : old) },
+  props: { decorations(state) { return this.getState(state); } },
+});
 
 /** Zelle, Zeile und Tabelle um die Auswahl (Tiefen im Dokument) */
 function cellAt(state: EditorState) {
@@ -436,6 +458,7 @@ export class PaperEditor {
       doc: schema.nodeFromJSON(parse(text)),
       plugins: [
         history(),
+        alignCells,
         keymap({
           'Mod-z': undo, 'Mod-y': redo, 'Shift-Mod-z': redo,
           'Mod-b': toggleMark(M.bold), 'Mod-i': toggleMark(M.italic), 'Mod-u': toggleMark(M.underline),

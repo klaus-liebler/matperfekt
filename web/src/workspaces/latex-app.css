@@ -126,31 +126,11 @@ latex-app:not([hidden]) { display: flex !important; }
 .pp-table-caption input { flex: 1; max-width: 80%; font: inherit; border: 0; border-bottom: 1px dotted #cbd5e1; }
 .pp-doc { counter-reset: h1 fig eq tab; }
 
-/* Spaltenausrichtung c/r der Tabellen (bis 12 Spalten) */
-.pp-table table.pp-a1c td:nth-child(1) { text-align: center; }
-.pp-table table.pp-a1r td:nth-child(1) { text-align: right; }
-.pp-table table.pp-a2c td:nth-child(2) { text-align: center; }
-.pp-table table.pp-a2r td:nth-child(2) { text-align: right; }
-.pp-table table.pp-a3c td:nth-child(3) { text-align: center; }
-.pp-table table.pp-a3r td:nth-child(3) { text-align: right; }
-.pp-table table.pp-a4c td:nth-child(4) { text-align: center; }
-.pp-table table.pp-a4r td:nth-child(4) { text-align: right; }
-.pp-table table.pp-a5c td:nth-child(5) { text-align: center; }
-.pp-table table.pp-a5r td:nth-child(5) { text-align: right; }
-.pp-table table.pp-a6c td:nth-child(6) { text-align: center; }
-.pp-table table.pp-a6r td:nth-child(6) { text-align: right; }
-.pp-table table.pp-a7c td:nth-child(7) { text-align: center; }
-.pp-table table.pp-a7r td:nth-child(7) { text-align: right; }
-.pp-table table.pp-a8c td:nth-child(8) { text-align: center; }
-.pp-table table.pp-a8r td:nth-child(8) { text-align: right; }
-.pp-table table.pp-a9c td:nth-child(9) { text-align: center; }
-.pp-table table.pp-a9r td:nth-child(9) { text-align: right; }
-.pp-table table.pp-a10c td:nth-child(10) { text-align: center; }
-.pp-table table.pp-a10r td:nth-child(10) { text-align: right; }
-.pp-table table.pp-a11c td:nth-child(11) { text-align: center; }
-.pp-table table.pp-a11r td:nth-child(11) { text-align: right; }
-.pp-table table.pp-a12c td:nth-child(12) { text-align: center; }
-.pp-table table.pp-a12r td:nth-child(12) { text-align: right; }
+/* Spaltenausrichtung je Zelle (editor-view.ts: cellAlignDecorations), l ohne Klasse */
+.pp-table td.pp-c { text-align: center; }
+.pp-table td.pp-r { text-align: right; }
+/* p{…}: Blocksatz mit Trennung wie LaTeX */
+.pp-table td.pp-p { text-align: justify; hyphens: auto; }
 .la-pages { position: relative; }
 /* „Im PDF zeigen“: Stelle kurz markieren */
 .la-sync-mark { position: absolute; height: 18px; background: color-mix(in srgb, var(--accent, #3b82f6) 30%, transparent); pointer-events: none; animation: la-sync-fade 1.6s ease-out forwards; }
