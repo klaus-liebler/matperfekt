@@ -7,7 +7,7 @@ latex-app:not([hidden]) { display: flex !important; }
 
 /* Bearbeiten: ein Blatt in Satzspiegelbreite (170 mm), Schrift wie die Vorlage (Noto Serif, sonst Georgia) */
 .la-wysiwyg { overflow: auto; background: var(--ui-color-bg-muted, #e5e7eb); }
-.la-sheet { max-width: 820px; margin: 18px auto 40px; background: #fff; color: #111; box-shadow: 0 1px 4px rgba(0, 0, 0, .18); padding: 48px 56px 64px; }
+.la-sheet { position: relative; max-width: 820px; margin: 18px auto 40px; background: #fff; color: #111; box-shadow: 0 1px 4px rgba(0, 0, 0, .18); padding: 48px 56px 64px; }
 .pp-doc { outline: none; font-family: 'Noto Serif', Georgia, 'Times New Roman', serif; font-size: 15px; line-height: 1.5; counter-reset: h1 fig eq; }
 .pp-doc p { margin: 0 0 .7em; text-align: justify; hyphens: auto; }
 .pp-doc .pp-h { font-family: inherit; margin: 1.2em 0 .5em; line-height: 1.25; }
@@ -159,3 +159,32 @@ latex-app:not([hidden]) { display: flex !important; }
 .pp-table table.pp-size-large { font-size: 1.2em; } .pp-table table.pp-size-Large { font-size: 1.44em; }
 .pp-table table.pp-size-LARGE { font-size: 1.73em; } .pp-table table.pp-size-huge, .pp-table table.pp-size-Huge { font-size: 2.07em; }
 .pp-raw[title] { cursor: help; }
+
+/* Kommentare (todonotes, paper/comment-rail.ts): Marke im Text, Sprechblasen rechts neben dem Blatt */
+.la-sheet.pp-has-rail { margin-left: max(18px, calc(50% - 410px - 140px)); margin-right: 290px; }
+.pp-todo { display: inline-block; width: 1.05em; height: 1em; margin: 0 1px; vertical-align: -.12em; cursor: pointer; border-radius: 3px;
+  background: #fb923c url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='white' d='M3 3h10v7H7l-3 3v-3H3z'/%3E%3C/svg%3E") center/80% no-repeat; }
+.pp-todo.pp-done { background-color: #4ade80; }
+.pp-todo.pp-todo-inline { display: block; width: auto; height: auto; margin: .3em 0; padding: 3px 8px 3px 24px; background-position: 5px center; background-size: 14px;
+  background-color: #fed7aa; border: 1px solid #fb923c; color: #1f2937; font: 13px/1.4 var(--ui-font-sans, sans-serif); white-space: pre-wrap; }
+.pp-todo.pp-todo-inline.pp-done { background-color: #dcfce7; border-color: #4ade80; }
+.pp-todo.pp-active, .pp-todo.pp-selected { outline: 2px solid #2563eb; outline-offset: 1px; }
+.pp-rail { position: absolute; top: 0; left: 100%; width: 260px; margin-left: 14px; font: 12px/1.4 var(--ui-font-sans, sans-serif); }
+.pp-bubble { position: absolute; left: 0; right: 0; background: #fff7ed; border: 1px solid #fdba74; border-radius: 6px; box-shadow: 0 1px 3px rgba(0, 0, 0, .12); padding: 4px 6px 4px; color: #1f2937; }
+.pp-bubble::before { content: ''; position: absolute; left: -7px; top: 9px; border: 6px solid transparent; border-left: 0; border-right-color: #fdba74; }
+.pp-bubble.pp-done { background: #f0fdf4; border-color: #86efac; opacity: .75; }
+.pp-bubble.pp-done::before { border-right-color: #86efac; }
+.pp-bubble.pp-active { box-shadow: 0 0 0 2px #2563eb; opacity: 1; z-index: 1; }
+.pp-bubble-head { display: flex; align-items: center; gap: 6px; color: #64748b; cursor: pointer; }
+.pp-bubble-who { flex: 1; font-weight: 600; color: #334155; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-bubble-tag:not(:empty) { font-size: 10px; border: 1px solid #cbd5e1; border-radius: 3px; padding: 0 3px; }
+.pp-bubble-done { display: flex; align-items: center; gap: 2px; cursor: pointer; }
+.pp-bubble-del { border: 0; background: none; color: #94a3b8; cursor: pointer; padding: 0 2px; }
+.pp-bubble-del:hover { color: #b91c1c; }
+.pp-bubble-text { display: block; width: 100%; box-sizing: border-box; margin-top: 2px; border: 1px solid transparent; border-radius: 3px; background: transparent; resize: none;
+  font: inherit; color: inherit; overflow: hidden; padding: 2px 3px; }
+.pp-bubble-text:focus { outline: none; border-color: #93c5fd; background: #fff; }
+.pp-bubble.pp-done .pp-bubble-text { text-decoration: line-through; text-decoration-color: #94a3b8; }
+.la-bar .la-todo { color: #c2410c; }
+.la-src-todo { background: rgba(251, 146, 60, .22); border-radius: 2px; }
+.la-src-todo.la-src-todo-done { background: rgba(74, 222, 128, .22); }

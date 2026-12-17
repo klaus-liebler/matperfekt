@@ -3,6 +3,7 @@ import { project } from '../project/project';
 import { parseBib } from './bibtex';
 import type { PaperDoc } from './paper-doc';
 import type { TexProblem } from './tex-log';
+import { findTodos } from './todo';
 
 /** Satzspiegelbreite in mm (AALE: 170 mm); für die Auflösung von Bildern */
 const TEXTWIDTH_MM = 170;
@@ -87,6 +88,9 @@ export async function checkPaper(d: PaperDoc): Promise<TexProblem[]> {
     if (!/\\abstract\{\s*\S/.test(text)) warn('Zusammenfassung fehlt (\\abstract{…})');
     if (!/\\keywords\{\s*\S/.test(text)) warn('Stichwörter fehlen (\\keywords{…})');
   }
+  // Kommentare (todonotes): offene vor dem Einreichen klären; die Einreichungs-ZIP lässt alle weg
+  const todos = findTodos(d.text), open = todos.filter(t => !t.done);
+  if (open.length) out.push({ severity: 'warning', message: `${open.length} offene Kommentare (\\todo) – vor dem Einreichen erledigen; die Einreichung (ZIP) enthält keine Kommentare`, file, line: open[0].line });
   // Zitate gegen die Literatur
   const bib = d.bib ? parseBib(d.bib.text) : [], keys = new Set(bib.map(e => e.key)), cited = new Set<string>();
   const usesBib = /\\bibliography\{/.test(text);

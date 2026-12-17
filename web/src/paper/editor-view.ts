@@ -16,6 +16,8 @@ import { promptDialog } from '@rto5s/ui-shell/shell/dialogs.ts';
 import { groupEnd, parse, serialize } from './latex-io';
 import { newTable, specColumns, specInsert, specRemove, widthShare } from './table-io';
 import { schema } from './schema';
+import { CommentRail, todosOf } from './comment-rail';
+import { todoInfo } from './todo';
 
 const N = schema.nodes, M = schema.marks;
 
@@ -35,6 +37,8 @@ export interface EditorContext {
   titleCommands: string[];
   /** Wert aus werte.tex (Paper.Value): LaTeX-Text und Skript, oder undefined */
   value?(name: string): { tex: string; script?: string } | undefined;
+  /** Kommentar an der Auswahl anlegen (Strg+Alt+M; fragt beim ersten Mal nach dem Namen) */
+  comment?(): void;
 }
 
 // ── Formeln ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -325,6 +329,30 @@ class InlineView implements NodeView {
   deselectNode() { this.dom.classList.remove('pp-selected'); }
 }
 
+/** Kommentar (\todo): Marke im Text; Klick öffnet die Sprechblase am Rand (comment-rail.ts) */
+class TodoView implements NodeView {
+  dom = document.createElement('span');
+  constructor(private node: PNode, private view: EditorView, private getPos: () => number | undefined, private rail: () => CommentRail | undefined) {
+    this.dom.addEventListener('mousedown', e => {
+      e.preventDefault();
+      const p = this.getPos();
+      if (p !== undefined) this.rail()?.focusAt(p);
+    });
+    this.render();
+  }
+  private render() {
+    const info = todoInfo(this.node.attrs.opts), d = this.dom;
+    d.className = `pp-todo${info.done ? ' pp-done' : ''}${info.inline ? ' pp-todo-inline' : ''}`;
+    d.textContent = info.inline ? this.node.attrs.text || ' ' : '';
+    d.title = `${info.done ? 'Erledigt – ' : ''}${info.author || 'Kommentar'}${info.date ? `, ${info.date}` : ''}: ${this.node.attrs.text}\n(Klick: Kommentar am Rand bearbeiten)`;
+  }
+  update(node: PNode) { if (node.type !== this.node.type) return false; this.node = node; this.render(); return true; }
+  ignoreMutation() { return true; }
+  stopEvent(e: Event) { return e.type === 'mousedown'; }
+  selectNode() { this.dom.classList.add('pp-selected'); }
+  deselectNode() { this.dom.classList.remove('pp-selected'); }
+}
+
 /** Tabelle: Zeilen und Zellen bearbeitet ProseMirror (contentDOM), Unterschrift, Label und Spaltenformat sind Felder */
 class TableView implements NodeView {
   dom = document.createElement('div');
@@ -431,6 +459,8 @@ const insertBreak: Command = (state, dispatch) => { dispatch?.(state.tr.replaceS
 
 export class PaperEditor {
   readonly view: EditorView;
+  /** Sprechblasen der Kommentare am Rand des Blatts (Elternelement von host) */
+  private rail?: CommentRail;
   constructor(host: HTMLElement, private ctx: EditorContext) {
     this.view = new EditorView(host, {
       state: this.create(''),
@@ -440,11 +470,12 @@ export class PaperEditor {
         figure: (n, v, g) => new FigureView(n, v, g, ctx),
         frontmatter: (n, v, g) => new FrontView(n, v, g, ctx),
         table: (n, v, g) => new TableView(n, v, g),
+        todo: (n, v, g) => new TodoView(n, v, g, () => this.rail),
         ...Object.fromEntries(['math_inline', 'cite', 'ref', 'footnote', 'url', 'raw_inline'].map(t => [t, (n: PNode, v: EditorView, g: () => number | undefined) => new InlineView(n, v, g, ctx)])),
       },
       dispatchTransaction: (tr: Transaction) => {
         this.view.updateState(this.view.state.apply(tr));
-        if (tr.docChanged) ctx.changed();
+        if (tr.docChanged) { ctx.changed(); this.rail?.soon(); }
         ctx.selection();
       },
       handleDOMEvents: {
@@ -453,6 +484,7 @@ export class PaperEditor {
       },
       attributes: { class: 'pp-doc', spellcheck: 'true', lang: 'de' },
     });
+    if (host.parentElement) this.rail = new CommentRail(this.view, host.parentElement);
   }
 
   private create(text: string): EditorState {
@@ -468,6 +500,8 @@ export class PaperEditor {
           'Enter': (s, d) => inCell(s) || splitListItem(N.item)(s, d), 'Tab': (s, d) => (inCell(s) ? moveCell(1)(s, d) || true : sinkListItem(N.item)(s, d)),
           'Shift-Tab': (s, d) => (inCell(s) ? moveCell(-1)(s, d) || true : liftListItem(N.item)(s, d)),
           'Shift-Enter': (s, d) => inCell(s) || insertBreak(s, d),
+          // Kommentar anlegen (wie Overleaf); AltGr+M meldet sich ebenso als Strg+Alt+M
+          'Mod-Alt-m': () => { this.ctx.comment?.(); return true; },
           'Mod-0': setBlockType(N.paragraph), 'Mod-1': setBlockType(N.heading, { level: 1 }), 'Mod-2': setBlockType(N.heading, { level: 2 }), 'Mod-3': setBlockType(N.heading, { level: 3 }),
         }),
         keymap(baseKeymap),
@@ -487,9 +521,9 @@ export class PaperEditor {
   }
 
   /** Text laden (neuer Zustand, ohne Rückgängig-Verlauf) */
-  load(text: string) { this.view.updateState(this.create(text)); }
+  load(text: string) { this.view.updateState(this.create(text)); this.rail?.soon(); }
   /** Gemerkten Zustand wieder zeigen (mit Verlauf) */
-  restore(state: EditorState) { this.view.updateState(state); }
+  restore(state: EditorState) { this.view.updateState(state); this.rail?.soon(); }
   get state() { return this.view.state; }
   /** LaTeX-Text und Zeilen der Blöcke */
   serialize() { return serialize(this.view.state.doc.toJSON()); }
@@ -633,6 +667,34 @@ export class PaperEditor {
     });
   }
 
+  // ── Kommentare (todonotes, paper/todo.ts) ──
+  /** Alle Kommentare mit Lage, Optionen und Text */
+  todos() { return todosOf(this.view.state.doc).map(t => ({ pos: t.pos, opts: t.node.attrs.opts as string | null, text: t.node.attrs.text as string, ...todoInfo(t.node.attrs.opts) })); }
+  /** Präambel (Quelltext bis \begin{document}), '' ohne */
+  get preamble(): string { const f = this.view.state.doc.firstChild; return f?.type === N.frontmatter ? f.attrs.src : ''; }
+  /** Präambel ändern (ein Schritt, rückgängig zu machen) */
+  editPreamble(f: (src: string) => string) {
+    const front = this.view.state.doc.firstChild;
+    if (front?.type !== N.frontmatter) return false;
+    const src = f(front.attrs.src);
+    if (src !== front.attrs.src) this.view.dispatch(this.view.state.tr.setNodeMarkup(0, undefined, { ...front.attrs, src }));
+    return true;
+  }
+  /** Kommentar hinter der Auswahl anlegen (ein Schritt mit der Präambel); öffnet seine Sprechblase. false: hier geht keiner */
+  addTodo(opts: string | null, preamble?: (src: string) => string): boolean {
+    const s = this.view.state, $to = s.selection.$to;
+    if (!$to.parent.inlineContent) return false;
+    const tr = s.tr.insert($to.pos, N.todo.create({ opts, text: '' }));
+    const front = tr.doc.firstChild;
+    if (preamble && front?.type === N.frontmatter) { const src = preamble(front.attrs.src); if (src !== front.attrs.src) tr.setNodeMarkup(0, undefined, { ...front.attrs, src }); }
+    const pos = tr.mapping.map($to.pos, -1);
+    this.view.dispatch(tr.setSelection(TextSelection.create(tr.doc, pos + 1)).scrollIntoView());
+    this.rail?.focusAt(pos);
+    return true;
+  }
+  /** Zum Kommentar an pos springen und ihn bearbeiten */
+  showTodo(pos: number) { this.rail?.focusAt(pos); }
+
   /** Alle Labels des Dokuments (Querverweise) mit Art */
   labels(): { key: string; what: string }[] {
     const out: { key: string; what: string }[] = [];
@@ -675,6 +737,6 @@ export class PaperEditor {
   }
   /** Vorschaubilder neu laden (geänderte Dateien) */
   refreshImages() { for (const f of figureViews) if (this.view.dom.contains(f.dom)) f.reload(); }
-  destroy() { this.view.destroy(); }
+  destroy() { this.rail?.destroy(); this.view.destroy(); }
 }
 

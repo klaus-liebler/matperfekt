@@ -42,7 +42,13 @@ import { BIB_STYLES, bibStyleOf, setBibStyle } from '../paper/bib-styles';
 import { completion } from '../paper/latex-complete';
 import { paperBridge } from '../paper/ins-paper';
 import { scriptHash, STATE_LABEL, valueRows, type ValueRow } from '../paper/value-list';
+import { ensureTodoPackage, findTodos, todoPreamble, setTodoDisabled, stripTodos, today, todoPackage, withInfo } from '../paper/todo';
+import { replaceModelText } from '../project/documents';
 import './latex-app.css';
+
+/** Name für Kommentare (Einstellung in diesem Browser; Reiter Dokument ▸ Kommentare ▸ Mein Name) */
+const AUTHOR_KEY = 'matperfekt.autor';
+const storedAuthor = () => { try { return localStorage.getItem(AUTHOR_KEY) ?? ''; } catch { return ''; } };
 
 /** Für den Textvergleich PDF ↔ Gliederung: Leerraum und Bindestriche am Zeilenende weg, klein */
 /** Nummern der Abschnitte wie im PDF (1, 1.1, 1.1.1; ohne Nummer bei \\section*) */
@@ -112,6 +118,7 @@ export class LatexApp extends LitElement implements WorkspaceApp {
       bibLabel: k => { const e = this.bibEntries().find(x => x.key === k); return e && bibLabel(e); },
       get titleCommands() { return app.doc?.profile?.titleCommands ?? ['title', 'subtitle', 'runningtitle', 'author', 'affil']; },
       value: name => this.doc?.values.get(name),
+      comment: () => void guarded('Kommentar', () => this.addComment()),
     });
     // Ziel von Paper.Value/Table/Figure/Compile in Skripten (paper/paper-link.ts)
     scripts.paper = { available: () => !!this.paperTarget(), apply: (ops, script, source) => this.applyPaper(ops, script, source) };
@@ -256,10 +263,13 @@ export class LatexApp extends LitElement implements WorkspaceApp {
       this.monaco.addAction({ id: 'la-emph', label: 'Hervorheben (\\emph)', keybindings: [K.CtrlCmd | K.Shift | C.KeyE], run: wrap('emph') });
       this.monaco.addAction({ id: 'la-sync', label: 'Im PDF zeigen', keybindings: [K.CtrlCmd | K.Alt | C.KeyJ], run: () => { if (tex()) void this.showInPdf(); } });
       this.monaco.addAction({ id: 'la-math', label: 'Formel im Text ($…$)', keybindings: [K.CtrlCmd | K.Shift | C.KeyM], run: () => { if (tex()) this.snippet('$', '$'); } });
+      this.monaco.addAction({ id: 'la-comment', label: 'Kommentar (\\todo)', keybindings: [K.CtrlCmd | K.Alt | C.KeyM], run: () => { if (tex()) void guarded('Kommentar', () => this.addComment()); } });
+      this.monaco.onDidChangeModelContent(() => this.todoMarks());
     }
     const bib = this.sourceFile === 'bib' && d.bib;
     this.monaco.setModel(bib ? d.bib!.model : d.model);
     this.monaco.restoreViewState(bib ? d.bibView : d.view);
+    this.todoMarks();
     this.monaco.layout();
     this.monaco.focus();
   }
@@ -631,6 +641,93 @@ export class LatexApp extends LitElement implements WorkspaceApp {
     if (this.mode === 'wysiwyg') this.editor?.insertInline('ref', { key, cmd: 'ref' }); else this.snippet(`\\ref{${key}}`);
   }
 
+  // ── Kommentare (todonotes, paper/todo.ts; Sprechblasen in paper/comment-rail.ts) ──
+  /** Name für Kommentare; beim ersten Mal (oder ask) erfragt und in diesem Browser gemerkt */
+  private async authorName(ask = false): Promise<string | undefined> {
+    const cur = storedAuthor();
+    if (cur && !ask) return cur;
+    const v = await promptDialog({ title: 'Mein Name', label: 'Name für Kommentare (steht als author=… im \\todo und im PDF am Kommentar)', value: cur, confirm: 'Übernehmen' });
+    if (v === null) return undefined;
+    const name = v.trim().replace(/[{}%\\]/g, '');
+    try { localStorage.setItem(AUTHOR_KEY, name); } catch { /* privat */ }
+    return name;
+  }
+
+  /** Kommentar an der Auswahl (Bearbeiten: hinter der Auswahl, Sprechblase am Rand; Quelltext: \todo um die Auswahl) */
+  private async addComment() {
+    const d = this.doc;
+    if (!d || this.mode === 'pdf') return;
+    const name = await this.authorName();
+    if (name === undefined) return;
+    const opts = withInfo(null, { author: name, date: today() });
+    const margin = (d.profile ?? undefined)?.todoMargin ?? (/\\usepackage(\[[^\]]*\])?\{aale\}/.test(d.text) ? '16mm' : undefined);
+    if (this.mode === 'wysiwyg') {
+      if (!this.editor?.addTodo(opts, src => ensureTodoPackage(src, margin)))
+        log('LaTeX', 'Kommentare stehen im Text: Schreibmarke in einen Absatz, eine Überschrift oder eine Tabellenzelle setzen.', 'warn');
+      return;
+    }
+    if (this.sourceFile !== 'tex') return;
+    const e = this.monaco, m = e?.getModel();
+    if (!e || !m) return;
+    this.snippet(`\\todo[${opts}]{`, '}');
+    // todonotes fehlt: Zeilen vor die Zeile mit \begin{document}
+    const text = m.getValue(), at = text.indexOf('\\begin{document}');
+    if (at >= 0 && !todoPackage(text.slice(0, at)).loaded)
+      e.executeEdits('latex', [{ range: { startLineNumber: m.getPositionAt(at).lineNumber, startColumn: 1, endLineNumber: m.getPositionAt(at).lineNumber, endColumn: 1 }, text: todoPreamble(margin) }]);
+  }
+
+  /** Kommentare des Dokuments (in Bearbeiten aus der Ansicht, sonst aus dem Text) */
+  private comments(): { pos?: number; line: number; author: string; date: string; text: string; done: boolean; inline: boolean }[] {
+    const d = this.doc;
+    if (!d) return [];
+    if (this.mode === 'wysiwyg' && this.editor) {
+      const lines = findTodos(this.editor.serialize().tex);
+      return this.editor.todos().map((t, k) => ({ ...t, line: lines[k]?.line ?? 0 }));
+    }
+    return findTodos(d.text);
+  }
+
+  /** Liste aller Kommentare; Auswahl springt hin */
+  private async commentList() {
+    const all = this.comments();
+    const id = await listDialog({ title: 'Kommentare', confirm: 'Hinspringen', empty: 'Das Dokument hat keine Kommentare. Neuer Kommentar: Text auswählen, dann „Kommentar“ (Strg+Alt+M).',
+      message: `${all.filter(c => !c.done).length} offen, ${all.filter(c => c.done).length} erledigt.`,
+      items: all.map((c, k) => ({ id: String(k), label: c.text.replace(/\s+/g, ' ').slice(0, 120) || '(leer)', detail: `${c.author || 'ohne Autor'}${c.date ? ' · ' + c.date : ''} · Zeile ${c.line}${c.inline ? ' · im Text' : ''}`, group: c.done ? 'Erledigt' : 'Offen' })) });
+    if (id === null || id === undefined) return;
+    const c = all[Number(id)];
+    if (!c) return;
+    if (this.mode === 'wysiwyg' && c.pos !== undefined) this.editor?.showTodo(c.pos);
+    else { await this.setMode('source'); await this.sourceOf('tex'); this.reveal(c.line); }
+  }
+
+  /** Kommentare im PDF zeigen oder nicht (Option disable von todonotes in der Präambel) */
+  private commentsInPdf(show: boolean) {
+    const d = this.doc;
+    if (!d) return;
+    if (this.mode === 'wysiwyg' && this.editor) this.editor.editPreamble(src => setTodoDisabled(src, !show) ?? src);
+    else {
+      const t = setTodoDisabled(d.text, !show);
+      if (t !== undefined && t !== d.text) { if (d.loadedModel) replaceModelText(d.model, t); else d.text = t; }
+    }
+    this.flush();
+    log('LaTeX', show ? 'Kommentare erscheinen im PDF (todonotes).' : 'Kommentare erscheinen nicht im PDF (todonotes mit Option disable).');
+    if (d.pdf || this.mode === 'pdf') void this.compile().then(() => this.mode === 'pdf' ? this.renderPdf() : undefined);
+  }
+
+  /** Quelltext: \todo farbig hinterlegen (offen orange, erledigt grün) */
+  private todoDecos?: Monaco.editor.IEditorDecorationsCollection;
+  private todoMarks() {
+    const e = this.monaco, m = e?.getModel();
+    if (!e || !m) return;
+    this.todoDecos ??= e.createDecorationsCollection();
+    if (this.sourceFile !== 'tex') { this.todoDecos.clear(); return; }
+    this.todoDecos.set(findTodos(m.getValue()).map(t => {
+      const a = m.getPositionAt(t.from), b = m.getPositionAt(t.to);
+      return { range: { startLineNumber: a.lineNumber, startColumn: a.column, endLineNumber: b.lineNumber, endColumn: b.column },
+        options: { inlineClassName: t.done ? 'la-src-todo la-src-todo-done' : 'la-src-todo', hoverMessage: { value: `Kommentar${t.author ? ` von ${t.author}` : ''}${t.date ? ` (${t.date})` : ''}${t.done ? ' – erledigt' : ''}` }, overviewRuler: { color: t.done ? '#4ade80' : '#fb923c', position: 4 } } };
+    }));
+  }
+
   // ── Ausgabe ──
   private pdfName() { return (this.doc?.file ?? 'paper.tex').replace(/\.tex$/, '.pdf'); }
 
@@ -647,19 +744,43 @@ export class LatexApp extends LitElement implements WorkspaceApp {
     if (!d) return;
     this.flush();
     if (d.dirty) await save(d);
-    if (!d.pdf || d.compiledText !== d.text) await this.compile();
-    if (!d.pdf) throw new Error('Es gibt noch kein PDF: erst die Fehler beheben.');
+    // Kommentare (todonotes): die Einreichung ist die Endfassung ohne sie – \todo und das Paket fliegen in der ZIP heraus
+    const todos = findTodos(d.text), open = todos.filter(t => !t.done).length;
+    let finalText: string | undefined;
+    if (todos.length) {
+      const go = await choiceDialog({ title: 'Einreichung', message: [`Das Dokument hat ${todos.length} Kommentare, davon ${open} offen.`,
+        'Die Einreichung ist die Endfassung: In der ZIP steht paper.tex ohne \\todo und ohne todonotes, das PDF ist ohne Kommentare übersetzt. Das Dokument im Projekt behält sie.'],
+        choices: [{ id: 'ok', label: 'Ohne Kommentare einreichen', primary: true }, { id: 'list', label: 'Erst Kommentare ansehen' }] });
+      if (go === 'list') { await this.commentList(); return; }
+      if (go !== 'ok') return;
+      finalText = stripTodos(d.text);
+    }
+    let pdf = d.pdf;
+    if (finalText !== undefined) {
+      // eigener Lauf für die Endfassung; das PDF in der Vorschau bleibt das mit Kommentaren
+      const keep = { pdf: d.pdf, pdfAt: d.pdfAt, pages: d.pages, synctex: d.synctex, problems: d.problems, log: d.log, compiledText: d.compiledText };
+      const ok = await compilePaper(d, finalText);
+      pdf = ok ? d.pdf : undefined;
+      const errs = d.problems.filter(p => p.severity === 'error').map(p => p.message);
+      Object.assign(d, keep);
+      if (!pdf) throw new Error(`Die Endfassung ohne Kommentare ließ sich nicht übersetzen: ${errs.slice(0, 3).join('; ') || 'Einzelheiten im Protokoll'}`);
+    } else {
+      if (!d.pdf || d.compiledText !== d.text) await this.compile();
+      pdf = d.pdf;
+    }
+    if (!pdf) throw new Error('Es gibt noch kein PDF: erst die Fehler beheben.');
     const entries = [];
     for (const f of project.files) {
       const rel = f.slice(d.folder.length);
       if (!f.startsWith(d.folder) || rel === META_FILE || f === this.pdfName()) continue;
-      entries.push({ path: rel, data: new Uint8Array(await (await project.readFile(f)).arrayBuffer()) });
+      const data = f === d.file && finalText !== undefined ? new TextEncoder().encode(finalText) : new Uint8Array(await (await project.readFile(f)).arrayBuffer());
+      entries.push({ path: rel, data });
     }
-    entries.push({ path: this.pdfName().slice(d.folder.length), data: d.pdf });
+    entries.push({ path: this.pdfName().slice(d.folder.length), data: pdf });
     const name = `${(d.folder.replace(/\/$/, '').split('/').pop() || 'paper').replace(/[\\/:*?"<>|]/g, '_')}-einreichung.zip`;
     download(new Blob([zipStore(entries) as BlobPart], { type: 'application/zip' }), name);
     const p = d.profile;
-    if (p) await messageDialog({ title: 'Einreichung', message: [`${name} enthält ${entries.length} Dateien (Quellen, Bilder, PDF).`, `${p.submission}.`, 'Die unterschriebenen Einverständniserklärungen kommen von Hand dazu.'] });
+    if (p) await messageDialog({ title: 'Einreichung', message: [`${name} enthält ${entries.length} Dateien (Quellen, Bilder, PDF)${finalText !== undefined ? `, ohne die ${todos.length} Kommentare` : ''}.`, `${p.submission}.`, 'Die unterschriebenen Einverständniserklärungen kommen von Hand dazu.'] });
   }
 
   private async license() {
@@ -771,6 +892,8 @@ export class LatexApp extends LitElement implements WorkspaceApp {
     const ins = (id: string, label: string, title: string, wy: () => void, source: () => void, size?: 'small'): RibbonCommand =>
       withIcon({ id: `la-${id}`, label, icon: 'add', size, disabled: !fmt, title, run: () => (w ? wy() : source()) });
     void this.tick;
+    const pkg = todoPackage(w && e ? e.preamble : (d?.text.split('\\begin{document}')[0] ?? ''));
+    const todoCount = this.todoCount();
     return [
       // Beide Reiter stehen hinter „Ansicht“ (studio-app): Start · Apps · Ansicht · Dokument · Formatierung
       { id: 'latex-doc', label: 'Dokument', contextual: { color: '#0f766e' }, groups: [
@@ -784,6 +907,13 @@ export class LatexApp extends LitElement implements WorkspaceApp {
         { label: 'Literatur', commands: [
           withIcon({ id: 'la-bib-add', label: 'Literatur einfügen', icon: 'add', disabled: none, title: 'Fertige BibTeX-Einträge einfügen (Google Scholar, IEEE, Zotero …)', run: () => void guarded('Literatur einfügen', () => this.pasteBib()) }),
           { id: 'la-bib-edit', label: 'Literatur bearbeiten', icon: 'book', size: 'small', disabled: none, active: this.mode === 'source' && this.sourceFile === 'bib', title: 'literatur.bib im Quelltext bearbeiten', run: () => void this.setMode('source').then(() => this.sourceOf('bib')) },
+        ] },
+        { label: 'Kommentare', commands: [
+          withIcon({ id: 'la-comment', label: 'Kommentar', icon: 'add', disabled: !fmt, title: 'Kommentar zur Auswahl (todonotes: \\todo, Sprechblase am Rand; Strg+Alt+M)', run: () => void guarded('Kommentar', () => this.addComment()) }),
+          withIcon({ id: 'la-comments', label: `Alle Kommentare${todoCount ? ` (${todoCount.open} offen)` : ''}`, icon: 'info', size: 'small', disabled: none, title: 'Liste aller Kommentare mit Autor, Datum und Status; Auswahl springt hin', run: () => void this.commentList() }),
+          withIcon({ id: 'la-comments-pdf', label: 'Kommentare im PDF', icon: 'page', size: 'small', disabled: none || !pkg.loaded, active: pkg.loaded && !pkg.disabled,
+            title: pkg.loaded ? 'Kommentare im PDF zeigen (todonotes) oder verbergen (Option disable, wie für die Endfassung)' : 'Erst einen Kommentar anlegen (lädt todonotes)', run: () => this.commentsInPdf(pkg.disabled) }),
+          withIcon({ id: 'la-author', label: 'Mein Name', icon: 'info', size: 'small', title: `Name für neue Kommentare${storedAuthor() ? ': ' + storedAuthor() : ' (noch nicht gesetzt)'}`, run: () => void this.authorName(true) }),
         ] },
         { label: 'Ausgabe', commands: [
           withIcon({ id: 'la-pdf-save', label: 'PDF speichern', icon: 'save', disabled: !d?.pdf, title: 'Das zuletzt übersetzte PDF neben das Dokument ins Projekt schreiben', run: () => void guarded('PDF speichern', () => this.savePdf()) }),
@@ -843,6 +973,15 @@ export class LatexApp extends LitElement implements WorkspaceApp {
         ] },
       ] },
     ];
+  }
+
+  /** Offene und alle Kommentare (für Ribbon und Leiste); kurz gemerkt je Text */
+  private todoCountOf?: { text: string; open: number; all: number };
+  private todoCount(): { open: number; all: number } | undefined {
+    const d = this.doc;
+    if (!d) return undefined;
+    if (this.todoCountOf?.text !== d.text) { const t = findTodos(d.text); this.todoCountOf = { text: d.text, open: t.filter(x => !x.done).length, all: t.length }; }
+    return this.todoCountOf.all ? this.todoCountOf : undefined;
   }
 
   private async inlineMath() {
@@ -981,6 +1120,7 @@ export class LatexApp extends LitElement implements WorkspaceApp {
       <div class="la-bar">
         <button class="la-bar-toggle" @click=${() => { this.panel = this.panel === 'problems' ? 'closed' : 'problems'; }}>
           ${this.busy ? html`<span class="la-spin"></span> Übersetze … ${this.progress}` : html`${errors ? html`<b class="la-err">${errors} Fehler</b>` : 'Keine Fehler'} · ${problems.length - errors} Hinweise`}
+          ${this.todoCount()?.open ? html` · <span class="la-todo">${this.todoCount()!.open} offene Kommentare</span>` : nothing}
           ${d?.pdfAt ? html` · PDF von ${new Date(d.pdfAt).toLocaleTimeString()}` : nothing}
           <span class="la-chev">${this.panel === 'closed' ? '▴' : '▾'}</span>
         </button>

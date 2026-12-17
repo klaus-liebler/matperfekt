@@ -50,6 +50,8 @@
   "bibStyle": "gerunsrt",
   "bibStyleNote": "Die Vorlage bringt keine .bst mit; ihr Beispiel führt die Literatur von Hand mit Nummern [1] in Zitierreihenfolge (template.tex, thebibliography). Klaus, 17.12.2026: Vorgabe gerunsrt (germbib: wie unsrt, deutsche Wörter); andere Stile über Reiter LaTeX ▸ Literaturstil.",
   "pageLimit": 10,
+  "todoMargin": "16mm",
+  "todoMarginNote": "Rand rechts 20 mm (aale.sty: 210 mm Papier, 20 mm Seitenrand, 170 mm Satzspiegel). Die Vorgabe von article (\\marginparwidth 65 pt + \\marginparsep 11 pt ≈ 27 mm) ragt über das Blatt; mit 16 mm + 2 mm und textsize=tiny passen Randnotizen (geprüft 17.12.2026 mit pdfLaTeX).",
   "license": "CC BY 4.0 empfohlen (Readme.txt); anderes Modell: passendes EPS aus Logos_Lizenz als logo.eps",
   "licenses": [
     {

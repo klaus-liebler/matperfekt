@@ -477,6 +477,59 @@ try {
   await page.waitForFunction(() => document.querySelector('latex-app').doc.text.includes('\\input{tabellen/Pole}'), null, { timeout: 30_000 }).catch(() => {});
   const tabTex = await utf8('Paper 2/tabellen/Pole.tex').catch(() => '');
   check(tabTex.includes('\\caption{Pole}') && (await page.evaluate(() => document.querySelector('latex-app').doc.text)).includes('\\input{tabellen/Pole}'), 'Ins Paper: Tabelle tabellen/Pole.tex, \\input an der Schreibmarke');
+  // Kommentare (todonotes, paper/todo.ts): Strg+Alt+M fragt den Namen, Sprechblase am Rand, abhaken, PDF mit/ohne, Liste, löschen
+  await page.evaluate(() => localStorage.removeItem('matperfekt.autor'));
+  await tab('Dokument').click();
+  await cmd('Bearbeiten').click();
+  // Schreibmarke ans Ende des ersten Absatzes mit Text (der Text hat sich oben „von außen“ geändert)
+  await caretEnd((await page.$$eval('.pp-doc > p', ps => ps.map(p => p.textContent).find(t => t.trim().length > 10))).slice(0, 8));
+  await page.keyboard.press('Control+Alt+m');
+  await page.waitForSelector('dialog[open] input');
+  await page.fill('dialog[open] input', 'Klaus Test');
+  await page.click('dialog[open] button:text-is("Übernehmen")');
+  await page.waitForFunction(() => document.activeElement?.classList.contains('pp-bubble-text'), null, { timeout: 5000 });
+  await page.keyboard.type('Quelle ergänzen');
+  await page.waitForFunction(() => /\\todo\[author=\{Klaus Test, \d\d\.\d\d\.\d{4}\}\]\{Quelle ergänzen\}/.test(document.querySelector('latex-app').doc.text), null, { timeout: 5000 });
+  { const t = await page.evaluate(() => document.querySelector('latex-app').doc.text);
+    check(t.includes('\\usepackage[textsize=tiny]{todonotes}') && t.includes('\\setlength{\\marginparwidth}{16mm}') && t.indexOf('todonotes') < t.indexOf('\\begin{document}'), 'Kommentar angelegt: \\todo[author={Klaus Test, Datum}]{…}, todonotes mit Randbreite für AALE in der Präambel'); }
+  const geo = await page.evaluate(() => { const b = document.querySelector('.pp-bubble').getBoundingClientRect(), sh = document.querySelector('.la-sheet').getBoundingClientRect(), m = document.querySelector('.pp-todo').getBoundingClientRect(); return { left: b.left - sh.right, dy: Math.abs(b.top - m.top), who: document.querySelector('.pp-bubble-who').textContent }; });
+  check(geo.left > 0 && geo.dy < 30 && geo.who.startsWith('Klaus Test · '), `Sprechblase rechts neben dem Blatt auf Höhe der Marke (${JSON.stringify(geo)})`);
+  if (shots) await page.screenshot({ path: `${shots}/latex-kommentar.png` });
+  await page.waitForFunction(() => document.querySelector('.la-bar .la-todo')?.textContent === '1 offene Kommentare', null, { timeout: 5000 });
+  check(true, 'Leiste: 1 offene Kommentare');
+  const pdfText = () => page.evaluate(() => document.querySelector('latex-app').pageTexts.join(' '));
+  let sc, beforeTodo = await page.evaluate(() => document.querySelector('latex-app').doc.pdfAt ?? 0);
+  await cmd('Übersetzen').click();
+  sc = await compiled(beforeTodo);
+  check(!sc.problems.some(p => p.severity === 'error') && /todonotes\.sty/.test(sc.log) && sc.checks.some(p => p.message.startsWith('1 offene Kommentare')), `mit todonotes übersetzt, Prüfung meldet den offenen Kommentar ${sc.problems.filter(p => p.severity === 'error').map(p => p.message).join('; ')}`);
+  await cmd('PDF-Vorschau').click();
+  await page.waitForFunction(() => document.querySelector('latex-app').pageTexts.join(' ').includes('quelleergänzen'), null, { timeout: 30_000 }).catch(() => {});
+  { const t = await pdfText(), i = t.indexOf('quelle'); check(t.includes('quelleergänzen'), `Kommentar steht im PDF ${t.includes('quelleergänzen') ? '' : JSON.stringify(t.slice(Math.max(0, i - 40), i + 60))}`); }
+  await cmd('Bearbeiten').click();
+  await page.click('.pp-bubble .pp-bubble-done input');
+  await page.waitForFunction(() => /\\todo\[author=\{Klaus Test, [\d.]+\},color=green!20\]\{Quelle ergänzen\}/.test(document.querySelector('latex-app').doc.text), null, { timeout: 5000 });
+  check(await page.locator('.pp-bubble.pp-done').count() === 1 && await page.locator('.la-bar .la-todo').count() === 0, 'abgehakt: color=green!20, Blase erledigt, keine offenen Kommentare');
+  beforeTodo = await page.evaluate(() => document.querySelector('latex-app').doc.pdfAt ?? 0);
+  await cmd('Kommentare im PDF').click();
+  sc = await compiled(beforeTodo);
+  check(sc.text.includes('\\usepackage[disable,textsize=tiny]{todonotes}') && !sc.problems.some(p => p.severity === 'error'), 'PDF ohne Kommentare: todonotes mit Option disable');
+  await cmd('PDF-Vorschau').click();
+  await page.waitForFunction(() => !document.querySelector('latex-app').pageTexts.join(' ').includes('quelleergänzen'), null, { timeout: 30_000 }).catch(() => {});
+  check(!(await pdfText()).includes('quelleergänzen'), 'Kommentar fehlt im PDF');
+  await cmd('Bearbeiten').click();
+  await cmd('Kommentare im PDF').click();
+  await page.waitForFunction(() => document.querySelector('latex-app').doc.text.includes('\\usepackage[textsize=tiny]{todonotes}'), null, { timeout: 5000 });
+  check(true, 'wieder im PDF: Option disable entfernt');
+  await page.locator('.rb-cmd', { has: page.locator('.rb-label', { hasText: /^Alle Kommentare/ }) }).click();
+  await page.waitForSelector('dialog[open] [role=option]');
+  check((await page.textContent('dialog[open]')).includes('Quelle ergänzen') && (await page.textContent('dialog[open]')).includes('Erledigt'), 'Liste aller Kommentare mit Status');
+  await page.click('dialog[open] [role=option]:has-text("Quelle ergänzen")');
+  await page.click('dialog[open] button:text-is("Hinspringen")');
+  await page.waitForFunction(() => document.activeElement?.classList.contains('pp-bubble-text'), null, { timeout: 5000 });
+  check(true, 'Sprung aus der Liste: Sprechblase bearbeitbar');
+  await page.click('.pp-bubble .pp-bubble-del');
+  await page.waitForFunction(() => !document.querySelector('latex-app').doc.text.includes('\\todo'), null, { timeout: 5000 });
+  check(await page.locator('.pp-bubble').count() === 0, 'Kommentar gelöscht');
   // Zweites Fenster: Laufzeit schon im Browser → sofort „bereit“, ohne Laden
   if (dev) {
     const page2 = await context.newPage();

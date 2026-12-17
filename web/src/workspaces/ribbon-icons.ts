@@ -62,6 +62,9 @@ RIBBON_ICONS['Leitung'] = `<path d="M4 8h14v16h10" fill="none" stroke="${B}" str
 RIBBON_ICONS['Netzname'] = `<path d="M3 24h26" stroke="${B}" stroke-width="3"/><circle cx="6" cy="24" r="3" fill="${BD}"/><text x="6" y="17" font-family="Arial, sans-serif" font-size="11" font-weight="700" fill="${OD}">out</text>`;
 RIBBON_ICONS['SPICE-Anweisung'] = `<text x="2" y="21" font-family="Consolas, monospace" font-size="13" font-weight="700" fill="${BD}">.tran</text>`;
 RIBBON_ICONS['Kommentar'] = `<path d="M4 6h24v15H13l-6 6v-6H4z" fill="#fff" stroke="${SD}" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 11h16M8 16h11" stroke="${S}" stroke-width="1.5"/>`;
+// Kommentare (todonotes, App LaTeX): Name des Autors, Kommentare im PDF
+RIBBON_ICONS['Mein Name'] = `<circle cx="16" cy="11" r="6" fill="${B}" stroke="${BD}"/><path d="M5 28c1-7 5-10 11-10s10 3 11 10z" fill="${B}" stroke="${BD}" stroke-linejoin="round"/>`;
+RIBBON_ICONS['Kommentare im PDF'] = `<path d="M5 3h15l6 6v20H5z" fill="#fff" stroke="${SD}" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 10h9M8 14h9M8 18h9" stroke="${S}" stroke-width="1.5"/><path d="M18 17h11v8h-6l-3 3v-3h-2z" fill="${O}" stroke="${OD}" stroke-width="1.2" stroke-linejoin="round"/>`;
 RIBBON_ICONS['Sonde'] = `<path d="M3 26h26" stroke="${B}" stroke-width="2.5"/><path d="M20 4l8 8-9 9-4 1 1-4z" fill="${R}" stroke="${RD}" stroke-linejoin="round"/><path d="M15 18l-6 7" stroke="${RD}" stroke-width="2.5"/>`;
 RIBBON_ICONS['Netzliste'] = sheet(8, 3) + `<path d="M11 10h8M11 14h9M11 18h6" stroke="${B}" stroke-width="1.5"/>`;
 
