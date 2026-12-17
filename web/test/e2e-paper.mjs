@@ -356,6 +356,20 @@ try {
   await page.waitForSelector('project-explorer [data-file="Paper 2/bilder/von-aussen.png"]', { state: 'attached', timeout: 10_000 });
   check(true, 'neues Bild von außen erscheint in der Dateiliste');
   s = await compiled(beforeExt);
+  // Autovervollständigung im Quelltext: \cite{ bietet die Literatur an
+  await cmd('Quelltext').click();
+  await page.waitForSelector('latex-app .la-monaco .monaco-editor');
+  await page.evaluate(() => { const a = document.querySelector('latex-app'); const m = a.monaco.getModel(); const l = m.getLineCount(); a.monaco.setPosition({ lineNumber: l, column: m.getLineMaxColumn(l) }); a.monaco.focus(); });
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('\\cite{au');
+  await page.waitForSelector('latex-app .suggest-widget .monaco-list-row', { timeout: 5000 });
+  const sug = await page.locator('latex-app .suggest-widget .monaco-list-row').allTextContents();
+  check(sug.some(t => t.includes('aussen2026')), `Autovervollständigung \\cite{: ${sug.join(' | ').slice(0, 120)}`);
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelector('latex-app').doc.text.includes('\\cite{aussen2026'), null, { timeout: 3000 });
+  check(true, 'Vorschlag übernommen: \\cite{aussen2026');
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z');
   check(!s.problems.some(p => p.severity === 'error') && s.text.includes('von außen'), `nach der Änderung von außen neu übersetzt ${s.problems.filter(p => p.severity === 'error').map(p => p.message).join('; ')}`);
 } catch (e) {
   check(false, e.message);

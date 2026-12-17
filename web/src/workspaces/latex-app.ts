@@ -37,6 +37,7 @@ import type { Figure, PaperOp } from '../script/host';
 import { output } from './output-panel';
 import { planPaper, VALUES_FILE, valueDisplay, withValuesInput } from '../paper/paper-link';
 import { BIB_STYLES, bibStyleOf, setBibStyle } from '../paper/bib-styles';
+import { completion } from '../paper/latex-complete';
 import './latex-app.css';
 
 /** Für den Textvergleich PDF ↔ Gliederung: Leerraum und Bindestriche am Zeilenende weg, klein */
@@ -104,6 +105,18 @@ export class LatexApp extends LitElement implements WorkspaceApp {
     });
     // Ziel von Paper.Value/Table/Figure/Compile in Skripten (paper/paper-link.ts)
     scripts.paper = { available: () => !!this.paperTarget(), apply: (ops, script) => this.applyPaper(ops, script) };
+    // Autovervollständigung im Quelltext: Labels, Literatur, Dateien und Werte des Papers, dessen Text das Modell ist
+    completion.source = model => {
+      const d = documents.files.find((x): x is PaperDoc => x instanceof PaperDoc && x.loadedModel === model);
+      if (!d) return undefined;
+      const what: Record<string, string> = { fig: 'Bild', tab: 'Tabelle', eq: 'Formel', sec: 'Abschnitt' };
+      return {
+        labels: [...d.text.matchAll(/\\label\{([^}]+)\}/g)].map(m => ({ key: m[1], what: what[m[1].split(':')[0]] })),
+        bib: d.bib ? parseBib(d.bib.text).map(e => ({ key: e.key, label: bibLabel(e), type: e.type })) : [],
+        files: project.files.filter(f => f.startsWith(d.folder) && f !== d.file).map(f => f.slice(d.folder.length)),
+        values: [...d.values].map(([name, v]) => ({ name, display: valueDisplay(v.tex) })),
+      };
+    };
     if (this.doc) void this.enter(this.doc);
   }
 

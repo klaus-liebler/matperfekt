@@ -36,7 +36,10 @@ Umschalten im Reiter **Dokument ▸ Ansicht**:
   Ausrichtung `l`/`c`/`r` sind in der Darstellung sichtbar, ebenso die Linien `\toprule`, `\midrule`, `\bottomrule`
   (booktabs) und `\hline`; Abstände wie `\\[2pt]` bleiben erhalten. Tabellen mit `\multicolumn`, `\multirow`,
   Kommentaren oder weiterem Inhalt in der Umgebung (z. B. `\small`) bleiben LaTeX-Block.
-- **Quelltext**: `paper.tex` und `literatur.bib` im Code-Editor (Hervorhebung für LaTeX und BibTeX).
+- **Quelltext**: `paper.tex` und `literatur.bib` im Code-Editor (Hervorhebung für LaTeX und BibTeX). Autovervollständigung
+  (Strg+Leertaste oder von selbst): Labels nach `\ref{`/`\eqref{`, Literatur nach `\cite{` (Schlüssel und Titel, auch
+  nach Komma), Bilder nach `\includegraphics{`, `.tex`-Dateien nach `\input{`, Umgebungen nach `\begin{`, häufige Befehle
+  und die Werte aus `werte.tex` nach `\`.
 - **PDF-Vorschau**: das übersetzte PDF, alle Seiten.
 
 Unveränderte Absätze und Blöcke schreibt der Editor zeichengenau zurück; nur was man in „Bearbeiten“ ändert, wird neu
