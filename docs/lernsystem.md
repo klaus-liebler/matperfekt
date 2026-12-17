@@ -5,8 +5,9 @@ gearbeitet wird im Skript-Editor, im Command Window und im Modelleditor. **Prüf
 und sagt bei Fehlern genau, was noch fehlt. Dazu gibt es je Aufgabe einen **Hinweis** und eine **Musterlösung**, die sich
 auch übernehmen und ausführen lässt.
 
-- Reiter **Lernen** im Ribbon: Kursübersicht, die Kurse mit Fortschritt, Lernpanel ein/aus, eigene Kurse neu laden,
-  Fortschritt exportieren und importieren.
+- App **Lernen** (Reiter Apps, Gruppe Lernen; seit 17.12.2026 statt eines eigenen Reiters): Kursübersicht, die Kurse
+  mit Fortschritt, Regelungstechnik-Labor, Lernpanel ein/aus, eigene Kurse neu laden, Fortschritt exportieren und
+  importieren. Das Startfenster bietet Labor und Lernprogramme weiterhin direkt an.
 - Der Fortschritt steht im Browser (`localStorage`, Schlüssel `matperfekt.lernen`). Der Export (`lernfortschritt.json`)
   dient zum Rechnerwechsel oder als Nachweis.
 - Lektionen mit Arbeitsdatei legen sie im offenen Projekt unter `Lernen/<kurs>/<lektion>.cs` bzw. `.mpm.json` an.

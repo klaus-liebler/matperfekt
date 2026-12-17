@@ -24,7 +24,7 @@ try {
   await page.waitForSelector('.pe-root');
   await tab('Apps').click();
   for (const name of ['PID Tuner', 'SISO-Tool', 'System-Analysator', 'System­identifikation', 'MPC Designer', 'Signal Editor', 'Kennlinie erstellen']) check(await cmd(name).isEnabled(), `${name.replace('­', '')} bereit`);
-  check(await cmd('.m-Import').count() === 0 && await cmd('Regelungstechnik-Labor').count() === 0, 'Apps: .m-Import steht unter Start, das Labor unter Lernen');
+  check(await cmd('.m-Import').count() === 0 && await cmd('Regelungstechnik-Labor').count() === 0 && await cmd('Lernen').isEnabled(), 'Apps: .m-Import steht unter Start, das Labor in der App „Lernen“');
   const icons = await page.$$eval('.rb-cmd[title^="PID Tuner:"], .rb-cmd[title^="SISO-Tool:"]', b => b.map(x => [getComputedStyle(x, '::before').backgroundImage.startsWith('url("data:image/svg+xml'), getComputedStyle(x.querySelector('svg')).display]));
   check(icons.length === 2 && icons.every(([bg, d]) => bg && d === 'none'), 'eigene SVG-Symbole statt Platzhalter');
   if (shots) await page.screenshot({ path: `${shots}/apps-ribbon.png`, clip: { x: 0, y: 0, width: 900, height: 130 } });
@@ -160,8 +160,9 @@ try {
   check(dropped.includes('#error MATLAB-Import, Zeile 1') && dropped.includes('// MATLAB: x = rand(3);'), 'Drag & Drop: pt1 2.cs mit #error und Original');
 
   // Labor in neuem Tab
-  await tab('Lernen').click(); // Lernen › Kurse
-  const [popup] = await Promise.all([context.waitForEvent('page'), cmd('Regelungstechnik-Labor').click()]);
+  await tab('Apps').click(); // Apps › Lernen › Regelungstechnik-Labor
+  await cmd('Lernen').click();
+  const [popup] = await Promise.all([context.waitForEvent('page'), page.locator('dialog.ui-dialog[open] .ui-dialog-list-item', { hasText: 'Regelungstechnik-Labor' }).dblclick()]);
   await popup.waitForLoadState();
   check(new URL(popup.url()).searchParams.get('openAndShow') === 'tutorials/regelungstechnik.json', `Labor öffnet ${popup.url()}`);
 } catch (e) {

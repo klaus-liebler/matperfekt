@@ -14,6 +14,7 @@ import { project } from '../project/project';
 import type { DiagramEditor } from '../ui/diagram';
 import { iconStyles, ribbonIconStyles } from './ribbon-icons';
 import { latexApp } from '../paper/latex-start';
+import { learnApp } from '../learn/learn-app';
 
 export interface MatApp {
   id: string;
@@ -215,6 +216,12 @@ export const APPS: MatApp[] = [
     start: characteristicApp,
   },
   {
+    id: 'lernen', title: 'Lernen', group: 'Lernen', available: true,
+    description: 'Alle Lerninhalte: Kursübersicht, Kurse mit Fortschritt, Regelungstechnik-Labor, Lernpanel, Fortschritt exportieren/importieren',
+    icon: `<path d="M3 12l13-6 13 6-13 6z" fill="${B}" stroke="${BD}" stroke-width="1.5" stroke-linejoin="round"/><path d="M9 15v6c4 3 10 3 14 0v-6" fill="#fff" stroke="${SD}" stroke-width="1.5"/><path d="M27 13v8" stroke="${O}" stroke-width="2"/><circle cx="27" cy="22" r="1.8" fill="${O}"/>`,
+    start: () => learnApp(() => APPS.find(a => a.id === 'rt-labor')!.start()),
+  },
+  {
     id: 'rt-labor', title: 'Regelungstechnik-Labor', group: 'Lernen', place: 'learn', available: true,
     description: 'Tutorial mit 35 interaktiven Versuchen in einem neuen Tab öffnen',
     icon: `<path d="M4 7c4-2 8-2 12 1v19c-4-3-8-3-12-1z" fill="#fff" stroke="${SD}" stroke-width="1.5" stroke-linejoin="round"/><path d="M28 7c-4-2-8-2-12 1v19c4-3 8-3 12-1z" fill="${B}" stroke="${BD}" stroke-width="1.5" stroke-linejoin="round"/><path d="M6.5 20c2-4 3-8 7-8" fill="none" stroke="${O}" stroke-width="2"/><path d="M18.5 15h7M18.5 19h5" stroke="#fff" stroke-width="1.5"/>`,
@@ -247,7 +254,7 @@ function command(a: MatApp, size?: 'small'): RibbonCommand {
   return { id: `app-${a.id}`, label: a.title, icon: 'info', size, disabled: !a.available, title: tooltip(a),
     run: () => { if (a.available) void Promise.resolve(a.start()).catch(e => void messageDialog({ title: a.title, message: (e as Error).message })); } };
 }
-/** Eine App als Befehl für einen anderen Reiter (.m-Import unter Start, Regelungstechnik-Labor unter Lernen) */
+/** Eine App als Befehl für einen anderen Reiter (.m-Import unter Start); das Labor öffnen App „Lernen“ und Startfenster */
 export const appCommand = (id: string, size?: 'small') => command(APPS.find(a => a.id === id)!, size);
 
 /** Reiter „Apps“: Gruppen in der Reihenfolge ihrer ersten App */

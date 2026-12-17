@@ -23,7 +23,6 @@ import './script-app';
 import { connectedDevice, deviceConnection, type MonitorApp } from './monitor-app';
 import './monitor-app';
 import { learn } from '../learn/learn';
-import { progress } from '../learn/progress';
 import '../learn/learn-panel';
 import type { Transport } from '../hw/link';
 import { APPS, appCommand, appsTab, installAppIcons } from './apps';
@@ -72,8 +71,6 @@ export class StudioApp extends LitElement implements WorkspaceApp {
     onAppStatusChange(() => this.publish());
     deviceConnection.onChange(() => this.publish());
     addEventListener('explorer-toggle', () => this.publish());
-    learn.subscribe(() => this.publish());
-    progress.subscribe(() => this.publish());
     // Strg+B: Dateiliste ein/aus (auch über das Ribbon und ◂ im Kopf der Liste)
     addEventListener('keydown', e => {
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'b' && !(e.target as HTMLElement).closest?.('input, textarea, select, .monaco-editor')) { e.preventDefault(); toggleExplorer(); }
@@ -117,16 +114,19 @@ export class StudioApp extends LitElement implements WorkspaceApp {
   private publish() {
     const tabs = this.view && appRibbonOf(this.view), d = documents.front;
     const state = [project.ready, project.kind, project.canOpenFolder, !!d && !(d instanceof DeviceDoc), JSON.stringify(favorites.list),
-      learn.open, learn.courses.map(c => `${c.id}:${progress.share(c)}`), !!connectedDevice(), explorerShown(), model.board].join();
+      !!connectedDevice(), explorerShown(), model.board, this.kind].join();
     if (tabs !== this.ribbon || state !== this.startState) {
       this.ribbon = tabs;
       this.startState = state;
-      // „Hardware“, „Apps“ und „Lernen“ stehen hinten: der erste Reiter des Dokuments bleibt der zweite (siehe sync).
+      // „Hardware“ und „Apps“ stehen hinten (Lernen ist eine App, Klaus 17.12.2026): der erste Reiter des Dokuments bleibt der zweite (siehe sync).
       // Der Hardware-Teil eines Modells (model-hw) bzw. des Gerätemonitors (device-hw, CAN) geht im immer sichtbaren Reiter „Hardware“ auf.
       // Der Reiter „LaTeX“ (Formatierungen des LaTeX-Editors) steht ganz rechts (Klaus, 16.12.2026).
       const hw = tabs?.find(t => t.id === 'model-hw' || t.id === 'device-hw'), latex = tabs?.find(t => t.id === 'latex');
       const rest = (tabs ?? []).filter(t => t !== hw && t !== latex);
-      setAppRibbon(this, [this.start(), ...rest, this.hardwareTab(hw), appsTab(), this.learnTab(), this.viewTab(), ...(latex ? [latex] : [])]);
+      // Ohne Bezug zur Hardware (LaTeX-Dokument, Plot-Stil, SPICE-Schaltung und -Schaltplan) kein Reiter „Hardware“
+      // (Klaus, 17.12.2026: Reiter je Dateityp einheitlich, Liste in docs/ribbon-vorschlag.md)
+      const noHw = this.kind === 'paper' || this.kind === 'plotstyle' || this.kind === 'circuit' || this.kind === 'schematic';
+      setAppRibbon(this, [this.start(), ...rest, ...(noHw ? [] : [this.hardwareTab(hw)]), appsTab(), this.viewTab(), ...(latex ? [latex] : [])]);
     }
     const status = this.view ? appStatusOf(this.view) : { text: project.ready ? 'Keine Datei geöffnet' : 'Kein Ordner geöffnet', kind: 'idle' as const };
     if (status && (status !== this.status) && !(status.text === this.status?.text && status.kind === this.status.kind && !status.extra && !this.status.extra)) {
@@ -192,38 +192,6 @@ export class StudioApp extends LitElement implements WorkspaceApp {
     ] };
     const g = hw?.groups ?? [];
     return { id: 'hardware', label: 'Hardware', groups: isModel ? [g[0], device, ...g.slice(1)] : [device, ...g] };
-  }
-
-  private learnTab(): RibbonTab {
-    return { id: 'learn', label: 'Lernen', groups: [
-      { label: 'Kurse', commands: [
-        { id: 'learn-overview', label: 'Kursübersicht', icon: 'book', title: 'Alle Kurse mit Fortschritt', run: () => learn.overview() },
-        appCommand('rt-labor'),
-        ...learn.courses.map((c): RibbonCommand => ({ id: `learn-${c.id}`, label: `${c.title} (${Math.round(100 * progress.share(c))} %)`, icon: 'page', size: 'small', title: c.description, run: () => learn.pick(c) })),
-      ] },
-      { label: 'Panel', commands: [
-        { id: 'learn-panel', label: 'Lernpanel', icon: 'info', active: learn.open, title: 'Lernpanel rechts ein- oder ausblenden', run: () => learn.show(!learn.open) },
-        { id: 'learn-reload', label: 'Kurse neu laden', icon: 'refresh', size: 'small', title: 'Liest eigene Kurse aus kurse/ im Projekt neu ein', run: () => void guarded('Kurse laden', () => learn.load()) },
-      ] },
-      { label: 'Fortschritt', commands: [
-        { id: 'learn-export', label: 'Exportieren', icon: 'export', size: 'small', title: 'Lernfortschritt als JSON-Datei speichern', run: () => this.exportProgress() },
-        { id: 'learn-import', label: 'Importieren', icon: 'import', size: 'small', title: 'Exportierten Lernfortschritt übernehmen', run: () => this.importProgress() },
-      ] },
-    ] };
-  }
-
-  private exportProgress() {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([progress.export(learn.courses)], { type: 'application/json' }));
-    a.download = 'lernfortschritt.json';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  }
-
-  private importProgress() {
-    const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.json,application/json' });
-    input.onchange = () => { const f = input.files?.[0]; if (f) void guarded('Lernfortschritt importieren', async () => progress.import(await f.text())); };
-    input.click();
   }
 
   /** Startfenster (ui/start-window.ts); beim App-Start aus app.ts */

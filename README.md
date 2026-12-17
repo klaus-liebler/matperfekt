@@ -192,7 +192,8 @@ ungespeichert, Strg+S speichert. Nach dem Neuladen sind die Tabs wieder da, soba
   Modelle aus Messdaten ([docs/systemidentifikation.md](docs/systemidentifikation.md)); „MPC Designer“ stellt einen
   modellprädiktiven Regler ein ([docs/mpc.md](docs/mpc.md)); „Kennlinie erstellen“ misst eine statische Kennlinie am Gerät
   ([docs/kennlinie.md](docs/kennlinie.md)); „Signal Editor“ wählt oder fügt einen Block „Signalverlauf“ ein.
-  „Regelungstechnik-Labor“ (öffnet das Tutorial in einem neuen Tab) steht unter Lernen ▸ Kurse, „.m-Import“ unter
+  „Lernen“ bündelt Kurse, Lernpanel, Fortschritt und das „Regelungstechnik-Labor“ (öffnet das Tutorial in einem neuen
+  Tab); „LaTeX“ bearbeitet Paper ([docs/latex-editor.md](docs/latex-editor.md)); „.m-Import“ steht unter
   Start ▸ Importieren. Neue Apps sind ein Eintrag in `web/src/workspaces/apps.ts`. Aufteilung aller Reiter:
   [docs/ribbon-vorschlag.md](docs/ribbon-vorschlag.md).
 - **.m-Import** (MATLAB → C#, [docs/m-import.md](docs/m-import.md)): Knopf im Projekt-Explorer, Drag & Drop von `.m`-Dateien

@@ -20,9 +20,14 @@ try {
   await page.click('start-page .sp-main');
   await page.waitForSelector('.pe-root');
 
-  // Bedienung: Reiter "Lernen", Kursübersicht, Kurs, Lektion
-  await tab('Lernen').click();
-  await cmd('Kursübersicht').click();
+  // Bedienung: App „Lernen“ im Reiter Apps (kein eigener Reiter mehr), Kursübersicht, Kurs, Lektion
+  check(await tab('Lernen').count() === 0, 'kein eigener Reiter „Lernen“');
+  await tab('Apps').click();
+  await cmd('Lernen').click();
+  const items = await page.locator('dialog.ui-dialog[open] .ui-dialog-list-item').allTextContents();
+  check(['Kursübersicht', 'Regelungstechnik-Labor', 'Lernpanel', 'Kurse neu laden', 'Fortschritt exportieren', 'Fortschritt importieren'].every(x => items.some(i => i.includes(x))) && items.some(i => / %$/.test(i.trim())),
+    `App „Lernen“ bietet alle Lerninhalte (${items.length} Einträge)`);
+  await page.locator('dialog.ui-dialog[open] .ui-dialog-list-item', { hasText: 'Kursübersicht' }).dblclick();
   await page.waitForSelector('learn-panel:not([hidden]) .lp-course');
   const ids = await page.$$eval('.lp-course', e => e.map(x => x.dataset.course));
   check(ids.length >= 1, `Kursübersicht zeigt ${ids.length} Kurse`);

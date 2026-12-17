@@ -3,6 +3,29 @@
 Stand: 08.12.2026. Grundlage: `web/src/workspaces/*.ts`, ui-shell `src/shell/ribbon.ts`, `icons.ts`, `app-shell.ts`.
 Umgesetzt am 08.12.2026 (Abschnitt „Umsetzung“ direkt hier unten). Abschnitte 0–5 sind die Bestandsaufnahme und der Vorschlag, wie Klaus ihn freigegeben hat; wo die Umsetzung abweicht, steht es unten.
 
+## Reiter je Dateityp (17.12.2026)
+
+Klaus (17.12.2026): Reiter einheitlich nach Dateityp, kein eigener Reiter „Lernen“ mehr (jetzt App „Lernen“ im Reiter
+Apps). Regel: **Start · Reiter des Dokuments · Hardware (nur mit Bezug zur Hardware) · Apps · Ansicht ·
+Kontextreiter** (farbig, ganz rechts: hängen von Ansicht oder Auswahl ab). Geprüft im Build mit je einer Datei:
+
+| Dateityp | sichtbare Reiter |
+|---|---|
+| keine Datei offen | Start · Hardware · Apps · Ansicht |
+| Modell `.mpm.json` | Start · Simulation · Modellieren · Format · Hardware · Apps · Ansicht |
+| Skript `.cs` | Start · Editor · Live und Publizieren · Hardware · Apps · Ansicht |
+| C#-Blöcke `.blocks.cs` | Start · C# · Hardware · Apps · Ansicht |
+| Plot-Stil `.mpstyle.json` | Start · Plot-Style · Apps · Ansicht |
+| CAN-Messung `.mpcan.json` | Start · CAN · Hardware · Apps · Ansicht (+ Kontextreiter Trace in der Trace-Ansicht) |
+| Schaltung `.cir` (SPICE) | Start · Schaltung · Apps · Ansicht |
+| Schaltplan `.mpsch` | Start · Schaltplan · Apps · Ansicht (vorher Kontextreiter hinter Ansicht) |
+| LaTeX `.tex` | Start · Dokument · Apps · Ansicht · LaTeX (Kontextreiter mit den Formatierungen) |
+| Gerätemonitor | Start · Hardware (mit Gruppe CAN) · Apps · Ansicht |
+
+Geändert: Hardware fehlt bei Plot-Stil, Schaltung, Schaltplan und LaTeX (kein Bezug zu einem Board); „Schaltplan“ steht
+wie alle Dokumentreiter hinter Start; „Lernen“ ist die App Apps ▸ Lernen ▸ Lernen (Kursübersicht, Kurse mit Fortschritt,
+Regelungstechnik-Labor, Lernpanel, Kurse neu laden, Fortschritt exportieren/importieren; `web/src/learn/learn-app.ts`).
+
 ## Umsetzung (08.12.2026)
 
 Reiterfolge: **Start · [Reiter des Dokuments] · Hardware · Apps · Lernen · Ansicht (Shell)**. Höchstens 5 Gruppen je Reiter, jeder Befehl genau einmal, Tastenkürzel im Tooltip. Eigene Symbole: `web/src/workspaces/ribbon-icons.ts` (`withIcon`, CSS wie bei den Apps; ui-shell unverändert).
@@ -20,7 +43,7 @@ Reiterfolge: **Start · [Reiter des Dokuments] · Hardware · Apps · Lernen · 
 | Plot-Style | Bearbeiten als (Formular, JSON) · Vorschau (Dunkel) |
 | **Hardware (immer)** | ohne Dokument: Gerät · mit Modell: Zielhardware (Felder) · Gerät · Ausführen (Echtzeit, Auf Gerät, Aufzeichnen, Stopp) · Zeit und Solver (Felder) · mit Gerätemonitor: Gerät · CAN (CANable candleLight, slcan, CAN trennen, Mitschnitt speichern) |
 | Apps | Regelungstechnik · Systemidentifikation (Systemidentifikation, Kennlinie erstellen) · Signale |
-| Lernen | Kurse (Kursübersicht, Regelungstechnik-Labor, je Kurs) · Panel (Lernpanel, Kurse neu laden) · Fortschritt |
+| Lernen | Kurse (Kursübersicht, Regelungstechnik-Labor, je Kurs) · Panel (Lernpanel, Kurse neu laden) · Fortschritt – seit 17.12.2026 App „Lernen“ statt Reiter |
 
 Gruppe **Gerät** im Reiter Hardware: mit offenem Modell ein **Verbinden** für das Board unter „Zielhardware“, sonst **WebUSB verbinden** (ESP32-S3, STM32G431) und **USB CDC verbinden** (Arduino Mega), alle drei groß mit Trennen; dazu Trennen (gesperrt, solange das Modell in Echtzeit oder auf dem Gerät läuft), Gerätemonitor, Firmware installieren (mit Modell für dessen Board).
 

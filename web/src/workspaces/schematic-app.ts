@@ -269,7 +269,8 @@ export class SchematicApp extends LitElement implements WorkspaceApp {
     const part = (k: PartKind) => withIcon({ id: `sch-${k}`, label: SYMBOLS[k].label, icon: 'add', size: 'small', active: placing === k, disabled: !d,
       title: `${SYMBOLS[k].help}${SYMBOLS[k].hotkey ? ` (Taste ${SYMBOLS[k].hotkey.toUpperCase()})` : ''}`, run: () => e?.startPlace(k) });
     setAppRibbon(this, [
-      { id: 'schematic', label: 'Schaltplan', contextual: { color: '#ad1457' }, groups: [
+      // kein Kontextreiter: der Reiter des Dokuments steht wie bei allen Dateitypen gleich hinter „Start“ (Klaus, 17.12.2026)
+      { id: 'schematic', label: 'Schaltplan', groups: [
         { label: 'Simulation', commands: [
           { id: 'sch-run', label: 'Simulieren', icon: 'run', disabled: busy || !d, title: 'Netzliste aus dem Plan rechnen (.op, .dc, .ac, .tran, .meas); Ergebnis als Diagramm und als Variable „schaltung“ (F5)', run: () => void this.run() },
           { id: 'sch-stop', label: 'Stopp', icon: 'stop', disabled: !scripts.stoppable, title: 'Laufende Simulation abbrechen', run: () => scripts.stop() },
