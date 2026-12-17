@@ -90,6 +90,7 @@ In der Quelltext-Ansicht fügen dieselben Befehle das LaTeX ein bzw. rahmen die 
 | Strg+Leertaste | – | Vorschläge (`\ref`, `\cite`, Bilder, Befehle) |
 | Strg+Enter oder F5 | übersetzen | übersetzen |
 | Strg+Alt+J | Abschnitt im PDF zeigen | Zeile im PDF zeigen (markiert) |
+| Strg+Alt+M | Kommentar hinter der Auswahl, Sprechblase am Rand | `\todo[author={…}]{…}` um die Auswahl |
 | Strg+S | `paper.tex` und `literatur.bib` speichern | ebenso |
 | Strg+Z / Strg+Y | rückgängig / wiederholen | ebenso |
 
@@ -230,6 +231,69 @@ Schreibmarke ein. Der Stand:
 
 Dafür merkt sich `paper.mppaper.json` je Skript Zeitpunkt und Prüfsumme des Texts beim letzten Lauf (`runs`).
 
+## Kommentare (todonotes)
+
+Kommentare, Bearbeitungshinweise und Randnotizen zu Textstellen – wie Kommentare in Word oder in PDF-Programmen. Sie
+stehen als `\todo` des Pakets [todonotes](https://ctan.org/pkg/todonotes) (LPPL, TeX Live) im Quelltext und sind damit
+in Git, Overleaf und jedem anderen LaTeX lesbar und übersetzbar:
+
+```latex
+Die Regelgüte\todo[author={Klaus, 17.12.2026}]{Quelle für die Kennwerte fehlt} steigt deutlich.
+Erledigt\todo[author={Klaus, 17.12.2026},color=green!20]{Abbildung neu exportieren}.
+\todo[inline,author={Klaus, 17.12.2026}]{Dieser Abschnitt ist zu lang.}
+```
+
+| Option | Bedeutung |
+|---|---|
+| `author={Name, TT.MM.JJJJ}` | Autor und (optional) Datum; todonotes setzt beides als erste Zeile in die Notiz |
+| `color=green!20` | **erledigt** – diese Farbe ist dafür reserviert; ohne sie ist der Kommentar offen |
+| `inline` | Kommentar als Kasten im Text statt am Rand |
+
+Andere Optionen von todonotes (`size=…`, `noline`, eigene Farben …) bleiben unverändert stehen. Das Datum steckt im
+Autor, weil todonotes keine Option `date` kennt (eine unbekannte Option bräche das Übersetzen ab).
+
+- **Anlegen:** Text auswählen (oder Schreibmarke setzen), dann **Dokument ▸ Kommentare ▸ Kommentar** oder Strg+Alt+M.
+  Der Kommentar kommt hinter die Auswahl; in „Bearbeiten“ öffnet sich seine Sprechblase am rechten Rand, im Quelltext
+  steht `\todo[…]{` um die Auswahl. Beim ersten Kommentar fragt MatPerfekt nach dem Namen (**Mein Name**, gilt in
+  diesem Browser) und setzt todonotes in die Präambel.
+- **Bearbeiten:** Die Sprechblase zeigt Autor, Datum und Text (LaTeX); dort schreiben, **erledigt** abhaken oder mit ✕
+  löschen (Strg+Z holt ihn zurück). Klick auf die Marke im Text öffnet die Blase, Esc springt zurück in den Text.
+- **Alle Kommentare** listet offene und erledigte mit Autor, Datum und Zeile; die Auswahl springt hin.
+- **Quelltext:** `\todo` ist farbig hinterlegt (offen orange, erledigt grün), Strg+Leertaste schlägt `\todo` und
+  seine Optionen vor.
+- **Kommentare im PDF** schaltet die Option `disable` von todonotes: ohne sie stehen die Kommentare im PDF am Rand,
+  mit ihr nicht (so sieht die Endfassung aus).
+- **Prüfen** und die Leiste unten melden „N offene Kommentare“. **Einreichung (ZIP)** ist die Endfassung ohne
+  Kommentare: In der ZIP steht `paper.tex` ohne `\todo` und ohne todonotes, das PDF ist ohne sie übersetzt; das
+  Dokument im Projekt behält sie.
+
+**Rand der AALE-Vorlage** (geprüft 17.12.2026 mit pdfLaTeX): `aale.sty` setzt 170 mm Satzspiegel auf 210 mm Papier,
+rechts bleiben 20 mm. Die Vorgabe von article (`\marginparwidth` 65 pt + `\marginparsep` 11 pt ≈ 27 mm) ragt über das
+Blatt hinaus, Randnotizen wären abgeschnitten. Darum setzt MatPerfekt bei AALE-Dokumenten (Profil `todoMargin`)
+
+```latex
+\usepackage[textsize=tiny]{todonotes}% Kommentare (MatPerfekt); [disable,textsize=tiny]: nicht im PDF
+\setlength{\marginparwidth}{16mm}\setlength{\marginparsep}{2mm}% Randnotizen im schmalen Rand der Vorlage
+```
+
+Damit passen die Notizen (klein, aber lesbar); für lange Hinweise ist `inline` besser. Andere Vorlagen bekommen nur
+die erste Zeile.
+
+TeX Live: todonotes lädt TikZ (Paket `pgf`) und `xcolor`. Alle drei liegen unter `tex/<Kennung>/api/texlive/`
+(`scripts/tex-runtime.json`) und werden vorab geladen, sobald die Präambel todonotes lädt – auch ohne Vorlagenprofil
+(`todoPackages` in `src/paper/tex-engine.ts`).
+
+### Kommentare als Aufträge an Claude
+
+Kommentare eignen sich als Arbeitsliste für Claude (oder jeden anderen Helfer, der die Dateien liest): Klaus schreibt
+z. B. `\todo[author={Klaus, 17.12.2026}]{Claude: Absatz kürzen, Kernaussage behalten}` und bittet Claude, „die offenen
+Kommentare in paper.tex abzuarbeiten“. Abmachung dafür:
+
+- Claude sucht die `\todo` ohne `color=green!20`, ändert den Text an der Stelle und hakt den Kommentar danach ab
+  (`color=green!20` ergänzen), statt ihn zu löschen – so sieht Klaus, was erledigt ist, und löscht ihn selbst.
+- Rückfragen schreibt Claude als eigenen Kommentar daneben: `\todo[author={Claude, TT.MM.JJJJ}]{Frage: …}`.
+- Der Editor lädt die geänderte Datei neu (siehe unten) und zeigt die Sprechblasen sofort.
+
 ## Gemeinsam mit anderen Programmen (z. B. Claude)
 
 Ändert ein anderes Programm `paper.tex`, `literatur.bib`, `werte.tex` oder Bilder im Ordner, lädt der Editor sie neu
@@ -240,7 +304,7 @@ Dafür merkt sich `paper.mppaper.json` je Skript Zeitpunkt und Prüfsumme des Te
 
 - **PDF speichern** legt das zuletzt übersetzte PDF als `paper.pdf` neben das Dokument.
 - **Einreichung (ZIP)** speichert und übersetzt bei Bedarf und lädt eine ZIP mit allen Quellen, Bildern und dem PDF
-  herunter (ohne `paper.mppaper.json`). Die unterschriebenen Einverständniserklärungen kommen von Hand dazu
+  herunter (ohne `paper.mppaper.json`, ohne Kommentare – siehe „Kommentare“). Die unterschriebenen Einverständniserklärungen kommen von Hand dazu
   (Readme der Vorlage).
 - **Lizenz** wählt das Creative-Commons-Logo der Fußzeile (Vorgabe CC BY 4.0, wie die Readme empfiehlt). Achtung:
   `aale.sty` v0.26 schreibt in der Fußzeile immer „Creative Commons Attribution 4.0“, nur das Logo wechselt.
