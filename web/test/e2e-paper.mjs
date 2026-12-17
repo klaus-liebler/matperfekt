@@ -16,6 +16,7 @@ const server = dev ? await createServer({ server: { port, strictPort: true }, lo
 if (dev) await server.listen();
 const browser = await launch();
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: `http://localhost:${port}` });
 const page = await context.newPage();
 let failed = false;
 const check = (ok, msg) => { console.log(`${ok ? '✓' : '✗'} ${msg}`); if (!ok) failed = true; };
@@ -530,6 +531,106 @@ try {
   await page.click('.pp-bubble .pp-bubble-del');
   await page.waitForFunction(() => !document.querySelector('latex-app').doc.text.includes('\\todo'), null, { timeout: 5000 });
   check(await page.locator('.pp-bubble').count() === 0, 'Kommentar gelöscht');
+  // Zwischenablage (paper/clipboard.ts): echte Zwischenablage des Browsers, Kopieren/Einfügen in „Bearbeiten“ verlustfrei,
+  // text/plain ist LaTeX (Einfügen im Quelltext), Ausschneiden ist ein Rückgängig-Schritt, Word-HTML und Bilder einfügen
+  const CLIP = String.raw`\section{Zwischenablage}\label{sec:clip}
+
+Clip \textbf{fett}, \emph{kursiv}, \underline{unter}, \texttt{code}, H\textsubscript{2}O, $x^2$, Gleichung~\eqref{eq:clip}, Zitat~\cite{test2026},
+Hinweis\todo[author={Klaus Test, 17.12.2026},color=green!20]{Clip-Kommentar} und \LaTeX{}.
+
+\begin{equation}\label{eq:clip}
+  y = k x
+\end{equation}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.5\linewidth]{bilder/clip}
+  \caption{Clip-Bild}
+  \label{fig:clip}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Clip-Tabelle}
+  \label{tab:clip}
+  \begin{tabular}{l|r}
+    \textbf{A} & $b$ \\
+    1 & 2 \\
+  \end{tabular}
+\end{table}
+
+% Clip-Notiz
+
+Clip-Ende.`;
+  const docText = () => page.evaluate(() => document.querySelector('latex-app').doc.text);
+  const count = (t, x) => t.split(x).length - 1;
+  await cmd('Quelltext').click();
+  await page.evaluate(clip => { const m = document.querySelector('latex-app').monaco, model = m.getModel(), line = model.findMatches('\\end{document}', false, false, true, null, false)[0].range.startLineNumber;
+    m.executeEdits('e2e', [{ range: { startLineNumber: line, startColumn: 1, endLineNumber: line, endColumn: 1 }, text: clip + '\n\n' }]); }, CLIP);
+  await page.waitForFunction(c => document.querySelector('latex-app').doc.text.includes(c), CLIP, { timeout: 5000 });
+  await cmd('Bearbeiten').click();
+  await page.waitForSelector('.pp-doc h2:has-text("Zwischenablage")');
+  /** DOM-Auswahl von der Überschrift „Zwischenablage“ bis zum Ende von „Clip-Ende.“ (wie mit der Maus) */
+  const selectClip = () => page.evaluate(() => {
+    const h = [...document.querySelectorAll('.pp-doc > h2')].find(x => x.textContent.startsWith('Zwischenablage'));
+    const ends = [...document.querySelectorAll('.pp-doc > p')].filter(x => x.textContent === 'Clip-Ende.');
+    const r = document.createRange(); r.setStart(h, 0); r.setEnd(ends[0], ends[0].childNodes.length);
+    document.querySelector('.pp-doc').focus(); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+  });
+  const clipboard = () => page.evaluate(async () => { const out = {}; for (const it of await navigator.clipboard.read()) for (const t of it.types) out[t] = await (await it.getType(t)).text(); return out; });
+  await selectClip();
+  await page.keyboard.press('Control+c');
+  const cb = await clipboard();
+  check(cb['text/plain'] === CLIP, `Kopieren: text/plain ist der LaTeX-Quelltext ${cb['text/plain'] === CLIP ? '' : JSON.stringify(cb['text/plain']?.slice(0, 300))}`);
+  check(/data-pp="figure"/.test(cb['text/html'] ?? '') && /data-pp="todo"/.test(cb['text/html'] ?? '') && /<table/.test(cb['text/html'] ?? ''), 'Kopieren: text/html mit Abbildung, Kommentar, Tabelle');
+  const beforeClip = await docText();
+  await caretEnd('Clip-Ende.');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Control+v');
+  await page.waitForFunction(c => document.querySelector('latex-app').doc.text.split(c).length - 1 === 2, CLIP, { timeout: 5000 }).catch(() => {});
+  { const t = await docText(); check(count(t, CLIP) === 2, `Einfügen in „Bearbeiten“: Überschrift, Formatierung, Formeln, Zitat, Verweis, Kommentar, Gleichung, Abbildung, Tabelle (\\small), Kommentarzeile – LaTeX zeichengleich (${count(t, CLIP)}×) ${count(t, CLIP) === 2 ? '' : JSON.stringify(t.slice(t.lastIndexOf('Clip-Ende.') - 50))}`); }
+  check(await page.locator('.pp-bubble').count() === 2, 'eingefügter Kommentar hat seine Sprechblase');
+  await page.keyboard.press('Control+z'); await page.keyboard.press('Control+z');
+  await page.waitForFunction(b => document.querySelector('latex-app').doc.text === b, beforeClip, { timeout: 5000 }).catch(() => {});
+  check(await docText() === beforeClip, 'Rückgängig nimmt das Einfügen zurück');
+  // Ausschneiden: ein Schritt, rückgängig bringt alles zurück
+  await selectClip();
+  await page.keyboard.press('Control+x');
+  await page.waitForFunction(() => !document.querySelector('latex-app').doc.text.includes('Clip-Kommentar'), null, { timeout: 5000 }).catch(() => {});
+  check(!(await docText()).includes('bilder/clip'), 'Ausschneiden entfernt den Bereich');
+  await page.keyboard.press('Control+z');
+  await page.waitForFunction(b => document.querySelector('latex-app').doc.text === b, beforeClip, { timeout: 5000 }).catch(() => {});
+  check(await docText() === beforeClip, 'Ausschneiden ist ein Rückgängig-Schritt');
+  // Einfügen im Quelltext: das LaTeX aus der Zwischenablage
+  await cmd('Quelltext').click();
+  await page.evaluate(() => { const m = document.querySelector('latex-app').monaco, line = m.getModel().findMatches('\\end{document}', false, false, true, null, false)[0].range.startLineNumber; m.setPosition({ lineNumber: line, column: 1 }); m.focus(); });
+  await page.keyboard.press('Control+v');
+  await page.waitForFunction(c => document.querySelector('latex-app').doc.text.split(c).length - 1 === 2, CLIP, { timeout: 5000 }).catch(() => {});
+  check(count(await docText(), CLIP) === 2, 'Einfügen im Quelltext ergibt das LaTeX');
+  await page.keyboard.press('Control+z');
+  await page.waitForFunction(b => document.querySelector('latex-app').doc.text === b, beforeClip, { timeout: 5000 }).catch(() => {});
+  // Word-HTML und LaTeX-Text von außen
+  await cmd('Bearbeiten').click();
+  await page.evaluate(() => navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob(['<p>Aus Word: <b>fett</b> und <i>schräg</i></p><ul><li>Punkt</li></ul>'], { type: 'text/html' }), 'text/plain': new Blob(['Aus Word: fett und schräg'], { type: 'text/plain' }) })]));
+  await caretEnd('Clip-Ende.');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Control+v');
+  await page.waitForFunction(() => document.querySelector('latex-app').doc.text.includes('Aus Word: \\textbf{fett} und \\emph{schräg}'), null, { timeout: 5000 }).catch(() => {});
+  { const t = await docText(); check(t.includes('Aus Word: \\textbf{fett} und \\emph{schräg}') && /\\begin\{itemize\}\s*\\item Punkt/.test(t), 'HTML aus Word: fett, kursiv, Liste'); }
+  await page.evaluate(() => navigator.clipboard.writeText('Aus Overleaf: \\textbf{dick} mit $a_1$'));
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Control+v');
+  await page.waitForFunction(() => document.querySelector('latex-app').doc.text.includes('Aus Overleaf: \\textbf{dick} mit $a_1$'), null, { timeout: 5000 }).catch(() => {});
+  check((await docText()).includes('Aus Overleaf: \\textbf{dick} mit $a_1$'), 'LaTeX-Text von außen: durch den Parser (fett, Formel)');
+  // Bild aus der Zwischenablage → bilder/, Abbildung an der Schreibmarke
+  await page.evaluate(async () => { const c = document.createElement('canvas'); c.width = c.height = 8; c.getContext('2d').fillRect(0, 0, 4, 4);
+    const png = await new Promise(r => c.toBlob(r, 'image/png')); await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]); });
+  const figs = count(await docText(), '\\includegraphics');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Control+v');
+  await page.waitForFunction(n => document.querySelector('latex-app').doc.text.split('\\includegraphics').length - 1 > n, figs, { timeout: 10_000 }).catch(() => {});
+  { const t = await docText(), m = /\\includegraphics(\[[^\]]*\])?\{(bilder\/[^}]+)\}/g, all = [...t.matchAll(m)].map(x => x[2]); check(all.length > figs && all.some(f => !/clip|aufbau/.test(f)), `Bild aus der Zwischenablage als Abbildung in bilder/ (${all.join(', ')})`); }
   // Zweites Fenster: Laufzeit schon im Browser → sofort „bereit“, ohne Laden
   if (dev) {
     const page2 = await context.newPage();

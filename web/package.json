@@ -24,8 +24,10 @@
     "fetch:tex": "node scripts/fetch-tex.mjs"
   },
   "devDependencies": {
+    "@types/jsdom": "^30.0.0",
     "@types/node": "^26.6.11",
     "@types/w3c-web-usb": "^1.0.14",
+    "jsdom": "^29.1.1",
     "playwright": "^1.65.2",
     "typescript": "^5.9.3",
     "vite": "^8.4.1",

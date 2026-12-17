@@ -101,6 +101,27 @@ Entwicklertools, +M der Profilwechsel) noch Monaco. Die Formel im Quelltext lag 
 (in Edge und Chrome: Profil wechseln) und liegt jetzt auf Strg+Umschalt+4 – die Taste mit dem „$“. Der Test verbietet
 auch die bekannten Browser-Kürzel Strg+Umschalt+M/N/T/W/Q/B/O/I/J/C/K/Entf.
 
+## Zwischenablage
+
+Ausschneiden, Kopieren und Einfügen in „Bearbeiten“ sind verlustfrei, innerhalb eines Papers und zwischen zwei Papern
+(auch in zwei Fenstern): Auszeichnungen (fett, kursiv, unterstrichen, Schreibmaschine, Kapitälchen, hoch/tief),
+Überschriften mit Label, Listen, Formeln im Text und abgesetzt, Abbildungen (Datei, Breite, Unterschrift, Label),
+Tabellen (Spaltenformat, Linien, `\small`), `\cite`, `\ref`/`\eqref`, Fußnoten, URLs, Kommentare (`\todo` mit allen
+Optionen), Werte-Makros, LaTeX-Blöcke, Inline-LaTeX und Kommentarzeilen (`%`). Eingefügte unveränderte Blöcke stehen
+im Quelltext zeichengleich wie im Original (`src/paper/clipboard.ts`, Test `test/paper-clipboard.test.ts`).
+
+- **In die Zwischenablage** kommen zwei Formen: `text/html` mit jedem Element und allen seinen Angaben (für „Bearbeiten“,
+  zugleich lesbar für Word und Mailprogramme) und `text/plain` mit dem **LaTeX-Quelltext** des Ausschnitts. Einfügen im
+  Quelltext, in Overleaf oder einem Texteditor ergibt darum das echte LaTeX.
+- **Text, der wie LaTeX aussieht** (Befehle wie `\textbf{…}`, Umgebungen, `$…$`), fügt „Bearbeiten“ über den Parser ein:
+  bekannte Elemente werden zu Formatierung, Formeln, Tabellen …, Unbekanntes zu LaTeX-Blöcken. Anderer Text bleibt Text,
+  Sonderzeichen (`% & _ $ …`) maskiert der Editor beim Schreiben. **Strg+Umschalt+V** fügt immer als reinen Text ein.
+- **Aus Word, Google Docs und Browsern** kommen fett, kursiv, unterstrichen, hoch/tief, Überschriften, Listen und Tabellen
+  (Spalten `l`) mit, der Rest als Text. **Bilder** aus der Zwischenablage (Bildschirmfoto, „Bild kopieren“, Bilder in
+  Word-HTML) legt der Editor wie beim Hochladen unter `bilder/` ab und fügt eine Abbildung an der Schreibmarke ein.
+- **Ausschneiden** ist ein Rückgängig-Schritt (Strg+Z holt alles zurück). Bilddateien in `bilder/` bleiben dabei erhalten,
+  auch wenn ihre Abbildung ausgeschnitten wird.
+
 ## Quelle ⇄ PDF (SyncTeX)
 
 Wie in Overleaf: **Doppelklick ins PDF** springt im Quelltext an die Zeile von `paper.tex`, die die Stelle erzeugt hat.

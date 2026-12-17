@@ -2,6 +2,7 @@
 // Zitate und Verweise erscheinen wie im Dokument; alles, was sich nicht darstellen lässt, steht als LaTeX-Block mit
 // seinem Quelltext an seiner Stelle und lässt sich dort direkt bearbeiten (Klaus, 16.12.2026).
 // Das Dokument kommt aus latex-io.ts (parse) und geht dorthin zurück (serialize); unveränderte Blöcke bleiben zeichengenau.
+import { clipboardParser, clipboardSerializer, clipboardTextParser, htmlImages, sliceToLatex } from './clipboard';
 import { valueDisplay } from './paper-link';
 import { EditorState, NodeSelection, Plugin, Selection, TextSelection, type Command, type Transaction } from 'prosemirror-state';
 import { Decoration, DecorationSet, EditorView, type NodeView } from 'prosemirror-view';
@@ -482,8 +483,11 @@ export class PaperEditor {
       },
       handleDOMEvents: {
         drop: (view, e) => this.dropFiles(view, e.dataTransfer?.files, view.posAtCoords({ left: e.clientX, top: e.clientY })?.pos, e),
-        paste: (view, e) => this.dropFiles(view, e.clipboardData?.files, undefined, e),
+        paste: (view, e) => this.dropFiles(view, e.clipboardData?.files, undefined, e) || this.pastedImages(e),
       },
+      // Zwischenablage (clipboard.ts): eigenes HTML verlustfrei, LaTeX als Text, Word/Browser mit Grundformatierung
+      clipboardSerializer, clipboardParser, clipboardTextSerializer: slice => sliceToLatex(slice),
+      clipboardTextParser: (text, $context, plain) => clipboardTextParser(text, $context, plain),
       attributes: { class: 'pp-doc', spellcheck: 'true', lang: 'de' },
     });
     if (host.parentElement) this.rail = new CommentRail(this.view, host.parentElement);
@@ -522,6 +526,13 @@ export class PaperEditor {
       for (const p of paths) this.insertFigure(p);
     });
     return true;
+  }
+
+  /** Bilder als data:-Adressen im eingefügten HTML (Word, Browser): Text fügt ProseMirror ein, die Bilder kommen nach bilder/ */
+  private pastedImages(e: ClipboardEvent): boolean {
+    const images = htmlImages(e.clipboardData?.getData('text/html') ?? '');
+    if (images.length) setTimeout(() => void this.ctx.importImages(images).then(paths => { for (const p of paths) this.insertFigure(p); }));
+    return false;
   }
 
   /** Text laden (neuer Zustand, ohne Rückgängig-Verlauf) */
