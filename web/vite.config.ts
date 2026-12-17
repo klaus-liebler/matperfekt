@@ -15,7 +15,7 @@ const shipped = (board: string) => {
   return id ? { manifest: `firmware/${board}/${id}/manifest.json`, firmware: JSON.parse(readFileSync(new URL(`${id}/manifest.json`, root), 'utf8')).firmware as string } : { manifest: '', firmware: '' };
 };
 // LaTeX-Laufzeit für den Paper-Editor (scripts/fetch-tex.mjs)
-const texRelease = JSON.parse(readFileSync(new URL('./scripts/tex-runtime.json', import.meta.url), 'utf8')).releaseId as string;
+const texRelease = JSON.parse(readFileSync(new URL('./scripts/tex-runtime.json', import.meta.url), 'utf8')).servedId as string;
 const esp = shipped('esp32s3'), mega = shipped('mega2560'), g431 = shipped('stm32g431');
 
 export default defineConfig({

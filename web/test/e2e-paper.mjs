@@ -221,6 +221,19 @@ try {
   if (shots) await page.screenshot({ path: `${shots}/latex-tabelle.png` });
   if (shots) { await cmd('PDF-Vorschau').click(); await page.waitForSelector('.la-pdf-page'); await page.waitForTimeout(500); await page.screenshot({ path: `${shots}/latex-geruest-pdf.png` }); }
 
+  // Deutsche Silbentrennung: Format mit hyph-de-1996 (scripts/tex-format.mjs); aale.sty lädt babel mit ngerman
+  check(!/No hyphenation patterns were preloaded for\s+the language `German'/.test(s.log), 'Format bringt deutsche Trennmuster mit');
+  await cmd('Quelltext').click();
+  await page.waitForSelector('latex-app .la-monaco .monaco-editor');
+  await page.evaluate(() => { const d = document.querySelector('latex-app').doc; d.text = d.text.replace('\\section{Literatur}', '\\showhyphens{Regelungstechnik Silbentrennung Zustandsraumdarstellung}\n\n\\section{Literatur}'); });
+  const beforeHy = await page.evaluate(() => document.querySelector('latex-app').doc.pdfAt);
+  await tab('Dokument').click();
+  await cmd('Übersetzen').click();
+  s = await compiled(beforeHy);
+  const hy = s.log.replace(/\r?\n/g, '').match(/\[\] \S+ (Re-ge-lungs-tech-nik) (Sil-ben-tren-nung) (Zu-stands-raum-dar-stel-lung)/);
+  check(!!hy, `\\showhyphens trennt deutsch: ${hy ? hy.slice(1).join(' ') : s.log.split('\n').filter(l => /Regel|Re-ge/.test(l)).join(' | ')}`);
+  await page.evaluate(() => { const d = document.querySelector('latex-app').doc; d.text = d.text.replace(/\\showhyphens\{[^}]*\}\n\n/, ''); });
+
   // MatPerfekt-Grafiken (E1): Blockschaltbild, Schaltplan und Diagramm aus einem Skript als PDF, verknüpft, aktualisieren
   const ex = f => readFileSync(fileURLToPath(new URL(`../../examples/${f}`, import.meta.url)), 'utf8');
   const plot = t => `var t = new[] { 0.0, 1, 2, 3 };\nPlot(t, new[] { 0.0, 0.6, 0.85, 0.95 }, "y");\nTitle("${t}"); Xlabel("t in s"); Ylabel("Höhe h in cm");\n`;

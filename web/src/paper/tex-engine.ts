@@ -1,8 +1,8 @@
 // LaTeX im Browser: pdfLaTeX aus TeX Live 2026 als WebAssembly (Siglum, MIT, https://github.com/SiglumProject/siglum).
-// Siglum rechnet in einem eigenen Web Worker; die Oberfläche bleibt bedienbar. Die Laufzeit liegt unter public/tex/<releaseId>/
+// Siglum rechnet in einem eigenen Web Worker; die Oberfläche bleibt bedienbar. Die Laufzeit liegt unter public/tex/<servedId>/
 // (scripts/fetch-tex.mjs) und wird erst geladen, wenn das erste Paper übersetzt wird. Siglum legt WASM, Bündel und Pakete selbst
 // im Browser ab (Cache API, OPFS, IndexedDB); danach geht es ohne Netz. Pakete, die nicht im Bündel sind, fragt Siglum unter
-// tex/<releaseId>/api/texlive/<paket> nach: auf dem Server reicht nginx sie an den Paketproxy weiter (deploy/server/README.md).
+// tex/<servedId>/api/texlive/<paket> nach: auf dem Server reicht nginx sie an den Paketproxy weiter (deploy/server/README.md).
 import type { SiglumCompiler as Compiler } from '@siglum/engine';
 import workerUrl from '@siglum/engine/worker?url';
 
@@ -27,7 +27,10 @@ export const onTexProgress = (f: (stage: string, detail: string) => void) => { l
 
 async function create(): Promise<Compiler> {
   const { SiglumCompiler } = await import('@siglum/engine');
-  const base = texBase();
+  // Siglum legt Bündel und Zwischenstände im Browser unter einer Kennung ab, die es nur aus „…/releases/<Kennung>/“ in der
+  // Adresse liest (sonst immer „tl2026-r1“: ein neues Format, z. B. mit deutscher Silbentrennung, käme nie an). Darum diese
+  // Form; beim Abruf fällt „releases/<Kennung>/../..“ weg (Punktsegmente), es bleibt tex/<Kennung>/.
+  const base = `${texBase()}/releases/${__TEX_RELEASE__}/../..`;
   const c = new SiglumCompiler({
     workerUrl, wasmUrl: `${base}/wasm/busytex.wasm`, jsUrl: `${base}/wasm/busytex.js`, bundlesUrl: base, ctanProxyUrl: base, xzwasmUrl: `${base}/xzwasm.js`,
     // Bündel ganz laden statt Bereichsabrufe aus .raw: so liegen sie danach vollständig im Browser (offline)

@@ -12,22 +12,31 @@
 //   (.tar.xz) vom CTAN-Spiegel nach api/texlive/<paket>. Genau dort fragt Siglum nach (Paketproxy-Schnittstelle, docs/self-hosting.md
 //   von Siglum); auf dem Server reicht ein fehlendes Paket nginx an den Paketproxy weiter (deploy/server/README.md).
 //   "keep" in tex-runtime.json: nur diese Dateien (regulärer Ausdruck auf den Pfad im Archiv) behalten, z. B. bei noto (26 MB).
+//   "formatOnly": nur für das Format gebraucht (unten), nicht nach api/texlive.
+// - Format: pdflatex.fmt neu gebaut mit den Trennmustern aus "format" (deutsche Silbentrennung, scripts/tex-format.mjs),
+//   ersetzt das Bündel fmt-pdflatex. runtime.json bleibt die von Siglum (beschreibt deren Release).
+// Kennung (servedId, Ordnername unter public/tex/): aus Release, Format-Angaben und Paket-Prüfsummen. Ändert sich das Format,
+// ändert sie sich mit: der Server liefert tex/<Kennung>/ ein Jahr unveränderlich aus, und Siglum legt Bündel im Browser
+// unter dieser Kennung ab (src/paper/tex-engine.ts).
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { gunzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { parseTar, writeTar } from './tar.mjs';
+import { buildPdflatexFormat, bundleFile } from './tex-format.mjs';
 
 const web = resolve(import.meta.dirname, '..');
 const cfgPath = join(import.meta.dirname, 'tex-runtime.json');
 const cfg = JSON.parse(readFileSync(cfgPath, 'utf8'));
 const pin = process.argv.includes('--pin');
 const cache = join(web, '.cache/tex');
-const out = join(web, 'public/tex', cfg.releaseId);
 mkdirSync(cache, { recursive: true });
 
 const sha = b => createHash('sha256').update(b).digest('hex');
+const servedId = () => `tl2026-${sha(JSON.stringify([cfg.releaseId, cfg.format, cfg.format.packages.map(p => cfg.packages[p]?.sha256)])).slice(0, 16)}`;
+if (!pin && cfg.servedId !== servedId()) throw new Error(`servedId in tex-runtime.json passt nicht zu Release/Format (${servedId()}; npm run fetch:tex -- --pin)`);
+const out = () => join(web, 'public/tex', cfg.servedId);
 async function download(url) {
   const r = await fetch(url);
   if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
@@ -50,9 +59,10 @@ const expected = new Map(Object.entries(runtime.files).map(([p, f]) => [p, f.sha
 
 // Alte Fassungen entfernen, neue anlegen
 const texRoot = join(web, 'public/tex');
-if (existsSync(texRoot)) for (const d of readdirSync(texRoot)) if (d !== cfg.releaseId) rmSync(join(texRoot, d), { recursive: true, force: true });
-mkdirSync(join(out, 'wasm'), { recursive: true });
-mkdirSync(join(out, 'api/texlive'), { recursive: true });
+const outDir = join(texRoot, '.neu');
+rmSync(outDir, { recursive: true, force: true });
+mkdirSync(join(outDir, 'wasm'), { recursive: true });
+mkdirSync(join(outDir, 'api/texlive'), { recursive: true });
 
 const bundle = p => p.match(/^([^/]+)\.(data\.gz|meta\.json)$/)?.[1];
 let bytes = 0, count = 0;
@@ -62,11 +72,11 @@ for (const [path, data] of files) {
   if (b && cfg.skipBundles.includes(b)) continue;
   const want = expected.get(path);
   if (want && want.length === 64 && sha(data) !== want) throw new Error(`${path}: Prüfsumme weicht von runtime.json ab`);
-  mkdirSync(join(out, path, '..'), { recursive: true });
-  writeFileSync(join(out, path), data);
+  mkdirSync(join(outDir, path, '..'), { recursive: true });
+  writeFileSync(join(outDir, path), data);
   bytes += data.length; count++;
 }
-console.log(`Siglum ${cfg.release}: ${count} Dateien, ${(bytes / 1048576).toFixed(1)} MB → public/tex/${cfg.releaseId}/`);
+console.log(`Siglum ${cfg.release}: ${count} Dateien, ${(bytes / 1048576).toFixed(1)} MB`);
 
 // 2. TeX-Live-Pakete für die AALE-Vorlage
 let changed = false, pkgBytes = 0;
@@ -89,8 +99,39 @@ for (const [name, p] of Object.entries(cfg.packages)) {
     data = xz(writeTar(kept), ['-zc', '-6']);
     console.log(`  ${name}: ${kept.size} von ${all.size} Dateien behalten`);
   }
-  writeFileSync(join(out, 'api/texlive', name), data);
+  if (p.formatOnly) continue;
+  writeFileSync(join(outDir, 'api/texlive', name), data);
   pkgBytes += data.length;
 }
+console.log(`TeX-Live-Pakete: ${Object.values(cfg.packages).filter(p => !p.formatOnly).length}, ${(pkgBytes / 1048576).toFixed(1)} MB`);
+
+// 3. Format mit deutscher Silbentrennung (scripts/tex-format.mjs)
+if (cfg.servedId !== servedId()) { cfg.servedId = servedId(); changed = true; }
 if (changed) writeFileSync(cfgPath, JSON.stringify(cfg, null, 2) + '\n');
-console.log(`TeX-Live-Pakete: ${Object.keys(cfg.packages).length}, ${(pkgBytes / 1048576).toFixed(1)} MB`);
+const fmtCache = join(cache, `pdflatex-${cfg.servedId}.fmt`);
+if (!existsSync(fmtCache)) {
+  const extra = new Map();
+  for (const name of cfg.format.packages)
+    for (const [path, data] of parseTar(xz(readFileSync(join(cache, `${name}.tar.xz`)), ['-dc'])))
+      if (/^tex\//.test(path)) extra.set(`/texlive/texmf-dist/${path}`, data);
+  const stockDat = bundleFile(outDir, 'extra', '/texlive/texmf-dist/texmf-var/tex/generic/config/language.dat').toString('utf8');
+  const t0 = Date.now(), { fmt, log } = await buildPdflatexFormat(outDir, extra, `${stockDat}${cfg.format.languageDat.join('\n')}\n`);
+  for (const l of cfg.format.languageDat.filter(l => !l.startsWith('%')).map(l => l.split(' ')[0]))
+    if (!new RegExp(`\\\\l@${l}=`).test(log)) throw new Error(`Format: Sprache ${l} fehlt im Protokoll`);
+  writeFileSync(fmtCache, fmt);
+  console.log(`Format pdflatex.fmt mit ${cfg.format.languageDat.filter(l => !l.startsWith('%')).length} weiteren Sprachen gebaut (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+}
+const fmt = readFileSync(fmtCache), fmtDir = '/texlive/texmf-dist/texmf-var/web2c/pdftex';
+writeFileSync(join(outDir, 'fmt-pdflatex.data.gz'), gzipSync(fmt, { level: 9 }));
+writeFileSync(join(outDir, 'fmt-pdflatex.meta.json'), JSON.stringify({ name: 'fmt-pdflatex', files: [{ path: fmtDir, name: 'pdflatex.fmt', start: 0, end: fmt.length }], totalSize: fmt.length }, null, 2));
+const bundlesJson = JSON.parse(readFileSync(join(outDir, 'bundles.json'), 'utf8'));
+bundlesJson.bundles['fmt-pdflatex'].size = fmt.length;
+writeFileSync(join(outDir, 'bundles.json'), JSON.stringify(bundlesJson, null, 2));
+const manifest = JSON.parse(readFileSync(join(outDir, 'file-manifest.json'), 'utf8'));
+manifest[`${fmtDir}/pdflatex.fmt`].end = fmt.length;
+writeFileSync(join(outDir, 'file-manifest.json'), JSON.stringify(manifest, null, 2));
+
+// Fertig: alte Fassungen weg, neue an ihren Platz
+for (const d of readdirSync(texRoot)) if (d !== '.neu') rmSync(join(texRoot, d), { recursive: true, force: true });
+renameSync(outDir, out());
+console.log(`→ public/tex/${cfg.servedId}/`);

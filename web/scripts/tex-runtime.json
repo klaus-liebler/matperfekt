@@ -54,6 +54,23 @@
     },
     "booktabs": {
       "sha256": "a5a9ed5c865f6aad4cd197f189f796f87b272bf9e0ebd2851debca2eef5fb613"
+    },
+    "hyphen-german": {
+      "formatOnly": true,
+      "sha256": "2bbfc00f6362b8ff525f902c1b5de47bbbb8cba8840a2ccfaf6591daa748ab12"
     }
-  }
+  },
+  "format": {
+    "_": "Trennmuster, die ins Format pdflatex.fmt kommen (Zeilen für language.dat; Dateien aus den Paketen). Klaus, 17.12.2026: deutsche Silbentrennung, \\usepackage[ngerman]{babel}.",
+    "packages": [
+      "hyphen-german"
+    ],
+    "languageDat": [
+      "% from hyphen-german (MatPerfekt):",
+      "german loadhyph-de-1901.tex",
+      "ngerman loadhyph-de-1996.tex",
+      "swissgerman loadhyph-de-ch-1901.tex"
+    ]
+  },
+  "servedId": "tl2026-daaec20630e5900c"
 }

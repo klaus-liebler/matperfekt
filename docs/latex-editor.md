@@ -83,8 +83,12 @@ Quelltext zur Zeile). **Protokoll** zeigt die ganze Ausgabe von LaTeX. **Prüfen
 - Verweise auf Labels, die es nicht gibt, Bilder ohne Unterschrift oder Label, fehlende Bilddateien,
 - Bilder unter 200 dpi bei der eingestellten Breite (empfohlen sind 300 dpi).
 
-Bekannte Grenze: Das pdfLaTeX im Browser hat keine deutschen Trennmuster (Hinweis „No hyphenation patterns … German“);
-der Umbruch kann deshalb etwas anders ausfallen als mit einer lokalen TeX-Installation.
+Silbentrennung: Das pdfLaTeX im Browser trennt Deutsch wie TeX Live (`\usepackage[ngerman]{babel}`, die AALE-Vorlage
+setzt `ngerman` selbst; auch `german` für alte Rechtschreibung und `swissgerman`). Das Format von Siglum kennt nur
+Englisch; `npm run fetch:tex` baut es deshalb mit den Trennmustern aus `hyphen-german` (hyph-de-1996 u. a.) neu, mit
+derselben `busytex.wasm` wie im Browser (`web/scripts/tex-format.mjs`, Angaben unter `format` in `tex-runtime.json`). Weitere
+Sprachen: Paket unter `packages` mit `"formatOnly": true`, Zeilen für `language.dat` unter `format`, dann
+`npm run fetch:tex -- --pin` (neue Kennung des Laufzeit-Ordners).
 
 ## Literatur (BibTeX)
 
