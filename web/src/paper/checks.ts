@@ -75,6 +75,13 @@ export async function checkPaper(d: PaperDoc): Promise<TexProblem[]> {
   const out: TexProblem[] = [], text = uncomment(d.text), file = d.file?.slice(d.folder.length), p = d.profile;
   const warn = (message: string, i?: number) => out.push({ severity: 'warning', message, file, line: i === undefined ? undefined : lineAt(text, i) });
   if (p && d.pages && d.pages > p.pageLimit) warn(`${d.pages} Seiten: erlaubt sind ${p.pageLimit} (${p.title})`);
+  // Korrigierte Stildatei der Vorlage (Profil styFix): sichtbar halten, bis die Tagung sie behebt
+  const sty = p?.styFix && d.folder + p.styFix.file;
+  if (sty && project.files.includes(sty)) {
+    const s = await project.read(sty);
+    if (s.includes('MatPerfekt-Korrektur')) out.push({ severity: 'warning', message: `Hinweis: ${p!.styFix!.note}`, file: p!.styFix!.file });
+    else if (s.replace(/\r\n/g, '\n').includes(p!.styFix!.find)) out.push({ severity: 'warning', message: `${p!.styFix!.file} ist unkorrigiert: Tabellen brechen mit „Extra }, or forgotten $“ ab. Vorlage neu laden (Reiter Dokument ▸ Vorlage laden) oder die Stelle wie in docs/latex-editor.md ändern.`, file: p!.styFix!.file });
+  }
   const body = text.indexOf('\\begin{document}');
   if (p && body >= 0) {
     if (!/\\abstract\{\s*\S/.test(text)) warn('Zusammenfassung fehlt (\\abstract{…})');

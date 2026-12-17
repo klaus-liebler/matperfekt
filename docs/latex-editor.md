@@ -132,9 +132,44 @@ als PDF.
 
 ## Was MatPerfekt an der AALE-Vorlage ändert
 
-Nur eines, beim Anlegen sichtbar in der Präambel: `aale.sty` v0.26 definiert Tabellen mit Code aus einer alten
-`array.sty`; seit LaTeX 2024 bricht damit jede Tabelle mit „Extra }, or forgotten $“ ab (auch in MiKTeX und TeX Live
-lokal). Zwei Zeilen um `\usepackage{aale}` stellen die aktuelle Fassung wieder her und behalten die kleine Tabellenschrift.
+Nur eines, und zwar sichtbar in `aale.sty` selbst (Klaus, 17.12.2026: Stildatei korrigieren, nichts verstecken): Beim
+Anlegen eines Papers ersetzt MatPerfekt in der kopierten `aale.sty` die Zeilen 434–437 durch eine kommentierte Korrektur
+(`% MatPerfekt-Korrektur …`, das Original bleibt auskommentiert stehen). Der Dialog nach dem Anlegen meldet das, und
+**Prüfen** zeigt es als Hinweis, solange die Korrektur in der Datei steht. `paper.tex` bleibt wie `template.tex`.
+Profil: `styFix` in `web/src/paper/templates/aale-2027.json`, Umsetzung `fixStyle` in `web/src/paper/profile.ts`.
+Ist die Stelle in einer künftigen Vorlage behoben, ändert MatPerfekt nichts und sagt das.
+
+Papers, die vor dem 17.12.2026 mit MatPerfekt angelegt wurden, haben stattdessen zwei Zeilen um `\usepackage{aale}`
+(„MatPerfekt: Tabellen-Korrektur“); sie funktionieren weiter und können nach dem Korrigieren der `aale.sty` entfallen.
+
+### Meldung an die AALE (beirat@vfaale.de)
+
+> **Betreff:** aale.sty v0.26 (Vorlage 2027): Tabellen brechen mit aktuellem LaTeX ab
+>
+> In `aale.sty` v0.26 vom 20.11.2025 (Latex_Template_2027.zip) definieren die Zeilen 434–437 `\@tabular` neu:
+>
+> ```latex
+> \def\@tabular{\leavevmode
+>   \hbox \bgroup\tablefont $\col@sep\tabcolsep \let\d@llarbegin\begingroup%$
+>                                     \let\d@llarend\endgroup
+>   \@tabarray}
+> ```
+>
+> Das ist die Definition aus einer älteren `array.sty`, ergänzt um `\tablefont`. Seit dem LaTeX-Release 2024 (Umbau von
+> `array.sty` für Tagged PDF) schließt `\endtabular` eine Gruppe mehr, als diese alte Definition öffnet. Jede
+> `tabular`-Umgebung bricht deshalb mit „! Extra }, or forgotten $.“ ab – nachvollziehbar mit MiKTeX 26.5 und TeX Live
+> 2026 schon am Beispiel einer einzigen Tabelle.
+>
+> Vorschlag: die vier Zeilen ersetzen durch
+>
+> ```latex
+> \let\aale@arraytabular\@tabular
+> \def\@tabular{\tablefont\aale@arraytabular}
+> ```
+>
+> Damit bleibt die aktuelle Definition aus `array.sty` erhalten, und `\tablefont` (`\scriptsize`) gilt wie bisher nur
+> innerhalb der Tabellenumgebung. Getestet mit MiKTeX 26.5 (pdfLaTeX) und TeX Live 2026: Beispiel der Vorlage und ein
+> Beitrag mit fünf Tabellen übersetzen fehlerfrei; die Tabellen stehen weiter in `\tablefont`.
 
 ## Server
 

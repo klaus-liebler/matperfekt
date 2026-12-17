@@ -10,8 +10,8 @@ export const PROFILES: Profile[] = [aale2027];
 export const profileById = (id: string | undefined) => PROFILES.find(p => p.id === id);
 
 /** Editor-Zustand neben paper.tex (paper.mppaper.json) */
-/** graphics: verknüpfte MatPerfekt-Grafiken (paper/mp-graphics.ts) */
-export interface PaperMeta { profile: string; bib: string; license: string; version: 1; graphics?: GraphicLink[] }
+/** graphics: verknüpfte MatPerfekt-Grafiken (paper/mp-graphics.ts); scripts: Skripte mit Paper.… (paper/paper-link.ts) */
+export interface PaperMeta { profile: string; bib: string; license: string; version: 1; graphics?: GraphicLink[]; scripts?: string[] }
 export const META_FILE = 'paper.mppaper.json';
 export const MAIN_FILE = 'paper.tex';
 export const BIB_FILE = 'literatur.bib';
@@ -30,17 +30,25 @@ export async function readTemplateZip(profile: Profile, zip: Uint8Array): Promis
   return { profile, files, templateTex: new TextDecoder().decode(files.get('template.tex')) };
 }
 
-/** Präambel der Vorlage mit der Kompatibilitätskorrektur des Profils */
+/** Präambel der Vorlage (unverändert; Korrekturen stehen sichtbar in der Stildatei, styFix) */
 export function preambleOf(t: Template): string {
   const tex = t.templateTex, end = tex.indexOf('\\begin{document}');
   if (end < 0) throw new Error('template.tex hat kein \\begin{document}');
-  let pre = tex.slice(0, end);
-  const use = `\\usepackage{${t.profile.stylePackage}}`, at = pre.indexOf(use);
-  if (at >= 0 && t.profile.compatFix) {
-    const lineEnd = pre.indexOf('\n', at);
-    pre = pre.slice(0, at) + t.profile.compatFix.before + '\n' + pre.slice(at, lineEnd + 1) + t.profile.compatFix.after + '\n' + pre.slice(lineEnd + 1);
-  }
-  return pre;
+  return tex.slice(0, end);
+}
+
+/**
+ * Korrektur der Stildatei (Profil styFix): die betroffenen Zeilen auskommentiert, Begründung und Ersatz mit
+ * „% MatPerfekt-Korrektur“ an der Stelle. note: Hinweis für den Import-Dialog; undefined, wenn nichts zu tun war.
+ */
+export function fixStyle(p: Profile, file: string, data: Uint8Array): { data: Uint8Array; note?: string } {
+  const f = p.styFix;
+  if (!f || f.file !== file) return { data };
+  const text = new TextDecoder().decode(data), crlf = text.includes('\r\n'), lf = text.replace(/\r\n/g, '\n');
+  if (lf.includes('MatPerfekt-Korrektur')) return { data };
+  if (!lf.includes(f.find)) return { data, note: `${file}: die bekannte Stelle (Tabellen) ist nicht mehr da – vermutlich hat die AALE sie behoben, MatPerfekt ändert nichts.` };
+  const fixed = lf.replace(f.find, f.replace);
+  return { data: new TextEncoder().encode(crlf ? fixed.replace(/\n/g, '\r\n') : fixed), note: f.note };
 }
 
 /** Text eines neuen Papers: Präambel der Vorlage, Gerüst mit Zusammenfassung, Stichwörtern, Einleitung und Literatur */
@@ -66,7 +74,7 @@ Hier beginnt der Text.
 `;
 }
 
-/** Beispielpaper der Vorlage (template.tex) mit der Kompatibilitätskorrektur */
+/** Beispielpaper der Vorlage (template.tex) */
 export function examplePaperTex(t: Template): string {
   return preambleOf(t) + t.templateTex.slice(t.templateTex.indexOf('\\begin{document}'));
 }
@@ -77,7 +85,9 @@ export function paperFiles(t: Template, tex: string): { files: Map<string, strin
   for (const f of t.profile.copyFiles) {
     const data = t.files.get(f);
     if (!data) { warnings.push(`${f} fehlt in der Vorlage`); continue; }
-    files.set(f, data);
+    const fixed = fixStyle(t.profile, f, data);
+    files.set(f, fixed.data);
+    if (fixed.note) warnings.push(fixed.note);
     if (t.profile.epsToPdf && f.endsWith('.eps')) {
       try {
         const r = epsToPdf(data);

@@ -6,8 +6,22 @@
   "source": "https://www.vfaale.de/AALE/Hinweise-fuer-Autoren-und-Gutachter/",
   "zipName": "Latex_Template_2027.zip",
   "zipRoot": "Latex/",
-  "requiredFiles": ["aale.sty", "template.tex", "logo.eps"],
-  "copyFiles": ["aale.sty", "logo.eps", "Logos_Lizenz/by.eps", "Logos_Lizenz/by-sa.eps", "Logos_Lizenz/by-nd.eps", "Logos_Lizenz/by-nc.eps", "Logos_Lizenz/by-nc-sa.eps", "Logos_Lizenz/by-nc-nd.eps", "Readme.txt"],
+  "requiredFiles": [
+    "aale.sty",
+    "template.tex",
+    "logo.eps"
+  ],
+  "copyFiles": [
+    "aale.sty",
+    "logo.eps",
+    "Logos_Lizenz/by.eps",
+    "Logos_Lizenz/by-sa.eps",
+    "Logos_Lizenz/by-nd.eps",
+    "Logos_Lizenz/by-nc.eps",
+    "Logos_Lizenz/by-nc-sa.eps",
+    "Logos_Lizenz/by-nc-nd.eps",
+    "Readme.txt"
+  ],
   "epsToPdf": true,
   "documentClass": "article",
   "stylePackage": "aale",
@@ -19,7 +33,18 @@
   "tableName": "Tabelle",
   "abstract": "\\abstract{…} nach \\maketitle (Überschrift „Zusammenfassung“)",
   "keywords": "\\keywords{…} vor dem Text (Überschrift „Stichwörter“, englisch „Keywords“)",
-  "titleCommands": ["title", "runningtitle", "subtitle", "author", "affil", "confno", "confdate", "confyear", "confplace", "logofile"],
+  "titleCommands": [
+    "title",
+    "runningtitle",
+    "subtitle",
+    "author",
+    "affil",
+    "confno",
+    "confdate",
+    "confyear",
+    "confplace",
+    "logofile"
+  ],
   "headings": 4,
   "bibliography": "thebibliography von Hand (template.tex); aale.sty setzt sie in \\scriptsize ohne eigene Überschrift, Nummern [1] …",
   "bibStyle": "unsrt",
@@ -27,24 +52,55 @@
   "pageLimit": 10,
   "license": "CC BY 4.0 empfohlen (Readme.txt); anderes Modell: passendes EPS aus Logos_Lizenz als logo.eps",
   "licenses": [
-    { "id": "by", "label": "CC BY 4.0 (empfohlen)" },
-    { "id": "by-sa", "label": "CC BY-SA 4.0" },
-    { "id": "by-nd", "label": "CC BY-ND 4.0" },
-    { "id": "by-nc", "label": "CC BY-NC 4.0" },
-    { "id": "by-nc-sa", "label": "CC BY-NC-SA 4.0" },
-    { "id": "by-nc-nd", "label": "CC BY-NC-ND 4.0" }
+    {
+      "id": "by",
+      "label": "CC BY 4.0 (empfohlen)"
+    },
+    {
+      "id": "by-sa",
+      "label": "CC BY-SA 4.0"
+    },
+    {
+      "id": "by-nd",
+      "label": "CC BY-ND 4.0"
+    },
+    {
+      "id": "by-nc",
+      "label": "CC BY-NC 4.0"
+    },
+    {
+      "id": "by-nc-sa",
+      "label": "CC BY-NC-SA 4.0"
+    },
+    {
+      "id": "by-nc-nd",
+      "label": "CC BY-NC-ND 4.0"
+    }
   ],
   "submission": "ZIP mit allen Quelldateien (TeX-Datei und alle Bilder), der erzeugten PDF und den unterschriebenen Einverständniserklärungen (Readme.txt)",
-  "texPackages": ["babel-german", "noto", "notomath", "newtx", "inconsolata", "caption", "fontaxes", "xkeyval", "upquote", "kastrup"],
-  "compatFix": {
-    "why": "aale.sty v0.26 definiert \\@tabular mit der alten Fassung aus array.sty um (für \\tablefont). Seit LaTeX 2024 schließt \\endtabular eine Gruppe mehr (Tagging): jede Tabelle gibt „Extra }, or forgotten $“. Die Korrektur stellt das aktuelle \\@tabular wieder her und setzt \\tablefont davor. Geprüft mit MiKTeX 26.5 und TeX Live 2026 (Siglum).",
-    "before": "\\RequirePackage{array}\\makeatletter\\let\\mp@tabular\\@tabular\\makeatother % MatPerfekt: Tabellen-Korrektur (s. u.)",
-    "after": "\\makeatletter\\def\\@tabular{\\tablefont\\mp@tabular}\\makeatother % MatPerfekt: aale.sty v0.26 und LaTeX ab 2024 (Tabellen)"
-  },
+  "texPackages": [
+    "babel-german",
+    "noto",
+    "notomath",
+    "newtx",
+    "inconsolata",
+    "caption",
+    "fontaxes",
+    "xkeyval",
+    "upquote",
+    "kastrup"
+  ],
   "openQuestions": [
     "Welcher BibTeX-Stil? Die Vorlage hat keine .bst; MatPerfekt nimmt unsrt.",
     "Die Fußzeile in aale.sty nennt immer „Creative Commons Attribution 4.0“, auch wenn man ein anderes Logo wählt (Readme.txt sagt nur: Logo tauschen).",
     "template.tex bindet ein Bild „warn“ ein, das nicht in der ZIP liegt.",
-    "Die Tabellen-Korrektur (compatFix) sollte an die AALE (Prof. Jäkel) gemeldet werden."
-  ]
+    "Die Tabellen-Korrektur in aale.sty (styFix) an die AALE melden (beirat@vfaale.de, Text in docs/latex-editor.md)."
+  ],
+  "styFix": {
+    "file": "aale.sty",
+    "why": "aale.sty v0.26 (Zeilen 434–437) definiert \\@tabular mit Code aus einer alten array.sty um, nur um \\tablefont einzufügen. Seit LaTeX 2024 schließt \\endtabular eine Gruppe mehr (Tagging-Umbau in array.sty); mit der alten Definition bricht jede Tabelle mit „Extra }, or forgotten $“ ab. Geprüft mit MiKTeX 26.5 und TeX Live 2026 (Siglum).",
+    "find": "\\def\\@tabular{\\leavevmode\n  \\hbox \\bgroup\\tablefont $\\col@sep\\tabcolsep \\let\\d@llarbegin\\begingroup%$\n                                    \\let\\d@llarend\\endgroup\n  \\@tabarray}\n",
+    "replace": "% MatPerfekt-Korrektur (17.12.2026): Die folgenden vier auskommentierten Zeilen (Original aus aale.sty v0.26) stammen\n% aus einer alten array.sty. Seit LaTeX 2024 schließt \\endtabular eine Gruppe mehr, jede Tabelle bricht dann mit\n% „Extra }, or forgotten $“ ab. Korrektur: die aktuelle Definition aus array.sty behalten und \\tablefont davor\n% setzen (wirkt nur innerhalb der Tabellenumgebung). Gemeldet an die AALE, siehe MatPerfekt docs/latex-editor.md.\n%\\def\\@tabular{\\leavevmode\n%  \\hbox \\bgroup\\tablefont $\\col@sep\\tabcolsep \\let\\d@llarbegin\\begingroup%$\n%                                    \\let\\d@llarend\\endgroup\n%  \\@tabarray}\n\\let\\mp@tabular\\@tabular\n\\def\\@tabular{\\tablefont\\mp@tabular}\n",
+    "note": "aale.sty korrigiert (MatPerfekt-Korrektur, Zeilen 434–437): Tabellen brachen seit LaTeX 2024 mit „Extra }, or forgotten $“ ab. Die Änderung steht kommentiert in aale.sty; Meldung an die AALE: docs/latex-editor.md."
+  }
 }
