@@ -104,7 +104,9 @@ class RawView extends Block {
   private ta: HTMLTextAreaElement & { resize(): void };
   constructor(node: PNode, view: EditorView, getPos: () => number | undefined) {
     super(node, view, getPos, 'pp-raw');
-    this.dom.dataset.title = 'LaTeX';
+    this.dom.dataset.title = node.attrs.why ? 'LaTeX ⓘ' : 'LaTeX';
+    // Warum der Block nicht als Tabelle o. Ä. erscheint (z. B. „\multicolumn wird nicht unterstützt“)
+    if (node.attrs.why) this.dom.title = `Als LaTeX-Block, weil: ${node.attrs.why}`;
     this.ta = codeArea(node.attrs.text, v => this.set({ text: v }), this.out) as HTMLTextAreaElement & { resize(): void };
     this.dom.append(this.ta);
   }
@@ -364,7 +366,7 @@ class TableView implements NodeView {
     // Reihenfolge nur bei Bedarf neu: jedes Umhängen der Tabelle würde ProseMirrors Zellen kurz aus dem Dokument nehmen
     const order = [...(a.caption != null && a.captionTop ? [this.cap] : []), this.table, ...(a.caption != null && !a.captionTop ? [this.cap] : []), this.foot];
     if (order.length !== this.dom.children.length || order.some((e, k) => this.dom.children[k] !== e)) this.dom.replaceChildren(...order);
-    this.table.className = (a.bottom as string[]).map(r => 'pp-b-' + r.replace(/^\\/, '').replace(/[^a-z].*$/, '')).join(' ');
+    this.table.className = [...(a.bottom as string[]).map(r => 'pp-b-' + r.replace(/^\\/, '').replace(/[^a-z].*$/, '')), ...(a.size ? [`pp-size-${a.size}`] : [])].join(' ');
     // Spaltenbreiten nach p{x\linewidth}, Ausrichtung nach l/c/r
     const shares = cols.map(c => widthShare(c.width)), fixed = shares.every(x => x !== undefined) && shares.length > 0;
     this.table.style.width = fixed ? `${Math.min(100, shares.reduce((s, x) => s + x!, 0) * 100)}%` : '';
@@ -390,7 +392,7 @@ export function cellAlignDecorations(doc: PNode): DecorationSet {
     node.forEach((row, rowOff) => {
       let p = pos + 1 + rowOff + 1;
       row.forEach((cell, _o, k) => {
-        const c = cols[k], cls = !c ? '' : c.width ? 'pp-p' : c.align === 'c' ? 'pp-c' : c.align === 'r' ? 'pp-r' : '';
+        const c = cols[k], cls = !c ? '' : c.align === 'c' ? 'pp-c' : c.align === 'r' ? 'pp-r' : c.width && !c.ragged ? 'pp-p' : '';
         if (cls) decos.push(Decoration.node(p, p + cell.nodeSize, { class: cls }));
         p += cell.nodeSize;
       });

@@ -80,7 +80,8 @@ b & & 4
     for (const body of [
       '\\begin{table}\\begin{tabular}{ll}\\multicolumn{2}{c}{x}\\\\ a & b\\end{tabular}\\end{table}',
       '\\begin{table}\\begin{tabular}{ll}a & b % Kommentar\n\\\\\\end{tabular}\\end{table}',
-      '\\begin{table}\\small\\begin{tabular}{ll}a & b\\end{tabular}\\end{table}',
+      // \small allein geht seit 17.12.2026 (AALE-Tabellen); weiterer Inhalt daneben nicht
+      '\\begin{table}\\small\\vspace{2pt}\\begin{tabular}{ll}a & b\\end{tabular}\\end{table}',
       '\\begin{table}\\begin{tabular}{*{2}{c}}a & b\\end{tabular}\\end{table}',
     ]) {
       expect(tableOf(doc(body))).toBeUndefined();

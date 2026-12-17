@@ -34,8 +34,12 @@ Umschalten im Reiter **Dokument ▸ Ansicht**:
   Zitaten, Formeln), Tab/Umschalt+Tab wechselt die Zelle, Unterschrift und Label darüber bzw. darunter, Spaltenformat
   (z. B. `p{0.21\linewidth}p{0.22\linewidth}p{0.51\linewidth}`) als Feld. Spaltenbreiten `p{x\linewidth}` und
   Ausrichtung `l`/`c`/`r` sind in der Darstellung sichtbar, ebenso die Linien `\toprule`, `\midrule`, `\bottomrule`
-  (booktabs) und `\hline`; Abstände wie `\\[2pt]` bleiben erhalten. Tabellen mit `\multicolumn`, `\multirow`,
-  Kommentaren oder weiterem Inhalt in der Umgebung (z. B. `\small`) bleiben LaTeX-Block.
+  (booktabs) und `\hline`; Abstände wie `\\[2pt]` bleiben erhalten. Eine Schriftgröße in der Umgebung (`\small`,
+  `\footnotesize` …) gilt auch in der Darstellung; `>{\raggedright\arraybackslash}p{…}` ist linksbündig, `p{…}` sonst
+  Blocksatz. Befehle in Zellen, die der Editor nicht kennt (`\textsuperscript{2}`, `\-` …), stehen dort als kleine
+  LaTeX-Marke. Tabellen mit `\multicolumn`, `\multirow`, Kommentaren, `tabularx` oder weiterem Inhalt in der Umgebung
+  bleiben LaTeX-Block; der Grund steht im Tooltip des Blocks („LaTeX ⓘ“). Alle Tabellen der AALE-Paper in
+  factory_in_a_box erscheinen als Tabelle (Testfälle: `web/test/fixtures/aale-tabellen/`).
 - **Quelltext**: `paper.tex` und `literatur.bib` im Code-Editor (Hervorhebung für LaTeX und BibTeX). Autovervollständigung
   (Strg+Leertaste oder von selbst): Labels nach `\ref{`/`\eqref{`, Literatur nach `\cite{` (Schlüssel und Titel, auch
   nach Komma), Bilder nach `\includegraphics{`, `.tex`-Dateien nach `\input{`, Umgebungen nach `\begin{`, häufige Befehle

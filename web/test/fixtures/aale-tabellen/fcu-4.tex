@@ -1,0 +1,17 @@
+\begin{table}[htbp]
+\centering
+\small
+\caption{Gefundene und behobene Schwachstellen (Auswahl) und das Verfahren, das sie aufgedeckt hat.}
+\label{tab:befunde}
+\begin{tabular}{p{0.22\linewidth}p{0.52\linewidth}p{0.20\linewidth}}
+\toprule
+\textbf{Komponente} & \textbf{Befund} & \textbf{Aufgedeckt durch} \\
+\midrule
+WebSocket-Dekodierer & 64-Bit-Länge eines Fortsetzungsrahmens überlief die Größenprüfung; Schreiben hinter den Puffer möglich & AFL++ (30 min) \\[2pt]
+HTTPS-Server & Verbindungen ohne abgeschlossenen Handshake sperrten die Weboberfläche aus (Slowloris) & Penetrationstest in Renode \\[2pt]
+wolfSSL 5.9.4, RSA-OAEP & Freigabe einer Stack-Adresse in den statischen Pool bei der gewählten Konfiguration & Pool-Zähler im Host-Test \\[2pt]
+wolfSSL 5.9.4, RSA-Entschlüsselung & Überlappendes memcpy & AddressSanitizer \\[2pt]
+SPS-Lader & Ungeprüftes Befehlsbudget aus dem Abbild blockierte die VM für Minuten & AFL++ \\[2pt]
+\bottomrule
+\end{tabular}
+\end{table}

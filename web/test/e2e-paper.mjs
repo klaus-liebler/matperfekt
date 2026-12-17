@@ -238,6 +238,28 @@ try {
   await cmd('Spalte löschen').click();
   await page.waitForFunction(() => document.querySelectorAll('.pp-table tr:nth-child(2) td').length === 3, null, { timeout: 5000 });
   check((await aligns()).every(r => r === 'pp-p|pp-p|pp-p'), 'Spalte gelöscht: Klassen wie vorher');
+
+  // Tabellen aus den AALE-Papern (test/fixtures/aale-tabellen): \small, >{\raggedright}p, Escapes – als echte Tabellen;
+  // eine mit \multicolumn bleibt LaTeX-Block und nennt den Grund im Tooltip
+  const aale = ['fcu-1', 'fcu-3'].map(f => readFileSync(fileURLToPath(new URL(`./fixtures/aale-tabellen/${f}.tex`, import.meta.url)), 'utf8').replace(/\r\n/g, '\n'));
+  const multi = '\\begin{table}[htbp]\n\\centering\n\\begin{tabular}{ll}\n\\multicolumn{2}{c}{Kopf} \\\\\na & b \\\\\n\\end{tabular}\n\\end{table}';
+  const tablesBefore = await page.locator('.pp-table').count();
+  await tab('Dokument').click();
+  await cmd('Quelltext').click();
+  await page.waitForSelector('latex-app .la-monaco .monaco-editor');
+  await page.evaluate(ts => { const d = document.querySelector('latex-app').doc; d.text = d.text.replace('\\section{Literatur}', ts.join('\n\n') + '\n\n\\section{Literatur}'); }, [...aale, multi]);
+  await cmd('Bearbeiten').click();
+  await page.waitForFunction(n => document.querySelectorAll('.pp-table').length === n, tablesBefore + 2, { timeout: 5000 }).catch(() => {});
+  const caps = await page.$$eval('.pp-table', ts => ts.map(t => ({ cap: t.querySelector('.pp-table-caption input').value, small: t.querySelector('table').classList.contains('pp-size-small'), rows: t.querySelectorAll('tr').length })));
+  check(caps.some(c => c.cap.startsWith('Tests von rto5s') && c.small && c.rows === 10) && caps.some(c => c.cap.startsWith('rto5s im Vergleich') && c.rows === 18), `AALE-Tabellen (\\small, raggedright) als echte Tabellen: ${JSON.stringify(caps.map(c => [c.cap.slice(0, 20), c.small, c.rows]))}`);
+  const why = await page.evaluate(() => [...document.querySelectorAll('.pp-raw')].find(b => b.querySelector('textarea')?.value.includes('multicolumn'))?.title ?? null);
+  check(why === 'Als LaTeX-Block, weil: \\multicolumn wird nicht unterstützt', `LaTeX-Block nennt den Grund: ${why}`);
+  // wieder heraus: die folgenden Schritte erwarten die Tabelle von oben allein
+  await cmd('Quelltext').click();
+  await page.waitForSelector('latex-app .la-monaco .monaco-editor');
+  await page.evaluate(ts => { const d = document.querySelector('latex-app').doc; d.text = d.text.replace(ts.join('\n\n') + '\n\n', ''); }, [...aale, multi]);
+  await cmd('Bearbeiten').click();
+  await page.waitForFunction(n => document.querySelectorAll('.pp-table').length === n, tablesBefore, { timeout: 5000 }).catch(() => {});
   const before2 = await page.evaluate(() => document.querySelector('latex-app').doc.pdfAt);
   await tab('Dokument').click();
   await cmd('Übersetzen').click();

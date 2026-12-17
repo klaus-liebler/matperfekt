@@ -1,0 +1,17 @@
+\begin{table}[htbp]
+\centering
+\small
+\caption{Anforderungen an dynamischen Speicher in Normen und Richtlinien (HR: dringend empfohlen, R: empfohlen).}
+\label{tab:normen}
+\begin{tabular}{p{0.21\linewidth}p{0.22\linewidth}p{0.51\linewidth}}
+\toprule
+\textbf{Norm} & \textbf{Fundstelle} & \textbf{Anforderung} \\
+\midrule
+MISRA C++:2023~\cite{misracpp2023} & Rule 21.6.1 (Advisory) & Dynamischer Speicher soll nicht verwendet werden; jede Verwendung ist zu begründen. \\[2pt]
+JSF AV C++~\cite{jsfav} & AV Rule 206 & Allokation und Freigabe auf dem Heap dürfen nach der Initialisierung nicht vorkommen (\emph{shall}). \\[2pt]
+IEC 61508-3~\cite{iec61508} & Tab.~B.1, Nr.~2 und 3a (über Tab.~A.4) & Keine dynamischen Objekte: R bei SIL~1, HR ab SIL~2; keine dynamischen Variablen: R bei SIL~2, HR bei SIL~3 und 4. \\[2pt]
+DO-178C mit DO-332~\cite{do332} & DO-332, Anhang OO.D.1.6 & Kein Verbot, aber dynamische Speicherverwaltung (auch Object Pooling) ist eine Schwachstelle mit eigenem Nachweis: keine Fragmentierung, Erschöpfung, beschränkte Laufzeit. \\[2pt]
+AUTOSAR Classic~\cite{autosaros} & SWS OS (R24-11), Kap.~1 und 4.6.3 & Betriebssystem statisch konfiguriert; keine Dienste für dynamische Speicherverwaltung. \\[2pt]
+\bottomrule
+\end{tabular}
+\end{table}

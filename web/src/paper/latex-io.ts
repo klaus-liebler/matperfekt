@@ -4,7 +4,7 @@
 // Verlustfrei: Jeder Block merkt sich Originaltext (src) und kanonische Form (canon); ist sein Inhalt unverändert, schreibt
 // serialize() den Originaltext zurück, sonst die kanonische Form. Damit gilt serialize(parse(tex)) === tex für jede Eingabe.
 import { CMD_MARK, MARK_CMD, type PmNode } from './schema';
-import { parseTable, tableCanonical } from './table-io';
+import { parseTable, tableCanonical, tableProblem } from './table-io';
 
 type Marks = NonNullable<PmNode['marks']>;
 const NBSP = '\u00a0', THIN = '\u202f';
@@ -206,7 +206,7 @@ function blockStart(s: string, i: number): boolean {
 }
 
 const P = (content: PmNode[], extra: Record<string, any> = {}): PmNode => ({ type: 'paragraph', attrs: extra, content });
-const raw = (text: string, pre: string): PmNode => ({ type: 'raw', attrs: { text, pre } });
+const raw = (text: string, pre: string, why = ''): PmNode => ({ type: 'raw', attrs: { text, pre, ...(why ? { why } : {}) } });
 
 /** Eintrag einer Liste: Absätze und verschachtelte Listen; null, wenn etwas anderes darin steht */
 function itemContent(s: string): PmNode[] | null {
@@ -374,7 +374,7 @@ function parseBlocks(s: string): PmNode[] {
       else if (MATH_ENVS.has(env)) node = { type: 'math', attrs: { env, body: src.slice(m[0].length, src.length - `\\end{${env}}`.length) } };
       else if (env === 'figure' || env === 'figure*') node = parseFigure(src, env === 'figure*');
       else if (env === 'table' || env === 'table*') node = parseTable(src, env === 'table*');
-      out.push(node ? kept(node, src, pre) : raw(src, pre));
+      out.push(node ? kept(node, src, pre) : raw(src, pre, env === 'table' || env === 'table*' ? tableProblem() : ''));
       i = e; continue;
     }
     if ((m = /^\\((sub){0,2}section)(\*?)\{/.exec(rest))) {

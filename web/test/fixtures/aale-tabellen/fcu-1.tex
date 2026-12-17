@@ -1,0 +1,21 @@
+\begin{table}[htbp]
+\centering
+\small
+\caption{Tests von rto5s und der FCU-Firmware (Stand 13.12.2026).}
+\label{tab:tests}
+\begin{tabular}{p{0.20\linewidth}p{0.46\linewidth}p{0.28\linewidth}}
+\toprule
+\textbf{Stufe} & \textbf{Umfang} & \textbf{Ergebnis} \\
+\midrule
+Host (GoogleTest) & 1243 Testfälle in 200 Gruppen, 311 davon aus open62541; Kernel, IP-Stack, TLS, OPC UA, Modbus, EtherCAT, USB, SPS & alle bestanden; Abdeckung 87,1\,\% der Zeilen \\[2pt]
+Sanitizer, Fuzzing & alle Host-Tests mit ASan/UBSan; Mutationsfuzzer in jedem Lauf; AFL++ mit 12 Harnesses & ohne Befund (437 Mio. Ausführungen) \\[2pt]
+QEMU & Selbsttests von Kernel und CPU-Port für STM32H563, G431, H743 und F103 & alle bestanden \\[2pt]
+Renode & Selbsttests für fünf Chips, Peripherietests (I\textsuperscript{2}C, SD-Karte, Flash-Dateisystem, HX711, Schrittmotor, USB), Netzwerk-Ende-zu-Ende-Test mit 59 Prüfungen, Penetrationstest & alle bestanden \\[2pt]
+Hardware (FCU Rev.~3) & C\#-Testprogramm und Testfirmware, 83 Prüfungen: Kernel, Platine, USB, alle Protokolle & 83/83, PDF-Bericht \\[2pt]
+TLS-Konformität & tlsfuzzer (57 Skripte, 2677 Verbindungen), testssl.sh & Note A+; Abweichungen nur bei bewusst nicht angebotenen Verfahren \\[2pt]
+WebSocket & Autobahn-Testsuite, 247 Fälle & 240 bestanden, 7 abgelehnte 64-KiB-Nachrichten \\[2pt]
+MQTT, SSH & Paho-MQTT-Testbroker; ssh-audit & 6/6 ohne Verstoß; Hinweise zu P-256 \\[2pt]
+CANopen & eigene Suite in Anlehnung an CiA~310-1, 122 Fälle in 10 Bereichen, Master python-canopen & am PC 118 bestanden, 1 Befund (EDS); am Bus ausstehend \\[2pt]
+\bottomrule
+\end{tabular}
+\end{table}

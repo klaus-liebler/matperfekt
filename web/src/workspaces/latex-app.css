@@ -147,3 +147,9 @@ latex-app:not([hidden]) { display: flex !important; }
 .la-v-stale .la-v-flag, .la-v-missing-script .la-v-flag { color: #b91c1c; }
 .la-v-unlinked .la-v-flag { color: inherit; font-weight: normal; opacity: .7; }
 .la-v-unused { opacity: .6; }
+/* Schriftgröße der Tabelle (\small … in der Umgebung), relativ zum Text */
+.pp-table table.pp-size-tiny { font-size: .5em; } .pp-table table.pp-size-scriptsize { font-size: .7em; }
+.pp-table table.pp-size-footnotesize { font-size: .8em; } .pp-table table.pp-size-small { font-size: .9em; }
+.pp-table table.pp-size-large { font-size: 1.2em; } .pp-table table.pp-size-Large { font-size: 1.44em; }
+.pp-table table.pp-size-LARGE { font-size: 1.73em; } .pp-table table.pp-size-huge, .pp-table table.pp-size-Huge { font-size: 2.07em; }
+.pp-raw[title] { cursor: help; }

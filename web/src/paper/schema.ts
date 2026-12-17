@@ -25,13 +25,14 @@ const nodes: Record<string, NodeSpec> = {
   /** Tabelle (table mit tabular, table-io.ts): Zeilen und Zellen editierbar, Spaltenformat, Linien und Unterschrift als Attribute */
   table: { group: 'block', content: 'table_row+', isolating: true,
     attrs: { spec: { default: 'l' }, caption: { default: null }, label: { default: '' }, captionTop: { default: true }, centering: { default: true },
-      placement: { default: 'htbp' }, star: { default: false }, bottom: { default: [] }, ...keep } },
+      placement: { default: 'htbp' }, star: { default: false }, bottom: { default: [] }, size: { default: null }, ...keep } },
   /** rules: Linien vor der Zeile (\toprule, \midrule, \hline …); space: Abstand nach \\ ([2pt]); br: Zeile endet mit \\ */
   table_row: { content: 'table_cell+', attrs: { rules: { default: [] }, space: { default: null }, br: { default: true } },
     toDOM: n => ['tr', { class: (n.attrs.rules as string[]).map(r => 'pp-r-' + r.replace(/^\\/, '').replace(/[^a-z].*$/, '')).join(' ') || null }, 0] },
   table_cell: { content: 'inline*', isolating: true, toDOM: () => ['td', 0] },
   /** LaTeX-Block: wird unverändert geschrieben und im Editor als Quelltext bearbeitet */
-  raw: { group: 'block', atom: true, attrs: { text: { default: '' }, pre: { default: '\n\n' } } },
+  /** why: Grund, warum der Block LaTeX blieb (z. B. Tabelle mit \multicolumn), für den Tooltip */
+  raw: { group: 'block', atom: true, attrs: { text: { default: '' }, pre: { default: '\n\n' }, why: { default: '' } } },
   text: { group: 'inline' },
   math_inline: { group: 'inline', inline: true, atom: true, attrs: { tex: { default: '' }, delim: { default: '$' } } },
   cite: { group: 'inline', inline: true, atom: true, attrs: { keys: { default: '' }, opt: { default: null }, cmd: { default: 'cite' } } },

@@ -1,0 +1,29 @@
+\begin{table}[htbp]
+\centering
+\small
+\caption{rto5s im Vergleich (NUCLEO-H743ZI, 400\,MHz, Caches an; Takte: Mittel aus 1000 Läufen; in Klammern rto5s ohne Contracts und Laufzeitstatistik, also mit dem Funktionsumfang der FreeRTOS-Konfiguration).}
+\label{tab:kennzahlen}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.36\linewidth}>{\raggedright\arraybackslash}p{0.28\linewidth}>{\raggedright\arraybackslash}p{0.28\linewidth}}
+\toprule
+\textbf{Kenngröße} & \textbf{rto5s} & \textbf{Vorbild} \\
+\midrule
+Thread durch Task-Notification geweckt & 621 (467) Takte & FreeRTOS 360 \\[2pt]
+Semaphore freigeben, wartender Thread läuft & 600 (408) Takte & FreeRTOS 429 \\[2pt]
+Interrupt bis benachrichtigter Thread läuft & 660 (521) Takte & FreeRTOS 383 \\[2pt]
+Queue-Rundlauf über zweiten Thread & 1398 (987) Takte & FreeRTOS 1580 \\[2pt]
+Block-Pool belegen und freigeben & 207 (174) Takte & FreeRTOS heap\_4: 269 \\[2pt]
+Thread-Metric: Synchronisation / Speicher (30\,s) & 73,6 (99,1) / 55,8 (64,1) Mio. & FreeRTOS 77,4 / 43,9 Mio. \\[2pt]
+Thread-Metric: Interrupt-Verarbeitung & 58,1 (66,3) Mio. & FreeRTOS 69,4 Mio. \\[2pt]
+Thread-Metric: kooperatives Scheduling & 39,5 (47,8) Mio. & FreeRTOS 65,7 Mio. \\[2pt]
+Kernel und CPU-Port (Code) & 4,0\,KiB & FreeRTOS 5,3\,KiB \\[2pt]
+OPC-UA-Server Flash (rto5s inkl. Basic256Sha256-Anbindung) & 287\,KiB mit vollem Namespace~0, davon 242\,KiB Tabellen (64\,KiB mit Basis-Namespace) & open62541 132--193\,KiB; mit vollem Namespace~0: 2,3\,MiB (passt nicht in 2\,MiB Flash) \\[2pt]
+OPC-UA-Server Heap & 0\,B (statisch 68\,KiB für 2 Clients) & open62541 23--66\,KiB nach dem Start, mit vollem Namespace~0: 1,6\,MiB; +3\,KiB je Session \\[2pt]
+IP-Stack (ARP, IPv4, ICMP, UDP, TCP, DHCP, DNS, mDNS, SNTP) & 18,5\,KiB Flash & lwIP 36--39\,KiB \\[2pt]
+TCP senden / empfangen (Fenster 16 Segmente) & 94,5 / 77,2\,Mbit/s & lwIP 94,8 / 62,0\,Mbit/s \\[2pt]
+USB-Device mit CDC-ACM und Treiber & 5,2\,KiB Flash & TinyUSB 9,2\,KiB \\[2pt]
+Codezeilen Kernel / OPC UA / IP / USB & 1,7 / 4,9 / 3,6 / 1,6\,Tsd. & 11,9 / 48,4 / 24,8 / 11,5\,Tsd. \\[2pt]
+Testfälle (Host) & 1243, davon 311 aus open62541 & open62541 4503, TinyUSB 743, lwIP ca.~120 \\[2pt]
+Abdeckung Zeilen / Funktionen / Zweige & 87,1 / 92,9 / 67,3\,\% & \\[2pt]
+\bottomrule
+\end{tabular}
+\end{table}

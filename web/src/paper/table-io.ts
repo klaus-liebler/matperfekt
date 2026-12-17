@@ -6,7 +6,8 @@
 import { groupEnd, parseInline, serializeInline } from './latex-io';
 import type { PmNode } from './schema';
 
-export interface Column { align: 'l' | 'c' | 'r'; width?: string }
+/** ragged: >{\raggedright} vor p{…} – linksbündig statt Blocksatz (Darstellung) */
+export interface Column { align: 'l' | 'c' | 'r'; width?: string; ragged?: boolean }
 interface SpecToken { text: string; col?: Column }
 
 /** Spaltenformat zerlegen; null, wenn etwas Unbekanntes darin steht (z. B. *{3}{c} oder X) */
@@ -22,7 +23,12 @@ export function parseSpec(spec: string): SpecToken[] | null {
       const e = groupEnd(spec, i + 1);
       if (e < 0) return null;
       const text = spec.slice(i, e);
-      out.push('pmb'.includes(c) ? { text, col: { align: 'l', width: spec.slice(i + 2, e - 1) } } : { text });
+      if ('pmb'.includes(c)) {
+        // >{\raggedright…}, >{\centering…}, >{\raggedleft…} davor: Ausrichtung der p-Spalte
+        const pre = out.length && out[out.length - 1].text.startsWith('>{') ? out[out.length - 1].text : '';
+        const align = /\\centering/.test(pre) ? 'c' : /\\raggedleft/.test(pre) ? 'r' : 'l';
+        out.push({ text, col: { align, width: spec.slice(i + 2, e - 1), ...(/\\raggedright/.test(pre) ? { ragged: true } : {}) } });
+      } else out.push({ text });
       i = e; continue;
     }
     return null;
@@ -62,10 +68,15 @@ function splitTop(s: string, sep: '&' | '\\\\'): { parts: string[]; ends: number
   return depth === 0 && !math ? { parts, ends } : null;
 }
 
+/** Grund, warum die letzte Tabelle LaTeX-Block blieb (parseTable gab null); für den Tooltip in „Bearbeiten“ */
+let problem = '';
+export const tableProblem = () => problem;
+const fail = (why: string): null => { problem = why; return null; };
+
 /** Inhalt von tabular → Zeilen; null, wenn etwas nicht passt */
 function parseRows(body: string, ncols: number): { rows: PmNode[]; bottom: string[] } | null {
   const split = splitTop(body, '\\\\');
-  if (!split) return null;
+  if (!split) return fail(/(^|[^\\])%/.test(body) ? 'Kommentar (%) in der Tabelle' : 'Klammern oder $…$ in der Tabelle nicht geschlossen');
   const rows: PmNode[] = [];
   let carry: string[] = [];
   for (let k = 0; k < split.parts.length; k++) {
@@ -81,41 +92,49 @@ function parseRows(body: string, ncols: number): { rows: PmNode[]; bottom: strin
     for (let m; (m = RULE.exec(t));) { carry.push('\\' + m[1]); t = t.slice(m[0].length).trimStart(); }
     const last = k === split.parts.length - 1;
     if (last && !t.trim()) break; // nach dem letzten \\ nur noch Linien
-    if (/\\(multicolumn|multirow|begin\{tabular)/.test(t)) return null;
+    const unsupported = /\\(multicolumn|multirow)|\\begin\{tabular/.exec(t);
+    if (unsupported) return fail(unsupported[1] ? `\\${unsupported[1]} wird nicht unterstützt` : 'verschachtelte tabular');
     const cells = splitTop(t.trimEnd(), '&');
-    if (!cells || cells.parts.length > ncols) return null;
+    if (!cells) return fail(`Zeile ${rows.length + 1}: Klammern nicht geschlossen`);
+    if (cells.parts.length > ncols) return fail(`Zeile ${rows.length + 1} hat ${cells.parts.length} Zellen, das Spaltenformat ${ncols}`);
     const content: PmNode[] = [];
     for (const c of cells.parts) {
       const inl = parseInline(c.trim());
-      if (!inl) return null;
+      if (!inl) return fail(`Zeile ${rows.length + 1}: Zelle „${c.trim().slice(0, 30)}“ lässt sich nicht lesen`);
       content.push({ type: 'table_cell', content: inl });
     }
     while (content.length < ncols) content.push({ type: 'table_cell', content: [] });
     rows.push({ type: 'table_row', attrs: { rules: carry, space: null, br: !last }, content });
     carry = [];
   }
-  if (!rows.length) return null;
+  if (!rows.length) return fail('Tabelle ohne Zeilen');
   return { rows, bottom: carry };
 }
 
+/** Schriftgröße in der Umgebung (vor der tabular), etwa \small */
+const SIZE = /^\\(tiny|scriptsize|footnotesize|small|normalsize|large|Large|LARGE|huge|Huge)(?![A-Za-z])/;
+export const TABLE_SIZES = ['tiny', 'scriptsize', 'footnotesize', 'small', 'normalsize', 'large', 'Large', 'LARGE', 'huge', 'Huge'];
+
 /** \begin{table}…\end{table} → Knoten „table“ oder null (dann LaTeX-Block) */
 export function parseTable(src: string, star: boolean): PmNode | null {
+  problem = '';
   const env = star ? 'table*' : 'table';
   let body = src.slice(`\\begin{${env}}`.length, src.length - `\\end{${env}}`.length), placement = '';
   const opt = /^\[([^\]]*)\]/.exec(body);
   if (opt) { placement = opt[1]; body = body.slice(opt[0].length); }
   const tb = body.indexOf('\\begin{tabular}'), te = body.lastIndexOf('\\end{tabular}');
-  if (tb < 0 || te < tb || body.indexOf('\\begin{tabular}', tb + 1) >= 0) return null;
+  if (tb < 0) return fail(/\\begin\{(tabularx|longtable|tabulary|tblr)\}/.exec(body) ? `Umgebung ${/\\begin\{(\w+)\}/.exec(body.slice(body.search(/\\begin\{(tabularx|longtable|tabulary|tblr)\}/)))![1]} wird nicht unterstützt (nur tabular)` : 'keine tabular in der Tabelle');
+  if (te < tb || body.indexOf('\\begin{tabular}', tb + 1) >= 0) return fail('mehrere oder verschachtelte tabular');
   const specOpen = tb + '\\begin{tabular}'.length;
-  if (body[specOpen] !== '{') return null;
+  if (body[specOpen] !== '{') return fail('tabular ohne Spaltenformat (oder mit Breitenangabe)');
   const specEnd = groupEnd(body, specOpen);
-  if (specEnd < 0) return null;
+  if (specEnd < 0) return fail('Spaltenformat nicht geschlossen');
   const spec = body.slice(specOpen + 1, specEnd - 1), tokens = parseSpec(spec);
-  if (!tokens) return null;
+  if (!tokens) return fail(`Spaltenformat {${spec}} wird nicht unterstützt (z. B. *{…}{…} oder X)`);
   const ncols = tokens.filter(t => t.col).length;
   const parsed = parseRows(body.slice(specEnd, te), ncols);
   if (!parsed) return null;
-  // Rest um die tabular: \centering, \caption{…}, \label{…}; sonst nichts
+  // Rest um die tabular: \centering, Schriftgröße, \caption{…}, \label{…}; sonst nichts
   let before = body.slice(0, tb), after = body.slice(te + '\\end{tabular}'.length);
   const attrs: Record<string, any> = { placement, star, spec, caption: null, label: '', captionTop: true, centering: false, bottom: parsed.bottom };
   const take = (part: 'before' | 'after') => {
@@ -123,9 +142,11 @@ export function parseTable(src: string, star: boolean): PmNode | null {
     for (;;) {
       s = s.trimStart();
       if (s.startsWith('\\centering')) { attrs.centering = true; s = s.slice(10); continue; }
+      const size = SIZE.exec(s);
+      if (size && part === 'before' && !attrs.size) { attrs.size = size[1]; s = s.slice(size[0].length); continue; }
       if (s.startsWith('\\caption{')) {
         const e = groupEnd(s, 8);
-        if (e < 0 || attrs.caption !== null) return false;
+        if (e < 0 || attrs.caption !== null) { problem = 'mehrere Unterschriften'; return false; }
         attrs.caption = s.slice(9, e - 1); attrs.captionTop = part === 'before'; s = s.slice(e); continue;
       }
       const l = /^\\label\{([^{}]*)\}/.exec(s);
@@ -133,6 +154,7 @@ export function parseTable(src: string, star: boolean): PmNode | null {
       break;
     }
     if (part === 'before') before = s; else after = s;
+    if (s.trim()) problem ||= `weiterer Inhalt ${part === 'before' ? 'vor' : 'nach'} der tabular: „${s.trim().slice(0, 30)}“`;
     return !s.trim();
   };
   if (!take('before') || !take('after')) return null;
@@ -144,6 +166,7 @@ export function tableCanonical(n: PmNode): string {
   const a = n.attrs ?? {}, env = a.star ? 'table*' : 'table';
   const head = [`\\begin{${env}}${a.placement ? `[${a.placement}]` : ''}`];
   if (a.centering) head.push('  \\centering');
+  if (a.size) head.push(`  \\${a.size}`);
   const cap = a.caption != null ? [`  \\caption{${a.caption}}`] : [];
   const label = a.label ? [`  \\label{${a.label}}`] : [];
   const lines = [`  \\begin{tabular}{${a.spec}}`];
