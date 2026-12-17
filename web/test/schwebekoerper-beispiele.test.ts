@@ -23,6 +23,11 @@ describe('Schwebekörper-Beispiele (examples/schwebekörper)', () => {
     expect(Object.keys(models).filter(f => /schwebe|dfrs|kennlinie-(luefter|klappe)|handbetrieb/.test(f) && !f.startsWith(S))).toEqual([]);
   });
 
+  it('Regelkreise: Höhe A0 direkt in cm, Maximum 69 cm (y_max, Klaus 9.12.2026; 1023 · 0,0674 = 68,95)', () => {
+    for (const name of ['regelkreis', 'schwebekoerper-mega'])
+      expect(byType(models[`${S}${name}.mpm.json`], 'AnalogIn').map(b => [b.params.Pin, b.params.Min, b.params.Max])).toEqual([[54, 0, 69]]);
+  });
+
   // Werte aus DFRS_Strecke_26a.slx (Klaus, 9.12.2026; die Datei liegt nicht im Repo):
   //   A0 (0…1023) · 0,0674 → Höhe h in cm; Schieber u 0…100 % (Start 20) · 2,55 → PWM D5; Handschalter 1/0 → Digitaler Ausgang
   //   D4 (Relais Ventilator, Start ein); Schieber φ 0…90° (Start 30) + Kalibrierung 90 → Standard Servo Write D9; Abtastzeit 0,1 s
