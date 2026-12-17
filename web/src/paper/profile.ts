@@ -1,5 +1,6 @@
 // Vorlagenprofil (templates/*.json) und Anlegen eines Papers aus der Vorlagen-ZIP. Neue Tagungen oder Jahrgänge sind ein
 // weiteres Profil; zuerst gibt es nur AALE 2027 (Klaus, 16.12.2026).
+import type { ScriptRun } from './value-list';
 import aale2027 from './templates/aale-2027.json';
 import { epsToPdf } from './eps-to-pdf';
 import { unzip } from './unzip';
@@ -11,7 +12,7 @@ export const profileById = (id: string | undefined) => PROFILES.find(p => p.id =
 
 /** Editor-Zustand neben paper.tex (paper.mppaper.json) */
 /** graphics: verknüpfte MatPerfekt-Grafiken (paper/mp-graphics.ts); scripts: Skripte mit Paper.… (paper/paper-link.ts) */
-export interface PaperMeta { profile: string; bib: string; license: string; version: 1; graphics?: GraphicLink[]; scripts?: string[] }
+export interface PaperMeta { profile: string; bib: string; license: string; version: 1; graphics?: GraphicLink[]; scripts?: string[]; runs?: Record<string, ScriptRun> }
 export const META_FILE = 'paper.mppaper.json';
 export const MAIN_FILE = 'paper.tex';
 export const BIB_FILE = 'literatur.bib';

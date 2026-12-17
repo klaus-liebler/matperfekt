@@ -336,6 +336,16 @@ try {
   await cmd('Aktualisieren').click();
   await page.waitForFunction(() => document.querySelector('.pp-value')?.textContent === '2,4', null, { timeout: 120_000 });
   check(true, 'Aktualisieren: Skript lief noch einmal, Marke zeigt 2,4');
+  // Wertliste: aktuell nach dem Lauf, „veraltet“ nach einer Änderung am Skript, wieder aktuell nach „Aktualisieren“
+  await cmd('Wertliste').click();
+  await page.waitForSelector('latex-app .la-values tr[data-value="Kp"].la-v-ok', { timeout: 10_000 });
+  const vl = await page.$$eval('latex-app .la-values tbody tr', rs => rs.map(r => [...r.children].map(c => c.textContent.trim()).join('|')));
+  check(vl.some(r => r.startsWith('\\Kp|2,4|auswertung.cs|') && r.endsWith('|2×')) && vl.some(r => r.startsWith('\\Gs|')), `Wertliste: Wert, Quelle, Stand, Verwendung ${JSON.stringify(vl[0])}`);
+  await put([['auswertung.cs', auswertung('2.4') + '// geändert\n']]);
+  await page.waitForSelector('latex-app .la-values tr[data-value="Kp"].la-v-stale', { timeout: 15_000 }).then(() => check(true, 'Wertliste: Skript geändert → „veraltet“'), () => check(false, 'Wertliste: Skript geändert → „veraltet“'));
+  await page.click('latex-app .la-values-head button:text-is("Aktualisieren")');
+  await page.waitForSelector('latex-app .la-values tr[data-value="Kp"].la-v-ok', { timeout: 120_000 }).then(() => check(true, 'Wertliste: nach „Aktualisieren“ wieder aktuell'), () => check(false, 'Wertliste: nach „Aktualisieren“ wieder aktuell'));
+  await cmd('Wertliste').click();
   const before4 = await page.evaluate(() => document.querySelector('latex-app').doc.pdfAt);
   await tab('Dokument').click();
   await cmd('Übersetzen').click();

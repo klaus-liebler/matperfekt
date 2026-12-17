@@ -135,3 +135,15 @@ latex-app:not([hidden]) { display: flex !important; }
 /* „Im PDF zeigen“: Stelle kurz markieren */
 .la-sync-mark { position: absolute; height: 18px; background: color-mix(in srgb, var(--accent, #3b82f6) 30%, transparent); pointer-events: none; animation: la-sync-fade 1.6s ease-out forwards; }
 @keyframes la-sync-fade { 0%, 50% { opacity: 1; } 100% { opacity: 0; } }
+/* Wertliste (Reiter LaTeX ▸ Wertliste, paper/value-list.ts) */
+.la-values { max-height: 30vh; overflow: auto; font-size: 12px; }
+.la-values-head { display: flex; gap: 8px; align-items: center; padding: 4px 8px; }
+.la-values-head button { margin-left: auto; }
+.la-values table { width: 100%; border-collapse: collapse; }
+.la-values th, .la-values td { text-align: left; padding: 2px 8px; border-bottom: 1px solid var(--ui-color-border, #e2e8f0); }
+.la-values tbody tr { cursor: pointer; }
+.la-values tbody tr:hover { background: var(--ui-color-bg-muted, #f1f5f9); }
+.la-v-flag { color: #b45309; font-weight: 600; }
+.la-v-stale .la-v-flag, .la-v-missing-script .la-v-flag { color: #b91c1c; }
+.la-v-unlinked .la-v-flag { color: inherit; font-weight: normal; opacity: .7; }
+.la-v-unused { opacity: .6; }

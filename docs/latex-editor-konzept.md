@@ -298,7 +298,7 @@ nur Funktionen und Bedienung, keinen Code (docs/entscheidungen.md, 17.12.2026).
    Dezimalkomma); `paper.tex` bindet sie per `\input` ein, das Paper bleibt also ohne MatPerfekt übersetzbar.
    Bearbeiten zeigt das Makro als Marke mit dem aktuellen Wert; „Werte aktualisieren“ führt das verknüpfte Skript neu
    aus. Ebenso Matrizen/Tabellen (`tabular`) und Figures (Vektor-PDF, E1). Verknüpfungen in der Zustandsdatei des Editors.
-2. **C#-Skript-API:** `Latex(x)` für Tf/Ss/Matrix/Zahl → LaTeX-Formeltext (wie MATLAB `latex`); `Paper.Value(name,
+2. **C#-Skript-API** (umgesetzt 17.12.2026; dazu die Wertliste mit „veraltet“): `Latex(x)` für Tf/Ss/Matrix/Zahl → LaTeX-Formeltext (wie MATLAB `latex`); `Paper.Value(name,
    wert, format)`, `Paper.Table(label, T)`, `Paper.Figure(nr, label)`, `Paper.Compile()` (Fehler und Seitenzahl ins
    Command Window). Tests nach MATLAB-Doku-Beispielen, wo möglich; docs/script-api.md; Skript-API ⇒ `npm test`.
 3. **(später) Berichtsvorlagen:** ein Skript füllt eine `.tex`-Vorlage je Lauf bzw. Gruppe zu einem PDF.

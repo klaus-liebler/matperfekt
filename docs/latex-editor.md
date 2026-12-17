@@ -192,6 +192,22 @@ was im Skript dafür stünde. Ging er durch, steht der Text an der Schreibmarke 
 Quelltext als Text; aus der PDF-Vorschau oder bei einem Paper im Hintergrund in der Zwischenablage). Werte aus dem
 Command Window sind mit keinem Skript verknüpft; „Aktualisieren“ ändert sie nicht.
 
+### Wertliste
+
+**LaTeX ▸ Wertliste** öffnet unten eine Liste aller Makros aus `werte.tex`: Makro, Wert, Quelle (Skript), Stand und wie
+oft das Makro im Text steht („nicht benutzt“, wenn gar nicht; Kommentare zählen nicht). Ein Klick setzt `\Name{}` an der
+Schreibmarke ein. Der Stand:
+
+| Anzeige | Bedeutung |
+|---|---|
+| Datum, Uhrzeit | aktuell: das Skript ist noch so, wie es beim Lauf war, der den Wert schrieb |
+| **veraltet** | das Skript hat sich seitdem geändert (auch ungespeichert im Editor) – **Aktualisieren** lässt es neu laufen |
+| unbekannt | Wert aus der Zeit vor der Wertliste; nach dem nächsten Lauf aktuell |
+| Skript fehlt | die Datei des Skripts gibt es nicht mehr |
+| ohne Skript | aus dem Command Window („Ins Paper …“) oder von Hand |
+
+Dafür merkt sich `paper.mppaper.json` je Skript Zeitpunkt und Prüfsumme des Texts beim letzten Lauf (`runs`).
+
 ## Gemeinsam mit anderen Programmen (z. B. Claude)
 
 Ändert ein anderes Programm `paper.tex`, `literatur.bib`, `werte.tex` oder Bilder im Ordner, lädt der Editor sie neu

@@ -40,6 +40,7 @@ import { planPaper, VALUES_FILE, valueDisplay, withValuesInput } from '../paper/
 import { BIB_STYLES, bibStyleOf, setBibStyle } from '../paper/bib-styles';
 import { completion } from '../paper/latex-complete';
 import { paperBridge } from '../paper/ins-paper';
+import { scriptHash, STATE_LABEL, valueRows, type ValueRow } from '../paper/value-list';
 import './latex-app.css';
 
 /** Für den Textvergleich PDF ↔ Gliederung: Leerraum und Bindestriche am Zeilenende weg, klein */
@@ -70,7 +71,9 @@ export class LatexApp extends LitElement implements WorkspaceApp {
   @state() private sourceFile: 'tex' | 'bib' = 'tex';
   @state() private busy = false;
   @state() private progress = '';
-  @state() private panel: 'closed' | 'problems' | 'log' = 'closed';
+  @state() private panel: 'closed' | 'problems' | 'log' | 'values' = 'closed';
+  /** Wertliste (paper/value-list.ts), neu berechnet beim Öffnen und nach Änderungen */
+  @state() private valueList: ValueRow[] = [];
   @state() private auto = true;
   @state() private checks: TexProblem[] = [];
   @state() private tick = 0;
@@ -107,7 +110,7 @@ export class LatexApp extends LitElement implements WorkspaceApp {
       value: name => this.doc?.values.get(name),
     });
     // Ziel von Paper.Value/Table/Figure/Compile in Skripten (paper/paper-link.ts)
-    scripts.paper = { available: () => !!this.paperTarget(), apply: (ops, script) => this.applyPaper(ops, script) };
+    scripts.paper = { available: () => !!this.paperTarget(), apply: (ops, script, source) => this.applyPaper(ops, script, source) };
     // Autovervollständigung im Quelltext: Labels, Literatur, Dateien und Werte des Papers, dessen Text das Modell ist
     completion.source = model => {
       const d = documents.files.find((x): x is PaperDoc => x instanceof PaperDoc && x.loadedModel === model);
@@ -120,6 +123,7 @@ export class LatexApp extends LitElement implements WorkspaceApp {
         values: [...d.values].map(([name, v]) => ({ name, display: valueDisplay(v.tex) })),
       };
     };
+    project.subscribe(() => this.valuesSoon());
     // Workspace ▸ „Ins Paper…“ (paper/ins-paper.ts)
     paperBridge.available = () => !!this.paperTarget();
     paperBridge.has = (kind, name) => {
@@ -138,7 +142,7 @@ export class LatexApp extends LitElement implements WorkspaceApp {
     if (this.doc) void this.enter(this.doc);
   }
 
-  onShow() { this.shown = true; this.publishOutline(); if (this.mode === 'source') void this.showSource(); if (this.mode === 'pdf') void this.renderPdf(); }
+  onShow() { this.shown = true; this.valuesSoon(); this.publishOutline(); if (this.mode === 'source') void this.showSource(); if (this.mode === 'pdf') void this.renderPdf(); }
   onHide() { this.shown = false; this.flush(); paperOutline.clear(); }
 
   // ── Dokument ──
@@ -207,6 +211,7 @@ export class LatexApp extends LitElement implements WorkspaceApp {
   }
 
   private textChanged() {
+    this.valuesSoon();
     if (!this.auto || !this.doc?.pdf) return;
     clearTimeout(this.compileTimer);
     this.compileTimer = setTimeout(() => void this.compile(true), 2000);
@@ -454,7 +459,7 @@ export class LatexApp extends LitElement implements WorkspaceApp {
   private paperTarget(): PaperDoc | undefined { return this.doc ?? documents.active('paper') as PaperDoc | undefined; }
 
   /** Aufträge eines Skriptlaufs ins Paper schreiben; target: beim Aktualisieren das Paper, das die Skripte laufen lässt */
-  private async applyPaper(ops: PaperOp[], script?: string, target = this.updating) {
+  private async applyPaper(ops: PaperOp[], script?: string, source?: string, target = this.updating) {
     const d = target ?? this.paperTarget();
     if (!d) throw new Error('kein Paper offen');
     await d.load();
@@ -463,7 +468,10 @@ export class LatexApp extends LitElement implements WorkspaceApp {
     const files: [string, string | Uint8Array][] = plan.files.map(([f, v]) => [d.folder + f, v]);
     if (plan.values !== undefined) files.push([d.folder + VALUES_FILE, plan.values]);
     const p = d.profile;
-    d.meta = { ...(d.meta ?? { profile: p?.id ?? '', bib: 'literatur.bib', license: 'by', version: 1 }), graphics: plan.graphics, scripts: plan.scripts };
+    // Stand des Skripts beim Lauf (Wertliste: „veraltet“, wenn es sich danach ändert)
+    const runs = { ...d.meta?.runs };
+    if (script && source !== undefined && ops.some(o => o.op !== 'compile')) runs[script] = { at: Date.now(), hash: scriptHash(source) };
+    d.meta = { ...(d.meta ?? { profile: p?.id ?? '', bib: 'literatur.bib', license: 'by', version: 1 }), graphics: plan.graphics, scripts: plan.scripts, runs };
     files.push([d.folder + META_FILE, JSON.stringify(d.meta, null, 2) + '\n']);
     await project.writeMany(files);
     for (const [f] of plan.files) { this.images.delete(f); if (this.updating) this.written.add(f); }
@@ -477,6 +485,7 @@ export class LatexApp extends LitElement implements WorkspaceApp {
     for (const n of plan.notes) output.print(n, 'info');
     log('LaTeX', `${d.title}: ${ops.length} Aufträge aus ${script ?? 'dem Command Window'} übernommen`, 'info');
     this.tick++;
+    this.valuesSoon();
     if (plan.compile && !this.updating) {
       if (d !== this.doc) { output.print('Paper.Compile: das Paper ist nicht in der App „LaTeX“ geöffnet', 'error'); return; }
       void this.compile().then(() => {
@@ -498,6 +507,52 @@ export class LatexApp extends LitElement implements WorkspaceApp {
       items: [...d.values].map(([k, v]) => ({ id: k, label: `\\${k}`, detail: `${valueDisplay(v.tex)}${v.script ? ` · ${v.script}` : ''}` })) });
     if (!name) return;
     if (this.mode === 'wysiwyg') this.editor?.insertInline('raw_inline', { tex: `\\${name}{}` }); else this.snippet(`\\${name}{}`);
+  }
+
+  // ── Wertliste: Makros aus werte.tex mit Wert, Quelle, Stand, Verwendung; „veraltet“, wenn das Skript sich änderte ──
+  private valuesBusy = false;
+  private valuesTimer?: ReturnType<typeof setTimeout>;
+  /** Liste nachziehen, wenn sie offen ist (Text, Dateien, Skriptlauf geändert) */
+  private valuesSoon() {
+    if (this.panel !== 'values') return;
+    clearTimeout(this.valuesTimer);
+    this.valuesTimer = setTimeout(() => void this.refreshValues(), 300);
+  }
+  async refreshValues() {
+    const d = this.doc;
+    if (!d || this.valuesBusy) return;
+    this.valuesBusy = true;
+    try {
+      const texts = new Map<string, string | undefined>();
+      for (const s of new Set([...d.values.values()].map(v => v.script).filter((x): x is string => !!x))) {
+        const open = documents.files.find(x => x.file === s) as { text?: string } | undefined;
+        texts.set(s, typeof open?.text === 'string' ? open.text : await project.readFile(s).then(f => f.text()).catch(() => undefined));
+      }
+      this.valueList = valueRows(d.values, d.text, d.meta?.runs ?? {}, texts);
+    } finally { this.valuesBusy = false; }
+  }
+  private showValues() {
+    this.panel = this.panel === 'values' ? 'closed' : 'values';
+    if (this.panel === 'values') void this.refreshValues();
+  }
+  private insertValueName(name: string) {
+    if (this.mode === 'wysiwyg') this.editor?.insertInline('raw_inline', { tex: `\\${name}{}` });
+    else if (this.mode === 'source' && this.sourceFile === 'tex') this.snippet(`\\${name}{}`);
+    else log('LaTeX', `\\${name}{} lässt sich nur in „Bearbeiten“ oder im Quelltext einsetzen.`, 'warn');
+  }
+  private renderValues() {
+    const rows = this.valueList, stale = rows.filter(r => r.state === 'stale' || r.state === 'unknown').length;
+    const time = (t?: number) => (t ? new Date(t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '–');
+    return html`<div class="la-values">
+      <div class="la-values-head">${rows.length} Werte aus werte.tex${stale ? html` · <b class="la-err">${stale} veraltet</b>` : nothing}
+        <button ?disabled=${!this.doc?.meta?.scripts?.length} title="Verknüpfte Skripte noch einmal ausführen" @click=${() => void guarded('Aktualisieren', () => this.updateGraphics()).then(() => this.refreshValues())}>Aktualisieren</button></div>
+      ${rows.length ? html`<table><thead><tr><th>Makro</th><th>Wert</th><th>Quelle</th><th>Stand</th><th>im Text</th></tr></thead><tbody>
+        ${rows.map(r => html`<tr class="la-v-${r.state}" data-value=${r.name} title="Klick: \\${r.name}{} an der Schreibmarke einsetzen" @click=${() => this.insertValueName(r.name)}>
+          <td><code>\\${r.name}</code></td><td>${r.display}</td><td>${r.script ?? '–'}</td>
+          <td title=${STATE_LABEL[r.state]}>${r.state === 'ok' ? time(r.at) : html`<span class="la-v-flag">${r.state === 'stale' ? 'veraltet' : r.state === 'unknown' ? 'unbekannt' : r.state === 'missing-script' ? 'Skript fehlt' : 'ohne Skript'}</span>`}</td>
+          <td>${r.uses ? `${r.uses}×` : html`<span class="la-v-unused">nicht benutzt</span>`}</td></tr>`)}
+      </tbody></table>` : html`<p class="la-none">Noch keine Werte. Im Skript Paper.Value("Name", wert) oder im Workspace Rechtsklick ▸ Ins Paper …</p>`}
+    </div>`;
   }
 
   // ── Literatur ──
@@ -748,6 +803,7 @@ export class LatexApp extends LitElement implements WorkspaceApp {
         { label: 'MatPerfekt', commands: [
           withIcon({ id: 'la-mpgraphic', label: 'MatPerfekt-Grafik', icon: 'add', disabled: !fmt, title: 'Diagramm aus einem Skript, Blockschaltbild oder Schaltplan als PDF-Vektorgrafik einfügen, verknüpft mit seiner Quelle („Aktualisieren“)', run: () => void guarded('MatPerfekt-Grafik', () => this.insertGraphic()) }),
           withIcon({ id: 'la-value', label: 'Wert', icon: 'add', size: 'small', disabled: !fmt, title: 'Wert aus werte.tex einsetzen (Paper.Value("Name", wert) im Skript)', run: () => void guarded('Wert einfügen', () => this.insertValue()) }),
+          withIcon({ id: 'la-values', label: 'Wertliste', icon: 'info', size: 'small', disabled: !this.doc, active: this.panel === 'values', title: 'Alle Werte aus werte.tex mit Wert, Quelle, Stand und Verwendung im Text; „veraltet“, wenn sich das liefernde Skript seit dem Lauf geändert hat', run: () => this.showValues() }),
           withIcon({ id: 'la-mpupdate', label: 'Aktualisieren', icon: 'add', size: 'small', disabled: !this.doc?.meta?.graphics?.length && !this.doc?.meta?.scripts?.length,
             title: `Verknüpfte Skripte noch einmal ausführen (Werte, Tabellen, Diagramme) und verknüpfte Grafiken neu erzeugen${this.doc?.meta ? ` (${this.doc.meta.scripts?.length ?? 0} Skripte, ${this.doc.meta.graphics?.length ?? 0} Grafiken)` : ''}`,
             run: () => void guarded('Aktualisieren', () => this.updateGraphics()) }),
@@ -912,6 +968,7 @@ export class LatexApp extends LitElement implements WorkspaceApp {
             : html`<li class="la-none">Keine Meldungen.</li>`}
         </ul>` : nothing}
         ${this.panel === 'log' ? html`<pre class="la-log">${d?.log ?? ''}</pre>` : nothing}
+        ${this.panel === 'values' ? this.renderValues() : nothing}
       </div>`;
   }
 }

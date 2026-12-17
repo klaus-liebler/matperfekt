@@ -94,7 +94,8 @@ class ScriptEngine {
   private setStatus(text: string, kind: StatusKind) { this.status = { text, kind }; this.changed(); }
   clearFigures() { this.figures = []; this.changed(); }
   /** Ziel von Paper.… (paper/paper-link.ts, von der App „LaTeX“ eingetragen) */
-  paper?: { available(): boolean; apply(ops: PaperOp[], script?: string): Promise<void> };
+  /** source: Text, der lief (Wertliste: „veraltet“, wenn sich das Skript danach ändert) */
+  paper?: { available(): boolean; apply(ops: PaperOp[], script?: string, source?: string): Promise<void> };
 
   /** Läuft ein Lauf oder ein Versuch mit Live? Dann gibt es etwas anzuhalten. */
   get stoppable() { return this.busy || this.ui.live || this.canActive; }
@@ -373,7 +374,7 @@ class ScriptEngine {
       const r = outcome.result, errors = r.diagnostics.filter(d => d.severity === 'error');
       if (!errors.length) this.figures = outcome.figures;
       // Paper.…: nach dem Lauf ins Paper schreiben (auch nach einem Laufzeitfehler das, was bis dahin kam)
-      if (paperOps.length && this.paper) await this.paper.apply(paperOps, file).catch(e => say(`Paper: ${(e as Error).message}`, 'error'));
+      if (paperOps.length && this.paper) await this.paper.apply(paperOps, file, source).catch(e => say(`Paper: ${(e as Error).message}`, 'error'));
       if (this.livePrints) this.live = { source, prints: this.livePrints, figures: outcome.figures, error: r.error ?? undefined, errorLine: r.errorLine, diagnostics: r.diagnostics };
       const at = (line: number) => (mode === 'command' || line < 0 ? '' : `Zeile ${line + 1}: `);
       for (const d of errors) say(at(d.line) + d.message, 'error');
