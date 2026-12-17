@@ -436,17 +436,17 @@ try {
   await compiled(beforeKey);
   check(true, 'Strg+Enter übersetzt');
 
-  // SyncTeX: Strg+Alt+J zeigt die Zeile im PDF, Doppelklick dort springt zurück in den Quelltext
+  // SyncTeX: Strg+Umschalt+F zeigt die Zeile im PDF, Doppelklick dort springt zurück in den Quelltext
   const syncLine = await page.evaluate(() => {
     const a = document.querySelector('latex-app'), lines = a.doc.text.split('\n');
     const l = lines.findIndex(x => x.startsWith('\\section{')) + 1;
     a.monaco.setPosition({ lineNumber: l, column: 3 }); a.monaco.focus(); return l;
   });
-  await page.keyboard.press('Control+Alt+j');
+  await page.keyboard.press('Control+Shift+f');
   const mark = page.locator('latex-app .la-sync-mark');
   await mark.waitFor({ timeout: 10_000 });
   const box = await mark.boundingBox(), pane = await page.locator('latex-app .la-pdf').boundingBox();
-  check(box && pane && box.y > pane.y && box.y < pane.y + pane.height, `Strg+Alt+J: Zeile ${syncLine} im PDF markiert und sichtbar`);
+  check(box && pane && box.y > pane.y && box.y < pane.y + pane.height, `Strg+Umschalt+F: Zeile ${syncLine} im PDF markiert und sichtbar`);
   await page.mouse.dblclick(box.x + 120, box.y + box.height / 2 + 4);
   await page.waitForFunction(() => document.querySelector('latex-app .la-monaco')?.offsetParent, null, { timeout: 5000 });
   const back = await page.evaluate(() => document.querySelector('latex-app').monaco.getPosition().lineNumber);
@@ -477,13 +477,13 @@ try {
   await page.waitForFunction(() => document.querySelector('latex-app').doc.text.includes('\\input{tabellen/Pole}'), null, { timeout: 30_000 }).catch(() => {});
   const tabTex = await utf8('Paper 2/tabellen/Pole.tex').catch(() => '');
   check(tabTex.includes('\\caption{Pole}') && (await page.evaluate(() => document.querySelector('latex-app').doc.text)).includes('\\input{tabellen/Pole}'), 'Ins Paper: Tabelle tabellen/Pole.tex, \\input an der Schreibmarke');
-  // Kommentare (todonotes, paper/todo.ts): Strg+Alt+M fragt den Namen, Sprechblase am Rand, abhaken, PDF mit/ohne, Liste, löschen
+  // Kommentare (todonotes, paper/todo.ts): Strg+Umschalt+X fragt den Namen, Sprechblase am Rand, abhaken, PDF mit/ohne, Liste, löschen
   await page.evaluate(() => localStorage.removeItem('matperfekt.autor'));
   await tab('Dokument').click();
   await cmd('Bearbeiten').click();
   // Schreibmarke ans Ende des ersten Absatzes mit Text (der Text hat sich oben „von außen“ geändert)
   await caretEnd((await page.$$eval('.pp-doc > p', ps => ps.map(p => p.textContent).find(t => t.trim().length > 10))).slice(0, 8));
-  await page.keyboard.press('Control+Alt+m');
+  await page.keyboard.press('Control+Shift+x');
   await page.waitForSelector('dialog[open] input');
   await page.fill('dialog[open] input', 'Klaus Test');
   await page.click('dialog[open] button:text-is("Übernehmen")');

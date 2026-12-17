@@ -119,6 +119,7 @@ export class LatexApp extends LitElement implements WorkspaceApp {
       get titleCommands() { return app.doc?.profile?.titleCommands ?? ['title', 'subtitle', 'runningtitle', 'author', 'affil']; },
       value: name => this.doc?.values.get(name),
       comment: () => void guarded('Kommentar', () => this.addComment()),
+      showInPdf: () => void guarded('Im PDF zeigen', () => this.showInPdf()),
     });
     // Ziel von Paper.Value/Table/Figure/Compile in Skripten (paper/paper-link.ts)
     scripts.paper = { available: () => !!this.paperTarget(), apply: (ops, script, source) => this.applyPaper(ops, script, source) };
@@ -255,15 +256,16 @@ export class LatexApp extends LitElement implements WorkspaceApp {
       this.monaco.onDidChangeModelContent(() => { if (this.sourceFile === 'tex') this.textChanged(); });
       this.monaco.onDidChangeCursorPosition(() => { this.tick++; });
       // Tastenkürzel im Quelltext (nur in paper.tex): Strg+B fett, Strg+I kursiv, Strg+Umschalt+E hervorgehoben,
-      // Strg+Umschalt+M Formel im Text. Strg+Enter/F5 übersetzt (keydown oben), Strg+Leertaste vervollständigt.
+      // Strg+Umschalt+M Formel im Text, Strg+Umschalt+X Kommentar, Strg+Umschalt+F im PDF zeigen. Strg+Enter/F5 übersetzt
+      // (keydown oben), Strg+Leertaste vervollständigt. Nie Strg+Alt+Zeichen (AltGr unter Windows, test/shortcuts.test.ts).
       const K = monaco.KeyMod, C = monaco.KeyCode, tex = () => this.sourceFile === 'tex';
       const wrap = (cmd: string) => () => { if (tex()) this.snippet(`\\${cmd}{`, '}'); };
       this.monaco.addAction({ id: 'la-bold', label: 'Fett (\\textbf)', keybindings: [K.CtrlCmd | C.KeyB], run: wrap('textbf') });
       this.monaco.addAction({ id: 'la-italic', label: 'Kursiv (\\textit)', keybindings: [K.CtrlCmd | C.KeyI], run: wrap('textit') });
       this.monaco.addAction({ id: 'la-emph', label: 'Hervorheben (\\emph)', keybindings: [K.CtrlCmd | K.Shift | C.KeyE], run: wrap('emph') });
-      this.monaco.addAction({ id: 'la-sync', label: 'Im PDF zeigen', keybindings: [K.CtrlCmd | K.Alt | C.KeyJ], run: () => { if (tex()) void this.showInPdf(); } });
+      this.monaco.addAction({ id: 'la-sync', label: 'Im PDF zeigen', keybindings: [K.CtrlCmd | K.Shift | C.KeyF], run: () => { if (tex()) void this.showInPdf(); } });
       this.monaco.addAction({ id: 'la-math', label: 'Formel im Text ($…$)', keybindings: [K.CtrlCmd | K.Shift | C.KeyM], run: () => { if (tex()) this.snippet('$', '$'); } });
-      this.monaco.addAction({ id: 'la-comment', label: 'Kommentar (\\todo)', keybindings: [K.CtrlCmd | K.Alt | C.KeyM], run: () => { if (tex()) void guarded('Kommentar', () => this.addComment()); } });
+      this.monaco.addAction({ id: 'la-comment', label: 'Kommentar (\\todo)', keybindings: [K.CtrlCmd | K.Shift | C.KeyX], run: () => { if (tex()) void guarded('Kommentar', () => this.addComment()); } });
       this.monaco.onDidChangeModelContent(() => this.todoMarks());
     }
     const bib = this.sourceFile === 'bib' && d.bib;
@@ -690,7 +692,7 @@ export class LatexApp extends LitElement implements WorkspaceApp {
   /** Liste aller Kommentare; Auswahl springt hin */
   private async commentList() {
     const all = this.comments();
-    const id = await listDialog({ title: 'Kommentare', confirm: 'Hinspringen', empty: 'Das Dokument hat keine Kommentare. Neuer Kommentar: Text auswählen, dann „Kommentar“ (Strg+Alt+M).',
+    const id = await listDialog({ title: 'Kommentare', confirm: 'Hinspringen', empty: 'Das Dokument hat keine Kommentare. Neuer Kommentar: Text auswählen, dann „Kommentar“ (Strg+Umschalt+X).',
       message: `${all.filter(c => !c.done).length} offen, ${all.filter(c => c.done).length} erledigt.`,
       items: all.map((c, k) => ({ id: String(k), label: c.text.replace(/\s+/g, ' ').slice(0, 120) || '(leer)', detail: `${c.author || 'ohne Autor'}${c.date ? ' · ' + c.date : ''} · Zeile ${c.line}${c.inline ? ' · im Text' : ''}`, group: c.done ? 'Erledigt' : 'Offen' })) });
     if (id === null || id === undefined) return;
@@ -831,7 +833,7 @@ export class LatexApp extends LitElement implements WorkspaceApp {
       this.editor?.showBlock(k);
     });
   }
-  // ── SyncTeX: Doppelklick im PDF → Quelltext; „Im PDF zeigen“ (Strg+Alt+J) → PDF (wie Overleaf) ──
+  // ── SyncTeX: Doppelklick im PDF → Quelltext; „Im PDF zeigen“ (Strg+Umschalt+F) → PDF (wie Overleaf) ──
   private pageWidths: number[] = [];
   private async pdfDblClick(e: MouseEvent) {
     const d = this.doc, c = (e.target as Element).closest<HTMLCanvasElement>('.la-pdf-page');
@@ -909,7 +911,7 @@ export class LatexApp extends LitElement implements WorkspaceApp {
           { id: 'la-bib-edit', label: 'Literatur bearbeiten', icon: 'book', size: 'small', disabled: none, active: this.mode === 'source' && this.sourceFile === 'bib', title: 'literatur.bib im Quelltext bearbeiten', run: () => void this.setMode('source').then(() => this.sourceOf('bib')) },
         ] },
         { label: 'Kommentare', commands: [
-          withIcon({ id: 'la-comment', label: 'Kommentar', icon: 'add', disabled: !fmt, title: 'Kommentar zur Auswahl (todonotes: \\todo, Sprechblase am Rand; Strg+Alt+M)', run: () => void guarded('Kommentar', () => this.addComment()) }),
+          withIcon({ id: 'la-comment', label: 'Kommentar', icon: 'add', disabled: !fmt, title: 'Kommentar zur Auswahl (todonotes: \\todo, Sprechblase am Rand; Strg+Umschalt+X)', run: () => void guarded('Kommentar', () => this.addComment()) }),
           withIcon({ id: 'la-comments', label: `Alle Kommentare${todoCount ? ` (${todoCount.open} offen)` : ''}`, icon: 'info', size: 'small', disabled: none, title: 'Liste aller Kommentare mit Autor, Datum und Status; Auswahl springt hin', run: () => void this.commentList() }),
           withIcon({ id: 'la-comments-pdf', label: 'Kommentare im PDF', icon: 'page', size: 'small', disabled: none || !pkg.loaded, active: pkg.loaded && !pkg.disabled,
             title: pkg.loaded ? 'Kommentare im PDF zeigen (todonotes) oder verbergen (Option disable, wie für die Endfassung)' : 'Erst einen Kommentar anlegen (lädt todonotes)', run: () => this.commentsInPdf(pkg.disabled) }),
@@ -963,7 +965,7 @@ export class LatexApp extends LitElement implements WorkspaceApp {
           withIcon({ id: 'la-tab-del', label: 'Tabelle löschen', icon: 'clear', size: 'small', disabled: !w || !e!.inTable(), title: 'Die ganze Tabelle löschen (Strg+Z holt sie zurück)', run: () => e!.deleteTable() }),
         ] },
         { label: 'Text', commands: [
-          withIcon({ id: 'la-sync', label: 'Im PDF zeigen', icon: 'page', size: 'small', disabled: !this.doc || this.mode === 'pdf', title: 'Stelle der Schreibmarke in der PDF-Vorschau zeigen (Strg+Alt+J); zurück: Doppelklick ins PDF springt in den Quelltext', run: () => void guarded('Im PDF zeigen', () => this.showInPdf()) }),
+          withIcon({ id: 'la-sync', label: 'Im PDF zeigen', icon: 'page', size: 'small', disabled: !this.doc || this.mode === 'pdf', title: 'Stelle der Schreibmarke in der PDF-Vorschau zeigen (Strg+Umschalt+F); zurück: Doppelklick ins PDF springt in den Quelltext', run: () => void guarded('Im PDF zeigen', () => this.showInPdf()) }),
           withIcon({ id: 'la-stats', label: 'Statistik', icon: 'info', size: 'small', disabled: !this.doc, title: 'Textstatistik: Seiten, Absätze, Wörter und Buchstaben, getrennt nach Haupttext, Überschriften und Unterschriften (wie „Word Count“)', run: () => void this.showStats() }),
         ] },
         { label: 'Verweise', commands: [

@@ -89,15 +89,21 @@ In der Quelltext-Ansicht fügen dieselben Befehle das LaTeX ein bzw. rahmen die 
 | Tab / Umschalt+Tab | Liste ein-/ausrücken, in Tabellen nächste/vorige Zelle | Einrücken |
 | Strg+Leertaste | – | Vorschläge (`\ref`, `\cite`, Bilder, Befehle) |
 | Strg+Enter oder F5 | übersetzen | übersetzen |
-| Strg+Alt+J | Abschnitt im PDF zeigen | Zeile im PDF zeigen (markiert) |
-| Strg+Alt+M | Kommentar hinter der Auswahl, Sprechblase am Rand | `\todo[author={…}]{…}` um die Auswahl |
+| Strg+Umschalt+F | Abschnitt im PDF zeigen | Zeile im PDF zeigen (markiert) |
+| Strg+Umschalt+X | Kommentar hinter der Auswahl, Sprechblase am Rand | `\todo[author={…}]{…}` um die Auswahl |
 | Strg+S | `paper.tex` und `literatur.bib` speichern | ebenso |
 | Strg+Z / Strg+Y | rückgängig / wiederholen | ebenso |
+
+Keine Kürzel aus Strg+Alt+Buchstabe/Ziffer/Zeichen: Unter Windows ist Strg+Alt dasselbe wie AltGr, auf deutschen
+Tastaturen tippt AltGr+M „µ“, AltGr+Q „@“, AltGr+E „€“, AltGr+7…0 „{ [ ] }“ (17.12.2026; `test/shortcuts.test.ts` verbietet
+sie). Die neuen Kürzel belegen weder Edge noch Chrome (Strg+Umschalt+K wäre in Edge „Tab duplizieren“, +C/+I/+J die
+Entwicklertools, +M der Profilwechsel) noch Monaco. Strg+Umschalt+M (Formel im Quelltext) bleibt vorerst, obwohl Edge
+und Chrome damit das Profil wechseln, sobald der Editor den Fokus nicht hat.
 
 ## Quelle ⇄ PDF (SyncTeX)
 
 Wie in Overleaf: **Doppelklick ins PDF** springt im Quelltext an die Zeile von `paper.tex`, die die Stelle erzeugt hat.
-**Formatierung ▸ Im PDF zeigen** (Strg+Alt+J) zeigt die Zeile der Schreibmarke in der PDF-Vorschau und markiert sie kurz; aus
+**Formatierung ▸ Im PDF zeigen** (Strg+Umschalt+F) zeigt die Zeile der Schreibmarke in der PDF-Vorschau und markiert sie kurz; aus
 „Bearbeiten“ den Abschnitt an der Schreibmarke. Ist das PDF älter als der Text, wird vorher übersetzt (beim Doppelklick
 nur ein Hinweis). pdfLaTeX schreibt die Zuordnung bei jedem Lauf mit (`--synctex=-1`); gelesen wird sie in
 `web/src/paper/synctex.ts`. Stellen aus der Vorlage oder dem Literaturverzeichnis (`.bbl`) haben keine Zeile in
@@ -252,7 +258,7 @@ Erledigt\todo[author={Klaus, 17.12.2026},color=green!20]{Abbildung neu exportier
 Andere Optionen von todonotes (`size=…`, `noline`, eigene Farben …) bleiben unverändert stehen. Das Datum steckt im
 Autor, weil todonotes keine Option `date` kennt (eine unbekannte Option bräche das Übersetzen ab).
 
-- **Anlegen:** Text auswählen (oder Schreibmarke setzen), dann **Dokument ▸ Kommentare ▸ Kommentar** oder Strg+Alt+M.
+- **Anlegen:** Text auswählen (oder Schreibmarke setzen), dann **Dokument ▸ Kommentare ▸ Kommentar** oder Strg+Umschalt+X.
   Der Kommentar kommt hinter die Auswahl; in „Bearbeiten“ öffnet sich seine Sprechblase am rechten Rand, im Quelltext
   steht `\todo[…]{` um die Auswahl. Beim ersten Kommentar fragt MatPerfekt nach dem Namen (**Mein Name**, gilt in
   diesem Browser) und setzt todonotes in die Präambel.

@@ -37,8 +37,10 @@ export interface EditorContext {
   titleCommands: string[];
   /** Wert aus werte.tex (Paper.Value): LaTeX-Text und Skript, oder undefined */
   value?(name: string): { tex: string; script?: string } | undefined;
-  /** Kommentar an der Auswahl anlegen (Strg+Alt+M; fragt beim ersten Mal nach dem Namen) */
+  /** Kommentar an der Auswahl anlegen (Strg+Umschalt+X; fragt beim ersten Mal nach dem Namen) */
   comment?(): void;
+  /** Stelle im PDF zeigen (Strg+Umschalt+F) */
+  showInPdf?(): void;
 }
 
 // ── Formeln ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -500,8 +502,10 @@ export class PaperEditor {
           'Enter': (s, d) => inCell(s) || splitListItem(N.item)(s, d), 'Tab': (s, d) => (inCell(s) ? moveCell(1)(s, d) || true : sinkListItem(N.item)(s, d)),
           'Shift-Tab': (s, d) => (inCell(s) ? moveCell(-1)(s, d) || true : liftListItem(N.item)(s, d)),
           'Shift-Enter': (s, d) => inCell(s) || insertBreak(s, d),
-          // Kommentar anlegen (wie Overleaf); AltGr+M meldet sich ebenso als Strg+Alt+M
-          'Mod-Alt-m': () => { this.ctx.comment?.(); return true; },
+          // Kommentar anlegen. Nie Strg+Alt+Zeichen: unter Windows ist das AltGr (AltGr+M = µ), test/shortcuts.test.ts
+          'Mod-Shift-x': () => { this.ctx.comment?.(); return true; },
+          // Im PDF zeigen (Strg+Umschalt+F, wie im Quelltext)
+          'Mod-Shift-f': () => { this.ctx.showInPdf?.(); return true; },
           'Mod-0': setBlockType(N.paragraph), 'Mod-1': setBlockType(N.heading, { level: 1 }), 'Mod-2': setBlockType(N.heading, { level: 2 }), 'Mod-3': setBlockType(N.heading, { level: 3 }),
         }),
         keymap(baseKeymap),
