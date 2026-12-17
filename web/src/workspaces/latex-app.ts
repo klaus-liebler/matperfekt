@@ -25,6 +25,7 @@ import { textDialog, pickLocalFiles } from '../paper/dialogs';
 import { importImages, checkPaper } from '../paper/checks';
 import { importTemplate } from '../paper/new-paper';
 import { openPdf, renderPage, pdfThumbnail } from '../paper/pdf-render';
+import { forwardSync, inverseSync } from '../paper/synctex';
 import type { TexProblem } from '../paper/tex-log';
 import { withIcon } from './ribbon-icons';
 import { outline, textStats, type OutlineItem, type TextStats } from '../paper/stats';
@@ -227,6 +228,7 @@ export class LatexApp extends LitElement implements WorkspaceApp {
       this.monaco.addAction({ id: 'la-bold', label: 'Fett (\\textbf)', keybindings: [K.CtrlCmd | C.KeyB], run: wrap('textbf') });
       this.monaco.addAction({ id: 'la-italic', label: 'Kursiv (\\textit)', keybindings: [K.CtrlCmd | C.KeyI], run: wrap('textit') });
       this.monaco.addAction({ id: 'la-emph', label: 'Hervorheben (\\emph)', keybindings: [K.CtrlCmd | K.Shift | C.KeyE], run: wrap('emph') });
+      this.monaco.addAction({ id: 'la-sync', label: 'Im PDF zeigen', keybindings: [K.CtrlCmd | K.Alt | C.KeyJ], run: () => { if (tex()) void this.showInPdf(); } });
       this.monaco.addAction({ id: 'la-math', label: 'Formel im Text ($…$)', keybindings: [K.CtrlCmd | K.Shift | C.KeyM], run: () => { if (tex()) this.snippet('$', '$'); } });
     }
     const bib = this.sourceFile === 'bib' && d.bib;
@@ -257,8 +259,10 @@ export class LatexApp extends LitElement implements WorkspaceApp {
       const scroller = this.pdfScroller, scroll = scroller.scrollTop;
       host.replaceChildren(...canvases);
       this.pageTexts = [];
+      this.pageWidths = [];
       for (let n = 1; n <= pdf.numPages; n++) {
         await renderPage(pdf, n, canvases[n - 1], width);
+        this.pageWidths.push((await pdf.getPage(n)).getViewport({ scale: 1 }).width);
         // Text je Seite für den Sprung aus der Gliederung in die PDF-Vorschau
         const tc = await (await pdf.getPage(n)).getTextContent();
         this.pageTexts.push(norm(tc.items.map(i => ('str' in i ? i.str : '')).join(' ')));
@@ -619,6 +623,45 @@ export class LatexApp extends LitElement implements WorkspaceApp {
       this.editor?.showBlock(k);
     });
   }
+  // ── SyncTeX: Doppelklick im PDF → Quelltext; „Im PDF zeigen“ (Strg+Alt+J) → PDF (wie Overleaf) ──
+  private pageWidths: number[] = [];
+  private async pdfDblClick(e: MouseEvent) {
+    const d = this.doc, c = (e.target as Element).closest<HTMLCanvasElement>('.la-pdf-page');
+    if (!d || !c) return;
+    const i = [...this.pdfHost.children].indexOf(c), r = c.getBoundingClientRect(), k = r.width / (this.pageWidths[i] || r.width);
+    const line = d.synctex && inverseSync(d.synctex, i + 1, (e.clientX - r.left) / k, (e.clientY - r.top) / k);
+    if (!line) { log('LaTeX', 'Zu dieser Stelle im PDF gibt es keine Zeile in paper.tex (Vorlage, Literaturverzeichnis oder noch nicht übersetzt).', 'warn'); return; }
+    if (d.compiledText !== d.text) log('LaTeX', 'Das PDF ist älter als der Text – die Zeile kann verschoben sein (neu übersetzen).', 'warn');
+    await this.setMode('source');
+    await this.sourceOf('tex');
+    this.reveal(line);
+  }
+  /** Zeile der Schreibmarke im PDF zeigen; in „Bearbeiten“ der Abschnitt an der Schreibmarke */
+  private async showInPdf() {
+    const d = this.doc;
+    if (!d) return;
+    let line = 1;
+    if (this.mode === 'source' && this.sourceFile === 'tex' && this.monaco) line = this.monaco.getPosition()?.lineNumber ?? 1;
+    else if (this.mode === 'wysiwyg') { const items = this.outlineItems(), cur = this.currentSection(items); if (cur >= 0) line = items[cur].line; }
+    else if (this.mode === 'pdf') return;
+    if (!d.pdf || d.compiledText !== d.text) { this.flush(); await this.compile(); }
+    const at = d.synctex && forwardSync(d.synctex, line);
+    await this.setMode('pdf');
+    await this.renderPdf();
+    if (!at) { log('LaTeX', 'Keine Stelle im PDF zu dieser Zeile (übersetzen).', 'warn'); return; }
+    const c = this.pdfHost.children[at.page - 1] as HTMLElement | undefined;
+    if (!c) return;
+    const k = c.clientWidth / (this.pageWidths[at.page - 1] || c.clientWidth), top = c.offsetTop + at.y * k;
+    this.pdfScroller.scrollTop = Math.max(0, top - this.pdfScroller.clientHeight / 3);
+    const mark = document.createElement('div');
+    mark.className = 'la-sync-mark';
+    mark.style.top = `${top - 2}px`;
+    mark.style.left = `${c.offsetLeft}px`;
+    mark.style.width = `${c.clientWidth}px`;
+    this.pdfHost.append(mark);
+    setTimeout(() => mark.remove(), 1600);
+  }
+
   private reveal(line: number) {
     this.monaco?.revealLineInCenter(line);
     this.monaco?.setPosition({ lineNumber: line, column: 1 });
@@ -701,6 +744,7 @@ export class LatexApp extends LitElement implements WorkspaceApp {
           withIcon({ id: 'la-tab-del', label: 'Tabelle löschen', icon: 'clear', size: 'small', disabled: !w || !e!.inTable(), title: 'Die ganze Tabelle löschen (Strg+Z holt sie zurück)', run: () => e!.deleteTable() }),
         ] },
         { label: 'Text', commands: [
+          withIcon({ id: 'la-sync', label: 'Im PDF zeigen', icon: 'page', size: 'small', disabled: !this.doc || this.mode === 'pdf', title: 'Stelle der Schreibmarke in der PDF-Vorschau zeigen (Strg+Alt+J); zurück: Doppelklick ins PDF springt in den Quelltext', run: () => void guarded('Im PDF zeigen', () => this.showInPdf()) }),
           withIcon({ id: 'la-stats', label: 'Statistik', icon: 'info', size: 'small', disabled: !this.doc, title: 'Textstatistik: Seiten, Absätze, Wörter und Buchstaben, getrennt nach Haupttext, Überschriften und Unterschriften (wie „Word Count“)', run: () => void this.showStats() }),
         ] },
         { label: 'Verweise', commands: [
@@ -835,7 +879,7 @@ export class LatexApp extends LitElement implements WorkspaceApp {
           </div>
           <div class="la-monaco"></div>
         </div>
-        <div class="la-pdf" ?hidden=${m !== 'pdf'} @scroll=${() => { if (paperOutline.items.length) this.tick++; }}>
+        <div class="la-pdf" ?hidden=${m !== 'pdf'} @dblclick=${(e: MouseEvent) => void this.pdfDblClick(e)} title="Doppelklick: zur Stelle im Quelltext" @scroll=${() => { if (paperOutline.items.length) this.tick++; }}>
           ${!d?.pdf ? html`<p class="la-empty">${this.busy ? `Übersetze … ${this.progress}` : 'Noch kein PDF. „Übersetzen“ (F5) erzeugt es; beim ersten Mal lädt der Browser TeX Live.'}</p>` : nothing}
           <div class="la-pages"></div>
         </div>

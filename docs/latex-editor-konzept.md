@@ -284,10 +284,10 @@ nur Funktionen und Bedienung, keinen Code (docs/entscheidungen.md, 17.12.2026).
 | Tabellen im Visual-Editor | echte Tabelle (table-io.ts) | umgesetzt |
 | Word Count | Textstatistik (Statusleiste + Dialog, `paper/stats.ts`) | umgesetzt 17.12.2026 |
 | File Outline | Gliederung im Projekt-Explorer, Sprung in allen drei Ansichten | umgesetzt 17.12.2026 |
-| Autovervollständigung `\ref`, `\cite`, Befehle im Quelltext | Monaco-Vervollständigung aus Labels, .bib und Befehlsliste | B |
-| Datei-Upload in den Baum | Hochladen in den Projekt-Explorer (Bilder nach `bilder/`) | B |
-| Tastenkürzel (Strg+B/I, Strg+Enter übersetzen, Strg+/ Kommentar) | ergänzen, wo noch nicht vorhanden | B |
-| PDF ⇄ Quelle (SyncTeX) | Sprung per Doppelklick in beide Richtungen | E3 |
+| Autovervollständigung `\ref`, `\cite`, Befehle im Quelltext | Monaco-Vervollständigung aus Labels, .bib und Befehlsliste (`paper/latex-complete.ts`) | umgesetzt 17.12.2026 |
+| Datei-Upload in den Baum | Dateien auf einen Ordner im Projekt-Explorer ziehen | umgesetzt 17.12.2026 |
+| Tastenkürzel (Strg+B/I, Strg+Enter übersetzen, Strg+/ Kommentar) | Tabelle in docs/latex-editor.md; Kommentar: Monaco (Strg+#/Strg+/) | umgesetzt 17.12.2026 |
+| PDF ⇄ Quelle (SyncTeX) | Doppelklick ins PDF → Quelltext; „Im PDF zeigen“ (Strg+Alt+J) | umgesetzt 17.12.2026 (E3) |
 | Track Changes, Kommentare, gemeinsames Bearbeiten, Verlauf | über Git/Ordner; kein Server-Mehrbenutzerbetrieb | S |
 | Rechtschreibprüfung | Browser-eigene | S |
 

@@ -380,6 +380,22 @@ try {
   await page.keyboard.press('Control+Enter');
   await compiled(beforeKey);
   check(true, 'Strg+Enter übersetzt');
+
+  // SyncTeX: Strg+Alt+J zeigt die Zeile im PDF, Doppelklick dort springt zurück in den Quelltext
+  const syncLine = await page.evaluate(() => {
+    const a = document.querySelector('latex-app'), lines = a.doc.text.split('\n');
+    const l = lines.findIndex(x => x.startsWith('\\section{')) + 1;
+    a.monaco.setPosition({ lineNumber: l, column: 3 }); a.monaco.focus(); return l;
+  });
+  await page.keyboard.press('Control+Alt+j');
+  const mark = page.locator('latex-app .la-sync-mark');
+  await mark.waitFor({ timeout: 10_000 });
+  const box = await mark.boundingBox(), pane = await page.locator('latex-app .la-pdf').boundingBox();
+  check(box && pane && box.y > pane.y && box.y < pane.y + pane.height, `Strg+Alt+J: Zeile ${syncLine} im PDF markiert und sichtbar`);
+  await page.mouse.dblclick(box.x + 120, box.y + box.height / 2 + 4);
+  await page.waitForFunction(() => document.querySelector('latex-app .la-monaco')?.offsetParent, null, { timeout: 5000 });
+  const back = await page.evaluate(() => document.querySelector('latex-app').monaco.getPosition().lineNumber);
+  check(Math.abs(back - syncLine) <= 1, `Doppelklick ins PDF: zurück in Zeile ${back} (erwartet ${syncLine})`);
   check(!s.problems.some(p => p.severity === 'error') && s.text.includes('von außen'), `nach der Änderung von außen neu übersetzt ${s.problems.filter(p => p.severity === 'error').map(p => p.message).join('; ')}`);
 } catch (e) {
   check(false, e.message);

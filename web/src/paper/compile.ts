@@ -1,4 +1,5 @@
 // Ein LaTeX-Dokument des Projekts übersetzen: alle Dateien seines Ordners gehen mit (Vorlage, Bilder, Literatur).
+import { parseSyncTex } from './synctex';
 import { project } from '../project/project';
 import type { PaperDoc } from './paper-doc';
 import { compileTex } from './tex-engine';
@@ -35,6 +36,6 @@ export async function compilePaper(d: PaperDoc, text = d.text): Promise<boolean>
   d.problems = parsed.problems;
   if (!r.ok && !parsed.problems.some(p => p.severity === 'error'))
     d.problems.unshift({ severity: 'error', message: 'Übersetzen fehlgeschlagen (Einzelheiten im Protokoll)' });
-  if (r.ok && r.pdf) { d.pdf = r.pdf; d.pdfAt = Date.now(); d.pages = parsed.pages; }
+  if (r.ok && r.pdf) { d.pdf = r.pdf; d.pdfAt = Date.now(); d.pages = parsed.pages; d.synctex = r.synctex ? parseSyncTex(r.synctex, main) : undefined; }
   return r.ok;
 }

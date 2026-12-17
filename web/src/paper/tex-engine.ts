@@ -15,6 +15,8 @@ export interface TexResult {
   log: string;
   /** Laufzeit in ms */
   ms: number;
+  /** SyncTeX der Hauptdatei (unkomprimiert, paper/synctex.ts) */
+  synctex?: string;
 }
 
 /** Ort der Laufzeit (relativ zur App, auch unter /matperfekt/) */
@@ -67,7 +69,7 @@ export function compileTex(main: string, source: string, files: Record<string, s
     }
     const r = await c.compile(source, { engine: 'pdflatex', mainFile: main, additionalFiles: files });
     const ms = performance.now() - t0;
-    return r.success ? { ok: true, pdf: new Uint8Array(r.pdf), log: r.log ?? '', ms } : { ok: false, log: r.log || r.error || 'Fehler ohne Protokoll', ms, pdf: undefined };
+    return r.success ? { ok: true, pdf: new Uint8Array(r.pdf), log: r.log ?? '', ms, synctex: r.syncTexData ?? undefined } : { ok: false, log: r.log || r.error || 'Fehler ohne Protokoll', ms, pdf: undefined };
   });
   queue = run.catch(() => undefined);
   return run;

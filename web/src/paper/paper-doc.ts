@@ -1,5 +1,6 @@
 // Ein Paper als Dokument (Tab): Hauptdatei paper.tex (Text wie jedes TextDoc, Monaco-Modell „latex“), dazu die Literatur
 // (literatur.bib) und der Editor-Zustand aus paper.mppaper.json. Gespeichert wird alles zusammen (Strg+S).
+import type { SyncTex } from './synctex';
 import type { EditorState } from 'prosemirror-state';
 import { monacoNow, type Monaco } from '../editor/monaco';
 import { TextDoc, replaceModelText } from '../project/documents';
@@ -69,6 +70,8 @@ export class PaperDoc extends TextDoc {
   compiledText = '';
   problems: TexProblem[] = [];
   pages?: number;
+  /** Zuordnung Quelle ⇄ PDF des letzten guten PDF (Sprung per Doppelklick, „Im PDF zeigen“) */
+  synctex?: SyncTex;
   log = '';
   /** Zeile (ab 1) je Block des WYSIWYG-Dokuments beim letzten Schreiben: Fehler → Block */
   blockLines: number[] = [];

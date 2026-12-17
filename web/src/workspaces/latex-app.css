@@ -151,3 +151,7 @@ latex-app:not([hidden]) { display: flex !important; }
 .pp-table table.pp-a11r td:nth-child(11) { text-align: right; }
 .pp-table table.pp-a12c td:nth-child(12) { text-align: center; }
 .pp-table table.pp-a12r td:nth-child(12) { text-align: right; }
+.la-pages { position: relative; }
+/* „Im PDF zeigen“: Stelle kurz markieren */
+.la-sync-mark { position: absolute; height: 18px; background: color-mix(in srgb, var(--accent, #3b82f6) 30%, transparent); pointer-events: none; animation: la-sync-fade 1.6s ease-out forwards; }
+@keyframes la-sync-fade { 0%, 50% { opacity: 1; } 100% { opacity: 0; } }
