@@ -70,6 +70,20 @@ geschrieben (ein geänderter Absatz steht danach in einer Zeile).
 
 In der Quelltext-Ansicht fügen dieselben Befehle das LaTeX ein bzw. rahmen die Auswahl ein.
 
+## Tastenkürzel
+
+| Kürzel | Bearbeiten | Quelltext (`paper.tex`) |
+|---|---|---|
+| Strg+B / Strg+I / Strg+U | fett / kursiv / unterstrichen | `\textbf{…}` / `\textit{…}` um die Auswahl / – |
+| Strg+Umschalt+E | – | `\emph{…}` |
+| Strg+Umschalt+M | – | Formel im Text `$…$` |
+| Strg+0 … Strg+3 | Text, Abschnitt, Unter-, Unterunterabschnitt | – |
+| Tab / Umschalt+Tab | Liste ein-/ausrücken, in Tabellen nächste/vorige Zelle | Einrücken |
+| Strg+Leertaste | – | Vorschläge (`\ref`, `\cite`, Bilder, Befehle) |
+| Strg+Enter oder F5 | übersetzen | übersetzen |
+| Strg+S | `paper.tex` und `literatur.bib` speichern | ebenso |
+| Strg+Z / Strg+Y | rückgängig / wiederholen | ebenso |
+
 ## Übersetzen
 
 **Dokument ▸ Übersetzen** (F5) übersetzt mit pdfLaTeX und BibTeX im Browser. Beim ersten Mal lädt der Browser TeX Live

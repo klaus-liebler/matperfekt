@@ -370,6 +370,16 @@ try {
   check(true, 'Vorschlag übernommen: \\cite{aussen2026');
   await page.keyboard.press('Control+z');
   await page.keyboard.press('Control+z');
+  // Tastenkürzel im Quelltext: Strg+B legt \textbf{} um die Auswahl
+  await page.keyboard.type('fettwort');
+  await page.evaluate(() => { const e = document.querySelector('latex-app').monaco; const p = e.getPosition(); e.setSelection({ startLineNumber: p.lineNumber, startColumn: p.column - 8, endLineNumber: p.lineNumber, endColumn: p.column }); });
+  await page.keyboard.press('Control+b');
+  { const t = await page.evaluate(() => document.querySelector('latex-app').doc.text); const i = t.indexOf('fettwort'); check(t.includes('\\textbf{fettwort}'), `Strg+B im Quelltext: \\textbf{fettwort} ${JSON.stringify(t.slice(i - 30, i + 20))}`); }
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Control+z');
+  const beforeKey = await page.evaluate(() => document.querySelector('latex-app').doc.pdfAt);
+  await page.keyboard.press('Control+Enter');
+  await compiled(beforeKey);
+  check(true, 'Strg+Enter übersetzt');
   check(!s.problems.some(p => p.severity === 'error') && s.text.includes('von außen'), `nach der Änderung von außen neu übersetzt ${s.problems.filter(p => p.severity === 'error').map(p => p.message).join('; ')}`);
 } catch (e) {
   check(false, e.message);

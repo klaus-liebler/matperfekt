@@ -88,7 +88,8 @@ export class LatexApp extends LitElement implements WorkspaceApp {
     super.connectedCallback();
     onTexProgress((stage, detail) => { this.progress = `${stage}${detail ? ': ' + detail : ''}`; });
     this.addEventListener('keydown', e => {
-      if (e.key === 'F5' && !e.ctrlKey && !e.altKey && this.doc) { e.preventDefault(); void this.compile(); }
+      // Übersetzen: F5 oder Strg+Enter (wie Overleaf), in allen Ansichten
+      if (((e.key === 'F5' && !e.ctrlKey) || (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.shiftKey)) && !e.altKey && this.doc) { e.preventDefault(); e.stopPropagation(); void this.compile(); }
     });
   }
 
@@ -219,6 +220,14 @@ export class LatexApp extends LitElement implements WorkspaceApp {
       this.monaco = monaco.editor.create(this.monacoHost, { automaticLayout: true, minimap: { enabled: false }, fontSize: 13, wordWrap: 'on', model: null });
       this.monaco.onDidChangeModelContent(() => { if (this.sourceFile === 'tex') this.textChanged(); });
       this.monaco.onDidChangeCursorPosition(() => { this.tick++; });
+      // Tastenkürzel im Quelltext (nur in paper.tex): Strg+B fett, Strg+I kursiv, Strg+Umschalt+E hervorgehoben,
+      // Strg+Umschalt+M Formel im Text. Strg+Enter/F5 übersetzt (keydown oben), Strg+Leertaste vervollständigt.
+      const K = monaco.KeyMod, C = monaco.KeyCode, tex = () => this.sourceFile === 'tex';
+      const wrap = (cmd: string) => () => { if (tex()) this.snippet(`\\${cmd}{`, '}'); };
+      this.monaco.addAction({ id: 'la-bold', label: 'Fett (\\textbf)', keybindings: [K.CtrlCmd | C.KeyB], run: wrap('textbf') });
+      this.monaco.addAction({ id: 'la-italic', label: 'Kursiv (\\textit)', keybindings: [K.CtrlCmd | C.KeyI], run: wrap('textit') });
+      this.monaco.addAction({ id: 'la-emph', label: 'Hervorheben (\\emph)', keybindings: [K.CtrlCmd | K.Shift | C.KeyE], run: wrap('emph') });
+      this.monaco.addAction({ id: 'la-math', label: 'Formel im Text ($…$)', keybindings: [K.CtrlCmd | K.Shift | C.KeyM], run: () => { if (tex()) this.snippet('$', '$'); } });
     }
     const bib = this.sourceFile === 'bib' && d.bib;
     this.monaco.setModel(bib ? d.bib!.model : d.model);
