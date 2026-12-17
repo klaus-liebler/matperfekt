@@ -1122,7 +1122,7 @@ export class LatexApp extends LitElement implements WorkspaceApp {
       <div class="la-bar">
         <button class="la-bar-toggle" @click=${() => { this.panel = this.panel === 'problems' ? 'closed' : 'problems'; }}>
           ${this.busy ? html`<span class="la-spin"></span> Übersetze … ${this.progress}` : html`${errors ? html`<b class="la-err">${errors} Fehler</b>` : 'Keine Fehler'} · ${problems.length - errors} Hinweise`}
-          ${this.todoCount()?.open ? html` · <span class="la-todo">${this.todoCount()!.open} offene Kommentare</span>` : nothing}
+          ${this.todoCount()?.open ? html` · <span class="la-todo">${this.todoCount()!.open === 1 ? '1 offener Kommentar' : `${this.todoCount()!.open} offene Kommentare`}</span>` : nothing}
           ${d?.pdfAt ? html` · PDF von ${new Date(d.pdfAt).toLocaleTimeString()}` : nothing}
           <span class="la-chev">${this.panel === 'closed' ? '▴' : '▾'}</span>
         </button>

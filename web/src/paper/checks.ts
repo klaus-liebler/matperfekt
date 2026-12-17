@@ -90,7 +90,7 @@ export async function checkPaper(d: PaperDoc): Promise<TexProblem[]> {
   }
   // Kommentare (todonotes): offene vor dem Einreichen klären; die Einreichungs-ZIP lässt alle weg
   const todos = findTodos(d.text), open = todos.filter(t => !t.done);
-  if (open.length) out.push({ severity: 'warning', message: `${open.length} offene Kommentare (\\todo) – vor dem Einreichen erledigen; die Einreichung (ZIP) enthält keine Kommentare`, file, line: open[0].line });
+  if (open.length) out.push({ severity: 'warning', message: `${open.length === 1 ? '1 offener Kommentar' : `${open.length} offene Kommentare`} (\\todo) – vor dem Einreichen erledigen; die Einreichung (ZIP) enthält keine Kommentare`, file, line: open[0].line });
   // Zitate gegen die Literatur
   const bib = d.bib ? parseBib(d.bib.text) : [], keys = new Set(bib.map(e => e.key)), cited = new Set<string>();
   const usesBib = /\\bibliography\{/.test(text);

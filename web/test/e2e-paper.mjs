@@ -495,13 +495,13 @@ try {
   const geo = await page.evaluate(() => { const b = document.querySelector('.pp-bubble').getBoundingClientRect(), sh = document.querySelector('.la-sheet').getBoundingClientRect(), m = document.querySelector('.pp-todo').getBoundingClientRect(); return { left: b.left - sh.right, dy: Math.abs(b.top - m.top), who: document.querySelector('.pp-bubble-who').textContent }; });
   check(geo.left > 0 && geo.dy < 30 && geo.who.startsWith('Klaus Test · '), `Sprechblase rechts neben dem Blatt auf Höhe der Marke (${JSON.stringify(geo)})`);
   if (shots) await page.screenshot({ path: `${shots}/latex-kommentar.png` });
-  await page.waitForFunction(() => document.querySelector('.la-bar .la-todo')?.textContent === '1 offene Kommentare', null, { timeout: 5000 });
-  check(true, 'Leiste: 1 offene Kommentare');
+  await page.waitForFunction(() => document.querySelector('.la-bar .la-todo')?.textContent === '1 offener Kommentar', null, { timeout: 5000 });
+  check(true, 'Leiste: 1 offener Kommentar');
   const pdfText = () => page.evaluate(() => document.querySelector('latex-app').pageTexts.join(' '));
   let sc, beforeTodo = await page.evaluate(() => document.querySelector('latex-app').doc.pdfAt ?? 0);
   await cmd('Übersetzen').click();
   sc = await compiled(beforeTodo);
-  check(!sc.problems.some(p => p.severity === 'error') && /todonotes\.sty/.test(sc.log) && sc.checks.some(p => p.message.startsWith('1 offene Kommentare')), `mit todonotes übersetzt, Prüfung meldet den offenen Kommentar ${sc.problems.filter(p => p.severity === 'error').map(p => p.message).join('; ')}`);
+  check(!sc.problems.some(p => p.severity === 'error') && /todonotes\.sty/.test(sc.log) && sc.checks.some(p => p.message.startsWith('1 offener Kommentar')), `mit todonotes übersetzt, Prüfung meldet den offenen Kommentar ${sc.problems.filter(p => p.severity === 'error').map(p => p.message).join('; ')}`);
   await cmd('PDF-Vorschau').click();
   await page.waitForFunction(() => document.querySelector('latex-app').pageTexts.join(' ').includes('quelleergänzen'), null, { timeout: 30_000 }).catch(() => {});
   { const t = await pdfText(), i = t.indexOf('quelle'); check(t.includes('quelleergänzen'), `Kommentar steht im PDF ${t.includes('quelleergänzen') ? '' : JSON.stringify(t.slice(Math.max(0, i - 40), i + 60))}`); }
