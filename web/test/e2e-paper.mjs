@@ -396,6 +396,32 @@ try {
   await page.waitForFunction(() => document.querySelector('latex-app .la-monaco')?.offsetParent, null, { timeout: 5000 });
   const back = await page.evaluate(() => document.querySelector('latex-app').monaco.getPosition().lineNumber);
   check(Math.abs(back - syncLine) <= 1, `Doppelklick ins PDF: zurück in Zeile ${back} (erwartet ${syncLine})`);
+
+  // Workspace ▸ Rechtsklick ▸ „Ins Paper …“: Wert mit Einheit und Tabelle, an der Schreibmarke im Quelltext
+  await page.evaluate(() => { const a = document.querySelector('latex-app'); const m = a.monaco.getModel(); const l = m.getLineCount(); a.monaco.setPosition({ lineNumber: l, column: m.getLineMaxColumn(l) }); });
+  await page.evaluate(() => window.mp.command('var Tsoll = 2.5; var Pole = new Matrix(new double[,] { { 1, 2 }, { 3, 4 } });'));
+  if (!await page.locator('output-panel .ws').isVisible().catch(() => false)) await page.click('.op-bar [data-tab=out]');
+  await page.waitForSelector('output-panel tr[data-var="Pole"]', { timeout: 60_000 });
+  await page.locator('output-panel tr[data-var="Tsoll"]').click({ button: 'right' });
+  await page.click('.ws-menu button:text-is("Ins Paper …")');
+  await page.waitForSelector('dialog.ins-paper-dialog');
+  check(await page.inputValue('dialog.ins-paper-dialog input[name=name]') === 'Tsoll', 'Ins Paper: Dialog schlägt den Makronamen vor');
+  await page.fill('dialog.ins-paper-dialog input[name=unit]', 's');
+  await page.click('dialog.ins-paper-dialog button:text-is("Einfügen")');
+  await page.waitForFunction(() => document.querySelector('latex-app').doc.text.includes('\\Tsoll{}'), null, { timeout: 30_000 }).catch(() => {});
+  const ins = await page.evaluate(() => ({ text: document.querySelector('latex-app').doc.text, out: document.querySelector('output-panel').textContent }));
+  const werteIns = await utf8('Paper 2/werte.tex').catch(() => '');
+  check(ins.out.includes('Paper.Value("Tsoll", Tsoll, null, "s");') && werteIns.includes('\\newcommand{\\Tsoll}{2{,}5\\,\\textnormal{s}}') && ins.text.includes('\\Tsoll{}'),
+    `Ins Paper: Befehl im Command Window, werte.tex, \\Tsoll{} an der Schreibmarke ${werteIns.split('\n').find(l => l.includes('Tsoll')) ?? ''}`);
+  await page.locator('output-panel tr[data-var="Pole"]').click({ button: 'right' });
+  await page.click('.ws-menu button:text-is("Ins Paper …")');
+  await page.waitForSelector('dialog.ins-paper-dialog');
+  check(await page.inputValue('dialog.ins-paper-dialog select[name=kind]') === 'table' && await page.locator('dialog.ins-paper-dialog input[name=unit]').isHidden(), 'Ins Paper: Matrix zuerst als Tabelle, ohne Einheit');
+  await page.fill('dialog.ins-paper-dialog input[name=caption]', 'Pole');
+  await page.click('dialog.ins-paper-dialog button:text-is("Einfügen")');
+  await page.waitForFunction(() => document.querySelector('latex-app').doc.text.includes('\\input{tabellen/Pole}'), null, { timeout: 30_000 }).catch(() => {});
+  const tabTex = await utf8('Paper 2/tabellen/Pole.tex').catch(() => '');
+  check(tabTex.includes('\\caption{Pole}') && (await page.evaluate(() => document.querySelector('latex-app').doc.text)).includes('\\input{tabellen/Pole}'), 'Ins Paper: Tabelle tabellen/Pole.tex, \\input an der Schreibmarke');
   check(!s.problems.some(p => p.severity === 'error') && s.text.includes('von außen'), `nach der Änderung von außen neu übersetzt ${s.problems.filter(p => p.severity === 'error').map(p => p.message).join('; ')}`);
 } catch (e) {
   check(false, e.message);

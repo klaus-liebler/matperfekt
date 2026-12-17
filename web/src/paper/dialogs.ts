@@ -62,3 +62,70 @@ export function pickLocalFiles(accept: string, multiple = false): Promise<File[]
     input.click();
   });
 }
+
+export interface DialogField { id: string; label: string; value?: string; placeholder?: string; options?: { value: string; label: string }[]; visible?: (v: Record<string, string>) => boolean; hint?: string }
+
+/** Mehrere Eingabefelder (Text oder Auswahl); null: abgebrochen. visible blendet Felder je nach Auswahl ein/aus. */
+export function fieldsDialog(o: { title: string; message?: string[]; fields: DialogField[]; confirm: string; validate?: (v: Record<string, string>) => string | null; className?: string }): Promise<Record<string, string> | null> {
+  return new Promise(resolve => {
+    const dialog = document.createElement('dialog');
+    dialog.className = `ui-dialog ${o.className ?? ''}`;
+    const form = document.createElement('form');
+    form.method = 'dialog';
+    const h = document.createElement('h2');
+    h.textContent = o.title;
+    form.append(h);
+    for (const m of o.message ?? []) { const p = document.createElement('p'); p.textContent = m; form.append(p); }
+    const inputs = new Map<string, HTMLInputElement | HTMLSelectElement>(), rows = new Map<string, HTMLLabelElement>();
+    for (const f of o.fields) {
+      const label = document.createElement('label');
+      label.className = 'ui-dialog-field';
+      const span = document.createElement('span');
+      span.textContent = f.label;
+      let input: HTMLInputElement | HTMLSelectElement;
+      if (f.options) {
+        input = document.createElement('select');
+        for (const opt of f.options) input.append(Object.assign(document.createElement('option'), { value: opt.value, textContent: opt.label }));
+      } else {
+        input = Object.assign(document.createElement('input'), { type: 'text', spellcheck: false });
+        if (f.placeholder) input.placeholder = f.placeholder;
+      }
+      input.name = f.id;
+      input.value = f.value ?? '';
+      label.append(span, input);
+      if (f.hint) { const s = document.createElement('small'); s.textContent = f.hint; label.append(s); }
+      inputs.set(f.id, input);
+      rows.set(f.id, label);
+      form.append(label);
+    }
+    const problem = document.createElement('div');
+    problem.className = 'ui-dialog-problem';
+    const buttons = document.createElement('div');
+    buttons.className = 'ui-dialog-buttons';
+    const cancel = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Abbrechen' });
+    const ok = Object.assign(document.createElement('button'), { type: 'submit', textContent: o.confirm, className: 'ui-dialog-primary' });
+    buttons.append(cancel, ok);
+    form.append(problem, buttons);
+    dialog.append(form);
+    const values = () => Object.fromEntries([...inputs].filter(([id]) => !rows.get(id)!.hidden).map(([id, i]) => [id, i.value.trim()]));
+    let result: Record<string, string> | null = null;
+    const check = () => {
+      const all = Object.fromEntries([...inputs].map(([id, i]) => [id, i.value.trim()]));
+      // hidden reicht nicht: .ui-dialog-field setzt display
+      for (const f of o.fields) { const off = !!f.visible && !f.visible(all), row = rows.get(f.id)!; row.hidden = off; row.style.display = off ? 'none' : ''; }
+      const r = o.validate?.(values()) ?? null;
+      problem.textContent = r ?? '';
+      ok.disabled = !!r;
+      return !r;
+    };
+    form.addEventListener('input', check);
+    form.addEventListener('change', check);
+    cancel.addEventListener('click', () => dialog.close());
+    form.addEventListener('submit', e => { e.preventDefault(); if (check()) { result = values(); dialog.close(); } });
+    dialog.addEventListener('close', () => { dialog.remove(); resolve(result); });
+    document.body.append(dialog);
+    dialog.showModal();
+    check();
+    ([...inputs.values()].find(i => i instanceof HTMLInputElement) ?? inputs.values().next().value)?.focus();
+  });
+}

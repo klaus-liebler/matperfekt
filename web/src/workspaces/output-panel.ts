@@ -9,6 +9,7 @@ import './script-figures';
 import './data-inspector';
 import { runs } from '../engine/runs';
 import { pickWorkspaceFile, saveWorkspaceFile } from '../script/workspace-dialogs';
+import { insertIntoPaper, insKinds } from '../paper/ins-paper';
 
 type Line = { text: string; kind: 'out' | 'error' | 'info' };
 type Tab = 'out' | 'figs' | 'data' | 'time' | 'log';
@@ -39,6 +40,8 @@ export class OutputPanel extends LitElement {
   @state() private open = localStorage.getItem(OPEN) === '1';
   /** Variable in der Detailansicht */
   @state() private detail?: Variable;
+  /** Kontextmenü einer Workspace-Variablen (Rechtsklick, Menütaste, Umschalt+F10) */
+  @state() private menu?: { v: Variable; x: number; y: number };
   @query('.sa-out') private outEl?: HTMLElement;
   @query('.op-cmd textarea') private input?: HTMLTextAreaElement;
   /** Vorschläge zum Wort vor der Schreibmarke */
@@ -136,9 +139,27 @@ export class OutputPanel extends LitElement {
     return html`<div class="ws"><div class="ws-files">
         <button class="ws-save" ?disabled=${!output.vars.length} title="Variablen in eine Workspace-Datei (.mpws) im Projekt speichern, wie Save(&quot;datei&quot;)" @click=${saveWorkspaceFile}>Speichern…</button>
         <button class="ws-load" title="Variablen aus einer Workspace-Datei (.mpws) oder MATLAB-Datei (.mat) laden, wie Load(&quot;datei&quot;)" @click=${pickWorkspaceFile}>Laden…</button></div><table><thead><tr><th>Name</th><th>Typ</th><th>Größe</th><th>Wert</th></tr></thead><tbody>
-      ${output.vars.map(v => html`<tr tabindex="0" title="Doppelklick zeigt den ganzen Wert" data-var=${v.name} @dblclick=${() => open(v)} @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter') open(v); }}>
+      ${output.vars.map(v => html`<tr tabindex="0" title="Doppelklick zeigt den ganzen Wert, Rechtsklick: Ins Paper …" data-var=${v.name} @dblclick=${() => open(v)}
+        @contextmenu=${(e: MouseEvent) => { e.preventDefault(); this.menu = { v, x: e.clientX, y: e.clientY }; }}
+        @keydown=${(e: KeyboardEvent) => {
+          if (e.key === 'Enter') open(v);
+          if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); this.menu = { v, x: r.left + 20, y: r.bottom }; }
+        }}>
         <td>${v.name}</td><td>${v.type}</td><td>${v.size}</td><td>${v.value}</td></tr>`)}
-      </tbody></table>${output.vars.length ? nothing : html`<p class="hint">Hier stehen die Variablen aus Befehlen und Skripten.</p>`}</div>`;
+      </tbody></table>${output.vars.length ? nothing : html`<p class="hint">Hier stehen die Variablen aus Befehlen und Skripten.</p>`}${this.renderMenu(open)}</div>`;
+  }
+
+  private renderMenu(open: (v: Variable) => void) {
+    const m = this.menu;
+    if (!m) return nothing;
+    const close = () => { this.menu = undefined; };
+    const item = (label: string, title: string, run: () => void, disabled = false) => html`<button role="menuitem" title=${title} ?disabled=${disabled} @click=${() => { close(); run(); }}>${label}</button>`;
+    void this.updateComplete.then(() => this.querySelector<HTMLElement>('.ws-menu button:not([disabled])')?.focus());
+    return html`<div class="ws-menu-back" @click=${close} @contextmenu=${(e: Event) => { e.preventDefault(); close(); }}></div>
+      <div class="ws-menu" role="menu" style="left:${m.x}px;top:${m.y}px" @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') close(); }}>
+        ${item('Ins Paper …', 'Als Wert (\\Name{}), Formel oder Tabelle ins offene LaTeX-Paper: läuft als Paper.Value/Paper.Table im Command Window', () => void insertIntoPaper(m.v), !insKinds(m.v).length)}
+        ${item('Wert anzeigen', 'Den ganzen Wert zeigen (wie Doppelklick)', () => open(m.v))}
+      </div>`;
   }
 
   private renderDetail() {

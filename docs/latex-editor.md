@@ -171,6 +171,27 @@ Zeichen (∞, ≤, ≥, →) aus der Schrift Symbol; nichts wird eingebettet. Di
 neben PNG und SVG auch einen Knopf **PDF**, und `Exportgraphics("bilder/x.pdf")` schreibt eine Figure aus dem Skript
 als PDF.
 
+## Werte und Tabellen aus dem Workspace
+
+Skripte schreiben Ergebnisse mit `Paper.Value`, `Paper.Table` und `Paper.Figure` ins offene Paper (docs/script-api.md):
+Werte als `\newcommand` in `werte.tex` (im Text `\Name{}`, in Formeln `\Name`), Tabellen nach `tabellen/<label>.tex`,
+Diagramme als PDF nach `bilder/`. **LaTeX ▸ Wert** setzt einen vorhandenen Wert ein, **Aktualisieren** lässt die
+verknüpften Skripte noch einmal laufen.
+
+Ohne Code: **Rechtsklick auf eine Variable im Workspace ▸ Ins Paper …** (auch Menütaste oder Umschalt+F10). Der Dialog
+fragt je nach Typ
+
+| Typ | Als | Felder | Im Paper |
+|---|---|---|---|
+| `double`, `int` | Zahl | Makroname (nur Buchstaben, vorgeschlagen aus dem Variablennamen), Format (`%.2f`), Einheit | `\Name{}` |
+| `Matrix`, `DataTable`, `double[]` | Tabelle | Label, Format, Unterschrift | `\input{tabellen/<label>}` |
+| `Tf`, `Ss`, `Matrix`, `double[]` | Formel | Makroname, Format | `$\Name$` |
+
+und führt den passenden Befehl im Command Window aus, z. B. `Paper.Value("Tsoll", Tsoll, null, "s");` – so sieht man,
+was im Skript dafür stünde. Ging er durch, steht der Text an der Schreibmarke (in „Bearbeiten“ als LaTeX-Marke, im
+Quelltext als Text; aus der PDF-Vorschau oder bei einem Paper im Hintergrund in der Zwischenablage). Werte aus dem
+Command Window sind mit keinem Skript verknüpft; „Aktualisieren“ ändert sie nicht.
+
 ## Gemeinsam mit anderen Programmen (z. B. Claude)
 
 Ändert ein anderes Programm `paper.tex`, `literatur.bib`, `werte.tex` oder Bilder im Ordner, lädt der Editor sie neu

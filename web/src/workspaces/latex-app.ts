@@ -39,6 +39,7 @@ import { output } from './output-panel';
 import { planPaper, VALUES_FILE, valueDisplay, withValuesInput } from '../paper/paper-link';
 import { BIB_STYLES, bibStyleOf, setBibStyle } from '../paper/bib-styles';
 import { completion } from '../paper/latex-complete';
+import { paperBridge } from '../paper/ins-paper';
 import './latex-app.css';
 
 /** Für den Textvergleich PDF ↔ Gliederung: Leerraum und Bindestriche am Zeilenende weg, klein */
@@ -118,6 +119,21 @@ export class LatexApp extends LitElement implements WorkspaceApp {
         files: project.files.filter(f => f.startsWith(d.folder) && f !== d.file).map(f => f.slice(d.folder.length)),
         values: [...d.values].map(([name, v]) => ({ name, display: valueDisplay(v.tex) })),
       };
+    };
+    // Workspace ▸ „Ins Paper…“ (paper/ins-paper.ts)
+    paperBridge.available = () => !!this.paperTarget();
+    paperBridge.has = (kind, name) => {
+      const d = this.paperTarget();
+      return !!d && (kind === 'table' ? project.files.includes(`${d.folder}tabellen/${name}.tex`) : d.values.has(name));
+    };
+    paperBridge.insert = tex => {
+      const d = this.paperTarget();
+      if (!d) return;
+      if (d !== this.doc || !this.shown) { log('LaTeX', `Einfügen im Paper: ${tex} (Paper ist nicht im Vordergrund, steht in der Zwischenablage)`, 'info'); void navigator.clipboard?.writeText(tex).catch(() => {}); return; }
+      const block = tex.startsWith('\\input');
+      if (this.mode === 'wysiwyg') { if (block) this.editor?.insertRaw(tex); else this.editor?.insertInline('raw_inline', { tex }); }
+      else if (this.mode === 'source' && this.sourceFile === 'tex') this.snippet(block ? `\n${tex}\n` : tex);
+      else { log('LaTeX', `In der PDF-Vorschau lässt sich nichts einsetzen: ${tex} steht in der Zwischenablage.`, 'info'); void navigator.clipboard?.writeText(tex).catch(() => {}); }
     };
     if (this.doc) void this.enter(this.doc);
   }
