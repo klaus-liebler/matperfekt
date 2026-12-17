@@ -55,6 +55,13 @@ Frage nach `sw.js`.
 
 ## LaTeX-Editor: TeX-Laufzeit und Paketproxy
 
+**Kurz: Auf dem Server läuft kein LaTeX, und beim Deploy ist nichts von Hand zu tun.** Übersetzt wird im Browser. Der
+Server liefert nur statische Dateien der Engine mit aus (WebAssembly, Formatdatei, Schriften, das Paketbündel für die
+AALE-Vorlage), genauso wie die .NET-Laufzeit. `deploy.ps1` holt sie vor dem Build (`npm run fetch:tex`, beim ersten Mal
+≈ 250 MB Download, danach aus dem Cache), packt sie mit ins Paket und bricht ab, wenn sie im Paket fehlen. Optional ist
+nur der Paketproxy (unten), damit Dokumente Pakete außerhalb des Bündels nachladen können; ohne ihn geht alles, was die
+Vorlage braucht.
+
 Der LaTeX-Editor (App „LaTeX“) übersetzt im Browser mit pdfLaTeX aus TeX Live 2026 (Siglum, WebAssembly). Die Laufzeit holt
 `npm run fetch:tex` (ruft `deploy.ps1` vor dem Build auf) einmal nach `web/.cache/tex/` (≈ 220 MB Archiv, Prüfsummen in
 `web/scripts/tex-runtime.json`) und legt das Nötige nach `web/public/tex/<Kennung>/` (≈ 90 MB: Formate, Schriften, Bündel

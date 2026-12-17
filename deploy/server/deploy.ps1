@@ -93,6 +93,8 @@ if (Test-Path $bau) { Remove-Item -Recurse -Force $bau }
 Copy-Item -Recurse $dist $bau
 
 if (-not (Get-ChildItem (Join-Path $bau "dotnet") -Filter dotnet.js -Recurse -ErrorAction SilentlyContinue)) { throw "Build ohne .NET-Laufzeit (dotnet\<Kennung>\_framework\dotnet.js fehlt) – ohne -OhneDotnet bauen" }
+# LaTeX-Editor: die TeX-Laufzeit (statische WASM-/Formatdateien, npm run fetch:tex) muss im Paket liegen; auf dem Server läuft kein TeX
+if (-not (Get-ChildItem (Join-Path $bau "tex") -Filter *.wasm -Recurse -ErrorAction SilentlyContinue)) { throw "Build ohne TeX-Laufzeit (dist\tex\<Kennung>\ fehlt) – npm run fetch:tex, dann neu bauen" }
 tar -czf $paket -C $bau .
 if ($LASTEXITCODE) { throw "tar fehlgeschlagen" }
 Remove-Item -Recurse -Force $bau
