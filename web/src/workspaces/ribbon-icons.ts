@@ -65,9 +65,12 @@ RIBBON_ICONS['Kommentar'] = `<path d="M4 6h24v15H13l-6 6v-6H4z" fill="#fff" stro
 RIBBON_ICONS['Sonde'] = `<path d="M3 26h26" stroke="${B}" stroke-width="2.5"/><path d="M20 4l8 8-9 9-4 1 1-4z" fill="${R}" stroke="${RD}" stroke-linejoin="round"/><path d="M15 18l-6 7" stroke="${RD}" stroke-width="2.5"/>`;
 RIBBON_ICONS['Netzliste'] = sheet(8, 3) + `<path d="M11 10h8M11 14h9M11 18h6" stroke="${B}" stroke-width="1.5"/>`;
 
+const warned = new Set<string>();
 /** Befehl mit eigenem Symbol: Tooltip beginnt mit „Beschriftung:“ (daran hängt die Stilregel) */
 export function withIcon(c: RibbonCommand): RibbonCommand {
-  if (!RIBBON_ICONS[c.label]) throw new Error(`Kein eigenes Symbol für „${c.label}“`);
+  // Kein Fehler werfen: withIcon läuft beim Rendern (willUpdate), ein Fehler dort ließ die Seite ohne Meldung in einer
+  // Endlosschleife hängen (17.12.2026). Fehlt das Symbol, bleibt das Standardsymbol des Befehls und es gibt eine Warnung.
+  if (!RIBBON_ICONS[c.label] && !warned.has(c.label)) { warned.add(c.label); console.warn(`Ribbon: kein eigenes Symbol für „${c.label}“ (ribbon-icons.ts)`); }
   const title = c.title ?? c.label;
   return { ...c, title: title.startsWith(`${c.label}:`) ? title : `${c.label}: ${title}` };
 }
