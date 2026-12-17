@@ -6,6 +6,7 @@ import { TextDoc } from '../project/documents';
 import { project } from '../project/project';
 import { BIB_FILE, META_FILE, profileById, type PaperMeta, type Profile } from './profile';
 import type { TexProblem } from './tex-log';
+import { parseValues, VALUES_FILE, type PaperValue } from './paper-link';
 
 export type PaperView = 'wysiwyg' | 'source' | 'pdf';
 
@@ -58,6 +59,8 @@ export class PaperDoc extends TextDoc {
   log = '';
   /** Zeile (ab 1) je Block des WYSIWYG-Dokuments beim letzten Schreiben: Fehler → Block */
   blockLines: number[] = [];
+  /** Werte aus werte.tex (Paper.Value): Marken in „Bearbeiten“ */
+  values = new Map<string, PaperValue>();
   loaded?: Promise<void>;
 
   constructor(name: string, text: string, saved = true) { super('paper', name, text, saved); }
@@ -78,7 +81,14 @@ export class PaperDoc extends TextDoc {
       const name = this.meta?.bib ?? /\\bibliography\{([^}]+)\}/.exec(this.text)?.[1]?.split(',')[0]?.trim().replace(/(\.bib)?$/, '.bib') ?? BIB_FILE;
       const path = this.folder + name;
       this.bib = new SideText(path, (await project.exists(path)) ? await project.read(path) : '', 'bibtex');
+      await this.readValues();
     })();
+  }
+
+  /** werte.tex (neu) lesen */
+  async readValues() {
+    const p = this.folder + VALUES_FILE;
+    this.values = project.ready && (await project.exists(p)) ? parseValues(await project.read(p)) : new Map();
   }
 
   /** Holt den Stand der WYSIWYG-Ansicht in den Text (setzt die Ansicht, solange sie das Dokument zeigt) */

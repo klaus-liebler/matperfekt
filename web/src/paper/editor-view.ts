@@ -2,6 +2,7 @@
 // Zitate und Verweise erscheinen wie im Dokument; alles, was sich nicht darstellen lässt, steht als LaTeX-Block mit
 // seinem Quelltext an seiner Stelle und lässt sich dort direkt bearbeiten (Klaus, 16.12.2026).
 // Das Dokument kommt aus latex-io.ts (parse) und geht dorthin zurück (serialize); unveränderte Blöcke bleiben zeichengenau.
+import { valueDisplay } from './paper-link';
 import { EditorState, NodeSelection, Selection, TextSelection, type Command, type Transaction } from 'prosemirror-state';
 import { EditorView, type NodeView } from 'prosemirror-view';
 import type { Node as PNode, MarkType } from 'prosemirror-model';
@@ -32,14 +33,19 @@ export interface EditorContext {
   bibLabel(key: string): string | undefined;
   /** Befehle der Titelei, die als Formularfelder erscheinen */
   titleCommands: string[];
+  /** Wert aus werte.tex (Paper.Value): LaTeX-Text und Skript, oder undefined */
+  value?(name: string): { tex: string; script?: string } | undefined;
 }
 
 // ── Formeln ───────────────────────────────────────────────────────────────────────────────────────────────
+/** Werte aus werte.tex als KaTeX-Makros (\Kp in Formeln zeigt den Wert); setzt PaperEditor.setValues */
+let mathMacros: Record<string, string> = {};
+
 function renderMath(el: HTMLElement, tex: string, display: boolean, env = 'equation') {
   const body = tex.replace(/\\label\{[^}]*\}/g, '').replace(/\\(nonumber|notag)\b/g, '');
   const multi = /^(align|gather|multline|eqnarray|flalign)/.test(env);
   const src = multi ? `\\begin{${env.startsWith('gather') ? 'gathered' : 'aligned'}}${body}\\end{${env.startsWith('gather') ? 'gathered' : 'aligned'}}` : body;
-  try { katex.render(src, el, { displayMode: display, throwOnError: true, strict: 'ignore' }); el.classList.remove('pp-math-error'); }
+  try { katex.render(src, el, { displayMode: display, throwOnError: true, strict: 'ignore', macros: { ...mathMacros } }); el.classList.remove('pp-math-error'); }
   catch (e) { el.textContent = tex || ' '; el.classList.add('pp-math-error'); el.title = (e as Error).message; }
 }
 
@@ -106,6 +112,9 @@ class RawView extends Block {
   selectNode() { super.selectNode(); this.ta.focus(); }
 }
 
+/** Ansichten, die Werte zeigen (Formeln, LaTeX im Text): neu zeichnen, wenn sich werte.tex ändert */
+const valueViews = new Set<{ dom: HTMLElement; redraw(): void }>();
+
 /** Formel: KaTeX-Satz, Klick öffnet den Quelltext darunter */
 class MathView extends Block {
   private out_ = document.createElement('div');
@@ -129,7 +138,10 @@ class MathView extends Block {
       if (p !== undefined) this.view.dispatch(this.view.state.tr.setSelection(NodeSelection.create(this.view.state.doc, p)));
     });
     this.refresh();
+    valueViews.add(this);
   }
+  redraw() { this.refresh(); }
+  destroy() { valueViews.delete(this); }
   refresh() {
     renderMath(this.out_, this.node.attrs.body, true, this.node.attrs.env);
     if (this.ta.value !== this.node.attrs.body) { this.ta.value = this.node.attrs.body; this.ta.resize(); }
@@ -268,7 +280,10 @@ class InlineView implements NodeView {
     this.dom = document.createElement('span');
     this.dom.addEventListener('dblclick', e => { e.preventDefault(); void this.edit(); });
     this.render();
+    valueViews.add(this);
   }
+  redraw() { this.render(); }
+  destroy() { valueViews.delete(this); }
   private render() {
     const a = this.node.attrs, t = this.node.type.name, d = this.dom;
     d.className = `pp-chip pp-${t}`;
@@ -285,7 +300,12 @@ class InlineView implements NodeView {
       case 'ref': d.textContent = `→ ${a.key}`; d.title = `\\${a.cmd}{${a.key}}`; return;
       case 'footnote': d.textContent = '¹'; d.title = `Fußnote: ${a.tex}`; return;
       case 'url': d.textContent = a.url; d.title = '\\url'; return;
-      default: d.textContent = a.tex; d.title = 'LaTeX im Text (Doppelklick: bearbeiten)';
+      default: {
+        // Wert aus werte.tex (\Kp{} oder \Kp): Marke mit dem aktuellen Wert
+        const m = /^\\([A-Za-z]+)(\{\})?$/.exec(String(a.tex).trim()), v = m && this.ctx.value?.(m[1]);
+        if (v) { d.textContent = valueDisplay(v.tex); d.classList.add('pp-value'); d.title = `\\${m![1]} = ${valueDisplay(v.tex)}${v.script ? ` (aus ${v.script}; Reiter LaTeX ▸ Aktualisieren)` : ''}`; return; }
+        d.textContent = a.tex; d.title = 'LaTeX im Text (Doppelklick: bearbeiten)';
+      }
     }
   }
   private async edit() {
@@ -623,6 +643,11 @@ export class PaperEditor {
 
   /** Inhalt ohne Präambel und Schluss leer? (für die Prüfung) */
   get isEmpty() { return this.view.state.doc.textContent.trim() === ''; }
+  /** Werte aus werte.tex geändert: Marken und Formeln neu zeichnen */
+  setValues(values: Map<string, { tex: string }>) {
+    mathMacros = { '\\ensuremath': '#1', ...Object.fromEntries([...values].map(([k, v]) => [`\\${k}`, v.tex])) };
+    for (const v of valueViews) if (this.view.dom.contains(v.dom)) v.redraw();
+  }
   /** Vorschaubilder neu laden (geänderte Dateien) */
   refreshImages() { for (const f of figureViews) if (this.view.dom.contains(f.dom)) f.reload(); }
   destroy() { this.view.destroy(); }

@@ -107,7 +107,16 @@ export interface HostIO {
   drawnow?(figures: Figure[]): void;
   /** Pause(s): warten (im Worker-Lauf), in Takten nichts */
   pause?(seconds: number): void;
+  /** Paper.Value/Table/Figure/Compile (Api/Paper.cs): an das offene LaTeX-Paper (paper/paper-link.ts); fehlt: kein Paper offen */
+  paper?(op: PaperOp): void;
 }
+
+/** Auftrag an das LaTeX-Paper; figure: Index in den Figures des Laufs, pdf schon gezeichnet */
+export type PaperOp =
+  | { op: 'value'; name: string; tex: string; value?: number }
+  | { op: 'table'; label: string; tex: string }
+  | { op: 'figure'; label: string; figure: number; width: number; height: number; pdf: Uint8Array }
+  | { op: 'compile' };
 
 /** Ordnet Blöcke ohne Position von links nach rechts nach ihrer Tiefe im Signalfluss an. */
 export function autoLayout(m: Model): Model {
@@ -339,6 +348,19 @@ export function createScriptHost(io: HostIO, figures: Figure[] = []): { host: Sc
         // Namen der Reihe nach an die Linien (wie legend('a','b'))
         q.names?.forEach((name, i) => { const s = a.series[i]; if (s) { s.label = name; s.nolegend = !name; } });
         a.legend = { show: q.show ?? true, location: q.location ?? a.legend?.location };
+        return 'null';
+      }
+      case 'paper': {
+        const q = JSON.parse(json) as { op: string; name?: string; tex?: string; value?: number; label?: string; figure?: number; width?: number; height?: number };
+        if (!io.paper) return JSON.stringify({ error: 'Kein Paper offen: erst ein Paper in der App „LaTeX“ öffnen (es ist das Ziel von Paper.…)' });
+        if (q.op === 'figure') {
+          const i = q.figure ? q.figure - 1 : figures.length - 1, f = figures[i];
+          if (!f || !f.axes.length) return JSON.stringify({ error: q.figure ? `Figure ${q.figure} gibt es nicht (${figures.length} Figures)` : 'Kein Diagramm zum Speichern' });
+          const width = q.width ?? 560, height = q.height ?? 300;
+          io.paper({ op: 'figure', label: q.label!, figure: i, width, height, pdf: figurePdf(f, width, height) });
+        } else if (q.op === 'value') io.paper({ op: 'value', name: q.name!, tex: q.tex!, value: q.value });
+        else if (q.op === 'table') io.paper({ op: 'table', label: q.label!, tex: q.tex! });
+        else io.paper({ op: 'compile' });
         return 'null';
       }
       case 'export': {

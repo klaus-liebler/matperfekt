@@ -52,6 +52,7 @@ try {
   await page.click('dialog[open] button:text-is("Beispiel der Vorlage")');
   await page.waitForSelector('dialog[open] >> text=LaTeX-Dokument angelegt');
   check((await page.textContent('dialog[open]')).includes('Platzhalter warn.pdf'), 'fehlendes Bild „warn“ der Vorlage: Platzhalter');
+  check((await page.textContent('dialog[open]')).includes('aale.sty korrigiert'), 'Import meldet die Korrektur in aale.sty');
   await page.click('dialog[open] button:text-is("OK")');
   await page.waitForSelector('latex-app:not([hidden]) .pp-front');
   const files = await page.evaluate(async () => { const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('LaTeX-Test'); const d = await root.getDirectoryHandle('Paper'); const out = []; for await (const [n] of d.entries()) out.push(n); return out.sort(); });
@@ -112,6 +113,7 @@ try {
   s = await compiled(before);
   // Das Beispiel der Vorlage führt die Literatur von Hand (thebibliography): die Prüfung meldet das fehlende \bibitem
   check(s.checks.some(p => p.message.includes('test2026') && p.message.includes('bibitem')), 'Prüfung: Zitat ohne \\bibitem im Beispiel gemeldet');
+  check(s.checks.some(p => p.message.includes('aale.sty korrigiert')), 'Prüfung: Hinweis auf die korrigierte aale.sty');
   check(!s.problems.some(p => p.severity === 'error'), 'zweiter Lauf ohne Fehler');
 
   // Quelltext-Ansicht
@@ -159,6 +161,8 @@ try {
   check((await page.inputValue('dialog[open] input')) === 'Paper 2', 'Vorlage aus dem Browser, zweiter Ordner: Paper 2');
   await page.click('dialog[open] button:text-is("Weiter")');
   await page.click('dialog[open] button:has-text("Gerüst")');
+  await page.waitForSelector('dialog[open] >> text=aale.sty korrigiert');
+  await page.click('dialog[open] button:text-is("OK")');
   await page.waitForFunction(() => document.querySelector('latex-app')?.doc?.file === 'Paper 2/paper.tex', null, { timeout: 10_000 });
   await tab('Dokument').click();
   await cmd('Literatur einfügen').click();
@@ -249,7 +253,7 @@ try {
   check(meta.graphics?.length === 3 && meta.graphics[2].source.kind === 'figure', `Verknüpfungen in paper.mppaper.json: ${meta.graphics?.map(g => g.source.kind).join(', ')}`);
   const fig1 = await opfs('Paper 2/bilder/sprung-fig1.pdf');
   await put([['sprung.cs', plot('Neuer Titel mit längerem Text')]]);
-  await cmd('Grafiken aktualisieren').click();
+  await cmd('Aktualisieren').click();
   let fig2 = fig1;
   for (let i = 0; i < 100 && fig2.length === fig1.length; i++) { await page.waitForTimeout(300); fig2 = await opfs('Paper 2/bilder/sprung-fig1.pdf'); }
   check(fig2.length !== fig1.length, `Grafiken aktualisieren: Skript lief noch einmal (${fig1.length} → ${fig2.length} Bytes)`);
@@ -259,6 +263,47 @@ try {
   s = await compiled(before3);
   check(!s.problems.some(p => p.severity === 'error'), `Paper mit drei MatPerfekt-Grafiken übersetzt (${s.problems.filter(p => p.severity === 'error').map(p => p.message).join('; ')})`);
   if (shots) { await cmd('PDF-Vorschau').click(); await page.waitForSelector('.la-pdf-page'); await page.waitForTimeout(800); await page.screenshot({ path: `${shots}/latex-grafiken.png` }); }
+
+  // Skript → Paper: Paper.Value, Paper.Table, Paper.Figure (Api/Paper.cs), Marke mit Wert, „Aktualisieren“
+  const auswertung = kp => `var G = Tf([2], [1, 0.8, 1]);\nPaper.Value("Kp", ${kp}, "%.1f");\nPaper.Value("Gs", Latex(G));\n` +
+    `Paper.Table("pole", new Matrix(new double[,] { { -0.4, 0.92 }, { -0.4, -0.92 } }), new[] { "Re", "Im" }, "Pole der Strecke");\nStep(G); Title("Sprung");\nPaper.Figure("sprungantwort");\n`;
+  const text = async name => String.fromCharCode(...await opfs(name).catch(() => []));
+  const until = async (name, test) => { for (let i = 0; i < 400; i++) { const t = new TextDecoder().decode(new Uint8Array(await opfs(name).catch(() => []))); if (test(t)) return t; await page.waitForTimeout(300); } throw new Error(`${name}: Zustand nicht erreicht`); };
+  await put([['auswertung.cs', auswertung('1.8')]]);
+  await page.click('project-explorer button[title="Aktualisieren"]');
+  await page.dblclick('project-explorer :text-is("auswertung.cs")');
+  await page.waitForSelector('doc-tabs .dt.active[title$="auswertung.cs"]');
+  await page.keyboard.press('F5');
+  const werte = await until('Paper 2/werte.tex', t => t.includes('\\Kp'));
+  check(werte.includes('\\newcommand{\\Kp}{1{,}8} % auswertung.cs') && werte.includes('\\newcommand{\\Gs}{\\frac{2}{s^{2}+0{,}8\\,s+1}}'), 'Paper.Value schreibt werte.tex (Dezimalkomma, Latex(G))');
+  check((await text('Paper 2/tabellen/pole.tex')).includes('\\label{tab:pole}') && (await text('Paper 2/bilder/sprungantwort.pdf')).startsWith('%PDF'), 'Paper.Table → tabellen/pole.tex, Paper.Figure → bilder/sprungantwort.pdf');
+  await page.click('doc-tabs .dt[title$="Paper 2/paper.tex"]');
+  await cmd('Quelltext').click();
+  await page.waitForSelector('latex-app .la-monaco .monaco-editor');
+  const s2 = await app();
+  check(s2.text.includes('\\input{werte}') && JSON.parse(await text('Paper 2/paper.mppaper.json')).scripts?.includes('auswertung.cs'), 'paper.tex bindet werte.tex ein, Skript im Paper vermerkt');
+  await page.evaluate(() => { const d = document.querySelector('latex-app').doc; d.text = d.text.replace('\\section{Literatur}', 'Verstärkung $K_p = \\Kp$, Strecke $G(s) = \\Gs$, Tabelle~\\ref{tab:pole}.\n\n\\input{tabellen/pole}\n\n\\section{Literatur}'); });
+  await cmd('Bearbeiten').click();
+  await caretEnd('');
+  await tab('LaTeX').click();
+  await cmd('Wert').click();
+  await page.click('dialog[open] [role=option]:has-text("Kp")');
+  await page.click('dialog[open] button:text-is("Einfügen")');
+  await page.waitForSelector('.pp-value');
+  const kpText = await page.waitForFunction(() => document.querySelector('latex-app').doc.text.includes('\\Kp{}'), null, { timeout: 5000 }).then(() => true, () => false);
+  check(await page.textContent('.pp-value') === '1,8' && kpText, 'LaTeX ▸ Wert setzt \\Kp{} ein, „Bearbeiten“ zeigt 1,8');
+  const katexOk = await page.evaluate(() => [...document.querySelectorAll('.pp-math_inline')].some(m => m.textContent.includes('1,8') && !m.classList.contains('pp-math-error')));
+  check(katexOk, 'Formel $K_p = \\Kp$ zeigt den Wert');
+  await put([['auswertung.cs', auswertung('2.4')]]);
+  await cmd('Aktualisieren').click();
+  await page.waitForFunction(() => document.querySelector('.pp-value')?.textContent === '2,4', null, { timeout: 120_000 });
+  check(true, 'Aktualisieren: Skript lief noch einmal, Marke zeigt 2,4');
+  const before4 = await page.evaluate(() => document.querySelector('latex-app').doc.pdfAt);
+  await tab('Dokument').click();
+  await cmd('Übersetzen').click();
+  s = await compiled(before4);
+  check(!s.problems.some(p => p.severity === 'error') && s.log.includes('tabellen/pole.tex') && s.log.includes('werte.tex'), `Paper mit Werten und Tabelle übersetzt (${s.problems.filter(p => p.severity === 'error').map(p => p.message).join('; ')})`);
+  if (shots) { await cmd('PDF-Vorschau').click(); await page.waitForSelector('.la-pdf-page'); await page.waitForTimeout(800); await page.screenshot({ path: `${shots}/latex-werte.png` }); }
 } catch (e) {
   check(false, e.message);
   if (shots) await page.screenshot({ path: `${shots}/latex-fehler.png` }).catch(() => {});

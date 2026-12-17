@@ -70,7 +70,7 @@ describe('Beispiele der Doku laufen', async () => {
       const io: HostIO = {
         simulate: m => simulateIn(dn, m), linearize: (m, spec) => linearizeIn(dn, m, spec), evaluate,
         print: s => printed.push(s), show: () => {}, current: regelkreis, ui: () => {},
-        files: { 'messung.csv': MESSUNG, ...STILE }, writeFile: () => {}, models,
+        files: { 'messung.csv': MESSUNG, ...STILE }, writeFile: () => {}, models, paper: () => {},
       };
       if (ex.file === 'can-skripte.md') {
         // Beispiele an einer virtuellen Messung (test/can-script-run.ts); der Stopp beendet die Rückrufe

@@ -31,6 +31,11 @@ import { outline, textStats, type OutlineItem, type TextStats } from '../paper/s
 import { paperOutline } from '../paper/outline-store';
 import { FIGURE_SIZE, graphicLabel, graphicName, renderGraphic, runForFigures, type GraphicLink, type GraphicSource } from '../paper/mp-graphics';
 import { kindOf } from '../project/files';
+import { documents } from '../project/documents';
+import { scripts } from '../script/engine';
+import type { Figure, PaperOp } from '../script/host';
+import { output } from './output-panel';
+import { planPaper, VALUES_FILE, valueDisplay, withValuesInput } from '../paper/paper-link';
 import './latex-app.css';
 
 /** Für den Textvergleich PDF ↔ Gliederung: Leerraum und Bindestriche am Zeilenende weg, klein */
@@ -94,7 +99,10 @@ export class LatexApp extends LitElement implements WorkspaceApp {
       importImages: files => this.importImages(files),
       bibLabel: k => { const e = this.bibEntries().find(x => x.key === k); return e && bibLabel(e); },
       get titleCommands() { return app.doc?.profile?.titleCommands ?? ['title', 'subtitle', 'runningtitle', 'author', 'affil']; },
+      value: name => this.doc?.values.get(name),
     });
+    // Ziel von Paper.Value/Table/Figure/Compile in Skripten (paper/paper-link.ts)
+    scripts.paper = { available: () => !!this.paperTarget(), apply: (ops, script) => this.applyPaper(ops, script) };
     if (this.doc) void this.enter(this.doc);
   }
 
@@ -121,6 +129,7 @@ export class LatexApp extends LitElement implements WorkspaceApp {
   private async enter(d: PaperDoc) {
     await d.load();
     if (d !== this.doc) return;
+    this.editor?.setValues(d.values);
     d.flush = () => this.flush();
     this.mode = d.mode;
     this.sourceFile = 'tex';
@@ -336,17 +345,28 @@ export class LatexApp extends LitElement implements WorkspaceApp {
     log('LaTeX', `${graphicLabel(src)} als ${rel} eingefügt`, 'info');
   }
 
+  /** Skripte mit Paper.… noch einmal laufen lassen, dann die verknüpften Grafiken neu erzeugen (ein Lauf je Skript) */
   private async updateGraphics() {
-    const d = this.doc, links = d?.meta?.graphics ?? [];
-    if (!d || !links.length) return;
-    const runs = new Map(), out: [string, Uint8Array][] = [], problems: string[] = [];
+    const d = this.doc;
+    if (!d) return;
+    const runs = new Map<string, Figure[]>(), out: [string, Uint8Array][] = [], problems: string[] = [];
+    this.updating = d;
+    this.written.clear();
+    try {
+      for (const s of d.meta?.scripts ?? []) {
+        try { runs.set(s, await runForFigures(s)); } catch (e) { problems.push(`${s}: ${(e as Error).message}`); }
+      }
+    } finally { this.updating = undefined; }
+    const links = d.meta?.graphics ?? [];
     for (const l of links) {
+      if (this.written.has(l.file)) continue; // hat Paper.Figure im Skript eben selbst geschrieben
       try { out.push([l.file, await renderGraphic(l.source, runs)]); }
       catch (e) { problems.push(`${l.file} (${graphicLabel(l.source)}): ${(e as Error).message}`); }
     }
-    await this.writeGraphics(d, links, out);
-    log('LaTeX', `${out.length} von ${links.length} Grafiken aktualisiert`, problems.length ? 'warn' : 'info');
-    if (problems.length) void messageDialog({ title: 'Grafiken aktualisieren', message: [`${out.length} von ${links.length} Grafiken aktualisiert. Nicht gegangen:`, ...problems] });
+    if (out.length) await this.writeGraphics(d, d.meta?.graphics ?? links, out);
+    const summary = `${d.meta?.scripts?.length ?? 0} Skripte ausgeführt, ${out.length} Grafiken neu erzeugt`;
+    log('LaTeX', summary, problems.length ? 'warn' : 'info');
+    if (problems.length) void messageDialog({ title: 'Aktualisieren', message: [`${summary}. Nicht gegangen:`, ...problems] });
     else this.textChanged();
   }
 
@@ -358,6 +378,56 @@ export class LatexApp extends LitElement implements WorkspaceApp {
     for (const [f] of files) { this.images.delete(f); this.images.delete(f.replace(/\.pdf$/, '')); }
     this.editor?.refreshImages?.();
     this.tick++;
+  }
+
+  // ── Werte und Tabellen aus Skripten (Paper.…, paper/paper-link.ts) ──
+  private paperTarget(): PaperDoc | undefined { return this.doc ?? documents.active('paper') as PaperDoc | undefined; }
+
+  /** Aufträge eines Skriptlaufs ins Paper schreiben; target: beim Aktualisieren das Paper, das die Skripte laufen lässt */
+  private async applyPaper(ops: PaperOp[], script?: string, target = this.updating) {
+    const d = target ?? this.paperTarget();
+    if (!d) throw new Error('kein Paper offen');
+    await d.load();
+    this.flush();
+    const plan = planPaper(ops, { values: d.values, graphics: d.meta?.graphics ?? [], scripts: d.meta?.scripts ?? [], text: d.text }, script);
+    const files: [string, string | Uint8Array][] = plan.files.map(([f, v]) => [d.folder + f, v]);
+    if (plan.values !== undefined) files.push([d.folder + VALUES_FILE, plan.values]);
+    const p = d.profile;
+    d.meta = { ...(d.meta ?? { profile: p?.id ?? '', bib: 'literatur.bib', license: 'by', version: 1 }), graphics: plan.graphics, scripts: plan.scripts };
+    files.push([d.folder + META_FILE, JSON.stringify(d.meta, null, 2) + '\n']);
+    await project.writeMany(files);
+    for (const [f] of plan.files) { this.images.delete(f); if (this.updating) this.written.add(f); }
+    if (plan.values !== undefined) {
+      await d.readValues();
+      const text = withValuesInput(d.text);
+      if (text !== d.text) { d.text = text; if (d === this.doc && this.mode === 'wysiwyg') this.loadWysiwyg(); }
+      if (d === this.doc) this.editor?.setValues(d.values);
+    }
+    if (d === this.doc) this.editor?.refreshImages();
+    for (const n of plan.notes) output.print(n, 'info');
+    log('LaTeX', `${d.title}: ${ops.length} Aufträge aus ${script ?? 'dem Command Window'} übernommen`, 'info');
+    this.tick++;
+    if (plan.compile && !this.updating) {
+      if (d !== this.doc) { output.print('Paper.Compile: das Paper ist nicht in der App „LaTeX“ geöffnet', 'error'); return; }
+      void this.compile().then(() => {
+        const err = d.problems.filter(x => x.severity === 'error');
+        output.print(err.length ? `Paper.Compile: ${err.length} Fehler – ${err.map(e => e.message).join('; ')}` : `Paper.Compile: ${d.pages ?? '?'} Seiten, keine Fehler`, err.length ? 'error' : 'info');
+      });
+    }
+  }
+  /** Paper, für das „Aktualisieren“ gerade Skripte laufen lässt, und was diese Läufe geschrieben haben */
+  private updating?: PaperDoc;
+  private written = new Set<string>();
+
+  /** Wert aus werte.tex an der Schreibmarke einsetzen (\Name{}) */
+  private async insertValue() {
+    const d = this.doc;
+    if (!d) return;
+    const name = await listDialog({ title: 'Wert einfügen', confirm: 'Einfügen', empty: 'Noch keine Werte: im Skript Paper.Value("Name", wert) aufrufen und ausführen.',
+      message: 'Werte aus werte.tex (Paper.Value in Skripten). Im Text steht \\Name{}, im PDF der Wert.',
+      items: [...d.values].map(([k, v]) => ({ id: k, label: `\\${k}`, detail: `${valueDisplay(v.tex)}${v.script ? ` · ${v.script}` : ''}` })) });
+    if (!name) return;
+    if (this.mode === 'wysiwyg') this.editor?.insertInline('raw_inline', { tex: `\\${name}{}` }); else this.snippet(`\\${name}{}`);
   }
 
   // ── Literatur ──
@@ -541,13 +611,18 @@ export class LatexApp extends LitElement implements WorkspaceApp {
           ins('math', 'Formel', 'Abgesetzte, nummerierte Formel (equation)', () => e!.insertMath(), () => this.snippet('\\begin{equation}\n  ', '\n\\end{equation}\n')),
           ins('imath', 'Formel im Text', 'Formel im Fließtext ($…$)', () => void this.inlineMath(), () => this.snippet('$', '$'), 'small'),
           ins('figure', 'Bild', 'Bild hochladen (PNG, JPG, PDF, SVG) und als Abbildung einfügen; auch per Ziehen oder Einfügen', () => void this.insertImage(), () => void this.insertImage()),
-          withIcon({ id: 'la-mpgraphic', label: 'MatPerfekt-Grafik', icon: 'add', disabled: !fmt, title: 'Diagramm aus einem Skript, Blockschaltbild oder Schaltplan als PDF-Vektorgrafik einfügen, verknüpft mit seiner Quelle („Grafiken aktualisieren“)', run: () => void guarded('MatPerfekt-Grafik', () => this.insertGraphic()) }),
-          withIcon({ id: 'la-mpupdate', label: 'Grafiken aktualisieren', icon: 'add', size: 'small', disabled: !this.doc?.meta?.graphics?.length, title: `Alle verknüpften MatPerfekt-Grafiken neu erzeugen (Skripte laufen noch einmal)${this.doc?.meta?.graphics?.length ? `: ${this.doc.meta.graphics.length}` : ''}`, run: () => void guarded('Grafiken aktualisieren', () => this.updateGraphics()) }),
           ins('table', 'Tabelle', 'Tabelle mit Unterschrift und Linien (booktabs, wenn die Präambel es lädt), in „Bearbeiten“ direkt editierbar', () => e!.insertTable(), () => this.snippet(TABLE + '\n'), 'small'),
           ins('footnote', 'Fußnote', '\\footnote{…}', () => void this.askInline('footnote', 'tex', 'Text der Fußnote'), () => this.snippet('\\footnote{', '}'), 'small'),
           ins('url', 'Link', '\\url{…}', () => void this.askInline('url', 'url', 'Adresse (https://…)'), () => this.snippet('\\url{', '}'), 'small'),
           ins('raw', 'LaTeX-Block', 'Beliebiges LaTeX an dieser Stelle, wird unverändert übernommen', () => e!.insertRaw(''), () => this.snippet(''), 'small'),
           ins('br', 'Zeilenumbruch', 'Zeilenumbruch im Absatz (Umschalt+Enter)', () => e!.hardBreak(), () => this.snippet('\\\\\n'), 'small'),
+        ] },
+        { label: 'MatPerfekt', commands: [
+          withIcon({ id: 'la-mpgraphic', label: 'MatPerfekt-Grafik', icon: 'add', disabled: !fmt, title: 'Diagramm aus einem Skript, Blockschaltbild oder Schaltplan als PDF-Vektorgrafik einfügen, verknüpft mit seiner Quelle („Aktualisieren“)', run: () => void guarded('MatPerfekt-Grafik', () => this.insertGraphic()) }),
+          withIcon({ id: 'la-value', label: 'Wert', icon: 'add', size: 'small', disabled: !fmt, title: 'Wert aus werte.tex einsetzen (Paper.Value("Name", wert) im Skript)', run: () => void guarded('Wert einfügen', () => this.insertValue()) }),
+          withIcon({ id: 'la-mpupdate', label: 'Aktualisieren', icon: 'add', size: 'small', disabled: !this.doc?.meta?.graphics?.length && !this.doc?.meta?.scripts?.length,
+            title: `Verknüpfte Skripte noch einmal ausführen (Werte, Tabellen, Diagramme) und verknüpfte Grafiken neu erzeugen${this.doc?.meta ? ` (${this.doc.meta.scripts?.length ?? 0} Skripte, ${this.doc.meta.graphics?.length ?? 0} Grafiken)` : ''}`,
+            run: () => void guarded('Aktualisieren', () => this.updateGraphics()) }),
         ] },
         { label: 'Tabelle', commands: [
           withIcon({ id: 'la-row-add', label: 'Zeile einfügen', icon: 'add', size: 'small', disabled: !w || !e!.inTable(), title: 'Leere Zeile unter der aktuellen', run: () => e!.addRow() }),

@@ -184,7 +184,7 @@ export class ScriptApp extends LitElement implements WorkspaceApp {
   private async execute(mode: 'script' | 'profile' | 'section' | 'live', source: string): Promise<boolean> {
     const doc = this.doc;
     if (!doc) return false;
-    const r = await scripts.run(mode, source), text = doc.loadedModel;
+    const r = await scripts.run(mode, source, false, doc.file), text = doc.loadedModel;
     if (!r) return false;
     if (text && !text.isDisposed()) this.mark(text, r.diagnostics, r.error, r.errorLine);
     return r.success;

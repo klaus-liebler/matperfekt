@@ -73,6 +73,8 @@ latex-app:not([hidden]) { display: flex !important; }
 .pp-chip { border-radius: 3px; padding: 0 2px; cursor: default; }
 .pp-cite, .pp-ref { color: #1d4ed8; background: #eff6ff; }
 .pp-cite.pp-missing { color: #b91c1c; background: #fef2f2; }
+/* Wert aus werte.tex (Paper.Value): Marke mit dem Wert */
+.pp-chip.pp-value { color: #15803d; background: #f0fdf4; border-bottom: 1px dotted #15803d; font-family: inherit; }
 .pp-footnote { color: #b45309; vertical-align: super; font-size: .75em; }
 .pp-url { font-family: Inconsolata, Consolas, monospace; color: #1d4ed8; }
 .pp-raw_inline { font-family: Inconsolata, Consolas, monospace; font-size: .9em; color: #475569; background: #f1f5f9; }

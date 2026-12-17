@@ -71,7 +71,7 @@ export function schematicPdf(text: string): Uint8Array {
 /** Skript ausführen und seine Figures liefern (wie „Ausführen“; Ausgabe im Befehlsfenster) */
 export async function runForFigures(script: string): Promise<Figure[]> {
   const source = await project.read(script);
-  const r = await scripts.run('script', source, true);
+  const r = await scripts.run('script', source, true, script);
   if (!r) throw new Error('Es läuft schon ein Skript. Bitte warten oder abbrechen.');
   if (!r.success) throw new Error(`${script}: ${r.error ?? 'Fehler beim Übersetzen oder Ausführen'}${r.errorLine >= 0 ? ` (Zeile ${r.errorLine + 1})` : ''}`);
   return scripts.figures;

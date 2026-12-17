@@ -11,7 +11,7 @@ import type { Values } from '../engine/expressions';
 import type { Model } from '../engine/model';
 import type { BlockType } from '../engine/block';
 import type { CanState } from '../can/script-link';
-import { createScriptHost, type Figure, type HostIO, type UiUpdate, type Variable, DRAW_OPS } from './host';
+import { createScriptHost, type Figure, type HostIO, type PaperOp, type UiUpdate, type Variable, DRAW_OPS } from './host';
 
 /** figures: offene Diagramme, in die ein Abschnitt oder Befehl weiterzeichnet */
 export type ToWorker = { type: 'check'; id: number; source: string; base: string } | Run
@@ -37,6 +37,8 @@ export type ToWorker = { type: 'check'; id: number; source: string; base: string
 /** files: Textdateien des Projekts (data-files.ts), nur wenn das Skript Dateien liest; canWrite: ein Projektordner ist offen */
 export type Run = { type: 'run'; mode: 'script' | 'profile' | 'section' | 'command' | 'live'; source: string; base: string; current: Model; csharp: string; figures: Figure[]; models?: Record<string, Model>;
   files?: Record<string, string>; canWrite?: boolean;
+  /** Ein LaTeX-Paper ist offen: Paper.… geht (paper/paper-link.ts) */
+  paper?: boolean;
   /** Befehl, der eine App startet (Ribbon „Apps“): vorher Bedienelemente und Diagramme vergessen wie bei einem Skript */
   fresh?: boolean;
   /** Zustand der offenen CAN-Messung, dann gehen Can, CanOpen, Obd, Uds, Isobus */
@@ -51,6 +53,8 @@ export type FromWorker =
   | { type: 'print'; text: string; kind?: 'info' | 'error'; line?: number }
   /** Writematrix … : Datei in den Projektordner schreiben */
   | { type: 'write'; path: string; text: string | Uint8Array }
+  /** Paper.Value/Table/Figure/Compile: sammelt der Haupt-Thread bis zum Ende des Laufs */
+  | { type: 'paper'; op: PaperOp }
   /** update: das Skript hat mit CurrentModel() das offene Modell gelesen und gibt es geändert zurück */
   | { type: 'show'; model: Model; update: boolean }
   | { type: 'vars'; vars: Variable[] }
@@ -203,6 +207,7 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       models: msg.models,
       files: msg.files ?? {},
       writeFile: msg.canWrite ? (path, text) => post({ type: 'write', path, text }) : undefined,
+      paper: msg.paper ? op => post({ type: 'paper', op }) : undefined,
     };
     lastIo = io;
     if (msg.fresh) dn.ResetUi();

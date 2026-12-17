@@ -12,7 +12,7 @@ import { project } from '../project/project';
 import { kindOf } from '../project/files';
 import { parse } from '../model-io';
 import { output } from '../workspaces/output-panel';
-import type { Figure } from './host';
+import type { Figure, PaperOp } from './host';
 import type { ScriptLink, ScriptLinkHost, ScriptOp } from '../can/script-link';
 import { confirmDialog } from '@rto5s/ui-shell/shell/dialogs.ts';
 import type { LivePrint } from './live';
@@ -93,6 +93,8 @@ class ScriptEngine {
   private changed() { for (const l of this.listeners) l(); }
   private setStatus(text: string, kind: StatusKind) { this.status = { text, kind }; this.changed(); }
   clearFigures() { this.figures = []; this.changed(); }
+  /** Ziel von Paper.… (paper/paper-link.ts, von der App „LaTeX“ eingetragen) */
+  paper?: { available(): boolean; apply(ops: PaperOp[], script?: string): Promise<void> };
 
   /** Läuft ein Lauf oder ein Versuch mit Live? Dann gibt es etwas anzuhalten. */
   get stoppable() { return this.busy || this.ui.live || this.canActive; }
@@ -317,7 +319,8 @@ class ScriptEngine {
   }
 
   /** undefined: es läuft schon etwas. */
-  async run(mode: Run['mode'], source: string, fresh = false): Promise<Outcome | undefined> {
+  /** file: Skriptdatei (Verknüpfung im Paper: „Aktualisieren“ lässt sie noch einmal laufen) */
+  async run(mode: Run['mode'], source: string, fresh = false, file?: string): Promise<Outcome | undefined> {
     if (this.busy) return undefined;
     this.busy = true;
     if (mode !== 'command' || fresh) {
@@ -333,7 +336,7 @@ class ScriptEngine {
     const say = output.print, t0 = performance.now();
     const worker = this.getWorker();
     try {
-      const models = await projectModels(source), files = await projectFiles(source);
+      const models = await projectModels(source), files = await projectFiles(source), paperOps: PaperOp[] = [];
       const outcome = await new Promise<FromWorker | { type: 'stopped' }>(resolve => {
         this.stopRun = () => resolve({ type: 'stopped' });
         worker.onerror = e => resolve({ type: 'failed', message: e.message || 'Skript-Worker ließ sich nicht starten' });
@@ -342,6 +345,7 @@ class ScriptEngine {
           switch (m.type) {
             case 'progress': this.setStatus(m.text, 'busy'); break;
             case 'print': case 'vars': case 'checked': case 'evaluated': case 'assisted': case 'compiled': case 'loading': case 'ui': case 'dispatched': case 'can': case 'can-answered': case 'write': case 'conserved': case 'restored': break; // siehe getWorker, check, evaluate, assist, compile, restore
+            case 'paper': paperOps.push(m.op); break;
             case 'profile': {
               const code = source.split('\n');
               this.profile = m.lines.map(([line, count, ms]) => ({ line, count, ms, code: code[line]?.trim() ?? '' })).sort((a, b) => b.ms - a.ms);
@@ -353,7 +357,7 @@ class ScriptEngine {
           }
         };
         const msg: ToWorker = { type: 'run', mode, source, base: document.baseURI, current: JSON.parse(JSON.stringify(model)), figures: mode === 'script' || mode === 'profile' || mode === 'live' || fresh ? [] : this.figures,
-          csharp: (csharp.compiled() ?? documents.active('blocks'))?.text ?? '', models, files, canWrite: project.ready, fresh, can: this.link?.state(true) };
+          csharp: (csharp.compiled() ?? documents.active('blocks'))?.text ?? '', models, files, canWrite: project.ready, fresh, can: this.link?.state(true), paper: !!this.paper?.available() };
         worker.postMessage(msg);
       });
 
@@ -368,6 +372,8 @@ class ScriptEngine {
       if (outcome.type !== 'done') return FAILED;
       const r = outcome.result, errors = r.diagnostics.filter(d => d.severity === 'error');
       if (!errors.length) this.figures = outcome.figures;
+      // Paper.…: nach dem Lauf ins Paper schreiben (auch nach einem Laufzeitfehler das, was bis dahin kam)
+      if (paperOps.length && this.paper) await this.paper.apply(paperOps, file).catch(e => say(`Paper: ${(e as Error).message}`, 'error'));
       if (this.livePrints) this.live = { source, prints: this.livePrints, figures: outcome.figures, error: r.error ?? undefined, errorLine: r.errorLine, diagnostics: r.diagnostics };
       const at = (line: number) => (mode === 'command' || line < 0 ? '' : `Zeile ${line + 1}: `);
       for (const d of errors) say(at(d.line) + d.message, 'error');
