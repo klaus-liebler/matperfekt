@@ -595,6 +595,9 @@ export class PaperEditor {
     return out;
   }
 
+  /** Index des obersten Blocks an der Schreibmarke */
+  currentBlock() { return this.view.state.selection.$from.index(0); }
+
   /** Block k (Reihenfolge wie serialize().lines) auswählen und hinscrollen */
   showBlock(k: number) {
     const doc = this.view.state.doc;

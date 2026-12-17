@@ -27,7 +27,22 @@ import { importTemplate } from '../paper/new-paper';
 import { openPdf, renderPage, pdfThumbnail } from '../paper/pdf-render';
 import type { TexProblem } from '../paper/tex-log';
 import { withIcon } from './ribbon-icons';
+import { outline, textStats, type OutlineItem, type TextStats } from '../paper/stats';
+import { paperOutline } from '../paper/outline-store';
 import './latex-app.css';
+
+/** Für den Textvergleich PDF ↔ Gliederung: Leerraum und Bindestriche am Zeilenende weg, klein */
+/** Nummern der Abschnitte wie im PDF (1, 1.1, 1.1.1; ohne Nummer bei \\section*) */
+function sectionNumbers(items: OutlineItem[]): string[] {
+  const c = [0, 0, 0, 0];
+  return items.map(it => {
+    if (it.star) return '';
+    const l = Math.min(3, Math.max(1, it.level));
+    c[l]++; for (let k = l + 1; k < 4; k++) c[k] = 0;
+    return c.slice(1, l + 1).join('.');
+  });
+}
+const norm = (s: string) => s.replace(/-\s+/g, '').replace(/\s+/g, '').toLowerCase();
 
 type Mode = PaperDoc['mode'];
 const VIEW_LABEL: Record<Mode, string> = { wysiwyg: 'Bearbeiten', source: 'Quelltext', pdf: 'PDF-Vorschau' };
@@ -37,6 +52,8 @@ export class LatexApp extends LitElement implements WorkspaceApp {
   @query('.la-page') private pageHost!: HTMLElement;
   @query('.la-monaco') private monacoHost!: HTMLElement;
   @query('.la-pages') private pdfHost!: HTMLElement;
+  /** Scrollt die PDF-Vorschau (.la-pdf um .la-pages) */
+  private get pdfScroller() { return this.pdfHost.parentElement as HTMLElement; }
   @state() private doc?: PaperDoc;
   @state() private mode: Mode = 'wysiwyg';
   @state() private sourceFile: 'tex' | 'bib' = 'tex';
@@ -79,8 +96,8 @@ export class LatexApp extends LitElement implements WorkspaceApp {
     if (this.doc) void this.enter(this.doc);
   }
 
-  onShow() { this.shown = true; if (this.mode === 'source') void this.showSource(); if (this.mode === 'pdf') void this.renderPdf(); }
-  onHide() { this.shown = false; this.flush(); }
+  onShow() { this.shown = true; this.publishOutline(); if (this.mode === 'source') void this.showSource(); if (this.mode === 'pdf') void this.renderPdf(); }
+  onHide() { this.shown = false; this.flush(); paperOutline.clear(); }
 
   // ── Dokument ──
   showDoc(d: PaperDoc | undefined) {
@@ -203,10 +220,16 @@ export class LatexApp extends LitElement implements WorkspaceApp {
     try {
       const width = Math.min(900, Math.max(300, host.clientWidth - 40)), canvases: HTMLCanvasElement[] = [];
       for (let n = 1; n <= pdf.numPages; n++) { const c = document.createElement('canvas'); c.className = 'la-pdf-page'; canvases.push(c); }
-      const scroll = host.scrollTop;
+      const scroller = this.pdfScroller, scroll = scroller.scrollTop;
       host.replaceChildren(...canvases);
-      for (let n = 1; n <= pdf.numPages; n++) await renderPage(pdf, n, canvases[n - 1], width);
-      host.scrollTop = scroll;
+      this.pageTexts = [];
+      for (let n = 1; n <= pdf.numPages; n++) {
+        await renderPage(pdf, n, canvases[n - 1], width);
+        // Text je Seite für den Sprung aus der Gliederung in die PDF-Vorschau
+        const tc = await (await pdf.getPage(n)).getTextContent();
+        this.pageTexts.push(norm(tc.items.map(i => ('str' in i ? i.str : '')).join(' ')));
+      }
+      scroller.scrollTop = scroll;
     } finally { void pdf.loadingTask.destroy(); }
   }
 
@@ -472,6 +495,9 @@ export class LatexApp extends LitElement implements WorkspaceApp {
           withIcon({ id: 'la-col-del', label: 'Spalte löschen', icon: 'clear', size: 'small', disabled: !w || !e!.inTable(), title: 'Aktuelle Spalte löschen', run: () => e!.deleteColumn() }),
           withIcon({ id: 'la-tab-del', label: 'Tabelle löschen', icon: 'clear', size: 'small', disabled: !w || !e!.inTable(), title: 'Die ganze Tabelle löschen (Strg+Z holt sie zurück)', run: () => e!.deleteTable() }),
         ] },
+        { label: 'Text', commands: [
+          withIcon({ id: 'la-stats', label: 'Statistik', icon: 'info', size: 'small', disabled: !this.doc, title: 'Textstatistik: Seiten, Absätze, Wörter und Buchstaben, getrennt nach Haupttext, Überschriften und Unterschriften (wie „Word Count“)', run: () => void this.showStats() }),
+        ] },
         { label: 'Verweise', commands: [
           withIcon({ id: 'la-cite', label: 'Zitieren', icon: 'book', disabled: !fmt, title: 'Quelle aus der Literatur zitieren (\\cite)', run: () => void this.cite() }),
           withIcon({ id: 'la-ref', label: 'Querverweis', icon: 'page', size: 'small', disabled: !fmt, title: 'Auf ein Bild, eine Formel oder einen Abschnitt verweisen (\\ref)', run: () => void this.crossRef() }),
@@ -497,14 +523,94 @@ export class LatexApp extends LitElement implements WorkspaceApp {
     this.panel = 'problems';
   }
 
+  // ── Textstatistik und Gliederung (wie Overleaf: Word Count, File outline) ──
+  private pageTexts: string[] = [];
+  private outlineOf?: { text: string; items: OutlineItem[] };
+  private statsOf?: { key: string; stats: TextStats };
+  private outlineItems(): OutlineItem[] {
+    const d = this.doc;
+    if (!d) return [];
+    if (this.outlineOf?.text !== d.text) this.outlineOf = { text: d.text, items: outline(d.text) };
+    return this.outlineOf.items;
+  }
+  stats(): TextStats | undefined {
+    const d = this.doc;
+    if (!d) return undefined;
+    const exact = d.pdf && d.compiledText === d.text ? d.pages : undefined, key = `${exact}:${d.text}`;
+    if (this.statsOf?.key !== key) this.statsOf = { key, stats: textStats(d.text, exact) };
+    return this.statsOf.stats;
+  }
+  /** Abschnitt an der Schreibmarke der aktiven Ansicht */
+  private currentSection(items: OutlineItem[]): number {
+    let cur = -1;
+    if (this.mode === 'wysiwyg' && this.editor) { const b = this.editor.currentBlock(); items.forEach((it, i) => { if (it.block <= b) cur = i; }); }
+    else if (this.mode === 'source' && this.monaco && this.sourceFile === 'tex') { const l = this.monaco.getPosition()?.lineNumber ?? 0; items.forEach((it, i) => { if (it.line <= l) cur = i; }); }
+    else if (this.mode === 'pdf' && this.pdfHost) {
+      const page = this.visiblePage();
+      items.forEach((it, i) => { const p = this.pageOf(items, i); if (p >= 0 && p <= page) cur = i; });
+    }
+    return cur;
+  }
+  private visiblePage(): number {
+    const host = this.pdfHost, top = this.pdfScroller.scrollTop + 40;
+    let p = 0;
+    [...host.children].forEach((c, k) => { if ((c as HTMLElement).offsetTop <= top) p = k; });
+    return p;
+  }
+  /** Seite (ab 0), auf der Abschnitt i steht: erste Seite ab der des vorigen Abschnitts, die den Titel enthält */
+  private pageOf(items: OutlineItem[], i: number): number {
+    // mit Abschnittsnummer suchen („2.1 Ziel“), sonst träfe „Literatur“ auch ein Wort im Text davor
+    const num = sectionNumbers(items)[i], from = i > 0 ? Math.max(0, this.pageOf(items, i - 1)) : 0;
+    for (const t of [num && norm(num + items[i].title), norm(items[i].title)].filter(Boolean) as string[])
+      for (let p = from; p < this.pageTexts.length; p++) if (this.pageTexts[p].includes(t)) return p;
+    return -1;
+  }
+  private publishOutline() {
+    const d = this.doc;
+    if (!this.shown) return;
+    if (!d) { paperOutline.clear(); return; }
+    const items = this.outlineItems();
+    paperOutline.set(d.file?.split('/').pop() ?? d.title, items.map(({ level, title, label, star }) => ({ level, title, label, star })), this.currentSection(items), i => void this.goSection(i));
+  }
+  private async goSection(i: number) {
+    const it = this.outlineItems()[i];
+    if (!it) return;
+    if (this.mode === 'source') { await this.sourceOf('tex'); this.reveal(it.line); }
+    else if (this.mode === 'pdf') {
+      const p = this.pageOf(this.outlineItems(), i);
+      if (p < 0) { log('LaTeX', `„${it.title}“ steht nicht im letzten PDF (erst übersetzen).`, 'warn'); return; }
+      const page = this.pdfHost.children[p] as HTMLElement;
+      this.pdfScroller.scrollTop = page.offsetTop - 8;
+    } else this.editor?.showBlock(it.block);
+    this.tick++;
+  }
+  private async showStats() {
+    const s = this.stats();
+    if (!s) return;
+    const row = (name: string, c: { words: number; letters: number }) => `${name}: ${c.words} Wörter, ${c.letters} Buchstaben`;
+    const total = { words: s.main.words + s.headings.words + s.captions.words + s.footnotes.words, letters: s.main.letters + s.headings.letters + s.captions.letters + s.footnotes.letters };
+    const limit = this.doc?.profile?.pageLimit;
+    await messageDialog({ title: 'Textstatistik', message: [
+      `Seiten: ${s.pagesExact ? s.pages : `≈ ${String(s.pages).replace('.', ',')} (geschätzt; genau nach dem Übersetzen)`}${limit ? `, erlaubt ${limit}` : ''}`,
+      row('Haupttext', s.main), row('Überschriften (mit Titel)', s.headings), row('Bild- und Tabellenunterschriften', s.captions), row('Fußnoten', s.footnotes),
+      row('Zusammen', total),
+      `Absätze: ${s.paragraphs} · Abschnitte: ${s.sections} · Bilder: ${s.figures} · Tabellen: ${s.tables}`,
+      `Formeln: ${s.mathInline} im Text, ${s.mathDisplay} abgesetzt · Zitate: ${s.cites}`,
+      'Gezählt ohne Befehle, Kommentare, Formeln, Zitate, Verweise und Literaturverzeichnis.',
+    ] });
+  }
+
   protected willUpdate() {
-    const d = this.doc, limit = d?.profile?.pageLimit;
+    this.publishOutline();
+    const d = this.doc, limit = d?.profile?.pageLimit, st = this.stats();
+    const words = st ? html`<span title="Wörter ohne Befehle, Formeln und Zitate (LaTeX ▸ Statistik)">${st.main.words + st.headings.words + st.captions.words + st.footnotes.words} Wörter</span>` : nothing;
+    const estimate = st && !d?.pages ? html`<span title="Geschätzt aus dem Text; genau nach dem Übersetzen">≈ ${String(st.pages).replace('.', ',')}${limit ? ` / ${limit}` : ''} Seiten</span>` : nothing;
     const errors = d?.problems.filter(p => p.severity === 'error').length ?? 0, warnings = (d?.problems.length ?? 0) - errors + this.checks.length;
     const pages = d?.pages ? html`<span class=${limit && d.pages > limit ? 'la-over' : ''} title="Seitenzahl des letzten PDF${limit ? `, erlaubt ${limit}` : ''}">${d.pages}${limit ? ` / ${limit}` : ''} Seiten</span>` : nothing;
     setAppStatus(this, {
       text: !d ? 'Kein Dokument' : this.busy ? `Übersetze …${this.progress ? ' ' + this.progress : ''}` : errors ? `${errors} Fehler` : d.pdf ? 'Übersetzt' : 'Noch nicht übersetzt',
       kind: this.busy ? 'busy' : errors ? 'error' : 'idle',
-      extra: html`${pages}<span>${warnings} Hinweise</span><span>${d?.profile?.title ?? ''}</span>`,
+      extra: html`${pages}${estimate}${words}<span>${warnings} Hinweise</span><span>${d?.profile?.title ?? ''}</span>`,
     });
     setAppRibbon(this, this.ribbon());
   }
@@ -523,7 +629,7 @@ export class LatexApp extends LitElement implements WorkspaceApp {
           </div>
           <div class="la-monaco"></div>
         </div>
-        <div class="la-pdf" ?hidden=${m !== 'pdf'}>
+        <div class="la-pdf" ?hidden=${m !== 'pdf'} @scroll=${() => { if (paperOutline.items.length) this.tick++; }}>
           ${!d?.pdf ? html`<p class="la-empty">${this.busy ? `Übersetze … ${this.progress}` : 'Noch kein PDF. „Übersetzen“ (F5) erzeugt es; beim ersten Mal lädt der Browser TeX Live.'}</p>` : nothing}
           <div class="la-pages"></div>
         </div>

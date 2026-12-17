@@ -118,6 +118,8 @@ Object.assign(RIBBON_ICONS, {
   'Zeile löschen': tableIcon(`<rect x="3" y="12" width="26" height="7" fill="${R}" opacity=".45"/>`),
   'Spalte löschen': tableIcon(`<rect x="12" y="6" width="9" height="20" fill="${R}" opacity=".45"/>`),
   'Tabelle löschen': tableIcon() + `<path d="M7 9l18 14M25 9L7 23" stroke="${RD}" stroke-width="2.5"/>`,
+  // Textstatistik: Balken über Textzeilen
+  'Statistik': page(`<path d="M10 24v-5M14 24v-9M18 24v-7M22 24v-12" stroke="${B}" stroke-width="2.5"/>`),
   'Fußnote': page(`<path d="M10 9h12M10 13h12M10 17h8" stroke="${S}" stroke-width="1.5"/><path d="M10 22h6" stroke="${SD}"/>`) + `<text x="18" y="18" font-family="Georgia, serif" font-size="8" fill="${OD}">1</text><text x="10" y="27" font-family="Georgia, serif" font-size="5" fill="${OD}">1 …</text>`,
   'Link': `<rect x="3" y="12" width="14" height="8" rx="4" fill="none" stroke="${B}" stroke-width="3"/><rect x="15" y="12" width="14" height="8" rx="4" fill="none" stroke="${BD}" stroke-width="3"/>`,
   'LaTeX-Block': `<rect x="3" y="6" width="26" height="20" rx="2" fill="#f1f5f9" stroke="${SD}" stroke-width="1.5"/>` + glyph('\\{ }', { family: 'Consolas, monospace', size: 11, y: 20, fill: OD }),

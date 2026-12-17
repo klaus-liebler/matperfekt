@@ -1,4 +1,5 @@
 // Projekt-Explorer: Baum aller Projektdateien links neben den Dokumenten.
+import { paperOutline } from '../paper/outline-store';
 import { LitElement, html, nothing, type TemplateResult } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { icon, type IconName } from '@rto5s/ui-shell/shell/icons.ts';
@@ -56,7 +57,8 @@ export class ProjectExplorer extends LitElement {
   protected createRenderRoot() { return this; }
   connectedCallback() {
     super.connectedCallback();
-    this.unsubscribe = project.subscribe(() => this.requestUpdate());
+    const a = project.subscribe(() => this.requestUpdate()), b = paperOutline.subscribe(() => this.requestUpdate());
+    this.unsubscribe = () => { a(); b(); };
     // .m-Dateien auf die Dateiliste ziehen: nach C# übersetzen
     this.addEventListener('dragover', this.onDragOver);
     this.addEventListener('dragleave', this.onDragLeave);
@@ -153,6 +155,20 @@ export class ProjectExplorer extends LitElement {
       <div class="pe-tree" role="tree">${this.renderFolder(tree, project.folder)}
         ${project.files.length ? nothing : html`<p class="hint">Noch keine Dateien. Mit + eine anlegen.</p>`}
         ${project.truncated ? html`<p class="hint">Sehr großer Ordner: nicht alle Dateien werden angezeigt.</p>` : nothing}
-      </div>`;
+      </div>${this.renderOutline()}`;
+  }
+
+  /** Gliederung des vorderen LaTeX-Dokuments unter dem Dateibaum (wie in Overleaf): Klick springt hin, aktueller Abschnitt hervorgehoben */
+  private outlineOpen = localStorage.getItem('matperfekt.gliederung') !== '0';
+  private renderOutline() {
+    const o = paperOutline;
+    if (!o.file) return nothing;
+    const toggle = () => { this.outlineOpen = !this.outlineOpen; localStorage.setItem('matperfekt.gliederung', this.outlineOpen ? '1' : '0'); this.requestUpdate(); };
+    return html`<div class="pe-outline">
+      <button class="pe-outline-head" title="Gliederung von ${o.file} ein- oder ausklappen" @click=${toggle}>${this.outlineOpen ? '▾' : '▸'} Gliederung</button>
+      ${this.outlineOpen ? html`<ul class="pe-outline-list">${o.items.length ? o.items.map((it, i) => html`<li class="pe-ol-${Math.min(4, it.level)} ${i === o.current ? 'current' : ''}"
+          title=${`${it.title}${it.label ? ` (${it.label})` : ''}: Klick springt in der aktiven Ansicht hin`} @click=${() => o.open(i)}>${it.title}</li>`)
+        : html`<li class="hint">Keine Abschnitte</li>`}</ul>` : nothing}
+    </div>`;
   }
 }

@@ -119,6 +119,32 @@ try {
   await page.waitForSelector('latex-app .la-monaco .monaco-editor');
   check(await page.evaluate(() => document.querySelector('latex-app .la-monaco').textContent.includes('documentclass')), 'Quelltext zeigt paper.tex');
 
+  // Gliederung im Explorer und Textstatistik (wie Overleaf)
+  const ol = page.locator('project-explorer .pe-outline-list li');
+  const titles = await ol.allTextContents();
+  check(titles.length >= 2, `Gliederung unter dem Dateibaum: ${titles.join(' | ')}`);
+  await ol.nth(1).click();
+  const line = await page.evaluate(() => { const a = document.querySelector('latex-app'); return a.monaco.getModel().getLineContent(a.monaco.getPosition().lineNumber); });
+  check(/\\(sub)*section/.test(line) && line.includes(titles[1].trim().split(' ')[0]), `Klick springt im Quelltext zum Abschnitt (${line.trim()})`);
+  check(await page.locator('project-explorer .pe-outline-list li.current').textContent() === titles[1], 'aktueller Abschnitt hervorgehoben');
+  await cmd('Bearbeiten').click();
+  await ol.nth(0).click();
+  check(await page.evaluate(() => { const a = document.querySelector('latex-app'); return a.editor.view.state.selection.$from.node(1)?.type.name; }) === 'heading', 'Klick springt in „Bearbeiten“ zur Überschrift');
+  await cmd('PDF-Vorschau').click();
+  await page.waitForFunction(() => document.querySelectorAll('latex-app .la-pdf-page').length > 1);
+  await page.waitForTimeout(1500); // Seitentexte
+  await ol.nth(titles.length - 1).click();
+  check(await page.evaluate(() => document.querySelector('latex-app .la-pdf').scrollTop) > 100, 'Klick blättert in der PDF-Vorschau zum Abschnitt');
+  const words = await page.evaluate(() => [...document.querySelectorAll('ui-status-bar span, .status-bar span, footer span')].map(x => x.textContent).find(t => / Wörter$/.test(t ?? '')));
+  check(!!words, `Statusleiste: ${words}`);
+  await tab('LaTeX').click();
+  await cmd('Statistik').click();
+  const stats = await page.locator('dialog.ui-dialog[open]').textContent();
+  check(/Haupttext: \d+ Wörter/.test(stats) && /Seiten: \d/.test(stats) && /Bild- und Tabellenunterschriften/.test(stats), 'Dialog Textstatistik (Seiten genau, Wörter nach Teilen)');
+  await page.keyboard.press('Escape');
+  await tab('Dokument').click();
+  await cmd('Quelltext').click();
+
   // Speichern
   await page.keyboard.press('Control+s');
   await page.waitForFunction(async () => { const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('LaTeX-Test'); const d = await root.getDirectoryHandle('Paper'); const t = await (await (await d.getFileHandle('paper.tex')).getFile()).text(); const b = await (await (await d.getFileHandle('literatur.bib')).getFile()).text(); return t.includes('\\cite{test2026}') && b.includes('@article{test2026'); }, null, { timeout: 10_000 });

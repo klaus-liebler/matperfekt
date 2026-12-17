@@ -42,6 +42,18 @@ Umschalten im Reiter **Dokument ▸ Ansicht**:
 Unveränderte Absätze und Blöcke schreibt der Editor zeichengenau zurück; nur was man in „Bearbeiten“ ändert, wird neu
 geschrieben (ein geänderter Absatz steht danach in einer Zeile).
 
+## Gliederung und Textstatistik
+
+- **Gliederung** (wie „File outline“ in Overleaf): unter dem Dateibaum im Projekt-Explorer stehen die Abschnitte des
+  vorderen LaTeX-Dokuments. Ein Klick springt in der aktiven Ansicht hin (Bearbeiten: zur Überschrift, Quelltext: zur
+  Zeile, PDF-Vorschau: zur Seite mit dem Abschnitt, gesucht mit seiner Nummer). Der Abschnitt an der Schreibmarke bzw.
+  oben in der PDF-Vorschau ist hervorgehoben. „Gliederung“ klappt die Liste ein und aus.
+- **Textstatistik** (wie „Word Count“): Die Statusleiste zeigt die Wörter und vor dem ersten Übersetzen geschätzte
+  Seiten. **LaTeX ▸ Text ▸ Statistik** zeigt Seiten (genau aus dem letzten PDF, sonst geschätzt), Absätze, Abschnitte,
+  Bilder, Tabellen, Formeln, Zitate sowie Wörter und Buchstaben getrennt nach Haupttext, Überschriften (mit Titel),
+  Bild- und Tabellenunterschriften und Fußnoten. Nicht gezählt werden Befehle, Kommentare, Formeln, Zitate, Verweise und
+  das Literaturverzeichnis.
+
 ## Formatieren: Reiter „LaTeX“ (ganz rechts)
 
 | Gruppe | Befehle | Tasten |
@@ -50,6 +62,7 @@ geschrieben (ein geänderter Absatz steht danach in einer Zeile).
 | Absatz | Text, Abschnitt, Unterabschnitt, Unterunterabschnitt, Paragraph, Aufzählung, Nummerierung, Einrücken, Ausrücken | Strg+0…3, Tab, Umschalt+Tab |
 | Einfügen | Formel (`equation`), Formel im Text (`$…$`), Bild, Tabelle, Fußnote, Link (`\url`), LaTeX-Block, Zeilenumbruch | Umschalt+Enter |
 | Tabelle | Zeile einfügen (mit dem Abstand der aktuellen Zeile), Spalte einfügen (Typ `l`), Zeile löschen, Spalte löschen, Tabelle löschen | Tab, Umschalt+Tab |
+| Text | Statistik (Dialog Textstatistik) | |
 | Verweise | Zitieren (`\cite` aus der Literatur), Querverweis (`\ref` auf Labels von Bildern, Formeln, Abschnitten) | |
 
 In der Quelltext-Ansicht fügen dieselben Befehle das LaTeX ein bzw. rahmen die Auswahl ein.

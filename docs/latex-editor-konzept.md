@@ -282,8 +282,8 @@ nur Funktionen und Bedienung, keinen Code (docs/entscheidungen.md, 17.12.2026).
 | Log & Fehlerliste mit Sprung zur Stelle | Problemleiste, Protokoll | umgesetzt |
 | Literatur, `\cite`-Auswahl | Literatur einfügen, Zitieren | umgesetzt |
 | Tabellen im Visual-Editor | echte Tabelle (table-io.ts) | umgesetzt |
-| Word Count | Textstatistik (Statusleiste + Dialog) | B (nächster Schritt) |
-| File Outline | Gliederung im Projekt-Explorer | B (nächster Schritt) |
+| Word Count | Textstatistik (Statusleiste + Dialog, `paper/stats.ts`) | umgesetzt 17.12.2026 |
+| File Outline | Gliederung im Projekt-Explorer, Sprung in allen drei Ansichten | umgesetzt 17.12.2026 |
 | Autovervollständigung `\ref`, `\cite`, Befehle im Quelltext | Monaco-Vervollständigung aus Labels, .bib und Befehlsliste | B |
 | Datei-Upload in den Baum | Hochladen in den Projekt-Explorer (Bilder nach `bilder/`) | B |
 | Tastenkürzel (Strg+B/I, Strg+Enter übersetzen, Strg+/ Kommentar) | ergänzen, wo noch nicht vorhanden | B |
