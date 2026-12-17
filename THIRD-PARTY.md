@@ -10,6 +10,29 @@
 | [Lit](https://lit.dev) | Oberfläche | BSD-3-Clause |
 | [@rto5s/ui-shell](https://github.com/klaus-liebler) (eigenes Paket, eigenes Repository) | Ribbon, Fenster, Dialoge | MIT |
 
+## LaTeX-Editor (App „LaTeX“)
+
+| Bibliothek | Wofür | Lizenz |
+|---|---|---|
+| [Siglum](https://github.com/SiglumProject/siglum) `@siglum/engine` 0.2.2, `@siglum/filesystem` 0.3.1, Copyright Siglum Project | LaTeX im Browser: Worker, Bündel, Paketabruf | MIT |
+| [xzwasm](https://github.com/SteveSanderson/xzwasm) 0.1.2 | Entpacken der TeX-Live-Pakete (.tar.xz) | MIT |
+| [ProseMirror](https://prosemirror.net) (model, state, view, commands, keymap, history, schema-list) 1.x, Copyright Marijn Haverbeke und andere | Editor der Ansicht „Bearbeiten“ | MIT |
+| [KaTeX](https://katex.org) 0.19, Copyright Khan Academy und andere | Formeln in der Ansicht „Bearbeiten“ (mit KaTeX-Schriften) | MIT |
+| [PDF.js](https://mozilla.github.io/pdf.js/) `pdfjs-dist` 6.5, Copyright Mozilla | PDF-Vorschau, Vorschaubilder von PDF-Grafiken | Apache-2.0 |
+
+**TeX-Laufzeit (nicht im Repository):** `npm run fetch:tex` lädt die Laufzeit von Siglum (Release v0.2.2, TeX Live 2026,
+Prüfsummen in `web/scripts/tex-runtime.json`) und einzelne Pakete aus dem TeX-Live-Archiv (CTAN-Spiegel) nach
+`web/public/tex/`; der Build liefert sie mit aus. Sie enthält die TeX-Programme aus [busytex](https://github.com/busytex/busytex)
+als WebAssembly (pdfTeX, BibTeX u. a.; pdfTeX GPL-2.0-or-later, BibTeX und Knuths TeX unter ihren eigenen freien Lizenzen),
+die Formate und Makropakete aus [TeX Live](https://tug.org/texlive/) (überwiegend LPPL-1.3c) und Schriften (u. a. Noto und
+Noto Math: OFL-1.1; newtx, Inconsolata: LPPL/OFL; Latin Modern: GUST Font License). Quelltexte: TeX Live 2026
+(<https://tug.org/texlive/>, Archiv auf jedem CTAN-Spiegel unter `systems/texlive/`) und busytex. Die Laufzeit ist ein
+eigenständiges Programm in einem eigenen Web Worker; MatPerfekt ruft sie nur auf.
+
+**Vorlagen von Tagungen** (zuerst `Latex_Template_2027.zip` der AALE) liefert MatPerfekt nicht mit: Ihre Readme erlaubt die
+Weitergabe nicht ausdrücklich. Man lädt die ZIP im Editor hoch, sie bleibt nur im eigenen Browser; ins Projekt kommen die
+Dateien, die zum Übersetzen nötig sind.
+
 ## Firmware
 
 | Bibliothek | Wofür | Lizenz |

@@ -40,6 +40,7 @@ import './circuit-app';
 import './schematic-app';
 import type { SchematicApp } from './schematic-app';
 import type { CircuitApp } from './circuit-app';
+import type { LatexApp } from './latex-app';
 
 const KINDS = Object.keys(KIND_LABEL) as FileKind[];
 
@@ -53,6 +54,7 @@ export class StudioApp extends LitElement implements WorkspaceApp {
   @query('can-app') canView!: CanApp;
   @query('circuit-app') circuitView!: CircuitApp;
   @query('schematic-app') schematicView!: SchematicApp;
+  @query('latex-app') latexView!: LatexApp;
   @state() private kind?: DocKind;
   private view?: HTMLElement & WorkspaceApp;
   private front?: Doc;
@@ -97,8 +99,14 @@ export class StudioApp extends LitElement implements WorkspaceApp {
     this.publish();
   }
 
+  /** Der LaTeX-Editor lädt erst beim ersten LaTeX-Dokument (eigener Chunk mit ProseMirror, KaTeX, pdf.js) */
+  latexReady(): Promise<LatexApp> {
+    return import('./latex-app').then(() => customElements.whenDefined('latex-app')).then(() => this.updateComplete).then(() => this.latexView);
+  }
+
   protected updated() {
-    const next = this.kind && { model: this.model, script: this.script, blocks: this.code, device: this.monitor, plotstyle: this.styleView, can: this.canView, circuit: this.circuitView, schematic: this.schematicView }[this.kind];
+    if (this.kind === 'paper' && !customElements.get('latex-app')) { void this.latexReady().then(() => this.requestUpdate()); return; }
+    const next = this.kind && { model: this.model, script: this.script, blocks: this.code, device: this.monitor, plotstyle: this.styleView, can: this.canView, circuit: this.circuitView, schematic: this.schematicView, paper: this.latexView }[this.kind];
     if (next === this.view) return;
     this.view?.onHide();
     this.view = next;
@@ -115,8 +123,10 @@ export class StudioApp extends LitElement implements WorkspaceApp {
       this.startState = state;
       // „Hardware“, „Apps“ und „Lernen“ stehen hinten: der erste Reiter des Dokuments bleibt der zweite (siehe sync).
       // Der Hardware-Teil eines Modells (model-hw) bzw. des Gerätemonitors (device-hw, CAN) geht im immer sichtbaren Reiter „Hardware“ auf.
-      const hw = tabs?.find(t => t.id === 'model-hw' || t.id === 'device-hw'), rest = (tabs ?? []).filter(t => t !== hw);
-      setAppRibbon(this, [this.start(), ...rest, this.hardwareTab(hw), appsTab(), this.learnTab(), this.viewTab()]);
+      // Der Reiter „LaTeX“ (Formatierungen des LaTeX-Editors) steht ganz rechts (Klaus, 16.12.2026).
+      const hw = tabs?.find(t => t.id === 'model-hw' || t.id === 'device-hw'), latex = tabs?.find(t => t.id === 'latex');
+      const rest = (tabs ?? []).filter(t => t !== hw && t !== latex);
+      setAppRibbon(this, [this.start(), ...rest, this.hardwareTab(hw), appsTab(), this.learnTab(), this.viewTab(), ...(latex ? [latex] : [])]);
     }
     const status = this.view ? appStatusOf(this.view) : { text: project.ready ? 'Keine Datei geöffnet' : 'Kein Ordner geöffnet', kind: 'idle' as const };
     if (status && (status !== this.status) && !(status.text === this.status?.text && status.kind === this.status.kind && !status.extra && !this.status.extra)) {
@@ -249,6 +259,7 @@ export class StudioApp extends LitElement implements WorkspaceApp {
       <code-app ?hidden=${k !== 'blocks'}></code-app><monitor-app ?hidden=${k !== 'device'}></monitor-app>
       <style-app ?hidden=${k !== 'plotstyle'}></style-app><can-app ?hidden=${k !== 'can'}></can-app>
       <circuit-app ?hidden=${k !== 'circuit'}></circuit-app><schematic-app ?hidden=${k !== 'schematic'}></schematic-app>
+      <latex-app ?hidden=${k !== 'paper'}></latex-app>
       <output-panel></output-panel><learn-panel></learn-panel>`;
   }
 }

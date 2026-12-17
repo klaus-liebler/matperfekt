@@ -18,8 +18,9 @@ import { EXT, fileName, kindOf, nameProblem, stem, withExt, type FileKind } from
 import { project } from './project';
 import { dropSession } from './session';
 import { loadWorkspaceFile } from '../script/workspace-dialogs';
+import { PaperDoc } from '../paper/paper-doc';
 
-export const KIND_LABEL: Record<FileKind, string> = { model: 'Modell', script: 'Skript', blocks: 'C#-Blöcke', plotstyle: 'Plot-Style', can: 'CAN-Messung', circuit: 'Schaltung', schematic: 'Schaltplan' };
+export const KIND_LABEL: Record<FileKind, string> = { model: 'Modell', script: 'Skript', blocks: 'C#-Blöcke', plotstyle: 'Plot-Style', can: 'CAN-Messung', circuit: 'Schaltung', schematic: 'Schaltplan', paper: 'LaTeX' };
 
 const modelText = (name: string, empty = false) => serialize({ name, model: { ...exampleModel(), ...(empty ? { blocks: [], lines: [] } : {}) }, csharp: '' });
 const EMPTY: Record<FileKind, () => string> = {
@@ -38,6 +39,7 @@ public sealed class MeinBlock : Block
   can: () => measurementText(NEW_MEASUREMENT),
   circuit: () => NEW_CIRCUIT,
   schematic: () => schematicText(NEW_SCHEMATIC),
+  paper: () => '', // neue Paper entstehen aus der Vorlage (paper/new-paper.ts)
 };
 /** Beispiele: werden als neue Datei im Projekt angelegt. */
 export const EXAMPLES: Record<FileKind, { name: string; text: () => string }[]> = {
@@ -48,6 +50,7 @@ export const EXAMPLES: Record<FileKind, { name: string; text: () => string }[]> 
   can: [{ name: 'Virtueller Prüfstand', text: () => measurementText(EXAMPLE_MEASUREMENT) }],
   circuit: CIRCUIT_EXAMPLES.map(e => ({ name: e.name, text: () => e.text })),
   schematic: SCHEMATIC_EXAMPLES.map(e => ({ name: e.name, text: () => e.text })),
+  paper: [],
 };
 
 /** Zeigt Fehler als Dialog und in den Meldungen. */
@@ -61,6 +64,7 @@ export async function guarded(what: string, action: () => Promise<unknown>): Pro
 /** Dokument aus einem Dateiinhalt. Wirft bei kaputten Dateien. */
 export function docFromText(kind: FileKind, name: string, text: string, saved = true): FileDoc {
   if (kind === 'schematic') return new SchematicDoc(name, text, saved);
+  if (kind === 'paper') return new PaperDoc(name, text, saved);
   if (kind !== 'model') return new TextDoc(kind, name, text, saved);
   const file = parse(text);
   // Der C#-Code im Modell bekommt erst einen Tab, wenn man ihn öffnet
@@ -103,6 +107,7 @@ export async function save(d: FileDoc): Promise<boolean> {
   }
   const text = d.fileText(stem(file));
   await project.write(file, text);
+  if (d instanceof PaperDoc) await d.saveSide(); // Literatur des Papers
   d.name = stem(file);
   d.attach(file, text);
   d.mark(d.fileText(d.name) === text); // während des Schreibens weitergetippt: bleibt ungespeichert
@@ -188,6 +193,7 @@ const problem = (v: string, kind: FileKind) => nameProblem(v) ??
 
 /** Legt eine Datei im Projekt an (fragt nach dem Namen) und öffnet sie. */
 export async function createFile(kind: FileKind, text = EMPTY[kind](), suggested = 'Neu'): Promise<void> {
+  if (kind === 'paper' && !text) return (await import('../paper/new-paper')).newPaper();
   const taken = (v: string) => project.files.some(f => f.toLowerCase() === withExt(v, kind).toLowerCase());
   let free = project.folder + suggested;
   for (let n = 2; taken(free); n++) free = `${project.folder}${suggested} ${n}`;

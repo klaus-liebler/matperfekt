@@ -13,6 +13,7 @@ import { pickAndImportM } from '../project/m-import';
 import { project } from '../project/project';
 import type { DiagramEditor } from '../ui/diagram';
 import { iconStyles, ribbonIconStyles } from './ribbon-icons';
+import { latexApp } from '../paper/latex-start';
 
 export interface MatApp {
   id: string;
@@ -223,6 +224,12 @@ export const APPS: MatApp[] = [
       url.hash = '';
       window.open(url.href, '_blank', 'noopener');
     },
+  },
+  {
+    id: 'latex', title: 'LaTeX', group: 'Veröffentlichen', available: true,
+    description: 'LaTeX-Dokumente wie gesetzt bearbeiten und im Browser übersetzen (pdfLaTeX, BibTeX); Vorlage zuerst AALE 2027',
+    icon: `<path d="M5 3h15l7 7v19H5z" fill="#fff" stroke="${SD}" stroke-width="1.5" stroke-linejoin="round"/><path d="M20 3v7h7" fill="none" stroke="${SD}" stroke-width="1.5"/><text x="16" y="20" text-anchor="middle" font-family="Georgia, serif" font-size="9" font-weight="700" fill="${BD}">TeX</text><path d="M9 24h14" stroke="${O}" stroke-width="2"/>`,
+    start: latexApp,
   },
   {
     id: 'm-import', title: '.m-Import', group: 'Importieren', place: 'start', available: true,

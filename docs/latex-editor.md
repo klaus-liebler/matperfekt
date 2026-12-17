@@ -1,0 +1,109 @@
+# LaTeX-Editor (App „LaTeX“)
+
+LaTeX-Dokumente in MatPerfekt schreiben, fast wie in einer Textverarbeitung, und im Browser mit pdfLaTeX übersetzen. Das
+Ergebnis sind gewöhnliche LaTeX-Dateien im Projektordner: Sie lassen sich genauso mit TeXstudio, Overleaf oder einer
+lokalen TeX-Installation weiterbearbeiten und so einreichen, wie Tagungen es verlangen. Erstes Vorlagenprofil: die
+**23. AALE-Konferenz 2027** (Fulda). Konzept und Entscheidungen: [latex-editor-konzept.md](latex-editor-konzept.md).
+
+## Neues Dokument
+
+1. Einen Ordner öffnen (Start ▸ Ordner öffnen).
+2. **Apps ▸ LaTeX ▸ „Neues Dokument aus Vorlage …“** (oder Start ▸ Datei ▸ LaTeX).
+3. Beim ersten Mal fragt MatPerfekt nach der Vorlage der Tagung: `Latex_Template_2027.zip` von
+   <https://www.vfaale.de/AALE/Hinweise-fuer-Autoren-und-Gutachter/> herunterladen und wählen. MatPerfekt liefert die
+   Vorlage nicht mit; die ZIP bleibt nur in diesem Browser (neu laden: Dokument ▸ Vorlage laden).
+4. Einen Ordnernamen wählen (Vorgabe „Paper“) und den Anfang: **Gerüst** (Titel, Zusammenfassung, Stichwörter,
+   Einleitung, Literatur mit BibTeX) oder **Beispiel der Vorlage** (die `template.tex` der Tagung).
+
+Im Ordner entstehen `paper.tex`, `literatur.bib`, die Dateien der Vorlage (`aale.sty`, `logo.eps`, `Logos_Lizenz/`,
+`Readme.txt`), die Logos zusätzlich als PDF (pdfLaTeX kann kein EPS) und `paper.mppaper.json` (Vorlagenprofil, Lizenz).
+Das Beispiel der Vorlage bindet ein Bild `warn` ein, das nicht in der ZIP liegt: Dafür legt MatPerfekt einen Platzhalter
+`warn.pdf` an. Vorhandene `.tex`-Dateien öffnet ein Doppelklick in der Dateiliste.
+
+## Drei Ansichten
+
+Umschalten im Reiter **Dokument ▸ Ansicht**:
+
+- **Bearbeiten** (Vorgabe): das Dokument wie gesetzt, mit nummerierten Abschnitten, Formeln (KaTeX), Bildern, Zitaten
+  „[schlüssel]“ und Querverweisen „→ label“. Die Titelei (Titel, Untertitel, Autoren, Institutionen) ist ein Formular;
+  die ganze Präambel klappt darunter als Quelltext auf. **Alles, was sich nicht darstellen lässt** (eigene Befehle,
+  `\begin{…}`-Umgebungen, Seitenumbrüche …), steht als grau umrandeter **LaTeX-Block** an seiner Stelle und
+  wird dort direkt als Quelltext bearbeitet; Pfeil hoch/runter am Rand oder Esc verlässt den Block. Ein Klick auf eine
+  Formel öffnet ihren Quelltext darunter; Doppelklick auf Zitat, Verweis, Fußnote oder Formel im Text bearbeitet sie.
+- **Tabellen** (`table` mit `tabular`) erscheinen als echte Tabelle: Zellen direkt bearbeiten (mit Fett, Kursiv,
+  Zitaten, Formeln), Tab/Umschalt+Tab wechselt die Zelle, Unterschrift und Label darüber bzw. darunter, Spaltenformat
+  (z. B. `p{0.21\linewidth}p{0.22\linewidth}p{0.51\linewidth}`) als Feld. Spaltenbreiten `p{x\linewidth}` und
+  Ausrichtung `l`/`c`/`r` sind in der Darstellung sichtbar, ebenso die Linien `\toprule`, `\midrule`, `\bottomrule`
+  (booktabs) und `\hline`; Abstände wie `\\[2pt]` bleiben erhalten. Tabellen mit `\multicolumn`, `\multirow`,
+  Kommentaren oder weiterem Inhalt in der Umgebung (z. B. `\small`) bleiben LaTeX-Block.
+- **Quelltext**: `paper.tex` und `literatur.bib` im Code-Editor (Hervorhebung für LaTeX und BibTeX).
+- **PDF-Vorschau**: das übersetzte PDF, alle Seiten.
+
+Unveränderte Absätze und Blöcke schreibt der Editor zeichengenau zurück; nur was man in „Bearbeiten“ ändert, wird neu
+geschrieben (ein geänderter Absatz steht danach in einer Zeile).
+
+## Formatieren: Reiter „LaTeX“ (ganz rechts)
+
+| Gruppe | Befehle | Tasten |
+|---|---|---|
+| Schrift | Fett `\textbf`, Kursiv `\emph`, Unterstrichen, Kapitälchen `\textsc`, Schreibmaschine `\texttt`, Hoch-/Tiefgestellt | Strg+B, Strg+I, Strg+U |
+| Absatz | Text, Abschnitt, Unterabschnitt, Unterunterabschnitt, Paragraph, Aufzählung, Nummerierung, Einrücken, Ausrücken | Strg+0…3, Tab, Umschalt+Tab |
+| Einfügen | Formel (`equation`), Formel im Text (`$…$`), Bild, Tabelle, Fußnote, Link (`\url`), LaTeX-Block, Zeilenumbruch | Umschalt+Enter |
+| Tabelle | Zeile einfügen (mit dem Abstand der aktuellen Zeile), Spalte einfügen (Typ `l`), Zeile löschen, Spalte löschen, Tabelle löschen | Tab, Umschalt+Tab |
+| Verweise | Zitieren (`\cite` aus der Literatur), Querverweis (`\ref` auf Labels von Bildern, Formeln, Abschnitten) | |
+
+In der Quelltext-Ansicht fügen dieselben Befehle das LaTeX ein bzw. rahmen die Auswahl ein.
+
+## Übersetzen
+
+**Dokument ▸ Übersetzen** (F5) übersetzt mit pdfLaTeX und BibTeX im Browser. Beim ersten Mal lädt der Browser TeX Live
+(≈ 60 MB, dauert je nach Leitung bis zu einer Minute), danach geht es ohne Netz in wenigen Sekunden. Nach dem ersten
+Übersetzen übersetzt **Automatisch** 2 s nach jeder Änderung neu. Gibt es Fehler, bleibt das letzte gute PDF stehen.
+
+Die Leiste unter der Ansicht zeigt Fehler und Hinweise; ein Klick springt zur Stelle (in „Bearbeiten“ zum Block, im
+Quelltext zur Zeile). **Protokoll** zeigt die ganze Ausgabe von LaTeX. **Prüfen** meldet zusätzlich:
+
+- mehr Seiten als erlaubt (AALE: 10; die Seitenzahl steht auch in der Statusleiste),
+- fehlende Zusammenfassung oder Stichwörter,
+- Zitate ohne Eintrag in der Literatur (bzw. ohne `\bibitem`, wenn das Dokument die Literatur von Hand führt), Literatur,
+  die nirgends zitiert wird,
+- Verweise auf Labels, die es nicht gibt, Bilder ohne Unterschrift oder Label, fehlende Bilddateien,
+- Bilder unter 200 dpi bei der eingestellten Breite (empfohlen sind 300 dpi).
+
+Bekannte Grenze: Das pdfLaTeX im Browser hat keine deutschen Trennmuster (Hinweis „No hyphenation patterns … German“);
+der Umbruch kann deshalb etwas anders ausfallen als mit einer lokalen TeX-Installation.
+
+## Literatur (BibTeX)
+
+**Dokument ▸ Literatur einfügen** nimmt fertige BibTeX-Einträge entgegen (z. B. aus Google Scholar „Zitieren ▸ BibTeX“,
+IEEE Xplore, Springer Link, Zotero) und hängt sie an `literatur.bib` an; Einträge mit schon vorhandenem Schlüssel werden
+übersprungen. **LaTeX ▸ Zitieren** wählt eine Quelle aus der Liste; ein zweites Zitieren direkt dahinter kommt in
+dasselbe `\cite{a,b}`. Das Gerüst nutzt den BibTeX-Stil `unsrt` (Nummern in Zitierreihenfolge), weil die AALE-Vorlage
+keinen eigenen Stil mitbringt; das Beispiel der Vorlage führt die Literatur von Hand (`thebibliography`).
+
+## Bilder
+
+**LaTeX ▸ Bild** (oder Ziehen ins Dokument, Einfügen aus der Zwischenablage) übernimmt PNG, JPG, PDF und SVG nach
+`bilder/` im Ordner des Dokuments (Dateinamen ohne Leerzeichen und Umlaute) und fügt eine Abbildung mit Unterschrift,
+Breite (`0.8\textwidth`) und Label ein. SVG wird als PNG (2400 px breit) übernommen; für Vektorgrafik das Bild besser
+als PDF speichern. Die Vorlage nennt Abbildungen „Bild“.
+
+## Ausgabe und Einreichen
+
+- **PDF speichern** legt das zuletzt übersetzte PDF als `paper.pdf` neben das Dokument.
+- **Einreichung (ZIP)** speichert und übersetzt bei Bedarf und lädt eine ZIP mit allen Quellen, Bildern und dem PDF
+  herunter (ohne `paper.mppaper.json`). Die unterschriebenen Einverständniserklärungen kommen von Hand dazu
+  (Readme der Vorlage).
+- **Lizenz** wählt das Creative-Commons-Logo der Fußzeile (Vorgabe CC BY 4.0, wie die Readme empfiehlt). Achtung:
+  `aale.sty` v0.26 schreibt in der Fußzeile immer „Creative Commons Attribution 4.0“, nur das Logo wechselt.
+
+## Was MatPerfekt an der AALE-Vorlage ändert
+
+Nur eines, beim Anlegen sichtbar in der Präambel: `aale.sty` v0.26 definiert Tabellen mit Code aus einer alten
+`array.sty`; seit LaTeX 2024 bricht damit jede Tabelle mit „Extra }, or forgotten $“ ab (auch in MiKTeX und TeX Live
+lokal). Zwei Zeilen um `\usepackage{aale}` stellen die aktuelle Fassung wieder her und behalten die kleine Tabellenschrift.
+
+## Server
+
+Wie die TeX-Laufzeit und der optionale Paketproxy auf den Server kommen: [deploy/server/README.md](../deploy/server/README.md).
+Für die Entwicklung: `npm run fetch:tex` im Ordner `web` (einmal, ≈ 220 MB Download), Test: `node test/e2e-paper.mjs --dev`.

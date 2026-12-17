@@ -41,6 +41,7 @@ Test: `web/test/e2e-start-window.mjs`.
 | Zustandsschätzung und Sensorfusion | [docs/zustandsschaetzung.md](docs/zustandsschaetzung.md) |
 | Fuzzy-Regler | [docs/fuzzy.md](docs/fuzzy.md) |
 | Schaltungssimulation (SPICE, wie LTspice) | [docs/schaltung.md](docs/schaltung.md) |
+| LaTeX-Editor (App „LaTeX“, Vorlage AALE 2027, pdfLaTeX und BibTeX im Browser) | [docs/latex-editor.md](docs/latex-editor.md) |
 | Block „Zustandsautomat“ (Stateflow-Teilmenge) | [docs/zustandsautomat.md](docs/zustandsautomat.md) |
 | Block „C#-Funktion“ | [docs/csharp-funktion.md](docs/csharp-funktion.md) |
 | CAN und DBC (Blöcke, CANable, CAN-Messung mit Trace und CANopen) | [docs/can.md](docs/can.md) |

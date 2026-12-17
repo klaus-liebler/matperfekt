@@ -1,0 +1,618 @@
+// Near-WYSIWYG-Ansicht des LaTeX-Editors (ProseMirror, MIT): Text, Überschriften, Listen, Formeln (KaTeX), Bilder,
+// Zitate und Verweise erscheinen wie im Dokument; alles, was sich nicht darstellen lässt, steht als LaTeX-Block mit
+// seinem Quelltext an seiner Stelle und lässt sich dort direkt bearbeiten (Klaus, 16.12.2026).
+// Das Dokument kommt aus latex-io.ts (parse) und geht dorthin zurück (serialize); unveränderte Blöcke bleiben zeichengenau.
+import { EditorState, NodeSelection, Selection, TextSelection, type Command, type Transaction } from 'prosemirror-state';
+import { EditorView, type NodeView } from 'prosemirror-view';
+import type { Node as PNode, MarkType } from 'prosemirror-model';
+import { history, undo, redo } from 'prosemirror-history';
+import { keymap } from 'prosemirror-keymap';
+import { baseKeymap, setBlockType, toggleMark } from 'prosemirror-commands';
+import { liftListItem, sinkListItem, splitListItem, wrapInList } from 'prosemirror-schema-list';
+import katex from 'katex';
+import 'katex/dist/katex.min.css';
+import { promptDialog } from '@rto5s/ui-shell/shell/dialogs.ts';
+import { groupEnd, parse, serialize } from './latex-io';
+import { newTable, specColumns, specInsert, specRemove, widthShare } from './table-io';
+import { schema } from './schema';
+
+const N = schema.nodes, M = schema.marks;
+
+/** Was die Ansicht von außen braucht */
+export interface EditorContext {
+  /** Dokument geändert (Text danach mit text() holen) */
+  changed(): void;
+  /** Auswahl geändert (Ribbon: aktive Auszeichnungen) */
+  selection(): void;
+  /** Bild des Papers laden (Pfad relativ zum Paper-Ordner, ohne Endung möglich): Bild-URL oder undefined */
+  image(file: string): Promise<string | undefined>;
+  /** Bilddateien (Ablegen, Einfügen aus der Zwischenablage) ins Paper übernehmen: Pfade relativ zum Paper-Ordner */
+  importImages(files: File[]): Promise<string[]>;
+  /** Literaturliste: Schlüssel → Kurzbeschreibung (Tooltip der Zitate) */
+  bibLabel(key: string): string | undefined;
+  /** Befehle der Titelei, die als Formularfelder erscheinen */
+  titleCommands: string[];
+}
+
+// ── Formeln ───────────────────────────────────────────────────────────────────────────────────────────────
+function renderMath(el: HTMLElement, tex: string, display: boolean, env = 'equation') {
+  const body = tex.replace(/\\label\{[^}]*\}/g, '').replace(/\\(nonumber|notag)\b/g, '');
+  const multi = /^(align|gather|multline|eqnarray|flalign)/.test(env);
+  const src = multi ? `\\begin{${env.startsWith('gather') ? 'gathered' : 'aligned'}}${body}\\end{${env.startsWith('gather') ? 'gathered' : 'aligned'}}` : body;
+  try { katex.render(src, el, { displayMode: display, throwOnError: true, strict: 'ignore' }); el.classList.remove('pp-math-error'); }
+  catch (e) { el.textContent = tex || ' '; el.classList.add('pp-math-error'); el.title = (e as Error).message; }
+}
+
+/** Auswahl hinter/vor einen Block legen (Pfeiltasten aus einem Quelltextfeld heraus) */
+function leave(view: EditorView, pos: number, size: number, dir: 1 | -1) {
+  const $p = view.state.doc.resolve(dir > 0 ? pos + size : pos);
+  view.dispatch(view.state.tr.setSelection(Selection.near($p, dir)).scrollIntoView());
+  view.focus();
+}
+
+/** Mitwachsendes Quelltextfeld; Pfeil hoch in der ersten / runter in der letzten Zeile verlässt es */
+function codeArea(value: string, onInput: (v: string) => void, out: (dir: 1 | -1) => void): HTMLTextAreaElement {
+  const ta = document.createElement('textarea');
+  ta.className = 'pp-code';
+  ta.spellcheck = false;
+  ta.value = value;
+  const size = () => { ta.rows = Math.max(1, ta.value.split('\n').length); };
+  size();
+  ta.addEventListener('input', () => { size(); onInput(ta.value); });
+  ta.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown' && !ta.value.slice(ta.selectionEnd).includes('\n')) { e.preventDefault(); out(1); }
+    else if (e.key === 'ArrowUp' && !ta.value.slice(0, ta.selectionStart).includes('\n')) { e.preventDefault(); out(-1); }
+    else if (e.key === 'Escape') { e.preventDefault(); out(1); }
+    else if (e.key === 'Tab') { e.preventDefault(); document.execCommand('insertText', false, '  '); }
+  });
+  return Object.assign(ta, { resize: size });
+}
+
+abstract class Block implements NodeView {
+  dom: HTMLElement;
+  constructor(protected node: PNode, protected view: EditorView, protected getPos: () => number | undefined, cls: string) {
+    this.dom = document.createElement('div');
+    this.dom.className = cls;
+  }
+  protected set(attrs: Record<string, unknown>) {
+    const pos = this.getPos();
+    if (pos === undefined) return;
+    this.view.dispatch(this.view.state.tr.setNodeMarkup(pos, undefined, { ...this.node.attrs, ...attrs }));
+  }
+  protected out = (dir: 1 | -1) => { const p = this.getPos(); if (p !== undefined) leave(this.view, p, this.node.nodeSize, dir); };
+  stopEvent(e: Event) { return (e.target as HTMLElement).closest?.('textarea, input, select, button') != null; }
+  ignoreMutation() { return true; }
+  selectNode() { this.dom.classList.add('pp-selected'); }
+  deselectNode() { this.dom.classList.remove('pp-selected'); }
+  update(node: PNode) {
+    if (node.type !== this.node.type) return false;
+    this.node = node;
+    this.refresh();
+    return true;
+  }
+  abstract refresh(): void;
+}
+
+/** LaTeX-Block: Quelltext an Ort und Stelle */
+class RawView extends Block {
+  private ta: HTMLTextAreaElement & { resize(): void };
+  constructor(node: PNode, view: EditorView, getPos: () => number | undefined) {
+    super(node, view, getPos, 'pp-raw');
+    this.dom.dataset.title = 'LaTeX';
+    this.ta = codeArea(node.attrs.text, v => this.set({ text: v }), this.out) as HTMLTextAreaElement & { resize(): void };
+    this.dom.append(this.ta);
+  }
+  refresh() { if (this.ta.value !== this.node.attrs.text) { this.ta.value = this.node.attrs.text; this.ta.resize(); } }
+  selectNode() { super.selectNode(); this.ta.focus(); }
+}
+
+/** Formel: KaTeX-Satz, Klick öffnet den Quelltext darunter */
+class MathView extends Block {
+  private out_ = document.createElement('div');
+  private edit = document.createElement('div');
+  private ta: HTMLTextAreaElement & { resize(): void };
+  private env = document.createElement('select');
+  constructor(node: PNode, view: EditorView, getPos: () => number | undefined) {
+    super(node, view, getPos, 'pp-math');
+    this.out_.className = 'pp-math-out';
+    this.edit.className = 'pp-math-edit';
+    this.ta = codeArea(node.attrs.body, v => this.set({ body: v }), this.out) as HTMLTextAreaElement & { resize(): void };
+    for (const e of ['equation', 'equation*', 'align', 'align*', 'gather', 'gather*', 'multline', 'multline*'])
+      this.env.append(new Option(e.endsWith('*') ? `${e} (ohne Nummer)` : e, e));
+    if (![...this.env.options].some(o => o.value === node.attrs.env)) this.env.append(new Option(node.attrs.env, node.attrs.env));
+    this.env.addEventListener('change', () => this.set({ env: this.env.value }));
+    this.edit.append(this.env, this.ta);
+    this.dom.append(this.out_, this.edit);
+    this.out_.addEventListener('mousedown', e => {
+      e.preventDefault();
+      const p = this.getPos();
+      if (p !== undefined) this.view.dispatch(this.view.state.tr.setSelection(NodeSelection.create(this.view.state.doc, p)));
+    });
+    this.refresh();
+  }
+  refresh() {
+    renderMath(this.out_, this.node.attrs.body, true, this.node.attrs.env);
+    if (this.ta.value !== this.node.attrs.body) { this.ta.value = this.node.attrs.body; this.ta.resize(); }
+    this.env.value = this.node.attrs.env;
+    this.dom.dataset.number = this.node.attrs.env.endsWith('*') ? '' : '(…)';
+  }
+  selectNode() { super.selectNode(); this.ta.focus(); }
+}
+
+/** Bild mit Unterschrift, Breite und Label */
+class FigureView extends Block {
+  private img = document.createElement('img');
+  private fields: Record<'caption' | 'file' | 'width' | 'label', HTMLInputElement> = {} as never;
+  private shown = '';
+  constructor(node: PNode, view: EditorView, getPos: () => number | undefined, private ctx: EditorContext) {
+    super(node, view, getPos, 'pp-figure');
+    const box = document.createElement('div');
+    box.className = 'pp-figure-img';
+    box.append(this.img);
+    const row = document.createElement('div');
+    row.className = 'pp-figure-row';
+    const field = (k: 'caption' | 'file' | 'width' | 'label', label: string, hint: string) => {
+      const l = document.createElement('label'), s = document.createElement('span'), i = document.createElement('input');
+      s.textContent = label;
+      i.title = hint;
+      i.spellcheck = k === 'caption';
+      i.addEventListener('input', () => this.set({ [k]: i.value }));
+      l.append(s, i);
+      l.className = `pp-f-${k}`;
+      this.fields[k] = i;
+      return l;
+    };
+    const cap = field('caption', 'Bild …:', 'Bildunterschrift (LaTeX: $x$ für Formeln, \\cite{…} für Quellen)');
+    cap.classList.add('pp-figure-caption');
+    row.append(field('file', 'Datei', 'Pfad relativ zum Ordner des Dokuments, z. B. bilder/aufbau.pdf'),
+      field('width', 'Breite', 'z. B. 0.8\\textwidth oder 6cm'), field('label', 'Label', 'Name für Querverweise, z. B. fig:aufbau'));
+    this.dom.append(box, cap, row);
+    this.refresh();
+  }
+  refresh() {
+    const a = this.node.attrs;
+    for (const k of ['caption', 'file', 'width', 'label'] as const) if (this.fields[k].value !== a[k] && document.activeElement !== this.fields[k]) this.fields[k].value = a[k];
+    const w = /^([\d.]+)\\(textwidth|linewidth|columnwidth)$/.exec(a.width.trim());
+    this.img.style.width = w ? `${Math.min(100, Number(w[1]) * 100)}%` : /cm|mm|pt|in/.test(a.width) ? `${Math.min(100, parseFloat(a.width) * (a.width.includes('mm') ? 0.1 : a.width.includes('in') ? 2.54 : a.width.includes('pt') ? 0.0353 : 1) / 17 * 100)}%` : '60%';
+    if (a.file !== this.shown) {
+      this.shown = a.file;
+      this.img.removeAttribute('src');
+      this.img.alt = a.file ? `${a.file} (wird geladen …)` : 'keine Datei';
+      void this.ctx.image(a.file).then(url => {
+        if (this.shown !== a.file) return;
+        if (url) this.img.src = url; else this.img.alt = `${a.file} nicht gefunden`;
+      });
+    }
+  }
+}
+
+/** Präambel: Titelei als Formular, die ganze Präambel aufklappbar als Quelltext */
+const TITLE_LABEL: Record<string, string> = { title: 'Titel', subtitle: 'Untertitel', runningtitle: 'Kolumnentitel', author: 'Autor', affil: 'Institution' };
+interface FrontField { cmd: string; n: number; arg: number; label: string; start: number; end: number; value: string }
+/** Felder der Titelei: je Vorkommen von \cmd{…}{…} das letzte Argument (author/affil: erstes Argument = Nummer) */
+export function frontFields(src: string, cmds: string[]): FrontField[] {
+  const out: FrontField[] = [], count: Record<string, number> = {};
+  const re = new RegExp(`\\\\(${cmds.join('|')})(?![a-zA-Z])`, 'g');
+  for (let m; (m = re.exec(src));) {
+    const line = src.lastIndexOf('\n', m.index) + 1;
+    if (src.slice(line, m.index).includes('%')) continue; // auskommentiert
+    let i = m.index + m[0].length;
+    const args: [number, number][] = [];
+    while (/^\s*\{/.test(src.slice(i))) {
+      const open = src.indexOf('{', i), e = groupEnd(src, open);
+      if (e < 0) break;
+      args.push([open + 1, e - 1]);
+      i = e;
+    }
+    if (!args.length) continue;
+    const n = count[m[1]] = (count[m[1]] ?? 0) + 1, [s, e] = args[args.length - 1];
+    const num = args.length > 1 ? src.slice(args[0][0], args[0][1]) : '';
+    const label = m[1] === 'author' ? `Autor ${n}${num ? ` (Inst. ${num})` : ''}` : `${TITLE_LABEL[m[1]] ?? m[1]}${num ? ' ' + num : ''}`;
+    out.push({ cmd: m[1], n, arg: args.length - 1, label, start: s, end: e, value: src.slice(s, e) });
+  }
+  return out;
+}
+
+class FrontView extends Block {
+  private form = document.createElement('div');
+  private ta: HTMLTextAreaElement & { resize(): void };
+  private details = document.createElement('details');
+  constructor(node: PNode, view: EditorView, getPos: () => number | undefined, private ctx: EditorContext) {
+    super(node, view, getPos, 'pp-front');
+    this.form.className = 'pp-front-form';
+    const sum = document.createElement('summary');
+    sum.textContent = 'Präambel (LaTeX)';
+    this.ta = codeArea(node.attrs.src, v => this.set({ src: v }), this.out) as HTMLTextAreaElement & { resize(): void };
+    this.details.append(sum, this.ta);
+    this.details.addEventListener('toggle', () => this.ta.resize());
+    this.dom.append(this.form, this.details);
+    this.build();
+  }
+  private fields() { return frontFields(this.node.attrs.src, this.ctx.titleCommands.filter(c => c in TITLE_LABEL)); }
+  private build() {
+    this.form.replaceChildren(...this.fields().map(f => {
+      const l = document.createElement('label'), s = document.createElement('span'), i = document.createElement('input');
+      s.textContent = f.label;
+      i.value = f.value;
+      i.dataset.key = `${f.cmd}#${f.n}`;
+      i.className = `pp-front-${f.cmd}`;
+      i.addEventListener('input', () => {
+        const cur = this.fields().find(x => x.cmd === f.cmd && x.n === f.n);
+        if (!cur) return;
+        const src: string = this.node.attrs.src;
+        this.set({ src: src.slice(0, cur.start) + i.value + src.slice(cur.end) });
+      });
+      l.append(s, i);
+      return l;
+    }));
+  }
+  refresh() {
+    if (this.ta.value !== this.node.attrs.src) { this.ta.value = this.node.attrs.src; this.ta.resize(); }
+    const fs = this.fields(), inputs = [...this.form.querySelectorAll('input')];
+    if (fs.length !== inputs.length || fs.some((f, k) => inputs[k].dataset.key !== `${f.cmd}#${f.n}`)) { this.build(); return; }
+    fs.forEach((f, k) => { if (document.activeElement !== inputs[k] && inputs[k].value !== f.value) inputs[k].value = f.value; });
+  }
+}
+
+/** Zitat, Verweis, Fußnote, URL, LaTeX im Text, Formel im Text: Schaltfläche im Fließtext, Doppelklick bearbeitet */
+class InlineView implements NodeView {
+  dom: HTMLElement;
+  constructor(private node: PNode, private view: EditorView, private getPos: () => number | undefined, private ctx: EditorContext) {
+    this.dom = document.createElement('span');
+    this.dom.addEventListener('dblclick', e => { e.preventDefault(); void this.edit(); });
+    this.render();
+  }
+  private render() {
+    const a = this.node.attrs, t = this.node.type.name, d = this.dom;
+    d.className = `pp-chip pp-${t}`;
+    d.title = '';
+    switch (t) {
+      case 'math_inline': renderMath(d, a.tex, false); d.title = `$${a.tex}$ (Doppelklick: bearbeiten)`; return;
+      case 'cite': {
+        const keys = String(a.keys).split(',').map(k => k.trim());
+        d.textContent = `[${keys.join(', ')}${a.opt ? ', ' + a.opt : ''}]`;
+        d.title = keys.map(k => `${k}: ${this.ctx.bibLabel(k) ?? 'nicht in der Literatur'}`).join('\n');
+        d.classList.toggle('pp-missing', keys.some(k => !this.ctx.bibLabel(k)));
+        return;
+      }
+      case 'ref': d.textContent = `→ ${a.key}`; d.title = `\\${a.cmd}{${a.key}}`; return;
+      case 'footnote': d.textContent = '¹'; d.title = `Fußnote: ${a.tex}`; return;
+      case 'url': d.textContent = a.url; d.title = '\\url'; return;
+      default: d.textContent = a.tex; d.title = 'LaTeX im Text (Doppelklick: bearbeiten)';
+    }
+  }
+  private async edit() {
+    const a = this.node.attrs, t = this.node.type.name;
+    const [key, label] = ({ math_inline: ['tex', 'Formel (LaTeX)'], cite: ['keys', 'Schlüssel (mit Komma getrennt)'], ref: ['key', 'Label'],
+      footnote: ['tex', 'Text der Fußnote (LaTeX)'], url: ['url', 'Adresse'], raw_inline: ['tex', 'LaTeX'] } as Record<string, [string, string]>)[t];
+    const v = await promptDialog({ title: 'Bearbeiten', label, value: a[key], confirm: 'Übernehmen' });
+    const pos = this.getPos();
+    if (v === null || pos === undefined) return;
+    this.view.dispatch(this.view.state.tr.setNodeMarkup(pos, undefined, { ...a, [key]: v }));
+  }
+  update(node: PNode) { if (node.type !== this.node.type) return false; this.node = node; this.render(); return true; }
+  ignoreMutation() { return true; }
+  selectNode() { this.dom.classList.add('pp-selected'); }
+  deselectNode() { this.dom.classList.remove('pp-selected'); }
+}
+
+/** Tabelle: Zeilen und Zellen bearbeitet ProseMirror (contentDOM), Unterschrift, Label und Spaltenformat sind Felder */
+class TableView implements NodeView {
+  dom = document.createElement('div');
+  contentDOM: HTMLElement;
+  private table = document.createElement('table');
+  private cols = document.createElement('colgroup');
+  private cap = document.createElement('div');
+  private capInput = document.createElement('input');
+  private foot = document.createElement('div');
+  private fields: Record<'label' | 'spec', HTMLInputElement> = { label: document.createElement('input'), spec: document.createElement('input') };
+  constructor(private node: PNode, private view: EditorView, private getPos: () => number | undefined) {
+    this.dom.className = 'pp-table';
+    this.cap.className = 'pp-table-caption';
+    const name = document.createElement('span');
+    name.className = 'pp-table-name';
+    this.capInput.title = 'Tabellenunterschrift (LaTeX)';
+    this.capInput.addEventListener('input', () => this.set({ caption: this.capInput.value }));
+    this.cap.append(name, this.capInput);
+    this.contentDOM = document.createElement('tbody');
+    this.table.append(this.cols, this.contentDOM);
+    this.foot.className = 'pp-figure-row';
+    for (const [k, label, hint] of [['spec', 'Spalten', 'Spaltenformat von tabular, z. B. lcr oder p{0.3\\linewidth}l'], ['label', 'Label', 'Name für Querverweise, z. B. tab:vergleich']] as const) {
+      const l = document.createElement('label'), s = document.createElement('span'), i = this.fields[k];
+      s.textContent = label; i.title = hint; i.spellcheck = false;
+      i.addEventListener('input', () => this.set({ [k]: i.value }));
+      l.append(s, i);
+      this.foot.append(l);
+    }
+    this.refresh();
+  }
+  private set(attrs: Record<string, unknown>) {
+    const pos = this.getPos();
+    if (pos !== undefined) this.view.dispatch(this.view.state.tr.setNodeMarkup(pos, undefined, { ...this.node.attrs, ...attrs }));
+  }
+  private refresh() {
+    const a = this.node.attrs, cols = specColumns(a.spec);
+    if (document.activeElement !== this.capInput) this.capInput.value = a.caption ?? '';
+    for (const k of ['label', 'spec'] as const) if (document.activeElement !== this.fields[k]) this.fields[k].value = a[k];
+    // Reihenfolge nur bei Bedarf neu: jedes Umhängen der Tabelle würde ProseMirrors Zellen kurz aus dem Dokument nehmen
+    const order = [...(a.caption != null && a.captionTop ? [this.cap] : []), this.table, ...(a.caption != null && !a.captionTop ? [this.cap] : []), this.foot];
+    if (order.length !== this.dom.children.length || order.some((e, k) => this.dom.children[k] !== e)) this.dom.replaceChildren(...order);
+    this.table.className = (a.bottom as string[]).map(r => 'pp-b-' + r.replace(/^\\/, '').replace(/[^a-z].*$/, '')).join(' ');
+    // Spaltenbreiten nach p{x\linewidth}, Ausrichtung nach l/c/r
+    const shares = cols.map(c => widthShare(c.width)), fixed = shares.every(x => x !== undefined) && shares.length > 0;
+    this.table.style.width = fixed ? `${Math.min(100, shares.reduce((s, x) => s + x!, 0) * 100)}%` : '';
+    this.table.style.tableLayout = fixed ? 'fixed' : '';
+    const widths = cols.map((_, k) => (shares[k] ? `${shares[k]! * 100}%` : ''));
+    if (widths.join() !== [...this.cols.children].map(c => (c as HTMLElement).style.width).join() || widths.length !== this.cols.children.length)
+      this.cols.replaceChildren(...widths.map(w => { const e = document.createElement('col'); e.style.width = w; return e; }));
+    // Ausrichtung über Klassen an der Tabelle (latex-app.css: pp-a<Spalte><c|r>), nicht an den Zellen: ProseMirror würde
+    // geänderte Zellattribute als Eingabe lesen und die Zellen neu zeichnen
+    const align = cols.map((c, k) => (c.align !== 'l' && k < 12 ? `pp-a${k + 1}${c.align}` : '')).filter(Boolean);
+    this.table.className = [this.table.className, ...align].filter(Boolean).join(' ');
+  }
+  update(node: PNode) { if (node.type !== this.node.type) return false; this.node = node; this.refresh(); return true; }
+  stopEvent(e: Event) { return (e.target as HTMLElement).closest?.('input') != null; }
+  ignoreMutation(m: MutationRecord | { type: 'selection'; target: Node }) { return m.type === 'attributes' || !this.contentDOM.contains(m.target); }
+}
+
+/** Zelle, Zeile und Tabelle um die Auswahl (Tiefen im Dokument) */
+function cellAt(state: EditorState) {
+  const $f = state.selection.$from;
+  for (let d = $f.depth; d > 1; d--) if ($f.node(d).type === N.table_cell) return { $f, cell: d, row: d - 1, table: d - 2, col: $f.index(d - 1), rowIndex: $f.index(d - 2) };
+  return undefined;
+}
+/** Zur nächsten (dir 1) oder vorigen Zelle */
+const moveCell = (dir: 1 | -1): Command => (state, dispatch) => {
+  const c = cellAt(state);
+  if (!c) return false;
+  const table = c.$f.node(c.table), start = c.$f.start(c.table), cells: number[] = [];
+  table.forEach((row, off) => row.forEach((_, coff) => cells.push(start + off + 1 + coff + 1)));
+  const here = cells.findIndex(p => p === c.$f.start(c.cell));
+  const next = cells[here + dir];
+  if (next === undefined) return false;
+  dispatch?.(state.tr.setSelection(TextSelection.create(state.doc, next + state.doc.resolve(next).parent.content.size)).scrollIntoView());
+  return true;
+};
+const inCell: Command = state => !!cellAt(state);
+
+// ── Editor ───────────────────────────────────────────────────────────────────────────────────────────────
+const insertBreak: Command = (state, dispatch) => { dispatch?.(state.tr.replaceSelectionWith(N.hard_break.create()).scrollIntoView()); return true; };
+
+export class PaperEditor {
+  readonly view: EditorView;
+  constructor(host: HTMLElement, private ctx: EditorContext) {
+    this.view = new EditorView(host, {
+      state: this.create(''),
+      nodeViews: {
+        raw: (n, v, g) => new RawView(n, v, g),
+        math: (n, v, g) => new MathView(n, v, g),
+        figure: (n, v, g) => new FigureView(n, v, g, ctx),
+        frontmatter: (n, v, g) => new FrontView(n, v, g, ctx),
+        table: (n, v, g) => new TableView(n, v, g),
+        ...Object.fromEntries(['math_inline', 'cite', 'ref', 'footnote', 'url', 'raw_inline'].map(t => [t, (n: PNode, v: EditorView, g: () => number | undefined) => new InlineView(n, v, g, ctx)])),
+      },
+      dispatchTransaction: (tr: Transaction) => {
+        this.view.updateState(this.view.state.apply(tr));
+        if (tr.docChanged) ctx.changed();
+        ctx.selection();
+      },
+      handleDOMEvents: {
+        drop: (view, e) => this.dropFiles(view, e.dataTransfer?.files, view.posAtCoords({ left: e.clientX, top: e.clientY })?.pos, e),
+        paste: (view, e) => this.dropFiles(view, e.clipboardData?.files, undefined, e),
+      },
+      attributes: { class: 'pp-doc', spellcheck: 'true', lang: 'de' },
+    });
+  }
+
+  private create(text: string): EditorState {
+    return EditorState.create({
+      doc: schema.nodeFromJSON(parse(text)),
+      plugins: [
+        history(),
+        keymap({
+          'Mod-z': undo, 'Mod-y': redo, 'Shift-Mod-z': redo,
+          'Mod-b': toggleMark(M.bold), 'Mod-i': toggleMark(M.italic), 'Mod-u': toggleMark(M.underline),
+          // In Tabellenzellen: Tab/Umschalt+Tab wechseln die Zelle, Enter und Umschalt+Enter tun nichts (\\ trennt Zeilen)
+          'Enter': (s, d) => inCell(s) || splitListItem(N.item)(s, d), 'Tab': (s, d) => (inCell(s) ? moveCell(1)(s, d) || true : sinkListItem(N.item)(s, d)),
+          'Shift-Tab': (s, d) => (inCell(s) ? moveCell(-1)(s, d) || true : liftListItem(N.item)(s, d)),
+          'Shift-Enter': (s, d) => inCell(s) || insertBreak(s, d),
+          'Mod-0': setBlockType(N.paragraph), 'Mod-1': setBlockType(N.heading, { level: 1 }), 'Mod-2': setBlockType(N.heading, { level: 2 }), 'Mod-3': setBlockType(N.heading, { level: 3 }),
+        }),
+        keymap(baseKeymap),
+      ],
+    });
+  }
+
+  private dropFiles(view: EditorView, files: FileList | undefined, pos: number | undefined, e: Event): boolean {
+    const images = [...files ?? []].filter(f => /^image\/|application\/pdf/.test(f.type) || /\.(pdf|png|jpe?g|svg)$/i.test(f.name));
+    if (!images.length) return false;
+    e.preventDefault();
+    void this.ctx.importImages(images).then(paths => {
+      if (pos !== undefined) view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(pos))));
+      for (const p of paths) this.insertFigure(p);
+    });
+    return true;
+  }
+
+  /** Text laden (neuer Zustand, ohne Rückgängig-Verlauf) */
+  load(text: string) { this.view.updateState(this.create(text)); }
+  /** Gemerkten Zustand wieder zeigen (mit Verlauf) */
+  restore(state: EditorState) { this.view.updateState(state); }
+  get state() { return this.view.state; }
+  /** LaTeX-Text und Zeilen der Blöcke */
+  serialize() { return serialize(this.view.state.doc.toJSON()); }
+
+  // ── Befehle (Reiter „LaTeX“) ──
+  /** Erst fokussieren: sonst setzt der Fokuswechsel die Auswahl neu und vergisst gemerkte Auszeichnungen (Fett vor dem Tippen) */
+  run(cmd: Command) { this.view.focus(); cmd(this.view.state, this.view.dispatch); }
+  can(cmd: Command) { return cmd(this.view.state); }
+  markActive(name: keyof typeof M | string): boolean {
+    const t: MarkType = M[name], { from, $from, to, empty } = this.view.state.selection;
+    return empty ? !!t.isInSet(this.view.state.storedMarks ?? $from.marks()) : this.view.state.doc.rangeHasMark(from, to, t);
+  }
+  /** Art des Blocks an der Auswahl: paragraph, heading:2, … */
+  blockKind(): string {
+    const p = this.view.state.selection.$from.parent;
+    return p.type === N.heading ? `heading:${p.attrs.level}` : p.type.name;
+  }
+  inList(kind?: string): boolean {
+    const $f = this.view.state.selection.$from;
+    for (let d = $f.depth; d > 0; d--) if ($f.node(d).type === N.list) return !kind || $f.node(d).attrs.kind === kind;
+    return false;
+  }
+  toggleMark(name: string) { this.run(toggleMark(M[name])); }
+  setBlock(type: 'paragraph' | 'heading', level = 1) { this.run(type === 'heading' ? setBlockType(N.heading, { level }) : setBlockType(N.paragraph)); }
+  /** Liste umschalten: in einer Liste derselben Art heraus, sonst hinein */
+  toggleList(kind: 'itemize' | 'enumerate') {
+    if (this.inList(kind)) { this.run(liftListItem(N.item)); return; }
+    if (this.inList()) {
+      const $f = this.view.state.selection.$from;
+      for (let d = $f.depth; d > 0; d--) if ($f.node(d).type === N.list) { this.run((s, dispatch) => { dispatch?.(s.tr.setNodeMarkup($f.before(d), undefined, { ...$f.node(d).attrs, kind, src: null })); return true; }); return; }
+    }
+    this.run(wrapInList(N.list, { kind }));
+  }
+  indent() { this.run(sinkListItem(N.item)); }
+  outdent() { this.run(liftListItem(N.item)); }
+  canIndent() { return this.can(sinkListItem(N.item)); }
+  canOutdent() { return this.can(liftListItem(N.item)); }
+
+  private insert(node: PNode, select = true) {
+    this.run((s, dispatch) => {
+      const tr = s.tr.replaceSelectionWith(node);
+      if (select && !node.isInline) {
+        // den neuen Block auswählen: sein Quelltextfeld bekommt den Fokus
+        const pos = tr.mapping.map(s.selection.from, -1);
+        const at = tr.doc.resolve(Math.min(pos, tr.doc.content.size));
+        const after = at.nodeAfter === node || at.nodeAfter?.type === node.type ? at.pos : at.pos - (at.nodeBefore?.nodeSize ?? 0);
+        try { tr.setSelection(NodeSelection.create(tr.doc, after)); } catch { /* bleibt */ }
+      }
+      dispatch?.(tr.scrollIntoView());
+      return true;
+    });
+  }
+  insertMath(env = 'equation') { this.insert(N.math.create({ env, body: '' })); }
+  insertRaw(text: string) { this.insert(N.raw.create({ text })); }
+  insertFigure(file: string, width = '0.8\\textwidth') {
+    const label = 'fig:' + file.replace(/^.*\//, '').replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9-]+/g, '-').toLowerCase();
+    this.insert(N.figure.create({ file, width, caption: '', label, placement: 'htbp' }));
+  }
+  /** Inline-Knoten an der Schreibmarke; ein Zitat direkt davor bekommt den Schlüssel dazu */
+  insertCite(key: string) {
+    const { $from, empty } = this.view.state.selection, before = $from.nodeBefore;
+    if (empty && before?.type === N.cite) {
+      const keys = String(before.attrs.keys).split(',').map(k => k.trim());
+      if (!keys.includes(key)) this.run((s, d) => { d?.(s.tr.setNodeMarkup($from.pos - before.nodeSize, undefined, { ...before.attrs, keys: [...keys, key].join(',') })); return true; });
+      return;
+    }
+    this.insert(N.cite.create({ keys: key }), false);
+  }
+  insertInline(type: 'ref' | 'footnote' | 'url' | 'math_inline' | 'raw_inline', attrs: Record<string, string>) { this.insert(N[type].create(attrs), false); }
+  hardBreak() { if (!inCell(this.view.state)) this.run(insertBreak); }
+
+  // ── Tabellen ──
+  inTable() { return !!cellAt(this.view.state); }
+  insertTable(cols = 3, rows = 3) {
+    const front = this.view.state.doc.firstChild;
+    const booktabs = front?.type === N.frontmatter && /\\usepackage(\[[^\]]*\])?\{[^}]*\bbooktabs\b/.test(front.attrs.src);
+    this.insert(schema.nodeFromJSON(newTable(cols, rows, booktabs)), false);
+  }
+  /** Tabelle neu aufbauen: f bekommt die Zeilen als Listen von Zellen und liefert neue Zeilen und Attribute */
+  private rebuild(f: (rows: { row: PNode; cells: PNode[] }[], c: NonNullable<ReturnType<typeof cellAt>>, attrs: Record<string, any>) => { rows: { row: PNode; cells: PNode[] }[]; attrs?: Record<string, any>; at?: [number, number] } | null) {
+    this.run((s, dispatch) => {
+      const c = cellAt(s);
+      if (!c) return false;
+      const table = c.$f.node(c.table), pos = c.$f.before(c.table), rows: { row: PNode; cells: PNode[] }[] = [];
+      table.forEach(row => { const cells: PNode[] = []; row.forEach(x => cells.push(x)); rows.push({ row, cells }); });
+      const r = f(rows, c, { ...table.attrs });
+      if (!r || !r.rows.length) return false;
+      const node = N.table.create(r.attrs ?? table.attrs, r.rows.map(x => x.row.type.create(x.row.attrs, x.cells)));
+      const tr = s.tr.replaceWith(pos, pos + table.nodeSize, node);
+      // Schreibmarke in die Zielzelle (Zeile, Spalte), sonst in die bisherige, soweit noch vorhanden
+      const [ri, ci] = r.at ?? [Math.min(c.rowIndex, r.rows.length - 1), Math.min(c.col, r.rows[0].cells.length - 1)];
+      let p = pos + 1;
+      for (let k = 0; k < ri; k++) p += node.child(k).nodeSize;
+      p += 1;
+      for (let k = 0; k < ci; k++) p += node.child(ri).child(k).nodeSize;
+      p += 1;
+      tr.setSelection(TextSelection.create(tr.doc, p + node.child(ri).child(ci).content.size));
+      dispatch?.(tr.scrollIntoView());
+      return true;
+    });
+  }
+  addRow() {
+    this.rebuild((rows, c) => {
+      const cur = rows[c.rowIndex].row, last = cur.attrs.br === false;
+      const fresh = { row: N.table_row.create({ rules: [], space: cur.attrs.space, br: !last }), cells: rows[c.rowIndex].cells.map(() => N.table_cell.create()) };
+      if (last) rows[c.rowIndex] = { ...rows[c.rowIndex], row: cur.type.create({ ...cur.attrs, br: true }) };
+      rows.splice(c.rowIndex + 1, 0, fresh);
+      return { rows, at: [c.rowIndex + 1, 0] };
+    });
+  }
+  deleteRow() {
+    this.rebuild((rows, c) => {
+      if (rows.length < 2) return null;
+      const [gone] = rows.splice(c.rowIndex, 1), next = rows[c.rowIndex];
+      // Linien über der gelöschten Zeile gehen auf die nächste über (z. B. \midrule unter dem Kopf)
+      if (next && gone.row.attrs.rules.length) next.row = next.row.type.create({ ...next.row.attrs, rules: [...gone.row.attrs.rules, ...next.row.attrs.rules] });
+      if (!next && gone.row.attrs.br === false) { const p = rows[rows.length - 1]; p.row = p.row.type.create({ ...p.row.attrs, br: false }); }
+      return { rows };
+    });
+  }
+  addColumn() {
+    this.rebuild((rows, c, attrs) => {
+      for (const r of rows) r.cells.splice(c.col + 1, 0, N.table_cell.create());
+      return { rows, attrs: { ...attrs, spec: specInsert(attrs.spec, c.col + 1) }, at: [c.rowIndex, c.col + 1] };
+    });
+  }
+  deleteColumn() {
+    this.rebuild((rows, c, attrs) => {
+      if (rows[0].cells.length < 2) return null;
+      for (const r of rows) r.cells.splice(c.col, 1);
+      return { rows, attrs: { ...attrs, spec: specRemove(attrs.spec, c.col) } };
+    });
+  }
+  deleteTable() {
+    this.run((s, dispatch) => {
+      const c = cellAt(s);
+      if (!c) return false;
+      const pos = c.$f.before(c.table);
+      dispatch?.(s.tr.delete(pos, pos + c.$f.node(c.table).nodeSize).scrollIntoView());
+      return true;
+    });
+  }
+
+  /** Alle Labels des Dokuments (Querverweise) mit Art */
+  labels(): { key: string; what: string }[] {
+    const out: { key: string; what: string }[] = [];
+    const scan = (s: string, what: string) => { for (const m of s.matchAll(/\\label\{([^}]+)\}/g)) out.push({ key: m[1], what }); };
+    this.view.state.doc.descendants(n => {
+      if (n.type === N.heading && n.attrs.label) out.push({ key: n.attrs.label, what: `Abschnitt „${n.textContent}“` });
+      else if (n.type === N.figure && n.attrs.label) out.push({ key: n.attrs.label, what: `Bild ${n.attrs.file}` });
+      else if (n.type === N.math) scan(n.attrs.body, 'Formel');
+      else if (n.type === N.raw) scan(n.attrs.text, 'LaTeX-Block');
+      return n.type !== N.raw;
+    });
+    return out;
+  }
+
+  /** Block k (Reihenfolge wie serialize().lines) auswählen und hinscrollen */
+  showBlock(k: number) {
+    const doc = this.view.state.doc;
+    if (k < 0 || k >= doc.childCount) return;
+    let pos = 0;
+    for (let i = 0; i < k; i++) pos += doc.child(i).nodeSize;
+    const n = doc.child(k);
+    const sel = n.isAtom ? NodeSelection.create(doc, pos) : TextSelection.near(doc.resolve(pos + 1));
+    this.view.dispatch(this.view.state.tr.setSelection(sel).scrollIntoView());
+    const dom = this.view.nodeDOM(pos) as HTMLElement | null;
+    dom?.scrollIntoView?.({ block: 'center' });
+    dom?.classList?.add('pp-flash');
+    setTimeout(() => dom?.classList?.remove('pp-flash'), 1600);
+    this.view.focus();
+  }
+
+  /** Inhalt ohne Präambel und Schluss leer? (für die Prüfung) */
+  get isEmpty() { return this.view.state.doc.textContent.trim() === ''; }
+  destroy() { this.view.destroy(); }
+}
+

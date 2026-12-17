@@ -51,6 +51,10 @@ if ($lokal["NGINX_APPS_D"]) {
     if ($lokal["NGINX_APPS_D"] -notmatch '^/[A-Za-z0-9._/-]+$') { throw "NGINX_APPS_D: absoluter Pfad erwartet, nicht '$($lokal["NGINX_APPS_D"])'." }
     $optionen += "--apps-d", $lokal["NGINX_APPS_D"]
 }
+if ($lokal["TEX_PROXY"]) {
+    if ($lokal["TEX_PROXY"] -notmatch '^[0-9]{2,5}$') { throw "TEX_PROXY: Portnummer erwartet, nicht '$($lokal["TEX_PROXY"])'." }
+    $optionen += "--tex-proxy", $lokal["TEX_PROXY"]
+}
 if ($lokal["HOST"]) {
     if ($lokal["HOST"] -notmatch '^[A-Za-z0-9.-]+$') { throw "HOST: Hostname erwartet, nicht '$($lokal["HOST"])'." }
     $optionen += "--host", $lokal["HOST"]
@@ -78,6 +82,7 @@ if (-not $OhneBauen) {
         if (-not $OhneDotnet) {
             npm run build:dotnet; if ($LASTEXITCODE) { throw ".NET-Build fehlgeschlagen (Workload wasm-tools installiert? dotnet workload install wasm-tools)" }
         }
+        npm run fetch:tex;        if ($LASTEXITCODE) { throw "TeX-Laufzeit für den LaTeX-Editor fehlt (npm run fetch:tex, lädt ≈ 250 MB beim ersten Mal)" }
         npm run build;            if ($LASTEXITCODE) { throw "Vite-Build fehlgeschlagen" }
     } finally { Pop-Location }
 }

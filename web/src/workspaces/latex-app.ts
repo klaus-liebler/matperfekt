@@ -1,0 +1,558 @@
+// App „LaTeX“: LaTeX-Dokumente (*.tex) bearbeiten und im Browser übersetzen (pdfLaTeX aus TeX Live als WebAssembly).
+// Drei umschaltbare Ansichten statt Spalten nebeneinander (Klaus, 16.12.2026): „Bearbeiten“ (Near-WYSIWYG, Vorgabe),
+// „Quelltext“ (Monaco, paper.tex und literatur.bib) und „PDF-Vorschau“. Was sich nicht darstellen lässt, steht im
+// WYSIWYG als LaTeX-Block an seiner Stelle. Reiter „Dokument“ (Ansicht, Übersetzen, Literatur, Ausgabe, Vorlage) und
+// ganz rechts „LaTeX“ mit allen Formatierungen. Vorlagenprofil zuerst AALE 2027 (paper/templates/).
+import { LitElement, html, nothing } from 'lit';
+import { customElement, query, state } from 'lit/decorators.js';
+import type { WorkspaceApp } from '@rto5s/ui-shell/shell/workspace-app.ts';
+import { setAppStatus } from '@rto5s/ui-shell/shell/status-bar.ts';
+import { setAppRibbon, type RibbonCommand, type RibbonTab } from '@rto5s/ui-shell/shell/ribbon.ts';
+import { choiceDialog, listDialog, messageDialog, promptDialog } from '@rto5s/ui-shell/shell/dialogs.ts';
+import { loadMonaco, monacoNow, type Monaco } from '../editor/monaco';
+import { project } from '../project/project';
+import { guarded, save } from '../project/editors';
+import { download } from '../project/browser-folders';
+import { zipStore } from '../project/zip';
+import { log } from '../log';
+import { PaperDoc, SideText } from '../paper/paper-doc';
+import { PaperEditor } from '../paper/editor-view';
+import { compilePaper } from '../paper/compile';
+import { onTexProgress } from '../paper/tex-engine';
+import { appendBib, bibLabel, parseBib } from '../paper/bibtex';
+import { licenseFiles, META_FILE } from '../paper/profile';
+import { textDialog, pickLocalFiles } from '../paper/dialogs';
+import { importImages, checkPaper } from '../paper/checks';
+import { importTemplate } from '../paper/new-paper';
+import { openPdf, renderPage, pdfThumbnail } from '../paper/pdf-render';
+import type { TexProblem } from '../paper/tex-log';
+import { withIcon } from './ribbon-icons';
+import './latex-app.css';
+
+type Mode = PaperDoc['mode'];
+const VIEW_LABEL: Record<Mode, string> = { wysiwyg: 'Bearbeiten', source: 'Quelltext', pdf: 'PDF-Vorschau' };
+
+@customElement('latex-app')
+export class LatexApp extends LitElement implements WorkspaceApp {
+  @query('.la-page') private pageHost!: HTMLElement;
+  @query('.la-monaco') private monacoHost!: HTMLElement;
+  @query('.la-pages') private pdfHost!: HTMLElement;
+  @state() private doc?: PaperDoc;
+  @state() private mode: Mode = 'wysiwyg';
+  @state() private sourceFile: 'tex' | 'bib' = 'tex';
+  @state() private busy = false;
+  @state() private progress = '';
+  @state() private panel: 'closed' | 'problems' | 'log' = 'closed';
+  @state() private auto = true;
+  @state() private checks: TexProblem[] = [];
+  @state() private tick = 0;
+  /** Während eines Laufs angefordert (anderes Dokument oder neuer Stand): danach noch einmal */
+  private pending = false;
+  private editor?: PaperEditor;
+  private monaco?: Monaco.editor.IStandaloneCodeEditor;
+  private shown = false;
+  private flushTimer?: ReturnType<typeof setTimeout>;
+  private compileTimer?: ReturnType<typeof setTimeout>;
+  private pdfShown?: Uint8Array;
+  private images = new Map<string, Promise<string | undefined>>();
+
+  protected createRenderRoot() { return this; }
+
+  connectedCallback() {
+    super.connectedCallback();
+    onTexProgress((stage, detail) => { this.progress = `${stage}${detail ? ': ' + detail : ''}`; });
+    this.addEventListener('keydown', e => {
+      if (e.key === 'F5' && !e.ctrlKey && !e.altKey && this.doc) { e.preventDefault(); void this.compile(); }
+    });
+  }
+
+  protected firstUpdated() {
+    const app = this;
+    this.editor = new PaperEditor(this.pageHost, {
+      changed: () => this.edited(),
+      selection: () => { this.tick++; },
+      image: f => this.image(f),
+      importImages: files => this.importImages(files),
+      bibLabel: k => { const e = this.bibEntries().find(x => x.key === k); return e && bibLabel(e); },
+      get titleCommands() { return app.doc?.profile?.titleCommands ?? ['title', 'subtitle', 'runningtitle', 'author', 'affil']; },
+    });
+    if (this.doc) void this.enter(this.doc);
+  }
+
+  onShow() { this.shown = true; if (this.mode === 'source') void this.showSource(); if (this.mode === 'pdf') void this.renderPdf(); }
+  onHide() { this.shown = false; this.flush(); }
+
+  // ── Dokument ──
+  showDoc(d: PaperDoc | undefined) {
+    if (d === this.doc) return;
+    this.leave();
+    this.doc = d;
+    if (d && this.editor) void this.enter(d);
+  }
+
+  private leave() {
+    const d = this.doc;
+    if (!d) return;
+    this.flush();
+    if (this.monaco && this.sourceFile === 'tex') d.view = this.monaco.saveViewState();
+    if (this.monaco && this.sourceFile === 'bib') d.bibView = this.monaco.saveViewState();
+    d.flush = undefined;
+  }
+
+  private async enter(d: PaperDoc) {
+    await d.load();
+    if (d !== this.doc) return;
+    d.flush = () => this.flush();
+    this.mode = d.mode;
+    this.sourceFile = 'tex';
+    this.images.clear();
+    this.loadWysiwyg();
+    this.pdfShown = undefined;
+    if (this.mode === 'source') await this.showSource();
+    if (this.mode === 'pdf') await this.renderPdf();
+    this.tick++;
+  }
+
+  /** WYSIWYG mit dem Text des Dokuments füllen (gemerkten Zustand samt Verlauf, wenn er noch passt) */
+  private loadWysiwyg() {
+    const d = this.doc, e = this.editor;
+    if (!d || !e) return;
+    if (d.pm && d.pm.text === d.text) e.restore(d.pm.state);
+    else {
+      e.load(d.text);
+      const s = e.serialize();
+      d.blockLines = s.lines;
+      d.pm = { state: e.state, text: d.text };
+      if (s.tex !== d.text) log('LaTeX', `${d.title}: Text und Bearbeiten-Ansicht weichen ab (Leerraum); es gilt der Text.`, 'warn');
+    }
+  }
+
+  /** Änderung im WYSIWYG: Text bald nachziehen, bei Bedarf neu übersetzen */
+  private edited() {
+    clearTimeout(this.flushTimer);
+    this.flushTimer = setTimeout(() => this.flush(), 300);
+  }
+
+  /** Stand des WYSIWYG in den Text */
+  private flush() {
+    clearTimeout(this.flushTimer);
+    const d = this.doc, e = this.editor;
+    if (!d || !e || this.mode !== 'wysiwyg' || !d.pm) return;
+    if (d.pm.state === e.state) return;
+    const s = e.serialize();
+    if (s.tex !== d.text) d.text = s.tex;
+    d.blockLines = s.lines;
+    d.pm = { state: e.state, text: d.text };
+    this.textChanged();
+  }
+
+  private textChanged() {
+    if (!this.auto || !this.doc?.pdf) return;
+    clearTimeout(this.compileTimer);
+    this.compileTimer = setTimeout(() => void this.compile(true), 2000);
+  }
+
+  // ── Ansichten ──
+  private async setMode(m: Mode) {
+    const d = this.doc;
+    if (!d || m === this.mode) return;
+    if (this.mode === 'wysiwyg') this.flush();
+    if (this.mode === 'source' && this.monaco) {
+      if (this.sourceFile === 'tex') d.view = this.monaco.saveViewState(); else d.bibView = this.monaco.saveViewState();
+    }
+    this.mode = d.mode = m;
+    if (m === 'wysiwyg') { this.loadWysiwyg(); await this.updateComplete; this.editor?.view.focus(); }
+    if (m === 'source') await this.showSource();
+    if (m === 'pdf') {
+      if (!d.pdf || d.compiledText !== d.text) await this.compile();
+      await this.renderPdf();
+    }
+  }
+
+  private async showSource() {
+    const monaco = await loadMonaco().catch(() => undefined), d = this.doc;
+    if (!monaco || !d) return;
+    await this.updateComplete;
+    if (!this.monaco) {
+      this.monaco = monaco.editor.create(this.monacoHost, { automaticLayout: true, minimap: { enabled: false }, fontSize: 13, wordWrap: 'on', model: null });
+      this.monaco.onDidChangeModelContent(() => { if (this.sourceFile === 'tex') this.textChanged(); });
+      this.monaco.onDidChangeCursorPosition(() => { this.tick++; });
+    }
+    const bib = this.sourceFile === 'bib' && d.bib;
+    this.monaco.setModel(bib ? d.bib!.model : d.model);
+    this.monaco.restoreViewState(bib ? d.bibView : d.view);
+    this.monaco.layout();
+    this.monaco.focus();
+  }
+
+  private async sourceOf(f: 'tex' | 'bib') {
+    const d = this.doc;
+    if (!d || !this.monaco) { this.sourceFile = f; return; }
+    if (this.sourceFile === 'tex') d.view = this.monaco.saveViewState(); else d.bibView = this.monaco.saveViewState();
+    this.sourceFile = f;
+    await this.showSource();
+  }
+
+  private async renderPdf() {
+    const d = this.doc;
+    await this.updateComplete;
+    if (!d?.pdf || !this.pdfHost || d.pdf === this.pdfShown) return;
+    const data = d.pdf, host = this.pdfHost;
+    this.pdfShown = data;
+    const pdf = await openPdf(data);
+    try {
+      const width = Math.min(900, Math.max(300, host.clientWidth - 40)), canvases: HTMLCanvasElement[] = [];
+      for (let n = 1; n <= pdf.numPages; n++) { const c = document.createElement('canvas'); c.className = 'la-pdf-page'; canvases.push(c); }
+      const scroll = host.scrollTop;
+      host.replaceChildren(...canvases);
+      for (let n = 1; n <= pdf.numPages; n++) await renderPage(pdf, n, canvases[n - 1], width);
+      host.scrollTop = scroll;
+    } finally { void pdf.loadingTask.destroy(); }
+  }
+
+  // ── Übersetzen ──
+  async compile(auto = false): Promise<void> {
+    const d = this.doc;
+    if (!d) return;
+    if (this.busy) { this.pending = true; return; }
+    this.flush();
+    const text = d.text;
+    this.busy = true;
+    this.progress = '';
+    try {
+      const ok = await compilePaper(d, text);
+      d.compiledText = text;
+      this.checks = await checkPaper(d);
+      if (!ok || d.problems.some(p => p.severity === 'error')) { if (!auto) this.panel = 'problems'; }
+      if (this.mode === 'pdf') await this.renderPdf();
+    } catch (e) {
+      d.problems = [{ severity: 'error', message: `LaTeX ließ sich nicht starten: ${(e as Error).message}` }];
+      this.panel = 'problems';
+    } finally { this.busy = false; this.progress = ''; }
+    // inzwischen angefordert (z. B. für ein anderes Dokument) oder weitergeschrieben
+    if (this.pending) { this.pending = false; void this.compile(); }
+    else if (this.doc === d && d.text !== d.compiledText) this.textChanged();
+  }
+
+  // ── Bilder ──
+  private image(file: string): Promise<string | undefined> {
+    const d = this.doc;
+    if (!d || !file) return Promise.resolve(undefined);
+    let p = this.images.get(file);
+    if (!p) {
+      p = (async () => {
+        const candidates = /\.[a-z]{3,4}$/i.test(file) ? [file] : ['.pdf', '.png', '.jpg', '.jpeg'].map(x => file + x);
+        for (const c of candidates) {
+          const path = d.folder + c;
+          if (!project.files.includes(path)) continue;
+          const f = await project.readFile(path);
+          if (/\.pdf$/i.test(c)) return pdfThumbnail(new Uint8Array(await f.arrayBuffer()), 600);
+          return URL.createObjectURL(f);
+        }
+        return undefined;
+      })().catch(() => undefined);
+      this.images.set(file, p);
+    }
+    return p;
+  }
+
+  private async importImages(files: File[]): Promise<string[]> {
+    const d = this.doc;
+    if (!d) return [];
+    const r = await importImages(d, files);
+    for (const w of r.warnings) log('LaTeX', w, 'warn');
+    for (const p of r.paths) this.images.delete(p);
+    if (r.warnings.length) void messageDialog({ title: 'Bilder', message: r.warnings });
+    return r.paths;
+  }
+
+  private async insertImage() {
+    const files = await pickLocalFiles('image/png,image/jpeg,application/pdf,image/svg+xml,.svg,.pdf', true);
+    if (!files.length) return;
+    const paths = await this.importImages(files);
+    for (const p of paths) this.insertFigure(p);
+  }
+
+  private insertFigure(path: string) {
+    if (this.mode === 'wysiwyg') this.editor?.insertFigure(path);
+    else this.snippet(`\\begin{figure}[htbp]\n  \\centering\n  \\includegraphics[width=0.8\\textwidth]{${path}}\n  \\caption{`, `}\n  \\label{fig:${path.replace(/^.*\//, '').replace(/\.[^.]+$/, '')}}\n\\end{figure}\n`);
+  }
+
+  // ── Literatur ──
+  private bibEntries() { return this.doc?.bib ? parseBib(this.doc.bib.text) : []; }
+
+  private async pasteBib() {
+    const d = this.doc;
+    if (!d) return;
+    d.bib ??= new SideText(d.folder + (d.meta?.bib ?? 'literatur.bib'), '', 'bibtex');
+    const text = await textDialog({ title: 'Literatur einfügen', confirm: 'Einfügen', label: 'BibTeX-Einträge',
+      message: ['Fertige BibTeX-Einträge einfügen, z. B. aus Google Scholar („Zitieren“ ▸ BibTeX), IEEE Xplore, Springer Link oder Zotero.',
+        `Sie kommen ans Ende von ${d.bib.path.slice(d.folder.length)}; Einträge mit schon vorhandenem Schlüssel werden übersprungen.`],
+      placeholder: '@article{mustermann2024,\n  author = {Max Mustermann},\n  title = {…},\n  journal = {…},\n  year = {2024}\n}',
+      validate: v => { try { appendBib('', v); return null; } catch (e) { return (e as Error).message; } } });
+    if (!text) return;
+    const r = appendBib(d.bib.text, text);
+    d.bib.text = r.text;
+    this.tick++;
+    const msg = [`${r.added.length} Einträge übernommen${r.added.length ? ': ' + r.added.join(', ') : ''}.`];
+    if (r.duplicates.length) msg.push(`Schon vorhanden (übersprungen): ${r.duplicates.join(', ')}`);
+    log('LaTeX', msg.join(' '));
+    if (r.duplicates.length || !r.added.length) await messageDialog({ title: 'Literatur einfügen', message: msg });
+    this.textChanged();
+  }
+
+  private async cite() {
+    const entries = this.bibEntries();
+    const key = await listDialog({ title: 'Zitieren', confirm: 'Zitieren', empty: 'Noch keine Literatur: erst „Literatur einfügen“.',
+      message: 'Welche Quelle? (Mehrere: nacheinander wählen, sie kommen in dasselbe \\cite.)',
+      items: entries.map(e => ({ id: e.key, label: bibLabel(e), detail: e.key, group: e.type })) });
+    if (!key) return;
+    if (this.mode === 'wysiwyg') this.editor?.insertCite(key); else this.snippet(`\\cite{${key}}`);
+  }
+
+  private async crossRef() {
+    const labels = this.mode === 'wysiwyg' && this.editor ? this.editor.labels()
+      : [...(this.doc?.text ?? '').matchAll(/\\label\{([^}]+)\}/g)].map(m => ({ key: m[1], what: '' }));
+    const key = await listDialog({ title: 'Querverweis', confirm: 'Einfügen', empty: 'Im Dokument gibt es noch keine Labels (Bilder, Formeln, Abschnitte).',
+      items: labels.map(l => ({ id: l.key, label: l.key, detail: l.what })) });
+    if (!key) return;
+    if (this.mode === 'wysiwyg') this.editor?.insertInline('ref', { key, cmd: 'ref' }); else this.snippet(`\\ref{${key}}`);
+  }
+
+  // ── Ausgabe ──
+  private pdfName() { return (this.doc?.file ?? 'paper.tex').replace(/\.tex$/, '.pdf'); }
+
+  private async savePdf() {
+    const d = this.doc;
+    if (!d?.pdf) return;
+    await project.writeMany([[this.pdfName(), d.pdf]]);
+    log('LaTeX', `${this.pdfName()} gespeichert (${d.pages ?? '?'} Seiten).`);
+  }
+
+  /** Einreichung: alle Quellen des Ordners und das PDF (Readme der Vorlage); ohne den Editor-Zustand */
+  private async submissionZip() {
+    const d = this.doc;
+    if (!d) return;
+    this.flush();
+    if (d.dirty) await save(d);
+    if (!d.pdf || d.compiledText !== d.text) await this.compile();
+    if (!d.pdf) throw new Error('Es gibt noch kein PDF: erst die Fehler beheben.');
+    const entries = [];
+    for (const f of project.files) {
+      const rel = f.slice(d.folder.length);
+      if (!f.startsWith(d.folder) || rel === META_FILE || f === this.pdfName()) continue;
+      entries.push({ path: rel, data: new Uint8Array(await (await project.readFile(f)).arrayBuffer()) });
+    }
+    entries.push({ path: this.pdfName().slice(d.folder.length), data: d.pdf });
+    const name = `${(d.folder.replace(/\/$/, '').split('/').pop() || 'paper').replace(/[\\/:*?"<>|]/g, '_')}-einreichung.zip`;
+    download(new Blob([zipStore(entries) as BlobPart], { type: 'application/zip' }), name);
+    const p = d.profile;
+    if (p) await messageDialog({ title: 'Einreichung', message: [`${name} enthält ${entries.length} Dateien (Quellen, Bilder, PDF).`, `${p.submission}.`, 'Die unterschriebenen Einverständniserklärungen kommen von Hand dazu.'] });
+  }
+
+  private async license() {
+    const d = this.doc, p = d?.profile;
+    if (!d || !p) return;
+    const id = await choiceDialog({ title: 'Lizenz', message: [p.license, 'Hinweis: Der Text in der Fußzeile nennt in aale.sty v0.26 immer CC BY 4.0; nur das Logo wechselt (offene Frage an die Tagung).'],
+      choices: p.licenses.map(l => ({ id: l.id, label: l.label, primary: l.id === (d.meta?.license ?? 'by') })) });
+    if (!id) return;
+    const files = new Map<string, Uint8Array>();
+    for (const x of ['eps', 'pdf']) {
+      const path = `${d.folder}Logos_Lizenz/${id}.${x}`;
+      if (project.files.includes(path)) files.set(`Logos_Lizenz/${id}.${x}`, new Uint8Array(await (await project.readFile(path)).arrayBuffer()));
+    }
+    const out = licenseFiles(files, id);
+    d.meta = { ...(d.meta ?? { profile: p.id, bib: 'literatur.bib', version: 1 }), license: id } as PaperDoc['meta'];
+    await project.writeMany([...[...out].map(([f, v]) => [d.folder + f, v] as [string, Uint8Array]), [d.folder + META_FILE, JSON.stringify(d.meta, null, 2) + '\n']]);
+    this.images.clear();
+    log('LaTeX', `Lizenz ${id}: logo.eps/logo.pdf ersetzt.`);
+    this.textChanged();
+  }
+
+  // ── Formatieren im Quelltext: Auswahl einrahmen ──
+  private snippet(before: string, after = '') {
+    const e = this.monaco, m = e?.getModel();
+    if (!e || !m) return;
+    const sel = e.getSelection()!, text = m.getValueInRange(sel);
+    e.executeEdits('latex', [{ range: sel, text: before + text + after, forceMoveMarkers: true }]);
+    if (!text && after) {
+      const p = e.getPosition()!;
+      const back = m.getOffsetAt(p) - after.length;
+      e.setPosition(m.getPositionAt(back));
+    }
+    e.focus();
+  }
+
+  // ── Probleme ──
+  private goTo(p: TexProblem) {
+    const d = this.doc;
+    if (!d || !p.line) return;
+    const own = d.file?.slice(d.folder.length) ?? 'paper.tex', bib = d.bib?.path.slice(d.folder.length);
+    if (p.file && p.file !== own && p.file !== bib) return;
+    if (p.file && p.file === bib) { void this.setMode('source').then(() => this.sourceOf('bib')).then(() => this.reveal(p.line!)); return; }
+    if (this.mode === 'source') { void this.sourceOf('tex').then(() => this.reveal(p.line!)); return; }
+    void this.setMode('wysiwyg').then(() => {
+      const lines = d.blockLines;
+      let k = 0;
+      while (k + 1 < lines.length && lines[k + 1] <= p.line!) k++;
+      this.editor?.showBlock(k);
+    });
+  }
+  private reveal(line: number) {
+    this.monaco?.revealLineInCenter(line);
+    this.monaco?.setPosition({ lineNumber: line, column: 1 });
+    this.monaco?.focus();
+  }
+
+  // ── Ribbon ──
+  private ribbon(): RibbonTab[] {
+    const d = this.doc, none = !d, w = this.mode === 'wysiwyg' && !!this.editor, src = this.mode === 'source' && this.sourceFile === 'tex';
+    const fmt = w || src, e = this.editor;
+    const view = (m: Mode): RibbonCommand => withIcon({ id: `la-view-${m}`, label: VIEW_LABEL[m], icon: 'page', disabled: none, active: this.mode === m,
+      title: { wysiwyg: 'Dokument wie gesetzt bearbeiten; Nicht-Darstellbares steht als LaTeX-Block an seiner Stelle', source: 'LaTeX-Quelltext und Literatur (BibTeX) bearbeiten', pdf: 'Übersetztes PDF ansehen (übersetzt bei Bedarf)' }[m],
+      run: () => void this.setMode(m) });
+    const mark = (name: string, label: string, cmd: string, key = ''): RibbonCommand => withIcon({ id: `la-${name}`, label, icon: 'page', size: 'small', disabled: !fmt,
+      active: w && e!.markActive(name), title: `\\${cmd}{…}${key ? ` (${key})` : ''}`, run: () => (w ? e!.toggleMark(name) : this.snippet(`\\${cmd}{`, '}')) });
+    const heading = (level: number, label: string, cmd: string): RibbonCommand => withIcon({ id: `la-h${level}`, label, icon: 'page', size: 'small', disabled: !fmt,
+      active: w && e!.blockKind() === `heading:${level}`, title: `\\${cmd}{…}${level <= 3 ? ` (Strg+${level})` : ''}`, run: () => (w ? e!.setBlock('heading', level) : this.snippet(`\\${cmd}{`, '}\n')) });
+    const list = (kind: 'itemize' | 'enumerate', label: string): RibbonCommand => withIcon({ id: `la-${kind}`, label, icon: 'page', size: 'small', disabled: !fmt,
+      active: w && e!.inList(kind), title: `\\begin{${kind}} … \\end{${kind}}`, run: () => (w ? e!.toggleList(kind) : this.snippet(`\\begin{${kind}}\n  \\item `, `\n\\end{${kind}}\n`)) });
+    const ins = (id: string, label: string, title: string, wy: () => void, source: () => void, size?: 'small'): RibbonCommand =>
+      withIcon({ id: `la-${id}`, label, icon: 'add', size, disabled: !fmt, title, run: () => (w ? wy() : source()) });
+    void this.tick;
+    return [
+      { id: 'latex-doc', label: 'Dokument', groups: [
+        { label: 'Ansicht', commands: [view('wysiwyg'), view('source'), view('pdf')] },
+        { label: 'Übersetzen', commands: [
+          withIcon({ id: 'la-compile', label: 'Übersetzen', icon: 'run', disabled: none, title: 'Mit pdfLaTeX und BibTeX übersetzen (F5); beim ersten Mal lädt der Browser TeX Live (≈ 90 MB, danach offline)', run: () => void this.compile() }),
+          { id: 'la-auto', label: 'Automatisch', icon: 'cycle', size: 'small', active: this.auto, disabled: none, title: 'Nach dem ersten Übersetzen bei jeder Änderung neu übersetzen (2 s nach der letzten Eingabe)', run: () => { this.auto = !this.auto; } },
+          withIcon({ id: 'la-log', label: 'Protokoll', icon: 'log', size: 'small', disabled: !d?.log, active: this.panel === 'log', title: 'Vollständiges Protokoll des letzten Laufs', run: () => { this.panel = this.panel === 'log' ? 'closed' : 'log'; } }),
+          withIcon({ id: 'la-check', label: 'Prüfen', icon: 'info', size: 'small', disabled: none, title: 'Seitenzahl, Zitate ohne Literatur, Bilder ohne Unterschrift, fehlende Bilder, Auflösung', run: () => void this.runChecks() }),
+        ] },
+        { label: 'Literatur', commands: [
+          withIcon({ id: 'la-bib-add', label: 'Literatur einfügen', icon: 'add', disabled: none, title: 'Fertige BibTeX-Einträge einfügen (Google Scholar, IEEE, Zotero …)', run: () => void guarded('Literatur einfügen', () => this.pasteBib()) }),
+          { id: 'la-bib-edit', label: 'Literatur bearbeiten', icon: 'book', size: 'small', disabled: none, active: this.mode === 'source' && this.sourceFile === 'bib', title: 'literatur.bib im Quelltext bearbeiten', run: () => void this.setMode('source').then(() => this.sourceOf('bib')) },
+        ] },
+        { label: 'Ausgabe', commands: [
+          withIcon({ id: 'la-pdf-save', label: 'PDF speichern', icon: 'save', disabled: !d?.pdf, title: 'Das zuletzt übersetzte PDF neben das Dokument ins Projekt schreiben', run: () => void guarded('PDF speichern', () => this.savePdf()) }),
+          withIcon({ id: 'la-zip', label: 'Einreichung (ZIP)', icon: 'download', size: 'small', disabled: none, title: 'Alle Quellen, Bilder und das PDF als ZIP herunterladen (wie es die Tagung verlangt)', run: () => void guarded('Einreichung', () => this.submissionZip()) }),
+        ] },
+        { label: 'Vorlage', commands: [
+          withIcon({ id: 'la-license', label: 'Lizenz', icon: 'info', size: 'small', disabled: !d?.profile, title: `Lizenz des Beitrags (Logo in der Fußzeile)${d?.meta?.license ? ': ' + d.meta.license : ''}`, run: () => void guarded('Lizenz', () => this.license()) }),
+          withIcon({ id: 'la-template', label: 'Vorlage laden', icon: 'import', size: 'small', title: 'Vorlagen-ZIP der Tagung (neu) laden; sie bleibt in diesem Browser', run: () => void guarded('Vorlage laden', async () => { await importTemplate(); }) }),
+        ] },
+      ] },
+      // Ganz rechts: alle Formatierungen (als Kontextreiter hinter „Ansicht“)
+      { id: 'latex', label: 'LaTeX', contextual: { color: '#0f766e' }, groups: [
+        { label: 'Schrift', commands: [
+          mark('bold', 'Fett', 'textbf', 'Strg+B'), mark('italic', 'Kursiv', 'emph', 'Strg+I'), mark('underline', 'Unterstrichen', 'underline', 'Strg+U'),
+          mark('smallcaps', 'Kapitälchen', 'textsc'), mark('code', 'Schreibmaschine', 'texttt'), mark('sup', 'Hochgestellt', 'textsuperscript'), mark('sub', 'Tiefgestellt', 'textsubscript'),
+        ] },
+        { label: 'Absatz', commands: [
+          withIcon({ id: 'la-p', label: 'Text', icon: 'page', size: 'small', disabled: !w, active: w && e!.blockKind() === 'paragraph', title: 'Normaler Absatz (Strg+0)', run: () => e!.setBlock('paragraph') }),
+          heading(1, 'Abschnitt', 'section'), heading(2, 'Unterabschnitt', 'subsection'), heading(3, 'Unterunterabschnitt', 'subsubsection'), heading(4, 'Paragraph', 'paragraph'),
+          list('itemize', 'Aufzählung'), list('enumerate', 'Nummerierung'),
+          withIcon({ id: 'la-indent', label: 'Einrücken', icon: 'page', size: 'small', disabled: !w || !e!.canIndent(), title: 'Listenpunkt eine Ebene tiefer (Tab)', run: () => e!.indent() }),
+          withIcon({ id: 'la-outdent', label: 'Ausrücken', icon: 'page', size: 'small', disabled: !w || !e!.canOutdent(), title: 'Listenpunkt eine Ebene höher (Umschalt+Tab)', run: () => e!.outdent() }),
+        ] },
+        { label: 'Einfügen', commands: [
+          ins('math', 'Formel', 'Abgesetzte, nummerierte Formel (equation)', () => e!.insertMath(), () => this.snippet('\\begin{equation}\n  ', '\n\\end{equation}\n')),
+          ins('imath', 'Formel im Text', 'Formel im Fließtext ($…$)', () => void this.inlineMath(), () => this.snippet('$', '$'), 'small'),
+          ins('figure', 'Bild', 'Bild hochladen (PNG, JPG, PDF, SVG) und als Abbildung einfügen; auch per Ziehen oder Einfügen', () => void this.insertImage(), () => void this.insertImage()),
+          ins('table', 'Tabelle', 'Tabelle mit Unterschrift und Linien (booktabs, wenn die Präambel es lädt), in „Bearbeiten“ direkt editierbar', () => e!.insertTable(), () => this.snippet(TABLE + '\n'), 'small'),
+          ins('footnote', 'Fußnote', '\\footnote{…}', () => void this.askInline('footnote', 'tex', 'Text der Fußnote'), () => this.snippet('\\footnote{', '}'), 'small'),
+          ins('url', 'Link', '\\url{…}', () => void this.askInline('url', 'url', 'Adresse (https://…)'), () => this.snippet('\\url{', '}'), 'small'),
+          ins('raw', 'LaTeX-Block', 'Beliebiges LaTeX an dieser Stelle, wird unverändert übernommen', () => e!.insertRaw(''), () => this.snippet(''), 'small'),
+          ins('br', 'Zeilenumbruch', 'Zeilenumbruch im Absatz (Umschalt+Enter)', () => e!.hardBreak(), () => this.snippet('\\\\\n'), 'small'),
+        ] },
+        { label: 'Tabelle', commands: [
+          withIcon({ id: 'la-row-add', label: 'Zeile einfügen', icon: 'add', size: 'small', disabled: !w || !e!.inTable(), title: 'Leere Zeile unter der aktuellen', run: () => e!.addRow() }),
+          withIcon({ id: 'la-col-add', label: 'Spalte einfügen', icon: 'add', size: 'small', disabled: !w || !e!.inTable(), title: 'Leere Spalte rechts der aktuellen (Spaltentyp l)', run: () => e!.addColumn() }),
+          withIcon({ id: 'la-row-del', label: 'Zeile löschen', icon: 'clear', size: 'small', disabled: !w || !e!.inTable(), title: 'Aktuelle Zeile löschen (ihre Linien bleiben)', run: () => e!.deleteRow() }),
+          withIcon({ id: 'la-col-del', label: 'Spalte löschen', icon: 'clear', size: 'small', disabled: !w || !e!.inTable(), title: 'Aktuelle Spalte löschen', run: () => e!.deleteColumn() }),
+          withIcon({ id: 'la-tab-del', label: 'Tabelle löschen', icon: 'clear', size: 'small', disabled: !w || !e!.inTable(), title: 'Die ganze Tabelle löschen (Strg+Z holt sie zurück)', run: () => e!.deleteTable() }),
+        ] },
+        { label: 'Verweise', commands: [
+          withIcon({ id: 'la-cite', label: 'Zitieren', icon: 'book', disabled: !fmt, title: 'Quelle aus der Literatur zitieren (\\cite)', run: () => void this.cite() }),
+          withIcon({ id: 'la-ref', label: 'Querverweis', icon: 'page', size: 'small', disabled: !fmt, title: 'Auf ein Bild, eine Formel oder einen Abschnitt verweisen (\\ref)', run: () => void this.crossRef() }),
+        ] },
+      ] },
+    ];
+  }
+
+  private async inlineMath() {
+    const v = await promptDialog({ title: 'Formel im Text', label: 'LaTeX, z. B. x^2 + \\alpha', confirm: 'Einfügen' });
+    if (v) this.editor?.insertInline('math_inline', { tex: v, delim: '$' });
+  }
+  private async askInline(type: 'footnote' | 'url', key: string, label: string) {
+    const v = await promptDialog({ title: type === 'url' ? 'Link' : 'Fußnote', label, confirm: 'Einfügen' });
+    if (v) this.editor?.insertInline(type, { [key]: v });
+  }
+
+  private async runChecks() {
+    const d = this.doc;
+    if (!d) return;
+    this.flush();
+    this.checks = await checkPaper(d);
+    this.panel = 'problems';
+  }
+
+  protected willUpdate() {
+    const d = this.doc, limit = d?.profile?.pageLimit;
+    const errors = d?.problems.filter(p => p.severity === 'error').length ?? 0, warnings = (d?.problems.length ?? 0) - errors + this.checks.length;
+    const pages = d?.pages ? html`<span class=${limit && d.pages > limit ? 'la-over' : ''} title="Seitenzahl des letzten PDF${limit ? `, erlaubt ${limit}` : ''}">${d.pages}${limit ? ` / ${limit}` : ''} Seiten</span>` : nothing;
+    setAppStatus(this, {
+      text: !d ? 'Kein Dokument' : this.busy ? `Übersetze …${this.progress ? ' ' + this.progress : ''}` : errors ? `${errors} Fehler` : d.pdf ? 'Übersetzt' : 'Noch nicht übersetzt',
+      kind: this.busy ? 'busy' : errors ? 'error' : 'idle',
+      extra: html`${pages}<span>${warnings} Hinweise</span><span>${d?.profile?.title ?? ''}</span>`,
+    });
+    setAppRibbon(this, this.ribbon());
+  }
+
+  render() {
+    const d = this.doc, m = this.mode;
+    const problems = [...(d?.problems ?? []), ...this.checks];
+    const errors = problems.filter(p => p.severity === 'error').length;
+    return html`
+      <div class="la-views">
+        <div class="la-wysiwyg" ?hidden=${m !== 'wysiwyg'}><div class="la-sheet"><div class="la-page"></div></div></div>
+        <div class="la-source" ?hidden=${m !== 'source'}>
+          <div class="la-source-tabs">
+            <button class=${this.sourceFile === 'tex' ? 'on' : ''} @click=${() => void this.sourceOf('tex')}>${d?.title ?? 'paper.tex'}</button>
+            <button class=${this.sourceFile === 'bib' ? 'on' : ''} ?disabled=${!d?.bib} @click=${() => void this.sourceOf('bib')}>${d?.bib?.path.split('/').pop() ?? 'literatur.bib'}${d?.bib?.dirty ? ' •' : ''}</button>
+          </div>
+          <div class="la-monaco"></div>
+        </div>
+        <div class="la-pdf" ?hidden=${m !== 'pdf'}>
+          ${!d?.pdf ? html`<p class="la-empty">${this.busy ? `Übersetze … ${this.progress}` : 'Noch kein PDF. „Übersetzen“ (F5) erzeugt es; beim ersten Mal lädt der Browser TeX Live.'}</p>` : nothing}
+          <div class="la-pages"></div>
+        </div>
+      </div>
+      <div class="la-bar">
+        <button class="la-bar-toggle" @click=${() => { this.panel = this.panel === 'problems' ? 'closed' : 'problems'; }}>
+          ${this.busy ? html`<span class="la-spin"></span> Übersetze … ${this.progress}` : html`${errors ? html`<b class="la-err">${errors} Fehler</b>` : 'Keine Fehler'} · ${problems.length - errors} Hinweise`}
+          ${d?.pdfAt ? html` · PDF von ${new Date(d.pdfAt).toLocaleTimeString()}` : nothing}
+          <span class="la-chev">${this.panel === 'closed' ? '▴' : '▾'}</span>
+        </button>
+        ${this.panel === 'problems' ? html`<ul class="la-problems">
+          ${problems.length ? problems.map(p => html`<li class="la-${p.severity}" @click=${() => this.goTo(p)} title=${p.line ? 'Klick: zur Stelle' : ''}>
+            <span class="la-sev">${p.severity === 'error' ? '✖' : '⚠'}</span><span class="la-msg">${p.message}</span>${p.line ? html`<span class="la-where">${p.file ?? ''}:${p.line}</span>` : nothing}</li>`)
+            : html`<li class="la-none">Keine Meldungen.</li>`}
+        </ul>` : nothing}
+        ${this.panel === 'log' ? html`<pre class="la-log">${d?.log ?? ''}</pre>` : nothing}
+      </div>`;
+  }
+}
+
+const TABLE = `\\begin{table}[htbp]
+  \\centering
+  \\caption{Beschriftung}
+  \\label{tab:neu}
+  \\begin{tabular}{lll}
+    \\hline
+    Spalte 1 & Spalte 2 & Spalte 3 \\\\
+    \\hline
+    a & b & c \\\\
+    \\hline
+  \\end{tabular}
+\\end{table}`;

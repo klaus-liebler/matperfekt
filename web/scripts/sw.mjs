@@ -9,6 +9,8 @@ const dist = resolve(import.meta.dirname, '../dist');
 const list = dir => readdirSync(dir).flatMap(f => statSync(join(dir, f)).isDirectory() ? list(join(dir, f)) : [join(dir, f)]);
 const files = list(dist).map(f => relative(dist, f).replaceAll('\\', '/'))
   // Übersetzte Compiler-Meldungen nur auf Deutsch (die anderen Sprachen lädt die App nie)
+  // TeX-Laufzeit (tex/, ≈ 90 MB) nicht vorab: sie lädt erst der LaTeX-Editor, und Siglum legt sie selbst im Browser ab
+  .filter(f => !f.startsWith('tex/'))
   .filter(f => !/\.(gz|br|map)$/.test(f) && f !== 'sw.js' && f !== 'index.html' && !/\/_framework\/(?!de\/)[a-z]{2}(-[A-Za-z]+)?\//.test(f)).sort();
 const hash = createHash('sha256').update(files.join('\n')).update(readFileSync(join(dist, 'index.html'))).digest('hex').slice(0, 12);
 const bytes = files.reduce((n, f) => n + statSync(join(dist, f)).size, 0);

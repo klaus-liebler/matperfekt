@@ -1,11 +1,15 @@
-# Konzept: LaTeX-Paper-Editor für die AALE-Konferenz
+# Konzept: LaTeX-Editor (App „LaTeX“), erstes Vorlagenprofil AALE 2027
 
-Stand 16.12.2026, nur Konzept, noch keine Umsetzung. Anlass: Klaus möchte in MatPerfekt Paper für die AALE-Konferenz
+> **Stand der Umsetzung (17.12.2026):** umgesetzt, Benutzerdoku in [latex-editor.md](latex-editor.md). Die App heißt
+> „LaTeX“ (Klaus, 16.12.2026); AALE 2027 ist nur das erste Vorlagenprofil. Abweichungen vom ursprünglichen Text sind
+> unten jeweils als **Umgesetzt:** vermerkt; die Antworten von Klaus stehen in Abschnitt 12.
+
+Stand 16.12.2026 (Konzept). Anlass: Klaus möchte in MatPerfekt Paper für die AALE-Konferenz
 WYSIWYG bearbeiten können, mit den üblichen Formatierungen, BibTeX und Bildern (hochladen und einbinden).
 
 ## 1. Kurzfassung
 
-- **Neue App „Paper (AALE)“** im Reiter Apps, Gruppe „Veröffentlichen“. Sie öffnet ein neues Dokument der Art
+- **Neue App „LaTeX“** (zuerst „Paper (AALE)“ genannt) im Reiter Apps, Gruppe „Veröffentlichen“. Sie öffnet ein neues Dokument der Art
   **Paper** (Ordner `name.mppaper/` im Projekt, Abschnitt 5), das aus normalen LaTeX-Dateien besteht: `paper.tex`,
   `literatur.bib`, `bilder/…` und den Dateien der AALE-Vorlage. Damit lässt sich das Ergebnis ohne MatPerfekt mit jeder
   TeX-Installation oder in Overleaf übersetzen und so, wie die AALE es verlangt, als LaTeX-Quellen einreichen.
@@ -75,6 +79,17 @@ Damit das Hin und Her verlustfrei ist:
 
 ### 4.1 Ansicht
 
+**Umgesetzt (Vorgabe von Klaus, 16.12.2026, ersetzt die Skizze unten):** Ein `.tex`-Dokument hat **drei umschaltbare
+Ansichten** statt Spalten nebeneinander: **Bearbeiten** (Near-WYSIWYG, Vorgabe), **Quelltext** (Monaco, `paper.tex` und
+`literatur.bib`) und **PDF-Vorschau** (pdf.js). In „Bearbeiten“ steht jeder Absatz, der sich nicht darstellen lässt, als
+direkt editierbarer Quelltext an seiner Stelle (LaTeX-Block = eingebettetes Codefeld). Alle Formatierungen stehen im
+eigenen Ribbon-Reiter **„LaTeX“ ganz rechts**; der Reiter **„Dokument“** hat Ansicht, Übersetzen (F5, automatisch nach
+Änderungen), Literatur, Ausgabe (PDF speichern, Einreichung als ZIP) und Vorlage (Lizenz, Vorlage laden). Fehler und
+Prüfhinweise stehen in einer aufklappbaren Leiste unter der Ansicht; ein Klick springt zum Block bzw. zur Zeile.
+Gliederung, SyncTeX und eine Literaturliste als Seitenleiste sind nicht umgesetzt.
+
+Ursprüngliche Skizze:
+
 ```
 ┌ Ribbon „Paper“: Absatz ▾ | F K U | Formel | Abbildung | Tabelle | Zitat | Verweis | Fußnote | Übersetzen | PDF ┐
 ├──────────────┬──────────────────────────────────────┬──────────────────────────────────────────────────────┤
@@ -129,6 +144,11 @@ Neue Jahrgänge der AALE-Vorlage oder andere Tagungen (z. B. GMA-Kongress, at-Au
 nur ein weiteres Profil. Zuerst gibt es nur AALE 2027.
 
 ## 5. Dateiformat und Ablage
+
+**Umgesetzt:** ein gewöhnlicher Unterordner (Vorgabe „Paper“), kein `.mppaper`-Ordner; die Vorlagendateien liegen
+direkt neben `paper.tex`, weil die Readme der Vorlage `aale.sty` und `logo.eps` neben der `.tex`-Datei verlangt; EPS-Logos
+zusätzlich als PDF (pdfLaTeX kann kein EPS). Das PDF entsteht im Speicher; „PDF speichern“ legt `paper.pdf` daneben.
+Dateiart `paper` = jede `.tex`-Datei.
 
 Ein Paper ist ein Ordner im Projekt, kein Container-Format, damit Klaus ihn auch mit Git, Overleaf oder TeXstudio
 weiterbearbeiten kann:
@@ -237,13 +257,51 @@ Stufe: **B** = Basis, **E** = Erweiterung, **S** = später/nur auf Wunsch. Aufwa
 | B3 | WYSIWYG-Bedienung: Ribbon, Absatzformate, Listen, Formeln (MathLive/KaTeX), Fußnoten, Querverweise | 3–4 |
 | B4 | BibTeX: Parser, Literaturansicht, `\cite`-Auswahl, DOI-Import, Prüfungen | 2–3 |
 | B5 | Bilder: Hochladen/Einfügen, SVG→PDF, `figure`, Bildverwaltung, dpi-Prüfung | 2 |
-| B6 | Prüfleiste (10 Seiten, fehlende Labels/Zitate), Tabelleneditor | 2–3 |
+| B6 | Prüfleiste (10 Seiten, fehlende Labels/Zitate), Tabelleneditor (umgesetzt 17.12.2026 vorgezogen: `paper/table-io.ts`) | 2–3 |
 | E1 | MatPerfekt-Grafiken mit Verknüpfung und „Aktualisieren“ (SVG→PDF) | 2 |
 | E2 | Ctx2D → PGF/TikZ für Diagramme in Paperschrift | 3 |
 | E3 | SyncTeX-Sprünge, Workspace-Werte im Text | 2 |
 | S | weitere Vorlagen, Zotero, gemeinsames Bearbeiten, Rechtschreibprüfung (Browser-eigene reicht zunächst), Word-Export | – |
 
 Basis B1–B6 ≈ 16–21 Tage, mit E1–E3 ≈ 23–28 Tage. B1 allein ist schon nützlich (Overleaf-Ersatz offline mit der Vorlage).
+
+### 10.1 Nachträge von Klaus (17.12.2026)
+
+**Textstatistik und Gliederung (wie Overleaf):** Statistik für `.tex`: Seiten (genau aus dem letzten PDF, sonst
+geschätzt), Absätze, Wörter, Buchstaben, ohne Befehle und Kommentare, getrennt nach Haupttext, Überschriften und
+Bildunterschriften; in der Statusleiste und als Dialog im Reiter LaTeX. Gliederung der Abschnitte unter dem Dateibaum im
+Projekt-Explorer: Klick springt zur Stelle in der aktiven Ansicht, der aktuelle Abschnitt ist hervorgehoben.
+
+**Overleaf als Vorbild – nur Bedienung, kein Code.** Overleaf steht unter AGPL-3.0; MatPerfekt (EUPL-1.2) übernimmt
+nur Funktionen und Bedienung, keinen Code (docs/entscheidungen.md, 17.12.2026).
+
+| Overleaf-Funktion | MatPerfekt | Stufe |
+|---|---|---|
+| Quelltext- und Visual-Editor umschaltbar | Quelltext / Bearbeiten / PDF-Vorschau | umgesetzt |
+| Kompilieren, Auto-Compile, letztes gutes PDF bleibt | Übersetzen (F5), Automatisch | umgesetzt |
+| Log & Fehlerliste mit Sprung zur Stelle | Problemleiste, Protokoll | umgesetzt |
+| Literatur, `\cite`-Auswahl | Literatur einfügen, Zitieren | umgesetzt |
+| Tabellen im Visual-Editor | echte Tabelle (table-io.ts) | umgesetzt |
+| Word Count | Textstatistik (Statusleiste + Dialog) | B (nächster Schritt) |
+| File Outline | Gliederung im Projekt-Explorer | B (nächster Schritt) |
+| Autovervollständigung `\ref`, `\cite`, Befehle im Quelltext | Monaco-Vervollständigung aus Labels, .bib und Befehlsliste | B |
+| Datei-Upload in den Baum | Hochladen in den Projekt-Explorer (Bilder nach `bilder/`) | B |
+| Tastenkürzel (Strg+B/I, Strg+Enter übersetzen, Strg+/ Kommentar) | ergänzen, wo noch nicht vorhanden | B |
+| PDF ⇄ Quelle (SyncTeX) | Sprung per Doppelklick in beide Richtungen | E3 |
+| Track Changes, Kommentare, gemeinsames Bearbeiten, Verlauf | über Git/Ordner; kein Server-Mehrbenutzerbetrieb | S |
+| Rechtschreibprüfung | Browser-eigene | S |
+
+### 10.2 Werte, Tabellen und Bilder aus MatPerfekt (Klaus, 17.12.2026; nach den Bildern/E1, Punkt 3 später)
+
+1. **Workspace-Werte als LaTeX-Makros:** Variable mit Makroname, Format und Einheit verknüpfen (Rechtsklick im
+   Workspace „Ins Paper“ oder Reiter LaTeX). MatPerfekt schreibt `werte.tex` mit `\newcommand{\Name}{Wert}` (deutsches
+   Dezimalkomma); `paper.tex` bindet sie per `\input` ein, das Paper bleibt also ohne MatPerfekt übersetzbar.
+   Bearbeiten zeigt das Makro als Marke mit dem aktuellen Wert; „Werte aktualisieren“ führt das verknüpfte Skript neu
+   aus. Ebenso Matrizen/Tabellen (`tabular`) und Figures (Vektor-PDF, E1). Verknüpfungen in der Zustandsdatei des Editors.
+2. **C#-Skript-API:** `Latex(x)` für Tf/Ss/Matrix/Zahl → LaTeX-Formeltext (wie MATLAB `latex`); `Paper.Value(name,
+   wert, format)`, `Paper.Table(label, T)`, `Paper.Figure(nr, label)`, `Paper.Compile()` (Fehler und Seitenzahl ins
+   Command Window). Tests nach MATLAB-Doku-Beispielen, wo möglich; docs/script-api.md; Skript-API ⇒ `npm test`.
+3. **(später) Berichtsvorlagen:** ein Skript füllt eine `.tex`-Vorlage je Lauf bzw. Gruppe zu einem PDF.
 
 ## 11. Tests
 
@@ -257,7 +315,24 @@ Basis B1–B6 ≈ 16–21 Tage, mit E1–E3 ≈ 23–28 Tage. B1 allein ist scho
 - **Bilder:** SVG→PDF ergibt gültiges PDF, das pdfLaTeX einbindet; dpi-Berechnung.
 - **Doku-Beispiele** wie bisher als ausführbare Tests (`docs/paper-editor.md`).
 
-## 12. Offene Fragen an Klaus
+## 12. Offene Fragen an Klaus (beantwortet am 16.12.2026)
+
+**Entscheidungen von Klaus (16.12.2026, 23:36)** – sie gehen den Vorschlägen oben vor:
+
+| Nr. | Entscheidung |
+|---|---|
+| 1 | Die Vorlage `Latex_Template_2027.zip` liegt in `C:\repos\matperfekt` (ungetrackt). Ihre `Readme.txt` erlaubt die Weitergabe nicht ausdrücklich, darum liefert MatPerfekt sie **nicht** mit: Man lädt die ZIP beim ersten Paper selbst (Import-Dialog), der Browser behält sie danach. |
+| 2 | Paper zuerst **Deutsch** (`ngerman`, Vorgabe der Vorlage); Englisch später. |
+| 3 | **WYSIWYG-Nähe genügt**: Inhalt „wie Word“ links, echte Seiten als PDF rechts; kein eigener Setzer im Editor. |
+| 4 | Profilmechanismus, umgesetzt wird **nur AALE 2027**. |
+| 5 | Fertiges Paketbündel nur für die AALE-Vorlage (offline), **fehlende Pakete lädt der eigene Server** auf liebler.iui.hs-osnabrueck.de nach (Siglum-Paketproxy hinter nginx; Klaus richtet ihn mit dem Deploy-Skript ein). |
+| 6 | **BibTeX vereinfacht:** vorerst nur fertige BibTeX-Einträge einfügen (aus Scholar, IEEE, Zotero …), Zitieren per Auswahlliste. Kein DOI-Import, keine Eingabeformulare. |
+| 7 | Engine **Siglum (MIT)**, keine AGPL-Teile. |
+| 8 | MatPerfekt-Grafiken als **Vektor-PDF in Browser-Schrift** (E1) genügen; kein PGF/TikZ (E2 entfällt). |
+| 9 | Kein gemeinsames Bearbeiten: Austausch über Projektordner, Git oder ZIP. |
+| 10 | Reihenfolge: **direkt auf WYSIWYG hinarbeiten.** B1 nur so weit, wie die PDF-Vorschau für den Editor nötig ist, dann B2/B3, danach B4 (vereinfacht), B5, B6, E1. |
+
+Die ursprünglichen Fragen:
 
 1. **AALE-Vorlage:** Die `Latex_Template_2027.zip` ließ sich aus der Cloud-Umgebung nicht laden (vfaale.de gesperrt).
    Kannst du sie in den Projektordner oder nach `C:\repos\matperfekt\` (ungetrackt) legen, oder den Host freigeben? Erst

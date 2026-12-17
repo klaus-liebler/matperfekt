@@ -1,5 +1,6 @@
 // Einstieg: Anwendungsfenster aus @rto5s/ui-shell (Ribbon, Statusleiste) mit einer einzigen
 // Oberfläche (workspaces/studio-app.ts). Welche Menüs es gibt, bestimmt die geöffnete Datei.
+import type { PaperDoc } from './paper/paper-doc';
 import '@rto5s/ui-shell/ui/base.css';
 import '@rto5s/ui-shell/ui/components.css';
 import '@rto5s/ui-shell/shell/app-shell.ts';
@@ -57,6 +58,7 @@ void shell.updateComplete.then(async () => {
   documents.bind('can', d => void canView.showDoc(d));
   documents.bind('circuit', d => circuitView.showDoc(d));
   documents.bind('schematic', d => schematicView.showDoc(d));
+  documents.bind('paper', d => { if (d || customElements.get('latex-app')) void studio.latexReady().then(v => v.showDoc(d as PaperDoc | undefined)); });
   documents.bind('device', d => { if (!d) monitor.disconnect(); });
   modelApp.showDoc(undefined);
 

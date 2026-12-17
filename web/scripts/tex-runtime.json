@@ -1,0 +1,59 @@
+{
+  "_": "LaTeX im Browser (Paper-Editor): Siglum-Laufzeit und Paketbündel für die AALE-Vorlage. Holt scripts/fetch-tex.mjs nach public/tex/<releaseId>/.",
+  "release": "v0.2.2",
+  "releaseId": "tl2026-0cc2592f50103429",
+  "archive": "https://github.com/SiglumProject/siglum/releases/download/v0.2.2/siglum-runtime-v0.2.2.tar.gz",
+  "sha256": "7d09309610344e7b89570aa22192505b4064bc3bc629e5a9c3a7952d919224b6",
+  "skipBundles": [
+    "cm-super",
+    "fmt-lualatex",
+    "fmt-xelatex",
+    "tex-lualatex",
+    "tex-luatex",
+    "tex-xelatex",
+    "tex-xetex",
+    "tex-optex",
+    "tex-context",
+    "extra-xetex-lang",
+    "fonts-lm-otf",
+    "fonts-lm-afm",
+    "fonts-cyrillic",
+    "dvips"
+  ],
+  "mirror": "https://mirror.ctan.org/systems/texlive/tlnet/archive/",
+  "packages": {
+    "noto": {
+      "sha256": "a2879526cf8f2f15af8edee5cb9293b232d3f172233d2a3353f2e8ef60e439af"
+    },
+    "notomath": {
+      "sha256": "c64c1c6c29ed01a78795882ba9ba405569ca156d613fd699480030045c68316a"
+    },
+    "newtx": {
+      "sha256": "9db54b6d82b5bef37886ac526201088f58bc5910b9e068f14d7c918ff7a637d7"
+    },
+    "inconsolata": {
+      "sha256": "d3d9d4c42f421588a8f50f34e4aa8d482ec684d8baed536c27b7b3604a7af06e"
+    },
+    "caption": {
+      "sha256": "ef4ae6ef70f095847d55bc407f8d55517856d33c2bcf2010e79988ac80b11acc"
+    },
+    "babel-german": {
+      "sha256": "e41afb1acd736ed01da5d41e585497e6c4f5cc65c4f8f0920c7699836eefd749"
+    },
+    "fontaxes": {
+      "sha256": "8672eb456882f0acfcb6e99e2124ed1d665ec9907f50e7ca18222e1c56d44c15"
+    },
+    "xkeyval": {
+      "sha256": "b9ff864c4f6e029b20c4f15f26a378bc9c089016225d4e19949af939259e0161"
+    },
+    "upquote": {
+      "sha256": "f6b51f32fa865d979b1f78c5aebe1d545a55264cb78e484b59d06cabc6dd32dc"
+    },
+    "kastrup": {
+      "sha256": "83826e6adbe51306e46c2037c01b2910dec67a46988ca7dafbfcec130061ce9f"
+    },
+    "booktabs": {
+      "sha256": "a5a9ed5c865f6aad4cd197f189f796f87b272bf9e0ebd2851debca2eef5fb613"
+    }
+  }
+}

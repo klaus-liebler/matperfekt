@@ -12,7 +12,7 @@
     "build:dotnet": "dotnet publish ../dotnet/MatPerfekt.Wasm -c Release -o ../dotnet/out && node scripts/copy-dotnet.mjs",
     "test:quick": "node scripts/test-quick.mjs",
     "test:full": "vitest run && npm run test:docs && dotnet test ../dotnet && npm run build && npm run test:e2e",
-    "test:e2e": "node test/e2e-csharp.mjs && node test/e2e-loading.mjs && node test/e2e-offline.mjs && node test/e2e-model.mjs && node test/e2e-hardware.mjs && node test/e2e-firmware.mjs && node test/e2e-examples.mjs && node test/e2e-learn.mjs && node test/e2e-simcore.mjs && node test/e2e-drawings.mjs && node test/e2e-block-frame.mjs && node test/e2e-panels.mjs && node test/e2e-signal.mjs && node test/e2e-handover.mjs && node test/e2e-apps.mjs && node test/e2e-plot-style.mjs && node test/e2e-characteristic.mjs && node test/e2e-start-window.mjs && node test/e2e-firefox-folders.mjs && node test/e2e-can.mjs && node test/e2e-canopen.mjs && node test/e2e-obd.mjs && node test/e2e-isobus.mjs && node test/e2e-can-signals.mjs && node test/e2e-can-script.mjs && node test/e2e-circuit.mjs && node test/e2e-schematic.mjs",
+    "test:e2e": "node test/e2e-csharp.mjs && node test/e2e-loading.mjs && node test/e2e-offline.mjs && node test/e2e-model.mjs && node test/e2e-hardware.mjs && node test/e2e-firmware.mjs && node test/e2e-examples.mjs && node test/e2e-learn.mjs && node test/e2e-simcore.mjs && node test/e2e-drawings.mjs && node test/e2e-block-frame.mjs && node test/e2e-panels.mjs && node test/e2e-signal.mjs && node test/e2e-handover.mjs && node test/e2e-apps.mjs && node test/e2e-plot-style.mjs && node test/e2e-characteristic.mjs && node test/e2e-start-window.mjs && node test/e2e-firefox-folders.mjs && node test/e2e-can.mjs && node test/e2e-canopen.mjs && node test/e2e-obd.mjs && node test/e2e-isobus.mjs && node test/e2e-can-signals.mjs && node test/e2e-can-script.mjs && node test/e2e-circuit.mjs && node test/e2e-schematic.mjs && node test/e2e-paper.mjs",
     "copy:firmware": "node scripts/copy-firmware.mjs",
     "copy:firmware:mega": "node scripts/copy-firmware-mega.mjs",
     "copy:firmware:g431": "node scripts/copy-firmware-g431.mjs",
@@ -20,7 +20,8 @@
     "test:hw:flash": "node test/hw-flash.mjs",
     "test:hw:mega": "node test/hw-mega.mjs",
     "test:docs": "vitest run test/doc-examples.test.ts",
-    "test:docs:update": "node -e \"process.env.DOC_EXAMPLES_UPDATE='1';require('child_process').execSync('npx vitest run test/doc-examples.test.ts',{stdio:'inherit'})\""
+    "test:docs:update": "node -e \"process.env.DOC_EXAMPLES_UPDATE='1';require('child_process').execSync('npx vitest run test/doc-examples.test.ts',{stdio:'inherit'})\"",
+    "fetch:tex": "node scripts/fetch-tex.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
@@ -32,7 +33,17 @@
   },
   "dependencies": {
     "@rto5s/ui-shell": "file:../../rto5s/web/packages/ui-shell",
+    "@siglum/engine": "^0.2.2",
+    "katex": "^0.19.1",
     "lit": "^3.3.3",
-    "monaco-editor": "^0.58.0"
+    "monaco-editor": "^0.58.0",
+    "pdfjs-dist": "^6.5.438",
+    "prosemirror-commands": "^1.7.2",
+    "prosemirror-history": "^1.5.3",
+    "prosemirror-keymap": "^1.2.3",
+    "prosemirror-model": "^1.25.13",
+    "prosemirror-schema-list": "^1.6.1",
+    "prosemirror-state": "^1.4.4",
+    "prosemirror-view": "^1.44.4"
   }
 }

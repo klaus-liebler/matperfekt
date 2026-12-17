@@ -52,3 +52,21 @@ Gemessen am Release-Build: erster Besuch 0,1 MB (brotli, 3 Dateien) bis zur Star
 mit Roslyn für Skripte und Ausdrücke ≈ 11 MB) erst beim ersten Simulieren oder Skript, Monaco (≈ 0,7 MB) erst beim ersten
 Code-Editor. Der Service Worker lädt im Hintergrund den Rest für den Offline-Betrieb. Jeder weitere Besuch: keine Anfrage außer der
 Frage nach `sw.js`.
+
+## LaTeX-Editor: TeX-Laufzeit und Paketproxy
+
+Der LaTeX-Editor (App „LaTeX“) übersetzt im Browser mit pdfLaTeX aus TeX Live 2026 (Siglum, WebAssembly). Die Laufzeit holt
+`npm run fetch:tex` (ruft `deploy.ps1` vor dem Build auf) einmal nach `web/.cache/tex/` (≈ 220 MB Archiv, Prüfsummen in
+`web/scripts/tex-runtime.json`) und legt das Nötige nach `web/public/tex/<Kennung>/` (≈ 90 MB: Formate, Schriften, Bündel
+und die TeX-Live-Pakete, die das Vorlagenprofil braucht, unter `api/texlive/`). Sie liegt danach unter `/matperfekt/tex/` auf
+dem Server, unveränderlich je Kennung (ein Jahr Cache). Der Service Worker lädt sie nicht vorab; der Browser holt sie beim
+ersten Übersetzen (≈ 60 MB) und Siglum legt sie selbst ab (Cache API, OPFS, IndexedDB), danach geht es offline.
+
+Pakete außerhalb des Bündels fragt Siglum unter `tex/<Kennung>/api/texlive/<paket>` nach. Ohne weiteres antwortet nginx
+dafür mit 404 (das Dokument meldet dann die fehlende `.sty`). Mit einem Paketproxy auf dem Server (Klaus, 16.12.2026:
+fehlende Pakete vom eigenen Server) leitet nginx fehlende Dateien dorthin weiter: in `konfiguration.lokal.env`
+`TEX_PROXY="<port>"` eintragen, `deploy.ps1` gibt das als `--tex-proxy` an `server.sh`. Als Proxy passt der Paketproxy aus
+dem Siglum-Repository (`bun packages/ctan-proxy.ts`, MIT; erwartet `/api/texlive/<paket>?tlYear=…`, `/api/ctan-pkg/…`,
+`/api/fetch/…`; Port über `CTAN_PROXY_PORT`, Vorgabe 8081). Bun lauscht dabei auf allen Adressen: den Port von außen
+sperren (nginx spricht ihn über `127.0.0.1` an). Das Einrichten dieses Dienstes übernimmt `server.sh` nicht; ungetestet,
+weil ich den Server nicht erreiche.

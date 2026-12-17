@@ -258,6 +258,12 @@ class Project {
   /** Alle Dateien unter einem Unterordner, auch Markdown und JSON */
   listFolder(folder: string) { return fs.listFolder(this.dir, folder); }
   async write(path: string, text: string) { await fs.writeText(this.writable, path, text); await this.refresh(); }
+  /** Mehrere Dateien (Text oder Binär) auf einmal schreiben, z. B. ein neues Paper mit seiner Vorlage */
+  async writeMany(files: Iterable<[string, string | Uint8Array]>) {
+    const dir = this.writable;
+    for (const [path, data] of files) await fs.writeData(dir, path, typeof data === 'string' ? data : new Blob([data as BlobPart]));
+    await this.refresh();
+  }
   async remove(path: string) { await fs.removeFile(this.writable, path); await this.refresh(); }
   async rename(from: string, to: string) { await fs.renameFile(this.writable, from, to); await this.refresh(); }
 }

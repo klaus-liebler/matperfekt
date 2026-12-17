@@ -25,13 +25,13 @@ abstract class BaseDoc {
   abstract mark(saved: boolean): void;
 }
 
-/** C#-Skript, C#-Blöcke, Plot-Stil oder CAN-Messung (beide JSON), Schaltung (SPICE-Netzliste). */
+/** C#-Skript, C#-Blöcke, Plot-Stil oder CAN-Messung (beide JSON), Schaltung (SPICE-Netzliste), Paper (LaTeX, Unterklasse PaperDoc). */
 export class TextDoc extends BaseDoc {
   view: Monaco.editor.ICodeEditorViewState | null = null;
   /** Monaco-Modell, erst angelegt, wenn ein Editor es braucht; bis dahin gilt text/saved. */
   private m?: Monaco.editor.ITextModel;
   private savedVersion = -1;
-  constructor(readonly kind: 'script' | 'blocks' | 'plotstyle' | 'can' | 'circuit', name: string, private initial: string, private saved = true) {
+  constructor(readonly kind: 'script' | 'blocks' | 'plotstyle' | 'can' | 'circuit' | 'paper', name: string, private initial: string, private saved = true) {
     super(name);
   }
   /** Nur nach loadMonaco() (editor/monaco.ts) */
@@ -39,7 +39,7 @@ export class TextDoc extends BaseDoc {
     if (!this.m) {
       const monaco = monacoNow();
       if (!monaco) throw new Error('Der Editor ist noch nicht geladen.');
-      this.m = monaco.editor.createModel(this.initial, this.kind === 'plotstyle' || this.kind === 'can' ? 'json' : this.kind === 'circuit' ? 'spice' : 'csharp');
+      this.m = monaco.editor.createModel(this.initial, this.kind === 'plotstyle' || this.kind === 'can' ? 'json' : this.kind === 'circuit' ? 'spice' : this.kind === 'paper' ? 'latex' : 'csharp');
       this.savedVersion = this.saved ? this.m.getAlternativeVersionId() : -1;
       this.m.onDidChangeContent(() => project.changed());
     }

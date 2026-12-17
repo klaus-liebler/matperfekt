@@ -1,0 +1,50 @@
+{
+  "_": "Vorlagenprofil AALE 2027. Alles hier stammt aus Latex_Template_2027.zip (Readme.txt, template.tex, aale.sty v0.26 vom 20.11.2025); was die Vorlage nicht festlegt, steht unter openQuestions. Die Vorlagendateien selbst liefert MatPerfekt nicht mit (Readme.txt erlaubt die Weitergabe nicht ausdrücklich): Man lädt die ZIP beim ersten Paper.",
+  "id": "aale-2027",
+  "title": "AALE 2027",
+  "conference": "23. AALE-Konferenz, 17.–19.03.2027, Fulda",
+  "source": "https://www.vfaale.de/AALE/Hinweise-fuer-Autoren-und-Gutachter/",
+  "zipName": "Latex_Template_2027.zip",
+  "zipRoot": "Latex/",
+  "requiredFiles": ["aale.sty", "template.tex", "logo.eps"],
+  "copyFiles": ["aale.sty", "logo.eps", "Logos_Lizenz/by.eps", "Logos_Lizenz/by-sa.eps", "Logos_Lizenz/by-nd.eps", "Logos_Lizenz/by-nc.eps", "Logos_Lizenz/by-nc-sa.eps", "Logos_Lizenz/by-nc-nd.eps", "Readme.txt"],
+  "epsToPdf": true,
+  "documentClass": "article",
+  "stylePackage": "aale",
+  "columns": 1,
+  "paper": "A4, Satzspiegel 170 mm × (274 − 23 + 2) mm, 10 bp Noto Serif, Formeln Noto Math (notomath), Schreibmaschine Inconsolata",
+  "language": "ngerman",
+  "languageNote": "aale.sty setzt ngerman als erste Klassenoption; für Englisch english oder british als Option von \\documentclass (Kommentar in template.tex).",
+  "figureName": "Bild",
+  "tableName": "Tabelle",
+  "abstract": "\\abstract{…} nach \\maketitle (Überschrift „Zusammenfassung“)",
+  "keywords": "\\keywords{…} vor dem Text (Überschrift „Stichwörter“, englisch „Keywords“)",
+  "titleCommands": ["title", "runningtitle", "subtitle", "author", "affil", "confno", "confdate", "confyear", "confplace", "logofile"],
+  "headings": 4,
+  "bibliography": "thebibliography von Hand (template.tex); aale.sty setzt sie in \\scriptsize ohne eigene Überschrift, Nummern [1] …",
+  "bibStyle": "unsrt",
+  "bibStyleNote": "Die Vorlage bringt keine .bst mit. MatPerfekt nimmt für BibTeX den Standardstil unsrt (Nummern in Zitierreihenfolge, passt zu \\cite → [1]) – offene Frage an Klaus.",
+  "pageLimit": 10,
+  "license": "CC BY 4.0 empfohlen (Readme.txt); anderes Modell: passendes EPS aus Logos_Lizenz als logo.eps",
+  "licenses": [
+    { "id": "by", "label": "CC BY 4.0 (empfohlen)" },
+    { "id": "by-sa", "label": "CC BY-SA 4.0" },
+    { "id": "by-nd", "label": "CC BY-ND 4.0" },
+    { "id": "by-nc", "label": "CC BY-NC 4.0" },
+    { "id": "by-nc-sa", "label": "CC BY-NC-SA 4.0" },
+    { "id": "by-nc-nd", "label": "CC BY-NC-ND 4.0" }
+  ],
+  "submission": "ZIP mit allen Quelldateien (TeX-Datei und alle Bilder), der erzeugten PDF und den unterschriebenen Einverständniserklärungen (Readme.txt)",
+  "texPackages": ["babel-german", "noto", "notomath", "newtx", "inconsolata", "caption", "fontaxes", "xkeyval", "upquote", "kastrup"],
+  "compatFix": {
+    "why": "aale.sty v0.26 definiert \\@tabular mit der alten Fassung aus array.sty um (für \\tablefont). Seit LaTeX 2024 schließt \\endtabular eine Gruppe mehr (Tagging): jede Tabelle gibt „Extra }, or forgotten $“. Die Korrektur stellt das aktuelle \\@tabular wieder her und setzt \\tablefont davor. Geprüft mit MiKTeX 26.5 und TeX Live 2026 (Siglum).",
+    "before": "\\RequirePackage{array}\\makeatletter\\let\\mp@tabular\\@tabular\\makeatother % MatPerfekt: Tabellen-Korrektur (s. u.)",
+    "after": "\\makeatletter\\def\\@tabular{\\tablefont\\mp@tabular}\\makeatother % MatPerfekt: aale.sty v0.26 und LaTeX ab 2024 (Tabellen)"
+  },
+  "openQuestions": [
+    "Welcher BibTeX-Stil? Die Vorlage hat keine .bst; MatPerfekt nimmt unsrt.",
+    "Die Fußzeile in aale.sty nennt immer „Creative Commons Attribution 4.0“, auch wenn man ein anderes Logo wählt (Readme.txt sagt nur: Logo tauschen).",
+    "template.tex bindet ein Bild „warn“ ein, das nicht in der ZIP liegt.",
+    "Die Tabellen-Korrektur (compatFix) sollte an die AALE (Prof. Jäkel) gemeldet werden."
+  ]
+}

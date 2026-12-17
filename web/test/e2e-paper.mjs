@@ -1,0 +1,200 @@
+// App „LaTeX“ im echten Browser: Vorlagen-ZIP der AALE 2027 laden, Beispielpaper der Vorlage anlegen, mit pdfLaTeX (Siglum)
+// übersetzen, PDF-Vorschau, im WYSIWYG tippen, BibTeX einfügen und zitieren, erneut übersetzen (Zitat aufgelöst), Ribbon „LaTeX“ ganz rechts.
+// Voraussetzungen: npm run fetch:tex (TeX-Laufzeit unter public/tex/) und die Vorlage Latex_Template_2027.zip im Repo-Wurzelordner
+// (ungetrackt, Lizenz ungeklärt; ohne sie wird der Test übersprungen). Mit --dev gegen den Vite-Entwicklungsserver (ohne Build).
+// PAPER_SHOTS=<Ordner> legt Bildschirmfotos ab.
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { launch } from './browser.mjs';
+import { createServer, preview } from 'vite';
+
+const zip = fileURLToPath(new URL('../../Latex_Template_2027.zip', import.meta.url));
+if (!existsSync(fileURLToPath(new URL('../public/tex', import.meta.url)))) { console.log('– übersprungen: TeX-Laufzeit fehlt (npm run fetch:tex)'); process.exit(0); }
+if (!existsSync(zip)) { console.log('– übersprungen: Latex_Template_2027.zip fehlt im Repo-Wurzelordner'); process.exit(0); }
+const dev = process.argv.includes('--dev'), port = 4185, shots = process.env.PAPER_SHOTS;
+const server = dev ? await createServer({ server: { port, strictPort: true }, logLevel: 'error' }) : await preview({ preview: { port, strictPort: true } });
+if (dev) await server.listen();
+const browser = await launch();
+const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+const page = await context.newPage();
+let failed = false;
+const check = (ok, msg) => { console.log(`${ok ? '✓' : '✗'} ${msg}`); if (!ok) failed = true; };
+page.on('pageerror', e => check(false, `Fehler auf der Seite: ${e.message}`));
+const tab = name => page.locator('.rb-tab', { hasText: name });
+const cmd = name => page.locator('.rb-cmd', { has: page.locator(`.rb-label:text-is("${name}")`) });
+const app = () => page.evaluate(() => { const a = document.querySelector('latex-app'), d = a.doc; return { text: d?.text, pdf: d?.pdf?.length ?? 0, pages: d?.pages, problems: d?.problems ?? [], checks: a.checks, busy: a.busy, mode: a.mode, log: d?.log ?? '' }; });
+/** Schreibmarke ans Ende des ersten Absatzes, der so anfängt (DOM-Auswahl; ProseMirror übernimmt sie) */
+const caretEnd = start => page.evaluate(t => {
+  const p = [...document.querySelectorAll('.pp-doc > p')].find(x => x.textContent.startsWith(t));
+  const r = document.createRange(); r.selectNodeContents(p); r.collapse(false);
+  document.querySelector('.pp-doc').focus(); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+}, start);
+const compiled = async (n = 0) => { await page.waitForFunction(k => { const a = document.querySelector('latex-app'); return !a.busy && (a.doc?.pdfAt ?? 0) > k; }, n, { timeout: 300_000 }); return app(); };
+
+try {
+  await page.addInitScript(() => { window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('LaTeX-Test', { create: true }); });
+  await page.goto(`http://localhost:${port}/`);
+  await page.click('start-page .sp-main');
+  await page.waitForSelector('.pe-root');
+
+  // App „LaTeX“: neues Dokument, Vorlage per ZIP
+  await tab('Apps').click();
+  check(await cmd('LaTeX').isEnabled(), 'App „LaTeX“ im Reiter Apps');
+  await cmd('LaTeX').click();
+  await page.click('dialog[open] [role=option]:has-text("Neues Dokument aus Vorlage")');
+  await page.click('dialog[open] button:text-is("Öffnen")');
+  await page.waitForSelector('dialog[open] button:text-is("ZIP wählen …")');
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('dialog[open] button:text-is("ZIP wählen …")')]);
+  await chooser.setFiles(zip);
+  await page.waitForSelector('dialog[open] input');
+  check((await page.inputValue('dialog[open] input')) === 'Paper', 'Ordner vorgeschlagen: Paper');
+  await page.click('dialog[open] button:text-is("Weiter")');
+  await page.click('dialog[open] button:text-is("Beispiel der Vorlage")');
+  await page.waitForSelector('dialog[open] >> text=LaTeX-Dokument angelegt');
+  check((await page.textContent('dialog[open]')).includes('Platzhalter warn.pdf'), 'fehlendes Bild „warn“ der Vorlage: Platzhalter');
+  await page.click('dialog[open] button:text-is("OK")');
+  await page.waitForSelector('latex-app:not([hidden]) .pp-front');
+  const files = await page.evaluate(async () => { const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('LaTeX-Test'); const d = await root.getDirectoryHandle('Paper'); const out = []; for await (const [n] of d.entries()) out.push(n); return out.sort(); });
+  check(['aale.sty', 'logo.eps', 'logo.pdf', 'paper.tex', 'literatur.bib', 'paper.mppaper.json', 'warn.pdf', 'Logos_Lizenz'].every(f => files.includes(f)), `Dateien im Ordner: ${files.join(', ')}`);
+  const tabs = await page.$$eval('.rb-tab', t => t.map(x => x.textContent.trim()));
+  check(tabs.at(-1) === 'LaTeX' && tabs.includes('Dokument'), `Reiter „LaTeX“ ganz rechts (${tabs.join(' | ')})`);
+  check(await page.locator('.pp-raw').count() > 0 && await page.locator('.pp-math').count() > 0 && await page.locator('.pp-figure').count() > 0, 'WYSIWYG: LaTeX-Blöcke, Formeln und Bilder');
+  const title = await page.inputValue('.pp-front-title');
+  check(title.length > 3, `Titelei als Formular (Titel „${title}“)`);
+  if (shots) await page.screenshot({ path: `${shots}/latex-wysiwyg.png` });
+
+  // Übersetzen
+  await tab('Dokument').click();
+  const t0 = Date.now();
+  await cmd('Übersetzen').click();
+  let s = await compiled();
+  check(s.pdf > 10_000 && s.pages >= 1, `Beispielpaper übersetzt: ${s.pages} Seiten, ${Math.round(s.pdf / 1024)} KB in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  check(!s.problems.some(p => p.severity === 'error'), `keine Fehler (${s.problems.filter(p => p.severity === 'error').map(p => p.message).join('; ')})`);
+
+  // PDF-Vorschau
+  await cmd('PDF-Vorschau').click();
+  await page.waitForFunction(n => document.querySelectorAll('.la-pdf-page').length === n, s.pages, { timeout: 60_000 });
+  check(true, `PDF-Vorschau zeigt ${s.pages} Seiten`);
+  if (shots) await page.screenshot({ path: `${shots}/latex-pdf.png` });
+
+  // Bearbeiten: Text tippen landet im Quelltext
+  await cmd('Bearbeiten').click();
+  await caretEnd('Lorem ipsum');
+  await page.waitForTimeout(100);
+  await page.keyboard.type(' Zusatz vom Test');
+  await page.waitForFunction(() => document.querySelector('latex-app').doc.text.includes('Zusatz vom Test'), null, { timeout: 5000 });
+  check(true, 'Tippen im WYSIWYG ändert paper.tex');
+
+  // Literatur einfügen und zitieren
+  await cmd('Literatur einfügen').click();
+  await page.fill('dialog[open] textarea', '@article{test2026,\n  author = {Muster, Max},\n  title = {Ein Testartikel},\n  journal = {Testzeitschrift},\n  year = {2026}\n}\n');
+  await page.click('dialog[open] button:text-is("Einfügen")');
+  await caretEnd('Lorem ipsum');
+  await tab('LaTeX').click();
+  await cmd('Zitieren').click();
+  await page.click('dialog[open] [role=option]:has-text("test2026")');
+  await page.click('dialog[open] button:text-is("Zitieren")');
+  await page.waitForSelector('.pp-cite:has-text("test2026")');
+  await page.waitForFunction(() => document.querySelector('latex-app').doc.text.includes('\\cite{test2026}'), null, { timeout: 5000 });
+  check(true, 'Zitat eingefügt: \\cite{test2026}');
+  // Fett per Ribbon
+  await caretEnd('Lorem ipsum');
+  await page.keyboard.type(' ');
+  await cmd('Fett').click();
+  await page.keyboard.type('fett');
+  await page.waitForFunction(() => document.querySelector('latex-app').doc.text.includes('\\textbf{fett}'), null, { timeout: 5000 })
+    .catch(async e => { console.log((await app()).text.split('\n').filter(l => l.includes('fett') || l.includes('Zusatz')).join('\n')); throw e; });
+  check(true, 'Fett aus dem Reiter LaTeX: \\textbf{fett}');
+
+  const before = (await page.evaluate(() => document.querySelector('latex-app').doc.pdfAt));
+  await tab('Dokument').click();
+  await cmd('Übersetzen').click();
+  s = await compiled(before);
+  // Das Beispiel der Vorlage führt die Literatur von Hand (thebibliography): die Prüfung meldet das fehlende \bibitem
+  check(s.checks.some(p => p.message.includes('test2026') && p.message.includes('bibitem')), 'Prüfung: Zitat ohne \\bibitem im Beispiel gemeldet');
+  check(!s.problems.some(p => p.severity === 'error'), 'zweiter Lauf ohne Fehler');
+
+  // Quelltext-Ansicht
+  await cmd('Quelltext').click();
+  await page.waitForSelector('latex-app .la-monaco .monaco-editor');
+  check(await page.evaluate(() => document.querySelector('latex-app .la-monaco').textContent.includes('documentclass')), 'Quelltext zeigt paper.tex');
+
+  // Speichern
+  await page.keyboard.press('Control+s');
+  await page.waitForFunction(async () => { const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('LaTeX-Test'); const d = await root.getDirectoryHandle('Paper'); const t = await (await (await d.getFileHandle('paper.tex')).getFile()).text(); const b = await (await (await d.getFileHandle('literatur.bib')).getFile()).text(); return t.includes('\\cite{test2026}') && b.includes('@article{test2026'); }, null, { timeout: 10_000 });
+  check(true, 'Strg+S speichert paper.tex und literatur.bib');
+
+  // Gerüst mit BibTeX: neues Dokument, Literatur einfügen, zitieren, übersetzen → Zitat aufgelöst
+  await tab('Apps').click();
+  await cmd('LaTeX').click();
+  await page.click('dialog[open] [role=option]:has-text("Neues Dokument aus Vorlage")');
+  await page.click('dialog[open] button:text-is("Öffnen")');
+  await page.waitForSelector('dialog[open] input');
+  check((await page.inputValue('dialog[open] input')) === 'Paper 2', 'Vorlage aus dem Browser, zweiter Ordner: Paper 2');
+  await page.click('dialog[open] button:text-is("Weiter")');
+  await page.click('dialog[open] button:has-text("Gerüst")');
+  await page.waitForFunction(() => document.querySelector('latex-app')?.doc?.file === 'Paper 2/paper.tex', null, { timeout: 10_000 });
+  await tab('Dokument').click();
+  await cmd('Literatur einfügen').click();
+  await page.fill('dialog[open] textarea', '@book{lunze2020,\n  author = {Lunze, Jan},\n  title = {Regelungstechnik 1},\n  publisher = {Springer Vieweg},\n  year = {2020}\n}\n');
+  await page.click('dialog[open] button:text-is("Einfügen")');
+  await caretEnd('Hier beginnt');
+  await tab('LaTeX').click();
+  await cmd('Zitieren').click();
+  await page.click('dialog[open] [role=option]:has-text("lunze2020")');
+  await page.click('dialog[open] button:text-is("Zitieren")');
+  await page.waitForFunction(() => document.querySelector('latex-app').doc.text.includes('\\cite{lunze2020}'), null, { timeout: 5000 });
+  await tab('Dokument').click();
+  await cmd('Übersetzen').click();
+  s = await compiled();
+  check(s.pdf > 5000 && !s.problems.some(p => p.severity === 'error'), `Gerüst übersetzt (${s.pages} Seite(n)) ${s.problems.map(p => p.message).join('; ')}`);
+  check(!/Citation `lunze2020'.*undefined/.test(s.log) && !s.checks.some(p => p.message.includes('lunze2020')), 'BibTeX: Zitat lunze2020 aufgelöst');
+
+  // Tabelle (Klaus' Beispiel aus test/paper-table.test.ts): echte Tabelle in „Bearbeiten“, Zelle ändern, Zeile einfügen, übersetzen
+  const table = String.raw`\begin{table}[htbp]
+  \centering
+  \caption{Vergleich der Ansätze zur heapfreien Speicherverwaltung}
+  \label{tab:ansaetze}
+  \begin{tabular}{p{0.21\linewidth}p{0.22\linewidth}p{0.51\linewidth}}
+    \toprule
+    \textbf{Ansatz} & \textbf{Norm} & \textbf{Bewertung} \\
+    \midrule
+    Statische Pools & IEC~61508-3 & \emph{empfohlen} für SIL~3, siehe Tab.~B.1~\cite{lunze2020} \\[2pt]
+    Stack-Allokation & MISRA~C:2012 & Regel~21.3 verbietet \texttt{malloc} \\[2pt]
+    Heap mit Prüfung & ISO~26262-6 & nur mit Nachweis der Fragmentierungsfreiheit (Tab.~B.1) \\
+    \bottomrule
+  \end{tabular}
+\end{table}`;
+  await cmd('Quelltext').click();
+  await page.waitForSelector('latex-app .la-monaco .monaco-editor');
+  await page.evaluate(t => { const d = document.querySelector('latex-app').doc; d.text = d.text.replace('\\usepackage{aale}', '\\usepackage{aale}\n\\usepackage{booktabs}').replace('\\section{Literatur}', t + '\n\n\\section{Literatur}'); }, table);
+  await cmd('Bearbeiten').click();
+  await page.waitForSelector('.pp-table tr');
+  const shape = await page.$$eval('.pp-table', ts => ts.map(t => ({ rows: t.querySelectorAll('tr').length, cols: [...t.querySelectorAll('col')].map(c => c.style.width), caption: t.querySelector('.pp-table-caption input').value })));
+  check(shape.length === 1 && shape[0].rows === 4 && shape[0].cols.join() === '21%,22%,51%', `Tabelle als echte Tabelle: ${JSON.stringify(shape)}`);
+  await page.click('.pp-table tr:nth-child(3) td:nth-child(2)');
+  await page.keyboard.press('End');
+  await page.keyboard.type(' (2023)');
+  await tab('LaTeX').click();
+  await cmd('Zeile einfügen').click();
+  await page.keyboard.type('Neu');
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('—');
+  await page.waitForFunction(() => /MISRA~C:2012 \(2023\)/.test(document.querySelector('latex-app').doc.text) && /\n    Neu & — & {2}\\\\\[2pt\]/.test(document.querySelector('latex-app').doc.text), null, { timeout: 5000 })
+    .catch(async e => { console.log((await app()).text.split('\n').filter(l => /MISRA|Neu/.test(l)).join('\n')); throw e; });
+  check(await page.locator('.pp-table tr').count() === 5, 'Zelle geändert, Zeile eingefügt (Tab springt in die nächste Zelle)');
+  const before2 = await page.evaluate(() => document.querySelector('latex-app').doc.pdfAt);
+  await tab('Dokument').click();
+  await cmd('Übersetzen').click();
+  s = await compiled(before2);
+  check(!s.problems.some(p => p.severity === 'error'), `Tabelle mit booktabs übersetzt (${s.problems.filter(p => p.severity === 'error').map(p => p.message).join('; ')})`);
+  if (shots) await page.screenshot({ path: `${shots}/latex-tabelle.png` });
+  if (shots) { await cmd('PDF-Vorschau').click(); await page.waitForSelector('.la-pdf-page'); await page.waitForTimeout(500); await page.screenshot({ path: `${shots}/latex-geruest-pdf.png` }); }
+} catch (e) {
+  check(false, e.message);
+  if (shots) await page.screenshot({ path: `${shots}/latex-fehler.png` }).catch(() => {});
+} finally {
+  await browser.close();
+  await server.close();
+}
+process.exit(failed ? 1 : 0);

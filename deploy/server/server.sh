@@ -7,12 +7,14 @@ ZIEL=/var/www/matperfekt
 APPS_D=/etc/nginx/apps.d          # Ordner, den der TLS-Server-Block per include <ordner>/*.conf einbindet (NGINX_APPS_D)
 PAKET=/tmp/matperfekt.tar.gz
 HOST_NAME=""
+TEX_PROXY=""                       # Port eines TeX-Paketproxys auf diesem Server (LaTeX-Editor, Pakete außerhalb des Bündels)
 ZURUECK=""
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --zurueck) ZURUECK=1 ;;
         --apps-d) APPS_D="${2:?--apps-d braucht einen Ordner}"; shift ;;
         --host) HOST_NAME="${2:?--host braucht einen Namen}"; shift ;;
+        --tex-proxy) TEX_PROXY="${2:?--tex-proxy braucht einen Port}"; [[ "$TEX_PROXY" =~ ^[0-9]+$ ]] || { echo "--tex-proxy: Port erwartet" >&2; exit 1; }; shift ;;
         *) echo "Unbekannte Option: $1" >&2; exit 1 ;;
     esac
     shift
@@ -57,6 +59,20 @@ fi
 
 # Cache: index.html und sw.js immer abgleichen (ETag → 304), damit eine neue Fassung sofort ankommt.
 # assets/ (Vite, Hash im Namen) und dotnet/<Kennung>/ (neuer Ordner je Fassung) ändern sich nie: ein Jahr, immutable.
+# LaTeX-Editor: TeX-Laufzeit unter tex/<Kennung>/ (Siglum, unveränderlich je Kennung). Pakete, die nicht im Bündel liegen,
+# fragt Siglum unter tex/<Kennung>/api/… nach: mit --tex-proxy gehen fehlende an den Paketproxy auf diesem Server, sonst 404.
+TEX_FEHLT=""
+TEX_NAMED=""
+if [[ -n "$TEX_PROXY" ]]; then
+    TEX_FEHLT="error_page 404 = @matperfekt_tex;"
+    TEX_NAMED="location @matperfekt_tex {
+    rewrite ^/matperfekt/tex/[^/]+/(api/.*)\$ /\$1 break;
+    proxy_pass http://127.0.0.1:$TEX_PROXY;
+    proxy_set_header Host localhost;
+    add_header Cache-Control \"public, max-age=86400\" always;
+}"
+fi
+
 # add_header gilt in einer inneren location nur, wenn dort keine eigenen stehen: deshalb wiederholt.
 cat > "$APPS_D/matperfekt.conf" <<NGINX
 # MatPerfekt – statische Web-App (Vite + .NET-WebAssembly), öffentlich, ohne Zugangspasswort (matperfekt/deploy/server)
@@ -78,6 +94,14 @@ location ^~ /matperfekt/ {
         add_header X-Content-Type-Options nosniff always;
         add_header X-Robots-Tag "noindex, nofollow" always;
     }
+    location ^~ /matperfekt/tex/ {
+        alias /var/www/matperfekt/tex/;
+        gzip_types application/wasm application/javascript;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Robots-Tag "noindex, nofollow" always;
+        $TEX_FEHLT
+    }
     location ^~ /matperfekt/dotnet/ {
         alias /var/www/matperfekt/dotnet/;
         add_header Cache-Control "public, max-age=31536000, immutable" always;
@@ -85,6 +109,7 @@ location ^~ /matperfekt/ {
         add_header X-Robots-Tag "noindex, nofollow" always;
     }
 }
+$TEX_NAMED
 NGINX
 
 nginx_neu_laden

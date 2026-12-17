@@ -85,3 +85,54 @@ export function iconStyles(icons: { title: string; icon: string }[]): string {
 }
 
 export const ribbonIconStyles = () => iconStyles(Object.entries(RIBBON_ICONS).map(([title, icon]) => ({ title, icon })));
+
+// LaTeX-Editor (workspaces/latex-app.ts): Reiter „Dokument“ und „LaTeX“
+const glyph = (t: string, o: { size?: number; weight?: number; style?: string; family?: string; fill?: string; deco?: string; y?: number } = {}) =>
+  `<text x="16" y="${o.y ?? 23}" text-anchor="middle" font-family="${o.family ?? 'Georgia, serif'}" font-size="${o.size ?? 20}" font-weight="${o.weight ?? 400}" font-style="${o.style ?? 'normal'}"${o.deco ? ` text-decoration="${o.deco}"` : ''} fill="${o.fill ?? SD}">${t}</text>`;
+const tableIcon = (inner = '') => `<rect x="3" y="6" width="26" height="20" fill="#fff" stroke="${SD}" stroke-width="1.5"/>${inner}<path d="M3 12h26M3 19h26M12 6v20M21 6v20" stroke="${SD}" stroke-width="1.2"/>`;
+const plus = `<circle cx="26" cy="26" r="5" fill="${G}" stroke="${GD}"/><path d="M23.5 26h5M26 23.5v5" stroke="#fff" stroke-width="2"/>`;
+const page = (inner = '') => `<path d="M7 3h13l5 5v21H7z" fill="#fff" stroke="${SD}" stroke-width="1.5" stroke-linejoin="round"/>${inner}`;
+Object.assign(RIBBON_ICONS, {
+  'Fett': glyph('B', { weight: 700, fill: BD }),
+  'Kursiv': glyph('I', { style: 'italic', fill: BD }),
+  'Unterstrichen': glyph('U', { fill: BD }) + `<path d="M9 27h14" stroke="${BD}" stroke-width="2"/>`,
+  'Kapitälchen': glyph('Kᴀᴘ', { size: 15, fill: BD }),
+  'Schreibmaschine': glyph('tt', { family: 'Consolas, monospace', size: 18, fill: BD }),
+  'Hochgestellt': glyph('x', { fill: SD, y: 25 }) + `<text x="23" y="13" font-family="Georgia, serif" font-size="11" fill="${OD}">2</text>`,
+  'Tiefgestellt': glyph('x', { fill: SD, y: 20 }) + `<text x="23" y="29" font-family="Georgia, serif" font-size="11" fill="${OD}">2</text>`,
+  'Text': page(`<path d="M10 11h12M10 15h12M10 19h12M10 23h8" stroke="${S}" stroke-width="1.5"/>`),
+  'Abschnitt': glyph('1', { weight: 700, size: 15, y: 14, fill: BD }) + `<path d="M5 20h22M5 25h16" stroke="${S}" stroke-width="2"/>`,
+  'Unterabschnitt': glyph('1.1', { weight: 700, size: 13, y: 14, fill: BD }) + `<path d="M5 20h22M5 25h16" stroke="${S}" stroke-width="2"/>`,
+  'Unterunterabschnitt': glyph('1.1.1', { weight: 700, size: 10, y: 14, fill: BD }) + `<path d="M5 20h22M5 25h16" stroke="${S}" stroke-width="2"/>`,
+  'Paragraph': glyph('¶', { size: 22, fill: BD }),
+  'Aufzählung': `<g fill="${BD}"><circle cx="7" cy="9" r="2.5"/><circle cx="7" cy="16" r="2.5"/><circle cx="7" cy="23" r="2.5"/></g><path d="M13 9h15M13 16h15M13 23h15" stroke="${SD}" stroke-width="2"/>`,
+  'Nummerierung': `<g font-family="Arial, sans-serif" font-size="8" font-weight="700" fill="${BD}"><text x="3" y="12">1.</text><text x="3" y="19">2.</text><text x="3" y="26">3.</text></g><path d="M13 9h15M13 16h15M13 23h15" stroke="${SD}" stroke-width="2"/>`,
+  'Einrücken': `<path d="M13 8h15M13 14h15M13 20h15M4 26h24" stroke="${SD}" stroke-width="2"/><path d="M3 11l6 3-6 3z" fill="${BD}"/>`,
+  'Ausrücken': `<path d="M13 8h15M13 14h15M13 20h15M4 26h24" stroke="${SD}" stroke-width="2"/><path d="M9 11l-6 3 6 3z" fill="${BD}"/>`,
+  'Formel': glyph('∑', { size: 22, fill: BD }),
+  'Formel im Text': glyph('$x$', { size: 15, style: 'italic', fill: BD }),
+  'Bild': `<rect x="3" y="6" width="26" height="20" rx="2" fill="#fff" stroke="${SD}" stroke-width="1.5"/><circle cx="10" cy="12" r="2.5" fill="${O}"/><path d="M5 24l7-7 5 5 4-4 6 6z" fill="${G}" stroke="${GD}" stroke-linejoin="round"/>`,
+  'Tabelle': `<rect x="3" y="6" width="26" height="20" fill="#fff" stroke="${SD}" stroke-width="1.5"/><path d="M3 12h26M3 19h26M12 6v20M21 6v20" stroke="${SD}" stroke-width="1.2"/><rect x="3" y="6" width="26" height="6" fill="${B}" opacity=".35"/>`,
+  'Zeile einfügen': tableIcon(`<rect x="3" y="19" width="26" height="7" fill="${G}" opacity=".45"/>`) + plus,
+  'Spalte einfügen': tableIcon(`<rect x="21" y="6" width="8" height="20" fill="${G}" opacity=".45"/>`) + plus,
+  'Zeile löschen': tableIcon(`<rect x="3" y="12" width="26" height="7" fill="${R}" opacity=".45"/>`),
+  'Spalte löschen': tableIcon(`<rect x="12" y="6" width="9" height="20" fill="${R}" opacity=".45"/>`),
+  'Tabelle löschen': tableIcon() + `<path d="M7 9l18 14M25 9L7 23" stroke="${RD}" stroke-width="2.5"/>`,
+  'Fußnote': page(`<path d="M10 9h12M10 13h12M10 17h8" stroke="${S}" stroke-width="1.5"/><path d="M10 22h6" stroke="${SD}"/>`) + `<text x="18" y="18" font-family="Georgia, serif" font-size="8" fill="${OD}">1</text><text x="10" y="27" font-family="Georgia, serif" font-size="5" fill="${OD}">1 …</text>`,
+  'Link': `<rect x="3" y="12" width="14" height="8" rx="4" fill="none" stroke="${B}" stroke-width="3"/><rect x="15" y="12" width="14" height="8" rx="4" fill="none" stroke="${BD}" stroke-width="3"/>`,
+  'LaTeX-Block': `<rect x="3" y="6" width="26" height="20" rx="2" fill="#f1f5f9" stroke="${SD}" stroke-width="1.5"/>` + glyph('\\{ }', { family: 'Consolas, monospace', size: 11, y: 20, fill: OD }),
+  'Zeilenumbruch': glyph('\\\\', { family: 'Consolas, monospace', size: 16, fill: BD }),
+  'Zitieren': glyph('[1]', { size: 15, fill: BD }),
+  'Literatur einfügen': page(`<text x="16" y="15" text-anchor="middle" font-family="Consolas, monospace" font-size="7" font-weight="700" fill="${OD}">@bib</text><path d="M10 19h12M10 23h9" stroke="${S}" stroke-width="1.5"/>`) + `<circle cx="25" cy="25" r="5" fill="${G}" stroke="${GD}"/><path d="M22.5 25h5M25 22.5v5" stroke="#fff" stroke-width="2"/>`,
+  'Querverweis': glyph('→1', { size: 14, fill: BD }),
+  'Bearbeiten': page(`<path d="M10 10h12M10 14h12M10 18h8" stroke="${S}" stroke-width="1.5"/><path d="M24 12l4 4-9 9-5 1 1-5z" fill="${O}" stroke="${OD}" stroke-linejoin="round"/>`),
+  'Quelltext': page(glyph('\\', { family: 'Consolas, monospace', size: 15, y: 22, fill: BD })),
+  'PDF-Vorschau': page(`<rect x="9" y="17" width="14" height="8" rx="1" fill="${R}"/><text x="16" y="23.5" text-anchor="middle" font-family="Arial, sans-serif" font-size="6" font-weight="700" fill="#fff">PDF</text><path d="M10 9h12M10 13h9" stroke="${S}" stroke-width="1.5"/>`),
+  'Übersetzen': page(`<path d="M10 10h12M10 14h9" stroke="${S}" stroke-width="1.5"/>`) + `<circle cx="23" cy="22" r="7" fill="${G}" stroke="${GD}"/><path d="M21 18.5v7l5.5-3.5z" fill="#fff"/>`,
+  'PDF speichern': page(`<rect x="9" y="11" width="14" height="8" rx="1" fill="${R}"/><text x="16" y="17.5" text-anchor="middle" font-family="Arial, sans-serif" font-size="6" font-weight="700" fill="#fff">PDF</text>`) + `<path d="M16 21v7M12.5 24.5l3.5 3.5 3.5-3.5" fill="none" stroke="${BD}" stroke-width="2"/>`,
+  'Einreichung (ZIP)': `<rect x="5" y="4" width="22" height="24" rx="2" fill="${Y}" stroke="${OD}" stroke-width="1.5"/><path d="M16 4v4M16 10v2M16 14v2" stroke="${OD}" stroke-width="2"/><rect x="13" y="17" width="6" height="7" rx="1" fill="#fff" stroke="${OD}"/>`,
+  'Lizenz': `<circle cx="16" cy="16" r="12" fill="#fff" stroke="${SD}" stroke-width="2"/><text x="16" y="20.5" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" font-weight="700" fill="${SD}">cc</text>`,
+  'Vorlage laden': `<rect x="5" y="4" width="22" height="24" rx="2" fill="${Y}" stroke="${OD}" stroke-width="1.5"/><path d="M16 4v4M16 10v2" stroke="${OD}" stroke-width="2"/><path d="M16 26v-9M12 21l4-4 4 4" fill="none" stroke="${BD}" stroke-width="2.2"/>`,
+  'Prüfen': page(`<path d="M10 10h12M10 14h9" stroke="${S}" stroke-width="1.5"/>`) + `<circle cx="22" cy="22" r="7" fill="#fff" stroke="${GD}" stroke-width="2"/><path d="M18.5 22l2.5 2.5 4.5-5" fill="none" stroke="${GD}" stroke-width="2.2"/>`,
+  'Protokoll': page(`<path d="M10 9h12M10 13h12M10 17h12M10 21h12M10 25h7" stroke="${S}" stroke-width="1.3"/>`),
+});

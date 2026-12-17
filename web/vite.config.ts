@@ -2,7 +2,7 @@
 import { defineConfig, searchForWorkspaceRoot } from 'vite';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { staleVersionRedirect } from './scripts/versioned-dirs.mjs';
+import { staleVersionRedirect, texMissing404 } from './scripts/versioned-dirs.mjs';
 
 // .NET-Laufzeit liegt in public/dotnet/<Kennung>/_framework (scripts/copy-dotnet.mjs): neue Fassung, neuer Ordner
 const dotnetRoot = new URL('./public/dotnet/', import.meta.url);
@@ -14,20 +14,25 @@ const shipped = (board: string) => {
   const id = existsSync(root) ? readdirSync(root).find(d => /^[0-9a-f]{8}$/.test(d)) : undefined;
   return id ? { manifest: `firmware/${board}/${id}/manifest.json`, firmware: JSON.parse(readFileSync(new URL(`${id}/manifest.json`, root), 'utf8')).firmware as string } : { manifest: '', firmware: '' };
 };
+// LaTeX-Laufzeit für den Paper-Editor (scripts/fetch-tex.mjs)
+const texRelease = JSON.parse(readFileSync(new URL('./scripts/tex-runtime.json', import.meta.url), 'utf8')).releaseId as string;
 const esp = shipped('esp32s3'), mega = shipped('mega2560'), g431 = shipped('stm32g431');
 
 export default defineConfig({
   base: './',
   // Neubau der .NET-Laufzeit oder Firmware bei laufendem Entwicklungsserver: alte Kennung auf die neue umleiten
-  plugins: [staleVersionRedirect(fileURLToPath(new URL('./public/', import.meta.url)))],
+  plugins: [staleVersionRedirect(fileURLToPath(new URL('./public/', import.meta.url))), texMissing404()],
   define: {
+    __TEX_RELEASE__: JSON.stringify(texRelease),
     __DOTNET_DIR__: JSON.stringify(dotnetId ? `dotnet/${dotnetId}/_framework/` : 'dotnet/_framework/'),
     __FIRMWARE_MANIFEST__: JSON.stringify(esp.manifest),
     __FIRMWARE__: JSON.stringify(esp.firmware),
     __FIRMWARES__: JSON.stringify({ esp32s3: esp, mega2560: mega, stm32g431: g431 }),
   },
   // @rto5s/ui-shell kommt per file:-Link aus ../../npm-packages: lit nur einmal bündeln
-  resolve: { dedupe: ['lit', 'lit-html', '@lit/reactive-element'] },
+  // Siglum: optionale BLAKE3-Beschleunigung abschalten (Vorgabe von Siglum für Vite), @siglum/filesystem nur einmal
+  resolve: { dedupe: ['lit', 'lit-html', '@lit/reactive-element', '@siglum/filesystem'],
+    alias: { 'blake3-wasm/browser.js': fileURLToPath(new URL('./scripts/blake3-disabled.js', import.meta.url)) } },
   // Beispiele aus ../docs werden eingebettet (src/script/doc-examples.ts): im Entwicklungsserver lesbar machen
   server: { fs: { allow: [searchForWorkspaceRoot(process.cwd()), '../docs'] } },
   build: { target: 'es2022', chunkSizeWarningLimit: 5000 },

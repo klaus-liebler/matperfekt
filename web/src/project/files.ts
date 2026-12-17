@@ -2,17 +2,18 @@
 // dieselbe Schnittstelle FileSystemDirectoryHandle, deshalb gibt es hier nur eine Umsetzung. Pfade mit "/".
 import { FILE_EXT } from '../model-io';
 
-export type FileKind = 'model' | 'script' | 'blocks' | 'plotstyle' | 'can' | 'circuit' | 'schematic';
-export const EXT: Record<FileKind, string> = { model: FILE_EXT, script: '.cs', blocks: '.blocks.cs', plotstyle: '.mpstyle.json', can: '.mpcan.json', circuit: '.cir', schematic: '.mpsch' };
+export type FileKind = 'model' | 'script' | 'blocks' | 'plotstyle' | 'can' | 'circuit' | 'schematic' | 'paper';
+/** paper: LaTeX-Dokument (App „LaTeX“, src/paper); neue liegen mit ihrer Vorlage in einem eigenen Ordner <Name>/paper.tex */
+export const EXT: Record<FileKind, string> = { model: FILE_EXT, script: '.cs', blocks: '.blocks.cs', plotstyle: '.mpstyle.json', can: '.mpcan.json', circuit: '.cir', schematic: '.mpsch', paper: '.tex' };
 /** Alle Arten (Neu-Menü, Wiederherstellen der Tabs) */
-export const KINDS: FileKind[] = ['model', 'script', 'blocks', 'plotstyle', 'can', 'circuit', 'schematic'];
+export const KINDS: FileKind[] = ['model', 'script', 'blocks', 'plotstyle', 'can', 'circuit', 'schematic', 'paper'];
 /** SPICE-Netzlisten (Schaltung): .cir wie LTspice, dazu .net, .sp und .spice */
 export const CIRCUIT_EXT = /\.(cir|net|sp|spice)$/i;
 
 /** Art einer Projektdatei nach ihrer Endung; undefined: gehört nicht zum Projekt. */
 export function kindOf(path: string): FileKind | undefined {
   const p = path.toLowerCase();
-  return p.endsWith(EXT.model) ? 'model' : p.endsWith(EXT.plotstyle) ? 'plotstyle' : p.endsWith(EXT.can) ? 'can' : p.endsWith(EXT.blocks) ? 'blocks' : p.endsWith(EXT.script) ? 'script' : p.endsWith(EXT.schematic) ? 'schematic' : CIRCUIT_EXT.test(p) ? 'circuit' : undefined;
+  return p.endsWith(EXT.model) ? 'model' : p.endsWith(EXT.plotstyle) ? 'plotstyle' : p.endsWith(EXT.can) ? 'can' : p.endsWith(EXT.blocks) ? 'blocks' : p.endsWith(EXT.script) ? 'script' : p.endsWith(EXT.schematic) ? 'schematic' : CIRCUIT_EXT.test(p) ? 'circuit' : p.endsWith(EXT.paper) ? 'paper' : undefined;
 }
 
 export const fileName = (path: string) => path.slice(path.lastIndexOf('/') + 1);
