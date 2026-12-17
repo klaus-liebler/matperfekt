@@ -62,7 +62,7 @@ describe('drawPlotOn', () => {
 
 describe('Diagrammbefehle im Skript', () => {
   async function run(source: string) {
-    const written: [string, string][] = [];
+    const written: [string, string | Uint8Array][] = [];
     const io: HostIO = { simulate: m => simulateIn(dn, m), print: () => {}, show: () => {}, current: () => ({ blocks: [], lines: [] }) as never,
       files: {}, writeFile: (p, t) => written.push([p, t]) };
     const { host, figures } = createScriptHost(io);
@@ -99,6 +99,19 @@ describe('Diagrammbefehle im Skript', () => {
     expect(written[0][1]).toMatch(/^<svg [^>]*width="500" height="224"/);
     expect(written[0][1]).toContain('>Balken</text>');
     expect(written[0][1]).toBe(figureSvg(figures[1], 500, 200));
+  }, 60_000);
+
+  it('Exportgraphics als .pdf: Vektorgrafik für LaTeX', async () => {
+    const { written } = await run(`
+      var t = new[] { 0.0, 1, 2 };
+      Plot(t, t); Title("Rampe"); Xlabel("t in s");
+      Exportgraphics("bilder/rampe.pdf", 500, 200);`);
+    expect(written.map(w => w[0])).toEqual(['bilder/rampe.pdf']);
+    const pdf = written[0][1] as Uint8Array;
+    expect(pdf).toBeInstanceOf(Uint8Array);
+    const src = new TextDecoder('latin1').decode(pdf);
+    expect(src.startsWith('%PDF-1.4')).toBe(true);
+    expect(src).toMatch(/\/MediaBox \[0 0 375 \d+/); // 500 px = 375 pt
   }, 60_000);
 
   it('Formelsatz: Interpreter je Beschriftung, Sgtitle, Legend mit "Interpreter", SVG mit Bruch', async () => {

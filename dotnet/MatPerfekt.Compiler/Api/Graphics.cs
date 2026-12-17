@@ -1,5 +1,5 @@
 // Weitere Diagrammbefehle wie in MATLAB: hold, legend, grid, xlim/ylim, yyaxis, errorbar, bar, text, exportgraphics.
-// Gezeichnet wird im Browser (web/src/ui/scope.ts, drawPlotOn); Exportgraphics schreibt die aktuelle Figure als SVG
+// Gezeichnet wird im Browser (web/src/ui/scope.ts, drawPlotOn); Exportgraphics schreibt die aktuelle Figure als SVG oder PDF
 // in den Projektordner (web/src/ui/figure-render.ts).
 #nullable disable
 using System;
@@ -118,14 +118,14 @@ namespace MatPerfekt.Scripting
             PointAt(x, y, text, color, "none", null, interpreter == null ? null : CheckInterpreter(interpreter, "Text"));
 
         /// <summary>
-        /// Die aktuelle Figure als SVG in den Projektordner (wie exportgraphics); width: Breite in Pixeln, cellHeight:
-        /// Höhe eines Teilbilds. PNG gibt es über den Knopf am Diagramm.
+        /// Die aktuelle Figure als SVG oder PDF (Vektorgrafik, z. B. für LaTeX) in den Projektordner (wie exportgraphics);
+        /// width: Breite in Pixeln, cellHeight: Höhe eines Teilbilds. PNG gibt es über den Knopf am Diagramm.
         /// </summary>
         public static void Exportgraphics(string file, int width = 640, int cellHeight = 300)
         {
             if (string.IsNullOrWhiteSpace(file)) throw new ArgumentException("Exportgraphics: Dateiname fehlt");
-            if (!file.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
-                throw new ArgumentException($"Exportgraphics: \"{file}\" geht nicht, nur .svg (PNG über den Knopf am Diagramm)");
+            if (!file.EndsWith(".svg", StringComparison.OrdinalIgnoreCase) && !file.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException($"Exportgraphics: \"{file}\" geht nicht, nur .svg oder .pdf (PNG über den Knopf am Diagramm)");
             if (width < 100 || cellHeight < 80) throw new ArgumentException("Exportgraphics: mindestens 100 × 80 Pixel");
             var reply = Ask("export", w => { w.WriteString("name", file); w.WriteNumber("width", width); w.WriteNumber("height", cellHeight); });
             if (reply != null && reply.Contains("\"error\""))

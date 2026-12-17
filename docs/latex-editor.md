@@ -101,6 +101,26 @@ keinen eigenen Stil mitbringt; das Beispiel der Vorlage führt die Literatur von
 Breite (`0.8\textwidth`) und Label ein. SVG wird als PNG (2400 px breit) übernommen; für Vektorgrafik das Bild besser
 als PDF speichern. Die Vorlage nennt Abbildungen „Bild“.
 
+### MatPerfekt-Grafiken
+
+**LaTeX ▸ MatPerfekt-Grafik** holt ein Bild direkt aus dem Projekt, als PDF-Vektorgrafik in `bilder/`:
+
+| Quelle | Was entsteht |
+|---|---|
+| Skript (`.cs`) | Das Skript läuft (wie „Ausführen“), bei mehreren Figures wählt man eine. 560 × 300 Pixel je Teilbild, bei `0.8\textwidth` etwa Originalgröße (Schrift ≈ 8 pt). |
+| Blockschaltbild (`.mpm.json`) | Das Modell wie im Versuchsfenster gezeichnet: ohne Griffe, Werte und Markierung, auf seine Ausdehnung zugeschnitten. |
+| Schaltplan (`.mpsch`) | Das ganze Blatt wie beim SVG-Export. |
+
+Die Verknüpfung steht in `paper.mppaper.json` (`graphics`: PDF-Datei und Quelle). **LaTeX ▸ Grafiken aktualisieren**
+erzeugt alle verknüpften Grafiken neu (jedes Skript läuft dabei einmal, auch wenn mehrere seiner Figures im Paper
+stehen); Fehler einzelner Quellen meldet ein Dialog, die übrigen werden trotzdem geschrieben.
+
+Die PDFs schreibt MatPerfekt selbst (`ui/pdf-context.ts`, keine Bibliothek): Linien und Flächen als Vektoren, Text in den
+PDF-Standardschriften Helvetica, Times und Courier (Maße wie Arial im Browser), griechische Buchstaben und einige
+Zeichen (∞, ≤, ≥, →) aus der Schrift Symbol; nichts wird eingebettet. Diagramme, Scope und Signalansicht haben dafür
+neben PNG und SVG auch einen Knopf **PDF**, und `Exportgraphics("bilder/x.pdf")` schreibt eine Figure aus dem Skript
+als PDF.
+
 ## Ausgabe und Einreichen
 
 - **PDF speichern** legt das zuletzt übersetzte PDF als `paper.pdf` neben das Dokument.

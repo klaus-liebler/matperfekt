@@ -3,13 +3,15 @@
 import aale2027 from './templates/aale-2027.json';
 import { epsToPdf } from './eps-to-pdf';
 import { unzip } from './unzip';
+import type { GraphicLink } from './mp-graphics';
 
 export type Profile = typeof aale2027;
 export const PROFILES: Profile[] = [aale2027];
 export const profileById = (id: string | undefined) => PROFILES.find(p => p.id === id);
 
 /** Editor-Zustand neben paper.tex (paper.mppaper.json) */
-export interface PaperMeta { profile: string; bib: string; license: string; version: 1 }
+/** graphics: verknüpfte MatPerfekt-Grafiken (paper/mp-graphics.ts) */
+export interface PaperMeta { profile: string; bib: string; license: string; version: 1; graphics?: GraphicLink[] }
 export const META_FILE = 'paper.mppaper.json';
 export const MAIN_FILE = 'paper.tex';
 export const BIB_FILE = 'literatur.bib';

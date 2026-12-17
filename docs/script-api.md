@@ -887,7 +887,7 @@ Funktionen ohne `Response` im Namen zeichnen in das aktuelle Diagramm und geben 
 | `errorbar(x,y,err)`, `errorbar(x,y,neg,pos)` | `Errorbar(x, y, err, "Name")`, `Errorbar(x, y, neg, pos)` |
 | `bar(y)`, `bar(x,y)` | `Bar(y)`, `Bar(x, y, "Name")`; mehrere `Bar` stehen nebeneinander |
 | `text(x,y,txt)` | `Text(x, y, "Text")` |
-| `exportgraphics(gcf,'bild.svg')` | `Exportgraphics("bilder/bild.svg")` schreibt die aktuelle Figure als SVG in den Projektordner; PNG und SVG (mit Zeichnungen) auch über die Knöpfe am Diagramm und im Scope-Fenster |
+| `exportgraphics(gcf,'bild.svg')` | `Exportgraphics("bilder/bild.svg")` schreibt die aktuelle Figure als SVG in den Projektordner, mit `.pdf` als PDF-Vektorgrafik (z. B. für LaTeX); PNG und SVG (mit Zeichnungen) auch über die Knöpfe am Diagramm und im Scope-Fenster |
 | `[X,Y] = meshgrid(x,y)`, `Z = X.*exp(-X.^2-Y.^2)`, `peaks(n)` | `var (X, Y) = Meshgrid(x, y);` (beide y.Length × x.Length), `var Z = Map2(X, Y, (x, y) => x * Exp(-x*x - y*y));`, `Peaks(49)`, `Peaks(X, Y)` |
 | `surf(X,Y,Z)`, `mesh(X,Y,Z)`, `surf(Z)`, `plot3(x,y,z)` | `Surf(X, Y, Z)` (Vierecke nach z eingefärbt), `Mesh(X, Y, Z)` (nur Kanten), `Surf(Z)`, `Surf(x, y, Z)` mit Vektoren, `Plot3(x, y, z, "Name", style)`; gezeichnet in Parallelprojektion von hinten nach vorn (Maleralgorithmus, keine sich durchdringenden Flächen). Ziehen mit der Maus dreht wie `rotate3d` |
 | `view(az,el)`, `view(2)`, `view(3)`, `zlabel`, `zlim` | `View(30, 45)`, `View(2)` (Draufsicht), `View(3)` (−37,5°, 30°, Vorgabe), `ZLabel("z")`, `Zlim(-1, 1)` |

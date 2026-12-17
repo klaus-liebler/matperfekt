@@ -34,7 +34,7 @@ describe('Dateien im Skript', () => {
   async function run(source: string, files: Record<string, string>, canWrite = true) {
     const printed: string[] = [], written: [string, string][] = [];
     const io: HostIO = { simulate: m => simulateIn(dn, m), print: s => printed.push(s), show: () => {}, current: () => ({ blocks: [], lines: [] }) as never,
-      files, writeFile: canWrite ? (p, t) => written.push([p, t]) : undefined };
+      files, writeFile: canWrite ? (p, t) => written.push([p, String(t)]) : undefined };
     const r = await runCSharpScript(source, createScriptHost(io).host);
     return { r, printed, written };
   }

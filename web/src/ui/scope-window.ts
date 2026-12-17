@@ -118,7 +118,7 @@ export class ScopeWindow extends LitElement {
   }
 
   /** Als Bild speichern: helles Diagramm in Fenstergröße mit Zeichnungen (ohne Griffe) */
-  save(kind: 'png' | 'svg') {
+  save(kind: 'png' | 'svg' | 'pdf') {
     const c = this.canvas, w = c?.clientWidth || this.pos.w, h = c?.clientHeight || this.pos.h, keep = this.drawAxes;
     const done = saveImage(kind, this.name, w, h, g => {
       this.paint(g, w, h, false);

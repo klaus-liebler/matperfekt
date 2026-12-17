@@ -14,7 +14,7 @@ import type { Interpreter } from '../ui/mathtext';
 import { applyMasks, applyQuery, findModel, type SimQuery } from './sim-request';
 import { UNREADABLE, findFile, targetPath } from './data-files';
 import { parseStyle, STYLE_EXT, type PlotStyle } from '../ui/plot-style';
-import { figureSvg } from '../ui/figure-render';
+import { figurePdf, figureSvg } from '../ui/figure-render';
 import { colormapColor, type Line3, type Surface3 } from '../ui/plot3d';
 import type { LinSpec } from '../engine/sim-core';
 
@@ -101,7 +101,8 @@ export interface HostIO {
   /** Textdateien des Projekts nach Pfad (data-files.ts), Schreiben ändert sie mit */
   files?: Record<string, string>;
   /** Datei in den Projektordner schreiben (im Worker: Nachricht an den Haupt-Thread) */
-  writeFile?(path: string, text: string): void;
+  /** Text oder Bytes (Exportgraphics als .pdf) */
+  writeFile?(path: string, text: string | Uint8Array): void;
   /** Drawnow: Zwischenstand der Diagramme an die Oberfläche (im Skript-Editor gedrosselt), sonst nichts */
   drawnow?(figures: Figure[]): void;
   /** Pause(s): warten (im Worker-Lauf), in Takten nichts */
@@ -344,9 +345,10 @@ export function createScriptHost(io: HostIO, figures: Figure[] = []): { host: Sc
         const q = JSON.parse(json) as { name: string; width?: number; height?: number };
         if (!io.writeFile) return JSON.stringify({ error: 'Kein Projektordner offen: Exportgraphics geht nur in einem Projekt' });
         if (!figures.length || !figure().axes.length) return JSON.stringify({ error: 'Kein Diagramm zum Speichern' });
-        const files = (io.files ??= {}), f = targetPath(files, q.name, /\.svg$/i);
+        const files = (io.files ??= {}), f = targetPath(files, q.name, /\.(svg|pdf)$/i);
         if (!('path' in f)) return JSON.stringify(f);
-        io.writeFile(f.path, figureSvg(figure(), q.width, q.height));
+        // .pdf: Vektorgrafik für LaTeX (\includegraphics), gleiche Zeichnung wie das SVG (ui/pdf-context.ts)
+        io.writeFile(f.path, /\.pdf$/i.test(f.path) ? figurePdf(figure(), q.width, q.height) : figureSvg(figure(), q.width, q.height));
         return 'null';
       }
       case 'surf': case 'plot3': {

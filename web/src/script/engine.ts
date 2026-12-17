@@ -201,7 +201,7 @@ class ScriptEngine {
         else if (e.data.type === 'ui') { if (!this.stale) this.ui.apply(e.data.updates); }
         else if (e.data.type === 'write') {
           const { path, text } = e.data;
-          project.write(path, text).then(() => output.print(`${path} geschrieben`, 'info'), err => output.print(`${path}: ${(err as Error).message}`, 'error'));
+          (typeof text === 'string' ? project.write(path, text) : project.writeMany([[path, text]])).then(() => output.print(`${path} geschrieben`, 'info'), err => output.print(`${path}: ${(err as Error).message}`, 'error'));
         }
         else if (e.data.type === 'dispatched') {
           if (this.stale) { if (e.data.id >= this.stale) this.stale = 0; return; }

@@ -258,7 +258,7 @@ Stufe: **B** = Basis, **E** = Erweiterung, **S** = später/nur auf Wunsch. Aufwa
 | B4 | BibTeX: Parser, Literaturansicht, `\cite`-Auswahl, DOI-Import, Prüfungen | 2–3 |
 | B5 | Bilder: Hochladen/Einfügen, SVG→PDF, `figure`, Bildverwaltung, dpi-Prüfung | 2 |
 | B6 | Prüfleiste (10 Seiten, fehlende Labels/Zitate), Tabelleneditor (umgesetzt 17.12.2026 vorgezogen: `paper/table-io.ts`) | 2–3 |
-| E1 | MatPerfekt-Grafiken mit Verknüpfung und „Aktualisieren“ (SVG→PDF) | 2 |
+| E1 | MatPerfekt-Grafiken mit Verknüpfung und „Aktualisieren“ (SVG→PDF) — umgesetzt 17.12.2026: eigener PDF-Zeichenkontext `ui/pdf-context.ts`, `ui/svg-to-pdf.ts`, `paper/mp-graphics.ts` | 2 |
 | E2 | Ctx2D → PGF/TikZ für Diagramme in Paperschrift | 3 |
 | E3 | SyncTeX-Sprünge, Workspace-Werte im Text | 2 |
 | S | weitere Vorlagen, Zotero, gemeinsames Bearbeiten, Rechtschreibprüfung (Browser-eigene reicht zunächst), Word-Export | – |

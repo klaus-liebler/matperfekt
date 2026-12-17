@@ -122,6 +122,8 @@ Object.assign(RIBBON_ICONS, {
   'Spalte löschen': tableIcon(`<rect x="12" y="6" width="9" height="20" fill="${R}" opacity=".45"/>`),
   'Tabelle löschen': tableIcon() + `<path d="M7 9l18 14M25 9L7 23" stroke="${RD}" stroke-width="2.5"/>`,
   // Textstatistik: Balken über Textzeilen
+  'MatPerfekt-Grafik': `<rect x="3" y="5" width="26" height="22" rx="2" fill="#fff" stroke="${SD}" stroke-width="1.5"/><path d="M6 22c4-12 7-12 10-6s6 6 10-8" fill="none" stroke="${B}" stroke-width="2"/><path d="M6 8v15h21" fill="none" stroke="${SD}" stroke-width="1.2"/>`,
+  'Grafiken aktualisieren': `<rect x="3" y="5" width="20" height="17" rx="2" fill="#fff" stroke="${SD}" stroke-width="1.5"/><path d="M6 18c3-8 5-8 7-4s4 4 7-5" fill="none" stroke="${B}" stroke-width="1.8"/><path d="M28 18a7 7 0 1 1-3-5.7" fill="none" stroke="${G}" stroke-width="2.2"/><path d="M26 9l0 5-5 0" fill="none" stroke="${G}" stroke-width="2.2"/>`,
   'Statistik': page(`<path d="M10 24v-5M14 24v-9M18 24v-7M22 24v-12" stroke="${B}" stroke-width="2.5"/>`),
   'Fußnote': page(`<path d="M10 9h12M10 13h12M10 17h8" stroke="${S}" stroke-width="1.5"/><path d="M10 22h6" stroke="${SD}"/>`) + `<text x="18" y="18" font-family="Georgia, serif" font-size="8" fill="${OD}">1</text><text x="10" y="27" font-family="Georgia, serif" font-size="5" fill="${OD}">1 …</text>`,
   'Link': `<rect x="3" y="12" width="14" height="8" rx="4" fill="none" stroke="${B}" stroke-width="3"/><rect x="15" y="12" width="14" height="8" rx="4" fill="none" stroke="${BD}" stroke-width="3"/>`,

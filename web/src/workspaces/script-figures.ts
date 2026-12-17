@@ -139,7 +139,7 @@ export class ScriptFigures extends LitElement {
   private figEl(i: number) { return [...(this.figEls ?? [])].find(e => Number(e.dataset.fig) === i); }
 
   /** Figure als Datei: Größe wie auf dem Bildschirm, mit Zeichnungen (ohne Griffe), PNG in doppelter Pixeldichte */
-  private save(f: Figure, kind: 'png' | 'svg', el: HTMLElement) {
+  private save(f: Figure, kind: 'png' | 'svg' | 'pdf', el: HTMLElement) {
     const canvases = [...el.querySelectorAll('canvas[data-axis]')], width = el.getBoundingClientRect().width;
     const cell = canvases.length ? canvases[0].clientHeight / (f.axes[0]?.rowSpan ?? 1) : 300;
     const d = this.drawings.get(this.key(f)) ?? [], style = this.styleOf(f);

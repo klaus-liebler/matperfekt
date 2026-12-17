@@ -140,6 +140,9 @@ class MathView extends Block {
 }
 
 /** Bild mit Unterschrift, Breite und Label */
+/** Sichtbare Bilder (Vorschau neu laden, wenn „Grafiken aktualisieren“ die Datei neu schreibt) */
+const figureViews = new Set<FigureView>();
+
 class FigureView extends Block {
   private img = document.createElement('img');
   private fields: Record<'caption' | 'file' | 'width' | 'label', HTMLInputElement> = {} as never;
@@ -168,7 +171,11 @@ class FigureView extends Block {
       field('width', 'Breite', 'z. B. 0.8\\textwidth oder 6cm'), field('label', 'Label', 'Name für Querverweise, z. B. fig:aufbau'));
     this.dom.append(box, cap, row);
     this.refresh();
+    figureViews.add(this);
   }
+  destroy() { figureViews.delete(this); }
+  /** Bild neu laden (Datei geändert) */
+  reload() { this.shown = ''; this.refresh(); }
   refresh() {
     const a = this.node.attrs;
     for (const k of ['caption', 'file', 'width', 'label'] as const) if (this.fields[k].value !== a[k] && document.activeElement !== this.fields[k]) this.fields[k].value = a[k];
@@ -616,6 +623,8 @@ export class PaperEditor {
 
   /** Inhalt ohne Präambel und Schluss leer? (für die Prüfung) */
   get isEmpty() { return this.view.state.doc.textContent.trim() === ''; }
+  /** Vorschaubilder neu laden (geänderte Dateien) */
+  refreshImages() { for (const f of figureViews) if (this.view.dom.contains(f.dom)) f.reload(); }
   destroy() { this.view.destroy(); }
 }
 

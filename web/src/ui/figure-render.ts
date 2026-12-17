@@ -1,6 +1,7 @@
 // Diagramme aus Skripten zeichnen: Teilbild → Optionen für drawPlotOn, ganze Figure als SVG (Export, Exportgraphics).
 import type { Axes, Figure, Group, Series } from '../script/host';
 import { drawPlotOn, type Ctx2D, type PlotOptions, type PlotSeries, type Plotted } from './scope';
+import { PdfContext } from './pdf-context';
 import { SvgContext } from './svg-context';
 import { richBox } from './mathtext';
 import { resolveStyle, type PlotStyle } from './plot-style';
@@ -92,6 +93,15 @@ export function figureTop(f: Figure, style: PlotStyle | null | undefined = f.sty
   const g = new SvgContext(); g.font = titleFont(style);
   const b = richBox(g, f.title, f.interpreter);
   return Math.max(24, Math.ceil(b.a + b.d + 10));
+}
+
+/** Ganze Figure als PDF-Vektorgrafik (Exportgraphics mit .pdf, LaTeX-Editor) */
+export function figurePdf(f: Figure, width = 640, cellHeight = 300, style: PlotStyle | null | undefined = f.style): Uint8Array {
+  // Höhe erst nach dem Zeichnen bekannt: einmal ins Leere zeichnen, dann in der richtigen Größe
+  const height = paintFigure(new SvgContext(), f, width, cellHeight, undefined, style);
+  const g = new PdfContext(width, height);
+  paintFigure(g, f, width, cellHeight, undefined, style);
+  return g.toBytes(resolveStyle(style).background ?? 'white');
 }
 
 /** Ganze Figure als SVG (Exportgraphics) */

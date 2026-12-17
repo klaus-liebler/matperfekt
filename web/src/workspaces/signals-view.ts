@@ -123,7 +123,7 @@ export class SignalsView extends LitElement {
     this.cursor = t < p.xlim[0] || t > p.xlim[1] || this.cursor !== undefined && Math.abs(p.px(this.cursor) - e.offsetX) < 5 ? undefined : t;
   }
 
-  async saveImage(kind: 'png' | 'svg') {
+  async saveImage(kind: 'png' | 'svg' | 'pdf') {
     const w = this.canvas?.clientWidth || 1000, h = this.canvas?.clientHeight || 500;
     await saveImage(kind, this.session.title, w, h, g => { this.paint(g, w, h, false); });
   }

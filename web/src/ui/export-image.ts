@@ -1,7 +1,8 @@
-// Diagramme als Bild speichern: PNG (Canvas, doppelte Pixeldichte) und SVG (SvgContext) aus derselben Zeichenfunktion,
+// Diagramme als Bild speichern: PNG (Canvas, doppelte Pixeldichte), SVG (SvgContext) und PDF (PdfContext) aus derselben Zeichenfunktion,
 // gemeinsam für Scope-Fenster und Skript-Bilder. Der Grund ist immer weiß, auch beim dunklen Scope (für Berichte).
 import type { Ctx2D } from './scope';
 import { SvgContext } from './svg-context';
+import { PdfContext } from './pdf-context';
 
 export function download(blob: Blob, name: string) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
@@ -12,10 +13,14 @@ export function download(blob: Blob, name: string) {
 export const fileName = (title: string, kind: string) => (title.trim() || 'diagramm').replace(/[^\p{L}\p{N}_-]+/gu, '_') + '.' + kind;
 
 /** Bild w × h (CSS-Pixel) zeichnen und als Datei anbieten; gibt den Inhalt zurück (SVG-Text bzw. PNG-Blob, für Tests) */
-export async function saveImage(kind: 'png' | 'svg', title: string, w: number, h: number, paint: (g: Ctx2D) => void): Promise<Blob> {
+export async function saveImage(kind: 'png' | 'svg' | 'pdf', title: string, w: number, h: number, paint: (g: Ctx2D) => void): Promise<Blob> {
   w = Math.round(w); h = Math.round(h);
   let blob: Blob;
-  if (kind === 'svg') {
+  if (kind === 'pdf') {
+    const g = new PdfContext(w, h);
+    paint(g);
+    blob = new Blob([g.toBytes() as BlobPart], { type: 'application/pdf' });
+  } else if (kind === 'svg') {
     const g = new SvgContext();
     paint(g);
     blob = new Blob([g.toString(w, h)], { type: 'image/svg+xml' });

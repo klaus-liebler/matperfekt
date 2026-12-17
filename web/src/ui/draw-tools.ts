@@ -350,7 +350,7 @@ export class DrawTools {
   }
 
   /** Knöpfe: Gerade, Tangente, Wendepunkt, Löschen, Rückgängig, PNG, SVG. canvas: für den Wendepunkt (erstes Teilbild) */
-  toolbar(cls: string, canvas: () => HTMLCanvasElement | undefined, save: (kind: 'png' | 'svg') => void): TemplateResult {
+  toolbar(cls: string, canvas: () => HTMLCanvasElement | undefined, save: (kind: 'png' | 'svg' | 'pdf') => void): TemplateResult {
     // Symbol und Text; wird die Leiste schmal, zeigt das CSS nur das Symbol (Container-Abfrage), der Tooltip nennt Name und Bedienung
     const b = (label: string, title: string, run: () => void, on = false, disabled = false) => {
       const icon = toolIcon(label);
@@ -366,6 +366,7 @@ export class DrawTools {
       ${b('Löschen', 'Gewählte Zeichnung löschen (Entf)', () => this.remove(), false, !sel)}
       ${b('↶', 'Rückgängig (Strg+Z)', () => this.undo(), false, !this.canUndo)}
       ${b('PNG', 'Als PNG-Bild speichern (mit Zeichnungen)', () => save('png'))}
-      ${b('SVG', 'Als SVG-Grafik speichern (Vektorgrafik, z. B. für Berichte, mit Zeichnungen)', () => save('svg'))}`;
+      ${b('SVG', 'Als SVG-Grafik speichern (Vektorgrafik, z. B. für Berichte, mit Zeichnungen)', () => save('svg'))}
+      ${b('PDF', 'Als PDF speichern (Vektorgrafik, z. B. für LaTeX, mit Zeichnungen)', () => save('pdf'))}`;
   }
 }

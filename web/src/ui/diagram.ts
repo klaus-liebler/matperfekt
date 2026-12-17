@@ -176,6 +176,8 @@ export class DiagramEditor {
   // ---- Scrollleisten ------------------------------------------------------------------------------
   /** Ausdehnung des Modells (Blöcke mit Beschriftung, Leitungen, Grafik) in Modellkoordinaten, aus dem letzten render() */
   private box?: { x0: number; y0: number; x1: number; y1: number };
+  /** Ausdehnung aus dem letzten render() (Export als PDF, paper/mp-graphics.ts) */
+  get extentBox() { return this.box; }
   private bars: { h: HTMLDivElement; v: HTMLDivElement };
   private extent() {
     // Block samt Beschriftung: gezeichnete Ausdehnung (mehrzeilige Namen, Namen über oder neben dem Block), mindestens der Rahmen

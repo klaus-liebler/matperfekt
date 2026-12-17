@@ -29,6 +29,8 @@ import type { TexProblem } from '../paper/tex-log';
 import { withIcon } from './ribbon-icons';
 import { outline, textStats, type OutlineItem, type TextStats } from '../paper/stats';
 import { paperOutline } from '../paper/outline-store';
+import { FIGURE_SIZE, graphicLabel, graphicName, renderGraphic, runForFigures, type GraphicLink, type GraphicSource } from '../paper/mp-graphics';
+import { kindOf } from '../project/files';
 import './latex-app.css';
 
 /** Für den Textvergleich PDF ↔ Gliederung: Leerraum und Bindestriche am Zeilenende weg, klein */
@@ -301,6 +303,63 @@ export class LatexApp extends LitElement implements WorkspaceApp {
     else this.snippet(`\\begin{figure}[htbp]\n  \\centering\n  \\includegraphics[width=0.8\\textwidth]{${path}}\n  \\caption{`, `}\n  \\label{fig:${path.replace(/^.*\//, '').replace(/\.[^.]+$/, '')}}\n\\end{figure}\n`);
   }
 
+  // ── MatPerfekt-Grafiken (paper/mp-graphics.ts) ──
+  private async insertGraphic() {
+    const d = this.doc;
+    if (!d) return;
+    const files = project.files.filter(f => { const k = kindOf(f); return k === 'model' || k === 'schematic' || k === 'script'; });
+    const what = { script: 'Skript (Diagramm)', model: 'Blockschaltbild', schematic: 'Schaltplan' } as Record<string, string>;
+    const file = await listDialog({ title: 'MatPerfekt-Grafik', confirm: 'Weiter', empty: 'Im Projekt gibt es noch keine Skripte, Modelle oder Schaltpläne.',
+      message: 'Woraus? Die Grafik bleibt mit der Datei verknüpft und lässt sich mit „Grafiken aktualisieren“ neu erzeugen.',
+      items: files.map(f => ({ id: f, label: f, group: what[kindOf(f)!] })) });
+    if (!file) return;
+    const k = kindOf(file);
+    let src: GraphicSource;
+    if (k === 'script') {
+      const figures = (await runForFigures(file)).map((f, i) => ({ f, i })).filter(x => x.f.axes.length);
+      if (!figures.length) throw new Error(`${file} zeichnet kein Diagramm (Plot, Figure …)`);
+      let figure = figures[0].i;
+      if (figures.length > 1) {
+        const id = await listDialog({ title: 'MatPerfekt-Grafik', confirm: 'Einfügen', message: `${file} zeichnet ${figures.length} Figures. Welche?`,
+          items: figures.map(x => ({ id: String(x.i), label: `Figure ${x.i + 1}${x.f.title ? `: ${x.f.title}` : ''}`, detail: x.f.axes.map(a => a.title).filter(Boolean).join(', ') })) });
+        if (!id) return;
+        figure = Number(id);
+      }
+      src = { kind: 'figure', script: file, figure, ...FIGURE_SIZE };
+    } else src = { kind: k as 'model' | 'schematic', file };
+    const pdf = await renderGraphic(src, new Map());
+    const links = d.meta?.graphics ?? [], old = links.find(l => JSON.stringify(l.source) === JSON.stringify(src));
+    let rel = old?.file ?? `bilder/${graphicName(src)}.pdf`;
+    for (let n = 2; !old && (project.files.includes(d.folder + rel) || links.some(l => l.file === rel)); n++) rel = `bilder/${graphicName(src)}-${n}.pdf`;
+    await this.writeGraphics(d, old ? links : [...links, { file: rel, source: src }], [[rel, pdf]]);
+    this.insertFigure(rel);
+    log('LaTeX', `${graphicLabel(src)} als ${rel} eingefügt`, 'info');
+  }
+
+  private async updateGraphics() {
+    const d = this.doc, links = d?.meta?.graphics ?? [];
+    if (!d || !links.length) return;
+    const runs = new Map(), out: [string, Uint8Array][] = [], problems: string[] = [];
+    for (const l of links) {
+      try { out.push([l.file, await renderGraphic(l.source, runs)]); }
+      catch (e) { problems.push(`${l.file} (${graphicLabel(l.source)}): ${(e as Error).message}`); }
+    }
+    await this.writeGraphics(d, links, out);
+    log('LaTeX', `${out.length} von ${links.length} Grafiken aktualisiert`, problems.length ? 'warn' : 'info');
+    if (problems.length) void messageDialog({ title: 'Grafiken aktualisieren', message: [`${out.length} von ${links.length} Grafiken aktualisiert. Nicht gegangen:`, ...problems] });
+    else this.textChanged();
+  }
+
+  /** PDF-Dateien und die Verknüpfungen in paper.mppaper.json schreiben; Vorschaubilder neu laden */
+  private async writeGraphics(d: PaperDoc, links: GraphicLink[], files: [string, Uint8Array][]) {
+    const p = d.profile;
+    d.meta = { ...(d.meta ?? { profile: p?.id ?? '', bib: 'literatur.bib', license: 'by', version: 1 }), graphics: links };
+    await project.writeMany([...files.map(([f, v]) => [d.folder + f, v] as [string, Uint8Array]), [d.folder + META_FILE, JSON.stringify(d.meta, null, 2) + '\n']]);
+    for (const [f] of files) { this.images.delete(f); this.images.delete(f.replace(/\.pdf$/, '')); }
+    this.editor?.refreshImages?.();
+    this.tick++;
+  }
+
   // ── Literatur ──
   private bibEntries() { return this.doc?.bib ? parseBib(this.doc.bib.text) : []; }
 
@@ -482,6 +541,8 @@ export class LatexApp extends LitElement implements WorkspaceApp {
           ins('math', 'Formel', 'Abgesetzte, nummerierte Formel (equation)', () => e!.insertMath(), () => this.snippet('\\begin{equation}\n  ', '\n\\end{equation}\n')),
           ins('imath', 'Formel im Text', 'Formel im Fließtext ($…$)', () => void this.inlineMath(), () => this.snippet('$', '$'), 'small'),
           ins('figure', 'Bild', 'Bild hochladen (PNG, JPG, PDF, SVG) und als Abbildung einfügen; auch per Ziehen oder Einfügen', () => void this.insertImage(), () => void this.insertImage()),
+          withIcon({ id: 'la-mpgraphic', label: 'MatPerfekt-Grafik', icon: 'add', disabled: !fmt, title: 'Diagramm aus einem Skript, Blockschaltbild oder Schaltplan als PDF-Vektorgrafik einfügen, verknüpft mit seiner Quelle („Grafiken aktualisieren“)', run: () => void guarded('MatPerfekt-Grafik', () => this.insertGraphic()) }),
+          withIcon({ id: 'la-mpupdate', label: 'Grafiken aktualisieren', icon: 'add', size: 'small', disabled: !this.doc?.meta?.graphics?.length, title: `Alle verknüpften MatPerfekt-Grafiken neu erzeugen (Skripte laufen noch einmal)${this.doc?.meta?.graphics?.length ? `: ${this.doc.meta.graphics.length}` : ''}`, run: () => void guarded('Grafiken aktualisieren', () => this.updateGraphics()) }),
           ins('table', 'Tabelle', 'Tabelle mit Unterschrift und Linien (booktabs, wenn die Präambel es lädt), in „Bearbeiten“ direkt editierbar', () => e!.insertTable(), () => this.snippet(TABLE + '\n'), 'small'),
           ins('footnote', 'Fußnote', '\\footnote{…}', () => void this.askInline('footnote', 'tex', 'Text der Fußnote'), () => this.snippet('\\footnote{', '}'), 'small'),
           ins('url', 'Link', '\\url{…}', () => void this.askInline('url', 'url', 'Adresse (https://…)'), () => this.snippet('\\url{', '}'), 'small'),

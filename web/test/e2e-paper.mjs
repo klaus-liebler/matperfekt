@@ -3,7 +3,7 @@
 // Voraussetzungen: npm run fetch:tex (TeX-Laufzeit unter public/tex/) und die Vorlage Latex_Template_2027.zip im Repo-Wurzelordner
 // (ungetrackt, Lizenz ungeklärt; ohne sie wird der Test übersprungen). Mit --dev gegen den Vite-Entwicklungsserver (ohne Build).
 // PAPER_SHOTS=<Ordner> legt Bildschirmfotos ab.
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { launch } from './browser.mjs';
 import { createServer, preview } from 'vite';
@@ -216,6 +216,49 @@ try {
   check(!s.problems.some(p => p.severity === 'error'), `Tabelle mit booktabs übersetzt (${s.problems.filter(p => p.severity === 'error').map(p => p.message).join('; ')})`);
   if (shots) await page.screenshot({ path: `${shots}/latex-tabelle.png` });
   if (shots) { await cmd('PDF-Vorschau').click(); await page.waitForSelector('.la-pdf-page'); await page.waitForTimeout(500); await page.screenshot({ path: `${shots}/latex-geruest-pdf.png` }); }
+
+  // MatPerfekt-Grafiken (E1): Blockschaltbild, Schaltplan und Diagramm aus einem Skript als PDF, verknüpft, aktualisieren
+  const ex = f => readFileSync(fileURLToPath(new URL(`../../examples/${f}`, import.meta.url)), 'utf8');
+  const plot = t => `var t = new[] { 0.0, 1, 2, 3 };\nPlot(t, new[] { 0.0, 0.6, 0.85, 0.95 }, "y");\nTitle("${t}"); Xlabel("t in s"); Ylabel("Höhe h in cm");\n`;
+  const put = (files) => page.evaluate(async fs => {
+    const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('LaTeX-Test');
+    for (const [name, text] of fs) { const w = await (await root.getFileHandle(name, { create: true })).createWritable(); await w.write(text); await w.close(); }
+  }, files);
+  const opfs = name => page.evaluate(async n => {
+    let dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('LaTeX-Test'); const parts = n.split('/');
+    for (const p of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(p);
+    return [...new Uint8Array(await (await (await dir.getFileHandle(parts.at(-1))).getFile()).arrayBuffer())];
+  }, name);
+  await put([['regelkreis.mpm.json', ex('modelle/pid-regelkreis.mpm.json')], ['teiler.mpsch', ex('schaltungen/01-spannungsteiler.mpsch')], ['sprung.cs', plot('Sprungantwort')]]);
+  await page.click('project-explorer button[title="Aktualisieren"]');
+  await page.waitForSelector('project-explorer :text("sprung.cs")', { state: 'attached' });
+  await cmd('Bearbeiten').click();
+  await caretEnd('');
+  for (const f of ['regelkreis.mpm.json', 'teiler.mpsch', 'sprung.cs']) {
+    await tab('LaTeX').click();
+    await cmd('MatPerfekt-Grafik').click();
+    await page.click(`dialog[open] [role=option]:has-text("${f}")`);
+    await page.click('dialog[open] button:text-is("Weiter")');
+    const pdf = `bilder/${f.replace(/\..*$/, '')}${f.endsWith('.cs') ? '-fig1' : ''}.pdf`;
+    await page.waitForFunction(p => document.querySelector('latex-app').doc.text.includes(`{${p}}`), pdf, { timeout: 120_000 });
+    const bytes = await opfs(`Paper 2/${pdf}`);
+    check(String.fromCharCode(...bytes.slice(0, 8)) === '%PDF-1.4' && bytes.length > 800, `${f} → ${pdf} (${bytes.length} Bytes, Vektor-PDF)`);
+    if (shots) { await page.evaluate(p => [...document.querySelectorAll('.pp-figure')].find(f => [...f.querySelectorAll('input')].some(i => i.value === p))?.querySelector('img').setAttribute('data-shot', p), pdf); const img = page.locator(`img[data-shot="${pdf}"]`); await img.evaluate(i => i.complete && i.naturalWidth ? 0 : new Promise(r => i.addEventListener('load', r, { once: true }))); await img.screenshot({ path: `${shots}/grafik-${f.replace(/\..*$/, '')}.png` }); }
+  }
+  const meta = JSON.parse(String.fromCharCode(...await opfs('Paper 2/paper.mppaper.json')));
+  check(meta.graphics?.length === 3 && meta.graphics[2].source.kind === 'figure', `Verknüpfungen in paper.mppaper.json: ${meta.graphics?.map(g => g.source.kind).join(', ')}`);
+  const fig1 = await opfs('Paper 2/bilder/sprung-fig1.pdf');
+  await put([['sprung.cs', plot('Neuer Titel mit längerem Text')]]);
+  await cmd('Grafiken aktualisieren').click();
+  let fig2 = fig1;
+  for (let i = 0; i < 100 && fig2.length === fig1.length; i++) { await page.waitForTimeout(300); fig2 = await opfs('Paper 2/bilder/sprung-fig1.pdf'); }
+  check(fig2.length !== fig1.length, `Grafiken aktualisieren: Skript lief noch einmal (${fig1.length} → ${fig2.length} Bytes)`);
+  const before3 = await page.evaluate(() => document.querySelector('latex-app').doc.pdfAt);
+  await tab('Dokument').click();
+  await cmd('Übersetzen').click();
+  s = await compiled(before3);
+  check(!s.problems.some(p => p.severity === 'error'), `Paper mit drei MatPerfekt-Grafiken übersetzt (${s.problems.filter(p => p.severity === 'error').map(p => p.message).join('; ')})`);
+  if (shots) { await cmd('PDF-Vorschau').click(); await page.waitForSelector('.la-pdf-page'); await page.waitForTimeout(800); await page.screenshot({ path: `${shots}/latex-grafiken.png` }); }
 } catch (e) {
   check(false, e.message);
   if (shots) await page.screenshot({ path: `${shots}/latex-fehler.png` }).catch(() => {});

@@ -50,7 +50,7 @@ export type FromWorker =
   | { type: 'compiled'; id: number; result: CompileResult; types: BlockType[] }
   | { type: 'print'; text: string; kind?: 'info' | 'error'; line?: number }
   /** Writematrix … : Datei in den Projektordner schreiben */
-  | { type: 'write'; path: string; text: string }
+  | { type: 'write'; path: string; text: string | Uint8Array }
   /** update: das Skript hat mit CurrentModel() das offene Modell gelesen und gibt es geändert zurück */
   | { type: 'show'; model: Model; update: boolean }
   | { type: 'vars'; vars: Variable[] }
