@@ -100,8 +100,13 @@ nur ein Hinweis). pdfLaTeX schreibt die Zuordnung bei jedem Lauf mit (`--synctex
 
 ## Übersetzen
 
-**Dokument ▸ Übersetzen** (F5) übersetzt mit pdfLaTeX und BibTeX im Browser. Beim ersten Mal lädt der Browser TeX Live
-(≈ 60 MB, dauert je nach Leitung bis zu einer Minute), danach geht es ohne Netz in wenigen Sekunden. Nach dem ersten
+**Dokument ▸ Übersetzen** (F5) übersetzt mit pdfLaTeX und BibTeX im Browser. TeX Live lädt der Browser schon beim Öffnen
+eines LaTeX-Dokuments im Hintergrund (mit niedriger Priorität; Wasm, Bündel und die Pakete dieses Dokuments, für die
+AALE-Vorlage ≈ 100 MB). Statusleiste und PDF-Ansicht zeigen den Fortschritt („TeX Live wird geladen … 23 / 60 MB“ mit
+Balken; die Gesamtgröße wächst, sobald weitere Dateien angefragt werden), danach „TeX Live bereit (offline verfügbar)“.
+Liegt TeX Live schon im Browser, steht sofort „bereit“ da. Schlägt das Laden fehl, nennt die Meldung den Grund, mit
+**Erneut versuchen**. „Übersetzen“ während des Ladens wartet und startet danach von selbst. Danach geht es ohne Netz in
+wenigen Sekunden; braucht ein Dokument später ein neues Paket, lädt es nach (wieder mit Fortschritt). Nach dem ersten
 Übersetzen übersetzt **Automatisch** 2 s nach jeder Änderung neu. Gibt es Fehler, bleibt das letzte gute PDF stehen.
 
 Die Leiste unter der Ansicht zeigt Fehler und Hinweise; ein Klick springt zur Stelle (in „Bearbeiten“ zum Block, im

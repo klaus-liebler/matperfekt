@@ -64,6 +64,15 @@ try {
   check(title.length > 3, `Titelei als Formular (Titel „${title}“)`);
   if (shots) await page.screenshot({ path: `${shots}/latex-wysiwyg.png` });
 
+  // TeX Live lädt beim Öffnen im Hintergrund: Fortschritt in Statusleiste und PDF-Ansicht, danach „bereit“
+  const texText = () => page.evaluate(() => ({ bar: document.querySelector('.la-tex-status')?.textContent?.trim() ?? '', pdf: document.querySelector('.la-pdf .la-empty')?.textContent?.replace(/\s+/g, ' ').trim() ?? '', progress: !!document.querySelector('.la-pdf progress.la-tex-progress') }));
+  await page.waitForFunction(() => /TeX Live wird geladen … [\d,]+ \/ [\d,]+ MB/.test(document.querySelector('.la-tex-status')?.textContent ?? ''), null, { timeout: 60_000 }).catch(() => {});
+  const loading = await texText();
+  check(/TeX Live wird geladen … [\d,]+ \/ [\d,]+ MB/.test(loading.bar) && loading.progress && loading.pdf.includes('TeX Live wird geladen'), `beim Öffnen lädt TeX Live mit Fortschritt: „${loading.bar}“`);
+  await page.waitForFunction(() => (document.querySelector('.la-tex-status')?.textContent ?? '').includes('TeX Live bereit'), null, { timeout: 300_000 }).catch(() => {});
+  const ready = await texText();
+  check(ready.bar === 'TeX Live bereit' && ready.pdf.includes('TeX Live bereit (offline verfügbar)') && !ready.progress, `danach bereit: „${ready.pdf}“`);
+
   // Übersetzen
   await tab('Dokument').click();
   const t0 = Date.now();
@@ -467,6 +476,14 @@ try {
   await page.waitForFunction(() => document.querySelector('latex-app').doc.text.includes('\\input{tabellen/Pole}'), null, { timeout: 30_000 }).catch(() => {});
   const tabTex = await utf8('Paper 2/tabellen/Pole.tex').catch(() => '');
   check(tabTex.includes('\\caption{Pole}') && (await page.evaluate(() => document.querySelector('latex-app').doc.text)).includes('\\input{tabellen/Pole}'), 'Ins Paper: Tabelle tabellen/Pole.tex, \\input an der Schreibmarke');
+  // Zweites Fenster: Laufzeit schon im Browser → sofort „bereit“, ohne Laden
+  if (dev) {
+    const page2 = await context.newPage();
+    await page2.goto(`http://localhost:${port}/`);
+    const st = await page2.evaluate(async () => { const m = await import('/src/paper/tex-engine.ts'); const cached = await m.texCached(); await new Promise(r => setTimeout(r, 50)); return { cached, state: m.texStatus().state }; });
+    check(st.cached && st.state === 'ready', `TeX Live im Cache: sofort bereit (${JSON.stringify(st)})`);
+    await page2.close();
+  }
   check(!s.problems.some(p => p.severity === 'error') && s.text.includes('von außen'), `nach der Änderung von außen neu übersetzt ${s.problems.filter(p => p.severity === 'error').map(p => p.message).join('; ')}`);
 } catch (e) {
   check(false, e.message);

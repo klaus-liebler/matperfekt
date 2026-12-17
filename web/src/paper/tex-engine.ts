@@ -1,10 +1,12 @@
 // LaTeX im Browser: pdfLaTeX aus TeX Live 2026 als WebAssembly (Siglum, MIT, https://github.com/SiglumProject/siglum).
 // Siglum rechnet in einem eigenen Web Worker; die Oberfläche bleibt bedienbar. Die Laufzeit liegt unter public/tex/<servedId>/
-// (scripts/fetch-tex.mjs) und wird erst geladen, wenn das erste Paper übersetzt wird. Siglum legt WASM, Bündel und Pakete selbst
+// (scripts/fetch-tex.mjs); preloadTex lädt sie im Hintergrund, sobald ein LaTeX-Dokument geöffnet wird (texStatus: Fortschritt).
+// Siglum legt WASM, Bündel und Pakete selbst
 // im Browser ab (Cache API, OPFS, IndexedDB); danach geht es ohne Netz. Pakete, die nicht im Bündel sind, fragt Siglum unter
 // tex/<servedId>/api/texlive/<paket> nach: auf dem Server reicht nginx sie an den Paketproxy weiter (deploy/server/README.md).
 import type { SiglumCompiler as Compiler } from '@siglum/engine';
 import { extraBibStyle } from './bib-styles';
+import { DownloadSum, trackedFetch, type DownloadEvent } from './tex-download';
 import workerUrl from '@siglum/engine/worker?url';
 
 declare const __TEX_RELEASE__: string;
@@ -22,6 +24,53 @@ export interface TexResult {
 /** Ort der Laufzeit (relativ zur App, auch unter /matperfekt/) */
 export const texBase = () => new URL(`tex/${__TEX_RELEASE__}`, document.baseURI).href;
 
+// ── Zustand der Laufzeit (PDF-Ansicht, Statusleiste) ──
+/** idle: nicht im Browser; loading: lädt (Bytes); ready: geladen (offline); error: Laden fehlgeschlagen */
+export interface TexStatus { state: 'idle' | 'loading' | 'ready' | 'error'; loaded: number; total: number; error?: string }
+let status: TexStatus = { state: 'idle', loaded: 0, total: 0 };
+const statusListeners = new Set<(s: TexStatus) => void>();
+export const texStatus = () => status;
+export const onTexStatus = (f: (s: TexStatus) => void) => { statusListeners.add(f); return () => statusListeners.delete(f); };
+function setStatus(s: Partial<TexStatus>) { status = { ...status, ...s }; for (const f of statusListeners) f(status); }
+
+/** Merker: diese Fassung der Laufzeit war schon einmal vollständig geladen */
+const READY_KEY = 'matperfekt.tex.ready';
+const wasmUrl = () => `${texBase()}/releases/${__TEX_RELEASE__}/../../wasm/busytex.wasm`;
+/** Schon im Browser? (Merker und Wasm im Cache von Siglum) → sofort „bereit“ */
+export async function texCached(): Promise<boolean> {
+  try {
+    if (localStorage.getItem(READY_KEY) !== __TEX_RELEASE__ || typeof caches === 'undefined') return false;
+    return !!(await (await caches.open('siglum-wasm-tl2026-v2')).match(wasmUrl()));
+  } catch { return false; }
+}
+void texCached().then(c => { if (c && status.state === 'idle') setStatus({ state: 'ready' }); });
+
+const downloads = new DownloadSum();
+let lowPriority = false, statusTimer: ReturnType<typeof setTimeout> | undefined;
+function downloaded(e: DownloadEvent) {
+  downloads.add(e);
+  if (status.state === 'ready' && !e.done) setStatus({ state: 'loading' }); // neues Paket während des Übersetzens
+  if (status.state !== 'loading') return;
+  statusTimer ??= setTimeout(() => { statusTimer = undefined; if (status.state === 'loading') setStatus({ loaded: downloads.loaded, total: downloads.total }); }, 100);
+}
+let tracking = false;
+/** fetch im Hauptthread einmal umhängen (nur Adressen der Laufzeit) */
+function track() {
+  if (tracking) return;
+  tracking = true;
+  globalThis.fetch = trackedFetch(globalThis.fetch.bind(globalThis), texPrefix(), downloaded, () => lowPriority);
+}
+const texPrefix = () => new URL(`${texBase()}/`).href;
+/** Worker von Siglum mit derselben Zählung (BroadcastChannel); klassischer Worker, darum importScripts */
+function trackedWorker(url: string): string {
+  const chan = `matperfekt-tex-${Math.random().toString(36).slice(2)}`;
+  new BroadcastChannel(chan).onmessage = e => downloaded(e.data as DownloadEvent);
+  const code = `const __b = new BroadcastChannel(${JSON.stringify(chan)});
+self.fetch = (${trackedFetch.toString()})(self.fetch.bind(self), ${JSON.stringify(texPrefix())}, e => __b.postMessage(e), () => true);
+importScripts(${JSON.stringify(new URL(url, location.href).href)});`;
+  return URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+}
+
 let compiler: Promise<Compiler> | undefined;
 let queue: Promise<unknown> = Promise.resolve();
 const listeners = new Set<(stage: string, detail: string) => void>();
@@ -34,8 +83,9 @@ async function create(): Promise<Compiler> {
   // Adresse liest (sonst immer „tl2026-r1“: ein neues Format, z. B. mit deutscher Silbentrennung, käme nie an). Darum diese
   // Form; beim Abruf fällt „releases/<Kennung>/../..“ weg (Punktsegmente), es bleibt tex/<Kennung>/.
   const base = `${texBase()}/releases/${__TEX_RELEASE__}/../..`;
+  track();
   const c = new SiglumCompiler({
-    workerUrl, wasmUrl: `${base}/wasm/busytex.wasm`, jsUrl: `${base}/wasm/busytex.js`, bundlesUrl: base, ctanProxyUrl: base, xzwasmUrl: `${base}/xzwasm.js`,
+    workerUrl: typeof BroadcastChannel === 'undefined' ? workerUrl : trackedWorker(workerUrl), wasmUrl: `${base}/wasm/busytex.wasm`, jsUrl: `${base}/wasm/busytex.js`, bundlesUrl: base, ctanProxyUrl: base, xzwasmUrl: `${base}/xzwasm.js`,
     // Bündel ganz laden statt Bereichsabrufe aus .raw: so liegen sie danach vollständig im Browser (offline)
     enableLazyFS: false, maxRetries: 8,
     onProgress: (s, d) => { for (const f of listeners) f(s, d); },
@@ -46,8 +96,46 @@ async function create(): Promise<Compiler> {
 
 /** Siglum laden (einmal); wirft, wenn die Laufzeit fehlt */
 export function texCompiler(): Promise<Compiler> {
-  compiler ??= create().catch(e => { compiler = undefined; throw e; });
+  if (!compiler && status.state !== 'ready') { downloads.clear(); setStatus({ state: 'loading', loaded: 0, total: 0, error: undefined }); }
+  compiler ??= create().catch(e => {
+    compiler = undefined;
+    setStatus({ state: 'error', error: (e as Error).message });
+    throw e;
+  });
   return compiler;
+}
+
+let preloading: Promise<void> | undefined;
+let lastPreload: Parameters<typeof preloadTex> | undefined;
+/** Laufzeit im Hintergrund laden (niedrige Priorität): Siglum starten und eine Probeseite mit der Präambel des Dokuments übersetzen,
+ *  damit auch Bündel und Pakete dieses Dokuments ankommen. Übersetzen währenddessen wartet in der Schlange und läuft danach. */
+export function preloadTex(source: string, files: Record<string, string | Uint8Array>, packages: string[] = []): Promise<void> {
+  lastPreload = [source, files, packages];
+  if (preloading || status.state === 'ready') return preloading ?? Promise.resolve();
+  const p = (async () => {
+    if (await texCached()) { setStatus({ state: 'ready' }); return; }
+    downloads.clear();
+    setStatus({ state: 'loading', loaded: 0, total: 0, error: undefined });
+    await new Promise<void>(r => (globalThis.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 1)))(() => r(), { timeout: 1500 }));
+    lowPriority = true;
+    try {
+      const pre = source.split('\\begin{document}')[0];
+      const probe = /\\documentclass/.test(pre) ? `${pre}\\begin{document}\nx\n\\end{document}\n` : '\\documentclass{article}\n\\begin{document}\nx\n\\end{document}\n';
+      await compileTex('matperfekt-vorladen.tex', probe, files, packages);
+      if (downloads.failed.length) throw new Error(`nicht geladen: ${downloads.failed.slice(0, 3).join(', ')}`);
+      try { localStorage.setItem(READY_KEY, __TEX_RELEASE__); } catch { /* privat */ }
+      setStatus({ state: 'ready', loaded: downloads.loaded, total: downloads.total });
+    } catch (e) {
+      if (status.state !== 'error') setStatus({ state: 'error', error: (e as Error).message });
+    } finally { lowPriority = false; }
+  })();
+  preloading = p.finally(() => { preloading = undefined; });
+  return preloading;
+}
+/** Nach einem Fehler: noch einmal laden */
+export function retryTex(): Promise<void> {
+  setStatus({ state: 'idle', error: undefined });
+  return lastPreload ? preloadTex(...lastPreload) : texCompiler().then(() => setStatus({ state: 'ready' }), () => undefined);
 }
 
 /** Siglum lädt Pakete vorab, die es in \\usepackage/\\RequirePackage der Quellen findet. Was erst ein Paket zur Laufzeit lädt
@@ -69,6 +157,8 @@ export function compileTex(main: string, source: string, files: Record<string, s
     }
     const r = await c.compile(source, { engine: 'pdflatex', mainFile: main, additionalFiles: files });
     const ms = performance.now() - t0;
+    // Ein Lauf ohne Vorladen (z. B. nach einem Fehler) hat die Laufzeit jetzt auch
+    if (status.state === 'loading' && !preloading && !downloads.running && !downloads.failed.length) { try { localStorage.setItem(READY_KEY, __TEX_RELEASE__); } catch { /* privat */ } setStatus({ state: 'ready' }); }
     return r.success ? { ok: true, pdf: new Uint8Array(r.pdf), log: r.log ?? '', ms, synctex: r.syncTexData ?? undefined } : { ok: false, log: r.log || r.error || 'Fehler ohne Protokoll', ms, pdf: undefined };
   });
   queue = run.catch(() => undefined);

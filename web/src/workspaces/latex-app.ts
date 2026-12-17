@@ -17,8 +17,9 @@ import { zipStore } from '../project/zip';
 import { log } from '../log';
 import { PaperDoc, SideText } from '../paper/paper-doc';
 import { PaperEditor } from '../paper/editor-view';
-import { compilePaper } from '../paper/compile';
-import { onTexProgress } from '../paper/tex-engine';
+import { compilePaper, preloadPaper } from '../paper/compile';
+import { onTexProgress, onTexStatus, retryTex, texStatus, type TexStatus } from '../paper/tex-engine';
+import { mb } from '../paper/tex-download';
 import { appendBib, bibLabel, parseBib } from '../paper/bibtex';
 import { licenseFiles, META_FILE } from '../paper/profile';
 import { textDialog, pickLocalFiles } from '../paper/dialogs';
@@ -71,6 +72,8 @@ export class LatexApp extends LitElement implements WorkspaceApp {
   @state() private sourceFile: 'tex' | 'bib' = 'tex';
   @state() private busy = false;
   @state() private progress = '';
+  /** TeX Live: nicht geladen / lädt / bereit / Fehler (tex-engine.ts) */
+  @state() private tex: TexStatus = texStatus();
   @state() private panel: 'closed' | 'problems' | 'log' | 'values' = 'closed';
   /** Wertliste (paper/value-list.ts), neu berechnet beim Öffnen und nach Änderungen */
   @state() private valueList: ValueRow[] = [];
@@ -91,6 +94,7 @@ export class LatexApp extends LitElement implements WorkspaceApp {
 
   connectedCallback() {
     super.connectedCallback();
+    onTexStatus(s => { this.tex = s; });
     onTexProgress((stage, detail) => { this.progress = `${stage}${detail ? ': ' + detail : ''}`; });
     this.addEventListener('keydown', e => {
       // Übersetzen: F5 oder Strg+Enter (wie Overleaf), in allen Ansichten
@@ -172,6 +176,7 @@ export class LatexApp extends LitElement implements WorkspaceApp {
     this.images.clear();
     this.loadWysiwyg();
     this.pdfShown = undefined;
+    void preloadPaper(d);
     if (this.mode === 'source') await this.showSource();
     if (this.mode === 'pdf') await this.renderPdf();
     this.tick++;
@@ -341,6 +346,17 @@ export class LatexApp extends LitElement implements WorkspaceApp {
     // inzwischen angefordert (z. B. für ein anderes Dokument) oder weitergeschrieben
     if (this.pending) { this.pending = false; void this.compile(); }
     else if (this.doc === d && d.text !== d.compiledText) this.textChanged();
+  }
+
+  /** TeX Live wird geladen … 23 / 60 MB · TeX Live bereit (offline verfügbar) · Fehler */
+  private texLine(): string {
+    const t = this.tex;
+    switch (t.state) {
+      case 'loading': return `TeX Live wird geladen … ${t.total ? `${mb(t.loaded)} / ${mb(t.total)} MB` : 'Verbindung wird aufgebaut'}`;
+      case 'ready': return 'TeX Live bereit (offline verfügbar)';
+      case 'error': return `TeX Live ließ sich nicht laden: ${t.error ?? 'unbekannter Fehler'}`;
+      default: return 'TeX Live ist noch nicht im Browser; es wird beim Öffnen eines LaTeX-Dokuments geladen.';
+    }
   }
 
   // ── Bilder ──
@@ -759,7 +775,7 @@ export class LatexApp extends LitElement implements WorkspaceApp {
       { id: 'latex-doc', label: 'Dokument', groups: [
         { label: 'Ansicht', commands: [view('wysiwyg'), view('source'), view('pdf')] },
         { label: 'Übersetzen', commands: [
-          withIcon({ id: 'la-compile', label: 'Übersetzen', icon: 'run', disabled: none, title: 'Mit pdfLaTeX und BibTeX übersetzen (F5); beim ersten Mal lädt der Browser TeX Live (≈ 90 MB, danach offline)', run: () => void this.compile() }),
+          withIcon({ id: 'la-compile', label: 'Übersetzen', icon: 'run', disabled: none, title: 'Mit pdfLaTeX und BibTeX übersetzen (F5); TeX Live lädt der Browser beim ersten Öffnen im Hintergrund (≈ 100 MB, danach offline)', run: () => void this.compile() }),
           { id: 'la-auto', label: 'Automatisch', icon: 'cycle', size: 'small', active: this.auto, disabled: none, title: 'Nach dem ersten Übersetzen bei jeder Änderung neu übersetzen (2 s nach der letzten Eingabe)', run: () => { this.auto = !this.auto; } },
           withIcon({ id: 'la-log', label: 'Protokoll', icon: 'log', size: 'small', disabled: !d?.log, active: this.panel === 'log', title: 'Vollständiges Protokoll des letzten Laufs', run: () => { this.panel = this.panel === 'log' ? 'closed' : 'log'; } }),
           withIcon({ id: 'la-check', label: 'Prüfen', icon: 'info', size: 'small', disabled: none, title: 'Seitenzahl, Zitate ohne Literatur, Bilder ohne Unterschrift, fehlende Bilder, Auflösung', run: () => void this.runChecks() }),
@@ -930,9 +946,9 @@ export class LatexApp extends LitElement implements WorkspaceApp {
     const errors = d?.problems.filter(p => p.severity === 'error').length ?? 0, warnings = (d?.problems.length ?? 0) - errors + this.checks.length;
     const pages = d?.pages ? html`<span class=${limit && d.pages > limit ? 'la-over' : ''} title="Seitenzahl des letzten PDF${limit ? `, erlaubt ${limit}` : ''}">${d.pages}${limit ? ` / ${limit}` : ''} Seiten</span>` : nothing;
     setAppStatus(this, {
-      text: !d ? 'Kein Dokument' : this.busy ? `Übersetze …${this.progress ? ' ' + this.progress : ''}` : errors ? `${errors} Fehler` : d.pdf ? 'Übersetzt' : 'Noch nicht übersetzt',
+      text: !d ? 'Kein Dokument' : this.busy && this.tex.state === 'loading' ? 'Übersetzen wartet auf TeX Live' : this.busy ? `Übersetze …${this.progress ? ' ' + this.progress : ''}` : errors ? `${errors} Fehler` : d.pdf ? 'Übersetzt' : 'Noch nicht übersetzt',
       kind: this.busy ? 'busy' : errors ? 'error' : 'idle',
-      extra: html`${pages}${estimate}${words}<span>${warnings} Hinweise</span><span>${d?.profile?.title ?? ''}</span>`,
+      extra: html`<span class="la-tex-status la-tex-${this.tex.state}" title=${this.texLine()}>${this.tex.state === 'loading' ? html`<progress max=${this.tex.total || 1} value=${this.tex.loaded}></progress> ` : nothing}${this.tex.state === 'loading' ? this.texLine() : this.tex.state === 'ready' ? 'TeX Live bereit' : this.tex.state === 'error' ? html`TeX Live: Fehler <button @click=${() => void retryTex()}>Erneut versuchen</button>` : nothing}</span>${pages}${estimate}${words}<span>${warnings} Hinweise</span><span>${d?.profile?.title ?? ''}</span>`,
     });
     setAppRibbon(this, this.ribbon());
   }
@@ -952,7 +968,12 @@ export class LatexApp extends LitElement implements WorkspaceApp {
           <div class="la-monaco"></div>
         </div>
         <div class="la-pdf" ?hidden=${m !== 'pdf'} @dblclick=${(e: MouseEvent) => void this.pdfDblClick(e)} title="Doppelklick: zur Stelle im Quelltext" @scroll=${() => { if (paperOutline.items.length) this.tick++; }}>
-          ${!d?.pdf ? html`<p class="la-empty">${this.busy ? `Übersetze … ${this.progress}` : 'Noch kein PDF. „Übersetzen“ (F5) erzeugt es; beim ersten Mal lädt der Browser TeX Live.'}</p>` : nothing}
+          ${!d?.pdf ? html`<div class="la-empty">
+            ${this.tex.state === 'loading' ? html`<p>${this.texLine()}</p><progress class="la-tex-progress" max=${this.tex.total || 1} value=${this.tex.loaded}></progress>
+              <p>${this.busy ? 'Übersetzen startet, sobald TeX Live geladen ist.' : 'Nur beim ersten Mal; danach geht Übersetzen auch offline. „Übersetzen“ (F5) läuft nach dem Laden von selbst.'}</p>`
+            : this.tex.state === 'error' ? html`<p class="la-err">${this.texLine()}</p><button @click=${() => void retryTex()}>Erneut versuchen</button>`
+            : html`<p>${this.busy ? `Übersetze … ${this.progress}` : 'Noch kein PDF. „Übersetzen“ (F5) erzeugt es.'}</p><p>${this.texLine()}</p>`}
+          </div>` : nothing}
           <div class="la-pages"></div>
         </div>
       </div>

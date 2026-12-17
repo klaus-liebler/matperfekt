@@ -90,7 +90,13 @@ latex-app:not([hidden]) { display: flex !important; }
 
 /* PDF */
 .la-pdf { overflow: auto; background: #525659; text-align: center; }
-.la-pdf .la-empty { color: #e5e7eb; margin-top: 3em; }
+.la-pdf .la-empty { color: #e5e7eb; margin-top: 3em; text-align: center; }
+.la-pdf .la-empty p { margin: .4em 0; }
+.la-pdf .la-empty .la-err { color: #fca5a5; }
+.la-tex-progress { width: min(360px, 80%); height: 10px; accent-color: #60a5fa; }
+.la-tex-status progress { width: 80px; height: 8px; vertical-align: middle; }
+.la-tex-status button { font: inherit; padding: 0 6px; }
+.la-tex-error { color: #b91c1c; }
 .la-pages { padding: 16px 0; }
 .la-pdf-page { display: block; margin: 0 auto 14px; background: #fff; box-shadow: 0 1px 6px rgba(0, 0, 0, .4); }
 

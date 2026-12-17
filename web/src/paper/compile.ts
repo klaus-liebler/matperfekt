@@ -2,7 +2,7 @@
 import { parseSyncTex } from './synctex';
 import { project } from '../project/project';
 import type { PaperDoc } from './paper-doc';
-import { compileTex } from './tex-engine';
+import { compileTex, preloadTex, texStatus } from './tex-engine';
 import { parseTexLog } from './tex-log';
 
 /** Dateien, die nie mitgehen: Ergebnisse, Archive, Editor-Zustand */
@@ -24,6 +24,13 @@ async function folderFiles(d: PaperDoc): Promise<Record<string, string | Uint8Ar
   }
   if (bib && d.bib) out[bib] = d.bib.text;
   return out;
+}
+
+/** Beim Öffnen: TeX Live im Hintergrund laden, mit Präambel und Dateien dieses Dokuments (tex-engine.ts, preloadTex) */
+export async function preloadPaper(d: PaperDoc): Promise<void> {
+  if (texStatus().state !== 'idle') return;
+  await d.load();
+  await preloadTex(d.text, d.file ? await folderFiles(d) : {}, d.profile?.texPackages ?? []);
 }
 
 /** Übersetzt; das Ergebnis steht danach am Dokument (pdf nur bei Erfolg, das letzte gute bleibt sonst stehen). */
