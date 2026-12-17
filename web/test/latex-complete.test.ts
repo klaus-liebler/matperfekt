@@ -35,3 +35,13 @@ describe('Autovervollständigung LaTeX', () => {
     expect(completeAt('kein Befehl', src)).toBeUndefined();
   });
 });
+
+describe('Kommentare (todonotes)', () => {
+  it('\\todo als Befehl, Optionen in \\todo[…', () => {
+    expect(completeAt('\\tod', src)!.items.map(i => i.detail)).toEqual(['Kommentar am Rand (todonotes)', 'Kommentar im Text (todonotes)']);
+    expect(labels(completeAt('Text\\todo[', src))).toContain('color=green!20');
+    const r = completeAt('\\todo[author=X,in', src)!;
+    expect(r).toMatchObject({ from: 15 });
+    expect(labels(r)).toEqual(['inline']);
+  });
+});

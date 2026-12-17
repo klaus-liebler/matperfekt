@@ -35,8 +35,14 @@ const COMMANDS: [string, string, string][] = [
   ['title', 'title{${1}}', 'Titel'], ['author', 'author{${1}}', 'Autoren'], ['affil', 'affil{${1}}', 'Einrichtung (AALE)'],
   ['centering', 'centering', 'zentriert'], ['newline', 'newline', 'neue Zeile'], ['hline', 'hline', 'waagerechte Linie (Tabelle)'],
   ['toprule', 'toprule', 'booktabs'], ['midrule', 'midrule', 'booktabs'], ['bottomrule', 'bottomrule', 'booktabs'],
+  ['todo', 'todo[author={${1:Name}}]{${2}}', 'Kommentar am Rand (todonotes)'], ['todo', 'todo[inline,author={${1:Name}}]{${2}}', 'Kommentar im Text (todonotes)'],
+  ['listoftodos', 'listoftodos', 'Liste der Kommentare (todonotes)'],
   ['usepackage', 'usepackage{${1}}', 'Paket'], ['SI', 'SI{${1}}{${2}}', 'Größe mit Einheit (siunitx)'],
 ];
+
+/** Optionen von \todo (todonotes) */
+const TODO_OPTIONS: [string, string][] = [['author=', 'Autor (MatPerfekt: author={Name, TT.MM.JJJJ})'], ['color=green!20', 'erledigt (MatPerfekt)'], ['inline', 'im Text statt am Rand'],
+  ['noline', 'ohne Linie zum Text'], ['size=', 'Schriftgröße, z. B. \\small'], ['color=', 'Farbe'], ['disable', 'diesen Kommentar nicht setzen']];
 
 /** Was vor der Schreibmarke steht: Befehl mit offener Klammer, Teilwort darin */
 export function completeAt(before: string, src: CompleteSource): CompleteResult | undefined {
@@ -56,6 +62,12 @@ export function completeAt(before: string, src: CompleteSource): CompleteResult 
     if (cmd === 'begin' || cmd === 'end')
       return { from, items: ENVS.filter(match).map(e => ({ label: e, insert: e, kind: 'env' })) };
     return undefined;
+  }
+  // Optionen von \todo[…: Schlüssel von todonotes; color=green!20 heißt „erledigt“ (paper/todo.ts)
+  const opt = /\\todo\[([^\]]*)$/.exec(before);
+  if (opt) {
+    const part = opt[1].slice(opt[1].lastIndexOf(',') + 1).trimStart(), from = before.length - part.length;
+    return { from, items: TODO_OPTIONS.filter(([k]) => k.startsWith(part)).map(([label, detail]) => ({ label, insert: label, detail, kind: 'command' as const })) };
   }
   // Befehlsname: \teil
   const c = /\\([a-zA-Z]*)$/.exec(before);

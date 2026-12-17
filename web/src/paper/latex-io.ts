@@ -119,6 +119,17 @@ export function parseInline(s: string, marks: Marks = []): PmNode[] | null {
       atom({ type: 'cite', attrs: { keys: s.slice(j + 1, j + len - 1).split(',').map(k => k.trim()).join(','), opt, cmd: name } });
       i = j + len; continue;
     }
+    if (name === 'todo') {
+      // Kommentar (todonotes): \todo[Optionen]{Text}, Optionen und Text unverändert
+      let opts: string | null = null, k = j;
+      if (s[k] === '[') { const e = groupEnd(s, k, '[', ']'); if (e < 0) return null; opts = s.slice(k + 1, e - 1); k = e; }
+      if (s[k] === '{') {
+        const e = groupEnd(s, k);
+        if (e < 0) return null;
+        atom({ type: 'todo', attrs: { opts, text: s.slice(k + 1, e - 1) } });
+        i = e; continue;
+      }
+    }
     if ((REF.has(name) || name === 'url' || name === 'footnote') && s[j] === '{') {
       const len = arg(); if (len === null) return null;
       const body = s.slice(j + 1, j + len - 1);
@@ -173,6 +184,7 @@ export function serializeInline(nodes: PmNode[] = []): string {
       case 'footnote': piece = `\\footnote{${n.attrs!.tex}}`; break;
       case 'url': piece = `\\url{${n.attrs!.url}}`; break;
       case 'raw_inline': piece = n.attrs!.tex; break;
+      case 'todo': piece = `\\todo${n.attrs!.opts != null ? `[${n.attrs!.opts}]` : ''}{${n.attrs!.text}}`; break;
       case 'hard_break': piece = '\\\\'; break;
       default: piece = '';
     }
@@ -188,7 +200,7 @@ export function serializeInline(nodes: PmNode[] = []): string {
 const SECTIONS: Record<string, number> = { section: 1, subsection: 2, subsubsection: 3 };
 const MATH_ENVS = new Set(['equation', 'equation*', 'align', 'align*', 'gather', 'gather*', 'multline', 'multline*']);
 /** Befehle, die im Fließtext stehen (eine Zeile, die damit anfängt, ist Text) */
-const INLINE_CMDS = new Set([...Object.keys(CMD_MARK), ...CITE, ...REF, 'url', 'footnote', 'verb', 'LaTeX', 'TeX', 'href', 'textbackslash', 'mbox', 'enquote', 'glqq', 'grqq', 'dots', 'ldots', 'S', 'ss', 'textcopyright']);
+const INLINE_CMDS = new Set([...Object.keys(CMD_MARK), ...CITE, ...REF, 'url', 'footnote', 'verb', 'LaTeX', 'TeX', 'href', 'todo', 'textbackslash', 'mbox', 'enquote', 'glqq', 'grqq', 'dots', 'ldots', 'S', 'ss', 'textcopyright']);
 const LINE_ONLY = /^\\([a-zA-Z@]+\*?)((\s*(\[[^\]\n]*\]|\{[^{}\n]*(\{[^{}\n]*\}[^{}\n]*)*\}))*)\s*(%.*)?$/;
 
 /** Zeile ist ein Befehl für sich (\medskip, \newpage, \setcounter{…}{…}, \maketitle …) oder ein Kommentar */

@@ -40,6 +40,8 @@ const nodes: Record<string, NodeSpec> = {
   footnote: { group: 'inline', inline: true, atom: true, attrs: { tex: { default: '' } } },
   url: { group: 'inline', inline: true, atom: true, attrs: { url: { default: '' } } },
   raw_inline: { group: 'inline', inline: true, atom: true, attrs: { tex: { default: '' } } },
+  /** Kommentar (todonotes, paper/todo.ts): \todo[opts]{text}; opts unverändert als Text (Autor, Datum, erledigt, inline) */
+  todo: { group: 'inline', inline: true, atom: true, attrs: { opts: { default: null }, text: { default: '' } } },
   hard_break: { group: 'inline', inline: true, selectable: false, parseDOM: [{ tag: 'br' }], toDOM: () => ['br'] },
 };
 
