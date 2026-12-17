@@ -61,14 +61,25 @@ function track() {
   globalThis.fetch = trackedFetch(globalThis.fetch.bind(globalThis), texPrefix(), downloaded, () => lowPriority);
 }
 const texPrefix = () => new URL(`${texBase()}/`).href;
-/** Worker von Siglum mit derselben Zählung (BroadcastChannel); klassischer Worker, darum importScripts */
-function trackedWorker(url: string): string {
-  const chan = `matperfekt-tex-${Math.random().toString(36).slice(2)}`;
-  new BroadcastChannel(chan).onmessage = e => downloaded(e.data as DownloadEvent);
-  const code = `const __b = new BroadcastChannel(${JSON.stringify(chan)});
+/** Siglum bricht ab, wenn BibTeX nicht mit 0 endet. BibTeX endet aber schon bei Warnungen (z. B. „empty year“) mit 1 und hat
+ *  die .bbl geschrieben; erst 2 (Fehler) und 3 (fatal) sind Abbrüche. Darum: erst ab 2 abbrechen (FCU-Paper, 17.12.2026). */
+const BIBTEX_EXIT = ['if (bib.exit_code !== 0) {', 'if (bib.exit_code > 1) {'] as const;
+export function patchSiglumWorker(code: string): string {
+  if (!code.includes(BIBTEX_EXIT[0])) { console.warn('Siglum-Worker: Stelle für den BibTeX-Exitcode nicht gefunden (neue Fassung?); BibTeX-Warnungen brechen ab'); return code; }
+  return code.replace(BIBTEX_EXIT[0], BIBTEX_EXIT[1]);
+}
+/** Worker von Siglum (klassisch): Quelltext holen, BibTeX-Exitcode korrigieren, Downloads zählen (BroadcastChannel) */
+async function trackedWorker(url: string): Promise<string> {
+  const source = patchSiglumWorker(await (await fetch(url)).text());
+  let head = '';
+  if (typeof BroadcastChannel !== 'undefined') {
+    const chan = `matperfekt-tex-${Math.random().toString(36).slice(2)}`;
+    new BroadcastChannel(chan).onmessage = e => downloaded(e.data as DownloadEvent);
+    head = `const __b = new BroadcastChannel(${JSON.stringify(chan)});
 self.fetch = (${trackedFetch.toString()})(self.fetch.bind(self), ${JSON.stringify(texPrefix())}, e => __b.postMessage(e), () => true);
-importScripts(${JSON.stringify(new URL(url, location.href).href)});`;
-  return URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+`;
+  }
+  return URL.createObjectURL(new Blob([head, ';\n', source], { type: 'text/javascript' }));
 }
 
 let compiler: Promise<Compiler> | undefined;
@@ -85,7 +96,7 @@ async function create(): Promise<Compiler> {
   const base = `${texBase()}/releases/${__TEX_RELEASE__}/../..`;
   track();
   const c = new SiglumCompiler({
-    workerUrl: typeof BroadcastChannel === 'undefined' ? workerUrl : trackedWorker(workerUrl), wasmUrl: `${base}/wasm/busytex.wasm`, jsUrl: `${base}/wasm/busytex.js`, bundlesUrl: base, ctanProxyUrl: base, xzwasmUrl: `${base}/xzwasm.js`,
+    workerUrl: await trackedWorker(workerUrl), wasmUrl: `${base}/wasm/busytex.wasm`, jsUrl: `${base}/wasm/busytex.js`, bundlesUrl: base, ctanProxyUrl: base, xzwasmUrl: `${base}/xzwasm.js`,
     // Bündel ganz laden statt Bereichsabrufe aus .raw: so liegen sie danach vollständig im Browser (offline)
     enableLazyFS: false, maxRetries: 8,
     onProgress: (s, d) => { for (const f of listeners) f(s, d); },
@@ -143,9 +154,30 @@ export function retryTex(): Promise<void> {
 export const PRELOAD_FILE = 'matperfekt-pakete.sty';
 const preload = (packages: string[]) => `% Von MatPerfekt erzeugt: nur damit Siglum diese TeX-Live-Pakete vorab lädt\n${packages.map(p => `\\RequirePackage{${p}}`).join('\n')}\n`;
 
+/** babel-Sprachen → TeX-Live-Paket mit der .ldf. babel lädt sie erst zur Laufzeit (aus den Optionen von babel oder der Klasse);
+ *  fehlt die Datei, meldet babel „Unknown option 'ngerman'“ statt „Datei nicht gefunden“, und Siglum lädt nichts nach.
+ *  aale.sty setzt ngerman so in die Klassenoptionen (\@classoptionslist) – ohne Vorlagenprofil fehlte babel-german (17.12.2026). */
+const BABEL_LANGS: [RegExp, string][] = [
+  [/(?<![A-Za-z@])(n?german|n?austrian|n?swissgerman|ngermanb|germanb)(?![A-Za-z])/, 'babel-german'],
+  [/(?<![A-Za-z@])(english|british|american|USenglish|UKenglish|canadian|australian|newzealand)(?![A-Za-z])/, 'babel-english'],
+  [/(?<![A-Za-z@])(french|francais|acadian)(?![A-Za-z])/, 'babel-french'],
+  [/(?<![A-Za-z@])(spanish)(?![A-Za-z])/, 'babel-spanish'],
+  [/(?<![A-Za-z@])(italian)(?![A-Za-z])/, 'babel-italian'],
+  [/(?<![A-Za-z@])(dutch)(?![A-Za-z])/, 'babel-dutch'],
+];
+/** Sprachpakete für babel aus Hauptdatei und .sty/.cls des Projekts (nur Dateien, die babel laden oder Klassenoptionen setzen) */
+export function babelPackages(source: string, files: Record<string, string | Uint8Array>): string[] {
+  const texts = [source, ...Object.entries(files).filter(([n, v]) => typeof v === 'string' && /\.(sty|cls|tex)$/i.test(n)).map(([, v]) => v as string)]
+    .filter(t => /\{babel\}|\\(usepackage|RequirePackage)(\[[^\]]*\])?\{[^}]*\bbabel\b|@classoptionslist|\\documentclass\[/.test(t));
+  // Optionen in eckigen Klammern und die Klassenoptionen, die eine .sty selbst setzt
+  const opts = texts.flatMap(t => [...t.matchAll(/\\(?:documentclass|usepackage|RequirePackage|PassOptionsToPackage)\s*\[([^\]]*)\]|@classoptionslist\{([^}]*)\}|\{([^{}]*)\}\{babel\}/g)].map(m => m[1] ?? m[2] ?? m[3] ?? ''));
+  return BABEL_LANGS.filter(([re]) => opts.some(o => re.test(o))).map(([, p]) => p);
+}
+
 /** Übersetzt ein Projekt: Hauptdatei und alle weiteren Dateien (Pfade relativ zum Ordner der Hauptdatei). Läufe nacheinander.
  *  packages: TeX-Live-Pakete, die vorab geladen werden sollen (Vorlagenprofil). */
 export function compileTex(main: string, source: string, files: Record<string, string | Uint8Array>, packages: string[] = []): Promise<TexResult> {
+  packages = [...new Set([...packages, ...babelPackages(source, files)])];
   if (packages.length) files = { ...files, [PRELOAD_FILE]: preload(packages) };
   const run = queue.then(async () => {
     const c = await texCompiler(), t0 = performance.now();

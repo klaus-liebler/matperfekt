@@ -108,7 +108,16 @@ nur ein Hinweis). pdfLaTeX schreibt die Zuordnung bei jedem Lauf mit (`--synctex
 eines LaTeX-Dokuments im Hintergrund (mit niedriger Priorität; Wasm, Bündel und die Pakete dieses Dokuments, für die
 AALE-Vorlage ≈ 100 MB). Statusleiste und PDF-Ansicht zeigen den Fortschritt („TeX Live wird geladen … 23 / 60 MB“ mit
 Balken; die Gesamtgröße wächst, sobald weitere Dateien angefragt werden), danach „TeX Live bereit (offline verfügbar)“.
-Liegt TeX Live schon im Browser, steht sofort „bereit“ da. Schlägt das Laden fehl, nennt die Meldung den Grund, mit
+Liegt TeX Live schon im Browser, steht sofort „bereit“ da.
+
+Vorhandene Paper ohne `paper.mppaper.json` (z. B. aus einem anderen Repo geöffnet): Liegt die `.sty` einer Vorlage im
+Ordner und bindet das Dokument sie ein (`\usepackage{aale}`), gelten die TeX-Live-Pakete dieser Vorlage. Sprachen für
+babel (ngerman, english, french …) liest MatPerfekt aus den Optionen von Klasse, babel und den `.sty` (aale.sty setzt
+ngerman in die Klassenoptionen) und lädt das passende Paket vorab; sonst bricht babel mit „Unknown option 'ngerman'“ ab.
+EPS-Bilder ohne PDF daneben wandelt MatPerfekt beim Übersetzen (`logo.pdf`, `logo-eps-converted-to.pdf`). Doppelte
+Einträge in einer `.bib` übergeht es wie BibTeX (der erste gilt) und meldet sie als Hinweis; BibTeX-Warnungen (z. B. „empty
+year“) brechen nicht mehr ab (Siglum wertete jeden Exitcode ≠ 0 als Fehler; der Worker wird beim Laden korrigiert).
+Test: `web/test/e2e-paper-fcu.mjs` übersetzt das FCU-Paper aus factory_in_a_box in einem frischen Browserprofil. Schlägt das Laden fehl, nennt die Meldung den Grund, mit
 **Erneut versuchen**. „Übersetzen“ während des Ladens wartet und startet danach von selbst. Danach geht es ohne Netz in
 wenigen Sekunden; braucht ein Dokument später ein neues Paket, lädt es nach (wieder mit Fortschritt). Nach dem ersten
 Übersetzen übersetzt **Automatisch** 2 s nach jeder Änderung neu. Gibt es Fehler, bleibt das letzte gute PDF stehen.

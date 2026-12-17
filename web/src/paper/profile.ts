@@ -9,6 +9,10 @@ import type { GraphicLink } from './mp-graphics';
 export type Profile = typeof aale2027;
 export const PROFILES: Profile[] = [aale2027];
 export const profileById = (id: string | undefined) => PROFILES.find(p => p.id === id);
+/** Ohne paper.mppaper.json (z. B. ein vorhandenes Paper geöffnet): Vorlage an \usepackage{<stylePackage>} und der .sty im Ordner
+ *  erkennen, damit ihre TeX-Live-Pakete vorab geladen werden (sonst fehlen z. B. noto-serif.sty und ngerman.ldf, 17.12.2026) */
+export const profileOfSource = (text: string, files: string[]) =>
+  PROFILES.find(p => files.includes(`${p.stylePackage}.sty`) && new RegExp(`\\\\usepackage(\\[[^\\]]*\\])?\\{${p.stylePackage}\\}`).test(text));
 
 /** Editor-Zustand neben paper.tex (paper.mppaper.json) */
 /** graphics: verknüpfte MatPerfekt-Grafiken (paper/mp-graphics.ts); scripts: Skripte mit Paper.… (paper/paper-link.ts) */
