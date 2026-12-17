@@ -54,6 +54,18 @@ try {
   await page.waitForSelector('project-explorer [data-file="bild.png"]', { state: 'detached', timeout: 8000 });
   check(true, 'gelöschte Datei verschwindet aus der Dateiliste');
 
+  // Hochladen in den Baum: Datei auf einen Ordner ziehen
+  await page.evaluate(async () => { const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('Reload-Test'); const d = await root.getDirectoryHandle('bilder', { create: true }); const w = await (await d.getFileHandle('alt.png', { create: true })).createWritable(); await w.write('x'); await w.close(); });
+  await page.waitForSelector('project-explorer details[data-folder="bilder/"]', { timeout: 8000 });
+  await page.evaluate(() => {
+    const dt = new DataTransfer(); dt.items.add(new File(['png'], 'hochgeladen.png', { type: 'image/png' }));
+    const s = document.querySelector('project-explorer details[data-folder="bilder/"] > summary');
+    s.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
+    s.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
+  });
+  await page.waitForSelector('project-explorer [data-file="bilder/hochgeladen.png"]', { state: 'attached', timeout: 8000 });
+  check(true, 'Datei auf den Ordner „bilder“ gezogen: liegt in bilder/');
+
   // Skript ohne ungespeicherte Änderungen: neu laden
   await page.dblclick('project-explorer [data-file="skript.cs"]');
   await page.waitForSelector('script-app .monaco-editor');

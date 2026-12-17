@@ -124,6 +124,9 @@ nimmt den genannten Stil mit (`web/src/paper/bib-styles.ts`). Eine eigene `.bst`
 Breite (`0.8\textwidth`) und Label ein. SVG wird als PNG (2400 px breit) übernommen; für Vektorgrafik das Bild besser
 als PDF speichern. Die Vorlage nennt Abbildungen „Bild“.
 
+Dateien nur ablegen, ohne sie einzufügen: in der Dateiliste auf einen Ordner ziehen (z. B. `bilder`) – sie landen dort;
+auf eine Datei gezogen in deren Ordner, sonst im gezeigten Ordner. Danach bietet `\includegraphics{` sie im Quelltext an.
+
 ### MatPerfekt-Grafiken
 
 **LaTeX ▸ MatPerfekt-Grafik** holt ein Bild direkt aus dem Projekt, als PDF-Vektorgrafik in `bilder/`:

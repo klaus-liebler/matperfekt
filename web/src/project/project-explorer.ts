@@ -10,6 +10,7 @@ import { project } from './project';
 import { folderButtons } from './start-page';
 import { importMFiles, isMFile, pickAndImportM } from './m-import';
 import './project-explorer.css';
+import { log } from '../log';
 
 interface Folder { folders: Map<string, Folder>; files: string[] }
 export const KIND_ICON: Record<DocKind, IconName> = { model: 'simulator', script: 'terminal', blocks: 'build', device: 'device', plotstyle: 'theme', can: 'can', circuit: 'chip', schematic: 'power', paper: 'page' };
@@ -64,21 +65,37 @@ export class ProjectExplorer extends LitElement {
     this.addEventListener('dragleave', this.onDragLeave);
     this.addEventListener('drop', this.onDrop);
   }
+  /** Zielordner unter dem Mauszeiger: Ordner im Baum, Ordner einer Datei, sonst der gezeigte Ordner */
+  private dropTarget(e: DragEvent): { folder: string; el?: Element } {
+    const t = e.target as Element | null;
+    const file = t?.closest?.('[data-file]'), dir = t?.closest?.('[data-folder]');
+    if (file) { const f = file.getAttribute('data-file')!; return { folder: f.slice(0, f.lastIndexOf('/') + 1), el: file.closest('[data-folder]') ?? undefined }; }
+    if (dir) return { folder: dir.getAttribute('data-folder')!, el: dir };
+    return { folder: project.folder };
+  }
+  private marked?: Element;
+  private mark(el?: Element) { if (this.marked !== el) { this.marked?.classList.remove('pe-drop-here'); el?.classList.add('pe-drop-here'); this.marked = el; } }
   private onDragOver = (e: DragEvent) => {
     if (!e.dataTransfer?.types.includes('Files')) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = 'copy';
     this.classList.add('pe-drop');
+    this.mark(this.dropTarget(e).el);
   };
-  private onDragLeave = () => this.classList.remove('pe-drop');
+  private onDragLeave = (e: DragEvent) => { if (!this.contains(e.relatedTarget as Node | null)) { this.classList.remove('pe-drop'); this.mark(undefined); } };
   private onDrop = (e: DragEvent) => {
     this.classList.remove('pe-drop');
+    this.mark(undefined);
+    const target = this.dropTarget(e).folder;
     const all = [...e.dataTransfer?.files ?? []], m = all.filter(isMFile), other = all.filter(f => !isMFile(f));
     if (!all.length) return;
     e.preventDefault();
-    // .m-Dateien nach C# übersetzen, alle anderen in den gezeigten Ordner kopieren (vorhandene: fragen)
+    // .m-Dateien nach C# übersetzen, alle anderen in den Ordner unter dem Mauszeiger kopieren (vorhandene: fragen)
     if (m.length) void guarded('.m-Import', () => importMFiles(m).then(() => {}));
-    if (other.length && project.ready && !project.readOnly) void guarded('Dateien importieren', () => project.importFiles(other).then(() => {}));
+    if (other.length && project.ready && !project.readOnly) void guarded('Dateien importieren', async () => {
+      const n = await project.importFiles(other, target);
+      if (n) log('Projekt', `${n} Datei(en) nach „${target || project.name}“ kopiert`);
+    });
   };
   disconnectedCallback() { super.disconnectedCallback(); this.unsubscribe?.(); }
 
@@ -117,7 +134,7 @@ export class ProjectExplorer extends LitElement {
   }
 
   private renderFolder(d: Folder, path: string): TemplateResult {
-    return html`${[...d.folders].map(([name, sub]) => html`<details open><summary title="Doppelklick zeigt nur diesen Ordner" @dblclick=${() => this.go(`${path}${name}/`)}>${name}</summary>${this.renderFolder(sub, `${path}${name}/`)}</details>`)}
+    return html`${[...d.folders].map(([name, sub]) => html`<details open data-folder="${path}${name}/"><summary title="Doppelklick zeigt nur diesen Ordner" @dblclick=${() => this.go(`${path}${name}/`)}>${name}</summary>${this.renderFolder(sub, `${path}${name}/`)}</details>`)}
       ${d.files.map(f => this.renderFile(f))}`;
   }
 
@@ -145,7 +162,7 @@ export class ProjectExplorer extends LitElement {
         <button title="Neue Datei" @click=${() => void guarded('Datei anlegen', newFile)}>${icon('add', 18)}</button>
         <button title="Aktualisieren" @click=${() => void guarded('Aktualisieren', () => project.refresh())}>${icon('refresh', 18)}</button>
         <button class="pe-mimport" title=".m-Datei importieren: MATLAB-Skript nach C# übertragen (auch per Drag &amp; Drop auf die Liste)" @click=${() => void guarded('.m-Import', () => pickAndImportM().then(() => {}))}>${icon('import', 18)}</button>
-        ${project.readOnly ? nothing : html`<button class="pe-upload" title="Dateien vom Rechner hierher kopieren (auch per Drag &amp; Drop auf die Liste)" @click=${() => void guarded('Dateien importieren', () => project.pickImportFiles().then(() => {}))}>${icon('open', 18)}</button>`}
+        ${project.readOnly ? nothing : html`<button class="pe-upload" title="Dateien vom Rechner hierher kopieren (auch per Drag &amp; Drop: auf einen Ordner im Baum oder auf die Liste)" @click=${() => void guarded('Dateien importieren', () => project.pickImportFiles().then(() => {}))}>${icon('open', 18)}</button>`}
         <button class="pe-zip" title="Ganzen Ordner als ZIP herunterladen (Sicherung, Weitergabe)" @click=${() => void guarded('ZIP', () => project.downloadZip())}>${icon('download', 18)}</button>
         <button class="pe-close" @click=${() => void guarded('Ordner schließen', closeProject)}>Ordner schließen</button>
       </div>

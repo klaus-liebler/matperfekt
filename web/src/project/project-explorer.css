@@ -63,3 +63,4 @@ project-explorer.pe-drop { outline: 2px dashed var(--accent, #3b82f6); outline-o
 .pe-outline-list .pe-ol-2 { padding-left: 18px; }
 .pe-outline-list .pe-ol-3 { padding-left: 30px; }
 .pe-outline-list .pe-ol-4 { padding-left: 42px; }
+project-explorer .pe-drop-here > summary { background: color-mix(in srgb, var(--accent, #3b82f6) 18%, transparent); border-radius: 3px; }
