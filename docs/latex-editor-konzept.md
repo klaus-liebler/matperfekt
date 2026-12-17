@@ -269,7 +269,7 @@ Basis B1–B6 ≈ 16–21 Tage, mit E1–E3 ≈ 23–28 Tage. B1 allein ist scho
 
 **Textstatistik und Gliederung (wie Overleaf):** Statistik für `.tex`: Seiten (genau aus dem letzten PDF, sonst
 geschätzt), Absätze, Wörter, Buchstaben, ohne Befehle und Kommentare, getrennt nach Haupttext, Überschriften und
-Bildunterschriften; in der Statusleiste und als Dialog im Reiter LaTeX. Gliederung der Abschnitte unter dem Dateibaum im
+Bildunterschriften; in der Statusleiste und als Dialog im Reiter Formatierung. Gliederung der Abschnitte unter dem Dateibaum im
 Projekt-Explorer: Klick springt zur Stelle in der aktiven Ansicht, der aktuelle Abschnitt ist hervorgehoben.
 
 **Overleaf als Vorbild – nur Bedienung, kein Code.** Overleaf steht unter AGPL-3.0; MatPerfekt (EUPL-1.2) übernimmt
@@ -294,7 +294,7 @@ nur Funktionen und Bedienung, keinen Code (docs/entscheidungen.md, 17.12.2026).
 ### 10.2 Werte, Tabellen und Bilder aus MatPerfekt (Klaus, 17.12.2026; nach den Bildern/E1, Punkt 3 später)
 
 1. **Workspace-Werte als LaTeX-Makros** (umgesetzt 17.12.2026, „Ins Paper …“ in docs/latex-editor.md): Variable mit Makroname, Format und Einheit verknüpfen (Rechtsklick im
-   Workspace „Ins Paper“ oder Reiter LaTeX). MatPerfekt schreibt `werte.tex` mit `\newcommand{\Name}{Wert}` (deutsches
+   Workspace „Ins Paper“ oder Reiter Formatierung). MatPerfekt schreibt `werte.tex` mit `\newcommand{\Name}{Wert}` (deutsches
    Dezimalkomma); `paper.tex` bindet sie per `\input` ein, das Paper bleibt also ohne MatPerfekt übersetzbar.
    Bearbeiten zeigt das Makro als Marke mit dem aktuellen Wert; „Werte aktualisieren“ führt das verknüpfte Skript neu
    aus. Ebenso Matrizen/Tabellen (`tabular`) und Figures (Vektor-PDF, E1). Verknüpfungen in der Zustandsdatei des Editors.

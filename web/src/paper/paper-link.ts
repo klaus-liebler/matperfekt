@@ -2,12 +2,12 @@
 // Werte stehen als \newcommand in werte.tex (paper.tex bindet sie mit \input{werte} ein, bleibt also ohne MatPerfekt
 // übersetzbar), Tabellen in tabellen/<label>.tex, Diagramme als PDF in bilder/<label>.pdf. Das Skript wird in
 // paper.mppaper.json vermerkt (scripts), Diagramme zusätzlich als verknüpfte Grafik (graphics): „Aktualisieren“ im
-// Reiter LaTeX lässt die Skripte noch einmal laufen.
+// Reiter Formatierung lässt die Skripte noch einmal laufen.
 import type { PaperOp } from '../script/host';
 import type { GraphicLink } from './mp-graphics';
 
 export const VALUES_FILE = 'werte.tex';
-const HEAD = '% Werte aus MatPerfekt (Paper.Value in Skripten; Reiter LaTeX ▸ Aktualisieren schreibt die Datei neu).\n% Im Text: \\Name{} oder in Formeln \\Name. Von Hand geänderte Werte überschreibt der nächste Lauf.\n';
+const HEAD = '% Werte aus MatPerfekt (Paper.Value in Skripten; Reiter Formatierung ▸ Aktualisieren schreibt die Datei neu).\n% Im Text: \\Name{} oder in Formeln \\Name. Von Hand geänderte Werte überschreibt der nächste Lauf.\n';
 
 export interface PaperValue { tex: string; script?: string }
 
@@ -68,7 +68,7 @@ export function planPaper(ops: PaperOp[], state: { values: Map<string, PaperValu
     if (op.op === 'value') {
       const old = values.get(op.name);
       if (old?.tex !== op.tex || old.script !== script) { values.set(op.name, { tex: op.tex, script }); changedValues = true; }
-      if (!old && !used(`\\${op.name}`)) notes.push(`Paper: Wert \\${op.name} = ${valueDisplay(op.tex)} in werte.tex, im Text mit \\${op.name}{} einsetzen (Reiter LaTeX ▸ Wert)`);
+      if (!old && !used(`\\${op.name}`)) notes.push(`Paper: Wert \\${op.name} = ${valueDisplay(op.tex)} in werte.tex, im Text mit \\${op.name}{} einsetzen (Reiter Formatierung ▸ Wert)`);
     } else if (op.op === 'table') {
       const file = `tabellen/${op.label}.tex`;
       files.push([file, op.tex]);
@@ -79,7 +79,7 @@ export function planPaper(ops: PaperOp[], state: { values: Map<string, PaperValu
       const link: GraphicLink = { file, source: { kind: 'figure', script: script ?? '', figure: op.figure, width: op.width, height: op.height } };
       const i = graphics.findIndex(g => g.file === file);
       if (script) { if (i >= 0) graphics[i] = link; else graphics.push(link); }
-      if (!used(file) && !used(`bilder/${op.label}}`)) notes.push(`Paper: Bild ${file} geschrieben, einfügen mit Reiter LaTeX ▸ Bild oder \\includegraphics{${file}}, Label fig:${op.label}`);
+      if (!used(file) && !used(`bilder/${op.label}}`)) notes.push(`Paper: Bild ${file} geschrieben, einfügen mit Reiter Formatierung ▸ Bild oder \\includegraphics{${file}}, Label fig:${op.label}`);
     } else compile = true;
   }
   const scripts = script && ops.some(o => o.op !== 'compile') && !state.scripts.includes(script) ? [...state.scripts, script] : state.scripts;

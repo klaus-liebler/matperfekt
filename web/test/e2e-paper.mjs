@@ -58,7 +58,8 @@ try {
   const files = await page.evaluate(async () => { const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('LaTeX-Test'); const d = await root.getDirectoryHandle('Paper'); const out = []; for await (const [n] of d.entries()) out.push(n); return out.sort(); });
   check(['aale.sty', 'logo.eps', 'logo.pdf', 'paper.tex', 'literatur.bib', 'paper.mppaper.json', 'warn.pdf', 'Logos_Lizenz'].every(f => files.includes(f)), `Dateien im Ordner: ${files.join(', ')}`);
   const tabs = await page.$$eval('.rb-tab', t => t.map(x => x.textContent.trim()));
-  check(tabs.at(-1) === 'LaTeX' && tabs.includes('Dokument'), `Reiter „LaTeX“ ganz rechts (${tabs.join(' | ')})`);
+  const activeTab = await page.evaluate(() => document.querySelector('.rb-tab[aria-selected="true"], .rb-tab.active, .rb-tab.on')?.textContent?.trim());
+  check(tabs.join(' | ') === 'Start | Apps | Ansicht | Dokument | Formatierung' && activeTab === 'Dokument', `Reiter: ${tabs.join(' | ')}, gewählt: ${activeTab}`);
   check(await page.locator('.pp-raw').count() > 0 && await page.locator('.pp-math').count() > 0 && await page.locator('.pp-figure').count() > 0, 'WYSIWYG: LaTeX-Blöcke, Formeln und Bilder');
   const title = await page.inputValue('.pp-front-title');
   check(title.length > 3, `Titelei als Formular (Titel „${title}“)`);
@@ -100,7 +101,7 @@ try {
   await page.fill('dialog[open] textarea', '@article{test2026,\n  author = {Muster, Max},\n  title = {Ein Testartikel},\n  journal = {Testzeitschrift},\n  year = {2026}\n}\n');
   await page.click('dialog[open] button:text-is("Einfügen")');
   await caretEnd('Lorem ipsum');
-  await tab('LaTeX').click();
+  await tab('Formatierung').click();
   await cmd('Zitieren').click();
   await page.click('dialog[open] [role=option]:has-text("test2026")');
   await page.click('dialog[open] button:text-is("Zitieren")');
@@ -114,7 +115,7 @@ try {
   await page.keyboard.type('fett');
   await page.waitForFunction(() => document.querySelector('latex-app').doc.text.includes('\\textbf{fett}'), null, { timeout: 5000 })
     .catch(async e => { console.log((await app()).text.split('\n').filter(l => l.includes('fett') || l.includes('Zusatz')).join('\n')); throw e; });
-  check(true, 'Fett aus dem Reiter LaTeX: \\textbf{fett}');
+  check(true, 'Fett aus dem Reiter Formatierung: \\textbf{fett}');
 
   const before = (await page.evaluate(() => document.querySelector('latex-app').doc.pdfAt));
   await tab('Dokument').click();
@@ -148,7 +149,7 @@ try {
   check(await page.evaluate(() => document.querySelector('latex-app .la-pdf').scrollTop) > 100, 'Klick blättert in der PDF-Vorschau zum Abschnitt');
   const words = await page.evaluate(() => [...document.querySelectorAll('ui-status-bar span, .status-bar span, footer span')].map(x => x.textContent).find(t => / Wörter$/.test(t ?? '')));
   check(!!words, `Statusleiste: ${words}`);
-  await tab('LaTeX').click();
+  await tab('Formatierung').click();
   await cmd('Statistik').click();
   const stats = await page.locator('dialog.ui-dialog[open]').textContent();
   check(/Haupttext: \d+ Wörter/.test(stats) && /Seiten: \d/.test(stats) && /Bild- und Tabellenunterschriften/.test(stats), 'Dialog Textstatistik (Seiten genau, Wörter nach Teilen)');
@@ -178,7 +179,7 @@ try {
   await page.fill('dialog[open] textarea', '@book{lunze2020,\n  author = {Lunze, Jan},\n  title = {Regelungstechnik 1},\n  publisher = {Springer Vieweg},\n  year = {2020}\n}\n');
   await page.click('dialog[open] button:text-is("Einfügen")');
   await caretEnd('Hier beginnt');
-  await tab('LaTeX').click();
+  await tab('Formatierung').click();
   await cmd('Zitieren').click();
   await page.click('dialog[open] [role=option]:has-text("lunze2020")');
   await page.click('dialog[open] button:text-is("Zitieren")');
@@ -190,7 +191,7 @@ try {
   check(!/Citation `lunze2020'.*undefined/.test(s.log) && !s.checks.some(p => p.message.includes('lunze2020')), 'BibTeX: Zitat lunze2020 aufgelöst');
   check(s.text.includes('\\bibliographystyle{gerunsrt}'), 'Gerüst mit Literaturstil gerunsrt (Vorgabe AALE, .bst aus tex/…/bst/)');
   // Literaturstil wechseln: IEEEtran (nicht im Bündel), übersetzen
-  await tab('LaTeX').click();
+  await tab('Formatierung').click();
   await cmd('Literaturstil').click();
   await page.click('dialog[open] [role=option]:has-text("IEEEtran")');
   await page.click('dialog[open] button:text-is("Übernehmen")');
@@ -226,7 +227,7 @@ try {
   await page.click('.pp-table tr:nth-child(3) td:nth-child(2)');
   await page.keyboard.press('End');
   await page.keyboard.type(' (2023)');
-  await tab('LaTeX').click();
+  await tab('Formatierung').click();
   await cmd('Zeile einfügen').click();
   await page.keyboard.type('Neu');
   await page.keyboard.press('Tab');
@@ -308,7 +309,7 @@ try {
   await cmd('Bearbeiten').click();
   await caretEnd('');
   for (const f of ['regelkreis.mpm.json', 'teiler.mpsch', 'sprung.cs']) {
-    await tab('LaTeX').click();
+    await tab('Formatierung').click();
     await cmd('MatPerfekt-Grafik').click();
     await page.click(`dialog[open] [role=option]:has-text("${f}")`);
     await page.click('dialog[open] button:text-is("Weiter")');
@@ -354,7 +355,7 @@ try {
   await page.evaluate(() => { const d = document.querySelector('latex-app').doc; d.text = d.text.replace('\\section{Literatur}', 'Verstärkung $K_p = \\Kp$, Strecke $G(s) = \\Gs$, Tabelle~\\ref{tab:pole}.\n\n\\input{tabellen/pole}\n\n\\section{Literatur}'); });
   await cmd('Bearbeiten').click();
   await caretEnd('');
-  await tab('LaTeX').click();
+  await tab('Formatierung').click();
   await cmd('Wert').click();
   await page.click('dialog[open] [role=option]:has-text("Kp")');
   await page.click('dialog[open] button:text-is("Einfügen")');

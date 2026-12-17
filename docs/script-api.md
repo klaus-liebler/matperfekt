@@ -1115,7 +1115,7 @@ Title("Überschwingen in %, Anregelzeit, Ausregelzeit in s");
 ## Ergebnisse ins LaTeX-Paper (Latex, Paper)
 
 Ein Skript schreibt Zahlen, Tabellen und Diagramme in das Paper, das in der App „LaTeX“ offen ist (Hilfe:
-`docs/latex-editor.md`). Das Skript wird im Paper vermerkt; **LaTeX ▸ Aktualisieren** lässt es noch einmal laufen, die
+`docs/latex-editor.md`). Das Skript wird im Paper vermerkt; **Formatierung ▸ Aktualisieren** lässt es noch einmal laufen, die
 Werte im Text und die Bilder ändern sich mit.
 
 | MATLAB | MatPerfekt |
@@ -1123,7 +1123,7 @@ Werte im Text und die Bilder ändern sich mit.
 | `latex(sym(A))` | `Latex(A)` für Zahl, Vektor, Matrix, `Tf` (Bruch in s oder z, Totzeit als e-Funktion) und `Ss` (A, B, C, D). Zahlen mit Dezimalkomma (`2{,}5`), 5 signifikante Stellen oder `Latex(x, "%.2f")`. Matrizen wie MATLAB: `\left(\begin{array}{cc} 1 & 2\\ 3 & 4 \end{array}\right)`. |
 | – | `Paper.Value("Kp", kp, "%.2f", "s")`: Makro `\Kp` in `werte.tex` (`\newcommand`), im Text `\Kp{}`, in Formeln `\Kp`. `paper.tex` bindet `werte.tex` mit `\input{werte}` ein und bleibt ohne MatPerfekt übersetzbar. Einheit mit schmalem Abstand. `Paper.Value("Gs", Latex(G))` legt LaTeX-Text ab. Namen nur aus Buchstaben (LaTeX). |
 | – | `Paper.Table("messung", M, kopf, "Unterschrift", "%.3f")` oder mit einer Tabelle aus `Readtable`: `table` mit `tabular` in `tabellen/messung.tex`, einbinden mit `\input{tabellen/messung}`, Verweis `\ref{tab:messung}`. `Paper.TableTex(…)` liefert nur den Text. |
-| `exportgraphics` | `Paper.Figure("sprung")` (aktuelle Figure) oder `Paper.Figure(2, "sprung", 560, 300)`: PDF-Vektorgrafik `bilder/sprung.pdf`, verknüpft; einfügen mit LaTeX ▸ Bild oder `\includegraphics{bilder/sprung.pdf}`. |
+| `exportgraphics` | `Paper.Figure("sprung")` (aktuelle Figure) oder `Paper.Figure(2, "sprung", 560, 300)`: PDF-Vektorgrafik `bilder/sprung.pdf`, verknüpft; einfügen mit Formatierung ▸ Bild oder `\includegraphics{bilder/sprung.pdf}`. |
 | – | `Paper.Compile()`: Paper nach dem Lauf übersetzen, Fehler und Seitenzahl im Command Window. |
 
 Ohne offenes Paper melden die `Paper.…`-Befehle „Kein Paper offen“. Was neu ins Paper kommt und noch nicht im Text

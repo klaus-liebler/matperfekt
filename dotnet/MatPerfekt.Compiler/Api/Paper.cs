@@ -88,7 +88,7 @@ namespace MatPerfekt.Scripting
 
     /// <summary>
     /// Ergebnisse in das offene LaTeX-Paper schreiben (App „LaTeX“). Das Skript wird mit dem Paper verknüpft:
-    /// „Aktualisieren“ im Reiter LaTeX lässt es noch einmal laufen.
+    /// „Aktualisieren“ im Reiter Formatierung lässt es noch einmal laufen.
     /// </summary>
     public static class Paper
     {
@@ -150,7 +150,7 @@ namespace MatPerfekt.Scripting
 
         /// <summary>
         /// Diagramm als PDF-Vektorgrafik in bilder/&lt;label&gt;.pdf (Figure nr ab 1, 0: aktuelle Figure) mit Verknüpfung;
-        /// im Paper als Bild einfügen (Reiter LaTeX ▸ Bild oder \includegraphics), Querverweis \ref{fig:&lt;label&gt;}.
+        /// im Paper als Bild einfügen (Reiter Formatierung ▸ Bild oder \includegraphics), Querverweis \ref{fig:&lt;label&gt;}.
         /// width: Breite in Pixeln, cellHeight: Höhe eines Teilbilds.
         /// </summary>
         public static void Figure(int nr, string label, int width = 560, int cellHeight = 300)

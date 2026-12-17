@@ -86,12 +86,16 @@ export class StudioApp extends LitElement implements WorkspaceApp {
     if (d !== this.front) {
       this.front = d;
       // Zum Dokument gehört sein Reiter. Eingeklappt bleibt das Ribbon zu.
-      if (d) void this.updateComplete.then(() => setTimeout(() => {
+      // Der Editor kann seine Reiter später liefern (LaTeX lädt als eigener Chunk): bis dahin kurz warten
+      const pick = (tries: number) => {
         if (documents.front !== d || document.querySelector('.shell-ribbon-collapsed')) return;
-        // Kontextreiter (z. B. Schaltplan) stehen ganz rechts: den ersten Reiter des Dokuments über seine Beschriftung suchen
+        // Dokumentreiter können rechts stehen (LaTeX: Dokument hinter Ansicht): den ersten über seine Beschriftung suchen
         const first = this.ribbon?.find(t => t.id !== 'model-hw' && t.id !== 'device-hw')?.label, tabs = [...document.querySelectorAll<HTMLElement>('.rb-tab')];
-        (tabs.find(t => first && t.textContent?.trim() === first) ?? tabs[1])?.click();
-      }));
+        const tab = tabs.find(t => first && t.textContent?.trim() === first);
+        if (!tab && tries > 0) { setTimeout(() => pick(tries - 1), 100); return; }
+        (tab ?? tabs[1])?.click();
+      };
+      if (d) void this.updateComplete.then(() => setTimeout(() => pick(30)));
     }
     this.publish();
   }
@@ -120,13 +124,14 @@ export class StudioApp extends LitElement implements WorkspaceApp {
       this.startState = state;
       // „Hardware“ und „Apps“ stehen hinten (Lernen ist eine App, Klaus 17.12.2026): der erste Reiter des Dokuments bleibt der zweite (siehe sync).
       // Der Hardware-Teil eines Modells (model-hw) bzw. des Gerätemonitors (device-hw, CAN) geht im immer sichtbaren Reiter „Hardware“ auf.
-      // Der Reiter „LaTeX“ (Formatierungen des LaTeX-Editors) steht ganz rechts (Klaus, 16.12.2026).
-      const hw = tabs?.find(t => t.id === 'model-hw' || t.id === 'device-hw'), latex = tabs?.find(t => t.id === 'latex');
-      const rest = (tabs ?? []).filter(t => t !== hw && t !== latex);
+      // LaTeX-Dokument: „Dokument“ und „Formatierung“ sind LaTeX-eigen und stehen rechts hinter „Ansicht“
+      // (Start · Apps · Ansicht · Dokument · Formatierung; Klaus, 16. und 17.12.2026).
+      const hw = tabs?.find(t => t.id === 'model-hw' || t.id === 'device-hw'), latex = (tabs ?? []).filter(t => t.id === 'latex-doc' || t.id === 'latex');
+      const rest = (tabs ?? []).filter(t => t !== hw && !latex.includes(t));
       // Ohne Bezug zur Hardware (LaTeX-Dokument, Plot-Stil, SPICE-Schaltung und -Schaltplan) kein Reiter „Hardware“
       // (Klaus, 17.12.2026: Reiter je Dateityp einheitlich, Liste in docs/ribbon-vorschlag.md)
       const noHw = this.kind === 'paper' || this.kind === 'plotstyle' || this.kind === 'circuit' || this.kind === 'schematic';
-      setAppRibbon(this, [this.start(), ...rest, ...(noHw ? [] : [this.hardwareTab(hw)]), appsTab(), this.viewTab(), ...(latex ? [latex] : [])]);
+      setAppRibbon(this, [this.start(), ...rest, ...(noHw ? [] : [this.hardwareTab(hw)]), appsTab(), this.viewTab(), ...latex]);
     }
     const status = this.view ? appStatusOf(this.view) : { text: project.ready ? 'Keine Datei geöffnet' : 'Kein Ordner geöffnet', kind: 'idle' as const };
     if (status && (status !== this.status) && !(status.text === this.status?.text && status.kind === this.status.kind && !status.extra && !this.status.extra)) {

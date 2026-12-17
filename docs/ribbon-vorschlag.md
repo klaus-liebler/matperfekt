@@ -19,7 +19,7 @@ Kontextreiter** (farbig, ganz rechts: hängen von Ansicht oder Auswahl ab). Gepr
 | CAN-Messung `.mpcan.json` | Start · CAN · Hardware · Apps · Ansicht (+ Kontextreiter Trace in der Trace-Ansicht) |
 | Schaltung `.cir` (SPICE) | Start · Schaltung · Apps · Ansicht |
 | Schaltplan `.mpsch` | Start · Schaltplan · Apps · Ansicht (vorher Kontextreiter hinter Ansicht) |
-| LaTeX `.tex` | Start · Dokument · Apps · Ansicht · LaTeX (Kontextreiter mit den Formatierungen) |
+| LaTeX `.tex` | Start · Apps · Ansicht · Dokument · Formatierung (beide LaTeX-eigen, rechts als Kontextreiter; „Dokument“ wird beim Öffnen gewählt; Klaus, 17.12.2026) |
 | Gerätemonitor | Start · Hardware (mit Gruppe CAN) · Apps · Ansicht |
 
 Geändert: Hardware fehlt bei Plot-Stil, Schaltung, Schaltplan und LaTeX (kein Bezug zu einem Board); „Schaltplan“ steht

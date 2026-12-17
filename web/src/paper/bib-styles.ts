@@ -1,4 +1,4 @@
-// BibTeX-Stile für die Auswahl „Literaturstil“ (Reiter LaTeX). bundled: liegt in den Bündeln von Siglum; sonst liegt die
+// BibTeX-Stile für die Auswahl „Literaturstil“ (Reiter Formatierung). bundled: liegt in den Bündeln von Siglum; sonst liegt die
 // .bst unverändert unter tex/<Kennung>/bst/ (scripts/fetch-tex.mjs, Pakete mit "bst" in tex-runtime.json) und kommt beim
 // Übersetzen dazu, wenn \bibliographystyle sie nennt (tex-engine.ts). natbib: der Stil braucht \usepackage{natbib}.
 

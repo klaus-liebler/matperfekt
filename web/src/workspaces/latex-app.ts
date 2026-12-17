@@ -603,7 +603,7 @@ export class LatexApp extends LitElement implements WorkspaceApp {
     if (this.mode === 'wysiwyg') this.editor?.insertCite(key); else this.snippet(`\\cite{${key}}`);
   }
 
-  /** Reiter LaTeX ▸ Literaturstil: \bibliographystyle setzen (bib-styles.ts) */
+  /** Reiter Formatierung ▸ Literaturstil: \bibliographystyle setzen (bib-styles.ts) */
   private async bibStyle() {
     const d = this.doc;
     if (!d) return;
@@ -772,7 +772,8 @@ export class LatexApp extends LitElement implements WorkspaceApp {
       withIcon({ id: `la-${id}`, label, icon: 'add', size, disabled: !fmt, title, run: () => (w ? wy() : source()) });
     void this.tick;
     return [
-      { id: 'latex-doc', label: 'Dokument', groups: [
+      // Beide Reiter stehen hinter „Ansicht“ (studio-app): Start · Apps · Ansicht · Dokument · Formatierung
+      { id: 'latex-doc', label: 'Dokument', contextual: { color: '#0f766e' }, groups: [
         { label: 'Ansicht', commands: [view('wysiwyg'), view('source'), view('pdf')] },
         { label: 'Übersetzen', commands: [
           withIcon({ id: 'la-compile', label: 'Übersetzen', icon: 'run', disabled: none, title: 'Mit pdfLaTeX und BibTeX übersetzen (F5); TeX Live lädt der Browser beim ersten Öffnen im Hintergrund (≈ 100 MB, danach offline)', run: () => void this.compile() }),
@@ -793,8 +794,8 @@ export class LatexApp extends LitElement implements WorkspaceApp {
           withIcon({ id: 'la-template', label: 'Vorlage laden', icon: 'import', size: 'small', title: 'Vorlagen-ZIP der Tagung (neu) laden; sie bleibt in diesem Browser', run: () => void guarded('Vorlage laden', async () => { await importTemplate(); }) }),
         ] },
       ] },
-      // Ganz rechts: alle Formatierungen (als Kontextreiter hinter „Ansicht“)
-      { id: 'latex', label: 'LaTeX', contextual: { color: '#0f766e' }, groups: [
+      // Ganz rechts: alle Formatierungen
+      { id: 'latex', label: 'Formatierung', contextual: { color: '#0f766e' }, groups: [
         { label: 'Schrift', commands: [
           mark('bold', 'Fett', 'textbf', 'Strg+B'), mark('italic', 'Kursiv', 'emph', 'Strg+I'), mark('underline', 'Unterstrichen', 'underline', 'Strg+U'),
           mark('smallcaps', 'Kapitälchen', 'textsc'), mark('code', 'Schreibmaschine', 'texttt'), mark('sup', 'Hochgestellt', 'textsuperscript'), mark('sub', 'Tiefgestellt', 'textsubscript'),
@@ -941,7 +942,7 @@ export class LatexApp extends LitElement implements WorkspaceApp {
   protected willUpdate() {
     this.publishOutline();
     const d = this.doc, limit = d?.profile?.pageLimit, st = this.stats();
-    const words = st ? html`<span title="Wörter ohne Befehle, Formeln und Zitate (LaTeX ▸ Statistik)">${st.main.words + st.headings.words + st.captions.words + st.footnotes.words} Wörter</span>` : nothing;
+    const words = st ? html`<span title="Wörter ohne Befehle, Formeln und Zitate (Formatierung ▸ Statistik)">${st.main.words + st.headings.words + st.captions.words + st.footnotes.words} Wörter</span>` : nothing;
     const estimate = st && !d?.pages ? html`<span title="Geschätzt aus dem Text; genau nach dem Übersetzen">≈ ${String(st.pages).replace('.', ',')}${limit ? ` / ${limit}` : ''} Seiten</span>` : nothing;
     const errors = d?.problems.filter(p => p.severity === 'error').length ?? 0, warnings = (d?.problems.length ?? 0) - errors + this.checks.length;
     const pages = d?.pages ? html`<span class=${limit && d.pages > limit ? 'la-over' : ''} title="Seitenzahl des letzten PDF${limit ? `, erlaubt ${limit}` : ''}">${d.pages}${limit ? ` / ${limit}` : ''} Seiten</span>` : nothing;

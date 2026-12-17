@@ -305,7 +305,7 @@ class InlineView implements NodeView {
       default: {
         // Wert aus werte.tex (\Kp{} oder \Kp): Marke mit dem aktuellen Wert
         const m = /^\\([A-Za-z]+)(\{\})?$/.exec(String(a.tex).trim()), v = m && this.ctx.value?.(m[1]);
-        if (v) { d.textContent = valueDisplay(v.tex); d.classList.add('pp-value'); d.title = `\\${m![1]} = ${valueDisplay(v.tex)}${v.script ? ` (aus ${v.script}; Reiter LaTeX ▸ Aktualisieren)` : ''}`; return; }
+        if (v) { d.textContent = valueDisplay(v.tex); d.classList.add('pp-value'); d.title = `\\${m![1]} = ${valueDisplay(v.tex)}${v.script ? ` (aus ${v.script}; Reiter Formatierung ▸ Aktualisieren)` : ''}`; return; }
         d.textContent = a.tex; d.title = 'LaTeX im Text (Doppelklick: bearbeiten)';
       }
     }
@@ -494,7 +494,7 @@ export class PaperEditor {
   /** LaTeX-Text und Zeilen der Blöcke */
   serialize() { return serialize(this.view.state.doc.toJSON()); }
 
-  // ── Befehle (Reiter „LaTeX“) ──
+  // ── Befehle (Reiter „Formatierung“) ──
   /** Erst fokussieren: sonst setzt der Fokuswechsel die Auswahl neu und vergisst gemerkte Auszeichnungen (Fett vor dem Tippen) */
   run(cmd: Command) { this.view.focus(); cmd(this.view.state, this.view.dispatch); }
   can(cmd: Command) { return cmd(this.view.state); }

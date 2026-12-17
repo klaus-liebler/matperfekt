@@ -22,6 +22,10 @@ Das Beispiel der Vorlage bindet ein Bild `warn` ein, das nicht in der ZIP liegt:
 
 ## Drei Ansichten
 
+Die Reiter bei einem LaTeX-Dokument: **Start · Apps · Ansicht · Dokument · Formatierung**. „Dokument“ (Ansicht,
+Übersetzen, Literatur, Ausgabe, Vorlage) und „Formatierung“ (Schrift, Absatz, Einfügen …) gehören nur zu LaTeX und stehen
+darum rechts; beim Öffnen ist „Dokument“ gewählt.
+
 Umschalten im Reiter **Dokument ▸ Ansicht**:
 
 - **Bearbeiten** (Vorgabe): das Dokument wie gesetzt, mit nummerierten Abschnitten, Formeln (KaTeX), Bildern, Zitaten
@@ -56,12 +60,12 @@ geschrieben (ein geänderter Absatz steht danach in einer Zeile).
   Zeile, PDF-Vorschau: zur Seite mit dem Abschnitt, gesucht mit seiner Nummer). Der Abschnitt an der Schreibmarke bzw.
   oben in der PDF-Vorschau ist hervorgehoben. „Gliederung“ klappt die Liste ein und aus.
 - **Textstatistik** (wie „Word Count“): Die Statusleiste zeigt die Wörter und vor dem ersten Übersetzen geschätzte
-  Seiten. **LaTeX ▸ Text ▸ Statistik** zeigt Seiten (genau aus dem letzten PDF, sonst geschätzt), Absätze, Abschnitte,
+  Seiten. **Formatierung ▸ Text ▸ Statistik** zeigt Seiten (genau aus dem letzten PDF, sonst geschätzt), Absätze, Abschnitte,
   Bilder, Tabellen, Formeln, Zitate sowie Wörter und Buchstaben getrennt nach Haupttext, Überschriften (mit Titel),
   Bild- und Tabellenunterschriften und Fußnoten. Nicht gezählt werden Befehle, Kommentare, Formeln, Zitate, Verweise und
   das Literaturverzeichnis.
 
-## Formatieren: Reiter „LaTeX“ (ganz rechts)
+## Formatieren: Reiter „Formatierung“ (ganz rechts)
 
 | Gruppe | Befehle | Tasten |
 |---|---|---|
@@ -92,7 +96,7 @@ In der Quelltext-Ansicht fügen dieselben Befehle das LaTeX ein bzw. rahmen die 
 ## Quelle ⇄ PDF (SyncTeX)
 
 Wie in Overleaf: **Doppelklick ins PDF** springt im Quelltext an die Zeile von `paper.tex`, die die Stelle erzeugt hat.
-**LaTeX ▸ Im PDF zeigen** (Strg+Alt+J) zeigt die Zeile der Schreibmarke in der PDF-Vorschau und markiert sie kurz; aus
+**Formatierung ▸ Im PDF zeigen** (Strg+Alt+J) zeigt die Zeile der Schreibmarke in der PDF-Vorschau und markiert sie kurz; aus
 „Bearbeiten“ den Abschnitt an der Schreibmarke. Ist das PDF älter als der Text, wird vorher übersetzt (beim Doppelklick
 nur ein Hinweis). pdfLaTeX schreibt die Zuordnung bei jedem Lauf mit (`--synctex=-1`); gelesen wird sie in
 `web/src/paper/synctex.ts`. Stellen aus der Vorlage oder dem Literaturverzeichnis (`.bbl`) haben keine Zeile in
@@ -130,12 +134,12 @@ Sprachen: Paket unter `packages` mit `"formatOnly": true`, Zeilen für `language
 
 **Dokument ▸ Literatur einfügen** nimmt fertige BibTeX-Einträge entgegen (z. B. aus Google Scholar „Zitieren ▸ BibTeX“,
 IEEE Xplore, Springer Link, Zotero) und hängt sie an `literatur.bib` an; Einträge mit schon vorhandenem Schlüssel werden
-übersprungen. **LaTeX ▸ Zitieren** wählt eine Quelle aus der Liste; ein zweites Zitieren direkt dahinter kommt in
+übersprungen. **Formatierung ▸ Zitieren** wählt eine Quelle aus der Liste; ein zweites Zitieren direkt dahinter kommt in
 dasselbe `\cite{a,b}`. Das Gerüst nutzt den BibTeX-Stil `gerunsrt` (Klaus, 17.12.2026): Nummern in Zitierreihenfolge wie
 im Beispiel der Vorlage, deutsche Wörter („und“, „Hrsg.“). Die AALE-Vorlage bringt keinen Stil mit; ihr Beispiel führt die
 Literatur von Hand (`thebibliography`, [1], [2] …).
 
-**Literaturstil** (Reiter LaTeX) setzt `\bibliographystyle`:
+**Literaturstil** (Reiter Formatierung) setzt `\bibliographystyle`:
 
 | Gruppe | Stile |
 |---|---|
@@ -152,7 +156,7 @@ nimmt den genannten Stil mit (`web/src/paper/bib-styles.ts`). Eine eigene `.bst`
 
 ## Bilder
 
-**LaTeX ▸ Bild** (oder Ziehen ins Dokument, Einfügen aus der Zwischenablage) übernimmt PNG, JPG, PDF und SVG nach
+**Formatierung ▸ Bild** (oder Ziehen ins Dokument, Einfügen aus der Zwischenablage) übernimmt PNG, JPG, PDF und SVG nach
 `bilder/` im Ordner des Dokuments (Dateinamen ohne Leerzeichen und Umlaute) und fügt eine Abbildung mit Unterschrift,
 Breite (`0.8\textwidth`) und Label ein. SVG wird als PNG (2400 px breit) übernommen; für Vektorgrafik das Bild besser
 als PDF speichern. Die Vorlage nennt Abbildungen „Bild“.
@@ -162,7 +166,7 @@ auf eine Datei gezogen in deren Ordner, sonst im gezeigten Ordner. Danach bietet
 
 ### MatPerfekt-Grafiken
 
-**LaTeX ▸ MatPerfekt-Grafik** holt ein Bild direkt aus dem Projekt, als PDF-Vektorgrafik in `bilder/`:
+**Formatierung ▸ MatPerfekt-Grafik** holt ein Bild direkt aus dem Projekt, als PDF-Vektorgrafik in `bilder/`:
 
 | Quelle | Was entsteht |
 |---|---|
@@ -170,7 +174,7 @@ auf eine Datei gezogen in deren Ordner, sonst im gezeigten Ordner. Danach bietet
 | Blockschaltbild (`.mpm.json`) | Das Modell wie im Versuchsfenster gezeichnet: ohne Griffe, Werte und Markierung, auf seine Ausdehnung zugeschnitten. |
 | Schaltplan (`.mpsch`) | Das ganze Blatt wie beim SVG-Export. |
 
-Die Verknüpfung steht in `paper.mppaper.json` (`graphics`: PDF-Datei und Quelle). **LaTeX ▸ Grafiken aktualisieren**
+Die Verknüpfung steht in `paper.mppaper.json` (`graphics`: PDF-Datei und Quelle). **Formatierung ▸ Grafiken aktualisieren**
 erzeugt alle verknüpften Grafiken neu (jedes Skript läuft dabei einmal, auch wenn mehrere seiner Figures im Paper
 stehen); Fehler einzelner Quellen meldet ein Dialog, die übrigen werden trotzdem geschrieben.
 
@@ -184,7 +188,7 @@ als PDF.
 
 Skripte schreiben Ergebnisse mit `Paper.Value`, `Paper.Table` und `Paper.Figure` ins offene Paper (docs/script-api.md):
 Werte als `\newcommand` in `werte.tex` (im Text `\Name{}`, in Formeln `\Name`), Tabellen nach `tabellen/<label>.tex`,
-Diagramme als PDF nach `bilder/`. **LaTeX ▸ Wert** setzt einen vorhandenen Wert ein, **Aktualisieren** lässt die
+Diagramme als PDF nach `bilder/`. **Formatierung ▸ Wert** setzt einen vorhandenen Wert ein, **Aktualisieren** lässt die
 verknüpften Skripte noch einmal laufen.
 
 Ohne Code: **Rechtsklick auf eine Variable im Workspace ▸ Ins Paper …** (auch Menütaste oder Umschalt+F10). Der Dialog
@@ -203,7 +207,7 @@ Command Window sind mit keinem Skript verknüpft; „Aktualisieren“ ändert si
 
 ### Wertliste
 
-**LaTeX ▸ Wertliste** öffnet unten eine Liste aller Makros aus `werte.tex`: Makro, Wert, Quelle (Skript), Stand und wie
+**Formatierung ▸ Wertliste** öffnet unten eine Liste aller Makros aus `werte.tex`: Makro, Wert, Quelle (Skript), Stand und wie
 oft das Makro im Text steht („nicht benutzt“, wenn gar nicht; Kommentare zählen nicht). Ein Klick setzt `\Name{}` an der
 Schreibmarke ein. Der Stand:
 
