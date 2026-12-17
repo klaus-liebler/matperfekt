@@ -133,6 +133,7 @@ Object.assign(RIBBON_ICONS, {
   'Zitieren': glyph('[1]', { size: 15, fill: BD }),
   'Literatur einfügen': page(`<text x="16" y="15" text-anchor="middle" font-family="Consolas, monospace" font-size="7" font-weight="700" fill="${OD}">@bib</text><path d="M10 19h12M10 23h9" stroke="${S}" stroke-width="1.5"/>`) + `<circle cx="25" cy="25" r="5" fill="${G}" stroke="${GD}"/><path d="M22.5 25h5M25 22.5v5" stroke="#fff" stroke-width="2"/>`,
   'Querverweis': glyph('→1', { size: 14, fill: BD }),
+  'Literaturstil': page(`<text x="16" y="15" text-anchor="middle" font-family="Consolas, monospace" font-size="7" font-weight="700" fill="${BD}">.bst</text><path d="M10 19h12M10 23h9" stroke="${S}" stroke-width="1.5"/>`),
   'Bearbeiten': page(`<path d="M10 10h12M10 14h12M10 18h8" stroke="${S}" stroke-width="1.5"/><path d="M24 12l4 4-9 9-5 1 1-5z" fill="${O}" stroke="${OD}" stroke-linejoin="round"/>`),
   'Quelltext': page(glyph('\\', { family: 'Consolas, monospace', size: 15, y: 22, fill: BD })),
   'PDF-Vorschau': page(`<rect x="9" y="17" width="14" height="8" rx="1" fill="${R}"/><text x="16" y="23.5" text-anchor="middle" font-family="Arial, sans-serif" font-size="6" font-weight="700" fill="#fff">PDF</text><path d="M10 9h12M10 13h9" stroke="${S}" stroke-width="1.5"/>`),

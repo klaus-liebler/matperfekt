@@ -179,6 +179,18 @@ try {
   s = await compiled();
   check(s.pdf > 5000 && !s.problems.some(p => p.severity === 'error'), `Gerüst übersetzt (${s.pages} Seite(n)) ${s.problems.map(p => p.message).join('; ')}`);
   check(!/Citation `lunze2020'.*undefined/.test(s.log) && !s.checks.some(p => p.message.includes('lunze2020')), 'BibTeX: Zitat lunze2020 aufgelöst');
+  check(s.text.includes('\\bibliographystyle{gerunsrt}'), 'Gerüst mit Literaturstil gerunsrt (Vorgabe AALE, .bst aus tex/…/bst/)');
+  // Literaturstil wechseln: IEEEtran (nicht im Bündel), übersetzen
+  await tab('LaTeX').click();
+  await cmd('Literaturstil').click();
+  await page.click('dialog[open] [role=option]:has-text("IEEEtran")');
+  await page.click('dialog[open] button:text-is("Übernehmen")');
+  await page.waitForFunction(() => document.querySelector('latex-app').doc.text.includes('\\bibliographystyle{IEEEtran}'), null, { timeout: 5000 });
+  const beforeBst = await page.evaluate(() => document.querySelector('latex-app').doc.pdfAt);
+  await tab('Dokument').click();
+  await cmd('Übersetzen').click();
+  s = await compiled(beforeBst);
+  check(!s.problems.some(p => p.severity === 'error') && !/Citation `lunze2020'.*undefined/.test(s.log), `Literaturstil IEEEtran übersetzt ${s.problems.filter(p => p.severity === 'error').map(p => p.message).join('; ')}`);
 
   // Tabelle (Klaus' Beispiel aus test/paper-table.test.ts): echte Tabelle in „Bearbeiten“, Zelle ändern, Zeile einfügen, übersetzen
   const table = String.raw`\begin{table}[htbp]

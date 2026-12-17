@@ -58,6 +58,22 @@
     "hyphen-german": {
       "formatOnly": true,
       "sha256": "2bbfc00f6362b8ff525f902c1b5de47bbbb8cba8840a2ccfaf6591daa748ab12"
+    },
+    "germbib": {
+      "bst": true,
+      "sha256": "63fd71a06036140534c50aeafde108fa0a0d60e3ad7c25b2b5b50c82ddd80a78"
+    },
+    "ieeetran": {
+      "bst": true,
+      "sha256": "112b81e841a71978ebf0b98f68d6a20542c66e16aa9f8c0fe7fb073b91f8c529"
+    },
+    "din1505": {
+      "bst": true,
+      "sha256": "18bec97b9c7799f20774f2bde0135cf174b14b4ab5e50ab6f65b0d15862e7387"
+    },
+    "dinat": {
+      "bst": true,
+      "sha256": "6a817686605522c1c89b0dd587e1f23e6b7e10adde11db0d49130ac464920088"
     }
   },
   "format": {

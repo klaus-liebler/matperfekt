@@ -47,8 +47,8 @@
   ],
   "headings": 4,
   "bibliography": "thebibliography von Hand (template.tex); aale.sty setzt sie in \\scriptsize ohne eigene Überschrift, Nummern [1] …",
-  "bibStyle": "unsrt",
-  "bibStyleNote": "Die Vorlage bringt keine .bst mit. MatPerfekt nimmt für BibTeX den Standardstil unsrt (Nummern in Zitierreihenfolge, passt zu \\cite → [1]) – offene Frage an Klaus.",
+  "bibStyle": "gerunsrt",
+  "bibStyleNote": "Die Vorlage bringt keine .bst mit; ihr Beispiel führt die Literatur von Hand mit Nummern [1] in Zitierreihenfolge (template.tex, thebibliography). Klaus, 17.12.2026: Vorgabe gerunsrt (germbib: wie unsrt, deutsche Wörter); andere Stile über Reiter LaTeX ▸ Literaturstil.",
   "pageLimit": 10,
   "license": "CC BY 4.0 empfohlen (Readme.txt); anderes Modell: passendes EPS aus Logos_Lizenz als logo.eps",
   "licenses": [
@@ -91,7 +91,6 @@
     "kastrup"
   ],
   "openQuestions": [
-    "Welcher BibTeX-Stil? Die Vorlage hat keine .bst; MatPerfekt nimmt unsrt.",
     "Die Fußzeile in aale.sty nennt immer „Creative Commons Attribution 4.0“, auch wenn man ein anderes Logo wählt (Readme.txt sagt nur: Logo tauschen).",
     "template.tex bindet ein Bild „warn“ ein, das nicht in der ZIP liegt.",
     "Die Tabellen-Korrektur in aale.sty (styFix) an die AALE melden (beirat@vfaale.de, Text in docs/latex-editor.md)."

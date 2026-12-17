@@ -36,6 +36,7 @@ import { scripts } from '../script/engine';
 import type { Figure, PaperOp } from '../script/host';
 import { output } from './output-panel';
 import { planPaper, VALUES_FILE, valueDisplay, withValuesInput } from '../paper/paper-link';
+import { BIB_STYLES, bibStyleOf, setBibStyle } from '../paper/bib-styles';
 import './latex-app.css';
 
 /** Für den Textvergleich PDF ↔ Gliederung: Leerraum und Bindestriche am Zeilenende weg, klein */
@@ -462,6 +463,25 @@ export class LatexApp extends LitElement implements WorkspaceApp {
     if (this.mode === 'wysiwyg') this.editor?.insertCite(key); else this.snippet(`\\cite{${key}}`);
   }
 
+  /** Reiter LaTeX ▸ Literaturstil: \bibliographystyle setzen (bib-styles.ts) */
+  private async bibStyle() {
+    const d = this.doc;
+    if (!d) return;
+    if (this.mode === 'wysiwyg') this.flush();
+    const cur = bibStyleOf(d.text), def = d.profile?.bibStyle;
+    const id = await listDialog({ title: 'Literaturstil', confirm: 'Übernehmen',
+      message: `BibTeX-Stil für das Literaturverzeichnis (\\bibliographystyle).${cur ? ` Gesetzt: ${cur}.` : ''}${def ? ` Vorgabe ${d.profile!.title}: ${def}.` : ''}`,
+      items: BIB_STYLES.map(s => ({ id: s.id, label: s.id + (s.id === cur ? ' (gesetzt)' : s.id === def ? ' (Vorgabe)' : ''), detail: s.detail, group: s.group })) });
+    if (!id) return;
+    const text = setBibStyle(d.text, id);
+    if (text === undefined) {
+      await messageDialog({ title: 'Literaturstil', message: ['Das Dokument führt die Literatur von Hand (thebibliography, wie das Beispiel der Vorlage); ein BibTeX-Stil wirkt dort nicht.', 'Für BibTeX: „Literatur einfügen“ und \bibliography{literatur} statt thebibliography (so legt „Gerüst“ ein neues Paper an).'] });
+      return;
+    }
+    if (text !== d.text) { d.text = text; if (this.mode === 'wysiwyg') this.loadWysiwyg(); this.textChanged(); }
+    log('LaTeX', `${d.title}: Literaturstil ${id}${BIB_STYLES.find(s => s.id === id)?.natbib ? ' (mit natbib)' : ''}`);
+  }
+
   private async crossRef() {
     const labels = this.mode === 'wysiwyg' && this.editor ? this.editor.labels()
       : [...(this.doc?.text ?? '').matchAll(/\\label\{([^}]+)\}/g)].map(m => ({ key: m[1], what: '' }));
@@ -636,6 +656,7 @@ export class LatexApp extends LitElement implements WorkspaceApp {
         ] },
         { label: 'Verweise', commands: [
           withIcon({ id: 'la-cite', label: 'Zitieren', icon: 'book', disabled: !fmt, title: 'Quelle aus der Literatur zitieren (\\cite)', run: () => void this.cite() }),
+          withIcon({ id: 'la-bibstyle', label: 'Literaturstil', icon: 'book', size: 'small', disabled: !this.doc, title: 'BibTeX-Stil des Literaturverzeichnisses wählen (\\bibliographystyle): gerunsrt, DIN 1505, IEEEtran, plain …', run: () => void this.bibStyle() }),
           withIcon({ id: 'la-ref', label: 'Querverweis', icon: 'page', size: 'small', disabled: !fmt, title: 'Auf ein Bild, eine Formel oder einen Abschnitt verweisen (\\ref)', run: () => void this.crossRef() }),
         ] },
       ] },

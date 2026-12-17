@@ -13,6 +13,8 @@
 //   von Siglum); auf dem Server reicht ein fehlendes Paket nginx an den Paketproxy weiter (deploy/server/README.md).
 //   "keep" in tex-runtime.json: nur diese Dateien (regulärer Ausdruck auf den Pfad im Archiv) behalten, z. B. bei noto (26 MB).
 //   "formatOnly": nur für das Format gebraucht (unten), nicht nach api/texlive.
+//   "bst": nur die BibTeX-Stile (*.bst) des Pakets, unverändert nach bst/<name>.bst. Siglum sucht Stile nur in seinen Bündeln;
+//   src/paper/tex-engine.ts legt einen dieser Stile dem Übersetzen bei, wenn \bibliographystyle ihn nennt (Liste: bib-styles.ts).
 // - Format: pdflatex.fmt neu gebaut mit den Trennmustern aus "format" (deutsche Silbentrennung, scripts/tex-format.mjs),
 //   ersetzt das Bündel fmt-pdflatex. runtime.json bleibt die von Siglum (beschreibt deren Release).
 // Kennung (servedId, Ordnername unter public/tex/): aus Release, Format-Angaben und Paket-Prüfsummen. Ändert sich das Format,
@@ -100,10 +102,15 @@ for (const [name, p] of Object.entries(cfg.packages)) {
     console.log(`  ${name}: ${kept.size} von ${all.size} Dateien behalten`);
   }
   if (p.formatOnly) continue;
+  if (p.bst) {
+    mkdirSync(join(outDir, 'bst'), { recursive: true });
+    for (const [path, b] of parseTar(xz(data, ['-dc']))) if (path.endsWith('.bst')) { writeFileSync(join(outDir, 'bst', path.split('/').pop()), b); pkgBytes += b.length; }
+    continue;
+  }
   writeFileSync(join(outDir, 'api/texlive', name), data);
   pkgBytes += data.length;
 }
-console.log(`TeX-Live-Pakete: ${Object.values(cfg.packages).filter(p => !p.formatOnly).length}, ${(pkgBytes / 1048576).toFixed(1)} MB`);
+console.log(`TeX-Live-Pakete: ${Object.values(cfg.packages).filter(p => !p.formatOnly && !p.bst).length}, BibTeX-Stile aus ${Object.values(cfg.packages).filter(p => p.bst).length}, ${(pkgBytes / 1048576).toFixed(1)} MB`);
 
 // 3. Format mit deutscher Silbentrennung (scripts/tex-format.mjs)
 if (cfg.servedId !== servedId()) { cfg.servedId = servedId(); changed = true; }

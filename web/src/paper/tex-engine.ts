@@ -4,6 +4,7 @@
 // im Browser ab (Cache API, OPFS, IndexedDB); danach geht es ohne Netz. Pakete, die nicht im Bündel sind, fragt Siglum unter
 // tex/<servedId>/api/texlive/<paket> nach: auf dem Server reicht nginx sie an den Paketproxy weiter (deploy/server/README.md).
 import type { SiglumCompiler as Compiler } from '@siglum/engine';
+import { extraBibStyle } from './bib-styles';
 import workerUrl from '@siglum/engine/worker?url';
 
 declare const __TEX_RELEASE__: string;
@@ -58,6 +59,12 @@ export function compileTex(main: string, source: string, files: Record<string, s
   if (packages.length) files = { ...files, [PRELOAD_FILE]: preload(packages) };
   const run = queue.then(async () => {
     const c = await texCompiler(), t0 = performance.now();
+    // BibTeX-Stil außerhalb der Bündel (bib-styles.ts): liegt unverändert unter tex/<Kennung>/bst/, geht als Projektdatei mit
+    const bst = extraBibStyle(source);
+    if (bst && !(`${bst}.bst` in files)) {
+      const r = await fetch(`${texBase()}/bst/${bst}.bst`);
+      if (r.ok) files = { ...files, [`${bst}.bst`]: await r.text() };
+    }
     const r = await c.compile(source, { engine: 'pdflatex', mainFile: main, additionalFiles: files });
     const ms = performance.now() - t0;
     return r.success ? { ok: true, pdf: new Uint8Array(r.pdf), log: r.log ?? '', ms } : { ok: false, log: r.log || r.error || 'Fehler ohne Protokoll', ms, pdf: undefined };

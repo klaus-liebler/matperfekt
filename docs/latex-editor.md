@@ -95,8 +95,24 @@ Sprachen: Paket unter `packages` mit `"formatOnly": true`, Zeilen für `language
 **Dokument ▸ Literatur einfügen** nimmt fertige BibTeX-Einträge entgegen (z. B. aus Google Scholar „Zitieren ▸ BibTeX“,
 IEEE Xplore, Springer Link, Zotero) und hängt sie an `literatur.bib` an; Einträge mit schon vorhandenem Schlüssel werden
 übersprungen. **LaTeX ▸ Zitieren** wählt eine Quelle aus der Liste; ein zweites Zitieren direkt dahinter kommt in
-dasselbe `\cite{a,b}`. Das Gerüst nutzt den BibTeX-Stil `unsrt` (Nummern in Zitierreihenfolge), weil die AALE-Vorlage
-keinen eigenen Stil mitbringt; das Beispiel der Vorlage führt die Literatur von Hand (`thebibliography`).
+dasselbe `\cite{a,b}`. Das Gerüst nutzt den BibTeX-Stil `gerunsrt` (Klaus, 17.12.2026): Nummern in Zitierreihenfolge wie
+im Beispiel der Vorlage, deutsche Wörter („und“, „Hrsg.“). Die AALE-Vorlage bringt keinen Stil mit; ihr Beispiel führt die
+Literatur von Hand (`thebibliography`, [1], [2] …).
+
+**Literaturstil** (Reiter LaTeX) setzt `\bibliographystyle`:
+
+| Gruppe | Stile |
+|---|---|
+| Deutsch (germbib) | `gerunsrt` (Vorgabe AALE), `gerplain`, `geralpha`, `gerabbrv` |
+| DIN 1505 (din1505, dinat) | `unsrtdin`, `plaindin`, `alphadin`, `abbrvdin`, `natdin`, `dinat` |
+| IEEE | `IEEEtran`, `ieeetr` |
+| Standard | `unsrt`, `plain`, `alpha`, `abbrv`, `apalike`, `unsrtnat`, `plainnat` |
+
+`natdin`, `dinat`, `unsrtnat` und `plainnat` brauchen natbib; die Auswahl ergänzt dann `\usepackage{natbib}` (natbib setzt
+das Literaturverzeichnis selbst, nicht in der kleinen Schrift von `aale.sty`). Im Bündel von Siglum liegen nur die
+Standardstile und `ieeetr`; die übrigen `.bst` legt `npm run fetch:tex` unverändert aus TeX Live nach `tex/<Kennung>/bst/`
+(Pakete mit `"bst": true` in `tex-runtime.json`; Lizenzen: LPPL bzw. „unverändert kopieren erlaubt“), und das Übersetzen
+nimmt den genannten Stil mit (`web/src/paper/bib-styles.ts`). Eine eigene `.bst` im Paper-Ordner hat Vorrang.
 
 ## Bilder
 
