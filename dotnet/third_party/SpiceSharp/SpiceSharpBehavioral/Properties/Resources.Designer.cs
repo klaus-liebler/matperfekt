@@ -22,21 +22,21 @@ namespace SpiceSharpBehavioral.Properties {
     [global::System.CodeDom.Compiler.GeneratedCodeAttribute("System.Resources.Tools.StronglyTypedResourceBuilder", "16.0.0.0")]
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
     [global::System.Runtime.CompilerServices.CompilerGeneratedAttribute()]
-    public class Resources {
+    internal class Resources {
         
         private static global::System.Resources.ResourceManager resourceMan;
         
         private static global::System.Globalization.CultureInfo resourceCulture;
         
         [global::System.Diagnostics.CodeAnalysis.SuppressMessageAttribute("Microsoft.Performance", "CA1811:AvoidUncalledPrivateCode")]
-        public Resources() {
+        internal Resources() {
         }
         
         /// <summary>
         ///   Returns the cached ResourceManager instance used by this class.
         /// </summary>
         [global::System.ComponentModel.EditorBrowsableAttribute(global::System.ComponentModel.EditorBrowsableState.Advanced)]
-        public static global::System.Resources.ResourceManager ResourceManager {
+        internal static global::System.Resources.ResourceManager ResourceManager {
             get {
                 if (object.ReferenceEquals(resourceMan, null)) {
                     global::System.Resources.ResourceManager temp = new global::System.Resources.ResourceManager("SpiceSharpBehavioral.Properties.Resources", typeof(Resources).Assembly);
@@ -51,7 +51,7 @@ namespace SpiceSharpBehavioral.Properties {
         ///   resource lookups using this strongly typed resource class.
         /// </summary>
         [global::System.ComponentModel.EditorBrowsableAttribute(global::System.ComponentModel.EditorBrowsableState.Advanced)]
-        public static global::System.Globalization.CultureInfo Culture {
+        internal static global::System.Globalization.CultureInfo Culture {
             get {
                 return resourceCulture;
             }
@@ -63,7 +63,7 @@ namespace SpiceSharpBehavioral.Properties {
         /// <summary>
         ///   Looks up a localized string similar to Invalid number of arguments: {0} expected but {1} were given..
         /// </summary>
-        public static string ArgumentMismatch {
+        internal static string ArgumentMismatch {
             get {
                 return ResourceManager.GetString("ArgumentMismatch", resourceCulture);
             }
@@ -72,7 +72,7 @@ namespace SpiceSharpBehavioral.Properties {
         /// <summary>
         ///   Looks up a localized string similar to The current through {0} is only loosely linked. This might result in less accurate results, or instability. Consider placing a voltage source in series and referencing the current through that instead..
         /// </summary>
-        public static string LooseLinkCurrent {
+        internal static string LooseLinkCurrent {
             get {
                 return ResourceManager.GetString("LooseLinkCurrent", resourceCulture);
             }

@@ -40,6 +40,9 @@ Größe im Browser (Brotli): SpiceSharp 191 kB, Behavioral 42 kB, Parser 158 kB.
    Binärserialisierung der Ausnahmen (`[Serializable]`, `GetObjectData`).
 4. Kleinigkeiten: Pfad `../Common/docs.xml` (Groß-/Kleinschreibung unter Linux), Ziel net10.0, eigene Build-Einstellungen
    ohne Paketbau.
+5. `Properties/Resources.resx`: Generator `ResXFileCodeGenerator` statt `PublicResXFileCodeGenerator`, die Klasse
+   `Resources` in `Resources.Designer.cs` ist `internal` (nur intern benutzt; öffentlich warnte sie CS1591 ohne
+   XML-Kommentar). Wird die Datei neu erzeugt, kommt dasselbe heraus (17.12.2026).
 
 ### SpiceSharpBehavioral
 
@@ -50,6 +53,7 @@ Größe im Browser (Brotli): SpiceSharp 191 kB, Behavioral 42 kB, Parser 158 kB.
 2. `sgn` und `round` erzeugten für komplexe Argumente ungültiges IL; jetzt wirken sie auf den Realteil.
 3. `BehavioralContributions`: kein `Expression.Compile` mehr (nur `double` und `Complex` werden gebraucht).
 4. Veraltete Binärserialisierung der Ausnahmen entfernt.
+5. `Properties/Resources`: wie bei SpiceSharp `internal` (Generator `ResXFileCodeGenerator`, 17.12.2026).
 
 ### SpiceSharpParser
 
@@ -57,6 +61,7 @@ Größe im Browser (Brotli): SpiceSharp 191 kB, Behavioral 42 kB, Parser 158 kB.
    erzeugt (`ModelWriters/CSharp`), bleibt.
 2. `MosfetModelGenerator.AddLevel/AddGenericLevel` und `MosfetGenerator.AddMosfet` nehmen eine Fabrik
    (`name => new Mosfet3Model(name)`) statt `Activator.CreateInstance`.
+3. `Readers/Controls/PrintControl.cs`: `catch (Exception)` ohne die ungenutzte Variable `ex` (Warnung CS0168, 17.12.2026).
 3. `SaveControl`, `LexerGrammarBuilder`: Typprüfungen mit `is`/`IsInstanceOfType` statt `GetTypeInfo()`.
 4. Abhängigkeiten auf die Quelltext-Projekte hier statt auf NuGet; der BSIM-Test entfällt (SpiceSharpBSIM ist nicht
    übernommen). Include-Pfade in `circuits/digital-milestone-*` angepasst. `IdealDiodeModel` ist `partial`.

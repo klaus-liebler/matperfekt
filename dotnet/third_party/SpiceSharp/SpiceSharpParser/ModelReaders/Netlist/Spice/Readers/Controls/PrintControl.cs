@@ -102,7 +102,7 @@ namespace SpiceSharpParser.ModelReaders.Netlist.Spice.Readers.Controls
                     double val = exports[i].Extract();
                     row.Columns.Add(val);
                 }
-                catch (Exception ex)
+                catch (Exception)
                 {
                     row.Columns.Add(double.NaN);
                 }

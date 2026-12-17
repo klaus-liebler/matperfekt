@@ -22,21 +22,21 @@ namespace SpiceSharp.Properties {
     [global::System.CodeDom.Compiler.GeneratedCodeAttribute("System.Resources.Tools.StronglyTypedResourceBuilder", "17.0.0.0")]
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
     [global::System.Runtime.CompilerServices.CompilerGeneratedAttribute()]
-    public class Resources {
+    internal class Resources {
         
         private static global::System.Resources.ResourceManager resourceMan;
         
         private static global::System.Globalization.CultureInfo resourceCulture;
         
         [global::System.Diagnostics.CodeAnalysis.SuppressMessageAttribute("Microsoft.Performance", "CA1811:AvoidUncalledPrivateCode")]
-        public Resources() {
+        internal Resources() {
         }
         
         /// <summary>
         ///   Returns the cached ResourceManager instance used by this class.
         /// </summary>
         [global::System.ComponentModel.EditorBrowsableAttribute(global::System.ComponentModel.EditorBrowsableState.Advanced)]
-        public static global::System.Resources.ResourceManager ResourceManager {
+        internal static global::System.Resources.ResourceManager ResourceManager {
             get {
                 if (object.ReferenceEquals(resourceMan, null)) {
                     global::System.Resources.ResourceManager temp = new global::System.Resources.ResourceManager("SpiceSharp.Properties.Resources", typeof(Resources).Assembly);
@@ -51,7 +51,7 @@ namespace SpiceSharp.Properties {
         ///   resource lookups using this strongly typed resource class.
         /// </summary>
         [global::System.ComponentModel.EditorBrowsableAttribute(global::System.ComponentModel.EditorBrowsableState.Advanced)]
-        public static global::System.Globalization.CultureInfo Culture {
+        internal static global::System.Globalization.CultureInfo Culture {
             get {
                 return resourceCulture;
             }
@@ -63,7 +63,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to The solver was forced to choose a pivot that did not meet tolerance levels at matrix element ({0}, {1})..
         /// </summary>
-        public static string Algebra_BadlyConditioned {
+        internal static string Algebra_BadlyConditioned {
             get {
                 return ResourceManager.GetString("Algebra.BadlyConditioned", resourceCulture);
             }
@@ -72,7 +72,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to The pivot for elimination step {0} is zero..
         /// </summary>
-        public static string Algebra_InvalidPivot {
+        internal static string Algebra_InvalidPivot {
             get {
                 return ResourceManager.GetString("Algebra.InvalidPivot", resourceCulture);
             }
@@ -81,7 +81,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to The matrix is singular..
         /// </summary>
-        public static string Algebra_SingularMatrix {
+        internal static string Algebra_SingularMatrix {
             get {
                 return ResourceManager.GetString("Algebra.SingularMatrix", resourceCulture);
             }
@@ -90,7 +90,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to The matrix was found to be singular when eliminating row {0}..
         /// </summary>
-        public static string Algebra_SingularMatrixIndexed {
+        internal static string Algebra_SingularMatrixIndexed {
             get {
                 return ResourceManager.GetString("Algebra.SingularMatrixIndexed", resourceCulture);
             }
@@ -99,7 +99,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to The solver is not factored yet..
         /// </summary>
-        public static string Algebra_SolverNotFactored {
+        internal static string Algebra_SolverNotFactored {
             get {
                 return ResourceManager.GetString("Algebra.SolverNotFactored", resourceCulture);
             }
@@ -108,7 +108,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to The vector has {0} elements, but {1} were expected..
         /// </summary>
-        public static string Algebra_VectorLengthMismatch {
+        internal static string Algebra_VectorLengthMismatch {
             get {
                 return ResourceManager.GetString("Algebra.VectorLengthMismatch", resourceCulture);
             }
@@ -117,7 +117,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to There are already behaviors for &apos;{0}&apos;..
         /// </summary>
-        public static string Behaviors_BehaviorsAlreadyExist {
+        internal static string Behaviors_BehaviorsAlreadyExist {
             get {
                 return ResourceManager.GetString("Behaviors.BehaviorsAlreadyExist", resourceCulture);
             }
@@ -126,7 +126,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to Could not find behaviors for &apos;{0}&apos;..
         /// </summary>
-        public static string Behaviors_NoBehaviorFor {
+        internal static string Behaviors_NoBehaviorFor {
             get {
                 return ResourceManager.GetString("Behaviors.NoBehaviorFor", resourceCulture);
             }
@@ -135,7 +135,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to Node mismatch: {0} nodes expected, but {1} were given..
         /// </summary>
-        public static string Components_NodeMismatch {
+        internal static string Components_NodeMismatch {
             get {
                 return ResourceManager.GetString("Components.NodeMismatch", resourceCulture);
             }
@@ -144,7 +144,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to Node mismatch for &apos;{0}&apos;: {1} nodes expected, but {1} were given..
         /// </summary>
-        public static string Components_NodeMismatchNamed {
+        internal static string Components_NodeMismatchNamed {
             get {
                 return ResourceManager.GetString("Components.NodeMismatchNamed", resourceCulture);
             }
@@ -153,7 +153,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to No model was specified for component &apos;{0}&apos; of type {1}..
         /// </summary>
-        public static string Components_NoModel {
+        internal static string Components_NoModel {
             get {
                 return ResourceManager.GetString("Components.NoModel", resourceCulture);
             }
@@ -162,7 +162,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to Non-causal delay detected. Delays should be greater than 0..
         /// </summary>
-        public static string Delays_NonCausalDelay {
+        internal static string Delays_NonCausalDelay {
             get {
                 return ResourceManager.GetString("Delays.NonCausalDelay", resourceCulture);
             }
@@ -171,7 +171,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to Time points are not monotonically increasing. Time goes from {0:e3} to {1:e3}..
         /// </summary>
-        public static string Delays_NonIncreasingTime {
+        internal static string Delays_NonIncreasingTime {
             get {
                 return ResourceManager.GetString("Delays.NonIncreasingTime", resourceCulture);
             }
@@ -180,7 +180,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to Cannot resolve constructor for &apos;{0}&apos;..
         /// </summary>
-        public static string DI_CannotResolveConstructor {
+        internal static string DI_CannotResolveConstructor {
             get {
                 return ResourceManager.GetString("DI.CannotResolveConstructor", resourceCulture);
             }
@@ -189,7 +189,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to Cannot resolve a parameter of type &apos;{0}&apos; for the constructor of &apos;{1}&apos;..
         /// </summary>
-        public static string DI_InvalidConstructorParameter {
+        internal static string DI_InvalidConstructorParameter {
             get {
                 return ResourceManager.GetString("DI.InvalidConstructorParameter", resourceCulture);
             }
@@ -198,7 +198,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to {0}: breakdown current increased to {1:g5} to resolve incompatibility with specified saturation current..
         /// </summary>
-        public static string Diodes_BreakdownCurrentIncreased {
+        internal static string Diodes_BreakdownCurrentIncreased {
             get {
                 return ResourceManager.GetString("Diodes.BreakdownCurrentIncreased", resourceCulture);
             }
@@ -207,7 +207,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to {0}: unable to match forward and reverse diode region. Bv = {1:g}, ibv = {2:g}..
         /// </summary>
-        public static string Diodes_ImpossibleFwdRevMatch {
+        internal static string Diodes_ImpossibleFwdRevMatch {
             get {
                 return ResourceManager.GetString("Diodes.ImpossibleFwdRevMatch", resourceCulture);
             }
@@ -216,7 +216,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to The default method could not be created for this target framework. Please specify Element&lt;T&gt;.Addition and Element&lt;T&gt;.Subtraction manually..
         /// </summary>
-        public static string Element_DefaultMethodNotCreated {
+        internal static string Element_DefaultMethodNotCreated {
             get {
                 return ResourceManager.GetString("Element.DefaultMethodNotCreated", resourceCulture);
             }
@@ -225,7 +225,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to An entity with the name &quot;{0}&quot; already exists..
         /// </summary>
-        public static string EntityCollection_KeyExists {
+        internal static string EntityCollection_KeyExists {
             get {
                 return ResourceManager.GetString("EntityCollection.KeyExists", resourceCulture);
             }
@@ -234,7 +234,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to {0} has no DC value, 0 assumed..
         /// </summary>
-        public static string IndependentSources_NoDc {
+        internal static string IndependentSources_NoDc {
             get {
                 return ResourceManager.GetString("IndependentSources.NoDc", resourceCulture);
             }
@@ -243,7 +243,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to {0} has no DC value, waveform value at time 0 used..
         /// </summary>
-        public static string IndependentSources_NoDcUseWaveform {
+        internal static string IndependentSources_NoDcUseWaveform {
             get {
                 return ResourceManager.GetString("IndependentSources.NoDcUseWaveform", resourceCulture);
             }
@@ -252,7 +252,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to {0}: effective channel length less than zero..
         /// </summary>
-        public static string Mosfets_EffectiveChannelTooSmall {
+        internal static string Mosfets_EffectiveChannelTooSmall {
             get {
                 return ResourceManager.GetString("Mosfets.EffectiveChannelTooSmall", resourceCulture);
             }
@@ -261,7 +261,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to Node {1} of component {0} was &apos;null&apos;, and was connected to ground..
         /// </summary>
-        public static string Nodes_NullToGround {
+        internal static string Nodes_NullToGround {
             get {
                 return ResourceManager.GetString("Nodes.NullToGround", resourceCulture);
             }
@@ -270,7 +270,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to No enough elements..
         /// </summary>
-        public static string NotEnoughElements {
+        internal static string NotEnoughElements {
             get {
                 return ResourceManager.GetString("NotEnoughElements", resourceCulture);
             }
@@ -279,7 +279,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to Parallel access to {0} is not supported..
         /// </summary>
-        public static string Parallel_AccessNotSupported {
+        internal static string Parallel_AccessNotSupported {
             get {
                 return ResourceManager.GetString("Parallel.AccessNotSupported", resourceCulture);
             }
@@ -288,7 +288,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to Expected {2} arguments for {0}, but {1} were passed..
         /// </summary>
-        public static string Parameters_ArgumentCountMismatch {
+        internal static string Parameters_ArgumentCountMismatch {
             get {
                 return ResourceManager.GetString("Parameters.ArgumentCountMismatch", resourceCulture);
             }
@@ -297,7 +297,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to The parameter value should be finite..
         /// </summary>
-        public static string Parameters_Finite {
+        internal static string Parameters_Finite {
             get {
                 return ResourceManager.GetString("Parameters.Finite", resourceCulture);
             }
@@ -306,7 +306,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to The parameter value should be a number but was NaN..
         /// </summary>
-        public static string Parameters_IsNaN {
+        internal static string Parameters_IsNaN {
             get {
                 return ResourceManager.GetString("Parameters.IsNaN", resourceCulture);
             }
@@ -315,7 +315,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to The parameter cannot be zero..
         /// </summary>
-        public static string Parameters_IsZero {
+        internal static string Parameters_IsZero {
             get {
                 return ResourceManager.GetString("Parameters.IsZero", resourceCulture);
             }
@@ -324,7 +324,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to The parameter value of {0} was too small, and was raised from {1} to {2}..
         /// </summary>
-        public static string Parameters_LowerLimitReached {
+        internal static string Parameters_LowerLimitReached {
             get {
                 return ResourceManager.GetString("Parameters.LowerLimitReached", resourceCulture);
             }
@@ -333,7 +333,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to Could not find parameter &apos;{0}&apos; of type &apos;{1}&apos; on {2}..
         /// </summary>
-        public static string Parameters_NotFoundNamed {
+        internal static string Parameters_NotFoundNamed {
             get {
                 return ResourceManager.GetString("Parameters.NotFoundNamed", resourceCulture);
             }
@@ -342,7 +342,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to Could not find a parameter with type &apos;{0}&apos;..
         /// </summary>
-        public static string Parameters_NotFoundTyped {
+        internal static string Parameters_NotFoundTyped {
             get {
                 return ResourceManager.GetString("Parameters.NotFoundTyped", resourceCulture);
             }
@@ -351,7 +351,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to The parameter value should be greater than {0}..
         /// </summary>
-        public static string Parameters_NotGreater {
+        internal static string Parameters_NotGreater {
             get {
                 return ResourceManager.GetString("Parameters.NotGreater", resourceCulture);
             }
@@ -360,7 +360,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to The parameter value should be at least {0}..
         /// </summary>
-        public static string Parameters_NotGreaterOrEqual {
+        internal static string Parameters_NotGreaterOrEqual {
             get {
                 return ResourceManager.GetString("Parameters.NotGreaterOrEqual", resourceCulture);
             }
@@ -369,7 +369,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to The parameter value should be less than {0}..
         /// </summary>
-        public static string Parameters_NotLess {
+        internal static string Parameters_NotLess {
             get {
                 return ResourceManager.GetString("Parameters.NotLess", resourceCulture);
             }
@@ -378,7 +378,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to The parameter value should be at most {0}..
         /// </summary>
-        public static string Parameters_NotLessOrEqual {
+        internal static string Parameters_NotLessOrEqual {
             get {
                 return ResourceManager.GetString("Parameters.NotLessOrEqual", resourceCulture);
             }
@@ -387,7 +387,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to The parameter value is outside the allowed range {0}-{1}..
         /// </summary>
-        public static string Parameters_NotWithinRange {
+        internal static string Parameters_NotWithinRange {
             get {
                 return ResourceManager.GetString("Parameters.NotWithinRange", resourceCulture);
             }
@@ -396,7 +396,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to A parameter set of type &apos;{0}&apos; could not be found..
         /// </summary>
-        public static string Parameters_ParameterSetNotFound {
+        internal static string Parameters_ParameterSetNotFound {
             get {
                 return ResourceManager.GetString("Parameters.ParameterSetNotFound", resourceCulture);
             }
@@ -405,7 +405,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to The parameter value of {0} was too large, and was reduced from {1} to {2}..
         /// </summary>
-        public static string Parameters_UpperLimitReached {
+        internal static string Parameters_UpperLimitReached {
             get {
                 return ResourceManager.GetString("Parameters.UpperLimitReached", resourceCulture);
             }
@@ -414,7 +414,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to The parameter set of type &apos;{0}&apos; is not defined..
         /// </summary>
-        public static string ParameterSets_NotDefined {
+        internal static string ParameterSets_NotDefined {
             get {
                 return ResourceManager.GetString("ParameterSets.NotDefined", resourceCulture);
             }
@@ -423,7 +423,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to The reference is empty..
         /// </summary>
-        public static string References_IsEmptyReference {
+        internal static string References_IsEmptyReference {
             get {
                 return ResourceManager.GetString("References.IsEmptyReference", resourceCulture);
             }
@@ -432,7 +432,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to The destination type does not match the source..
         /// </summary>
-        public static string Reflection_NotMatchingType {
+        internal static string Reflection_NotMatchingType {
             get {
                 return ResourceManager.GetString("Reflection.NotMatchingType", resourceCulture);
             }
@@ -441,7 +441,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to The parameter or property &apos;{0}&apos; points to both {1} and {2}..
         /// </summary>
-        public static string Reflection_SameName {
+        internal static string Reflection_SameName {
             get {
                 return ResourceManager.GetString("Reflection.SameName", resourceCulture);
             }
@@ -450,7 +450,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to {0}: Model describes short-circuit, 1kOhm used..
         /// </summary>
-        public static string Resistors_ZeroResistance {
+        internal static string Resistors_ZeroResistance {
             get {
                 return ResourceManager.GetString("Resistors.ZeroResistance", resourceCulture);
             }
@@ -459,7 +459,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to The simulation {0} does not export simulation data..
         /// </summary>
-        public static string Sampler_NoExportEvent {
+        internal static string Sampler_NoExportEvent {
             get {
                 return ResourceManager.GetString("Sampler.NoExportEvent", resourceCulture);
             }
@@ -468,7 +468,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to Gmin step failed..
         /// </summary>
-        public static string Simulation_Biasing_GminSteppingFailed {
+        internal static string Simulation_Biasing_GminSteppingFailed {
             get {
                 return ResourceManager.GetString("Simulation.Biasing.GminSteppingFailed", resourceCulture);
             }
@@ -477,7 +477,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to The solution of variable &apos;{0}&apos; is not a number for the current iteration..
         /// </summary>
-        public static string Simulation_VariableNotANumber {
+        internal static string Simulation_VariableNotANumber {
             get {
                 return ResourceManager.GetString("Simulation.VariableNotANumber", resourceCulture);
             }
@@ -486,7 +486,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to Could not determine the operating point..
         /// </summary>
-        public static string Simulations_Biasing_NoOp {
+        internal static string Simulations_Biasing_NoOp {
             get {
                 return ResourceManager.GetString("Simulations.Biasing.NoOp", resourceCulture);
             }
@@ -495,7 +495,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to Source stepping failed..
         /// </summary>
-        public static string Simulations_Biasing_SourceSteppingFailed {
+        internal static string Simulations_Biasing_SourceSteppingFailed {
             get {
                 return ResourceManager.GetString("Simulations.Biasing.SourceSteppingFailed", resourceCulture);
             }
@@ -504,7 +504,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to Starting diagonal Gmin stepping..
         /// </summary>
-        public static string Simulations_Biasing_StartDiagonalGminStepping {
+        internal static string Simulations_Biasing_StartDiagonalGminStepping {
             get {
                 return ResourceManager.GetString("Simulations.Biasing.StartDiagonalGminStepping", resourceCulture);
             }
@@ -513,7 +513,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to Starting Gmin stepping..
         /// </summary>
-        public static string Simulations_Biasing_StartGminStepping {
+        internal static string Simulations_Biasing_StartGminStepping {
             get {
                 return ResourceManager.GetString("Simulations.Biasing.StartGminStepping", resourceCulture);
             }
@@ -522,7 +522,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to Starting source stepping..
         /// </summary>
-        public static string Simulations_Biasing_StartSourceStepping {
+        internal static string Simulations_Biasing_StartSourceStepping {
             get {
                 return ResourceManager.GetString("Simulations.Biasing.StartSourceStepping", resourceCulture);
             }
@@ -531,7 +531,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to Cannot run multiple instances of the same simulation..
         /// </summary>
-        public static string Simulations_CannotRunMultiple {
+        internal static string Simulations_CannotRunMultiple {
             get {
                 return ResourceManager.GetString("Simulations.CannotRunMultiple", resourceCulture);
             }
@@ -540,7 +540,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to Could not set convergence aid: variable &apos;{0}&apos; could not be found..
         /// </summary>
-        public static string Simulations_ConvergenceAidVariableNotFound {
+        internal static string Simulations_ConvergenceAidVariableNotFound {
             get {
                 return ResourceManager.GetString("Simulations.ConvergenceAidVariableNotFound", resourceCulture);
             }
@@ -549,7 +549,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to Could not find a branch current for the entity &apos;{0}&apos;..
         /// </summary>
-        public static string Simulations_CurrentNotFound {
+        internal static string Simulations_CurrentNotFound {
             get {
                 return ResourceManager.GetString("Simulations.CurrentNotFound", resourceCulture);
             }
@@ -558,7 +558,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to The sweep &apos;{0}&apos; does not contain any points to simulate..
         /// </summary>
-        public static string Simulations_DC_NoSweepPoints {
+        internal static string Simulations_DC_NoSweepPoints {
             get {
                 return ResourceManager.GetString("Simulations.DC.NoSweepPoints", resourceCulture);
             }
@@ -567,7 +567,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to Could not find the voltage V({0}, {1})..
         /// </summary>
-        public static string Simulations_DifferentialVoltageNotFound {
+        internal static string Simulations_DifferentialVoltageNotFound {
             get {
                 return ResourceManager.GetString("Simulations.DifferentialVoltageNotFound", resourceCulture);
             }
@@ -576,7 +576,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to Histories cannot track less than one point..
         /// </summary>
-        public static string Simulations_History_InvalidLength {
+        internal static string Simulations_History_InvalidLength {
             get {
                 return ResourceManager.GetString("Simulations.History.InvalidLength", resourceCulture);
             }
@@ -585,7 +585,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to Invalid initialization mode..
         /// </summary>
-        public static string Simulations_InvalidInitializationMode {
+        internal static string Simulations_InvalidInitializationMode {
             get {
                 return ResourceManager.GetString("Simulations.InvalidInitializationMode", resourceCulture);
             }
@@ -594,7 +594,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to {0}: there are no entities..
         /// </summary>
-        public static string Simulations_NoEntities {
+        internal static string Simulations_NoEntities {
             get {
                 return ResourceManager.GetString("Simulations.NoEntities", resourceCulture);
             }
@@ -603,7 +603,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to Could not find a property with name &apos;{1}&apos; on an entity with name &apos;{0}&apos;..
         /// </summary>
-        public static string Simulations_PropertyNotfound {
+        internal static string Simulations_PropertyNotfound {
             get {
                 return ResourceManager.GetString("Simulations.PropertyNotfound", resourceCulture);
             }
@@ -612,7 +612,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to The expansion factor should be greater or equal than 1..
         /// </summary>
-        public static string Simulations_Time_MaximumExpansionTooSmall {
+        internal static string Simulations_Time_MaximumExpansionTooSmall {
             get {
                 return ResourceManager.GetString("Simulations.Time.MaximumExpansionTooSmall", resourceCulture);
             }
@@ -621,7 +621,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to {0}: transient simulation was terminated..
         /// </summary>
-        public static string Simulations_Time_Terminated {
+        internal static string Simulations_Time_Terminated {
             get {
                 return ResourceManager.GetString("Simulations.Time.Terminated", resourceCulture);
             }
@@ -630,7 +630,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to The timestep is invalid..
         /// </summary>
-        public static string Simulations_Time_TimestepInvalid {
+        internal static string Simulations_Time_TimestepInvalid {
             get {
                 return ResourceManager.GetString("Simulations.Time.TimestepInvalid", resourceCulture);
             }
@@ -639,7 +639,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to The timestep {0:e5}s is too small at t={1:e5}s..
         /// </summary>
-        public static string Simulations_Time_TimestepTooSmall {
+        internal static string Simulations_Time_TimestepTooSmall {
             get {
                 return ResourceManager.GetString("Simulations.Time.TimestepTooSmall", resourceCulture);
             }
@@ -648,7 +648,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to The simulation &apos;{0}&apos; has {1} rule violations..
         /// </summary>
-        public static string Simulations_ValidationFailed {
+        internal static string Simulations_ValidationFailed {
             get {
                 return ResourceManager.GetString("Simulations.ValidationFailed", resourceCulture);
             }
@@ -657,7 +657,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to Could not find the voltage V({0})..
         /// </summary>
-        public static string Simulations_VoltageNotFound {
+        internal static string Simulations_VoltageNotFound {
             get {
                 return ResourceManager.GetString("Simulations.VoltageNotFound", resourceCulture);
             }
@@ -666,7 +666,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to A simulation state of type &apos;{0}&apos; is not defined..
         /// </summary>
-        public static string Stateful_NotDefined {
+        internal static string Stateful_NotDefined {
             get {
                 return ResourceManager.GetString("Stateful.NotDefined", resourceCulture);
             }
@@ -675,7 +675,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to Could not find a state of type &apos;{0}&apos;..
         /// </summary>
-        public static string States_StateNotFoundFor {
+        internal static string States_StateNotFoundFor {
             get {
                 return ResourceManager.GetString("States.StateNotFoundFor", resourceCulture);
             }
@@ -684,7 +684,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to Cannot compute an equivalent solution for subcircuit &apos;{0}&apos;..
         /// </summary>
-        public static string Subcircuits_NoEquivalent {
+        internal static string Subcircuits_NoEquivalent {
             get {
                 return ResourceManager.GetString("Subcircuits.NoEquivalent", resourceCulture);
             }
@@ -693,7 +693,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to The number of points should be greater than 0..
         /// </summary>
-        public static string Sweeps_PointsTooSmall {
+        internal static string Sweeps_PointsTooSmall {
             get {
                 return ResourceManager.GetString("Sweeps.PointsTooSmall", resourceCulture);
             }
@@ -702,7 +702,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to Cannot reach the end {0} with the current sweep settings..
         /// </summary>
-        public static string Sweeps_Unreachable {
+        internal static string Sweeps_Unreachable {
             get {
                 return ResourceManager.GetString("Sweeps.Unreachable", resourceCulture);
             }
@@ -711,7 +711,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to A logarithmic sweep cannot start or stop at a value of 0..
         /// </summary>
-        public static string Sweeps_ZeroTarget {
+        internal static string Sweeps_ZeroTarget {
             get {
                 return ResourceManager.GetString("Sweeps.ZeroTarget", resourceCulture);
             }
@@ -720,7 +720,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to A value of type {0} already exists..
         /// </summary>
-        public static string TypeAlreadyExists {
+        internal static string TypeAlreadyExists {
             get {
                 return ResourceManager.GetString("TypeAlreadyExists", resourceCulture);
             }
@@ -729,7 +729,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to The type &apos;{0}&apos; resolved to multiple instances..
         /// </summary>
-        public static string TypeDictionary_AmbiguousType {
+        internal static string TypeDictionary_AmbiguousType {
             get {
                 return ResourceManager.GetString("TypeDictionary.AmbiguousType", resourceCulture);
             }
@@ -738,7 +738,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to A value of the type &apos;{0}&apos; could not be found..
         /// </summary>
-        public static string TypeDictionary_TypeNotFound {
+        internal static string TypeDictionary_TypeNotFound {
             get {
                 return ResourceManager.GetString("TypeDictionary.TypeNotFound", resourceCulture);
             }
@@ -747,7 +747,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to Invalid exponent. Cannot represent the exponent {0}/{1}..
         /// </summary>
-        public static string Units_InvalidExponent {
+        internal static string Units_InvalidExponent {
             get {
                 return ResourceManager.GetString("Units.InvalidExponent", resourceCulture);
             }
@@ -756,7 +756,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to A variable with id &apos;{0}&apos; already exists..
         /// </summary>
-        public static string VariableDictionary_KeyExists {
+        internal static string VariableDictionary_KeyExists {
             get {
                 return ResourceManager.GetString("VariableDictionary.KeyExists", resourceCulture);
             }
@@ -765,7 +765,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to The variable &apos;{0}&apos; is already mapped..
         /// </summary>
-        public static string VariableMap_KeyExists {
+        internal static string VariableMap_KeyExists {
             get {
                 return ResourceManager.GetString("VariableMap.KeyExists", resourceCulture);
             }
@@ -774,7 +774,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to A variable by the name of &apos;{0}&apos; could not be found..
         /// </summary>
-        public static string VariableNotFound {
+        internal static string VariableNotFound {
             get {
                 return ResourceManager.GetString("VariableNotFound", resourceCulture);
             }
@@ -783,7 +783,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to Could not find a variable for &apos;{0}&apos;..
         /// </summary>
-        public static string Variables_NoVariableFor {
+        internal static string Variables_NoVariableFor {
             get {
                 return ResourceManager.GetString("Variables.NoVariableFor", resourceCulture);
             }
@@ -792,7 +792,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to No points are specified..
         /// </summary>
-        public static string Waveforms_Pwl_Empty {
+        internal static string Waveforms_Pwl_Empty {
             get {
                 return ResourceManager.GetString("Waveforms.Pwl.Empty", resourceCulture);
             }
@@ -801,7 +801,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to The time values are not monotonically increasing..
         /// </summary>
-        public static string Waveforms_Pwl_NoIncreasingTimeValues {
+        internal static string Waveforms_Pwl_NoIncreasingTimeValues {
             get {
                 return ResourceManager.GetString("Waveforms.Pwl.NoIncreasingTimeValues", resourceCulture);
             }
@@ -810,7 +810,7 @@ namespace SpiceSharp.Properties {
         /// <summary>
         ///   Looks up a localized string similar to The piece-wise linear function requires the same amount of time and value points..
         /// </summary>
-        public static string Waveforms_Pwl_TimeValueLength {
+        internal static string Waveforms_Pwl_TimeValueLength {
             get {
                 return ResourceManager.GetString("Waveforms.Pwl.TimeValueLength", resourceCulture);
             }
