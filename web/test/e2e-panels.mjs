@@ -1,5 +1,5 @@
 // Übersicht bei großen Modellen im echten Browser: Dateiliste und Blockbibliothek ein- und ausblenden (◂ im Kopf,
-// schmale Leiste zum Wiedereinblenden, Ribbon, Strg+B / Strg+Umschalt+B, gemerkt nach Neuladen), keine waagerechte
+// schmale Leiste zum Wiedereinblenden, Ribbon, Strg+B / Strg+Umschalt+X, gemerkt nach Neuladen), keine waagerechte
 // Bildlaufleiste über der ganzen Oberfläche (das eingeklappte Eigenschaftenfenster lag rechts außerhalb) und
 // das DFRS-Beispiel passt bei 1920 × 1080 mit mindestens 70 % auf den Schirm. Scrollleisten der Zeichenfläche am Beispiel
 // schwebekoerper-mega: erscheinen, wenn das Modell nicht ganz zu sehen ist, Mausrad scrollt, Strg+Mausrad zoomt, Schieber
@@ -45,15 +45,15 @@ try {
   check((await sideways()).length === 0, `auch bei 1280 × 800 nicht: ${JSON.stringify(await sideways())}`);
   await page.setViewportSize({ width: 1920, height: 1080 });
 
-  // Bibliothek: ◂ im Kopf, schmale Leiste, Strg+Umschalt+B, Ribbon-Knopf zeigt den Zustand
+  // Bibliothek: ◂ im Kopf, schmale Leiste, Strg+Umschalt+X, Ribbon-Knopf zeigt den Zustand
   check(await shown('.ma-palette'), 'Bibliothek beim ersten Start eingeblendet');
   await page.click('.ma-palette-head button');
   check(!(await shown('.ma-palette')) && await page.isVisible('.ma-palette-strip'), 'Bibliothek mit ◂ ausgeblendet, schmale Leiste „▸ Bibliothek“ bleibt');
   await page.click('.ma-palette-strip');
   check(await shown('.ma-palette'), 'Klick auf die Leiste blendet sie wieder ein');
   await page.click('#diagram', { position: { x: 5, y: 5 } });
-  await page.keyboard.press('Control+Shift+B');
-  check(!(await shown('.ma-palette')), 'Strg+Umschalt+B blendet die Bibliothek aus');
+  await page.keyboard.press('Control+Shift+X');
+  check(!(await shown('.ma-palette')), 'Strg+Umschalt+X blendet die Bibliothek aus');
 
   // Dateiliste: Strg+B, Ribbon-Knopf „Dateiliste“
   await page.keyboard.press('Control+B');

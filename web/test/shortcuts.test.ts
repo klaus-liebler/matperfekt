@@ -19,6 +19,34 @@ const TEXT = /(?:Strg|Ctrl)\s*\+\s*Alt\s*\+\s*(?:Umschalt\s*\+\s*|Shift\s*\+\s*)
 /** Eigene keydown-Abfragen: ctrlKey und altKey zusammen mit einer Zeichentaste */
 const KEYDOWN = /ctrlKey\s*&&\s*[^;\n]*\baltKey\b(?!\s*\))[^;\n]*\b(?:key|code)\s*===\s*['"](?:Key[A-Z]|Digit\d|[^'"]{1})['"]/;
 
+/** Strg+Umschalt+<Taste>, die Edge oder Chrome selbst belegen (Profil, Inkognito, Tab/Fenster, Lesezeichen, Entwicklertools,
+ *  Tab duplizieren, Browserdaten löschen; support.microsoft.com „Keyboard shortcuts in Microsoft Edge“, support.google.com/chrome/answer/157179) */
+const BROWSER = 'MNTWQBOIJCK';
+const BROWSER_PM = new RegExp(`['"\`](?:Shift-Mod|Mod-Shift|Shift-Ctrl|Ctrl-Shift)-(?:[${BROWSER}${BROWSER.toLowerCase()}]|Delete)['"\`]`);
+const BROWSER_MONACO = new RegExp(`(?:KeyMod|\\bK)\\.CtrlCmd\\s*\\|\\s*(?:KeyMod|K)\\.Shift\\s*\\|\\s*(?:KeyCode|C)\\.(?:Key[${BROWSER}]|Delete)\\b|(?:KeyMod|\\bK)\\.Shift\\s*\\|\\s*(?:KeyMod|K)\\.CtrlCmd\\s*\\|\\s*(?:KeyCode|C)\\.(?:Key[${BROWSER}]|Delete)\\b`);
+const BROWSER_TEXT = new RegExp(`(?:Strg|Ctrl)\\s*\\+\\s*(?:Umschalt|Shift)\\s*\\+\\s*(?:[${BROWSER}]|Entf|Del)(?![A-Za-zäöü])`);
+
+describe('Tastenkürzel ohne Browser-Kürzel', () => {
+  it('kein Strg+Umschalt+M/N/T/W/Q/B/O/I/J/C/K/Entf in src/', () => {
+    const bad: string[] = [];
+    for (const f of files(SRC)) readFileSync(f, 'utf8').split('\n').forEach((l, i) => {
+      if (BROWSER_PM.test(l) || BROWSER_MONACO.test(l) || BROWSER_TEXT.test(l)) bad.push(`${relative(SRC, f)}:${i + 1} ${l.trim()}`);
+    });
+    expect(bad).toEqual([]);
+  });
+  it('die Muster greifen', () => {
+    expect(BROWSER_PM.test(`'Mod-Shift-m': x`)).toBe(true);
+    expect(BROWSER_PM.test(`'Shift-Mod-k': x`)).toBe(true);
+    expect(BROWSER_PM.test(`'Mod-Shift-x': x`)).toBe(false);
+    expect(BROWSER_MONACO.test('keybindings: [K.CtrlCmd | K.Shift | C.KeyM]')).toBe(true);
+    expect(BROWSER_MONACO.test('keybindings: [K.CtrlCmd | K.Shift | C.Digit4]')).toBe(false);
+    expect(BROWSER_MONACO.test('keybindings: [K.CtrlCmd | K.Shift | C.KeyE]')).toBe(false);
+    expect(BROWSER_TEXT.test('Formel (Strg+Umschalt+M)')).toBe(true);
+    expect(BROWSER_TEXT.test('Strg+Umschalt+Entf')).toBe(true);
+    expect(BROWSER_TEXT.test('Strg+Umschalt+X')).toBe(false);
+  });
+});
+
 describe('Tastenkürzel ohne AltGr-Konflikt', () => {
   it('kein Kürzel und kein Hinweis auf Strg+Alt+<Zeichen> in src/', () => {
     const bad: string[] = [];

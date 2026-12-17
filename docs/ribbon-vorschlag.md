@@ -114,7 +114,7 @@ Es **fehlen**: Zoom (Lupe +/−), Einpassen, Drehen, Spiegeln, Rückgängig/Wied
 | | Bis Haltepunkt | step-into | klein | nur mit Haltepunkt |
 | | Stopp | stop | klein | |
 | Zeit und Solver | *(Felder)* Stoppzeit, Schrittweite, Solver, Toleranz, Max. Schritt | – | – | `settings`, eingehängt Z. 199 |
-| Ansicht | Bibliothek | new-object | groß | Umschalter, Strg+Umschalt+B |
+| Ansicht | Bibliothek | new-object | groß | Umschalter, Strg+Umschalt+X |
 | | Dateiliste | new-folder | groß | Umschalter, Strg+B |
 | | Einpassen | open | klein | |
 | | Vergrößern | add | klein | Strg+Plus |
@@ -278,7 +278,7 @@ Hinweis: Stopp steht hier und in SIMULATION; das ist die einzige bewusste Doppel
 
 | Gruppe | Befehle |
 |---|---|
-| Bibliothek | Bibliothek (G, Umschalter, new-object, Strg+Umschalt+B) · C#-Code (k, build) |
+| Bibliothek | Bibliothek (G, Umschalter, new-object, Strg+Umschalt+X) · C#-Code (k, build) |
 | Bearbeiten | Rückgängig (k, Strg+Z) · Wiederholen (k, Strg+Y) · Löschen (k, Entf) · Kopieren (k, Strg+C) · Einfügen (k, Strg+V) · Duplizieren (k, Strg+D) |
 | Block | Drehen (k, Strg+R) · Spiegeln (k, Strg+I) · *(später)* Größe zurücksetzen (k) |
 | Signale | Signalname … (k) · Haltepunkt … (k) · Leitung neu verlegen (k) – wie im Kontextmenü, wirken auf die markierte Leitung |

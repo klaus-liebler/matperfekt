@@ -476,7 +476,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || t.closest?.('.monaco-editor')) return;
     const k = e.key.toLowerCase(), view = this.doc && { '+': 1.25, '=': 1.25, '-': 0.8, '0': 0 }[k];
     if (view !== undefined && !e.altKey) { e.preventDefault(); if (view) this.editor.zoom(view); else this.editor.actualSize(); }
-    else if (k === 'b' && e.shiftKey && !e.altKey) { e.preventDefault(); this.togglePalette(); }
+    else if (k === 'x' && e.shiftKey && !e.altKey) { e.preventDefault(); this.togglePalette(); }
     else if (k === 'z' && !e.shiftKey) { e.preventDefault(); this.undo(); }
     else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); this.redo(); }
   }
@@ -510,7 +510,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
       ] },
       { id: 'model-edit', label: 'Modellieren', groups: [
         { label: 'Bibliothek', commands: [
-          { id: 'palette', label: 'Bibliothek', icon: 'stack', active: this.palette, title: 'Blockbibliothek ein- oder ausblenden (Strg+Umschalt+B)', run: () => this.togglePalette() },
+          { id: 'palette', label: 'Bibliothek', icon: 'stack', active: this.palette, title: 'Blockbibliothek ein- oder ausblenden (Strg+Umschalt+X)', run: () => this.togglePalette() },
           { id: 'code', label: 'C#-Code', icon: 'build', size: 'small', disabled: !d?.code, title: 'C#-Blöcke öffnen, die dieses Modell benutzt', run: () => documents.activate(d!.code!) },
         ] },
         { label: 'Bearbeiten', commands: [
@@ -1417,9 +1417,9 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     void this.libVersion;
     this.classList.toggle('no-palette', !this.palette);
     return html`
-      ${this.palette ? nothing : html`<button class="ma-palette-strip" title="Blockbibliothek einblenden (Strg+Umschalt+B)" @click=${() => this.togglePalette()}>▸ Bibliothek</button>`}
+      ${this.palette ? nothing : html`<button class="ma-palette-strip" title="Blockbibliothek einblenden (Strg+Umschalt+X)" @click=${() => this.togglePalette()}>▸ Bibliothek</button>`}
       <aside class="ma-palette">
-        <div class="ma-palette-head"><b>Bibliothek</b><button title="Blockbibliothek ausblenden (Strg+Umschalt+B)" @click=${() => this.togglePalette()}>◂</button></div>
+        <div class="ma-palette-head"><b>Bibliothek</b><button title="Blockbibliothek ausblenden (Strg+Umschalt+X)" @click=${() => this.togglePalette()}>◂</button></div>
         <input type="search" placeholder="Block suchen" .value=${live(this.filter)} @input=${(e: Event) => (this.filter = (e.target as HTMLInputElement).value)}>
         ${this.renderLibrary()}
       </aside>

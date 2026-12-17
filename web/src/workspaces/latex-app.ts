@@ -256,7 +256,7 @@ export class LatexApp extends LitElement implements WorkspaceApp {
       this.monaco.onDidChangeModelContent(() => { if (this.sourceFile === 'tex') this.textChanged(); });
       this.monaco.onDidChangeCursorPosition(() => { this.tick++; });
       // Tastenkürzel im Quelltext (nur in paper.tex): Strg+B fett, Strg+I kursiv, Strg+Umschalt+E hervorgehoben,
-      // Strg+Umschalt+M Formel im Text, Strg+Umschalt+X Kommentar, Strg+Umschalt+F im PDF zeigen. Strg+Enter/F5 übersetzt
+      // Strg+Umschalt+4 ($) Formel im Text, Strg+Umschalt+X Kommentar, Strg+Umschalt+F im PDF zeigen. Strg+Enter/F5 übersetzt
       // (keydown oben), Strg+Leertaste vervollständigt. Nie Strg+Alt+Zeichen (AltGr unter Windows, test/shortcuts.test.ts).
       const K = monaco.KeyMod, C = monaco.KeyCode, tex = () => this.sourceFile === 'tex';
       const wrap = (cmd: string) => () => { if (tex()) this.snippet(`\\${cmd}{`, '}'); };
@@ -264,7 +264,7 @@ export class LatexApp extends LitElement implements WorkspaceApp {
       this.monaco.addAction({ id: 'la-italic', label: 'Kursiv (\\textit)', keybindings: [K.CtrlCmd | C.KeyI], run: wrap('textit') });
       this.monaco.addAction({ id: 'la-emph', label: 'Hervorheben (\\emph)', keybindings: [K.CtrlCmd | K.Shift | C.KeyE], run: wrap('emph') });
       this.monaco.addAction({ id: 'la-sync', label: 'Im PDF zeigen', keybindings: [K.CtrlCmd | K.Shift | C.KeyF], run: () => { if (tex()) void this.showInPdf(); } });
-      this.monaco.addAction({ id: 'la-math', label: 'Formel im Text ($…$)', keybindings: [K.CtrlCmd | K.Shift | C.KeyM], run: () => { if (tex()) this.snippet('$', '$'); } });
+      this.monaco.addAction({ id: 'la-math', label: 'Formel im Text ($…$)', keybindings: [K.CtrlCmd | K.Shift | C.Digit4], run: () => { if (tex()) this.snippet('$', '$'); } });
       this.monaco.addAction({ id: 'la-comment', label: 'Kommentar (\\todo)', keybindings: [K.CtrlCmd | K.Shift | C.KeyX], run: () => { if (tex()) void guarded('Kommentar', () => this.addComment()); } });
       this.monaco.onDidChangeModelContent(() => this.todoMarks());
     }
@@ -941,7 +941,7 @@ export class LatexApp extends LitElement implements WorkspaceApp {
         ] },
         { label: 'Einfügen', commands: [
           ins('math', 'Formel', 'Abgesetzte, nummerierte Formel (equation)', () => e!.insertMath(), () => this.snippet('\\begin{equation}\n  ', '\n\\end{equation}\n')),
-          ins('imath', 'Formel im Text', 'Formel im Fließtext ($…$)', () => void this.inlineMath(), () => this.snippet('$', '$'), 'small'),
+          ins('imath', 'Formel im Text', 'Formel im Fließtext ($…$; im Quelltext Strg+Umschalt+4)', () => void this.inlineMath(), () => this.snippet('$', '$'), 'small'),
           ins('figure', 'Bild', 'Bild hochladen (PNG, JPG, PDF, SVG) und als Abbildung einfügen; auch per Ziehen oder Einfügen', () => void this.insertImage(), () => void this.insertImage()),
           ins('table', 'Tabelle', 'Tabelle mit Unterschrift und Linien (booktabs, wenn die Präambel es lädt), in „Bearbeiten“ direkt editierbar', () => e!.insertTable(), () => this.snippet(TABLE + '\n'), 'small'),
           ins('footnote', 'Fußnote', '\\footnote{…}', () => void this.askInline('footnote', 'tex', 'Text der Fußnote'), () => this.snippet('\\footnote{', '}'), 'small'),

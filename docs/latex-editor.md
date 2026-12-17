@@ -84,7 +84,7 @@ In der Quelltext-Ansicht fügen dieselben Befehle das LaTeX ein bzw. rahmen die 
 |---|---|---|
 | Strg+B / Strg+I / Strg+U | fett / kursiv / unterstrichen | `\textbf{…}` / `\textit{…}` um die Auswahl / – |
 | Strg+Umschalt+E | – | `\emph{…}` |
-| Strg+Umschalt+M | – | Formel im Text `$…$` |
+| Strg+Umschalt+4 (wie „$“) | – | Formel im Text `$…$` |
 | Strg+0 … Strg+3 | Text, Abschnitt, Unter-, Unterunterabschnitt | – |
 | Tab / Umschalt+Tab | Liste ein-/ausrücken, in Tabellen nächste/vorige Zelle | Einrücken |
 | Strg+Leertaste | – | Vorschläge (`\ref`, `\cite`, Bilder, Befehle) |
@@ -97,8 +97,9 @@ In der Quelltext-Ansicht fügen dieselben Befehle das LaTeX ein bzw. rahmen die 
 Keine Kürzel aus Strg+Alt+Buchstabe/Ziffer/Zeichen: Unter Windows ist Strg+Alt dasselbe wie AltGr, auf deutschen
 Tastaturen tippt AltGr+M „µ“, AltGr+Q „@“, AltGr+E „€“, AltGr+7…0 „{ [ ] }“ (17.12.2026; `test/shortcuts.test.ts` verbietet
 sie). Die neuen Kürzel belegen weder Edge noch Chrome (Strg+Umschalt+K wäre in Edge „Tab duplizieren“, +C/+I/+J die
-Entwicklertools, +M der Profilwechsel) noch Monaco. Strg+Umschalt+M (Formel im Quelltext) bleibt vorerst, obwohl Edge
-und Chrome damit das Profil wechseln, sobald der Editor den Fokus nicht hat.
+Entwicklertools, +M der Profilwechsel) noch Monaco. Die Formel im Quelltext lag bis 17.12.2026 auf Strg+Umschalt+M
+(in Edge und Chrome: Profil wechseln) und liegt jetzt auf Strg+Umschalt+4 – die Taste mit dem „$“. Der Test verbietet
+auch die bekannten Browser-Kürzel Strg+Umschalt+M/N/T/W/Q/B/O/I/J/C/K/Entf.
 
 ## Quelle ⇄ PDF (SyncTeX)
 
