@@ -174,10 +174,16 @@ export function babelPackages(source: string, files: Record<string, string | Uin
   return BABEL_LANGS.filter(([re]) => opts.some(o => re.test(o))).map(([, p]) => p);
 }
 
+/** Kommentare (todonotes, paper/todo.ts): todonotes lädt TikZ (Paket pgf) und xcolor erst zur Laufzeit; nicht im Bündel,
+ *  darum vorab nennen, sobald die Hauptdatei todonotes lädt – auch ohne Vorlagenprofil */
+export function todoPackages(source: string): string[] {
+  return /\\usepackage\s*(\[[^\]]*\])?\s*\{[^}]*\btodonotes\b/.test(source) ? ['todonotes', 'pgf', 'xcolor'] : [];
+}
+
 /** Übersetzt ein Projekt: Hauptdatei und alle weiteren Dateien (Pfade relativ zum Ordner der Hauptdatei). Läufe nacheinander.
  *  packages: TeX-Live-Pakete, die vorab geladen werden sollen (Vorlagenprofil). */
 export function compileTex(main: string, source: string, files: Record<string, string | Uint8Array>, packages: string[] = []): Promise<TexResult> {
-  packages = [...new Set([...packages, ...babelPackages(source, files)])];
+  packages = [...new Set([...packages, ...babelPackages(source, files), ...todoPackages(source)])];
   if (packages.length) files = { ...files, [PRELOAD_FILE]: preload(packages) };
   const run = queue.then(async () => {
     const c = await texCompiler(), t0 = performance.now();

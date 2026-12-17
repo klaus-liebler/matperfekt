@@ -55,6 +55,15 @@
     "booktabs": {
       "sha256": "a5a9ed5c865f6aad4cd197f189f796f87b272bf9e0ebd2851debca2eef5fb613"
     },
+    "todonotes": {
+      "sha256": "e737eada85b0cc55fc4fe49590480403ff4cd717ecffd057186afbee61a64092"
+    },
+    "pgf": {
+      "sha256": "901912098c641860184ec2e1ad53f4bfedfc6a7fbd802d14947bef3d7afa65ee"
+    },
+    "xcolor": {
+      "sha256": "081d28d119901fca408b82a4c12862ed829e45f14a8678034ef02f8ecfd5da54"
+    },
     "hyphen-german": {
       "formatOnly": true,
       "sha256": "2bbfc00f6362b8ff525f902c1b5de47bbbb8cba8840a2ccfaf6591daa748ab12"

@@ -1,7 +1,7 @@
 // babel-Sprachpakete ohne Vorlagenprofil (tex-engine.ts, babelPackages): aale.sty setzt ngerman in die Klassenoptionen und lädt
 // babel; ohne babel-german brach das FCU-Paper mit „Unknown option 'ngerman'“ ab (17.12.2026)
 import { describe, expect, it } from 'vitest';
-import { babelPackages } from '../src/paper/tex-engine';
+import { babelPackages, todoPackages } from '../src/paper/tex-engine';
 
 const aale = '\\let\\old@classoptionslist\\@classoptionslist\n\\edef\\@classoptionslist{ngerman,\\old@classoptionslist}\n\\RequirePackage[T1]{fontenc}\n\\RequirePackage{babel}\n';
 describe('babel-Sprachpakete', () => {
@@ -38,5 +38,13 @@ describe('Siglum-Worker', () => {
     expect(out).toContain('if (bib.exit_code > 1) {');
     expect(out).not.toContain('if (bib.exit_code !== 0) {');
     expect(out.length).toBe(src.length - 2);
+  });
+});
+
+describe('todonotes vorab (Kommentare, paper/todo.ts)', () => {
+  it('mit und ohne Optionen, sonst nichts', () => {
+    expect(todoPackages('\\usepackage[disable,textsize=tiny]{todonotes}')).toEqual(['todonotes', 'pgf', 'xcolor']);
+    expect(todoPackages('\\usepackage{xcolor,todonotes}')).toEqual(['todonotes', 'pgf', 'xcolor']);
+    expect(todoPackages('\\usepackage{aale}\n\\todo{x}')).toEqual([]);
   });
 });
