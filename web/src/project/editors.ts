@@ -116,6 +116,14 @@ export async function save(d: FileDoc): Promise<boolean> {
   return true;
 }
 
+/** Befehl „Neu laden“: Datei neu lesen (fragt bei ungespeicherten Änderungen) */
+export async function reloadFromDisk(d: FileDoc): Promise<void> {
+  if (!d.file) return;
+  if (d.dirty && !(await confirmDialog({ title: 'Neu laden', message: `„${d.title}“ hat ungespeicherte Änderungen. Verwerfen und die Datei neu lesen?`, confirm: 'Neu laden', danger: true }))) return;
+  const { watcher } = await import('./watch');
+  await watcher.reloadNow(d);
+}
+
 /** Der C#-Code steckt in einem offenen Modell und wird mit ihm gespeichert. */
 const inModel = (d: FileDoc) => !d.file && documents.list.some(m => m instanceof ModelDoc && m.code === d && m.codeText !== '');
 

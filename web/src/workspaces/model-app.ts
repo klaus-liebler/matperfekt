@@ -283,6 +283,11 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     void this.ensureBlocks();
   }
 
+  /** Datei von außen geändert und neu geladen (project/watch.ts): Diagramm neu zeichnen, neu simulieren */
+  reloaded(d: unknown) { if (d === this.doc) { this.load(); project.changed(); } }
+  /** Läuft gerade etwas mit diesem Modell (Simulation, Echtzeit, Hardware)? Dann erst danach neu laden */
+  busyWith(d: unknown): string | undefined { return d === this.doc && this.running ? 'Simulation läuft' : undefined; }
+
   private load(run = true) {
     Object.assign(model, { solver: undefined, relTol: undefined, maxStep: undefined, zeroCrossing: undefined, buffer: undefined, board: undefined, shapes: undefined, finalStateVar: undefined, initialStateVar: undefined }, this.doc!.model);
     // Rückgängig ändert das Modell, nicht die offenen Scope-Fenster

@@ -2,7 +2,7 @@
 // (literatur.bib) und der Editor-Zustand aus paper.mppaper.json. Gespeichert wird alles zusammen (Strg+S).
 import type { EditorState } from 'prosemirror-state';
 import { monacoNow, type Monaco } from '../editor/monaco';
-import { TextDoc } from '../project/documents';
+import { TextDoc, replaceModelText } from '../project/documents';
 import { project } from '../project/project';
 import { BIB_FILE, META_FILE, profileById, type PaperMeta, type Profile } from './profile';
 import type { TexProblem } from './tex-log';
@@ -15,7 +15,9 @@ export class SideText {
   private m?: Monaco.editor.ITextModel;
   private savedVersion = -1;
   private savedText: string;
-  constructor(public path: string, private initial: string, private language: string) { this.savedText = initial; }
+  /** Inhalt der Datei beim letzten Lesen oder Schreiben (Änderungen von außen, project/watch.ts) */
+  synced: string;
+  constructor(public path: string, private initial: string, private language: string) { this.savedText = this.synced = initial; }
   get model(): Monaco.editor.ITextModel {
     if (!this.m) {
       const monaco = monacoNow();
@@ -36,9 +38,20 @@ export class SideText {
     if (!this.dirty) return;
     const t = this.text;
     await project.write(this.path, t);
-    this.savedText = t;
+    this.savedText = this.synced = t;
     if (this.m) this.savedVersion = this.m.getAlternativeVersionId(); else this.initial = t;
   }
+  /** Inhalt von außen übernehmen (ein Schritt zum Rückgängigmachen), gilt als gespeichert */
+  reload(s: string) {
+    if (this.m) {
+      replaceModelText(this.m, s);
+      this.savedVersion = this.m.getAlternativeVersionId();
+    } else this.initial = s;
+    this.savedText = this.synced = s;
+    project.changed();
+  }
+  /** Eigene Fassung behalten: der Stand der Datei ist bekannt, Speichern überschreibt ihn */
+  adopt(disk: string) { this.synced = disk; }
 }
 
 export class PaperDoc extends TextDoc {

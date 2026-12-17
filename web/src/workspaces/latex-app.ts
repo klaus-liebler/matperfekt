@@ -246,6 +246,33 @@ export class LatexApp extends LitElement implements WorkspaceApp {
   }
 
   // ── Übersetzen ──
+  // ── Änderungen von außen (project/watch.ts) ──
+  private extTimer?: ReturnType<typeof setTimeout>;
+  /** Text oder Literatur des Papers von außen neu geladen: Ansicht erhalten, PDF neu übersetzen */
+  reloaded(d: PaperDoc, path: string) {
+    if (d !== this.doc) { d.pm = undefined; return; }
+    if (path === d.file && this.mode === 'wysiwyg') {
+      const sc = this.renderRoot.querySelector<HTMLElement>('.la-wysiwyg'), top = sc?.scrollTop ?? 0;
+      this.loadWysiwyg();
+      if (sc) requestAnimationFrame(() => (sc.scrollTop = top));
+    }
+    this.tick++;
+    this.externalCompile();
+  }
+  /** Andere Datei im Ordner des Papers geändert (Bild, werte.tex, Stil): Bilder und Werte nachziehen, neu übersetzen */
+  async fileChanged(path: string) {
+    const d = this.doc;
+    if (!d?.file || !path.startsWith(d.folder)) return;
+    if (path === d.folder + VALUES_FILE) { await d.readValues(); this.editor?.setValues(d.values); }
+    this.editor?.refreshImages();
+    this.externalCompile();
+  }
+  /** Neu übersetzen, wenn es schon ein PDF gibt (kurz gesammelt: mehrere Dateien auf einmal) */
+  private externalCompile() {
+    clearTimeout(this.extTimer);
+    this.extTimer = setTimeout(() => { if (this.doc?.pdf || this.mode === 'pdf') void this.compile(true).then(() => this.mode === 'pdf' ? this.renderPdf() : undefined); }, 400);
+  }
+
   async compile(auto = false): Promise<void> {
     const d = this.doc;
     if (!d) return;

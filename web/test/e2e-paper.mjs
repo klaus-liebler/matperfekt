@@ -329,6 +329,34 @@ try {
   s = await compiled(before4);
   check(!s.problems.some(p => p.severity === 'error') && s.log.includes('tabellen/pole.tex') && s.log.includes('werte.tex'), `Paper mit Werten und Tabelle übersetzt (${s.problems.filter(p => p.severity === 'error').map(p => p.message).join('; ')})`);
   if (shots) { await cmd('PDF-Vorschau').click(); await page.waitForSelector('.la-pdf-page'); await page.waitForTimeout(800); await page.screenshot({ path: `${shots}/latex-werte.png` }); }
+
+  // Änderungen von außen (project/watch.ts): paper.tex, literatur.bib und ein neues Bild ändert ein anderes Programm
+  await cmd('Bearbeiten').click();
+  await page.click('.pp-doc');
+  await page.keyboard.press('Control+s');
+  await page.waitForFunction(() => !document.querySelector('latex-app').doc.dirty, null, { timeout: 10_000 });
+  await page.waitForTimeout(2500); // Wächter kennt den gespeicherten Stand
+  const outside = (files) => page.evaluate(async fs => {
+    for (const [name, text] of fs) {
+      let dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('LaTeX-Test'); const parts = name.split('/');
+      for (const p of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(p, { create: true });
+      const w = await (await dir.getFileHandle(parts.at(-1), { create: true })).createWritable(); await w.write(text); await w.close();
+    }
+  }, files);
+  const utf8 = async name => new TextDecoder().decode(new Uint8Array(await opfs(name)));
+  const texNow = await utf8('Paper 2/paper.tex'), bibNow = await utf8('Paper 2/literatur.bib');
+  const beforeExt = await page.evaluate(() => document.querySelector('latex-app').doc.pdfAt);
+  await outside([['Paper 2/paper.tex', texNow.replace('\\section{Einleitung}', '\\section{Einleitung}\n\nDieser Satz kam von außen.')],
+    ['Paper 2/literatur.bib', bibNow + '\n@misc{aussen2026,\n  title = {Von außen},\n  year = {2026}\n}\n'], ['Paper 2/bilder/von-aussen.png', 'x']]);
+  await page.waitForFunction(() => document.querySelector('.pp-doc')?.textContent.includes('Dieser Satz kam von außen.'), null, { timeout: 10_000 });
+  s = await app();
+  check(s.text.includes('Dieser Satz kam von außen.') && !(await page.evaluate(() => document.querySelector('latex-app').doc.dirty)), 'paper.tex von außen geändert: „Bearbeiten“ zeigt den neuen Text, gilt als gespeichert');
+  await page.waitForFunction(() => document.querySelector('latex-app').doc.bib?.text.includes('aussen2026'), null, { timeout: 10_000 });
+  check(true, 'literatur.bib von außen geändert: neu geladen');
+  await page.waitForSelector('project-explorer [data-file="Paper 2/bilder/von-aussen.png"]', { state: 'attached', timeout: 10_000 });
+  check(true, 'neues Bild von außen erscheint in der Dateiliste');
+  s = await compiled(beforeExt);
+  check(!s.problems.some(p => p.severity === 'error') && s.text.includes('von außen'), `nach der Änderung von außen neu übersetzt ${s.problems.filter(p => p.severity === 'error').map(p => p.message).join('; ')}`);
 } catch (e) {
   check(false, e.message);
   if (shots) await page.screenshot({ path: `${shots}/latex-fehler.png` }).catch(() => {});

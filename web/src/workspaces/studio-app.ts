@@ -6,7 +6,7 @@ import type { WorkspaceApp } from '@rto5s/ui-shell/shell/workspace-app.ts';
 import { appStatusOf, onAppStatusChange, setAppStatus, type AppStatus } from '@rto5s/ui-shell/shell/status-bar.ts';
 import { appRibbonOf, onAppRibbonChange, setAppRibbon, type RibbonCommand, type RibbonGroup, type RibbonTab } from '@rto5s/ui-shell/shell/ribbon.ts';
 import { DeviceDoc, documents, type Doc, type DocKind } from '../project/documents';
-import { EXAMPLES, KIND_LABEL, closeProject, createFile, guarded, save } from '../project/editors';
+import { EXAMPLES, KIND_LABEL, closeProject, createFile, guarded, reloadFromDisk, save } from '../project/editors';
 import type { FileKind } from '../project/files';
 import { project } from '../project/project';
 import { favorites } from '../script/favorites';
@@ -142,6 +142,7 @@ export class StudioApp extends LitElement implements WorkspaceApp {
         ...KINDS.map((k): RibbonCommand => ({ id: `new-${k}`, label: KIND_LABEL[k], icon: KIND_ICON[k], size: 'small', disabled: closed, title: `${KIND_LABEL[k]} als neue Datei im Projekt`,
           run: () => void guarded('Datei anlegen', () => createFile(k)) })),
         { id: 'save', label: 'Speichern', icon: 'save', disabled: !file, title: 'Im Projekt speichern (Strg+S)', run: () => this.save() },
+        withIcon({ id: 'reload', label: 'Neu laden', icon: 'refresh', size: 'small', disabled: !file?.file, title: 'Datei neu von der Platte lesen (z. B. nach Änderungen durch ein anderes Programm); ungespeicherte Änderungen gehen verloren', run: () => void guarded('Neu laden', () => reloadFromDisk(file!)) }),
         { id: 'open', label: 'Ordner öffnen', icon: 'open', size: 'small', disabled: !closed, title: !closed ? 'Erst den offenen Ordner schließen' : project.canOpenFolder ? 'Ordner auf diesem Rechner öffnen' : 'Arbeitsordner im Browser-Speicher öffnen, neu anlegen oder vom Rechner importieren (dieser Browser kann keine Ordner auf dem Rechner öffnen)', run: () => void guarded('Ordner öffnen', () => project.openFolder()) },
         withIcon({ id: 'close', label: 'Ordner schließen', icon: 'open', size: 'small', title: 'alle Dateien zu, zurück zur Startseite', disabled: closed, run: () => void guarded('Ordner schließen', closeProject) }),
       ] },

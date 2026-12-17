@@ -66,6 +66,9 @@ export class SchematicApp extends LitElement implements WorkspaceApp {
     if (d) this.load(d, !d.view);
   }
 
+  /** Datei von außen geändert und neu geladen (project/watch.ts); Ansicht bleibt */
+  reloaded(d: unknown) { if (d === this.doc && this.doc) this.load(this.doc, false); }
+
   private load(d: SchematicDoc, fit: boolean) {
     const e = this.editor;
     if (!e) return;

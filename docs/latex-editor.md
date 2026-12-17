@@ -141,6 +141,12 @@ Zeichen (∞, ≤, ≥, →) aus der Schrift Symbol; nichts wird eingebettet. Di
 neben PNG und SVG auch einen Knopf **PDF**, und `Exportgraphics("bilder/x.pdf")` schreibt eine Figure aus dem Skript
 als PDF.
 
+## Gemeinsam mit anderen Programmen (z. B. Claude)
+
+Ändert ein anderes Programm `paper.tex`, `literatur.bib`, `werte.tex` oder Bilder im Ordner, lädt der Editor sie neu
+(ohne ungespeicherte Änderungen sofort, sonst mit Rückfrage und Vergleich) und übersetzt das PDF neu. Einzelheiten:
+[dateien-von-aussen.md](dateien-von-aussen.md).
+
 ## Ausgabe und Einreichen
 
 - **PDF speichern** legt das zuletzt übersetzte PDF als `paper.pdf` neben das Dokument.

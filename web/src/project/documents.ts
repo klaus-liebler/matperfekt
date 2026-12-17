@@ -9,6 +9,24 @@ import { project } from './project';
 
 export type DocKind = FileKind | 'device';
 
+/**
+ * Text eines Monaco-Modells ersetzen, als ein Schritt zum Rückgängigmachen. Ersetzt nur den Teil zwischen gleichem Anfang
+ * und gleichem Ende: Schreibmarke und Bildlage in unveränderten Teilen bleiben (Neuladen nach Änderung von außen).
+ */
+export function replaceModelText(m: Monaco.editor.ITextModel, text: string): void {
+  const old = m.getValue();
+  if (old === text) return;
+  let a = 0;
+  const n = Math.min(old.length, text.length);
+  while (a < n && old.charCodeAt(a) === text.charCodeAt(a)) a++;
+  let b = 0;
+  while (b < n - a && old.charCodeAt(old.length - 1 - b) === text.charCodeAt(text.length - 1 - b)) b++;
+  const from = m.getPositionAt(a), to = m.getPositionAt(old.length - b);
+  m.pushStackElement();
+  m.pushEditOperations([], [{ range: { startLineNumber: from.lineNumber, startColumn: from.column, endLineNumber: to.lineNumber, endColumn: to.column }, text: text.slice(a, text.length - b) }], () => null);
+  m.pushStackElement();
+}
+
 abstract class BaseDoc {
   /** Pfad im Projekt; ohne Datei sind nur Modelle aus Skripten und der C#-Code in Modelldateien. */
   file?: string;

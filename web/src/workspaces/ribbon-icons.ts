@@ -133,6 +133,7 @@ Object.assign(RIBBON_ICONS, {
   'Zitieren': glyph('[1]', { size: 15, fill: BD }),
   'Literatur einfügen': page(`<text x="16" y="15" text-anchor="middle" font-family="Consolas, monospace" font-size="7" font-weight="700" fill="${OD}">@bib</text><path d="M10 19h12M10 23h9" stroke="${S}" stroke-width="1.5"/>`) + `<circle cx="25" cy="25" r="5" fill="${G}" stroke="${GD}"/><path d="M22.5 25h5M25 22.5v5" stroke="#fff" stroke-width="2"/>`,
   'Querverweis': glyph('→1', { size: 14, fill: BD }),
+  'Neu laden': `<path d="M9 4h10l6 6v18H9z" fill="#fff" stroke="${SD}" stroke-width="1.5"/><path d="M23 19a6 6 0 1 1-2.2-4.6" fill="none" stroke="${G}" stroke-width="2.2"/><path d="M21.5 10.5v4.5h-4.5" fill="none" stroke="${G}" stroke-width="2.2"/>`,
   'Literaturstil': page(`<text x="16" y="15" text-anchor="middle" font-family="Consolas, monospace" font-size="7" font-weight="700" fill="${BD}">.bst</text><path d="M10 19h12M10 23h9" stroke="${S}" stroke-width="1.5"/>`),
   'Bearbeiten': page(`<path d="M10 10h12M10 14h12M10 18h8" stroke="${S}" stroke-width="1.5"/><path d="M24 12l4 4-9 9-5 1 1-5z" fill="${O}" stroke="${OD}" stroke-linejoin="round"/>`),
   'Quelltext': page(glyph('\\', { family: 'Consolas, monospace', size: 15, y: 22, fill: BD })),

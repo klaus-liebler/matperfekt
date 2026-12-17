@@ -58,6 +58,12 @@ class Project {
   get workFolder() { return this.kind === 'browser' && this.root ? this.root.name : ''; }
 
   subscribe(cb: () => void) { this.listeners.add(cb); return () => { this.listeners.delete(cb); }; }
+  /** Ordner des offenen Projekts (Wächter für Änderungen von außen, watch.ts) */
+  get rootHandle() { return this.root; }
+  /** Vor (done = false) und nach jedem eigenen Schreiben (watch.ts merkt sich den Stand: kein Fehlalarm) */
+  onWrite?: (paths: string[], done: boolean) => void;
+  /** Dateiliste neu lesen, ohne sie zu übernehmen */
+  async listNow() { return (await fs.listFiles(this.dir)).files; }
   changed() { for (const l of this.listeners) l(); }
 
   async start() {
@@ -257,15 +263,23 @@ class Project {
   exists(path: string) { return fs.fileExists(this.dir, path); }
   /** Alle Dateien unter einem Unterordner, auch Markdown und JSON */
   listFolder(folder: string) { return fs.listFolder(this.dir, folder); }
-  async write(path: string, text: string) { await fs.writeText(this.writable, path, text); await this.refresh(); }
+  async write(path: string, text: string) {
+    const dir = this.writable;
+    this.onWrite?.([path], false);
+    try { await fs.writeText(dir, path, text); } finally { this.onWrite?.([path], true); }
+    await this.refresh();
+  }
   /** Mehrere Dateien (Text oder Binär) auf einmal schreiben, z. B. ein neues Paper mit seiner Vorlage */
   async writeMany(files: Iterable<[string, string | Uint8Array]>) {
     const dir = this.writable;
-    for (const [path, data] of files) await fs.writeData(dir, path, typeof data === 'string' ? data : new Blob([data as BlobPart]));
+    const all = [...files], paths = all.map(([p]) => p);
+    this.onWrite?.(paths, false);
+    try { for (const [path, data] of all) await fs.writeData(dir, path, typeof data === 'string' ? data : new Blob([data as BlobPart])); }
+    finally { this.onWrite?.(paths, true); }
     await this.refresh();
   }
-  async remove(path: string) { await fs.removeFile(this.writable, path); await this.refresh(); }
-  async rename(from: string, to: string) { await fs.renameFile(this.writable, from, to); await this.refresh(); }
+  async remove(path: string) { const dir = this.writable; this.onWrite?.([path], false); try { await fs.removeFile(dir, path); } finally { this.onWrite?.([path], true); } await this.refresh(); }
+  async rename(from: string, to: string) { const dir = this.writable; this.onWrite?.([from, to], false); try { await fs.renameFile(dir, from, to); } finally { this.onWrite?.([from, to], true); } await this.refresh(); }
 }
 
 /** Dateien vom Rechner wählen (directory: einen ganzen Ordner, nur lesend); abgebrochen: leer */

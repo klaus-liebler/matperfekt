@@ -30,6 +30,9 @@ import { docFromText, openProjectFile } from './project/editors';
 import { registerServiceWorker, watchStaleVersion } from './sw-client';
 import { sharedFrom } from './project/share';
 import { skippedText, takeHandover, type Handover } from './tutorial/handover';
+import { startWatching, watcher } from './project/watch';
+import './project/external-bar';
+import type { ExternalBar } from './project/external-bar';
 
 const shell = document.querySelector('app-shell') as AppShell;
 const studio = document.createElement('studio-app') as StudioApp;
@@ -61,6 +64,23 @@ void shell.updateComplete.then(async () => {
   documents.bind('paper', d => { if (d || customElements.get('latex-app')) void studio.latexReady().then(v => v.showDoc(d as PaperDoc | undefined)); });
   documents.bind('device', d => { if (!d) monitor.disconnect(); });
   modelApp.showDoc(undefined);
+
+  // Dateien, die andere Programme ändern: erkennen und neu laden (project/watch.ts, Leiste project/external-bar.ts)
+  const bar = document.createElement('external-bar') as ExternalBar;
+  document.body.append(bar);
+  project.subscribe(() => bar.refresh());
+  watcher.busy = d => modelApp.busyWith(d) ?? canView.busyWith(d);
+  watcher.on(e => {
+    if (e.type === 'files') void project.refresh();
+    if (e.type === 'reloaded') {
+      modelApp.reloaded(e.doc); schematicView.reloaded(e.doc); void canView.reloaded(e.doc);
+      if (e.doc.kind === 'paper') void studio.latexReady().then(v => v.reloaded(e.doc as PaperDoc, e.path));
+      project.changed();
+    }
+    if (e.type === 'changed' && customElements.get('latex-app')) void studio.latexReady().then(v => v.fileChanged(e.path));
+    if (e.type === 'conflict' || e.type === 'resolved') project.changed();
+  });
+  startWatching();
 
   // Lernsystem: sieht Workspace, Command Window, Diagramme und das Modell im Editor
   const panel = document.querySelector('learn-panel') as HTMLElement;
@@ -129,6 +149,8 @@ void shell.updateComplete.then(async () => {
   // Für automatisierte Browser-Tests (test/e2e-csharp.mjs)
   (window as any).mp = {
     model,
+    /** Wächter für Änderungen von außen (test/e2e-reload.mjs) */
+    watcher,
     get editor() { return modelApp.editor; },
     run: () => { modelApp.run(); return modelApp.lastRun; },
     /** Offenes Modell rechnen: Ergebnis und Rechenzeit (Zeitmessung in test/e2e-simcore.mjs) */

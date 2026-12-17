@@ -3,8 +3,8 @@ import { paperOutline } from '../paper/outline-store';
 import { LitElement, html, nothing, type TemplateResult } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { icon, type IconName } from '@rto5s/ui-shell/shell/icons.ts';
-import { documents, type DocKind } from './documents';
-import { closeProject, deleteFile, guarded, newFile, openProjectFile, renameFile } from './editors';
+import { documents, type DocKind, type FileDoc } from './documents';
+import { closeProject, deleteFile, guarded, newFile, openProjectFile, reloadFromDisk, renameFile } from './editors';
 import { fileName, kindOf, type FileKind } from './files';
 import { project } from './project';
 import { folderButtons } from './start-page';
@@ -101,7 +101,7 @@ export class ProjectExplorer extends LitElement {
       title=${kind ? f : `${f} – Doppelklick: in einem neuen Tab ansehen`} data-file=${f}
       @click=${() => (this.selected = f)} @dblclick=${() => void guarded(f, () => openProjectFile(f))} @keydown=${(e: KeyboardEvent) => this.onKey(e, f)}>
       ${icon(kind ? KIND_ICON[kind] : otherIcon(f), 16)}<span class="pe-name">${fileName(f)}${open?.dirty ? ' *' : ''}</span>
-      <span class="pe-act"><button class="pe-dl" title="Herunterladen" @click=${() => void guarded(f, () => project.downloadFile(f))} @dblclick=${(e: Event) => e.stopPropagation()} @keydown=${(e: Event) => e.stopPropagation()}>⤓</button>
+      <span class="pe-act">${open && open.kind !== 'device' ? html`<button class="pe-reload" title="Neu laden: Datei neu von der Platte lesen" @click=${() => void guarded(f, () => reloadFromDisk(open as FileDoc))} @dblclick=${(e: Event) => e.stopPropagation()} @keydown=${(e: Event) => e.stopPropagation()}>⟳</button>` : nothing}<button class="pe-dl" title="Herunterladen" @click=${() => void guarded(f, () => project.downloadFile(f))} @dblclick=${(e: Event) => e.stopPropagation()} @keydown=${(e: Event) => e.stopPropagation()}>⤓</button>
       <button title="Umbenennen (F2)" @click=${() => void guarded(f, () => renameFile(f))} @dblclick=${(e: Event) => e.stopPropagation()} @keydown=${(e: Event) => e.stopPropagation()}>✎</button>
       <button title="Löschen (Entf)" @click=${() => void guarded(f, () => deleteFile(f))} @dblclick=${(e: Event) => e.stopPropagation()} @keydown=${(e: Event) => e.stopPropagation()}>✕</button></span>
     </div>`;

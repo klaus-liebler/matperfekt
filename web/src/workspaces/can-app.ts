@@ -89,6 +89,10 @@ export class CanApp extends LitElement implements WorkspaceApp {
   private get parsed() { return parseMeasurement(this.doc?.text ?? ''); }
   get m(): Measurement | undefined { return this.session.m; }
 
+  /** Datei von außen geändert und neu geladen (project/watch.ts) */
+  async reloaded(d: unknown) { if (d === this.doc) { await this.load(); this.tick++; } }
+  busyWith(d: unknown): string | undefined { return d === this.doc && this.session.running ? 'Messung läuft' : undefined; }
+
   private async load() {
     if (!this.doc) return;
     this.seen = this.doc.text;
