@@ -22,7 +22,7 @@
 // unter dieser Kennung ab (src/paper/tex-engine.ts).
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { parseTar, writeTar } from './tar.mjs';
@@ -152,6 +152,10 @@ writeFileSync(join(outDir, 'bundles.json'), JSON.stringify(bundlesJson, null, 2)
 const manifest = JSON.parse(readFileSync(join(outDir, 'file-manifest.json'), 'utf8'));
 manifest[`${fmtDir}/pdflatex.fmt`].end = fmt.length;
 writeFileSync(join(outDir, 'file-manifest.json'), JSON.stringify(manifest, null, 2));
+// Siglums CTAN-Teil (ctan.js) sucht seine Indizes unter <ctanProxyUrl>/bundles/; ctanProxyUrl ist bei uns tex/<Kennung> (tex-engine.ts).
+// Ohne diese Kopien 404 → Vorladen meldet „nicht geladen: bundles/file-to-package.json“ (liebler, 18.12.2026).
+mkdirSync(join(outDir, 'bundles'), { recursive: true });
+for (const f of ['file-to-package.json', 'font-name-to-package.json']) if (existsSync(join(outDir, f))) copyFileSync(join(outDir, f), join(outDir, 'bundles', f));
 
 // Fertig: alte Fassungen weg, neue an ihren Platz
 for (const d of readdirSync(texRoot)) if (d !== '.neu') rmSync(join(texRoot, d), { recursive: true, force: true });
