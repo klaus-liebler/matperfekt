@@ -66,7 +66,7 @@ export function insCommand(varName: string, c: InsChoice): { command: string; te
 
 /** Ablauf „Ins Paper…“: Dialog, Befehl im Command Window, danach an der Schreibmarke einsetzen */
 export async function insertIntoPaper(v: Variable): Promise<void> {
-  const { messageDialog } = await import('@rto5s/ui-shell/shell/dialogs.ts');
+  const { messageDialog } = await import('@klaus-liebler/ui-shell/shell/dialogs.ts');
   const kinds = insKinds(v);
   if (!kinds.length) { await messageDialog({ title: 'Ins Paper', message: `${v.name} (${v.type}) lässt sich nicht ins Paper übernehmen: geht für Zahlen, Matrizen, Tabellen, Tf und Ss.` }); return; }
   if (!paperBridge.available?.()) { await messageDialog({ title: 'Ins Paper', message: ['Kein Paper offen.', 'Erst ein LaTeX-Paper öffnen (Dateiliste oder Start ▸ Neu ▸ LaTeX-Paper), dann noch einmal.'] }); return; }

@@ -58,19 +58,18 @@ Test: `web/test/e2e-start-window.mjs`.
 
 ## Entwicklung
 
-Die Oberfläche nutzt das Anwendungsfenster `@rto5s/ui-shell` (Ribbon, Statusleiste) wie
-Factory-in-a-Box und sensact. Es liegt in rto5s (`web/packages/ui-shell`) und wird per `file:`-Link aus dem Nachbarordner eingebunden, also neben diesem Repo
-[npm-packages](https://github.com/klaus-liebler/npm-packages) und [rto5s](https://github.com/klaus-liebler/rto5s) klonen:
+Die Oberfläche nutzt das Anwendungsfenster `@klaus-liebler/ui-shell` (Ribbon, Statusleiste) wie
+Factory-in-a-Box und sensact. Es liegt in npm-packages (`@klaus-liebler/ui-shell`) und wird per `file:`-Link aus dem Nachbarordner eingebunden, also neben diesem Repo
+[npm-packages](https://github.com/klaus-liebler/npm-packages) klonen:
 
 ```
 repos/
   matperfekt/
   npm-packages/      # git clone https://github.com/klaus-liebler/npm-packages
-  rto5s/             # git clone https://github.com/klaus-liebler/rto5s (ui-shell: web/packages/ui-shell)
 ```
 
 ```bash
-cd ../rto5s/web && npm install && cd -
+(cd ../npm-packages/@klaus-liebler/ui-shell && npm install)
 cd web
 npm install
 npm run dev

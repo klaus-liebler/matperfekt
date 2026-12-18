@@ -1,6 +1,6 @@
 // Start der App „LaTeX“ aus dem Reiter Apps. Klein und ohne Editor: der LaTeX-Editor (ProseMirror, KaTeX, pdf.js)
 // lädt erst, wenn ein LaTeX-Dokument vorn ist (workspaces/studio-app.ts).
-import { listDialog, messageDialog } from '@rto5s/ui-shell/shell/dialogs.ts';
+import { listDialog, messageDialog } from '@klaus-liebler/ui-shell/shell/dialogs.ts';
 import { documents } from '../project/documents';
 import { guarded, openProjectFile } from '../project/editors';
 import { project } from '../project/project';

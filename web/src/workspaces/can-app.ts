@@ -3,9 +3,9 @@
 // Logik in can/session.ts und can/trace.ts; hier wird nur gezeichnet und das Dokument geändert.
 import { LitElement, html, nothing } from 'lit';
 import { customElement, query, state } from 'lit/decorators.js';
-import type { WorkspaceApp } from '@rto5s/ui-shell/shell/workspace-app.ts';
-import { setAppStatus } from '@rto5s/ui-shell/shell/status-bar.ts';
-import { setAppRibbon, type RibbonTab } from '@rto5s/ui-shell/shell/ribbon.ts';
+import type { WorkspaceApp } from '@klaus-liebler/ui-shell/shell/workspace-app.ts';
+import { setAppStatus } from '@klaus-liebler/ui-shell/shell/status-bar.ts';
+import { setAppRibbon, type RibbonTab } from '@klaus-liebler/ui-shell/shell/ribbon.ts';
 import { log } from '../log';
 import { project } from '../project/project';
 import type { TextDoc } from '../project/documents';

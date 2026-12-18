@@ -105,7 +105,7 @@ Ursprüngliche Skizze:
   Bildunterschrift, LaTeX-Fehler mit Sprung zur Stelle.
 - **Vorschau** übersetzt im Hintergrund 1 s nach der letzten Änderung (Web Worker), zeigt das letzte gute PDF weiter, bis
   das neue fertig ist. Klick ins PDF springt per SyncTeX zur Stelle im Editor und umgekehrt.
-- **Ribbon** mit dem vorhandenen `@rto5s/ui-shell` wie die übrigen Apps; Tastenkürzel wie Word (Strg+B/I/U, Strg+1…3
+- **Ribbon** mit dem vorhandenen `@klaus-liebler/ui-shell` wie die übrigen Apps; Tastenkürzel wie Word (Strg+B/I/U, Strg+1…3
   für Überschriften).
 
 ### 4.2 Elemente des Editors („übliche Formatierungen“)

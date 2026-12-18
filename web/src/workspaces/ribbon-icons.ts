@@ -2,7 +2,7 @@
 // unverändert bleiben. Ein Befehl mit eigenem Symbol bekommt einen Tooltip, der mit „Beschriftung:“ beginnt (withIcon);
 // eine Stilregel blendet daran das Symbol von ui-shell aus und setzt das eigene davor, groß 32 px, klein 16 px, im
 // Gruppenmenü 20 px. Dieselbe Technik nutzen die Apps (apps.ts).
-import type { RibbonCommand } from '@rto5s/ui-shell/shell/ribbon.ts';
+import type { RibbonCommand } from '@klaus-liebler/ui-shell/shell/ribbon.ts';
 import { SYMBOLS } from '../schematic/symbols';
 
 // Farben wie die Symbole von ui-shell

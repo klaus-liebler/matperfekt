@@ -2,7 +2,7 @@
 // Ein Stil nennt nur, was er ändert; alles andere erbt vom Standard (hell oder dunkel). Reihenfolge der Vorrangs:
 // Standard < Stil-Dokument < Angaben im Skript (Plot-Farbe, Linienart, Grid(), Legend(…)). Vorbild: MATLABs Axes-
 // und Line-Eigenschaften, Excels „Diagrammbereich formatieren“ und matplotlibs Stylesheets (docs/plot-style.md).
-import { SERIES } from '@rto5s/ui-shell/ui/colors.ts';
+import { SERIES } from '@klaus-liebler/ui-shell/ui/colors.ts';
 import type { Interpreter } from './mathtext';
 import type { PlotSeries } from './scope';
 

@@ -13,7 +13,7 @@ import { baseKeymap, setBlockType, toggleMark } from 'prosemirror-commands';
 import { liftListItem, sinkListItem, splitListItem, wrapInList } from 'prosemirror-schema-list';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
-import { promptDialog } from '@rto5s/ui-shell/shell/dialogs.ts';
+import { promptDialog } from '@klaus-liebler/ui-shell/shell/dialogs.ts';
 import { groupEnd, parse, serialize } from './latex-io';
 import { newTable, specColumns, specInsert, specRemove, widthShare } from './table-io';
 import { schema } from './schema';

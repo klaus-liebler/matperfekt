@@ -1,5 +1,5 @@
 // Favoriten: gespeicherte Befehle als Schaltflächen im Menü Start.
-import { choiceDialog, promptDialog } from '@rto5s/ui-shell/shell/dialogs.ts';
+import { choiceDialog, promptDialog } from '@klaus-liebler/ui-shell/shell/dialogs.ts';
 import { project } from '../project/project';
 import { output } from '../workspaces/output-panel';
 import { scripts } from './engine';

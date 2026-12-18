@@ -29,7 +29,7 @@ export default defineConfig({
     __FIRMWARE__: JSON.stringify(esp.firmware),
     __FIRMWARES__: JSON.stringify({ esp32s3: esp, mega2560: mega, stm32g431: g431 }),
   },
-  // @rto5s/ui-shell kommt per file:-Link aus ../../npm-packages: lit nur einmal bündeln
+  // @klaus-liebler/ui-shell kommt per file:-Link aus ../../npm-packages: lit nur einmal bündeln
   // Siglum: optionale BLAKE3-Beschleunigung abschalten (Vorgabe von Siglum für Vite), @siglum/filesystem nur einmal
   resolve: { dedupe: ['lit', 'lit-html', '@lit/reactive-element', '@siglum/filesystem'],
     alias: { 'blake3-wasm/browser.js': fileURLToPath(new URL('./scripts/blake3-disabled.js', import.meta.url)) } },

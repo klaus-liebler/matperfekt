@@ -1,10 +1,10 @@
-// Einstieg: Anwendungsfenster aus @rto5s/ui-shell (Ribbon, Statusleiste) mit einer einzigen
+// Einstieg: Anwendungsfenster aus @klaus-liebler/ui-shell (Ribbon, Statusleiste) mit einer einzigen
 // Oberfläche (workspaces/studio-app.ts). Welche Menüs es gibt, bestimmt die geöffnete Datei.
 import type { PaperDoc } from './paper/paper-doc';
-import '@rto5s/ui-shell/ui/base.css';
-import '@rto5s/ui-shell/ui/components.css';
-import '@rto5s/ui-shell/shell/app-shell.ts';
-import type { AppShell } from '@rto5s/ui-shell/shell/app-shell.ts';
+import '@klaus-liebler/ui-shell/ui/base.css';
+import '@klaus-liebler/ui-shell/ui/components.css';
+import '@klaus-liebler/ui-shell/shell/app-shell.ts';
+import type { AppShell } from '@klaus-liebler/ui-shell/shell/app-shell.ts';
 import './workspaces/workspaces.css';
 import type { StudioApp } from './workspaces/studio-app';
 import './workspaces/studio-app';

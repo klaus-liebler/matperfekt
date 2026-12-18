@@ -1,6 +1,6 @@
 // Dokumente und Projektdateien: öffnen, speichern, schließen, umbenennen, löschen.
 import { shareLink } from './share';
-import { choiceDialog, confirmDialog, messageDialog, promptDialog } from '@rto5s/ui-shell/shell/dialogs.ts';
+import { choiceDialog, confirmDialog, messageDialog, promptDialog } from '@klaus-liebler/ui-shell/shell/dialogs.ts';
 import { log } from '../log';
 import { parse, serialize } from '../model-io';
 import { csharp, exampleModel } from '../model-store';

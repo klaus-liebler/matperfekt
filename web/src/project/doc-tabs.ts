@@ -1,7 +1,7 @@
 // Tab-Leiste: alle geöffneten Modelle, Skripte und C#-Blöcke, dazu das Gerät.
 import { LitElement, html, nothing } from 'lit';
 import { customElement } from 'lit/decorators.js';
-import { icon } from '@rto5s/ui-shell/shell/icons.ts';
+import { icon } from '@klaus-liebler/ui-shell/shell/icons.ts';
 import { documents, type Doc } from './documents';
 import { KIND_LABEL, close, guarded, newFile } from './editors';
 import { KIND_ICON } from './project-explorer';

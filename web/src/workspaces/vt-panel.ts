@@ -1,7 +1,7 @@
 // Bildschirm des ISOBUS Virtual Terminal (can/isobus-vt.ts): zeichnet die aktive Maske und nimmt Tasten, Knöpfe und Eingaben entgegen.
 import { LitElement, html, nothing } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
-import { confirmDialog, promptDialog } from '@rto5s/ui-shell/shell/dialogs.ts';
+import { confirmDialog, promptDialog } from '@klaus-liebler/ui-shell/shell/dialogs.ts';
 import { log } from '../log';
 import { hex } from '../can/diag-services';
 import { KEY_SIZE, VT_SIZE, type VirtualTerminal, type WorkingSet } from '../can/isobus-vt';

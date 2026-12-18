@@ -1,6 +1,6 @@
 // Neues LaTeX-Dokument aus einer Vorlage (Vorlagenprofil, zuerst AALE 2027) und Import der Vorlagen-ZIP.
 // Die ZIP liefert MatPerfekt nicht mit (Lizenz der Vorlage ungeklärt): man lädt sie einmal hoch, sie bleibt im Browser.
-import { choiceDialog, messageDialog, promptDialog } from '@rto5s/ui-shell/shell/dialogs.ts';
+import { choiceDialog, messageDialog, promptDialog } from '@klaus-liebler/ui-shell/shell/dialogs.ts';
 import { project } from '../project/project';
 import { nameProblem } from '../project/files';
 import { openProjectFile } from '../project/editors';

@@ -3,9 +3,9 @@
 // Rechenkern SpiceSharp); das Ergebnis liegt danach als Variable „schaltung“ im Workspace, zum Weiterrechnen im Command Window.
 import { LitElement, html, nothing } from 'lit';
 import { customElement, query, state } from 'lit/decorators.js';
-import type { WorkspaceApp } from '@rto5s/ui-shell/shell/workspace-app.ts';
-import { setAppStatus } from '@rto5s/ui-shell/shell/status-bar.ts';
-import { setAppRibbon } from '@rto5s/ui-shell/shell/ribbon.ts';
+import type { WorkspaceApp } from '@klaus-liebler/ui-shell/shell/workspace-app.ts';
+import { setAppStatus } from '@klaus-liebler/ui-shell/shell/status-bar.ts';
+import { setAppRibbon } from '@klaus-liebler/ui-shell/shell/ribbon.ts';
 import { loadMonaco, monacoNow, type Monaco } from '../editor/monaco';
 import type { TextDoc } from '../project/documents';
 import { scripts } from '../script/engine';

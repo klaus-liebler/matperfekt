@@ -1,12 +1,12 @@
 // Ansicht für Skripte: C#-Skripte wie MATLAB-Skripte. Modelle bauen, simulieren, plotten.
 import { LitElement, html } from 'lit';
 import { customElement, query, state } from 'lit/decorators.js';
-import type { WorkspaceApp } from '@rto5s/ui-shell/shell/workspace-app.ts';
-import { setAppStatus } from '@rto5s/ui-shell/shell/status-bar.ts';
-import { setAppRibbon } from '@rto5s/ui-shell/shell/ribbon.ts';
+import type { WorkspaceApp } from '@klaus-liebler/ui-shell/shell/workspace-app.ts';
+import { setAppStatus } from '@klaus-liebler/ui-shell/shell/status-bar.ts';
+import { setAppRibbon } from '@klaus-liebler/ui-shell/shell/ribbon.ts';
 import type { Diagnostic } from '../csharp/dotnet';
 import { loadMonaco, monacoNow, type Monaco } from '../editor/monaco';
-import { confirmDialog } from '@rto5s/ui-shell/shell/dialogs.ts';
+import { confirmDialog } from '@klaus-liebler/ui-shell/shell/dialogs.ts';
 import { log } from '../log';
 import type { TextDoc } from '../project/documents';
 import { copyShareLink, guarded } from '../project/editors';

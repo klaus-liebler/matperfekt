@@ -4,7 +4,7 @@
 // Quadrate) über das kleine Fenster [from, to]; so bleibt die Steigung bei verrauschten Messungen ruhig und ist an steilen Flanken trotzdem lokal.
 // Typischer Einsatz: Wendetangente an eine Sprungantwort, Waagerechte bei Anfangs- und Endwert, die Schnittpunkte geben
 // die Ersatztotzeit T_E und die Ausgleichszeit T_B.
-import { SERIES } from '@rto5s/ui-shell/ui/colors.ts';
+import { SERIES } from '@klaus-liebler/ui-shell/ui/colors.ts';
 import { DARK_SERIES, type Ctx2D, type GuideLine, type Plotted } from './scope';
 import { resolveAnnotations, type PlotStyle } from './plot-style';
 

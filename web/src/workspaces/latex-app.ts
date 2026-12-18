@@ -5,10 +5,10 @@
 // ganz rechts „LaTeX“ mit allen Formatierungen. Vorlagenprofil zuerst AALE 2027 (paper/templates/).
 import { LitElement, html, nothing } from 'lit';
 import { customElement, query, state } from 'lit/decorators.js';
-import type { WorkspaceApp } from '@rto5s/ui-shell/shell/workspace-app.ts';
-import { setAppStatus } from '@rto5s/ui-shell/shell/status-bar.ts';
-import { setAppRibbon, type RibbonCommand, type RibbonTab } from '@rto5s/ui-shell/shell/ribbon.ts';
-import { choiceDialog, listDialog, messageDialog, promptDialog } from '@rto5s/ui-shell/shell/dialogs.ts';
+import type { WorkspaceApp } from '@klaus-liebler/ui-shell/shell/workspace-app.ts';
+import { setAppStatus } from '@klaus-liebler/ui-shell/shell/status-bar.ts';
+import { setAppRibbon, type RibbonCommand, type RibbonTab } from '@klaus-liebler/ui-shell/shell/ribbon.ts';
+import { choiceDialog, listDialog, messageDialog, promptDialog } from '@klaus-liebler/ui-shell/shell/dialogs.ts';
 import { loadMonaco, monacoNow, type Monaco } from '../editor/monaco';
 import { project } from '../project/project';
 import { guarded, save } from '../project/editors';

@@ -1,7 +1,7 @@
 // App „Lernen“ (Reiter Apps, Gruppe Lernen): alle Lerninhalte an einer Stelle – Kursübersicht, Kurse mit Fortschritt,
 // Regelungstechnik-Labor, Lernpanel, eigene Kurse neu laden, Fortschritt exportieren/importieren.
 // Ersetzt den früheren eigenen Reiter „Lernen“ (Klaus, 17.12.2026: Reiter nur noch nach Dokumenttyp, Lernen als App).
-import { listDialog } from '@rto5s/ui-shell/shell/dialogs.ts';
+import { listDialog } from '@klaus-liebler/ui-shell/shell/dialogs.ts';
 import { guarded } from '../project/editors';
 import { learn } from './learn';
 import { progress } from './progress';

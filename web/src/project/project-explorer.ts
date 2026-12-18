@@ -2,7 +2,7 @@
 import { paperOutline } from '../paper/outline-store';
 import { LitElement, html, nothing, type TemplateResult } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
-import { icon, type IconName } from '@rto5s/ui-shell/shell/icons.ts';
+import { icon, type IconName } from '@klaus-liebler/ui-shell/shell/icons.ts';
 import { documents, type DocKind, type FileDoc } from './documents';
 import { closeProject, deleteFile, guarded, newFile, openProjectFile, reloadFromDisk, renameFile } from './editors';
 import { fileName, kindOf, type FileKind } from './files';

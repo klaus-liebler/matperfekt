@@ -4,7 +4,7 @@
 // CSV exportiert die gewählten Signale der gewählten Läufe.
 import { LitElement, html, nothing } from 'lit';
 import { customElement, queryAll, state } from 'lit/decorators.js';
-import { SERIES } from '@rto5s/ui-shell/ui/colors.ts';
+import { SERIES } from '@klaus-liebler/ui-shell/ui/colors.ts';
 import { compare, runs, runsCsv, type Run } from '../engine/runs';
 import { drawPlot, type PlotSeries } from '../ui/scope';
 

@@ -2,7 +2,7 @@
 // eine .mpws- oder .mat-Datei im Explorer. Beides führt am Ende Save(...) bzw. Load(...) im Command Window aus, damit
 // es genauso im Verlauf steht wie getippt (Script-API: WorkspaceFile.cs). Vorher zeigt der Dialog, was in der Datei
 // steht, und fragt, ob gleichnamige Variablen ersetzt werden sollen.
-import { choiceDialog, confirmDialog, listDialog, messageDialog, promptDialog } from '@rto5s/ui-shell/shell/dialogs.ts';
+import { choiceDialog, confirmDialog, listDialog, messageDialog, promptDialog } from '@klaus-liebler/ui-shell/shell/dialogs.ts';
 import { project } from '../project/project';
 import { fileName, nameProblem } from '../project/files';
 import { output } from '../workspaces/output-panel';
