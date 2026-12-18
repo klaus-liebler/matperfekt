@@ -48,6 +48,12 @@ rm -f "$PAKET"
 
 # WebAssembly braucht den MIME-Typ application/wasm (sonst kein Streaming-Compile, Warnung im Browser)
 grep -qE '^\s*application/wasm\s+wasm;' /etc/nginx/mime.types || echo "Hinweis: application/wasm fehlt in /etc/nginx/mime.types" >&2
+# ES-Module (.mjs, z. B. der pdf.js-Worker) müssen als JavaScript kommen: Ubuntus mime.types kennt .mjs nicht,
+# dann wäre es application/octet-stream, und mit nosniff verweigert der Browser den dynamischen Import.
+if ! grep -qE '^\s*application/javascript\s.*\bmjs\b' /etc/nginx/mime.types; then
+    sed -i -E 's/^(\s*application\/javascript\s+js)\s*;/\1 mjs;/' /etc/nginx/mime.types
+    grep -qE '^\s*application/javascript\s.*\bmjs\b' /etc/nginx/mime.types || echo "Hinweis: .mjs fehlt in /etc/nginx/mime.types" >&2
+fi
 
 # brotli nur, wenn nginx das Modul hat (ngx_brotli); sonst bleiben die .gz-Dateien (gzip_static)
 BROTLI=""
