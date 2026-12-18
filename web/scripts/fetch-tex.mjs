@@ -83,6 +83,7 @@ mkdirSync(join(outDir, 'api/texlive'), { recursive: true });
 const bundle = p => p.match(/^([^/]+)\.(data\.gz|meta\.json)$/)?.[1];
 let bytes = 0, count = 0;
 for (const [path, data] of files) {
+  if (path.split('/').some(n => n.startsWith('._'))) continue; // macOS-Begleitdateien im Archiv; "._." kann Windows PowerShell nicht kopieren (deploy.ps1)
   if (path.endsWith('.raw') || path.startsWith('normalized/') || path === 'worker.js') continue; // worker.js kommt aus dem npm-Paket
   const b = bundle(path);
   if (b && cfg.skipBundles.includes(b)) continue;
