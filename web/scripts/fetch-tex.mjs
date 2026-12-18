@@ -44,7 +44,21 @@ async function download(url) {
   if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
   return Buffer.from(await r.arrayBuffer());
 }
-const xz = (data, args) => execFileSync('xz', args, { input: data, maxBuffer: 1 << 30 });
+// xz aus dem PATH; unter Windows sonst das von Git for Windows (steht in PowerShell nicht im PATH, nur in Git Bash)
+function findXz() {
+  const works = exe => { try { execFileSync(exe, ['--version'], { stdio: 'ignore' }); return true; } catch { return false; } };
+  const candidates = ['xz'];
+  if (process.platform === 'win32') {
+    try { candidates.push(resolve(execFileSync('git', ['--exec-path'], { encoding: 'utf8' }).trim(), '../../bin/xz.exe')); } catch { /* git nicht im PATH */ }
+    for (const dir of [process.env.ProgramFiles, process.env.LOCALAPPDATA && join(process.env.LOCALAPPDATA, 'Programs')])
+      if (dir) candidates.push(join(dir, 'Git/mingw64/bin/xz.exe'));
+  }
+  const exe = candidates.find(works);
+  if (!exe) throw new Error('xz fehlt: Git for Windows (bringt xz mit) bzw. das Paket xz-utils installieren');
+  return exe;
+}
+const xzExe = findXz();
+const xz = (data, args) => execFileSync(xzExe, args, { input: data, maxBuffer: 1 << 30 });
 
 // 1. Laufzeit
 const archivePath = join(cache, `siglum-runtime-${cfg.release}.tar.gz`);
