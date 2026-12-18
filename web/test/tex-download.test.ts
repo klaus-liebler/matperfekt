@@ -31,4 +31,14 @@ describe('TeX-Download', () => {
     expect(`${mb(s.loaded)} / ${mb(s.total)} MB`).toBe('24 / 33 MB');
     expect(mb(2.46e6)).toBe('2,5');
   });
+  it('absichtlich nicht ausgelieferte Bündel (skipBundles) sind kein Fehler', () => {
+    // liebler, 18.12.2026: Siglum fragt dvips.data.gz an, das wir weglassen → „TeX Live ließ sich nicht laden: dvips.data.gz: HTTP 404“
+    const s = new DownloadSum(['dvips']);
+    s.add({ id: 'a', url: prefix + 'dvips.data.gz', loaded: 0, total: 0, done: true, failed: 'HTTP 404' });
+    s.add({ id: 'b', url: prefix + 'dvips.meta.json', loaded: 0, total: 0, done: true, failed: 'HTTP 404' });
+    expect(s.failed).toEqual([]);
+    s.add({ id: 'c', url: prefix + 'dvips.data.gz', loaded: 0, total: 0, done: true, failed: 'HTTP 500' });
+    s.add({ id: 'd', url: prefix + 'dvipsx.data.gz', loaded: 0, total: 0, done: true, failed: 'HTTP 404' });
+    expect(s.failed).toEqual(['dvips.data.gz: HTTP 500', 'dvipsx.data.gz: HTTP 404']);
+  });
 });

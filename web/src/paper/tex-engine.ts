@@ -8,6 +8,7 @@ import type { SiglumCompiler as Compiler } from '@siglum/engine';
 import { extraBibStyle } from './bib-styles';
 import { DownloadSum, trackedFetch, type DownloadEvent } from './tex-download';
 import workerUrl from '@siglum/engine/worker?url';
+import texRuntime from '../../scripts/tex-runtime.json';
 
 declare const __TEX_RELEASE__: string;
 
@@ -45,7 +46,7 @@ export async function texCached(): Promise<boolean> {
 }
 void texCached().then(c => { if (c && status.state === 'idle') setStatus({ state: 'ready' }); });
 
-const downloads = new DownloadSum();
+const downloads = new DownloadSum(texRuntime.skipBundles);
 let lowPriority = false, statusTimer: ReturnType<typeof setTimeout> | undefined;
 function downloaded(e: DownloadEvent) {
   downloads.add(e);

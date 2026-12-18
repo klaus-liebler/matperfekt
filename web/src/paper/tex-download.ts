@@ -33,13 +33,17 @@ export function trackedFetch(orig: typeof fetch, prefix: string, post: (e: Downl
   } as typeof fetch;
 }
 
-/** Summe aller Downloads; Pakete, die der Paketproxy nicht kennt (404 unter api/), sind kein Fehler */
+/** Summe aller Downloads; Pakete, die der Paketproxy nicht kennt (404 unter api/), sind kein Fehler, ebenso Bündel, die wir
+ *  absichtlich nicht ausliefern (skipBundles in scripts/tex-runtime.json, z. B. dvips: Siglum fragt es an, pdfLaTeX braucht es nicht) */
 export class DownloadSum {
   private files = new Map<string, DownloadEvent>();
   failed: string[] = [];
+  constructor(private skipped: readonly string[] = []) {}
   add(e: DownloadEvent) {
     this.files.set(e.id, e);
-    if (e.failed && !/\/api\//.test(e.url)) this.failed.push(`${e.url.replace(/.*\/tex\/[^/]+\//, '')}: ${e.failed}`);
+    const name = e.url.replace(/.*\/tex\/[^/]+\//, '');
+    const skipped = this.skipped.some(b => name === `${b}.data.gz` || name.startsWith(`${b}.meta.json`));
+    if (e.failed && !/\/api\//.test(e.url) && !(skipped && /^HTTP 404$/.test(e.failed))) this.failed.push(`${name}: ${e.failed}`);
   }
   get loaded() { let s = 0; for (const f of this.files.values()) s += f.loaded; return s; }
   get total() { let s = 0; for (const f of this.files.values()) s += Math.max(f.total, f.loaded); return s; }
