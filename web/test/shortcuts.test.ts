@@ -26,6 +26,29 @@ const BROWSER_PM = new RegExp(`['"\`](?:Shift-Mod|Mod-Shift|Shift-Ctrl|Ctrl-Shif
 const BROWSER_MONACO = new RegExp(`(?:KeyMod|\\bK)\\.CtrlCmd\\s*\\|\\s*(?:KeyMod|K)\\.Shift\\s*\\|\\s*(?:KeyCode|C)\\.(?:Key[${BROWSER}]|Delete)\\b|(?:KeyMod|\\bK)\\.Shift\\s*\\|\\s*(?:KeyMod|K)\\.CtrlCmd\\s*\\|\\s*(?:KeyCode|C)\\.(?:Key[${BROWSER}]|Delete)\\b`);
 const BROWSER_TEXT = new RegExp(`(?:Strg|Ctrl)\\s*\\+\\s*(?:Umschalt|Shift)\\s*\\+\\s*(?:[${BROWSER}]|Entf|Del)(?![A-Za-zäöü])`);
 
+/** Kürzel einer Datei (ein Kontext: eine Keymap bzw. ein Monaco-Editor): ProseMirror 'Mod-Shift-x', Monaco K.CtrlCmd | K.Shift | C.KeyX */
+function bindings(src: string): string[] {
+  const out: string[] = [];
+  for (const m of src.matchAll(/^\s*'((?:(?:Mod|Shift|Alt|Ctrl|Cmd)-)+[^'\s]+)'\s*:/gm)) out.push(m[1].split('-').map(x => x.toLowerCase()).sort().join('+'));
+  for (const m of src.matchAll(/keybindings:\s*\[([^\]]+)\]/g)) for (const b of m[1].split(',')) out.push(b.split('|').map(x => x.trim().replace(/^(?:KeyMod|K|KeyCode|C)\./, '').replace(/^Key(?=[A-Z]$)/, '').toLowerCase().replace('ctrlcmd', 'mod')).sort().join('+'));
+  return out;
+}
+
+describe('keine doppelten Kürzel im selben Kontext', () => {
+  it('jede Datei vergibt jedes Kürzel höchstens einmal', () => {
+    const dup: string[] = [];
+    for (const f of files(SRC)) {
+      const seen = new Set<string>();
+      for (const b of bindings(readFileSync(f, 'utf8'))) { if (seen.has(b)) dup.push(`${relative(SRC, f)}: ${b}`); seen.add(b); }
+    }
+    expect(dup).toEqual([]);
+  });
+  it('erkennt Kürzel', () => {
+    expect(bindings(`  'Mod-Shift-x': () => 1,\n  'Shift-Mod-x': () => 2,`)).toEqual(['mod+shift+x', 'mod+shift+x']);
+    expect(bindings('keybindings: [K.CtrlCmd | K.Shift | C.KeyX]')).toEqual(['mod+shift+x']);
+  });
+});
+
 describe('Tastenkürzel ohne Browser-Kürzel', () => {
   it('kein Strg+Umschalt+M/N/T/W/Q/B/O/I/J/C/K/Entf in src/', () => {
     const bad: string[] = [];

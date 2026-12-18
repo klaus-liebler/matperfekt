@@ -474,6 +474,8 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     if (this.hidden || !(e.ctrlKey || e.metaKey)) return;
     const t = e.target as HTMLElement;
     if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || t.closest?.('.monaco-editor')) return;
+    // Fokus in einem anderen Editor (LaTeX „Bearbeiten“ nutzt Strg+Umschalt+X für Kommentare): dessen Kürzel, nicht unsere
+    if (t.isContentEditable || t.closest?.('latex-app')) return;
     const k = e.key.toLowerCase(), view = this.doc && { '+': 1.25, '=': 1.25, '-': 0.8, '0': 0 }[k];
     if (view !== undefined && !e.altKey) { e.preventDefault(); if (view) this.editor.zoom(view); else this.editor.actualSize(); }
     else if (k === 'x' && e.shiftKey && !e.altKey) { e.preventDefault(); this.togglePalette(); }
