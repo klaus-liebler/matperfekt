@@ -1,9 +1,14 @@
 // Messung mit dem USB-Leistungsmesser (hw/alientek-c2.ts): hält Verbindung, Verläufe, Energie und das Rohdaten-Log.
 // Nur Logik; die Ansicht workspaces/power-view.ts zeichnet, der Block „USB-Leistungsmesser“ liest über read().
 import { sensorKey } from '../engine/sensors';
+import { createFilter, type FilterSettings, type SignalFilter } from './signal-filter';
+import { LimitMonitor, type LimitLine } from './limits';
 import { C2Device, hexByte, hexText, infoTexts, C2Cmd, parseFrame, parseMeasurement, type C2Values } from './alientek-c2';
 
 export interface PowerLog { t: number[]; u: number[]; i: number[]; p: number[]; dp: number[]; dm: number[]; cc1: number[]; cc2: number[] }
+/** Gefilterte Werte für Anzeige und Linien, gleich lang wie die Verläufe; lo/hi nur beim Min/Max-Band */
+export interface Shown { values: number[][]; lo?: number[][]; hi?: number[][] }
+export const CHANNELS = [{ key: 'u', label: 'Spannung', unit: 'V', floor: 1e-3 }, { key: 'i', label: 'Strom', unit: 'A', floor: 2e-4 }, { key: 'p', label: 'Leistung', unit: 'W', floor: 1e-3 }] as const;
 const COLUMNS = ['u', 'i', 'p', 'dp', 'dm', 'cc1', 'cc2'] as const;
 export interface RawPacket { t: number; out: boolean; bytes: Uint8Array; note: string; odd: boolean }
 
@@ -40,6 +45,14 @@ export class PowerMeter {
   raw: RawPacket[] = [];
   odd: RawPacket[] = [];
   onLog: Log = () => {};
+  /** Grenz-, Warn- und Alarmlinien (channel wie CHANNELS) */
+  readonly limits = new LimitMonitor();
+  filter: FilterSettings = { kind: 'none', tau: 0.5, k: 4 };
+  /** Linien prüfen Rohwerte statt der gefilterten */
+  limitsRaw = false;
+  private lines: LimitLine[] = [];
+  private filters: SignalFilter[] = [];
+  private filtered?: Shown;
   private dev?: C2Device;
   private t0 = 0;
   private tLast = -Infinity;
@@ -78,12 +91,14 @@ export class PowerMeter {
   private closed(reason?: string) {
     clearInterval(this.watchdog);
     this.dev = undefined;
+    this.limits.idle();
     this.onLog(reason ? `Verbindung zum C2 verloren: ${reason}` : 'C2 getrennt', reason ? 'error' : 'info');
     this.changed();
   }
   private watch() {
     const quiet = this.now() - Math.max(this.tLast, this.t0) > STALE_S;
     if (quiet && !this.silent) this.onLog('Der C2 schickt keine Messwerte. Rohdaten ansehen; hilft nichts, den C2 ab- und wieder anstecken.', 'warn');
+    if (quiet) this.limits.idle();
     this.silent = quiet;
   }
 
@@ -91,8 +106,30 @@ export class PowerMeter {
   reset() {
     this.data = empty(); this.energy = this.charge = 0; this.count = this.errors = this.unknown = 0;
     this.t0 = this.now(); this.tLast = -Infinity;
+    this.refilter();
     this.changed();
   }
+
+  /** Werte zum Zeichnen: gefiltert oder die Verläufe selbst */
+  get shown(): Shown { return this.filtered ?? { values: [this.data.u, this.data.i, this.data.p] }; }
+  setFilter(f: FilterSettings) { this.filter = f; this.refilter(); this.changed(); }
+  /** raw: Rohwerte prüfen, damit auch eine weggefilterte Spitze zählt */
+  setLimits(lines: LimitLine[], raw = this.limitsRaw) { this.lines = lines; this.limitsRaw = raw; this.relimit(); this.changed(); }
+  /** Filter und Linienstatistik über alle gespeicherten Werte neu rechnen */
+  private refilter() {
+    const d = this.data, raw = [d.u, d.i, d.p];
+    this.filters = CHANNELS.flatMap(c => createFilter(this.filter, c.floor) ?? []);
+    const band = this.filter.kind === 'envelope';
+    this.filtered = this.filters.length ? { values: [[], [], []], ...(band && { lo: [[], [], []], hi: [[], [], []] }) } : undefined;
+    if (this.filtered) for (let k = 0; k < d.t.length; k++) this.filterOne(d.t[k], raw.map(a => a[k]));
+    this.relimit();
+  }
+  private filterOne(t: number, v: number[]): number[] {
+    const f = this.filtered;
+    if (!f) return v;
+    return this.filters.map((s, c) => { const y = s.push(t, v[c]); f.values[c].push(y); f.lo?.[c].push(s.lo!); f.hi?.[c].push(s.hi!); return y; });
+  }
+  private relimit() { const d = this.data; this.limits.set(this.lines, d.t, this.limitsRaw ? [d.u, d.i, d.p] : this.shown.values); }
 
   /** Nimmt jedes Paket an. Was nicht passt, steht im Log und zählt, bricht aber nichts ab. */
   packet(bytes: Uint8Array, out = false) {
@@ -134,15 +171,17 @@ export class PowerMeter {
     this.last = v; this.tLast = now; this.count++;
     d.t.push(now - this.t0);
     for (const k of COLUMNS) d[k].push(v[k]);
-    if (d.t.length > MAX_SAMPLES) for (const a of Object.values(d) as number[][]) a.splice(0, MAX_SAMPLES / 10);
+    const raw = [v.u, v.i, v.p], shown = this.filterOne(now - this.t0, raw);
+    this.limits.push(now - this.t0, this.limitsRaw ? raw : shown);
+    if (d.t.length > MAX_SAMPLES) for (const a of [...Object.values(d) as number[][], ...Object.values(this.filtered ?? {}).flat() as number[][]]) a.splice(0, MAX_SAMPLES / 10);
   }
 
   /** Werte für den Block, Schlüssel und Wert im Wechsel; leer ohne Messung */
   read(): number[] { return this.live ? [this.last!.u, this.last!.i, this.last!.p].flatMap((v, k) => [powerKey(k), v]) : []; }
 
   csv() {
-    const d = this.data, lines = ['t_s;U_V;I_A;P_W;Dplus_V;Dminus_V;CC1_V;CC2_V'];
-    for (let k = 0; k < d.t.length; k++) lines.push([d.t[k].toFixed(3), d.u[k].toFixed(5), d.i[k].toFixed(5), d.p[k].toFixed(6), ...[d.dp, d.dm, d.cc1, d.cc2].map(a => a[k].toFixed(3))].join(';'));
+    const d = this.data, f = this.filtered?.values, lines = ['t_s;U_V;I_A;P_W;Dplus_V;Dminus_V;CC1_V;CC2_V' + (f ? ';U_gefiltert_V;I_gefiltert_A;P_gefiltert_W' : '')];
+    for (let k = 0; k < d.t.length; k++) lines.push([d.t[k].toFixed(3), d.u[k].toFixed(5), d.i[k].toFixed(5), d.p[k].toFixed(6), ...[d.dp, d.dm, d.cc1, d.cc2].map(a => a[k].toFixed(3)), ...(f ?? []).map(a => a[k].toFixed(6))].join(';'));
     return lines.join('\n') + '\n';
   }
   rawText(list: RawPacket[] = this.raw) {

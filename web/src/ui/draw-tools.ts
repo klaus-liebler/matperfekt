@@ -7,6 +7,7 @@ import { toolIcon } from './tool-icons';
 import type { GuideLine, Plotted } from './scope';
 import { valueAt, defaultTangentWindow, edgeHandleY, findInflection, fmt, handlesOf, maxTangentWindow, infiniteLines, paintDrawings, type Curve, type Drawing, type LabelBox, type PaintOptions, type Pt } from './drawings';
 import type { Ctx2D } from './scope';
+import type { LimitRole } from '../hw/limits';
 
 /** Ein Teilbild auf einer Canvas: Index (wie in drawings), Lage in Pixeln, Kurven für Tangenten, Hilfslinien für Schnittpunkte */
 export interface DrawAxis { index: number; plotted: Plotted; curves: Curve[]; guides?: GuideLine[] }
@@ -21,7 +22,7 @@ export interface DrawHost {
   redraw(): void;
 }
 
-type Tool = 'line' | 'hline' | 'vline' | 'tangent' | 'inflection';
+type Tool = LimitRole | 'line' | 'hline' | 'vline' | 'tangent' | 'inflection';
 /** Nächster Griff höchstens 9 px vom Mauszeiger; keiner: −1 */
 function nearestHandle(hs: Pt[], p: Plotted, mx: number, my: number) {
   let best = -1, dist = 9;
@@ -140,8 +141,11 @@ export class DrawTools {
         if (Math.hypot(p.px(line.b.x) - p.px(line.a.x), p.py(line.b.y) - p.py(line.a.y)) < 4) line.b = { x: line.a.x + (p.xlim[1] - p.xlim[0]) / 4, y: line.a.y };
       });
     }
-    if (this.tool === 'hline' || this.tool === 'vline') {
-      const a = at(e), line: Drawing = this.tool === 'hline' ? { kind: 'hline', y: a.y } : { kind: 'vline', x: a.x };
+    if (this.tool === 'hline' || this.tool === 'vline' || this.tool === 'limit' || this.tool === 'warn' || this.tool === 'alarm') {
+      const a = at(e), role = this.tool === 'hline' || this.tool === 'vline' ? undefined : this.tool;
+      // Grenzlinie unter dem letzten Wert der Kurve: verletzt, wenn er darunter fällt
+      const c = ax.curves[0], now = c && c.y[c.y.length - 1];
+      const line: Drawing = this.tool === 'vline' ? { kind: 'vline', x: a.x } : { kind: 'hline', y: a.y, ...(role && { role, under: a.y < now }) };
       list.push(line);
       this.tool = undefined;
       return this.drag(e, canvas, ax.index, list.length - 1, d, ev => this.moveHandle(line, 0, at(ev), ev.shiftKey, p, ax.curves));
@@ -347,6 +351,13 @@ export class DrawTools {
     inp.addEventListener('mousedown', ev => ev.stopPropagation());
     doc.body.append(inp);
     inp.focus(); inp.select();
+  }
+
+  /** Knöpfe für Grenz-, Warn- und Alarmlinie (Messansichten mit laufenden Werten) */
+  limitBar(): TemplateResult {
+    const b = (role: LimitRole, label: string, title: string) => html`<button class=${`has-icon${this.tool === role ? ' on' : ''}`} title=${`${label}: ${title}`} aria-label=${`${label}: ${title}`} @click=${() => this.choose(role)}>${toolIcon(label)}${label}</button>`;
+    const how = 'ins Diagramm klicken, ziehen verschiebt, Doppelklick auf die Beschriftung setzt den Wert. Über dem Signal gesetzt: verletzt darüber, unter dem Signal: verletzt darunter (in der Tabelle umstellbar)';
+    return html`${b('limit', 'Grenzlinie', `zählt, wie lange das Signal darüber und darunter liegt; ${how}`)}${b('warn', 'Warnlinie', `dazu gelber Hintergrund und Warnton; ${how}`)}${b('alarm', 'Alarmlinie', `dazu roter Hintergrund und Alarmton; ${how}`)}`;
   }
 
   /** Knöpfe: Gerade, Tangente, Wendepunkt, Löschen, Rückgängig, PNG, SVG. canvas: für den Wendepunkt (erstes Teilbild) */

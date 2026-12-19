@@ -7,10 +7,14 @@
 import { SERIES } from '@klaus-liebler/ui-shell/ui/colors.ts';
 import { DARK_SERIES, type Ctx2D, type GuideLine, type Plotted } from './scope';
 import { resolveAnnotations, type PlotStyle } from './plot-style';
+import { LIMIT_LABEL, type LimitRole } from '../hw/limits';
+
+/** Farben der Grenz-, Warn- und Alarmlinien */
+export const LIMIT_COLOR: Record<LimitRole, string> = { limit: '#0f766e', warn: '#b45309', alarm: '#dc2626' };
 
 export interface Pt { x: number; y: number }
-/** Gerade durch zwei Punkte; Waagrechte bei y; Senkrechte bei x; Tangente an Linie series des Teilbilds bei at, Ausgleich über [from, to] */
-export type Drawing = { kind: 'line'; a: Pt; b: Pt } | { kind: 'hline'; y: number } | { kind: 'vline'; x: number }
+/** Gerade durch zwei Punkte; Waagrechte bei y (role: Grenz-, Warn- oder Alarmlinie der Messansicht, verletzt darüber oder mit under darunter); Senkrechte bei x; Tangente an Linie series des Teilbilds bei at, Ausgleich über [from, to] */
+export type Drawing = { kind: 'line'; a: Pt; b: Pt } | { kind: 'hline'; y: number; role?: LimitRole; under?: boolean } | { kind: 'vline'; x: number }
   | { kind: 'tangent'; series: number; at: number; from: number; to: number };
 /** Kurve eines Teilbilds; label und color (wie im Diagramm) kennzeichnen bei mehreren Kurven, an welcher eine Tangente liegt */
 export interface Curve { x: ArrayLike<number>; y: ArrayLike<number>; label?: string; color?: string }
@@ -293,7 +297,8 @@ export function paintDrawings(g: Ctx2D, p: Plotted, drawings: Drawing[], curves:
   const boxes: LabelBox[] = [];
   if (!drawings.length || p.log) return boxes;
   const { x: L, y: T, w: W, h: H } = p.area, unit = o.xUnit ?? '', a = resolveAnnotations(o.style, o.dark);
-  const screen = !!o.handles, inkOf = (i: number) => (screen && i === o.selected ? a.selected : a.ink);
+  const screen = !!o.handles, roleOf = (i: number) => { const d = drawings[i]; return d?.kind === 'hline' ? d.role : undefined; };
+  const inkOf = (i: number) => { const r = roleOf(i); return r ? LIMIT_COLOR[r] : screen && i === o.selected ? a.selected : a.ink; };
   const lines = infiniteLines(drawings, curves, o.guides);
   // Farbe und Name der Kurve unter einer Tangente (nur nötig, wenn das Teilbild mehrere Kurven hat)
   const palette = o.dark ? DARK_SERIES : (SERIES as readonly string[]), many = curves.length > 1;
@@ -328,7 +333,7 @@ export function paintDrawings(g: Ctx2D, p: Plotted, drawings: Drawing[], curves:
     if (l.source < 0) continue;
     const seg = lineInArea(l, p);
     if (!seg) continue;
-    g.strokeStyle = inkOf(l.source); g.lineWidth = a.width; g.setLineDash(drawings[l.source].kind === 'tangent' ? a.tangentDash : a.lineDash);
+    g.strokeStyle = inkOf(l.source); g.lineWidth = a.width + (screen && roleOf(l.source) && l.source === o.selected ? 1 : 0); g.setLineDash(roleOf(l.source) ? [] : drawings[l.source].kind === 'tangent' ? a.tangentDash : a.lineDash);
     g.beginPath(); g.moveTo(seg[0], seg[1]); g.lineTo(seg[2], seg[3]);
     g.stroke(); g.setLineDash([]);
   }
@@ -351,14 +356,15 @@ export function paintDrawings(g: Ctx2D, p: Plotted, drawings: Drawing[], curves:
   const curveCross: Pt[] = [];
   drawings.forEach((d, i) => {
     if (d.kind !== 'hline' && d.kind !== 'vline') return;
-    if (d.kind === 'hline') label(`y = ${fmt(d.y)}`, L + 4, p.py(d.y) - 4, inkOf(i), undefined, i);
+    if (d.kind === 'hline') label(d.role ? `${LIMIT_LABEL[d.role]}${d.role === 'limit' ? '' : d.under ? ' unter' : ' über'} ${fmt(d.y)}` : `y = ${fmt(d.y)}`, d.role ? L + W * 0.03 + 8 : L + 4, p.py(d.y) - 4, inkOf(i), undefined, i);
     else label(`${unit ? 't' : 'x'} = ${fmt(d.x)}${unit}`, p.px(d.x) + 4, T + 12, inkOf(i), undefined, i);
-    curves.forEach(c => curveCross.push(...curveCrossings(d, c).slice(0, 5)));
+    // Grenzlinien verletzt ein laufendes Signal oft, dort steht die Statistik in der Tabelle
+    if (!roleOf(i)) curves.forEach(c => curveCross.push(...curveCrossings(d, c).slice(0, 5)));
   });
   const dot = (x: number, y: number, fill: string) => { g.fillStyle = fill; g.strokeStyle = a.halo; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 4, 0, 2 * Math.PI); g.fill(); g.stroke(); };
   const inside = (x: number, y: number) => x >= L && x <= L + W && y >= T && y <= T + H;
   const shownCross = curveCross.filter(q => inside(p.px(q.x), p.py(q.y)));
-  const cross = crossings(lines).filter(q => inside(p.px(q.x), p.py(q.y)));
+  const cross = crossings(lines.filter(l => !roleOf(l.source))).filter(q => inside(p.px(q.x), p.py(q.y)));
   // erst alle Punkte, dann die Beschriftungen (die weichen einander aus, aber nicht den Punkten)
   for (const q of shownCross) dot(p.px(q.x), p.py(q.y), a.ink);
   for (const q of cross) dot(p.px(q.x), p.py(q.y), a.marker);

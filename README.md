@@ -51,7 +51,7 @@ Test: `web/test/e2e-start-window.mjs`.
 | ISOBUS: Teilnehmer, Fehler, Task Controller, Virtual Terminal | [docs/can-isobus.md](docs/can-isobus.md) |
 | CAN: Sendeliste, Signale, Graphen, Buslast | [docs/can-signale.md](docs/can-signale.md) |
 | CAN in C#-Skripten: senden, empfangen, CANopen, OBD-2, ISOBUS | [docs/can-skripte.md](docs/can-skripte.md) |
-| USB-Leistungsmesser ALIENTEK C2 (App, Block, Protokoll; HW-Test ausstehend) | [docs/alientek-c2.md](docs/alientek-c2.md) |
+| USB-Leistungsmesser ALIENTEK C2 (App mit Filtern, Grenz-, Warn- und Alarmlinien, Block, Protokoll) | [docs/alientek-c2.md](docs/alientek-c2.md) |
 | Nordic Power Profiler Kit II (PPK2): Strom mit 100 kS/s, Energie je Ereignis an D0…D7 (HW-Test ausstehend) | [docs/ppk2.md](docs/ppk2.md) |
 | `.m`-Import (MATLAB → C#) | [docs/m-import.md](docs/m-import.md) |
 | Tutorials (Regelungstechnik-Labor) und Animation | [docs/tutorial.md](docs/tutorial.md), [docs/animation.md](docs/animation.md) |

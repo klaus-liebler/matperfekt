@@ -3,12 +3,13 @@
 Spannung, Strom, Leistung, Energie und Ladung an einer USB-Verbindung, gemessen mit dem ALIENTEK C2 (USB `2E88:C2C2`)
 direkt im Browser über WebUSB. Das Gerät hat seine eigene Firmware, MatPerfekt spielt nichts auf.
 
-> **HW-Test ausstehend.** Alles ist gegen ein nachgebildetes Gerät geprüft, noch nicht gegen einen echten C2.
-> Prüfliste: [unten](#am-echten-gerät-prüfen).
+> **Am echten C2 in Betrieb** (Klaus, 19.12.2026): Verbindung und Messwerte gehen. Die einzelnen Punkte der
+> [Prüfliste](#am-echten-gerät-prüfen) (Genauigkeit, Vorzeichen, CC1/CC2, Abziehen) sind noch nicht bestätigt.
 
 - Code: `web/src/hw/alientek-c2.ts` (Protokoll, Gerät), `web/src/hw/power-meter.ts` (Messung), `web/src/workspaces/power-view.ts` (Ansicht)
 - Block: `PowerMeter` in `web/src/engine/library.ts`, `PowerMeterBlock` in `dotnet/MatPerfekt.Compiler/Simulation/Library.cs`
-- Tests: `web/test/alientek-c2.test.ts`, `web/test/power-meter-block.test.ts`, `web/test/e2e-power-meter.mjs`, `PowerMeterBlockTests.cs`
+- Tests: `web/test/alientek-c2.test.ts`, `web/test/power-meter-block.test.ts`, `web/test/e2e-power-meter.mjs`, `PowerMeterBlockTests.cs`, `web/test/signal-filter.test.ts`
+- Filter und Linien: `web/src/hw/signal-filter.ts`, `web/src/hw/limits.ts`, Ton `web/src/ui/alarm-sound.ts`
 
 ## Anschließen
 
@@ -51,6 +52,45 @@ SUBSYSTEM=="usb", ATTRS{idVendor}=="2e88", ATTRS{idProduct}=="c2c2", MODE="0666"
 
 Gespeichert bleiben 500 000 Messwerte (knapp 3 Stunden), darüber fällt das älteste Zehntel weg; Energie und Ladung zählen
 weiter. Die Zeit ist die Ankunftszeit im Browser, das Gerät schickt keinen bekannten Zeitstempel.
+
+## Filter
+
+Wirken auf Verläufe, Anzeige von U, I, P, Messlinien und (wenn nicht anders gewählt) Grenzlinien. Energie, Ladung, Block und
+Workspace rechnen immer mit den Rohwerten; die CSV enthält die Rohwerte und zusätzlich die gefilterten.
+
+| Filter | Rauschen | Sprung | geeignet für |
+|---|---|---|---|
+| Rohwerte | bleibt | sofort | Fehlersuche |
+| **Sprungfilter** (Vorgabe) | gemittelt | im selben Messwert, senkrecht; kleinere anhaltende nach 5 Messwerten (0,1 s) | Lastwechsel, Zustände |
+| Adaptiver Tiefpass | gemittelt | große fast ganz nach ein bis zwei Messwerten, kleine weich | allmähliche Verläufe |
+| Median | Ausreißer ganz weg | steil, aber um die halbe Glättungszeit verspätet; kürzere Spitzen fehlen | Störspitzen |
+| Mittel mit Min/Max-Band | gemittelt, Band zeigt die Schwankung | Band sofort, Mittel langsam | Überblick, ohne etwas zu verstecken |
+
+Sprungfilter und adaptiver Tiefpass schätzen das Rauschen laufend aus den Abweichungen der letzten 2 s. Als Sprung gilt,
+was das 2,5- (fein), 4- (mittel) oder 7-Fache (grob) davon überschreitet. „Rohwerte dahinter“ zeigt, was der Filter weglässt.
+Nicht alles, was zappelt, ist Messrauschen: Ein Funkmodul zieht wirklich pulsierenden Strom.
+
+## Linien, Warnung, Alarm
+
+Zeichnen wie in den Scope-Fenstern (Gerade, Waagrechte, Senkrechte, Tangente, Wendepunkt, Rückgängig, Bild speichern) und
+**Messen** mit zwei Messlinien und Wertetabelle. Dazu drei Linien für laufende Messungen, in jedem der drei Verläufe beliebig viele:
+
+| Linie | Statistik | Hintergrund | Ton |
+|---|---|---|---|
+| Grenzlinie | ja | – | – |
+| Warnlinie | ja | gelb | tiefer Ton alle 3 s |
+| Alarmlinie | ja | rot | Doppelton alle 0,7 s |
+
+Werkzeug wählen und ins Diagramm klicken; ziehen verschiebt, Doppelklick auf die Beschriftung oder die Tabelle setzt den
+Wert genau. Über dem Signal gesetzt gilt die Linie als verletzt, wenn es darüber liegt, unter dem Signal, wenn es darunter
+liegt (Tabelle: über/unter). Die Statistik zählt seit „Neu beginnen“, auch für später gesetzte Linien: Zeit darüber und
+darunter, Zahl der Verletzungen, längste, Extremwert. Nach einer Änderung an Linien oder Filter wird sie aus den
+gespeicherten Werten neu gerechnet.
+
+Farbe und Meldung bleiben nach einer Verletzung noch 1 s stehen. Geprüft wird bei jedem Messwert, auch wenn ein anderer Tab
+der App offen ist; der Ton braucht eine Bedienung der Seite, das Öffnen der Ansicht genügt. **Linien prüfen Rohwerte**
+löst auch bei kurzen Spitzen aus, die der Filter entfernt. Grenzlinien und Filter bleiben im Browser gemerkt.
+Das ist eine Anzeige, keine Schutzeinrichtung: Sie schaltet nichts ab.
 
 ## Block „USB-Leistungsmesser“
 
