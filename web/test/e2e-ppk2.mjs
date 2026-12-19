@@ -67,6 +67,41 @@ try {
   await page.mouse.move(canvas.x + 300, mid); await page.mouse.down(); await page.mouse.move(canvas.x + 600, mid, { steps: 4 }); await page.mouse.up();
   check(!/Auswahl\s*5 ms/.test(await page.textContent('.ppk-part')) && /Auswahl/.test(await page.textContent('.ppk-part')), 'Ziehen wählt einen Ausschnitt');
   await page.mouse.wheel(0, 300);
+  // Messlinien bei angehaltener Messung
+  await page.click('ppk2-view button:text-is("Messen"):has(svg)');
+  check(/Messlinien.*t₁.*Strom/s.test(await page.textContent('ppk2-view .pw-measure')), 'zwei Messlinien mit Werten, Ladung, Energie');
+  await page.click('ppk2-view button:text-is("Messen"):has(svg)');
+  // Linien: 5 mA liegt zwischen Ruhestrom und Ereignis
+  await page.click('.ppk-run');
+  await page.waitForTimeout(500);
+  for (const [name, y] of [['Grenzlinie', 0.3], ['Alarmlinie', 0.5]]) {
+    const box = await page.locator('ppk2-view canvas').boundingBox();
+    await page.click(`ppk2-view button:text-is("${name}")`);
+    await page.mouse.click(box.x + 300, box.y + box.height * y);
+    const input = page.locator('.pw-limits tbody tr').last().locator('input');
+    await input.fill(name === 'Alarmlinie' ? '30' : '5'); await input.press('Enter');
+  }
+  await page.waitForTimeout(1500);
+  const signal = () => page.getAttribute('ppk2-view .pw-plot', 'class');
+  check(!/pw-alarm/.test(await signal()), 'Alarm über 30 mA: ruhig bei 20 mA');
+  const alarm = page.locator('.pw-limits tbody tr').last().locator('input');
+  await alarm.fill('15'); await alarm.press('Enter');
+  await page.waitForSelector('ppk2-view .pw-plot.pw-alarm');
+  await logged('Alarm: Strom 20 mA über 15 mA');
+  check(true, 'Alarm über 15 mA: rot, Meldung');
+  if (shots) await page.screenshot({ path: `${shots}/ppk2-alarm.png` });
+  const limit = (await page.locator('.pw-limits tbody tr').first().textContent()).replace(/\s+/g, ' ');
+  check(/\((9|10),\d %\)/.test(limit) && /5,0\d ms/.test(limit) && /20 mA/.test(limit), `Statistik 10 % darüber, längste 5 ms: ${limit.slice(-80)}`);
+  for (const kind of ['step', 'envelope']) {
+    await page.selectOption('ppk2-view .pw-filter', kind);
+    await page.waitForTimeout(700);
+    if (shots) await page.screenshot({ path: `${shots}/ppk2-${kind}.png` });
+  }
+  const speed = await page.textContent('ppk2-view .can-bar');
+  check(/(9[5-9]|10[0-5]) 000 Werte\/s/.test(speed) && !/aufgefüllt/.test(speed), 'Filter und Linien halten 100 000 Werte/s mit');
+  await page.selectOption('ppk2-view .pw-filter', 'none');
+  check(await page.evaluate(() => JSON.parse(localStorage.getItem('mp.ppk2.lines'))[0].map(l => `${l.role} ${l.y}`).join()) === 'limit 5,alarm 15', 'Linien gemerkt, getrennt vom C2');
+  await page.click('.ppk-run');
   for (const [label, name, line] of [['Strom als CSV', /^ppk2-strom-.*csv$/, /^t_s;I_A;D0/], ['Ereignisse als CSV', /^ppk2-ereignisse-.*csv$/, /^Eingang;Name/]]) {
     const [file] = await Promise.all([page.waitForEvent('download'), page.click(`ppk2-view button:text-is("${label}")`)]);
     const text = readFileSync(await file.path(), 'utf8');

@@ -7,7 +7,7 @@ Prüflings liegen damit ohne Abgleich auf derselben Zeitachse wie der Strom (Ras
 > **HW-Test ausstehend.** Alles ist gegen ein nachgebildetes Gerät geprüft, noch nicht gegen ein echtes PPK2.
 > Prüfliste: [unten](#am-echten-gerät-prüfen).
 
-- Code: `web/src/hw/ppk2.ts` (Protokoll, Dekoder, Gerät), `power-recording.ts` (Aufzeichnung, Ereignisse), `power-profiler.ts` (Steuerung), `web/src/workspaces/ppk2-view.ts` (Ansicht)
+- Code: `web/src/hw/ppk2.ts` (Protokoll, Dekoder, Gerät), `power-recording.ts` (Aufzeichnung, Ereignisse), `power-profiler.ts` (Steuerung), `web/src/workspaces/ppk2-view.ts` (Ansicht), `web/src/ui/line-board.ts` (Filter- und Linienbedienung, gemeinsam mit dem C2)
 - Tests: `web/test/ppk2.test.ts`, `web/test/e2e-ppk2.mjs`
 
 ## Anschließen
@@ -53,6 +53,21 @@ Beim Umschalten des Messbereichs entstehen kurze Spitzen. Die App ersetzt dort d
 gleitendes Mittel: Flanken sind verschliffen, und ein kurzer Rest eines Ereignisses kann in den nächsten Abschnitt
 fallen. Für Ereignisse unter etwa 0,1 ms sind die Zahlen darum nur Anhaltswerte.
 
+## Filter, Linien, Warnung, Alarm
+
+Bedienung, Filter und Statistik wie beim [ALIENTEK C2](alientek-c2.md#filter). Unterschiede:
+
+| | PPK2 |
+|---|---|
+| Vorgabe | **Rohwerte**: Der Verlauf zeigt als Hüllkurve jede Spitze, und die Linien prüfen jeden der 100 000 Messwerte/s. Ein Alarm kommt auch bei einer Spitze von 10 µs, die Zeit darüber ist auf 10 µs genau |
+| Mit Filter | rechnet mit Mittelwerten je 1 ms, Glättungszeit 5 ms … 1 s. Kürzere Spitzen zeigt nur das Min/Max-Band; **Linien prüfen Rohwerte** löst trotzdem bei ihnen aus |
+| Ausschnitt unter 0,2 s | zeigt immer Einzelwerte, auch mit Filter |
+| Einheit | Verlauf und Linien in mA (10 µA: 0,01) |
+| Messen | zwei Messlinien mit Strom, Differenz, Minimum, Maximum, Mittel, Ladung und Energie dazwischen, immer aus Rohwerten |
+| Statistik | ab Beginn der Messung. Wer bei Messungen über 5 Minuten eine Linie oder den Filter ändert, bekommt sie ab den noch vorhandenen Einzelwerten; die Ansicht nennt den Beginn |
+
+Kennzahlen, Ereignisse, CSV und Workspace bleiben Rohwerte. Einstellungen und Linien sind getrennt vom C2 gemerkt.
+
 ## Protokoll
 
 Nordic veröffentlicht keines. Quellen: [ppk2-api-python](https://github.com/IRNAS/ppk2-api-python) (GPL-2.0, nur als
@@ -93,3 +108,4 @@ I = UG · (x · (GS · x + GI) + S · U + I₀)      O, R, GS, GI, S, I₀, UG j
 5. D0 mit bekanntem Takt ansteuern: stimmen Dauer und Anzahl, steht es beim richtigen Eingang?
 6. Messung 10 Minuten laufen lassen: Passt die angezeigte Zeit zur Uhr?
 7. Im Betrieb abziehen und neu verbinden: kommt die Meldung, ist der Ausgang danach aus?
+8. Alarmlinie knapp über den Ruhestrom setzen, Last zuschalten: rot und Ton? Bleibt die Rate dabei bei 100 000 Werten/s?

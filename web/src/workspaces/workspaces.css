@@ -49,11 +49,14 @@ monitor-app.mon-power-only > :is(power-view, ppk2-view) { grid-row: 2; grid-colu
 .ppk-part { padding-top: 0; }
 .ppk-volt { width: 5em; }
 .ppk-hot, .ppk-hot:hover { background: var(--ui-color-warn-text, #92400e) !important; color: #fff !important; }
-ppk2-view .pw-plot canvas { cursor: crosshair; touch-action: none; }
-.ppk-events { flex: 0 1 auto; max-height: 45%; overflow: auto; border-top: 1px solid var(--ui-color-border); }
+ppk2-view .pw-plot canvas { cursor: crosshair; }
+.ppk-events { flex: 0 1 auto; max-height: 30%; overflow: auto; border-top: 1px solid var(--ui-color-border); }
 .ppk-events tbody tr { cursor: pointer; font-variant-numeric: tabular-nums; }
 .ppk-events .ppk-on { background: var(--ui-color-accent-soft); }
-.ppk-events input { width: 9em; }
+.ppk-events .ppk-stats input { width: 9em; }
+.ppk-events .pw-limits { max-height: none; border-top: 0; }
+.ppk-events :is(.pw-limits, .pw-measure) tbody tr { cursor: default; }
+.ppk-note { color: var(--ui-color-text-muted); }
 .ppk-hint { margin: 0; padding: 8px; font-size: 13px; color: var(--ui-color-text-muted); }
 /* CAN-Trace unter dem Live-Bild (ui/can-trace.ts) */
 .can-trace { grid-row: 2; grid-column: 1; max-height: 40vh; display: flex; flex-direction: column; border-top: 1px solid var(--ui-color-border); background: var(--ui-color-bg-subtle); min-height: 0; }

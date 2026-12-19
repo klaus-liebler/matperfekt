@@ -1,9 +1,19 @@
 // Steuerung des PPK2: Verbindung, Betriebsart, Spannung, Ausgang, Messung. Nur Logik; Ansicht in workspaces/ppk2-view.ts.
 import { MV_MAX, MV_MIN, Ppk2Decoder, ppk2Cmd, SAMPLE_RATE, type Ppk2Device, type Ppk2Mode } from './ppk2';
 import { PowerRecording } from './power-recording';
+import { createFilter, type FilterSettings, type SignalFilter } from './signal-filter';
+import { LimitMonitor, LimitStats, type LimitLine } from './limits';
 
 type Log = (text: string, level?: 'info' | 'warn' | 'error') => void;
 const SILENT_S = 2;
+/** Filter und Linien arbeiten in Abschnitten von 1 ms: Der Filter bekommt deren Mittel, die Linien ohne Filter jeden Einzelwert */
+const STEP = 100;
+/** Kleinste Änderung in A, die der Filter als Sprung nimmt */
+const FLOOR = 1e-6;
+/** Gefilterter Strom in A über t in s, je ms ein Wert; lo/hi nur beim Min/Max-Band */
+export interface FilteredCurrent { t: number[]; y: number[]; lo?: number[]; hi?: number[] }
+/** Gefilterte Werte so lange wie Einzelwerte (5 Minuten) */
+const MAX_FILTERED = 300_000;
 
 export class PowerProfiler {
   mode: Ppk2Mode = 'source';
@@ -14,6 +24,17 @@ export class PowerProfiler {
   measuring = false;
   rec = new PowerRecording(3.3);
   onLog: Log = () => {};
+  /** Grenz-, Warn- und Alarmlinien über dem Strom in A */
+  readonly limits = new LimitMonitor();
+  /** Beginn der Linienstatistik in s: Nach einer Änderung zählen nur noch die Einzelwerte, die es gibt */
+  limitsFrom = 0;
+  limitsRaw = false;
+  filter: FilterSettings = { kind: 'none', tau: 0.02, k: 4 };
+  filtered?: FilteredCurrent;
+  private lines: LimitLine[] = [];
+  private smooth?: SignalFilter;
+  /** Min/Max-Band: gleitendes Minimum und Maximum der Einzelwerte */
+  private band?: [SignalFilter, SignalFilter];
   private dev?: Ppk2Device;
   private decoder?: Ppk2Decoder;
   private listeners = new Set<() => void>();
@@ -75,7 +96,8 @@ export class PowerProfiler {
     const d = this.device();
     if (this.measuring) return;
     this.rec = new PowerRecording(this.mV / 1000);
-    this.decoder = new Ppk2Decoder(d.calibration, this.mV / 1000, (a, logic) => this.rec.add(a, logic));
+    this.decoder = new Ppk2Decoder(d.calibration, this.mV / 1000, (a, logic) => { if (this.rec.full) return; this.rec.add(a, logic); if (this.rec.n % STEP === 0) this.step(this.rec.n - STEP, true); });
+    this.refilter();
     this.marks = []; this.warned = { silent: false, lost: false };
     this.measuring = true; this.tData = this.now();
     this.watchdog = setInterval(() => this.watch(), 1000);
@@ -88,7 +110,51 @@ export class PowerProfiler {
     this.changed();
     await this.dev?.send(ppk2Cmd.stop());
   }
-  private halt() { clearInterval(this.watchdog); this.measuring = false; }
+  private halt() { clearInterval(this.watchdog); this.measuring = false; this.limits.idle(); }
+
+  setFilter(f: FilterSettings) { this.filter = f; this.refilter(); this.changed(); }
+  /** raw: trotz Filter jeden Einzelwert prüfen */
+  setLimits(lines: LimitLine[], raw = this.limitsRaw) { this.lines = lines; this.limitsRaw = raw; this.relimit(); this.changed(); }
+
+  /** Abschnitt von 1 ms ab Messwert n filtern und gegen die Linien halten */
+  private step(n: number, live: boolean) {
+    const s = this.rec.slice(n, n + STEP), t = n / SAMPLE_RATE, f = this.filtered;
+    if (f) {
+      f.t.push(t); f.y.push(this.smooth!.push(t, s.mean));
+      if (this.band) { const [lo, hi] = this.band; lo.push(t, s.lo); hi.push(t, s.hi); f.lo!.push(lo.lo!); f.hi!.push(hi.hi!); }
+      if (f.t.length > MAX_FILTERED * 1.1) for (const a of [f.t, f.y, f.lo, f.hi]) a?.splice(0, a.length - MAX_FILTERED);
+    }
+    if (live && this.limits.stats.length) {
+      const y = f && !this.limitsRaw ? f.y[f.y.length - 1] : undefined;
+      for (const l of this.limits.stats) if (this.check(l, n, s, y) && l.line.role !== 'limit') this.limits.onViolation(l, y ?? (l.line.under ? s.lo : s.hi));
+      this.limits.settle(t);
+    }
+  }
+  private check(l: LimitStats, n: number, s: { lo: number; hi: number }, y?: number) {
+    const t = n / SAMPLE_RATE;
+    return y !== undefined ? l.push(t, y) : l.span(t, 1 / SAMPLE_RATE, STEP, s.lo, s.hi, k => this.rec.at(n + k));
+  }
+  /** Filter und Linienstatistik über die vorhandenen Einzelwerte neu rechnen */
+  private refilter() {
+    this.smooth = createFilter(this.filter, FLOOR);
+    this.band = this.filter.kind === 'envelope' ? [createFilter(this.filter, FLOOR)!, createFilter(this.filter, FLOOR)!] : undefined;
+    this.filtered = this.smooth && { t: [], y: [], ...(this.band && { lo: [], hi: [] }) };
+    if (this.filtered) for (let n = this.rec.rawFrom; n + STEP <= this.rec.n; n += STEP) this.step(n, false);
+    this.relimit();
+  }
+  private relimit() {
+    const r = this.rec, f = this.limitsRaw ? undefined : this.filtered, from = r.rawFrom, start = f && Math.round((f.t[0] ?? 0) * SAMPLE_RATE);
+    this.limits.set(this.lines);
+    this.limitsFrom = from / SAMPLE_RATE;
+    if (this.lines.length) for (let n = from; n + STEP <= r.n; n += STEP) {
+      const y = f?.y[(n - start!) / STEP];
+      if (f && y === undefined) continue;
+      const s = r.slice(n, n + STEP);
+      for (const l of this.limits.stats) this.check(l, n, s, y);
+    }
+    this.limits.recalculated(this.measuring ? r.seconds : undefined);
+    if (!this.measuring) this.limits.idle();
+  }
 
   private data(bytes: Uint8Array) {
     if (!this.measuring) return; // Reste nach dem Anhalten

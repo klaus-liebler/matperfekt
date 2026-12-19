@@ -103,6 +103,16 @@ export class PowerRecording {
     return [f(a), f(b)];
   }
 
+  /** Einzelwert n (n ≥ rawFrom) */
+  at(n: number) { return this.i[Math.floor(n / CHUNK)]![n % CHUNK]; }
+  /** Mittel, Minimum, Maximum der Einzelwerte a ≤ n < b, die in einem CHUNK liegen */
+  slice(a: number, b: number): { mean: number; lo: number; hi: number } {
+    const c = Math.floor(a / CHUNK), v = this.i[c]!, o = c * CHUNK;
+    let q = 0, lo = Infinity, hi = -Infinity;
+    for (let k = a - o; k < b - o; k++) { const x = v[k]; q += x; if (x < lo) lo = x; if (x > hi) hi = x; }
+    return { mean: q / (b - a), lo, hi };
+  }
+
   /** Kleinster und größter Strom und Eingänge (ODER, UND) je Bildspalte */
   envelope(a: number, b: number, columns: number): Envelope {
     const e: Envelope = { t: [], lo: [], hi: [], or: [], and: [] };

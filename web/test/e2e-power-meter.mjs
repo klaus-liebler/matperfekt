@@ -58,7 +58,7 @@ try {
   check(await page.evaluate(() => { const c = document.querySelector('power-view canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; const s = new Set(); for (let i = 0; i < d.length; i += 4) s.add(d[i] << 16 | d[i + 1] << 8 | d[i + 2]); return s.size > 5; }), 'Verläufe gezeichnet');
   if (shots) await page.screenshot({ path: `${shots}/c2.png` });
   // Filter: Strom springt um ±8 mA, der Sprungfilter (Vorgabe) hält ihn ruhig
-  const range = () => page.evaluate(() => { const p = document.querySelector('power-view').axes[1].curves[0].y.slice(-60); return Math.max(...p) - Math.min(...p); });
+  const range = () => page.evaluate(() => { const p = document.querySelector('power-view').board.axes[1].curves[0].y.slice(-60); return Math.max(...p) - Math.min(...p); });
   const calm = await range();
   await page.selectOption('.pw-filter', 'none'); await page.waitForTimeout(300);
   const rough = await range();
@@ -67,7 +67,7 @@ try {
   if (shots) await page.screenshot({ path: `${shots}/c2-band.png` });
   await page.selectOption('.pw-filter', 'step');
   // Linien: Grenze und Alarm im Stromverlauf über dem Signal, Wert dann in der Tabelle
-  const at = (dy) => page.evaluate(dy => { const v = document.querySelector('power-view'), a = v.axes[1].plotted.area, b = v.querySelector('canvas').getBoundingClientRect(); return [b.x + a.x + a.w / 2, b.y + a.y + a.h * dy]; }, dy);
+  const at = (dy) => page.evaluate(dy => { const v = document.querySelector('power-view'), a = v.board.axes[1].plotted.area, b = v.querySelector('canvas').getBoundingClientRect(); return [b.x + a.x + a.w / 2, b.y + a.y + a.h * dy]; }, dy);
   for (const [name, dy, value] of [['Grenzlinie', 0.15, '0.55'], ['Warnlinie', 0.1, '0.6'], ['Alarmlinie', 0.05, '0.7']]) {
     await page.click(`.pw-tools button:has-text("${name}")`);
     await page.mouse.click(...await at(dy));

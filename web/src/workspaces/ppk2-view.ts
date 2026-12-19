@@ -1,12 +1,15 @@
 // Ansicht „Power Profiler (PPK2)“ im Tab „Gerät“ (docs/ppk2.md): Stromverlauf mit den Eingängen D0…D7 auf derselben
-// Zeitachse, Kennzahlen eines Ausschnitts und Energie je Ereignis. Logik in hw/power-profiler.ts und hw/power-recording.ts.
+// Zeitachse, Kennzahlen eines Ausschnitts, Energie je Ereignis, Filter und Grenz-, Warn- und Alarmlinien (ui/line-board.ts). Logik in hw/power-profiler.ts und hw/power-recording.ts.
 import { LitElement, html, nothing } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { confirmDialog } from '@klaus-liebler/ui-shell/shell/dialogs.ts';
 import { log } from '../log';
 import { project } from '../project/project';
 import { scripts } from '../script/engine';
-import { drawPlotOn, type Plotted } from '../ui/scope';
+import { reduce } from '../can/signals';
+import type { DrawAxis } from '../ui/draw-tools';
+import { duration, LineBoard } from '../ui/line-board';
+import { drawPlotOn, type Ctx2D, type Plotted } from '../ui/scope';
 import { download } from '../ui/export-image';
 import { SAMPLE_RATE, type Ppk2Mode } from '../hw/ppk2';
 import { charge, type Phase, type PhaseStats } from '../hw/power-recording';
@@ -14,9 +17,14 @@ import { profiler } from '../hw/power-profiler';
 
 const SPANS = [0.1, 1, 5, 10, 60, 300, 0];
 const LANE = 16;
+const PLOT_HINT = 'Ziehen: Ausschnitt auswählen. Mausrad: Zeitachse dehnen, mit Umschalt verschieben.';
 const CSV_ROWS = 500_000, WORKSPACE_ROWS = 100_000;
 /** Ab dieser Spannung fragt „Ausgang ein“ nach: 3,3-V-Schaltungen nehmen darüber Schaden */
 const ASK_ABOVE_MV = 3600;
+/** Glättungszeiten in s; unter dieser Bildbreite zeigt der Verlauf immer Einzelwerte (gefiltert gibt es einen Wert je ms) */
+const TAUS = [0.005, 0.02, 0.1, 0.5, 1], RAW_BELOW_S = 0.2;
+/** Der Verlauf steht fest in mA, damit Linien beim Umschalten der Einheit nicht springen */
+const MA = 1000, MIN_SPAN_MA = 0.002, COLOR = '#2563eb';
 const NAMES = 'mp.ppk2.names';
 
 /** Zahl mit passender Vorsilbe: 0,0123 A → 12,3 mA */
@@ -40,21 +48,28 @@ export class Ppk2View extends LitElement {
   @state() private high = true;
   private names: string[] = read(NAMES);
   @query('canvas') private canvas?: HTMLCanvasElement;
-  private plot?: Plotted;
+  private readonly board = new LineBoard({
+    source: profiler, title: 'Power Profiler', key: 'mp.ppk2', file: 'ppk2', channels: [{ label: 'Strom', unit: 'mA', scale: MA }], taus: TAUS,
+    // Vorgabe Rohwerte: Die Hüllkurve zeigt jede Spitze, und die Linien prüfen jeden Messwert
+    filter: { kind: 'none', tau: 0.02, k: 4 },
+    canvas: () => this.canvas, end: () => profiler.rec.seconds, paint: (g, w, h, cursors) => this.paint(g, w, h, cursors), update: () => this.requestUpdate(),
+  });
+  private get plot(): Plotted | undefined { return this.board.axes[0]?.plotted; }
   private timer = 0;
   private off?: () => void;
-  private ro = new ResizeObserver(() => this.draw());
+  private ro = new ResizeObserver(() => this.board.draw());
 
   protected createRenderRoot() { return this; }
   connectedCallback() {
     super.connectedCallback();
     this.timer = window.setInterval(() => { if (this.offsetParent && profiler.measuring) this.tick++; }, 200);
     this.off = profiler.onChange(() => this.tick++);
+    this.board.connect(this);
     this.ro.observe(this);
   }
   disconnectedCallback() { super.disconnectedCallback(); clearInterval(this.timer); this.off?.(); this.ro.disconnect(); }
   protected firstUpdated() { this.canvas!.addEventListener('wheel', e => this.wheel(e), { passive: false }); }
-  protected updated() { this.draw(); }
+  protected updated() { this.board.draw(); }
 
   /** Gezeigter Ausschnitt in s */
   private range(): [number, number] {
@@ -64,38 +79,42 @@ export class Ppk2View extends LitElement {
   /** Ausschnitt für Kennzahlen und Export: die Auswahl, sonst das ganze Bild */
   private portion(): [number, number] { const [a, b] = this.selection ?? this.range(); return [a * SAMPLE_RATE, b * SAMPLE_RATE]; }
 
-  private draw() {
-    const c = this.canvas, rec = profiler.rec;
-    if (!c?.clientWidth) return;
-    const dpr = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight, g = c.getContext('2d')!;
-    c.width = w * dpr; c.height = h * dpr; g.scale(dpr, dpr);
-    const [from, to] = this.range(), e = rec.envelope(from * SAMPLE_RATE, to * SAMPLE_RATE, Math.max(200, w));
-    const lanes = this.lanes(), top = h - lanes.length * LANE;
-    let peak = 0;
-    for (const v of e.hi) if (v > peak) peak = v;
-    const [scale, unit] = peak >= 1 ? [1, 'A'] : peak >= 1e-3 ? [1e3, 'mA'] : [1e6, 'µA'];
-    const x: number[] = [], y: number[] = [];
-    e.t.forEach((t, k) => { x.push(t); y.push(e.lo[k] * scale); if (e.hi[k] !== e.lo[k]) { x.push(t); y.push(e.hi[k] * scale); } });
+  private paint(g: Ctx2D, w: number, h: number, cursors?: [number, number]): DrawAxis[] {
+    const rec = profiler.rec, [from, to] = this.range(), columns = Math.max(200, Math.round(w)), e = rec.envelope(from * SAMPLE_RATE, to * SAMPLE_RATE, columns);
+    const lanes = this.lanes(), top = h - lanes.length * LANE, f = to - from >= RAW_BELOW_S && profiler.filtered?.t.length ? profiler.filtered : undefined;
+    const raw: { x: number[]; y: number[] } = { x: [], y: [] }, main: { x: number[]; y: number[] } = f ? { x: [], y: [] } : raw;
+    e.t.forEach((t, k) => {
+      const into = f && t < f.t[0] ? [raw, main] : [raw]; // vor den gefilterten Werten: Hüllkurve
+      for (const s of into) { s.x.push(t); s.y.push(e.lo[k] * MA); if (e.hi[k] !== e.lo[k]) { s.x.push(t); s.y.push(e.hi[k] * MA); } }
+    });
+    const cut = (y: number[]) => { const c = reduce({ t: f!.t, y }, from, to, columns); return { x: c.x, y: c.y.map(v => v * MA) }; };
+    if (f) { const c = cut(f.y); for (let k = 0; k < c.x.length; k++) { main.x.push(c.x[k]); main.y.push(c.y[k]); } }
+    const band = f?.lo && { lo: cut(f.lo), hi: cut(f.hi!) }, ghost = f && this.board.ghost;
+    let lo = 0, hi = 0; // die Null gehört ins Bild
+    for (const y of [main.y, ghost ? raw.y : [], band?.lo.y ?? [], band?.hi.y ?? [], this.board.levels(0)]) for (const v of y) { if (v < lo) lo = v; if (v > hi) hi = v; }
+    const pad = Math.max((hi - lo) * 0.06, (MIN_SPAN_MA - (hi - lo)) / 2);
     const phases = this.channel >= 0 ? rec.channels[this.channel].phases.filter(p => p.high === this.high && p.b > from * SAMPLE_RATE && p.a < to * SAMPLE_RATE) : [];
     const bands = [...(phases.length <= 400 ? phases.map(p => ({ x: [p.a / SAMPLE_RATE, p.b / SAMPLE_RATE] as [number, number] })) : []),
       ...(this.selection ? [{ x: this.selection, color: 'rgba(37,99,235,0.18)' }] : [])];
-    this.plot = drawPlotOn(g, w, top, [{ x, y, label: `Strom in ${unit}` }], { xUnit: ' s', xlim: [from, to], bands });
-    const p = this.plot;
-    if (!p) return;
-    const ink = getComputedStyle(this).color;
+    const label = 'Strom in mA';
+    const p = drawPlotOn(g, w, top, [...(ghost ? [{ ...raw, label: 'Rohwerte', color: '#cbd5e1', width: 1 }] : []), { ...main, label, color: COLOR }], { xUnit: ' s', xlim: [from, to], ylim: [lo - pad, hi + pad], bands, cursors,
+      patches: band && [{ x: [...band.hi.x, ...band.lo.x.slice().reverse()], y: [...band.hi.y, ...band.lo.y.slice().reverse()], color: COLOR, alpha: 0.22, edge: 'none' }] });
+    if (!p) return [];
     g.font = '11px sans-serif';
     lanes.forEach((ch, row) => {
       const y0 = top + row * LANE + 3, hh = LANE - 6, bit = 1 << ch;
-      g.globalAlpha = 1; g.fillStyle = ink;
-      g.fillText(`D${ch}`, p.area.x - 22, y0 + hh);
-      g.globalAlpha = ch === this.channel ? 0.9 : 0.55;
-      e.t.forEach((t, k) => {
-        const a = p.px(t), b = p.px(e.t[k + 1] ?? Math.min(to, rec.seconds)), width = Math.max(1, b - a);
-        // voll: high, Strich unten: low, halbe Höhe: beides in dieser Spalte
-        if (e.and[k] & bit) g.fillRect(a, y0, width, hh); else if (e.or[k] & bit) g.fillRect(a, y0 + hh / 2, width, hh / 2); else g.fillRect(a, y0 + hh - 1, width, 1);
-      });
+      g.fillStyle = '#374151'; g.fillText(`D${ch}`, p.area.x - 22, y0 + hh);
+      g.fillStyle = ch === this.channel ? '#1f2937' : '#6b7280';
+      // voll: high, Strich unten: low, halbe Höhe: beides in dieser Spalte; gleiche Spalten als ein Rechteck
+      const kind = (k: number) => e.and[k] & bit ? 2 : e.or[k] & bit ? 1 : 0, end = Math.min(to, rec.seconds);
+      for (let k = 0; k < e.t.length;) {
+        const v = kind(k), a = p.px(e.t[k]);
+        while (++k < e.t.length && kind(k) === v);
+        const width = Math.max(1, p.px(e.t[k] ?? end) - a), height = v === 2 ? hh : v === 1 ? hh / 2 : 1;
+        g.fillRect(a, y0 + hh - height, width, height);
+      }
     });
-    g.globalAlpha = 1;
+    return [{ index: 0, plotted: p, curves: [{ ...main, label, color: COLOR }] }];
   }
   private lanes() { return [0, 1, 2, 3, 4, 5, 6, 7].filter(c => profiler.rec.moved >> c & 1); }
 
@@ -111,15 +130,26 @@ export class Ppk2View extends LitElement {
     const from = at - (at - a) / (b - a) * len;
     this.view = [from, from + len];
   }
-  private drag(e: PointerEvent) {
-    if (!this.plot || e.button) return;
-    const c = this.canvas!, x0 = e.offsetX, at = (px: number) => Math.max(0, Math.min(profiler.rec.seconds, this.plot!.x(px)));
-    this.view = this.range(); // sonst läuft das Bild unter der Maus weg
-    const t0 = at(x0);
-    c.setPointerCapture(e.pointerId);
-    const move = (m: PointerEvent) => { if (Math.abs(m.offsetX - x0) > 3) { const t = at(m.offsetX); this.selection = [Math.min(t0, t), Math.max(t0, t)]; } };
-    const up = (m: PointerEvent) => { c.removeEventListener('pointermove', move); c.removeEventListener('pointerup', up); c.removeEventListener('pointercancel', up); if (Math.abs(m.offsetX - x0) <= 3) this.selection = undefined; };
-    c.addEventListener('pointermove', move); c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+  /** Maus im Diagramm: Zeichnungen und Messlinien zuerst, sonst einen Ausschnitt aufziehen */
+  private drag(e: MouseEvent) {
+    if (this.board.down(e, 6) || !this.plot || e.button) return;
+    e.preventDefault(); this.canvas!.focus();
+    const left = this.canvas!.getBoundingClientRect().left, plot = this.plot, shown = this.range(), x0 = e.clientX;
+    const at = (m: MouseEvent) => Math.max(0, Math.min(profiler.rec.seconds, plot.x(m.clientX - left))), t0 = at(e);
+    const move = (m: MouseEvent) => {
+      if (Math.abs(m.clientX - x0) <= 3) return;
+      this.view = shown; // sonst läuft das Bild unter der Maus weg
+      const t = at(m); this.selection = [Math.min(t0, t), Math.max(t0, t)];
+    };
+    const up = (m: MouseEvent) => { removeEventListener('mousemove', move); removeEventListener('mouseup', up); if (Math.abs(m.clientX - x0) <= 3) this.selection = undefined; };
+    addEventListener('mousemove', move); addEventListener('mouseup', up);
+  }
+  private measureView() {
+    const c = this.board.cursors, rec = profiler.rec;
+    if (!c || !rec.n) return nothing;
+    const [a, b] = c, value = (t: number) => { const n = Math.floor(t * SAMPLE_RATE); return rec.stats(n, n + 1)?.mean; }, ia = value(a), ib = value(b), s = rec.stats(Math.min(a, b) * SAMPLE_RATE, Math.max(a, b) * SAMPLE_RATE);
+    return html`<div class="pw-measure"><table class="log-table ppk-measure"><thead><tr><th>Messlinien</th><th>t₁ = ${a.toFixed(5)} s</th><th>t₂ = ${b.toFixed(5)} s</th><th>Δt = ${si(Math.abs(b - a), 's')}</th><th>Minimum</th><th>Maximum</th><th>Mittel</th><th>Ladung</th><th>Energie</th></tr></thead>
+      <tbody><tr><td>Strom</td><td>${si(ia, 'A')}</td><td>${si(ib, 'A')}</td><td>${si(ia !== undefined && ib !== undefined ? ib - ia : undefined, 'A')}</td><td>${si(s?.min, 'A')}</td><td>${si(s?.max, 'A')}</td><td>${si(s?.mean, 'A')}</td><td>${si(s && charge(s.q), 'As')}</td><td>${si(s && rec.energy(s.q), 'J')}</td></tr></tbody></table></div>`;
   }
   private live() { this.view = this.selection = undefined; }
   private show(p: Phase) {
@@ -207,14 +237,17 @@ export class Ppk2View extends LitElement {
         <span class="can-count">${rec.seconds.toLocaleString('de-DE', { maximumFractionDigits: 1 })} s${p.lost ? html`, <span class="sb-warn">${p.lost} Werte aufgefüllt</span>` : ''}${p.unchecked ? ', Lücken nicht erkennbar' : ''}${p.calibrated ? '' : ', nicht kalibriert'}</span>
         <button class="ui-btn" title="Ausgang aus, trennen und Ansicht schließen" @click=${() => this.close()}>Schließen</button>
       </div>
+      ${this.board.filterBar(p.filtered && this.range()[1] - this.range()[0] < RAW_BELOW_S ? html`<span class="ppk-note">Ausschnitt unter 0,2 s: Einzelwerte</span>` : nothing)}
+      ${this.board.toolBar()}
       <div class="pw-values ${p.measuring ? '' : 'pw-stale'}">
         ${box('Strom (0,1 s)', si(now?.mean, 'A'))}${box('Ladung gesamt', `${si(rec.n ? charge(rec.q) / 3600 : undefined, 'Ah')}`)}${box('Energie gesamt', si(rec.n ? rec.energy(rec.q) : undefined, 'J'))}${box('Spitze gesamt', si(rec.max, 'A'))}
       </div>
       <div class="pw-values ppk-part">
         ${box(this.selection ? 'Auswahl' : 'Bild', si(s && (s.to - s.from) / SAMPLE_RATE, 's'), true)}${box('Mittel', si(s?.mean, 'A'), true)}${box('Minimum', si(s?.min, 'A'), true)}${box('Maximum', si(s?.max, 'A'), true)}${box('Ladung', si(s && charge(s.q), 'As'), true)}${box('Energie', si(s && rec.energy(s.q), 'J'), true)}
       </div>
-      <div class="pw-plot"><canvas title="Ziehen: Ausschnitt auswählen. Mausrad: Zeitachse dehnen, mit Umschalt verschieben." @pointerdown=${(e: PointerEvent) => this.drag(e)}></canvas></div>
-      <div class="ppk-events">${this.events()}</div>`;
+      <div class="pw-plot ${this.board.signal}"><canvas tabindex="0" title=${PLOT_HINT} @mousedown=${(e: MouseEvent) => this.drag(e)} @dblclick=${(e: MouseEvent) => this.board.dblclick(e)}
+        @mousemove=${(e: MouseEvent) => { this.canvas!.title = this.board.hint(e) || PLOT_HINT; }} @keydown=${(e: KeyboardEvent) => this.board.key(e)}></canvas></div>
+      <div class="ppk-events">${this.measureView()}${this.board.limitTable()}${p.limitsFrom > 0 && p.limits.stats.length ? html`<p class="ppk-hint">Linienstatistik ab ${duration(p.limitsFrom)}: Beim Ändern von Linien oder Filter zählen nur die noch vorhandenen Einzelwerte (5 Minuten).</p>` : nothing}${this.events()}</div>`;
   }
 }
 

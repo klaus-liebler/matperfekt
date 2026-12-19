@@ -1,7 +1,8 @@
 // Nordic PPK2: Befehle, Kalibrierung, Dekoder (Lücken, fehlende Bytes), Aufzeichnung mit Ereignissen an D0…D7 und die
 // Steuerung an einer nachgebildeten Schnittstelle. Kein Mitschnitt eines echten Geräts, siehe docs/ppk2.md.
 import { describe, expect, it } from 'vitest';
-import { defaultCalibration, packWord, parseCalibration, Ppk2Decoder, Ppk2Device, ppk2Cmd } from '../src/hw/ppk2';
+import { defaultCalibration, packWord, parseCalibration, Ppk2Decoder, Ppk2Device, ppk2Cmd, SAMPLE_RATE } from '../src/hw/ppk2';
+import type { LimitLine } from '../src/hw/limits';
 import { CHUNK, charge, MAX_CHUNKS, PowerRecording } from '../src/hw/power-recording';
 import { PowerProfiler } from '../src/hw/power-profiler';
 import type { SerialPortLike } from '../src/hw/esp-flasher';
@@ -175,5 +176,51 @@ describe('PPK2: Gerät und Steuerung', () => {
     const f = fake({ mute: true });
     await expect(Ppk2Device.open(f.port)).rejects.toThrow('antwortet nicht');
     expect(f.closed).toBe(true);
+  });
+});
+
+describe('PPK2: Filter und Linien', () => {
+  /** 1 s: 100 Zähler Ruhestrom, ab 0,5 s 1000; bei 0,2 s eine Spitze über 5 Messwerte (50 µs) */
+  const load = () => bytes(ramp(SAMPLE_RATE, 0, 0, k => k >= 50_000 || k >= 20_000 && k < 20_005 ? 1000 : 100));
+  const line = (role: LimitLine['role'], under = false): LimitLine => ({ channel: 0, y: amps(500), role, under });
+  async function measured(setup: (p: PowerProfiler) => void) {
+    const f = fake(), p = new PowerProfiler(), seen: string[] = [];
+    p.limits.onViolation = s => seen.push(s.line.role); p.limits.onBeep = l => seen.push(`Ton ${l}`);
+    const dev = await Ppk2Device.open(f.port);
+    dev.calibration = defaultCalibration();
+    await p.connect(dev); setup(p); await p.start();
+    f.push(load()); await soon();
+    return { p, seen };
+  }
+  it('ohne Filter löst eine Spitze von 50 µs aus, auf 10 µs genau gezählt', async () => {
+    const { p, seen } = await measured(p => p.setLimits([line('alarm'), line('limit', true)]));
+    const [a, l] = p.limits.stats;
+    expect(seen).toEqual(['alarm', 'Ton 2', 'alarm', 'Ton 2']); // zweiter Ton bei 0,9 s: 0,7 s nach dem ersten
+    expect([a.hits, p.limits.level]).toEqual([2, 2]);
+    expect(a.above).toBeCloseTo(0.50004, 5); expect(a.below).toBeCloseTo(0.49995, 5); expect(a.longest).toBeCloseTo(0.49999, 5);
+    expect(a.worst).toBeCloseTo(amps(1000), 9);
+    expect([l.hits, l.above]).toEqual([2, a.above]);
+    await p.stop();
+    expect([p.limits.level, p.limits.stats[0].hits]).toEqual([0, 2]);
+    await p.disconnect();
+  });
+  it('mit Sprungfilter: Spitze weg, Lastsprung in derselben Millisekunde; Rohwerte prüfen findet sie wieder', async () => {
+    const { p } = await measured(p => { p.setFilter({ kind: 'median', tau: 0.02, k: 4 }); p.setLimits([line('warn')]); });
+    expect(p.limits.stats[0].hits).toBe(1);
+    p.setFilter({ kind: 'step', tau: 0.02, k: 4 });
+    const y = p.filtered!.y;
+    expect(y).toHaveLength(1000);
+    expect(y[499]).toBeCloseTo(amps(100), 6); expect(y[500]).toBeCloseTo(amps(1000), 6);
+    p.setLimits([line('warn')], true);
+    expect(p.limits.stats[0].hits).toBe(2);
+    expect(p.limits.stats[0].above).toBeCloseTo(0.50004, 5);
+    await p.disconnect();
+  });
+  it('Min/Max-Band enthält die kurze Spitze', async () => {
+    const { p } = await measured(p => p.setFilter({ kind: 'envelope', tau: 0.005, k: 4 }));
+    const f = p.filtered!;
+    expect(f.hi![199]).toBeCloseTo(amps(100), 9); expect(f.hi![200]).toBeCloseTo(amps(1000), 9); expect(f.hi![206]).toBeCloseTo(amps(100), 9);
+    expect(f.lo![200]).toBeCloseTo(amps(100), 9);
+    await p.disconnect();
   });
 });

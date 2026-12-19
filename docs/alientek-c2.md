@@ -9,7 +9,7 @@ direkt im Browser über WebUSB. Das Gerät hat seine eigene Firmware, MatPerfekt
 - Code: `web/src/hw/alientek-c2.ts` (Protokoll, Gerät), `web/src/hw/power-meter.ts` (Messung), `web/src/workspaces/power-view.ts` (Ansicht)
 - Block: `PowerMeter` in `web/src/engine/library.ts`, `PowerMeterBlock` in `dotnet/MatPerfekt.Compiler/Simulation/Library.cs`
 - Tests: `web/test/alientek-c2.test.ts`, `web/test/power-meter-block.test.ts`, `web/test/e2e-power-meter.mjs`, `PowerMeterBlockTests.cs`, `web/test/signal-filter.test.ts`
-- Filter und Linien: `web/src/hw/signal-filter.ts`, `web/src/hw/limits.ts`, Ton `web/src/ui/alarm-sound.ts`
+- Filter und Linien: `web/src/hw/signal-filter.ts`, `web/src/hw/limits.ts`, Ton `web/src/ui/alarm-sound.ts`, Bedienung `web/src/ui/line-board.ts` (gemeinsam mit dem [PPK2](ppk2.md))
 
 ## Anschließen
 

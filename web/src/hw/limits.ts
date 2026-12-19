@@ -20,6 +20,8 @@ export class LimitStats {
   /** Beginne einer Verletzung, die längste in s, der am weitesten entfernte Wert dabei */
   hits = 0; longest = 0; worst?: number;
   violated = false;
+  /** seit dem letzten LimitMonitor.settle() verletzt, auch kurz */
+  touched = false;
   /** Ende der letzten Verletzung (für HOLD_S) */
   until = -Infinity;
   private start = 0; private t = NaN; private high = false;
@@ -32,10 +34,19 @@ export class LimitStats {
     if (dt > 0 && dt <= MAX_GAP_S) { if (this.high) this.above += dt; else this.below += dt; }
     this.high = v > l.y; this.t = t;
     const bad = l.under ? v < l.y : v > l.y, begins = bad && !this.violated;
+    if (bad) this.touched = true;
     if (begins) { this.hits++; this.start = t; }
     if (bad || this.violated) { this.longest = Math.max(this.longest, t - this.start); this.until = t; }
     if (bad && (this.worst === undefined || (l.under ? v < this.worst : v > this.worst))) this.worst = v;
     this.violated = bad;
+    return begins;
+  }
+  /** Abschnitt mit count Werten im Abstand dt ab t, kleinster lo und größter hi: ganz auf einer Seite in einem Schritt, sonst Wert für Wert */
+  span(t: number, dt: number, count: number, lo: number, hi: number, at: (k: number) => number): boolean {
+    const y = this.line.y;
+    let begins = false;
+    if (lo > y || hi < y) { const v = this.line.under ? lo : hi; begins = this.push(t, v); this.push(t + (count - 1) * dt, v); }
+    else for (let k = 0; k < count; k++) if (this.push(t + k * dt, at(k))) begins = true;
     return begins;
   }
 }
@@ -53,14 +64,24 @@ export class LimitMonitor {
   set(lines: LimitLine[], t: ArrayLike<number> = [], values: ArrayLike<number>[] = []) {
     this.stats = lines.map(l => new LimitStats(l));
     for (const s of this.stats) { const v = values[s.line.channel]; if (v) for (let k = 0; k < t.length; k++) s.push(t[k], v[k]); }
-    this.level = t.length ? this.levelAt(t[t.length - 1]) : 0;
+    this.recalculated(t.length ? t[t.length - 1] : undefined);
+  }
+  /** Statistik aus alten Werten steht: Zustand zur Zeit t, kein Ton dafür */
+  recalculated(t?: number) {
+    this.level = t === undefined ? 0 : this.levelAt(t);
     this.beeped = { t: -Infinity, level: 0 };
+    for (const s of this.stats) s.touched = false;
   }
   push(t: number, values: ArrayLike<number>) {
     for (const s of this.stats) { const v = values[s.line.channel]; if (s.push(t, v) && s.line.role !== 'limit') this.onViolation(s, v); }
+    this.settle(t);
+  }
+  /** Nach neuen Werten bis t: Zustand und Ton */
+  settle(t: number) {
     this.level = this.levelAt(t);
     // Ton nur bei laufender Verletzung, beim Wechsel auf Alarm sofort
-    const loud = Math.max(0, ...this.stats.map(s => s.violated ? rank(s) : 0)) as AlarmLevel;
+    const loud = Math.max(0, ...this.stats.map(s => s.touched || s.violated ? rank(s) : 0)) as AlarmLevel;
+    for (const s of this.stats) s.touched = false;
     if (loud && (loud > this.beeped.level || t - this.beeped.t >= REPEAT_S[loud] - 1e-9)) { this.beeped = { t, level: loud }; this.onBeep(loud); }
     else if (!loud && t - this.beeped.t >= REPEAT_S[2]) this.beeped.level = 0;
   }
