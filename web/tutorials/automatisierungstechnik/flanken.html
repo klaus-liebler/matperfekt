@@ -1,6 +1,6 @@
 <p>Ein Teil steht 0,4 s lang in der Lichtschranke. Die SPS fragt den Eingang alle 10 ms ab. Wer im Programm schreibt „wenn B6 = 1, dann zähle um 1 hoch“, zählt dieses eine Teil 40-mal.</p>
 <p>Gezählt werden darf nur der <b>Wechsel</b> von 0 auf 1, die <b>steigende Flanke</b>. Der Baustein <b>R_TRIG</b> merkt sich den Wert aus dem letzten Zyklus und meldet genau einen Zyklus lang 1, wenn sich etwas geändert hat. <b>F_TRIG</b> macht dasselbe für die fallende Flanke.</p>
-<div class="formel">Flanke := B6 ∧ ¬B6_alt; &nbsp; B6_alt := B6</div>
+<div class="formel">Flanke := B6 AND NOT B6_alt;<br>B6_alt := B6;</div>
 <p>Auch das hat eine Grenze: Ist die Zykluszeit länger als das Signal, sieht die SPS manche Teile gar nicht.</p>
 <ol class="aufgaben">
   <li>Lassen Sie drei Teile vorbei. Vergleichen Sie beide Zähler.</li>

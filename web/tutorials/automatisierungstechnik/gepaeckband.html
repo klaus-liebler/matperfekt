@@ -1,6 +1,6 @@
 <p>Ein Gepäckband im Flughafen. Der Reihe nach formulierte Anforderungen werden schnell zu einem Knäuel aus Merkern. Besser ist es, zuerst die <b>Zustände</b> zu suchen und danach die <b>Übergänge</b>:</p>
 <p><b>z0:</b> Aus. Der Hauptschalter HS startet sofort Band 1 (z1).<br><b>z1:</b> Band 1 läuft an. Nach 30 s folgt Band 2 (z2).<br><b>z2:</b> Beide Bänder laufen.<br><b>z3:</b> Ein Koffer an der Lichtschranke GS hält Band 1 an. Sind 10 s lang keine Koffer da, geht es zurück nach z2.<br><b>z4:</b> HS ist aus. Band 2 läuft leer, bis 120 s lang kein Koffer kam.</p>
-<p>Im Modell ist jeder Zustand ein RS-Speicher, jede Wartezeit ein TON, und die Ausgänge hängen nur vom Zustand ab: Band1 := z1 ∨ z2; Band2 := z2 ∨ z3 ∨ z4.</p>
+<p>Im Modell ist jeder Zustand ein RS-Speicher, jede Wartezeit ein TON, und die Ausgänge hängen nur vom Zustand ab: Band1 := z1 OR z2; Band2 := z2 OR z3 OR z4.</p>
 <p>Aufgabe nach Seitz, Speicherprogrammierbare Steuerungen.</p>
 <ol class="aufgaben">
   <li>Schalten Sie HS ein und verfolgen Sie die Zustände. Geben Sie mehrere Koffer auf.</li>

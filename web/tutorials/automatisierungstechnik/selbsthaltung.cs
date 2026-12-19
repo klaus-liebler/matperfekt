@@ -4,11 +4,11 @@ Button("S1 Start drücken", () => start = 0.8);
 Button("S0 Stop drücken", () => stop = 0.8);
 Button("Spannungsausfall (3 s)", () => ausfall = 3);
 
-// Schütz: K1 = (S1 ODER K1) UND S0 UND Netz; der eigene Kontakt wirkt einen Schritt später.
+// Schütz: K1 := (S1 OR K1) AND S0 AND Netz; der eigene Kontakt wirkt einen Schritt später.
 // Zum Vergleich ein RS-Speicher, der seinen Wert ohne Spannung behält; sein Motor läuft, wenn Spannung da ist.
 var m = new Model(double.PositiveInfinity, 0.01);
 var s1 = m.Add("Constant", new { Wert = 0 }, "S1"); var s0 = m.Add("Constant", new { Wert = 1 }, "S0"); var netz = m.Add("Constant", new { Wert = 1 }, "Netz");
-var oder = m.Add("LogicalOperator", new { Operator = 1 }, "S1_oder_K1");
+var oder = m.Add("LogicalOperator", new { Operator = 1 }, "S1_OR_K1");
 var k1 = m.Add("LogicalOperator", new { Operator = 0, Eingaenge = 3 }, "K1");
 var kontakt = m.Add("UnitDelay", new { Abtastzeit = 0.01, Anfangswert = 0 }, "Kontakt_K1");
 m.Connect(s1, oder.In(0)); m.Connect(kontakt, oder.In(1)); m.Connect(oder, k1.In(0)); m.Connect(s0, k1.In(1)); m.Connect(netz, k1.In(2)); m.Chain(k1, kontakt);

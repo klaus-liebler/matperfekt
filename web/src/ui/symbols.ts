@@ -202,7 +202,9 @@ function draw(bt: BlockType, p: (name: string) => ParamValue, h: number): { w: n
     case 'Divide': return { w: 40, art: text(12, 14, '×', 'small') + text(12, 34, '÷', 'small') + text(26, 25, '÷', 'big') };
     case 'RelationalOperator': return { w: 40, art: text(20, 25, RELATION[Number(p('Operator'))] ?? '?', 'big') };
     case 'CompareToConstant': return label(`${RELATION[Number(p('Operator'))] ?? '?'} ${cut(shown(p('Konstante')), 6)}`);
-    case 'LogicalOperator': return label(['UND', 'ODER', 'XOR', 'NAND', 'NOR', 'NICHT'][Number(p('Operator'))] ?? '?');
+    // Funktionsnamen nach IEC 61131-3; NAND und NOR kennt die Norm nur als AND/OR mit Negationskreis am Ausgang
+    case 'LogicalOperator': { const op = Number(p('Operator')), s = label(['AND', 'OR', 'XOR', 'AND', 'OR', 'NOT'][op] ?? '?');
+      return op === 3 || op === 4 ? { ...s, art: s.art + `<circle cx="${s.w - 5}" cy="20" r="4"/>` } : s; }
     case 'ManualSwitch': { const down = p('Stellung') === 1;
       return { w: 40, art: `<path d="M4 10H12M4 30H12M28 20H36M${down ? '12 30' : '12 10'}L28 20"/><circle cx="12" cy="10" r="2"/><circle cx="12" cy="30" r="2"/>` }; }
     case 'MultiportSwitch': return { w: 40, art: text(20, 24, '#', 'small') };
@@ -254,13 +256,13 @@ function draw(bt: BlockType, p: (name: string) => ParamValue, h: number): { w: n
     case 'LeadLag': { const k = shown(p('K')); const ts = (n: string) => `${shown(p(n))}s+1`.replace(/^1s/, 's'); return fraction(k === '1' ? ts('T1') : `${k}(${ts('T1')})`, ts('T2')); }
     case 'Allpass': return p('Ordnung') === 1 ? fraction('1−2DTs+T²s²', '1+2DTs+T²s²') : fraction(`1−${shown(p('T'))}s`, `1+${shown(p('T'))}s`);
     case 'IndustrialPID': return { w: 70, art: text(35, 17, `PID ${p('Betriebsart') === 1 ? 'H' : 'A'}`) + text(35, 32, `w=${cut(shown(p('Sollwert')), 7)}`, 'small') };
-    case 'RSFlipFlop': return pins(['S', 'R'], ['Q', 'Q̄'], h);
+    case 'RSFlipFlop': { const sr = p('Vorrang') === 1, f = pins(sr ? ['S1', 'R'] : ['S', 'R1'], ['Q1', 'Q̄'], h); return { ...f, art: f.art + text(30, 24, sr ? 'SR' : 'RS') }; }
     case 'DFlipFlop': return pins(['D', '>'], ['Q', 'Q̄'], h);
     case 'JKFlipFlop': return pins(['J', 'K', '>'], ['Q', 'Q̄'], h);
     case 'TON': case 'TOF': case 'TP': return { w: 70, art: text(35, 15, bt.type) + text(9, portY(1, 0, h) + 4 - (h - 40) / 2, 'IN', 'small')
       + text(58, portY(2, 0, h) + 4 - (h - 40) / 2, 'Q', 'small') + text(57, portY(2, 1, h) + 4 - (h - 40) / 2, 'ET', 'small') + text(35, 33, `PT=${cut(shown(p('PT')), 6)}`, 'small') };
-    case 'EdgeDetect': return { w: 60, art: text(30, 18, ['R_TRIG', 'F_TRIG', 'R/F_TRIG'][Number(p('Flanke'))] ?? 'R_TRIG', 'small')
-      + `<path class="axes" d="${['M18 32H28V24H32V32H42', 'M18 24H28V32H32V24H42', 'M18 32H24V24H28V32H34V24H42'][Number(p('Flanke'))] ?? 'M18 32H28V24H32V32H42'}"/>` };
+    case 'EdgeDetect': return { w: 80, art: text(13, 24, 'CLK', 'small') + text(71, 24, 'Q', 'small') + text(42, 12, ['R_TRIG', 'F_TRIG', 'R/F_TRIG'][Number(p('Flanke'))] ?? 'R_TRIG', 'small')
+      + `<path class="axes" d="${['M30 32H40V24H44V32H54', 'M30 24H40V32H44V24H54', 'M30 32H36V24H40V32H46V24H54'][Number(p('Flanke'))] ?? 'M30 32H40V24H44V32H54'}"/>` };
     case 'CTU': case 'CTD': case 'CTUD': {
       const ins = bt.type === 'CTU' ? ['CU', 'R'] : bt.type === 'CTD' ? ['CD', 'LD'] : ['CU', 'CD', 'R', 'LD'], outs = bt.type === 'CTUD' ? ['QU', 'QD', 'CV'] : ['Q', 'CV'];
       const label = (names: string[], x: number) => names.map((s, i) => text(x, portY(names.length, i, h) + 4 - (h - 40) / 2, s, 'small')).join('');

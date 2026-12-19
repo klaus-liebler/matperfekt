@@ -3,7 +3,7 @@ bool A = false, B = true;
 // Die vier Gatter als Blöcke; ein Schritt genügt
 var m = new Model(0.01, 0.01);
 var ea = m.Add("Constant", new { Wert = 0 }, "A"); var eb = m.Add("Constant", new { Wert = 0 }, "B");
-var gatter = new (string Name, string Zeichen, int Operator)[] { ("NOT A", "1", 5), ("A AND B", "&", 0), ("A OR B", "≥1", 1), ("A XOR B", "=1", 2) };
+var gatter = new (string Name, string Funktion, int Operator)[] { ("NOT A", "NOT", 5), ("A AND B", "AND", 0), ("A OR B", "OR", 1), ("A XOR B", "XOR", 2) };
 for (int i = 0; i < 4; i++) {
     var g = m.Add("LogicalOperator", new { gatter[i].Operator }, "G" + i);
     m.Connect(ea, g.In(0)); if (i > 0) m.Connect(eb, g.In(1));
@@ -27,17 +27,16 @@ foreach (var (id, y) in new[] { ("A", 70), ("B", 190) }) {
 o.Add(new { type = "text", x = 62, y = 135, text = "anklicken", size = 13, align = "center", middle = true, fill = "#5f6b76" });
 for (int i = 0; i < 4; i++) {
     int x = 190 + 160 * i;
-    // Gatter nach DIN EN 60617: Kasten mit Zeichen, Negation als Kreis am Ausgang
+    // Funktionsbausteinsprache (FBS) nach IEC 61131-3: Kasten mit dem Namen der Funktion
     o.Add(new { type = "rect", x, y = 50, w = 60, h = 84, fill = "white", stroke = Tinte, lineWidth = 2 });
-    o.Add(new { type = "text", x = x + 30, y = 78, text = gatter[i].Zeichen, size = 20, bold = true, align = "center", middle = true, fill = Tinte });
+    o.Add(new { type = "text", x = x + 30, y = 78, text = gatter[i].Funktion, size = 18, bold = true, align = "center", middle = true, fill = Tinte });
     o.Add(new { type = "line", x1 = x - 22, y1 = i == 0 ? 92 : 72, x2 = x, y2 = i == 0 ? 92 : 72, stroke = Farbe("A"), lineWidth = 3 });
     o.Add(new { type = "text", x = x - 28, y = i == 0 ? 92 : 72, text = "A", size = 14, align = "right", middle = true, fill = Tinte });
     if (i > 0) {
         o.Add(new { type = "line", x1 = x - 22, y1 = 112, x2 = x, y2 = 112, stroke = Farbe("B"), lineWidth = 3 });
         o.Add(new { type = "text", x = x - 28, y = 112, text = "B", size = 14, align = "right", middle = true, fill = Tinte });
     }
-    o.Add(new { type = "line", x1 = x + (i == 0 ? 70 : 60), y1 = 92, x2 = x + 82, y2 = 92, stroke = Farbe("q" + i), lineWidth = 3 });
-    if (i == 0) o.Add(new { type = "circle", x = x + 65, y = 92, r = 5, fill = "white", stroke = Tinte, lineWidth = 2 });
+    o.Add(new { type = "line", x1 = x + 60, y1 = 92, x2 = x + 82, y2 = 92, stroke = Farbe("q" + i), lineWidth = 3 });
     o.Add(new { type = "circle", x = x + 96, y = 92, r = 14, fill = $"q{i} > 0.5 ? '#ffd23f' : 'white'", stroke = Tinte, lineWidth = 2 });
     o.Add(new { type = "text", x = x + 30, y = 36, text = gatter[i].Name, size = 15, bold = true, align = "center", fill = Tinte });
 }

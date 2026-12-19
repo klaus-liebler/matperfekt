@@ -24,9 +24,9 @@ var sim = Start(m);
 const string Tinte = "#1d252c", An = "#d96a00", Aus = "#8b969e";
 string F(string v) => $"{v} > 0.5 ? '{An}' : '{Aus}'";
 object L(double x1, double y1, double x2, double y2, string v) => new { type = "line", x1, y1, x2, y2, stroke = F(v), lineWidth = 3.5 };
-object[] Gatter(double x, double y, double h, string zeichen, string unten = "") => new object[] {
+object[] Gatter(double x, double y, double h, string funktion, string unten = "") => new object[] {
     new { type = "rect", x, y, w = 56, h, fill = "white", stroke = Tinte, lineWidth = 2 },
-    new { type = "text", x = x + 28, y = y + 20, text = zeichen, size = 18, bold = true, align = "center", middle = true, fill = Tinte },
+    new { type = "text", x = x + 28, y = y + 20, text = funktion, size = 17, bold = true, align = "center", middle = true, fill = Tinte },
     new { type = "text", x = x + 28, y = y + h + 18, text = unten, size = 13, align = "center", fill = "#5f6b76" } };
 double[] ey = { 190, 235, 280, 45, 100 };
 string[] anzeige = { "Not-Halt ok", "Tür zu", "Stop (Öffner)", "Start", "Störung" };
@@ -36,7 +36,7 @@ for (int i = 0; i < 5; i++) {
     o.Add(new { type = "text", x = 91, y = ey[i], text = $"{anzeige[i]} = {{{namen[i]}:0}}", size = 14, bold = true, align = "center", middle = true, fill = Tinte });
     o.Add(L(166, ey[i], 260, ey[i], namen[i]));
 }
-o.AddRange(Gatter(260, 25, 95, "&", "S")); o.AddRange(Gatter(260, 170, 130, "&", "Freigabe"));
+o.AddRange(Gatter(260, 25, 95, "AND", "S")); o.AddRange(Gatter(260, 170, 130, "AND", "Freigabe"));
 o.Add(new { type = "circle", x = 254, y = 100, r = 6, fill = "white", stroke = Tinte, lineWidth = 2 });
 o.Add(L(316, 72, 440, 72, "s")); o.Add(L(316, 235, 380, 235, "frei")); o.Add(L(380, 235, 380, 140, "frei")); o.Add(L(380, 140, 428, 140, "frei"));
 o.Add(new { type = "circle", x = 434, y = 140, r = 6, fill = "white", stroke = Tinte, lineWidth = 2 });

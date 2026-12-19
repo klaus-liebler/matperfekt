@@ -17,7 +17,7 @@ var pegel = m.Add("Relay", new { Ein_ab = 15, Aus_ab = 5 }, "Pegel");
 var ein = m.Add("TON", new { PT = 0.003 }, "stabil_1");
 var aus = m.Add("TON", new { PT = 0.003 }, "stabil_0");
 var bit = m.Add("RSFlipFlop", new { Vorrang = 0 }, "Eingangsbit");
-m.Chain(kontakt, pegel, ein); m.Chain(pegel, m.Add("LogicalOperator", new { Operator = 5 }, "NICHT"), aus);
+m.Chain(kontakt, pegel, ein); m.Chain(pegel, m.Add("LogicalOperator", new { Operator = 5 }, "NOT"), aus);
 m.Connect(ein, bit.In(0)); m.Connect(aus, bit.In(1));
 foreach (var (n, b) in new[] { ("u", kontakt), ("roh", pegel), ("bit", bit) }) m.Connect(b, m.Add("ToWorkspace", new { Variable = n }));
 

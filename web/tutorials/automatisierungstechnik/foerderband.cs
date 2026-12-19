@@ -15,11 +15,11 @@ const double TZ = 0.02; // Zykluszeit
 Model Programm(Func<Model, string, BlockRef> eingang) {
     var m = new Model(double.PositiveInfinity, TZ);
     BlockRef s1 = eingang(m, "S1"), s0 = eingang(m, "S0"), b5 = eingang(m, "B5"), b6 = eingang(m, "B6");
-    BlockRef Nicht(BlockRef b) { var n = m.Add("LogicalOperator", new { Operator = 5 }, "NICHT_" + b.Id); m.Chain(b, n); return n; }
+    BlockRef Nicht(BlockRef b) { var n = m.Add("LogicalOperator", new { Operator = 5 }, "NOT_" + b.Id); m.Chain(b, n); return n; }
     var s = setzen.Index == 0 ? s1 : Nicht(s1);
     BlockRef r = s0;
     if (ruecksetzen.Index == 1) r = Nicht(s0);
-    if (ruecksetzen.Index == 2) { r = m.Add("LogicalOperator", new { Operator = 1 }, "ODER"); m.Connect(Nicht(s0), r.In(0)); m.Connect(Nicht(b5), r.In(1)); }
+    if (ruecksetzen.Index == 2) { r = m.Add("LogicalOperator", new { Operator = 1 }, "OR"); m.Connect(Nicht(s0), r.In(0)); m.Connect(Nicht(b5), r.In(1)); }
     var band = m.Add("RSFlipFlop", new { Vorrang = vorrang.Index == 0 ? 1 : 0 }, "Band");
     m.Connect(s, band.In(0)); m.Connect(r, band.In(1));
     // n := n + x je Zyklus; x ist B6 selbst oder die Flanke von B6

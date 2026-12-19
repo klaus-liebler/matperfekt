@@ -54,11 +54,11 @@ void Pfeil(double x1, double y1, double x2, double y2, double tx, double ty, str
     o.Add(new { type = "arrow", x1, y1, x2, y2, stroke = Tinte, lineWidth = 2 });
     o.Add(new { type = "text", x = tx, y = ty, text, size = 13, align, fill = Grau });
 }
-Pfeil(116, 205, 232, 205, 174, 196, "HS"); Pfeil(232, 227, 116, 227, 174, 245, "¬HS");
+Pfeil(116, 205, 232, 205, 174, 196, "HS"); Pfeil(232, 227, 116, 227, 174, 245, "NOT HS");
 Pfeil(308, 215, 432, 215, 370, 206, "30 s");
-Pfeil(508, 205, 652, 205, 580, 196, "GS"); Pfeil(652, 227, 508, 227, 580, 245, "10 s ¬GS");
-Pfeil(460, 253, 460, 312, 452, 288, "¬HS", "right"); Pfeil(482, 312, 482, 253, 490, 288, "HS", "left");
-Pfeil(668, 246, 506, 336, 606, 304, "¬HS", "left"); Pfeil(434, 340, 106, 243, 250, 322, "120 s ¬GS");
+Pfeil(508, 205, 652, 205, 580, 196, "GS"); Pfeil(652, 227, 508, 227, 580, 245, "10 s NOT GS");
+Pfeil(460, 253, 460, 312, 452, 288, "NOT HS", "right"); Pfeil(482, 312, 482, 253, 490, 288, "HS", "left");
+Pfeil(668, 246, 506, 336, 606, 304, "NOT HS", "left"); Pfeil(434, 340, 106, 243, 250, 322, "120 s NOT GS");
 for (int i = 0; i < 5; i++) {
     o.Add(new { type = "circle", x = ort[i].X, y = ort[i].Y, r = 37, fill = $"z{i} > 0.5 ? '#ffd9b0' : 'white'", stroke = $"z{i} > 0.5 ? '{An}' : '{Tinte}'", lineWidth = $"z{i} > 0.5 ? 5 : 2" });
     o.Add(new { type = "text", x = ort[i].X, y = ort[i].Y, text = "z" + i, size = 20, bold = true, align = "center", middle = true, fill = Tinte });
