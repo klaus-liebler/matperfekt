@@ -202,6 +202,28 @@ als PDF speichern. Die Vorlage nennt Abbildungen „Bild“.
 Dateien nur ablegen, ohne sie einzufügen: in der Dateiliste auf einen Ordner ziehen (z. B. `bilder`) – sie landen dort;
 auf eine Datei gezogen in deren Ordner, sonst im gezeigten Ordner. Danach bietet `\includegraphics{` sie im Quelltext an.
 
+### Ziffern über einem Foto (TikZ)
+
+Abbildungen, die mit TikZ Ziffern und Pfeile über ein Foto legen, zeigt „Bearbeiten“ als Bild mit Ziffern und Pfeilen:
+
+```latex
+\node[anchor=south west, inner sep=0] (foto) {\includegraphics[width=0.8\textwidth]{bilder/foto.jpg}};
+\begin{scope}[x={(foto.south east)}, y={(foto.north west)}]
+  \marke{1}{0.35,0.68}{0.44,0.55}  % Roboter
+\end{scope}
+```
+
+Der Markenbefehl darf beliebig heißen, seine Argumente sind Ziffer, Lage `x,y` und Zielpunkt `x,y` (leer: ohne Pfeil).
+
+- **Verschieben:** Ziffer oder Pfeilspitze mit der Maus ziehen, fein mit den Pfeiltasten (mit Umschalt in größeren Schritten).
+  Die neuen Koordinaten stehen sofort im Quelltext, alles andere bleibt zeichengenau. Strg+Z nimmt es zurück.
+- **+ Ziffer**, **Pfeil** (an/aus), **Löschen** (Entf); Ziffer und Beschreibung (der Kommentar hinter dem Befehl) als Felder.
+- **LaTeX** klappt den Quelltext auf; was man dort ändert, erscheint sofort im Bild.
+
+Die Voransicht zeichnet weiße Kreise und schwarze Pfeile in der Größe `minimum size` des Markenbefehls; wie der Befehl
+wirklich aussieht und weitere TikZ-Befehle zeigt das PDF. Andere TikZ-Abbildungen bleiben LaTeX-Block.
+Code: `web/src/paper/photo-marks.ts`, Test: `node test/e2e-photo-marks.mjs --dev`.
+
 ### MatPerfekt-Grafiken
 
 **Formatierung ▸ MatPerfekt-Grafik** holt ein Bild direkt aus dem Projekt, als PDF-Vektorgrafik in `bilder/`:

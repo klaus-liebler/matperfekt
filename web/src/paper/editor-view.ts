@@ -19,6 +19,8 @@ import { newTable, specColumns, specInsert, specRemove, widthShare } from './tab
 import { schema } from './schema';
 import { CommentRail, todosOf } from './comment-rail';
 import { todoInfo } from './todo';
+import { parsePhoto } from './photo-marks';
+import { PhotoPanel, widthShareOf } from './photo-marks-view';
 
 const N = schema.nodes, M = schema.marks;
 
@@ -81,6 +83,9 @@ function codeArea(value: string, onInput: (v: string) => void, out: (dir: 1 | -1
   return Object.assign(ta, { resize: size });
 }
 
+/** Sichtbare Bilder (Vorschau neu laden, wenn „Grafiken aktualisieren“ die Datei neu schreibt) */
+const imageViews = new Set<{ dom: HTMLElement; reload(): void }>();
+
 abstract class Block implements NodeView {
   dom: HTMLElement;
   constructor(protected node: PNode, protected view: EditorView, protected getPos: () => number | undefined, cls: string) {
@@ -106,19 +111,51 @@ abstract class Block implements NodeView {
   abstract refresh(): void;
 }
 
-/** LaTeX-Block: Quelltext an Ort und Stelle */
+/** LaTeX-Block: Quelltext an Ort und Stelle; Ziffern über einem Foto (photo-marks.ts) dazu als Bild, der Quelltext ist dann zugeklappt */
 class RawView extends Block {
   private ta: HTMLTextAreaElement & { resize(): void };
-  constructor(node: PNode, view: EditorView, getPos: () => number | undefined) {
+  private photo?: PhotoPanel;
+  constructor(node: PNode, view: EditorView, getPos: () => number | undefined, private ctx: EditorContext) {
     super(node, view, getPos, 'pp-raw');
     this.dom.dataset.title = node.attrs.why ? 'LaTeX ⓘ' : 'LaTeX';
     // Warum der Block nicht als Tabelle o. Ä. erscheint (z. B. „\multicolumn wird nicht unterstützt“)
     if (node.attrs.why) this.dom.title = `Als LaTeX-Block, weil: ${node.attrs.why}`;
     this.ta = codeArea(node.attrs.text, v => this.set({ text: v }), this.out) as HTMLTextAreaElement & { resize(): void };
     this.dom.append(this.ta);
+    this.showPhoto();
+    if (this.photo) this.dom.classList.add('pp-code-closed');
+    imageViews.add(this);
   }
-  refresh() { if (this.ta.value !== this.node.attrs.text) { this.ta.value = this.node.attrs.text; this.ta.resize(); } }
-  selectNode() { super.selectNode(); this.ta.focus(); }
+  private showPhoto() {
+    if (!this.photo) {
+      if (!parsePhoto(this.node.attrs.text)) return;
+      this.photo = new PhotoPanel({
+        text: () => this.node.attrs.text,
+        change: text => { if (text !== this.node.attrs.text) this.set({ text }); },
+        image: f => this.ctx.image(f),
+        preamble: () => { const f = this.view.state.doc.firstChild; return f?.type === N.frontmatter ? f.attrs.src : ''; },
+        toggleCode: () => { if (!this.dom.classList.toggle('pp-code-closed')) this.ta.focus(); },
+      });
+      this.dom.prepend(this.photo.dom);
+    }
+    const ok = this.photo.refresh();
+    this.dom.classList.toggle('pp-has-photo', ok);
+    // Nicht mehr lesbar: der Quelltext muss erreichbar bleiben
+    if (!ok) this.dom.classList.remove('pp-code-closed');
+  }
+  refresh() {
+    if (this.ta.value !== this.node.attrs.text) { this.ta.value = this.node.attrs.text; this.ta.resize(); }
+    this.showPhoto();
+  }
+  /** Bild neu laden (Datei geändert) */
+  reload() { if (this.dom.classList.contains('pp-has-photo')) this.photo?.reload(); }
+  destroy() { imageViews.delete(this); }
+  stopEvent(e: Event) {
+    if (super.stopEvent(e)) return true;
+    // Auf dem Foto gehören Maus und Tasten den Ziffern; Strg+Z, Strg+S … gehen an den Editor
+    return (e.target as Element).closest?.('.pp-photo-svg') != null && !(e instanceof KeyboardEvent && (e.ctrlKey || e.metaKey));
+  }
+  selectNode() { super.selectNode(); if (!this.dom.classList.contains('pp-code-closed')) this.ta.focus(); }
 }
 
 /** Ansichten, die Werte zeigen (Formeln, LaTeX im Text): neu zeichnen, wenn sich werte.tex ändert */
@@ -161,9 +198,6 @@ class MathView extends Block {
 }
 
 /** Bild mit Unterschrift, Breite und Label */
-/** Sichtbare Bilder (Vorschau neu laden, wenn „Grafiken aktualisieren“ die Datei neu schreibt) */
-const figureViews = new Set<FigureView>();
-
 class FigureView extends Block {
   private img = document.createElement('img');
   private fields: Record<'caption' | 'file' | 'width' | 'label', HTMLInputElement> = {} as never;
@@ -192,16 +226,15 @@ class FigureView extends Block {
       field('width', 'Breite', 'z. B. 0.8\\textwidth oder 6cm'), field('label', 'Label', 'Name für Querverweise, z. B. fig:aufbau'));
     this.dom.append(box, cap, row);
     this.refresh();
-    figureViews.add(this);
+    imageViews.add(this);
   }
-  destroy() { figureViews.delete(this); }
+  destroy() { imageViews.delete(this); }
   /** Bild neu laden (Datei geändert) */
   reload() { this.shown = ''; this.refresh(); }
   refresh() {
     const a = this.node.attrs;
     for (const k of ['caption', 'file', 'width', 'label'] as const) if (this.fields[k].value !== a[k] && document.activeElement !== this.fields[k]) this.fields[k].value = a[k];
-    const w = /^([\d.]+)\\(textwidth|linewidth|columnwidth)$/.exec(a.width.trim());
-    this.img.style.width = w ? `${Math.min(100, Number(w[1]) * 100)}%` : /cm|mm|pt|in/.test(a.width) ? `${Math.min(100, parseFloat(a.width) * (a.width.includes('mm') ? 0.1 : a.width.includes('in') ? 2.54 : a.width.includes('pt') ? 0.0353 : 1) / 17 * 100)}%` : '60%';
+    this.img.style.width = `${(widthShareOf(a.width) ?? 0.6) * 100}%`;
     if (a.file !== this.shown) {
       this.shown = a.file;
       this.img.removeAttribute('src');
@@ -468,7 +501,7 @@ export class PaperEditor {
     this.view = new EditorView(host, {
       state: this.create(''),
       nodeViews: {
-        raw: (n, v, g) => new RawView(n, v, g),
+        raw: (n, v, g) => new RawView(n, v, g, ctx),
         math: (n, v, g) => new MathView(n, v, g),
         figure: (n, v, g) => new FigureView(n, v, g, ctx),
         frontmatter: (n, v, g) => new FrontView(n, v, g, ctx),
@@ -751,7 +784,7 @@ export class PaperEditor {
     for (const v of valueViews) if (this.view.dom.contains(v.dom)) v.redraw();
   }
   /** Vorschaubilder neu laden (geänderte Dateien) */
-  refreshImages() { for (const f of figureViews) if (this.view.dom.contains(f.dom)) f.reload(); }
+  refreshImages() { for (const f of imageViews) if (this.view.dom.contains(f.dom)) f.reload(); }
   destroy() { this.rail?.destroy(); this.view.destroy(); }
 }
 
