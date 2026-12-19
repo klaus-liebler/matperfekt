@@ -1,4 +1,4 @@
-// Zeitglieder TON, TOF, TP und Flankenerkennung nach IEC 61131-3 (IecBlocks.cs) gegen das Zeitdiagramm der Norm
+// Zeitglieder TON, TOF, TP, Zähler CTU, CTD, CTUD und Flankenerkennung nach IEC 61131-3 (IecBlocks.cs) gegen das Zeitdiagramm der Norm
 import { describe, expect, it } from 'vitest';
 import type { Model } from '../src/engine/model';
 import { Simulator } from './core';
@@ -50,6 +50,37 @@ describe('Zeitglieder nach IEC 61131-3', () => {
     expect(r.et(5)).toBe(1);    // nach dem Impuls bei IN = 1: ET = PT
     expect(r.et(6.5)).toBe(0);  // IN = 0: ET zurück auf 0
     expect(r.et(1.5)).toBeCloseTo(0.5, 6);
+  });
+});
+
+describe('Zähler nach IEC 61131-3', () => {
+  /** Je Eingang die Intervalle [ein, aus), in denen er 1 ist; liefert die Ausgänge der Reihe nach */
+  const count = (type: string, PV: number, inputs: [number, number][][], outputs: number) => {
+    const m: Model = { stopTime: 10, step: DT, solver: 'rk4', lines: [], blocks: [{ id: 'z', type, x: 0, y: 0, params: { PV } }] };
+    inputs.forEach((iv, i) => {
+      m.blocks.push({ id: `i${i}`, type: 'SignalEditor', x: 0, y: 0, params: { Zeiten: [0, ...iv.flat(), 9], Werte: [0, ...iv.flatMap(() => [1, 0]), 0], Interpolation: 1, Ende: 0 } });
+      m.lines.push({ from: { block: `i${i}`, port: 0 }, to: { block: 'z', port: i } });
+    });
+    for (let k = 0; k < outputs; k++) {
+      m.blocks.push({ id: `o${k}`, type: 'ToWorkspace', x: 0, y: 0, params: { Variable: `o${k}` } });
+      m.lines.push({ from: { block: 'z', port: k }, to: { block: `o${k}`, port: 0 } });
+    }
+    const r = new Simulator(m).run();
+    return (s: number) => Array.from({ length: outputs }, (_, k) => (r.recorded.get(`o${k}`) as number[])[Math.round(s / DT)]);
+  };
+  const pulses: [number, number][] = [[1, 1.4], [2, 2.4], [3, 3.4], [4, 4.4]];
+
+  it('CTU: Q ab PV, zählt weiter, R setzt auf 0', () => {
+    const z = count('CTU', 3, [pulses, [[5, 5.5]]], 2);
+    expect([0.5, 1.2, 2.5, 3.1, 4.5, 5.2, 6].map(z)).toEqual([[0, 0], [0, 1], [0, 2], [1, 3], [1, 4], [0, 0], [0, 0]]);
+  });
+  it('CTD: LD lädt PV, Q bei 0', () => {
+    const z = count('CTD', 2, [pulses, [[0.2, 0.5]]], 2);
+    expect([0.1, 0.7, 1.2, 2.2, 3.2].map(z)).toEqual([[1, 0], [0, 2], [0, 1], [1, 0], [1, -1]]);
+  });
+  it('CTUD: auf, ab, gleichzeitig hebt sich auf, R vor LD', () => {
+    const z = count('CTUD', 2, [[[1, 1.4], [2, 2.4], [4, 4.4]], [[3, 3.4], [4, 4.4]], [[6, 6.5]], [[5, 5.5], [6, 7]]], 3);
+    expect([0.5, 1.2, 2.2, 3.2, 4.2, 5.2, 6.2, 6.8].map(z)).toEqual([[0, 1, 0], [0, 0, 1], [1, 0, 2], [0, 0, 1], [0, 0, 1], [1, 0, 2], [0, 1, 0], [1, 0, 2]]);
   });
 });
 

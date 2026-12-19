@@ -1,4 +1,4 @@
-// Standard-Funktionsbausteine der SPS nach IEC 61131-3: Zeitglieder TON, TOF, TP und Flankenerkennung R_TRIG/F_TRIG.
+// Standard-Funktionsbausteine der SPS nach IEC 61131-3: Zeitglieder TON, TOF, TP, Flankenerkennung R_TRIG/F_TRIG und Zähler CTU, CTD, CTUD.
 // Wie die Speicherglieder in BorisBlocks.cs schalten sie nur in Hauptschritten: Output rechnet den neuen Zustand aus dem
 // alten und den Eingängen, Update übernimmt ihn. Ein Hauptschritt entspricht einem SPS-Zyklus. Als „wahr“ gilt jeder Wert ≠ 0.
 // Parameter und Hilfetexte: web/src/engine/library.ts.
@@ -77,4 +77,40 @@ internal sealed class EdgeDetect : SimBlock
         c.Y[0] = edge ? 1 : 0;
     }
     public override void Update(Ctx c) => prev = c.U[0];
+}
+
+/// <summary>
+/// Zähler nach IEC 61131-3. CTU (CU, R): zählt steigende Flanken aufwärts, Q = CV ≥ PV, R setzt auf 0. CTD (CD, LD): zählt
+/// abwärts, Q = CV ≤ 0, LD lädt PV. CTUD (CU, CD, R, LD): beides mit QU und QD; Flanken an CU und CD im selben Zyklus
+/// heben sich auf. R und LD wirken als Pegel, R hat Vorrang. CV ist wie ein INT auf −32768 … 32767 begrenzt.
+/// </summary>
+internal sealed class IecCounter(IecCounter.Kind kind) : SimBlock
+{
+    public enum Kind { Up, Down, UpDown }
+    private double cv, next, prevUp, prevDown;
+
+    public override int Inputs(Resolved r) => kind == Kind.UpDown ? 4 : 2;
+    public override int Outputs(Resolved r) => kind == Kind.UpDown ? 3 : 2;
+    public override void Init(Ctx c) => cv = next = prevUp = prevDown = 0;   // CU = 1 beim Start ist eine Flanke (R_TRIG)
+
+    public override void Output(Ctx c)
+    {
+        bool up = kind != Kind.Down && Bit.Rising(prevUp, c.U[0]);
+        bool down = kind != Kind.Up && Bit.Rising(prevDown, c.U[kind == Kind.UpDown ? 1 : 0]);
+        bool reset = kind switch { Kind.Up => Bit.On(c.U[1]), Kind.UpDown => Bit.On(c.U[2]), _ => false };
+        bool load = kind switch { Kind.Down => Bit.On(c.U[1]), Kind.UpDown => Bit.On(c.U[3]), _ => false };
+        double pv = c.P("PV");
+        next = reset ? 0 : load ? pv : Math.Clamp(cv + (up ? 1 : 0) - (down ? 1 : 0), -32768, 32767);
+        double full = next >= pv ? 1 : 0, empty = next <= 0 ? 1 : 0;
+        c.Y[0] = kind == Kind.Down ? empty : full;
+        if (kind == Kind.UpDown) c.Y[1] = empty;
+        c.Y[^1] = next;
+    }
+
+    public override void Update(Ctx c)
+    {
+        cv = next;
+        prevUp = c.U[0];
+        prevDown = c.U[kind == Kind.UpDown ? 1 : 0];
+    }
 }

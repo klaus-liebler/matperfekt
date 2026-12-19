@@ -34,6 +34,7 @@ public static class Library
         ["LeadLag"] = () => new LeadLag(), ["Allpass"] = () => new Allpass(), ["AsymPT1"] = () => new AsymPt1(), ["IndustrialPID"] = () => new IndustrialPid(),
         ["RSFlipFlop"] = () => new RsFlipFlop(), ["DFlipFlop"] = () => new DFlipFlop(), ["JKFlipFlop"] = () => new JkFlipFlop(), ["Monoflop"] = () => new Monoflop(),
         ["TON"] = () => new IecTimer(IecTimer.Kind.On), ["TOF"] = () => new IecTimer(IecTimer.Kind.Off), ["TP"] = () => new IecTimer(IecTimer.Kind.Pulse), ["EdgeDetect"] = () => new EdgeDetect(),
+        ["CTU"] = () => new IecCounter(IecCounter.Kind.Up), ["CTD"] = () => new IecCounter(IecCounter.Kind.Down), ["CTUD"] = () => new IecCounter(IecCounter.Kind.UpDown),
         ["Counter"] = () => new Counter(), ["TruthTable"] = () => new TruthTable(), ["SampleHold"] = () => new SampleHold(), ["Statistics"] = () => new Statistics(), ["Extremum"] = () => new Extremum(),
         ["StateChart"] = () => new StateChartBlock(), ["FuzzyLogic"] = () => new FuzzyBlock(), ["CanReceive"] = () => new CanReceive(), ["CanSend"] = () => new CanSend(),
         ["CanopenPdoReceive"] = () => new CanopenPdoReceive(), ["CanopenPdoSend"] = () => new CanopenPdoSend(), ["CanopenSdoRead"] = () => new CanopenSdoRead(), ["ObdPidRead"] = () => new ObdPidRead(),
