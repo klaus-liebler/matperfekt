@@ -21,11 +21,11 @@ try {
   const win = page.locator('dialog.start-window[open]');
   await win.waitFor();
   const tiles = await win.locator('.sw-title').allTextContents();
-  check(tiles.join('|') === 'RT-Labor öffnen|Lernprogramme|Direkt zur Oberfläche|Beispielordner öffnen|Beispiele zum Bearbeiten', `Erststart: Startfenster mit fünf Knöpfen (${tiles.join(', ')})`);
+  check(tiles.join('|') === 'RT-Labor öffnen|AT-Labor öffnen|Lernprogramme|Direkt zur Oberfläche|Beispielordner öffnen|Beispiele zum Bearbeiten', `Erststart: Startfenster mit sechs Knöpfen (${tiles.join(', ')})`);
   check(await win.locator('.sw-show').isChecked(), 'Häkchen „Beim nächsten Start wieder anzeigen“ ist gesetzt');
   // Tastatur: erster Knopf hat den Fokus, Pfeil rechts → zweiter, Esc schließt (= Direkt zur Oberfläche)
   await page.keyboard.press('ArrowRight');
-  check(await page.evaluate(() => document.activeElement?.dataset.action) === 'learn', 'Pfeiltaste wechselt zum nächsten Knopf');
+  check(await page.evaluate(() => document.activeElement?.dataset.action) === 'atLabor', 'Pfeiltaste wechselt zum nächsten Knopf');
   await win.locator('.sw-show').uncheck();
   await page.keyboard.press('Escape');
   check(!(await win.count()), 'Esc schließt das Fenster: direkt zur Oberfläche');

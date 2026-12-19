@@ -1,0 +1,9 @@
+<p>Drei kleine Bausteine ersparen viele IF-Abfragen:</p>
+<p><b>SEL(G, IN0, IN1)</b> wählt zwischen zwei Werten: G = 0 gibt IN0 weiter, G = 1 gibt IN1 weiter. Typisch ist die Umschaltung Hand/Automatik.<br><b>MUX(K, IN0, IN1, IN2, …)</b> wählt aus mehreren Werten, hier die Nachlaufzeit je nach Betriebsart.<br><b>LIMIT(MN, IN, MX)</b> begrenzt einen Wert nach unten und oben. Er steht immer als Letztes vor dem Ausgang, damit kein Weg an ihm vorbeiführt.</p>
+<div class="formel">y := LIMIT(MN, SEL(Auto, y_hand, y_regler), MX)<br>PT := MUX(Betriebsart, 10 s, 30 s, 60 s)</div>
+<ol class="aufgaben">
+  <li>Schalten Sie zu verschiedenen Zeiten auf Automatik um. Wie groß ist der Sprung der Stellgröße?</li>
+  <li>Wie müsste der Regler im Handbetrieb mitgeführt werden, damit es keinen Sprung gibt?</li>
+  <li>Stellen Sie 95 % von Hand ein. Wirkt die Begrenzung auch im Handbetrieb?</li>
+  <li>Wechseln Sie die Betriebsart. Wie lange läuft der Lüfter jeweils nach?</li>
+</ol>

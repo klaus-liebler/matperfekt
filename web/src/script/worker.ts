@@ -166,8 +166,10 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
     if (!lastIo) { post({ type: 'dispatched', id: msg.id, error: 'Es ist noch kein Skript gelaufen' }); return; }
     // Weiter in den Diagrammen des Laufs (Hgtransform, Animatedline); der erste Plot ersetzt sie wie bisher
     let drew = false;
-    const { host, figures } = createScriptHost({ ...lastIo, ui: updates => post({ type: 'ui', updates }), drawnow: undefined, pause: undefined }, lastFigures);
+    const io: HostIO = { ...lastIo, ui: updates => post({ type: 'ui', updates }), drawnow: undefined, pause: undefined };
+    const { host, figures } = createScriptHost(io, lastFigures);
     const error = await dispatchUi(msg.json, (op, json) => { if (DRAWS.has(op)) drew = true; return host(op, json); }).catch(e => (e as Error).message);
+    lastIo.session = io.session;   // Start(modell) in Live, Interact oder einem Knopf gilt auch für die nächsten Takte
     lastFigures = figures;
     post({ type: 'dispatched', id: msg.id, error: error || undefined, figures: drew ? figures : undefined });
     return;
@@ -175,8 +177,10 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
   if (msg.type === 'can') {
     if (!lastIo) return;
     let drew = false;
-    const { host, figures } = createScriptHost({ ...lastIo, drawnow: undefined, pause: undefined }, lastFigures);
+    const io: HostIO = { ...lastIo, drawnow: undefined, pause: undefined };
+    const { host, figures } = createScriptHost(io, lastFigures);
     const result = await dispatchCan(msg.json, (op, json) => { if (DRAWS.has(op)) drew = true; return host(op, json); }).catch(e => ({ error: (e as Error).message, line: -1, stopped: false }));
+    lastIo.session = io.session;
     lastFigures = figures;
     if (msg.json !== undefined) post({ type: 'can-answered', result, figures: drew ? figures : undefined });
     return;

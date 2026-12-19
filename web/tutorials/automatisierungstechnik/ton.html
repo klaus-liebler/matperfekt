@@ -1,0 +1,10 @@
+<p>Im Behälter soll ein Alarm kommen, wenn der Füllstand den Sensor B1 erreicht. Leider schwappt das Wasser. Bei jeder Welle würde die Hupe kurz losgehen.</p>
+<p>Die <b>Einschaltverzögerung TON</b> (Timer On Delay) löst das. Ihr Ausgang Q wird erst 1, wenn der Eingang IN ohne Unterbrechung die Zeit PT lang 1 war. Fällt IN vorher ab, beginnt die Zeit von vorn. Beim Ausschalten gibt es keine Verzögerung.</p>
+<p>Der zweite Ausgang <b>ET</b> (Elapsed Time) zeigt die abgelaufene Zeit. In MatPerfekt ist TON ein Baustein mit den Anschlüssen der Norm:</p>
+<div class="formel">m.Add("TON", new { PT = 3 })</div>
+<ol class="aufgaben">
+  <li>Stellen Sie den Füllstand knapp unter den Sensor. Wie oft meldet B1, wie oft der Alarm?</li>
+  <li>Erhöhen Sie den Füllstand auf 90 %. Wie lange dauert es bis zum Alarm?</li>
+  <li>Welche PT reicht gerade aus, um die Wellen zu unterdrücken? Was spricht gegen 60 s?</li>
+  <li>Schalten Sie IN auf „von Hand“ und zeichnen Sie das Zeitdiagramm für einen kurzen und einen langen Impuls.</li>
+</ol>

@@ -25,7 +25,7 @@ try {
   await tab('Apps').click();
   await cmd('Lernen').click();
   const items = await page.locator('dialog.ui-dialog[open] .ui-dialog-list-item').allTextContents();
-  check(['Kursübersicht', 'Regelungstechnik-Labor', 'Lernpanel', 'Kurse neu laden', 'Fortschritt exportieren', 'Fortschritt importieren'].every(x => items.some(i => i.includes(x))) && items.some(i => / %$/.test(i.trim())),
+  check(['Kursübersicht', 'Regelungstechnik-Labor', 'Automatisierungstechnik-Labor', 'Lernpanel', 'Kurse neu laden', 'Fortschritt exportieren', 'Fortschritt importieren'].every(x => items.some(i => i.includes(x))) && items.some(i => / %$/.test(i.trim())),
     `App „Lernen“ bietet alle Lerninhalte (${items.length} Einträge)`);
   await page.locator('dialog.ui-dialog[open] .ui-dialog-list-item', { hasText: 'Kursübersicht' }).dblclick();
   await page.waitForSelector('learn-panel:not([hidden]) .lp-course');

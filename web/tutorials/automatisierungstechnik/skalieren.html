@@ -1,0 +1,11 @@
+<p>Ein Drucksensor liefert 0 bis 10 V. Die Analogbaugruppe macht daraus einen <b>Rohwert</b>, bei 12 Bit eine ganze Zahl von 0 bis 4095. Im Programm will man aber bar lesen. Das <b>Skalieren</b> ist eine Geradengleichung:</p>
+<div class="formel">p = Rohwert / 4095 · 10 bar</div>
+<p>So einfach die Formel ist, so leicht geht sie schief, wenn mit ganzen Zahlen (INT) gerechnet wird:</p>
+<p><b>Ganzzahldivision:</b> 2000 / 4095 ergibt 0, denn der Rest fällt weg. Danach hilft auch das Malnehmen nichts mehr.<br><b>Überlauf:</b> Erst malnehmen rettet die Stellen, aber 4000 · 10 passt nicht in 16 Bit. Größer als 32 767 geht es bei −32 768 weiter.</p>
+<p>Richtig ist: vor der Division in eine Gleitkommazahl (REAL) umwandeln.</p>
+<ol class="aufgaben">
+  <li>Schieben Sie den Rohwert auf 2000. Was liefern die drei Programme?</li>
+  <li>Ab welchem Rohwert läuft die zweite Variante über? Rechnen Sie nach.</li>
+  <li>Welche Auflösung in bar hat die zweite Variante selbst ohne Überlauf?</li>
+  <li>Der Sensor wird gegen einen mit 2 bis 8 bar getauscht. Passen Sie den Messbereich an. Wie lautet die allgemeine Formel?</li>
+</ol>

@@ -1,0 +1,10 @@
+<p>Zwischen zwei Maschinen liegt ein Puffer. Maschine A legt Teile hinein (+1), Maschine B nimmt Teile heraus (−1). Der <b>Auf- und Abwärtszähler CTUD</b> führt Buch:</p>
+<p><b>CU</b> zählt hoch, <b>CD</b> zählt herunter, <b>R</b> setzt auf 0, <b>LD</b> lädt PV. Dazu gibt es zwei Ausgänge: <b>QU</b> = 1 bei CV ≥ PV (voll) und <b>QD</b> = 1 bei CV ≤ 0 (leer).</p>
+<p>Mit QU hält man Maschine A an, mit QD Maschine B. Diese <b>Verriegelung</b> verhindert Stau und Leerlauf.</p>
+<p>Ein Zähler weiß aber nur, was man ihm meldet. Nimmt jemand ein Teil von Hand heraus, stimmt CV nicht mehr. Zähler brauchen deshalb immer eine Gelegenheit zum Abgleich.</p>
+<ol class="aufgaben">
+  <li>Lassen Sie A schneller laufen als B. Was begrenzt am Ende den Durchsatz?</li>
+  <li>Schalten Sie die Verriegelung aus. Was passiert?</li>
+  <li>Nehmen Sie drei Teile von Hand heraus. Wann fällt der Fehler auf?</li>
+  <li>Gleichen Sie den Zähler ab. Warum geht das nur bei leerem Puffer einfach?</li>
+</ol>

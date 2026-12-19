@@ -24,7 +24,7 @@ Kontextreiter** (farbig, ganz rechts: hängen von Ansicht oder Auswahl ab). Gepr
 
 Geändert: Hardware fehlt bei Plot-Stil, Schaltung, Schaltplan und LaTeX (kein Bezug zu einem Board); „Schaltplan“ steht
 wie alle Dokumentreiter hinter Start; „Lernen“ ist die App Apps ▸ Lernen ▸ Lernen (Kursübersicht, Kurse mit Fortschritt,
-Regelungstechnik-Labor, Lernpanel, Kurse neu laden, Fortschritt exportieren/importieren; `web/src/learn/learn-app.ts`).
+Regelungstechnik- und Automatisierungstechnik-Labor, Lernpanel, Kurse neu laden, Fortschritt exportieren/importieren; `web/src/learn/learn-app.ts`).
 
 ## Umsetzung (08.12.2026)
 

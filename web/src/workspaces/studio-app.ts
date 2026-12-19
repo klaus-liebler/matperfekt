@@ -166,7 +166,7 @@ export class StudioApp extends LitElement implements WorkspaceApp {
   /** Gruppe „Seiten“ vorn im Reiter „Ansicht“ der ui-shell (Id shell-view: die Shell hängt ihre Gruppen dahinter) */
   private viewTab(): RibbonTab {
     return { id: 'shell-view', label: 'Ansicht', groups: [{ label: 'Seiten', commands: [
-      withIcon({ id: 'start-window', label: 'Startseite', icon: 'home', title: 'Startfenster: RT-Labor, Lernprogramme, Beispiele (nur lesbar oder als Arbeitsordner)', run: () => this.startWindow() }),
+      withIcon({ id: 'start-window', label: 'Startseite', icon: 'home', title: 'Startfenster: RT-Labor, AT-Labor, Lernprogramme, Beispiele (nur lesbar oder als Arbeitsordner)', run: () => this.startWindow() }),
       withIcon({ id: 'explorer', label: 'Dateiliste', icon: 'page', size: 'small', active: explorerShown(), title: 'Projekt-Explorer links ein- oder ausblenden (Strg+B)', run: () => toggleExplorer() }),
     ] }] };
   }
@@ -204,6 +204,7 @@ export class StudioApp extends LitElement implements WorkspaceApp {
   startWindow() {
     return openStartWindow({
       labor: () => APPS.find(a => a.id === 'rt-labor')!.start(),
+      atLabor: () => APPS.find(a => a.id === 'at-labor')!.start(),
       learn: () => learn.overview(),
       examples: () => guarded('Beispielordner öffnen', () => project.openExamples()),
       copyExamples: () => guarded('Beispiele kopieren', async () => { await project.copyExamples(); }),

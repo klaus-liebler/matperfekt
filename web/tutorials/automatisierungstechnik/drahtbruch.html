@@ -1,0 +1,11 @@
+<p>Ein <b>Schließer</b> (NO, normally open) leitet, wenn man ihn drückt. Ein <b>Öffner</b> (NC, normally closed) leitet, solange man ihn <i>nicht</i> drückt. Für das Programm ist beides gleich einfach. Für die Sicherheit nicht.</p>
+<p>Reißt ein Draht, sieht die SPS eine 0. Die Frage ist, was diese 0 bedeutet:</p>
+<p><b>Stop als Schließer:</b> 0 heißt „nicht gedrückt“. Der Drahtbruch bleibt unbemerkt, bis jemand anhalten will. Dann hält das Band nicht.</p>
+<p><b>Stop als Öffner:</b> 0 heißt „gedrückt“. Beim Drahtbruch hält das Band sofort an. Die Anlage fällt auf die sichere Seite.</p>
+<p>Deshalb die Regel: <b>Einschalten mit Schließer, Ausschalten mit Öffner.</b></p>
+<ol class="aufgaben">
+  <li>Verdrahten Sie Stop als Schließer. Starten und stoppen Sie das Band.</li>
+  <li>Lassen Sie den Draht an S0 reißen. Merken Sie etwas? Drücken Sie jetzt Stop.</li>
+  <li>Wiederholen Sie das mit Stop als Öffner.</li>
+  <li>Was passiert bei einem Drahtbruch an S1? Warum ist Start trotzdem ein Schließer?</li>
+</ol>

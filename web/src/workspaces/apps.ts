@@ -167,6 +167,14 @@ async function characteristicApp() {
 }
 
 
+/** Öffnet ein mitgeliefertes Tutorial (public/tutorials/<name>.json) in einem neuen Tab */
+function openTutorial(name: string): void {
+  const url = new URL(location.href);
+  url.search = `?openAndShow=tutorials/${name}.json`;
+  url.hash = '';
+  window.open(url.href, '_blank', 'noopener');
+}
+
 export const APPS: MatApp[] = [
   {
     id: 'pidtuner', title: 'PID Tuner', group: 'Regelungstechnik', available: true,
@@ -236,20 +244,21 @@ export const APPS: MatApp[] = [
   },
   {
     id: 'lernen', title: 'Lernen', group: 'Lernen', available: true,
-    description: 'Alle Lerninhalte: Kursübersicht, Kurse mit Fortschritt, Regelungstechnik-Labor, Lernpanel, Fortschritt exportieren/importieren',
+    description: 'Alle Lerninhalte: Kursübersicht, Kurse mit Fortschritt, Regelungstechnik- und Automatisierungstechnik-Labor, Lernpanel, Fortschritt exportieren/importieren',
     icon: `<path d="M3 12l13-6 13 6-13 6z" fill="${B}" stroke="${BD}" stroke-width="1.5" stroke-linejoin="round"/><path d="M9 15v6c4 3 10 3 14 0v-6" fill="#fff" stroke="${SD}" stroke-width="1.5"/><path d="M27 13v8" stroke="${O}" stroke-width="2"/><circle cx="27" cy="22" r="1.8" fill="${O}"/>`,
-    start: () => learnApp(() => APPS.find(a => a.id === 'rt-labor')!.start()),
+    start: () => learnApp(labor => void APPS.find(a => a.id === labor)!.start()),
   },
   {
     id: 'rt-labor', title: 'Regelungstechnik-Labor', group: 'Lernen', place: 'learn', available: true,
     description: 'Tutorial mit 35 interaktiven Versuchen in einem neuen Tab öffnen',
     icon: `<path d="M4 7c4-2 8-2 12 1v19c-4-3-8-3-12-1z" fill="#fff" stroke="${SD}" stroke-width="1.5" stroke-linejoin="round"/><path d="M28 7c-4-2-8-2-12 1v19c4-3 8-3 12-1z" fill="${B}" stroke="${BD}" stroke-width="1.5" stroke-linejoin="round"/><path d="M6.5 20c2-4 3-8 7-8" fill="none" stroke="${O}" stroke-width="2"/><path d="M18.5 15h7M18.5 19h5" stroke="#fff" stroke-width="1.5"/>`,
-    start() {
-      const url = new URL(location.href);
-      url.search = '?openAndShow=tutorials/regelungstechnik.json';
-      url.hash = '';
-      window.open(url.href, '_blank', 'noopener');
-    },
+    start: () => openTutorial('regelungstechnik'),
+  },
+  {
+    id: 'at-labor', title: 'Automatisierungstechnik-Labor', group: 'Lernen', place: 'learn', available: true,
+    description: 'Tutorial mit 47 interaktiven Versuchen in einem neuen Tab öffnen',
+    icon: `<path d="M4 7c4-2 8-2 12 1v19c-4-3-8-3-12-1z" fill="#fff" stroke="${SD}" stroke-width="1.5" stroke-linejoin="round"/><path d="M28 7c-4-2-8-2-12 1v19c4-3 8-3 12-1z" fill="${B}" stroke="${BD}" stroke-width="1.5" stroke-linejoin="round"/><path d="M6 21h2.5v-7h4v7H14" fill="none" stroke="${O}" stroke-width="2"/><path d="M18.5 15h7M18.5 19h5" stroke="#fff" stroke-width="1.5"/>`,
+    start: () => openTutorial('automatisierungstechnik'),
   },
   {
     id: 'latex', title: 'LaTeX', group: 'Veröffentlichen', available: true,

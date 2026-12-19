@@ -1,0 +1,10 @@
+<p>Ein Taster wird nur kurz gedrückt, der Motor soll aber weiterlaufen. Dafür braucht das Programm ein Gedächtnis: einen <b>Speicherbaustein</b> mit Setzeingang S und Rücksetzeingang R.</p>
+<p>Interessant ist der Fall S = R = 1. Dann entscheidet der <b>Vorrang</b>:</p>
+<p><b>SR (Setzen dominant):</b> Der Ausgang ist 1.<br><b>RS (Rücksetzen dominant):</b> Der Ausgang ist 0.</p>
+<p>In der IEC 61131-3 trägt der vorrangige Eingang eine 1 im Namen: S1 beim SR, R1 beim RS. Für Antriebe nimmt man fast immer RS. Wer gleichzeitig Start und Stop drückt, meint Stop.</p>
+<ol class="aufgaben">
+  <li>Setzen Sie mit S und nehmen Sie S wieder weg. Was passiert mit den Ausgängen?</li>
+  <li>Setzen Sie S und R gleichzeitig. Worin unterscheiden sich die beiden?</li>
+  <li>Nehmen Sie zuerst S, dann R weg, danach umgekehrt. Warum ist die Reihenfolge wichtig?</li>
+  <li>Welchen Baustein nehmen Sie für eine Störmeldung, die quittiert werden muss?</li>
+</ol>

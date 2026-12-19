@@ -1,0 +1,9 @@
+<p>Der Kompressor kann höchstens 100 %, das sind 5 bar. Trotzdem verlangt jemand 6 bar. Der Druck bleibt bei 5 bar stehen, und die Regeldifferenz verschwindet nicht.</p>
+<p>Der I-Anteil weiß davon nichts. Er summiert weiter auf und fordert immer mehr, obwohl das Stellglied längst am Anschlag ist. Das heißt <b>Wind-up</b>. Sinkt der Sollwert später, muss dieser Berg erst abgebaut werden. So lange bleibt der Kompressor auf Vollgas.</p>
+<p>Abhilfe schafft ein <b>Anti-Wind-up</b>: Die SPS hält den Integrator an, sobald die Stellgröße begrenzt wird. In den fertigen PID-Bausteinen der Steuerungshersteller ist das eingebaut, wenn man die Grenzen richtig einträgt.</p>
+<ol class="aufgaben">
+  <li>Wie lange dauert es ohne Anti-Wind-up, bis der Druck nach dem Absenken reagiert?</li>
+  <li>Verlängern Sie die Zeit mit dem unerreichbaren Sollwert. Was passiert mit der Verspätung?</li>
+  <li>Schalten Sie „Integrator anhalten“ ein. Was ändert sich am Verlauf vor dem Absenken?</li>
+  <li>Stellen Sie 4,5 bar ein. Tritt das Problem auch bei erreichbaren Sollwerten auf?</li>
+</ol>
