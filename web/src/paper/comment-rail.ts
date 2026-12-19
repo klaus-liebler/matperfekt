@@ -122,7 +122,8 @@ export class CommentRail {
     this.sheet.classList.toggle('pp-has-rail', list.length > 0);
     while (this.bubbles.length < list.length) { const b = this.bubble(this.bubbles.length); this.bubbles.push(b); this.el.append(b.el); }
     while (this.bubbles.length > list.length) this.bubbles.pop()!.el.remove();
-    const base = this.sheet.getBoundingClientRect().top;
+    // Das Blatt kann gezoomt sein (CSS zoom): Fensterkoordinaten in seine eigenen Pixel umrechnen
+    const base = this.sheet.getBoundingClientRect().top, zoom = this.sheet.currentCSSZoom || 1;
     let bottom = -Infinity;
     list.forEach((t, i) => {
       const b = this.bubbles[i], a = t.node.attrs, info = todoInfo(a.opts);
@@ -133,7 +134,7 @@ export class CommentRail {
       b.el.dataset.pos = String(t.pos);
       if (document.activeElement !== b.ta && b.ta.value !== a.text) { b.ta.value = a.text; b.ta.style.height = 'auto'; b.ta.style.height = `${b.ta.scrollHeight}px`; }
       const dom = this.view.nodeDOM(t.pos) as HTMLElement | null;
-      const want = dom ? dom.getBoundingClientRect().top - base - 6 : bottom + 8;
+      const want = dom ? (dom.getBoundingClientRect().top - base) / zoom - 6 : bottom + 8;
       const y = Math.max(want, bottom + 6);
       b.el.style.top = `${y}px`;
       bottom = y + b.el.offsetHeight;

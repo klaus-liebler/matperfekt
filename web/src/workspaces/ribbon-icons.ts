@@ -17,6 +17,7 @@ export const RIBBON_ICONS: Record<string, string> = {
   'Einpassen': `<rect x="10" y="11" width="12" height="10" rx="1" fill="${B}" stroke="${BD}"/><path d="M3 9V3h6M23 3h6v6M29 23v6h-6M9 29H3v-6" fill="none" stroke="${SD}" stroke-width="2.5"/>`,
   'Vergrößern': lens(`<path d="M9 13h8M13 9v8" stroke="${G}" stroke-width="2.6"/>`),
   'Verkleinern': lens(`<path d="M9 13h8" stroke="${R}" stroke-width="2.6"/>`),
+  'Seitenbreite': `<rect x="8" y="4" width="16" height="24" rx="1" fill="#fff" stroke="${SD}" stroke-width="1.5"/><path d="M3 4v24M29 4v24" stroke="${SD}" stroke-width="2"/><path d="M10 16h12" stroke="${B}" stroke-width="2.6"/><path d="M5 16l6-4.5v9zM27 16l-6-4.5v9z" fill="${BD}"/>`,
   '100 %': lens(`<text x="13" y="16.5" text-anchor="middle" font-family="Arial, sans-serif" font-size="9" font-weight="700" fill="${BD}">1:1</text>`),
   'Raster': `<rect x="4" y="4" width="24" height="24" fill="#fff" stroke="${SD}" stroke-width="1.5"/><path d="M12 4v24M20 4v24M4 12h24M4 20h24" stroke="${S}" stroke-width="1.2"/><g fill="${B}"><circle cx="12" cy="12" r="1.8"/><circle cx="20" cy="12" r="1.8"/><circle cx="12" cy="20" r="1.8"/><circle cx="20" cy="20" r="1.8"/></g>`,
   'Abtastzeiten': `<rect x="3" y="7" width="12" height="9" rx="1" fill="${R}"/><rect x="17" y="7" width="12" height="9" rx="1" fill="${G}"/><rect x="3" y="18" width="12" height="9" rx="1" fill="${B}"/><rect x="17" y="18" width="12" height="9" rx="1" fill="#d946ef"/>`,

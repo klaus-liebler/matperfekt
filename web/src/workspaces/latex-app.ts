@@ -25,7 +25,9 @@ import { licenseFiles, META_FILE } from '../paper/profile';
 import { textDialog, pickLocalFiles } from '../paper/dialogs';
 import { importImages, checkPaper } from '../paper/checks';
 import { importTemplate } from '../paper/new-paper';
-import { openPdf, renderPage, pdfThumbnail } from '../paper/pdf-render';
+import type { PDFDocumentProxy } from 'pdfjs-dist';
+import { openPdf, pdfThumbnail, redrawPage } from '../paper/pdf-render';
+import { clampZoom, loadZoom, saveZoom, stepZoom, wheelZoom, zoomAround, ZOOM_MAX, ZOOM_MIN, type ZoomView } from '../paper/zoom';
 import { forwardSync, inverseSync } from '../paper/synctex';
 import type { TexProblem } from '../paper/tex-log';
 import { withIcon } from './ribbon-icons';
@@ -107,11 +109,23 @@ export class LatexApp extends LitElement implements WorkspaceApp {
     this.addEventListener('keydown', e => {
       // Übersetzen: F5 oder Strg+Enter (wie Overleaf), in allen Ansichten
       if (((e.key === 'F5' && !e.ctrlKey) || (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.shiftKey)) && !e.altKey && this.doc) { e.preventDefault(); e.stopPropagation(); void this.compile(); }
+      // Zoom wie im Modell: Strg+Plus/Minus; Strg+0 nur in der PDF-Vorschau (in „Bearbeiten“ ist es „Absatz“)
+      const v = this.zoomView;
+      if (!v || !this.doc || !(e.ctrlKey || e.metaKey) || e.altKey) return;
+      if (e.key === '+' || e.key === '=' || e.key === '-') { e.preventDefault(); this.zoomStep(e.key === '-' ? -1 : 1); }
+      else if (e.key === '0' && v === 'pdf') { e.preventDefault(); this.setZoom(1); }
     });
   }
 
   protected firstUpdated() {
     const app = this;
+    this.applySheetZoom();
+    this.querySelector('.la-views')!.addEventListener('wheel', ev => {
+      const e = ev as WheelEvent, v = this.zoomView;
+      if (!v || !this.doc || !(e.ctrlKey || e.metaKey)) return;
+      e.preventDefault();
+      this.setZoom(wheelZoom(this.zoom[v], e.deltaY), { x: e.clientX, y: e.clientY });
+    }, { passive: false });
     this.editor = new PaperEditor(this.pageHost, {
       changed: () => this.edited(),
       selection: () => { this.tick++; },
@@ -246,6 +260,7 @@ export class LatexApp extends LitElement implements WorkspaceApp {
     if (m === 'pdf') {
       if (!d.pdf || d.compiledText !== d.text) await this.compile();
       await this.renderPdf();
+      if (this.mode === 'pdf') this.pdfScroller.focus({ preventScroll: true });
     }
   }
 
@@ -289,26 +304,113 @@ export class LatexApp extends LitElement implements WorkspaceApp {
   private async renderPdf() {
     const d = this.doc;
     await this.updateComplete;
-    if (!d?.pdf || !this.pdfHost || d.pdf === this.pdfShown) return;
+    if (!d?.pdf || !this.pdfHost) return;
+    if (d.pdf === this.pdfShown) { this.drawSoon(); return; }
     const data = d.pdf, host = this.pdfHost;
     this.pdfShown = data;
     const pdf = await openPdf(data);
+    if (this.pdfShown !== data) { void pdf.loadingTask.destroy(); return; }
+    // offen halten: Beim Zoomen werden die sichtbaren Seiten neu gezeichnet
+    void this.pdfOpen?.loadingTask.destroy();
+    this.pdfOpen = pdf;
     try {
-      const width = Math.min(900, Math.max(300, host.clientWidth - 40)), canvases: HTMLCanvasElement[] = [];
-      for (let n = 1; n <= pdf.numPages; n++) { const c = document.createElement('canvas'); c.className = 'la-pdf-page'; canvases.push(c); }
-      const scroller = this.pdfScroller, scroll = scroller.scrollTop;
-      host.replaceChildren(...canvases);
-      this.pageTexts = [];
-      this.pageWidths = [];
+      const widths: number[] = [], aspects: number[] = [], canvases: HTMLCanvasElement[] = [];
       for (let n = 1; n <= pdf.numPages; n++) {
-        await renderPage(pdf, n, canvases[n - 1], width);
-        this.pageWidths.push((await pdf.getPage(n)).getViewport({ scale: 1 }).width);
-        // Text je Seite für den Sprung aus der Gliederung in die PDF-Vorschau
-        const tc = await (await pdf.getPage(n)).getTextContent();
-        this.pageTexts.push(norm(tc.items.map(i => ('str' in i ? i.str : '')).join(' ')));
+        const vp = (await pdf.getPage(n)).getViewport({ scale: 1 }), c = document.createElement('canvas');
+        c.className = 'la-pdf-page';
+        canvases.push(c); widths.push(vp.width); aspects.push(vp.height / vp.width);
       }
-      scroller.scrollTop = scroll;
-    } finally { void pdf.loadingTask.destroy(); }
+      if (this.pdfOpen !== pdf) return;
+      const scroller = this.pdfScroller, { scrollTop, scrollLeft } = scroller;
+      this.pdfBase = Math.min(900, Math.max(300, host.clientWidth - 40));
+      this.pageWidths = widths;
+      this.pageAspects = aspects;
+      this.pageTexts = [];
+      host.replaceChildren(...canvases);
+      this.layoutPages();
+      scroller.scrollTop = scrollTop;
+      scroller.scrollLeft = scrollLeft;
+      await this.drawPages();
+      // Text je Seite für den Sprung aus der Gliederung in die PDF-Vorschau
+      const texts: string[] = [];
+      for (let n = 1; n <= pdf.numPages; n++) {
+        const tc = await (await pdf.getPage(n)).getTextContent();
+        texts.push(norm(tc.items.map(i => ('str' in i ? i.str : '')).join(' ')));
+      }
+      if (this.pdfOpen === pdf) this.pageTexts = texts;
+    } catch (e) { if (this.pdfOpen === pdf) throw e; /* sonst von einem neueren PDF abgelöst */ }
+  }
+
+  // ── Zoom (paper/zoom.ts): „Bearbeiten“ und „PDF-Vorschau“ getrennt, gemerkt im Browser; 100 % ist die Größe ohne Zoom ──
+  @state() private zoom: Record<ZoomView, number> = { wysiwyg: loadZoom('wysiwyg'), pdf: loadZoom('pdf') };
+  private pdfOpen?: PDFDocumentProxy;
+  /** Breite einer Seite bei 100 % in CSS-Pixeln, Höhe/Breite je Seite */
+  private pdfBase = 900;
+  private pageAspects: number[] = [];
+  private drawing = false;
+  private drawAgain = false;
+  private drawTimer?: ReturnType<typeof setTimeout>;
+
+  private get zoomView(): ZoomView | undefined { return this.mode === 'source' ? undefined : this.mode; }
+  private setZoom(z: number, at?: { x: number; y: number }) {
+    const v = this.zoomView;
+    if (!v || !this.doc) return;
+    this.zoom = { ...this.zoom, [v]: z };
+    saveZoom(v, z);
+    if (v === 'wysiwyg') {
+      const sheet = this.pageHost.parentElement as HTMLElement;
+      zoomAround(sheet.parentElement as HTMLElement, sheet, () => this.applySheetZoom(), at);
+    } else {
+      const scroller = this.pdfScroller, r = scroller.getBoundingClientRect(), y = at?.y ?? r.top + scroller.clientHeight / 2;
+      const pages = [...this.pdfHost.querySelectorAll<HTMLElement>('.la-pdf-page')];
+      const page = pages.find(p => p.getBoundingClientRect().bottom >= y) ?? pages.at(-1);
+      if (page) zoomAround(scroller, page, () => this.layoutPages(), at);
+      this.drawSoon();
+    }
+  }
+  private zoomStep(dir: 1 | -1) { const v = this.zoomView; if (v) this.setZoom(stepZoom(this.zoom[v], dir)); }
+  /** Blatt bzw. Seite so breit wie das Fenster (in „Bearbeiten“ samt Kommentaren am Rand) */
+  private zoomToWidth() {
+    if (this.mode === 'pdf') { if (this.pdfOpen) this.setZoom(clampZoom((this.pdfScroller.clientWidth - 40) / this.pdfBase)); return; }
+    const sheet = this.pageHost.parentElement as HTMLElement, w = (sheet.parentElement as HTMLElement).clientWidth;
+    this.setZoom(clampZoom(w / (820 + (sheet.classList.contains('pp-has-rail') ? 308 : 36))));
+  }
+  private applySheetZoom() {
+    const st = (this.pageHost.parentElement as HTMLElement).style, z = String(this.zoom.wysiwyg);
+    st.setProperty('zoom', z);
+    st.setProperty('--la-zoom', z);
+  }
+  private layoutPages() {
+    const w = this.pdfBase * this.zoom.pdf;
+    this.pdfHost.querySelectorAll<HTMLElement>('.la-pdf-page').forEach((c, i) => { c.style.width = `${w}px`; c.style.height = `${w * (this.pageAspects[i] ?? 1.414)}px`; });
+  }
+  private drawSoon() { clearTimeout(this.drawTimer); this.drawTimer = setTimeout(() => void this.drawPages(), 150); }
+  /** Seiten zeichnen, die noch fehlen oder nicht scharf genug sind: im Fenster in der Auflösung des Zooms (höchstens
+   *  16 Megapixel je Seite), die übrigen in der für 100 %, damit der Speicher bei vielen Seiten reicht */
+  private async drawPages(): Promise<void> {
+    if (this.drawing) { this.drawAgain = true; return; }
+    this.drawing = true;
+    try {
+      do {
+        this.drawAgain = false;
+        const pdf = this.pdfOpen;
+        if (!pdf) return;
+        const scroller = this.pdfScroller, view = scroller.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 3);
+        const pages = [...this.pdfHost.querySelectorAll<HTMLCanvasElement>('.la-pdf-page')].map((c, i) => {
+          const r = c.getBoundingClientRect(), near = scroller.clientHeight > 0 && r.bottom > view.top - 200 && r.top < view.bottom + 200;
+          const sharp = Math.min(this.pdfBase * Math.max(1, this.zoom.pdf) * dpr, Math.sqrt(16e6 / (this.pageAspects[i] ?? 1.414)));
+          return { c, n: i + 1, near, px: Math.round(near ? sharp : this.pdfBase * dpr) };
+        }).sort((a, b) => Number(b.near) - Number(a.near));
+        for (const { c, n, px } of pages) {
+          if (c.dataset.px === String(px)) continue;
+          try { await redrawPage(pdf, n, c, px); }
+          catch (e) { if (this.pdfOpen === pdf) throw e; }
+          if (this.pdfOpen !== pdf) { this.drawAgain = true; break; }
+          c.dataset.px = String(px);
+          if (this.drawAgain) break;
+        }
+      } while (this.drawAgain);
+    } finally { this.drawing = false; }
   }
 
   // ── Übersetzen ──
@@ -896,6 +998,9 @@ export class LatexApp extends LitElement implements WorkspaceApp {
       active: w && e!.inList(kind), title: `\\begin{${kind}} … \\end{${kind}}`, run: () => (w ? e!.toggleList(kind) : this.snippet(`\\begin{${kind}}\n  \\item `, `\n\\end{${kind}}\n`)) });
     const ins = (id: string, label: string, title: string, wy: () => void, source: () => void, size?: 'small'): RibbonCommand =>
       withIcon({ id: `la-${id}`, label, icon: 'add', size, disabled: !fmt, title, run: () => (w ? wy() : source()) });
+    const zv = this.zoomView;
+    // Danach steht der Fokus wieder in der Ansicht, sonst ginge Strg+Plus an den Browser
+    const zoom = (run: () => void) => () => { run(); if (this.mode === 'pdf') this.pdfScroller.focus({ preventScroll: true }); else this.editor?.view.focus(); };
     void this.tick;
     const pkg = todoPackage(w && e ? e.preamble : (d?.text.split('\\begin{document}')[0] ?? ''));
     const todoCount = this.todoCount();
@@ -903,6 +1008,12 @@ export class LatexApp extends LitElement implements WorkspaceApp {
       // Beide Reiter stehen hinter „Ansicht“ (studio-app): Start · Apps · Ansicht · Dokument · Formatierung
       { id: 'latex-doc', label: 'Dokument', contextual: { color: '#0f766e' }, groups: [
         { label: 'Ansicht', commands: [view('wysiwyg'), view('source'), view('pdf')] },
+        { label: 'Zoom', commands: [
+          withIcon({ id: 'la-zoom-in', label: 'Vergrößern', icon: 'add', size: 'small', disabled: none || !zv || this.zoom[zv] >= ZOOM_MAX, title: '„Bearbeiten“ bzw. PDF-Vorschau vergrößern (Strg+Plus, Strg+Mausrad)', run: zoom(() => this.zoomStep(1)) }),
+          withIcon({ id: 'la-zoom-out', label: 'Verkleinern', icon: 'collapse', size: 'small', disabled: none || !zv || this.zoom[zv] <= ZOOM_MIN, title: 'Verkleinern (Strg+Minus, Strg+Mausrad)', run: zoom(() => this.zoomStep(-1)) }),
+          withIcon({ id: 'la-zoom-100', label: '100 %', icon: 'reset', size: 'small', disabled: none || !zv, title: 'Größe ohne Zoom (in der PDF-Vorschau auch Strg+0)', run: zoom(() => this.setZoom(1)) }),
+          withIcon({ id: 'la-zoom-width', label: 'Seitenbreite', icon: 'open', size: 'small', disabled: none || !zv, title: 'Blatt so breit wie das Fenster', run: zoom(() => this.zoomToWidth()) }),
+        ] },
         { label: 'Übersetzen', commands: [
           withIcon({ id: 'la-compile', label: 'Übersetzen', icon: 'run', disabled: none, title: 'Mit pdfLaTeX und BibTeX übersetzen (F5); TeX Live lädt der Browser beim ersten Öffnen im Hintergrund (≈ 100 MB, danach offline)', run: () => void this.compile() }),
           { id: 'la-auto', label: 'Automatisch', icon: 'cycle', size: 'small', active: this.auto, disabled: none, title: 'Nach dem ersten Übersetzen bei jeder Änderung neu übersetzen (2 s nach der letzten Eingabe)', run: () => { this.auto = !this.auto; } },
@@ -1099,7 +1210,7 @@ export class LatexApp extends LitElement implements WorkspaceApp {
   }
 
   render() {
-    const d = this.doc, m = this.mode;
+    const d = this.doc, m = this.mode, zv = this.zoomView;
     const problems = [...(d?.problems ?? []), ...this.checks];
     const errors = problems.filter(p => p.severity === 'error').length;
     return html`
@@ -1112,7 +1223,7 @@ export class LatexApp extends LitElement implements WorkspaceApp {
           </div>
           <div class="la-monaco"></div>
         </div>
-        <div class="la-pdf" ?hidden=${m !== 'pdf'} @dblclick=${(e: MouseEvent) => void this.pdfDblClick(e)} title="Doppelklick: zur Stelle im Quelltext" @scroll=${() => { if (paperOutline.items.length) this.tick++; }}>
+        <div class="la-pdf" tabindex="-1" ?hidden=${m !== 'pdf'} @dblclick=${(e: MouseEvent) => void this.pdfDblClick(e)} title="Doppelklick: zur Stelle im Quelltext" @scroll=${() => { this.drawSoon(); if (paperOutline.items.length) this.tick++; }}>
           ${!d?.pdf ? html`<div class="la-empty">
             ${this.tex.state === 'loading' ? html`<p>${this.texLine()}</p><progress class="la-tex-progress" max=${this.tex.total || 1} value=${this.tex.loaded}></progress>
               <p>${this.busy ? 'Übersetzen startet, sobald TeX Live geladen ist.' : 'Nur beim ersten Mal; danach geht Übersetzen auch offline. „Übersetzen“ (F5) läuft nach dem Laden von selbst.'}</p>`
@@ -1121,6 +1232,12 @@ export class LatexApp extends LitElement implements WorkspaceApp {
           </div>` : nothing}
           <div class="la-pages"></div>
         </div>
+        ${zv && d && (zv === 'wysiwyg' || d.pdf) ? html`<nav class="la-zoom" aria-label="Zoom" @mousedown=${(e: Event) => e.preventDefault()}>
+          <button title="Verkleinern (Strg+Minus)" aria-label="Verkleinern" ?disabled=${this.zoom[zv] <= ZOOM_MIN} @click=${() => this.zoomStep(-1)}>−</button>
+          <button class="la-zoom-value" title="Zurück auf 100 %" @click=${() => this.setZoom(1)}>${Math.round(this.zoom[zv] * 100)} %</button>
+          <button title="Vergrößern (Strg+Plus)" aria-label="Vergrößern" ?disabled=${this.zoom[zv] >= ZOOM_MAX} @click=${() => this.zoomStep(1)}>+</button>
+          <button title="Seitenbreite" aria-label="Seitenbreite" @click=${() => this.zoomToWidth()}>↔</button>
+        </nav>` : nothing}
       </div>
       <div class="la-bar">
         <button class="la-bar-toggle" @click=${() => { this.panel = this.panel === 'problems' ? 'closed' : 'problems'; }}>

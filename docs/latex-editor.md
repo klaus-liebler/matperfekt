@@ -50,6 +50,12 @@ Umschalten im Reiter **Dokument ▸ Ansicht**:
   und die Werte aus `werte.tex` nach `\`.
 - **PDF-Vorschau**: das übersetzte PDF, alle Seiten.
 
+**Zoom** (50 bis 400 %) für „Bearbeiten“ und „PDF-Vorschau“, für jede Ansicht getrennt und im Browser gemerkt: Strg+Mausrad
+oder Zwei-Finger-Zoom (die Stelle unter der Maus bleibt stehen), Strg+Plus/Minus, das Feld unten rechts (− / Prozent / + /
+Seitenbreite; Klick auf die Prozentzahl: 100 %) oder **Dokument ▸ Zoom**. Strg+0 stellt in der PDF-Vorschau 100 % ein; in
+„Bearbeiten“ macht es wie bisher einen Absatz. In „Bearbeiten“ wächst das Blatt als Ganzes, der Zeilenumbruch bleibt; die
+PDF-Seiten werden beim Zoomen scharf neu gezeichnet.
+
 Unveränderte Absätze und Blöcke schreibt der Editor zeichengenau zurück; nur was man in „Bearbeiten“ ändert, wird neu
 geschrieben (ein geänderter Absatz steht danach in einer Zeile).
 

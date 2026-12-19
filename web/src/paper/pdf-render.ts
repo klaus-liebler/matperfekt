@@ -21,6 +21,20 @@ export async function renderPage(doc: PDFDocumentProxy, n: number, canvas: HTMLC
   await page.render({ canvas, viewport: vp }).promise;
 }
 
+/** Seite n mit pixelWidth Bildpunkten Breite in ein Canvas zeichnen, dessen Anzeigegröße der Aufrufer setzt. Gezeichnet wird
+ *  erst daneben: Das alte Bild bleibt stehen, bis das neue fertig ist (Zoomen ohne Flackern). */
+export async function redrawPage(doc: PDFDocumentProxy, n: number, canvas: HTMLCanvasElement, pixelWidth: number): Promise<void> {
+  const page = await doc.getPage(n), vp = page.getViewport({ scale: pixelWidth / page.getViewport({ scale: 1 }).width });
+  const tmp = document.createElement('canvas');
+  tmp.width = Math.round(vp.width);
+  tmp.height = Math.round(vp.height);
+  await page.render({ canvas: tmp, viewport: vp }).promise;
+  canvas.width = tmp.width;
+  canvas.height = tmp.height;
+  canvas.getContext('2d')!.drawImage(tmp, 0, 0);
+  tmp.width = tmp.height = 0; // Speicher gleich freigeben
+}
+
 /** Erste Seite eines PDF als Bild-URL (Vorschau einer Grafik im Editor) */
 export async function pdfThumbnail(data: Uint8Array, cssWidth = 400): Promise<string> {
   const doc = await openPdf(data);
