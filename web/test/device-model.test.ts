@@ -53,7 +53,7 @@ const block = (id: string, type: string, params = {}) => ({ id, type, x: 0, y: 0
 const line = (from: string, to: string, port = 0) => ({ from: { block: from, port: 0 }, to: { block: to, port } });
 
 /** BORIS-Blöcke der zweiten Runde (BorisBlocks.cs) gibt es noch nicht in der Firmware */
-const SIM_ONLY_BORIS = ['LeadLag', 'Allpass', 'AsymPT1', 'IndustrialPID', 'RSFlipFlop', 'DFlipFlop', 'JKFlipFlop', 'Monoflop', 'Counter', 'TruthTable', 'SampleHold', 'Statistics', 'Extremum'];
+const SIM_ONLY_BORIS = ['LeadLag', 'Allpass', 'AsymPT1', 'IndustrialPID', 'RSFlipFlop', 'DFlipFlop', 'JKFlipFlop', 'Monoflop', 'TON', 'TOF', 'TP', 'EdgeDetect', 'Counter', 'TruthTable', 'SampleHold', 'Statistics', 'Extremum'];
 
 describe('Modell auf dem Gerät', () => {
   it('rechnet jeden Block wie der Simulator, mit jedem Solver', () => {

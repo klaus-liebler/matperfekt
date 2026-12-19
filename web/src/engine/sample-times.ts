@@ -10,7 +10,7 @@ const OWN: Record<string, string> = { UnitDelay: 'Abtastzeit', ZOH: 'Abtastzeit'
 /** Zeitabhängige Quellen und Blöcke mit kontinuierlichen Zuständen */
 const CONTINUOUS = new Set(['Sine', 'Step', 'Ramp', 'Pulse', 'Clock', 'FromWorkspace', 'Integrator', 'IntegratorLimited', 'PT1', 'PT1T2', 'PT2', 'DT1', 'TransferFcn',
   'TransportDelay', 'PTn', 'PID', 'PIDT1', 'RateLimiter', 'ActuatorRate', 'ActuatorMotor', 'ZeroPole', 'StateSpace', 'RepeatingSequence', 'SignalEditor', 'PwmGenerator', 'Derivative',
-  'LeadLag', 'Allpass', 'AsymPT1', 'IndustrialPID', 'Monoflop', 'Statistics']);
+  'LeadLag', 'Allpass', 'AsymPT1', 'IndustrialPID', 'Monoflop', 'TON', 'TOF', 'TP', 'Statistics']);
 const CONSTANT = new Set(['Constant', 'VariableValue', 'Toggle']);
 /** Eingänge vom Gerät: einmal je Grundschritt gemessen */
 const SAMPLED = new Set(['AnalogIn', 'DigitalIn', 'EncoderIn', 'PulseIn']);

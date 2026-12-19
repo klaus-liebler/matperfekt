@@ -257,6 +257,10 @@ function draw(bt: BlockType, p: (name: string) => ParamValue, h: number): { w: n
     case 'RSFlipFlop': return pins(['S', 'R'], ['Q', 'Q̄'], h);
     case 'DFlipFlop': return pins(['D', '>'], ['Q', 'Q̄'], h);
     case 'JKFlipFlop': return pins(['J', 'K', '>'], ['Q', 'Q̄'], h);
+    case 'TON': case 'TOF': case 'TP': return { w: 70, art: text(35, 15, bt.type) + text(9, portY(1, 0, h) + 4 - (h - 40) / 2, 'IN', 'small')
+      + text(58, portY(2, 0, h) + 4 - (h - 40) / 2, 'Q', 'small') + text(57, portY(2, 1, h) + 4 - (h - 40) / 2, 'ET', 'small') + text(35, 33, `PT=${cut(shown(p('PT')), 6)}`, 'small') };
+    case 'EdgeDetect': return { w: 60, art: text(30, 18, ['R_TRIG', 'F_TRIG', 'R/F_TRIG'][Number(p('Flanke'))] ?? 'R_TRIG', 'small')
+      + `<path class="axes" d="${['M18 32H28V24H32V32H42', 'M18 24H28V32H32V24H42', 'M18 32H24V24H28V32H34V24H42'][Number(p('Flanke'))] ?? 'M18 32H28V24H32V32H42'}"/>` };
     case 'Counter': return { w: 60, art: text(30, 18, p('Richtung') === 1 ? 'n−1' : 'n+1', 'small') + text(30, 32, 'Zähler', 'small') };
     case 'StateChart': {
       const names = [...String(p('Diagramm')).matchAll(/^\s*([A-Za-zÄÖÜäöüß_]\w*)\s*:\s*$/gm)].map(m => m[1]).filter(n => !/^(entry|en|during|du|exit|ex)$/.test(n));
