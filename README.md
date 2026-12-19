@@ -246,6 +246,7 @@ ungespeichert, Strg+S speichert. Nach dem Neuladen sind die Tabs wieder da, soba
   alle flasht die App (Hardware ▸ Firmware installieren; STM32G431 per WebDFU, unter Windows einmal WinUSB für den
   Bootloader, [firmware/README.md](firmware/README.md)). Anschlussplan Schwebekörper: [docs/arduino-mega.md](docs/arduino-mega.md).
   Passt ein Pin oder eine Frequenz nicht zum Gerät, ist der Block rot umrandet. Der ESP32-S3 kann vier verschiedene PWM-Frequenzen gleichzeitig.
+- **Jeder Ausgang nur einmal:** Ein zweiter Block für denselben Pin (digitaler Ausgang, PWM, Servo, RGB-LED, auch in Submodellen) wird beim Einfügen, Duplizieren und Ändern des Pins abgelehnt: „Modell enthält bereits eine Instanz dieses Ausgangs!“, gegebenenfalls mit dem Submodell. Für einen zweiten Ausgang also erst den Pin des ersten einstellen. Ein geöffnetes Modell mit doppeltem Ausgang wird gemeldet und bleibt zum Reparieren offen.
 - **Echtzeit** (Reiter „Hardware“) rechnet das Modell im Takt der Uhr und verbindet die Hardware-Blöcke mit dem Gerät.
   Der Regler läuft im Browser, alle 10 ms oder seltener: nur für langsame Strecken. Beim Stopp gehen die Ausgänge aus,
   ebenso 0,5 s nach einem Absturz oder abgezogenem Kabel. Wird MatPerfekt unsichtbar, endet der Lauf.

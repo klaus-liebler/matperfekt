@@ -39,6 +39,7 @@ import { signalProblem } from '../engine/signal-editor';
 import { signalDraw } from '../ui/signal-draw';
 import { ptnOf, type Ptn } from '../engine/ptn';
 import { allBlocks, flatten, keyOf, MASK_NAME, portsOf, reconnect } from '../engine/submodel';
+import { newTwin, outputsOf, type Twin } from '../engine/output-once';
 import { DEFAULT_STOP, HW_STOP, hasIo } from '../engine/hw-defaults';
 import { combine, rateColors, sampleTimes, type Rate } from '../engine/sample-times';
 import { SHAPES, shapeProps } from '../ui/shapes';
@@ -280,11 +281,12 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     this.path = [];
     this.load(!this.needsBlocks); // sonst simuliert ensureBlocks() nach dem Kompilieren
     this.editor.fit();
+    this.reportTwin();
     void this.ensureBlocks();
   }
 
   /** Datei von außen geändert und neu geladen (project/watch.ts): Diagramm neu zeichnen, neu simulieren */
-  reloaded(d: unknown) { if (d === this.doc) { this.load(); project.changed(); } }
+  reloaded(d: unknown) { if (d === this.doc) { this.load(); this.reportTwin(); project.changed(); } }
   /** Läuft gerade etwas mit diesem Modell (Simulation, Echtzeit, Hardware)? Dann erst danach neu laden */
   busyWith(d: unknown): string | undefined { return d === this.doc && this.running ? 'Simulation läuft' : undefined; }
 
@@ -301,12 +303,41 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     if (run) this.run();
   }
 
+  /** Dokumente, deren doppelte Ausgänge schon gemeldet sind (einmal je Ausgang, nicht bei jedem Tabwechsel) */
+  private twins = new WeakMap<ModelDoc, string>();
+  private showTwin(t: Twin) {
+    log('Modell', `${t.message} (${t.added.output}: „${t.existing.key}“ und „${t.added.key}“)`, 'error');
+    void messageDialog({ title: 'Ausgang doppelt', message: t.message });
+  }
+  /** Ein Hardware-Ausgang darf nur einmal im Modell vorkommen: Die letzte Änderung zurücknehmen, wenn sie einen zweiten Block dafür bringt */
+  private rejectTwin(): boolean {
+    const after = outputsOf(model, this.values);
+    if (after.length < 2) return false;
+    const twin = newTwin(after, outputsOf(this.doc!.model, this.values));
+    if (!twin) return false;
+    const selected = this.selected?.id, focus = document.activeElement;
+    // Feld mit dem abgelehnten Wert verlassen, sonst bliebe er stehen (editable() schont das fokussierte Feld)
+    if (focus instanceof HTMLElement && this.contains(focus)) focus.blur();
+    this.load();
+    if (selected !== undefined && this.editor.model.blocks.some(b => b.id === selected)) this.editor.select({ kind: 'block', id: selected });
+    this.requestUpdate();
+    this.showTwin(twin);
+    return true;
+  }
+  /** Geöffnetes Modell (oder ein neu berechneter Ausdruck) mit doppeltem Ausgang: melden, das Modell bleibt zum Reparieren offen */
+  private reportTwin() {
+    const twin = this.doc && newTwin(outputsOf(model, this.values)), key = twin ? `${twin.added.output} ${twin.added.key}` : '';
+    if (!this.doc || this.twins.get(this.doc) === key) return;
+    this.twins.set(this.doc, key);
+    if (twin) this.showTwin(twin);
+  }
+
   /** Nach jeder Änderung: Rückgängig-Stapel, neu simulieren. */
   /** Hatte das Modell beim letzten Stand schon Hardware-Blöcke? (Stoppzeit 30 s beim ersten) */
   private hadIo = false;
 
   private commit() {
-    if (!this.doc) return;
+    if (!this.doc || this.rejectTwin()) return;
     // Andere Ein- oder Ausgänge im Submodell: Leitungen außen an den Block anpassen
     const now = portsOf(this.editor.model), parent = this.diagramAt(this.path.slice(0, -1));
     if (parent && this.path.length) reconnect(parent, this.path.at(-1)!, this.ports, now);
@@ -389,6 +420,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     this.doc!.history.push(modelText({ ...m, shapes: m.shapes ?? (update ? model.shapes : undefined), blocks: m.blocks.map(b => ({ ...keep.get(b.id), ...b })), lines: m.lines.map(l => ({ ...old.get(end(l)), ...l })) }));
     if (!update) this.path = [];
     this.load();
+    this.reportTwin();
     if (!update) this.editor.fit();
     this.linkBlocks();
     project.changed();
@@ -574,6 +606,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
       this.rev++;
       this.run();
       this.editor.render();
+      this.reportTwin();
     });
   }
 
@@ -1132,7 +1165,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   private pinSelect(b: BlockInstance, d: ParamDef, cur: number) {
     const board = this.board(), groups = pinChoices(board, b.type === 'Ds18b20' ? Cap.DO : ioCap(b.type), connectedDevice()?.io ?? board.caps);
     const known = groups.some(g => g.pins.some(p => p.pin === cur));
-    return html`<select class="ma-param ma-pin" title=${d.help ?? `Pins von ${board.name}`} @change=${(e: Event) => { this.setParam(b, d.name, +(e.target as HTMLSelectElement).value); this.requestUpdate(); }}>
+    return html`<select class="ma-param ma-pin" .value=${live(String(cur))} title=${d.help ?? `Pins von ${board.name}`} @change=${(e: Event) => { this.setParam(b, d.name, +(e.target as HTMLSelectElement).value); this.requestUpdate(); }}>
       ${known ? nothing : html`<option value=${cur} selected>${board.pinLabel(cur)} (geht hier nicht)</option>`}
       ${groups.map(g => html`<optgroup label=${g.group}>${g.pins.map(p => html`<option value=${p.pin} ?selected=${p.pin === cur}>${p.label}</option>`)}</optgroup>`)}</select>`;
   }
