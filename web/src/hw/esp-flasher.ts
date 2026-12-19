@@ -222,7 +222,7 @@ export class EspLoader {
 
 /** Was der Flasher von Web Serial nutzt (die Typen gehören nicht zu TypeScripts DOM-Bibliothek) */
 export interface SerialPortLike {
-  open(o: { baudRate: number }): Promise<void>;
+  open(o: { baudRate: number; bufferSize?: number }): Promise<void>;
   close(): Promise<void>;
   readable: ReadableStream<Uint8Array> | null;
   writable: WritableStream<Uint8Array> | null;

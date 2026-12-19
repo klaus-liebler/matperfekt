@@ -16,7 +16,10 @@ import { serialApi } from '../hw/webserial';
 import { withIcon } from './ribbon-icons';
 import { C2Device, C2_NONE_HINT } from '../hw/alientek-c2';
 import { powerMeter } from '../hw/power-meter';
+import { Ppk2Device } from '../hw/ppk2';
+import { profiler } from '../hw/power-profiler';
 import './power-view';
+import './ppk2-view';
 
 const listeners = new Set<() => void>();
 let connState: ConnectionState = 'closed';
@@ -52,8 +55,8 @@ export class MonitorApp extends LitElement implements WorkspaceApp {
   /** CAN-Adapter als erster Kanal des CAN-Hubs (hw/can-hub.ts); Trace, Senden und Mitschnitt in der App „CAN-Analyse“ */
   private bitrate = Number(localStorage.getItem('mp.can.bitrate')) || 500000;
   private listenOnly = false;
-  /** Ansicht des USB-Leistungsmessers; bleibt nach dem Trennen stehen, damit die Messung noch gespeichert werden kann */
-  @state() private power = false;
+  /** Ansicht eines Leistungsmessers; bleibt nach dem Trennen stehen, damit die Messung noch gespeichert werden kann */
+  @state() private power?: 'c2' | 'ppk2';
   /** Datenbitrate für CAN FD, 0: klassisches CAN */
   private dataBitrate = Number(localStorage.getItem('mp.can.dbitrate')) || 0;
 
@@ -64,6 +67,8 @@ export class MonitorApp extends LitElement implements WorkspaceApp {
     device = this.monitor;
     powerMeter.onLog = (s, level = 'info') => log('Leistungsmesser', s, level);
     powerMeter.onChange(() => this.tick++);
+    profiler.onLog = (s, level = 'info') => log('Power Profiler', s, level);
+    profiler.onChange(() => this.tick++);
     // Alle Boards gleich: ohne aktuelle Firmware gleich der Dialog „Firmware aktualisieren“ mit dem Flash-Weg des Boards
     this.monitor.onOutdated = reason => void this.installFirmware(this.monitor?.board?.id, reason);
     this.monitor.onChange = () => {
@@ -114,7 +119,7 @@ export class MonitorApp extends LitElement implements WorkspaceApp {
   }
   /** Ansicht öffnen und den ALIENTEK C2 verbinden. Aus dem Klick-Handler aufrufen. */
   async openPower() {
-    this.power = true;
+    this.power = 'c2';
     if (powerMeter.connected) return;
     if (!C2Device.supported()) { log('Leistungsmesser', 'Dieser Browser kann kein WebUSB (Chrome oder Edge nehmen)', 'error'); return; }
     try {
@@ -125,7 +130,21 @@ export class MonitorApp extends LitElement implements WorkspaceApp {
       else log('Leistungsmesser', (e as Error).message, 'error');
     }
   }
-  private async closePower() { await powerMeter.disconnect(); this.power = false; }
+  private async closePower() { await powerMeter.disconnect(); this.power = profiler.connected ? 'ppk2' : undefined; }
+  /** Ansicht öffnen und das PPK2 verbinden. Aus dem Klick-Handler aufrufen. */
+  async openProfiler() {
+    this.power = 'ppk2';
+    if (profiler.connected) return;
+    if (!Ppk2Device.supported()) { log('Power Profiler', 'Dieser Browser kann kein Web Serial (Chrome oder Edge nehmen)', 'error'); return; }
+    try {
+      await profiler.connect(await Ppk2Device.request());
+      log('Power Profiler', 'PPK2 verbunden, Ausgang aus');
+    } catch (e) {
+      if ((e as Error).name === 'NotFoundError') log('Power Profiler', 'Kein PPK2 ausgewählt. Fehlt es in der Liste: Schalter am PPK2 einschalten und USB-Kabel an die Datenbuchse stecken.');
+      else log('Power Profiler', (e as Error).message, 'error');
+    }
+  }
+  private async closeProfiler() { await profiler.disconnect(); this.power = powerMeter.connected ? 'c2' : undefined; }
 
   async disconnectCan() { await canAdapter()?.close(); setCanAdapter(undefined); this.canChanged(); }
   private canChanged() { this.tick++; }
@@ -159,10 +178,10 @@ export class MonitorApp extends LitElement implements WorkspaceApp {
     const m = this.monitor;
     const on = !!m?.connected;
     // Ohne Board gehört der ganze Platz dem Leistungsmesser
-    this.classList.toggle('mon-power-only', this.power && !on);
+    this.classList.toggle('mon-power-only', !!this.power && !on);
     setAppStatus(this, {
-      text: on ? `Verbunden: ${m!.deviceName ?? 'Gerät'}` : powerMeter.connected ? `Verbunden: ${powerMeter.name}` : 'Kein Gerät verbunden',
-      kind: on || powerMeter.connected ? 'ok' : 'idle',
+      text: on ? `Verbunden: ${m!.deviceName ?? 'Gerät'}` : powerMeter.connected ? `Verbunden: ${powerMeter.name}` : profiler.connected ? 'Verbunden: PPK2' : 'Kein Gerät verbunden',
+      kind: on || powerMeter.connected || profiler.connected ? 'ok' : 'idle',
       extra: on ? html`<span class="sb-chip">${m!.rateHz.toFixed(0)} Hz</span>${m!.lost ? html`<span class="sb-warn">${m!.lost} Rahmen verloren</span>` : ''}` : null,
     });
     setAppRibbon(this, [
@@ -174,8 +193,10 @@ export class MonitorApp extends LitElement implements WorkspaceApp {
           withIcon({ id: 'can-off', label: 'CAN trennen', icon: 'stop', size: 'small', disabled: !canAdapter(), title: 'CAN-Adapter freigeben', run: () => void this.disconnectCan() }),
         ] },
         { label: 'Leistungsmesser', commands: [
-          { id: 'c2', label: 'ALIENTEK C2', icon: 'watch', disabled: powerMeter.connected, title: 'USB-Leistungsmesser ALIENTEK C2 / C2 Pro über WebUSB verbinden (Chrome/Edge): Spannung, Strom, Leistung, Energie', run: () => void this.openPower() },
+          { id: 'c2', label: 'ALIENTEK C2', icon: 'watch', title: 'USB-Leistungsmesser ALIENTEK C2 / C2 Pro über WebUSB verbinden (Chrome/Edge): Spannung, Strom, Leistung, Energie', run: () => void this.openPower() },
           withIcon({ id: 'c2-off', label: 'C2 trennen', icon: 'stop', size: 'small', disabled: !powerMeter.connected, title: 'C2 freigeben; die Messung bleibt stehen', run: () => void powerMeter.disconnect() }),
+          { id: 'ppk2', label: 'Nordic PPK2', icon: 'watch', title: 'Power Profiler Kit II über Web Serial verbinden (Chrome/Edge): Strom mit 100 000 Werten/s, Energie je Ereignis an D0…D7', run: () => void this.openProfiler() },
+          withIcon({ id: 'ppk2-off', label: 'PPK2 trennen', icon: 'stop', size: 'small', disabled: !profiler.connected, title: 'Ausgang aus, PPK2 freigeben; die Messung bleibt stehen', run: () => void profiler.disconnect() }),
         ] },
       ] },
     ]);
@@ -183,6 +204,6 @@ export class MonitorApp extends LitElement implements WorkspaceApp {
 
   render() {
     void this.tick;
-    return html`<div class="mon-live"><canvas id="live"></canvas></div><aside class="mon-params"></aside>${this.canView()}${this.power ? html`<power-view .close=${() => void this.closePower()}></power-view>` : ''}`;
+    return html`<div class="mon-live"><canvas id="live"></canvas></div><aside class="mon-params"></aside>${this.canView()}${this.power === 'c2' ? html`<power-view .close=${() => void this.closePower()}></power-view>` : this.power === 'ppk2' ? html`<ppk2-view .close=${() => void this.closeProfiler()}></ppk2-view>` : ''}`;
   }
 }

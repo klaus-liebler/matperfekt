@@ -226,6 +226,15 @@ export const APPS: MatApp[] = [
     },
   },
   {
+    id: 'ppk2', title: 'Power Profiler (PPK2)', group: 'Messen', available: true,
+    description: 'Strom und Energie je Ereignis mit dem Nordic Power Profiler Kit II: 100 000 Messwerte/s mit acht Digitaleingängen (Web Serial, nur Chrome oder Edge)',
+    icon: `<rect x="3" y="5" width="26" height="22" rx="2.5" fill="#fff" stroke="${SD}" stroke-width="1.5"/><path d="M6 17h4l1-9 2 9h6l1-6 2 6h4" fill="none" stroke="${B}" stroke-width="2" stroke-linejoin="round"/><path d="M6 24h4v-3h4v3h5v-3h4v3h3" fill="none" stroke="${O}" stroke-width="1.8"/>`,
+    start: () => {
+      documents.activate(documents.active('device') ?? new DeviceDoc());
+      return document.querySelector<MonitorApp>('monitor-app')!.openProfiler();
+    },
+  },
+  {
     id: 'lernen', title: 'Lernen', group: 'Lernen', available: true,
     description: 'Alle Lerninhalte: Kursübersicht, Kurse mit Fortschritt, Regelungstechnik-Labor, Lernpanel, Fortschritt exportieren/importieren',
     icon: `<path d="M3 12l13-6 13 6-13 6z" fill="${B}" stroke="${BD}" stroke-width="1.5" stroke-linejoin="round"/><path d="M9 15v6c4 3 10 3 14 0v-6" fill="#fff" stroke="${SD}" stroke-width="1.5"/><path d="M27 13v8" stroke="${O}" stroke-width="2"/><circle cx="27" cy="22" r="1.8" fill="${O}"/>`,

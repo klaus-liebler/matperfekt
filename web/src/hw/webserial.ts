@@ -11,7 +11,7 @@ export const SERIAL_FILTERS = [{ usbVendorId: 0x2341 }, { usbVendorId: 0x2a03 },
 export const BAUD = 500000;
 
 export interface SerialApi {
-  requestPort(o?: { filters?: { usbVendorId?: number }[] }): Promise<SerialPortLike>;
+  requestPort(o?: { filters?: { usbVendorId?: number; usbProductId?: number }[] }): Promise<SerialPortLike>;
   getPorts(): Promise<SerialPortLike[]>;
 }
 export const serialApi = (): SerialApi | undefined => (globalThis.navigator as Navigator & { serial?: SerialApi } | undefined)?.serial;

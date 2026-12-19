@@ -10,12 +10,12 @@ code-app:not([hidden]) { display: flex !important; flex-direction: column; }
 monitor-app:not([hidden]) { display: grid !important; }
 monitor-app { grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: minmax(0, 1fr) auto; }
 monitor-app .mon-params { grid-row: 1 / span 2; grid-column: 2; }
-/* USB-Leistungsmesser (power-view.ts): unter dem Live-Bild, ohne Board allein */
-power-view { grid-row: 3; grid-column: 1; height: 55vh; display: flex; flex-direction: column; min-height: 0; min-width: 0; border-top: 1px solid var(--ui-color-border); background: var(--ui-color-bg-surface); }
+/* Leistungsmesser (power-view.ts, ppk2-view.ts): unter dem Live-Bild, ohne Board allein */
+:is(power-view, ppk2-view) { grid-row: 3; grid-column: 1; height: 55vh; display: flex; flex-direction: column; min-height: 0; min-width: 0; border-top: 1px solid var(--ui-color-border); background: var(--ui-color-bg-surface); }
 monitor-app.mon-power-only { grid-template-rows: auto minmax(0, 1fr); }
 monitor-app.mon-power-only > :is(.mon-live, .mon-params) { display: none; }
 monitor-app.mon-power-only > .can-trace { grid-row: 1; grid-column: 1 / -1; }
-monitor-app.mon-power-only > power-view { grid-row: 2; grid-column: 1 / -1; height: auto; }
+monitor-app.mon-power-only > :is(power-view, ppk2-view) { grid-row: 2; grid-column: 1 / -1; height: auto; }
 .pw-values { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 8px; }
 .pw-value { min-width: 7em; padding: 4px 10px; border: 1px solid var(--ui-color-border); border-radius: 6px; font-size: 12px; color: var(--ui-color-text-muted); }
 .pw-value b { display: block; font-size: 20px; color: var(--ui-color-text-primary); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -33,6 +33,15 @@ monitor-app.mon-power-only > power-view { grid-row: 2; grid-column: 1 / -1; heig
 .pw-log { white-space: pre; margin: 0; padding: 4px 8px; font-family: var(--ui-font-mono, monospace); }
 .pw-log .pw-odd { color: var(--ui-color-warn-text, #92400e); }
 .pw-log .pw-out { color: var(--ui-color-text-muted); }
+.ppk-part { padding-top: 0; }
+.ppk-volt { width: 5em; }
+.ppk-hot, .ppk-hot:hover { background: var(--ui-color-warn-text, #92400e) !important; color: #fff !important; }
+ppk2-view .pw-plot canvas { cursor: crosshair; touch-action: none; }
+.ppk-events { flex: 0 1 auto; max-height: 45%; overflow: auto; border-top: 1px solid var(--ui-color-border); }
+.ppk-events tbody tr { cursor: pointer; font-variant-numeric: tabular-nums; }
+.ppk-events .ppk-on { background: var(--ui-color-accent-soft); }
+.ppk-events input { width: 9em; }
+.ppk-hint { margin: 0; padding: 8px; font-size: 13px; color: var(--ui-color-text-muted); }
 /* CAN-Trace unter dem Live-Bild (ui/can-trace.ts) */
 .can-trace { grid-row: 2; grid-column: 1; max-height: 40vh; display: flex; flex-direction: column; border-top: 1px solid var(--ui-color-border); background: var(--ui-color-bg-subtle); min-height: 0; }
 .can-bar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 4px 8px; font-size: 13px; }
