@@ -1,6 +1,7 @@
 // Modell im Takt der Uhr rechnen und dabei mit einem Gerät verbinden (Blöcke der Gruppe Hardware).
 import { ioPins, toOutput, type IoPin } from './io';
 import { sensorKeys } from './sensors';
+import { fiabKeys, fiabOutputs } from './fiab';
 import { byType } from './library';
 import { SimulationError, trimResult, type SimResult } from './simulator';
 import { applyTriggers, type TriggerState } from './trigger';
@@ -15,7 +16,7 @@ export interface Hardware {
   readonly connected: boolean;
   /** Neuester Messwert eines Pins */
   read(pin: number): number | undefined;
-  /** Werte der Ausgänge in der Reihenfolge beim Einrichten */
+  /** Werte der Ausgänge in der Reihenfolge beim Einrichten (Pins bzw. Register der Factory in a Box) */
   write(values: number[]): void;
   /** Gibt die Pins frei. Ausgänge gehen aus. */
   release(): void;
@@ -69,6 +70,7 @@ export class Realtime implements LiveRun {
   private pending = false;
   private error?: Error;
   private outputs: IoPin[];
+  private actuators: ReturnType<typeof fiabOutputs>;
   private inputs: number[];
   private started: Promise<void>;
   private last: number;
@@ -88,7 +90,8 @@ export class Realtime implements LiveRun {
     const pins = ioPins(model.blocks);
     this.outputs = pins.filter(p => p.output);
     // dazu die Werte der Sensoren an I2C und 1-Wire, unter ihren Schlüsseln (engine/sensors.ts)
-    this.inputs = [...pins.filter(p => !p.output).map(p => p.pin), ...sensorKeys(model.blocks)];
+    this.inputs = [...pins.filter(p => !p.output).map(p => p.pin), ...sensorKeys(model.blocks), ...fiabKeys(model.blocks)];
+    this.actuators = fiabOutputs(model.blocks);
     this.key = structure(model);
     const hasMeter = model.blocks.some(b => b.type === 'PowerMeter');
     this.metered = hasMeter && powerMeter.live;
@@ -164,12 +167,13 @@ export class Realtime implements LiveRun {
   }
 
   private write() {
-    if (!this.hw || !this.outputs.length) return;
-    this.hw.write(this.outputs.map(o => {
-      const y = this.result.recorded.get(o.block)!, v = y[y.length - 1];
-      if (!Number.isFinite(v)) throw new SimulationError(`${o.block}: ${v} lässt sich nicht ausgeben`, o.block);
-      return toOutput(o.mode, v);
-    }));
+    if (!this.hw || !(this.outputs.length || this.actuators.length)) return;
+    const last = (block: string) => {
+      const y = this.result.recorded.get(block)!, v = y[y.length - 1];
+      if (!Number.isFinite(v)) throw new SimulationError(`${block}: ${v} lässt sich nicht ausgeben`, block);
+      return v;
+    };
+    this.hw.write([...this.outputs.map(o => toOutput(o.mode, last(o.block))), ...this.actuators.flatMap(o => o.actuator.encode(last(o.block)))]);
   }
 
   get status() {

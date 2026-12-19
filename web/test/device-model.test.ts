@@ -8,6 +8,7 @@ import { hostCc } from './host-cc';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { deviceModel } from '../src/engine/device-model';
 import { ioPins } from '../src/engine/io';
+import { isFiab } from '../src/engine/fiab';
 import { DeviceRun, loadPercent } from '../src/engine/device-run';
 import { library, replaceBlocks } from '../src/engine/library';
 import type { Model } from '../src/engine/model';
@@ -60,7 +61,7 @@ describe('Modell auf dem Gerät', () => {
     // Alle Blöcke hängen an Quellen mit verschiedenen Signalen
     const skip = new Set(['Scope', 'ToWorkspace', 'CharacteristicSweep', 'DigitalOut', 'PwmOut', 'DigitalIn', 'AnalogIn', 'EncoderIn', 'PulseIn', 'I2cSensor', 'Ds18b20', 'PowerMeter', 'Submodel', 'Mux', 'Demux', 'RecursiveArx', 'KalmanFilter', 'Luenberger', 'Mpc', 'CsFunction', 'StateChart', 'FuzzyLogic', 'CanReceive', 'CanSend', 'CanopenPdoReceive', 'CanopenPdoSend', 'CanopenSdoRead', 'ObdPidRead', 'TriggerStop', 'StopSimulation', 'Terminator', 'Goto', 'From',
       ...SIM_ONLY_BORIS]); // Trigger Stop: eigener Test // Vektoren, MPC, C#-Funktion: nicht auf dem Gerät
-    const all = library.filter(t => !skip.has(t.type) && !t.type.startsWith('cs:') && !t.physical); // Physik: nur Simulation
+    const all = library.filter(t => !skip.has(t.type) && !t.type.startsWith('cs:') && !t.physical && !isFiab(t.type)); // Physik: nur Simulation, Factory in a Box: nur Echtzeit
     expect(all.length).toBeGreaterThan(25);
     for (const solver of ['rk4', 'heun', 'euler'] as const) for (let part = 0; part < all.length; part += 14) {
       const blocks = [block('a', 'Sine', { Frequenz_Hz: 0.7 }), block('b', 'Pulse', { Periode: 0.9 }), block('c', 'Sine', { Frequenz_Hz: 0.3, Offset: 2 })], lines: Model['lines'] = [];

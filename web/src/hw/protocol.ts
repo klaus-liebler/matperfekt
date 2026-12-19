@@ -1,17 +1,18 @@
 // MatPerfekt Monitor & Tune – Binärprotokoll, Hostseite. Spezifikation: docs/protocol.md
 import type { IoCaps, IoPin } from '../engine/io';
 import type { SensorConfig } from '../engine/sensors';
+import type { FiabOutput, RegRange } from '../engine/fiab';
 
 export const SYNC = 0xa5;
 export const MAX_PAYLOAD = 1024;
 export const Msg = {
   Hello: 0x01, List: 0x02, Start: 0x03, Stop: 0x04, SetParam: 0x05, IoList: 0x06, IoConfig: 0x07, IoWrite: 0x08, Capture: 0x09, ModelLoad: 0x0a, ModelRun: 0x0b, CaptureEnd: 0x0c, Bootloader: 0x0d,
-  DaqConfig: 0x0e, DaqStart: 0x10, DaqStop: 0x11, SensorConfig: 0x12,
-  Info: 0x81, Signals: 0x82, Params: 0x83, Data: 0x85, ParamValue: 0x86, IoPins: 0x87, IoValues: 0x88, CaptureData: 0x89, ModelState: 0x8a, DaqState: 0x8b, SensorValues: 0x8c, Error: 0xee,
+  DaqConfig: 0x0e, DaqStart: 0x10, DaqStop: 0x11, SensorConfig: 0x12, RegConfig: 0x13, RegWrite: 0x14,
+  Info: 0x81, Signals: 0x82, Params: 0x83, Data: 0x85, ParamValue: 0x86, IoPins: 0x87, IoValues: 0x88, CaptureData: 0x89, ModelState: 0x8a, DaqState: 0x8b, SensorValues: 0x8c, RegValues: 0x8d, Error: 0xee,
 } as const;
 
 /** firmware: Fassung der Firmware mit Kennung des App-Bilds ("2026.12.6 1a2b3c4d"), fehlt bei älterer Firmware */
-/** board: Kennung des Boards ("esp32s3", "mega2560", "stm32g431-mini", "stm32g431-weact"), fehlt bei älterer Firmware (dann ESP32-S3) */
+/** board: Kennung des Boards ("esp32s3", "mega2560", "stm32g431-mini", "stm32g431-weact", "fcu"), fehlt bei älterer Firmware (dann ESP32-S3) */
 export interface Info { version: number; baseRateHz: number; nSignals: number; nParams: number; name: string; firmware?: string; board?: string }
 export interface SignalDesc { id: number; name: string }
 export interface ParamDesc { id: number; value: number; min: number; max: number; name: string }
@@ -39,6 +40,8 @@ export type DeviceMessage =
   | { type: 'modelState'; running: boolean; tick: number; us: number; message: string }
   | { type: 'daqState'; daq: DaqState }
   | { type: 'sensorValues'; tick: number; sensors: SensorReading[] }
+  /** Register der Factory Control Unit in der Reihenfolge der Bereiche von regConfig */
+  | { type: 'regValues'; tick: number; registers: number[] }
   | { type: 'error'; code: number; message: string }
   | { type: 'unknown'; msgType: number; payload: Uint8Array };
 
@@ -111,6 +114,15 @@ export const encode = {
   sensorConfig(list: SensorConfig[]) {
     return frame(Msg.SensorConfig, new Uint8Array([list.length, ...list.flatMap(c => [c.chip, c.bus, c.addr, c.index])]));
   },
+  /** Registermodell der Factory Control Unit einrichten: Bereiche, die alle periodMs kommen, und Ausgänge mit ihrem sicheren
+   *  Wert, der nach timeoutMs ohne regWrite gilt; Antwort regValues oder error. stop() beendet es */
+  regConfig(ranges: RegRange[], outputs: FiabOutput[], periodMs: number, timeoutMs: number) {
+    const w = (v: number) => [v & 255, (v >> 8) & 255];
+    return frame(Msg.RegConfig, new Uint8Array([...w(periodMs), ...w(timeoutMs), ranges.length, ...ranges.flatMap(r => [r.table, ...w(r.start), r.count]),
+      outputs.length, ...outputs.flatMap(o => [...w(o.reg), o.count, (o.safe ? 1 : 0) | (o.command ? 2 : 0), ...Array.from({ length: o.count }, (_, k) => w(o.safe?.[k] ?? 0)).flat()])]));
+  },
+  /** Registerwerte der Ausgänge in der Reihenfolge von regConfig */
+  regWrite(registers: number[]) { return frame(Msg.RegWrite, new Uint8Array(registers.flatMap(v => [v & 255, (v >> 8) & 255]))); },
   ioWrite(values: number[]) {
     const p = new DataView(new ArrayBuffer(1 + 2 * values.length));
     p.setUint8(0, values.length);
@@ -166,6 +178,7 @@ export function decodePayload(type: number, p: Uint8Array): DeviceMessage {
       const tick = r.u32(), n = r.u8();
       return { type: 'sensorValues', tick, sensors: Array.from({ length: n }, () => { const status = r.u8(), k = r.u8(); return { status, values: Array.from({ length: k }, () => r.f32()) }; }) };
     }
+    case Msg.RegValues: { const tick = r.u32(), n = r.u8(); return { type: 'regValues', tick, registers: Array.from({ length: n }, () => r.u16()) }; }
     case Msg.Error: return { type: 'error', code: r.u8(), message: r.str() };
     default: return { type: 'unknown', msgType: type, payload: p };
   }

@@ -118,7 +118,7 @@ export class StudioApp extends LitElement implements WorkspaceApp {
   private publish() {
     const tabs = this.view && appRibbonOf(this.view), d = documents.front;
     const state = [project.ready, project.kind, project.canOpenFolder, !!d && !(d instanceof DeviceDoc), JSON.stringify(favorites.list),
-      !!connectedDevice(), explorerShown(), model.board, this.kind].join();
+      !!connectedDevice(), explorerShown(), this.model.boardId(), this.kind].join();
     if (tabs !== this.ribbon || state !== this.startState) {
       this.ribbon = tabs;
       this.startState = state;
@@ -178,7 +178,7 @@ export class StudioApp extends LitElement implements WorkspaceApp {
    * Mit Modell verbindet „Verbinden“ das Board unter „Zielhardware“, ohne Modell gibt es WebUSB und USB CDC zur Wahl.
    */
   private hardwareTab(hw?: RibbonTab): RibbonTab {
-    const isModel = hw?.id === 'model-hw', on = !!connectedDevice(), board = isModel ? boardOf(model.board) : undefined, busy = isModel && this.model.running;
+    const isModel = hw?.id === 'model-hw', on = !!connectedDevice(), board = isModel ? boardOf(this.model.boardId()) : undefined, busy = isModel && this.model.running;
     const way = (t: Transport) => t === 'serial' ? 'Web Serial' : 'WebUSB';
     // Ohne WebUSB/Web Serial (Firefox, Safari): Hinweis statt Fehler, Hardware nur mit Chrome oder Edge
     const usb = 'usb' in navigator, serial = 'serial' in navigator, can = (t: Transport) => (t === 'serial' ? serial : usb);

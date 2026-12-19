@@ -2,16 +2,16 @@
 // Ist ein Gerät verbunden, gelten seine eigenen Angaben (IO_PINS); sonst das Board, das im Modell eingestellt ist.
 import { Cap, CAPTURE_VALUES, ESP32S3, pinNote as espNote, type IoCaps } from './io';
 
-export type BoardId = 'esp32s3' | 'mega2560' | 'stm32g431-mini' | 'stm32g431-weact';
+export type BoardId = 'esp32s3' | 'mega2560' | 'stm32g431-mini' | 'stm32g431-weact' | 'fcu';
 export interface Board {
   id: BoardId;
   name: string;
   /** usb: WebUSB (eigene USB-Schnittstelle der Firmware), serial: Web Serial (USB-Seriell-Wandler des Boards) */
   transport: 'usb' | 'serial';
   /** Wie die App die Firmware flasht: esp (ROM-Bootloader über Web Serial), stk500 (Arduino-Bootloader), dfu (ROM-Bootloader
-   *  des STM32 über WebUSB, DfuSe). Ordner der mitgelieferten Firmware: public/firmware/<firmware>/ */
-  flasher: 'esp' | 'stk500' | 'dfu';
-  firmware: 'esp32s3' | 'mega2560' | 'stm32g431';
+   *  des STM32 über WebUSB, DfuSe), none (nicht aus der App: FCU, ihr Bild enthält Zertifikate und Schlüssel des Geräts). Ordner der mitgelieferten Firmware: public/firmware/<firmware>/ */
+  flasher: 'esp' | 'stk500' | 'dfu' | 'none';
+  firmware: 'esp32s3' | 'mega2560' | 'stm32g431' | 'fcu';
   caps: IoCaps;
   /** So viele Messwerte fasst das Gerät beim Aufzeichnen (alle Pins zusammen) */
   captureValues: number;
@@ -153,6 +153,9 @@ export const BOARDS: Record<BoardId, Board> = {
     captureValues: G431_CAPTURE_VALUES, models: true, pinName: stmPinName, pinTag: stmPinName, pinLabel: stmLabel(G431_MINI), pinNote: g431Note(true), captureRate: g431Rate },
   'stm32g431-weact': { id: 'stm32g431-weact', name: 'WeAct G431 Core (STM32G431)', transport: 'usb', flasher: 'dfu', firmware: 'stm32g431', caps: G431_WEACT,
     captureValues: G431_CAPTURE_VALUES, models: true, pinName: stmPinName, pinTag: stmPinName, pinLabel: stmLabel(G431_WEACT), pinNote: g431Note(false), captureRate: g431Rate },
+  // Factory Control Unit der Factory in a Box: keine Pins, sondern Sensoren und Aktuatoren im Registermodell (engine/fiab.ts)
+  fcu: { id: 'fcu', name: 'Factory in a Box (FCU)', transport: 'usb', flasher: 'none', firmware: 'fcu', caps: { timers: 0, channels: 0, minHz: 0, maxHz: 0, pins: [] },
+    captureValues: 0, models: false, pinName: String, pinTag: String, pinLabel: String, pinNote: () => undefined, captureRate: () => 'Die Factory in a Box kann nicht aufzeichnen' },
 };
 export const DEFAULT_BOARD: BoardId = 'esp32s3';
 /** Board zur Kennung (aus dem Modell oder von INFO); unbekannt oder leer: ESP32-S3 (ältere Firmware meldet keins) */

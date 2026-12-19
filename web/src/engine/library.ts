@@ -1,5 +1,6 @@
 // Eingebaute Blöcke. Parameternamen sind Teil des Dateiformats (.mpm.json): nicht umbenennen.
 import { sumSigns } from './sum-round';
+import { FIAB_ACTUATORS, FIAB_SENSORS } from './fiab';
 import { PWM_HZ, RGB_BRIGHTNESS, RGB_PIN, SERVO_PIN, SERVO_US } from './io';
 import { EXTRAPOLATION, INTERPOLATION, lookup, lookupProblem, splineM } from './lookup';
 import { ptnOf } from './ptn';
@@ -637,6 +638,11 @@ export const library: BlockType[] = [
       { name: 'y_Min', default: '', help: 'Untere Grenze des Messwerts, leer: keine' }, { name: 'y_Max', default: '', help: 'Obere Grenze des Messwerts, leer: keine' },
       { name: 'Abstand', default: 0, help: 'Sicherheitsabstand zu den Grenzen: so nah heran wird u nicht weiter erhöht. Darüber hinaus: sofort sicherer Stellwert' },
       { name: 'Intelligent', default: 1, check: true, help: 'Wartezeit aus den ersten Stufen lernen: weiter, sobald der Messwert ruht' }] },
+  // ---- Factory in a Box (engine/fiab.ts, docs/fiab.md): je Sensor und Aktuator der Anlage ein Block ----------------
+  ...FIAB_SENSORS.map((s): BlockType => ({ type: s.type, category: 'Factory in a Box', label: s.label, inputs: 0, outputs: s.values.length, directFeedthrough: false,
+    range: `${s.values.length > 1 ? 'Ausgänge' : 'Ausgang'}: ${s.values.map(v => `${v.name}${v.unit ? ` in ${v.unit}` : ''}`).join(', ')}${s.note ? `. ${s.note}` : ''}`,
+    params: [s.values.length === 1 ? TEST : { name: 'Testwerte', default: s.values.map(() => 0), help: 'Werte der Ausgänge, wenn kein Gerät mitläuft' }] })),
+  ...FIAB_ACTUATORS.map((a): BlockType => ({ type: a.type, category: 'Factory in a Box', label: a.label, inputs: a.inputs.length, outputs: 0, directFeedthrough: true, record: true, range: a.range, params: [] })),
   // ---- Physikalische Modellierung (Simscape-artig, akausal) ----------------------------------------------------
   phys('ElectricalReference', EL, 'Elektrische Masse', ['el'], [], []),
   phys('Resistor', EL, 'Widerstand', ['el'], ['el'], [{ name: 'R', default: 1000, help: 'Widerstand in Ω' }]),

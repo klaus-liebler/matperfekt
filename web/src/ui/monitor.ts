@@ -12,10 +12,13 @@ import type { DeviceLink, ModelEvents } from '../engine/device-run';
 import type { Hardware } from '../engine/realtime';
 import { drawScope } from './scope';
 import { firmwareProblem } from '../hw/firmware-check';
+import { fiabSetup, fiabValues, type FiabSetup } from '../engine/fiab';
 import { chipById, sensorKey, sensorName, sensorStatus, type SensorConfig } from '../engine/sensors';
 
 const WINDOW_S = 10;
 const TARGET_RATE_HZ = 200;
+/** Factory in a Box: Abstand der Registerwerte, und so lange ohne REG_WRITE, bis die FCU ihre Ausgänge auf die sicheren Werte setzt */
+const REG_PERIOD_MS = 10, REG_TIMEOUT_MS = 500;
 const NO_IO_ANSWER = 'Das Gerät hat seine Ein- und Ausgänge nicht gemeldet. Bitte Gerät trennen und neu verbinden.';
 
 /** Steht in der Geräteauswahl nichts: meist die falsche Buchse */
@@ -24,7 +27,7 @@ const USB_HINT = 'Kein Gerät gewählt. Zeigt die Auswahl nichts an: Das Board m
 /** Text im leeren Gerätemonitor */
 const NO_SIGNALS = ['Das Gerät sendet gerade keine Signale.',
   'Ein Modell mit Ein- und Ausgangsblöcken öffnen (z. B. Beispiel g431-blink) und dort in Echtzeit starten.'];
-const NOT_CONNECTED = 'Nicht verbunden. Board per USB anschließen (ESP32-S3 an der nativen Buchse „USB“/„OTG“, STM32G431 an seiner USB-C-Buchse) und im Ribbon „Verbinden“ wählen.';
+const NOT_CONNECTED = 'Nicht verbunden. Board per USB anschließen (ESP32-S3 an der nativen Buchse „USB“/„OTG“, STM32G431 und Factory in a Box an ihrer USB-C-Buchse) und im Ribbon „Verbinden“ wählen.';
 const NO_PARAMS = 'Keine Parameter: Das Gerät rechnet gerade kein Modell. Parameter erscheinen hier, sobald ein Modell auf dem Gerät läuft.';
 /** So lange rechnet das Gerät ohne Browser weiter. */
 const MODEL_TIMEOUT_MS = 3000;
@@ -44,6 +47,8 @@ export class Monitor implements Hardware, DeviceLink {
   /** Sensoren an I2C und 1-Wire des laufenden Modells; status: zuletzt gemeldeter Zustand je Sensor (für das Log) */
   private sensors: SensorConfig[] = [];
   private sensorState: number[] = [];
+  /** Registermodell der Factory in a Box, solange ein Modell in Echtzeit läuft */
+  private regs?: FiabSetup;
   private sent = { key: '', at: 0, busy: false };
   private onCapture?: (m: DeviceMessage) => void;
   /** Messkarte: Zustandsmeldungen und Fehler während einer Messung */
@@ -102,9 +107,12 @@ export class Monitor implements Hardware, DeviceLink {
   }
 
   // ---- für Modelle in Echtzeit ----
-  /** Richtet die Pins und die Sensoren ein und wartet auf die ersten Messwerte. */
-  async configure(pins: IoPin[], sensors: SensorConfig[] = []) {
+  /** Richtet die Pins und die Sensoren bzw. die FiaB-Blöcke ein und wartet auf die ersten Messwerte. */
+  async configure(pins: IoPin[], sensors: SensorConfig[] = [], fiab?: ReturnType<typeof fiabSetup>) {
     await this.ioCaps();
+    const fcu = this.board?.id === 'fcu';
+    if (fcu && (pins.length || sensors.length)) throw new Error('Die Factory in a Box hat keine frei belegbaren Pins: Blöcke der Gruppe „Factory in a Box“ nehmen');
+    if (!fcu && fiab) throw new Error(`Die FiaB-Blöcke brauchen die Factory in a Box, verbunden ist ${this.board?.name ?? 'ein anderes Gerät'}`);
     this.stopWatch(false);
     this.view = IoWatch.ofModel(pins);
     this.renderWatch();
@@ -112,6 +120,12 @@ export class Monitor implements Hardware, DeviceLink {
     this.inputs.clear();
     this.sent = { key: '', at: 0, busy: false };
     await this.settled;
+    if (fcu) {
+      const setup = fiab ?? { ranges: [], outputs: [], keys: [] };
+      this.regs = setup;
+      try { await this.ask('regValues', [encode.regConfig(setup.ranges, setup.outputs, REG_PERIOD_MS, REG_TIMEOUT_MS)]); } catch (e) { this.release(); throw e; }
+      return;
+    }
     const base = this.info?.baseRateHz ?? 1000;
     await this.ask('ioValues', [encode.ioConfig(pins, Math.max(1, Math.round(base / TARGET_RATE_HZ)), 500)]);
     // erst nach IO_CONFIG: das hält die Sensoren an (docs/protocol.md, „Sensoren“)
@@ -159,7 +173,7 @@ export class Monitor implements Hardware, DeviceLink {
     // Auch unveränderte Werte ab und zu senden: sonst schaltet das Gerät die Ausgänge nach 0,5 s ab
     if (!this.dev || s.busy || (key === s.key && now - s.at < 100) || now - s.at < this.dev.writeGapMs) return;
     Object.assign(s, { key, at: now, busy: true });
-    this.dev.send(encode.ioWrite(values)).catch(e => this.log((e as Error).message, 'error')).finally(() => (s.busy = false));
+    this.dev.send(this.regs ? encode.regWrite(values) : encode.ioWrite(values)).catch(e => this.log((e as Error).message, 'error')).finally(() => (s.busy = false));
   }
   /** Misst analoge Pins in den Speicher des Geräts und holt die Werte ab. progress: 0 bis 1 beim Abholen.
    *  ring: misst weiter (die ältesten Werte fallen heraus), bis endCapture(). Auch sonst endet endCapture() vorzeitig. */
@@ -208,6 +222,8 @@ export class Monitor implements Hardware, DeviceLink {
     return true;
   }
   release() {
+    if (this.regs) this.dev?.stop().catch(() => {});   // die FCU setzt ihre Ausgänge auf die sicheren Werte
+    this.regs = undefined;
     if (this.pins.length) this.dev?.send(encode.ioConfig([], 1, 0)).catch(() => {}); // weg: dann schaltet das Gerät selbst ab
     else if (this.sensors.length) this.dev?.send(encode.sensorConfig([])).catch(() => {});   // IO_CONFIG hält auch die Sensoren an
     this.pins = [];
@@ -276,7 +292,7 @@ export class Monitor implements Hardware, DeviceLink {
   /** Gerätemonitor sichtbar oder nicht: Signale des Geräts streamen oder anhalten (ein Modell aus dem Browser streamt immer) */
   visibilityChanged() {
     const on = !!this.model || this.isVisible();
-    if (!this.dev || on === this.streaming || this.pins.length || this.capturing) return;
+    if (!this.dev || on === this.streaming || this.pins.length || this.regs || this.capturing) return;
     this.streaming = on;
     if (on) this.stream(); else void this.dev.stop().catch(() => {});
   }
@@ -297,7 +313,7 @@ export class Monitor implements Hardware, DeviceLink {
     this.info = undefined; this.outdated = undefined;
     this.model = undefined;
     this.ready?.fail(new Error('Verbindung zum Gerät verloren'));
-    this.io = undefined; this.pins = [];
+    this.io = undefined; this.pins = []; this.regs = undefined;
     if (this.watching) { clearInterval(this.watching); this.watching = 0; }
     this.view = undefined;
     this.looping = false;
@@ -320,6 +336,13 @@ export class Monitor implements Hardware, DeviceLink {
           // Nur noch Flashen: keine Pins, kein Modell, bis die aktuelle Firmware drauf ist
           this.log(this.outdated, 'error');
           this.onOutdated?.(this.outdated);
+          break;
+        }
+        if (m.info.board === 'fcu') {
+          // Register statt Pins, keine Signale, keine Modelle auf dem Gerät
+          this.io = boardOf('fcu').caps;
+          this.renderWatch(); this.renderPins(); this.onChange();
+          this.log(`Verbunden mit „${m.info.name}“ (Firmware ${m.info.firmware ?? '?'}): Blöcke der Gruppe „Factory in a Box“ in Echtzeit`);
           break;
         }
         void this.dev?.send(encode.ioList());
@@ -378,6 +401,13 @@ export class Monitor implements Hardware, DeviceLink {
         if (shown && m.tick !== 0) { shown.onValues(performance.now() / 1000, m.values); this.showValues(); }
         this.pins.filter(p => !p.output).forEach((p, i) => this.inputs.set(p.pin, m.values[i]));
         this.answered('ioValues');
+        break;
+      }
+      case 'regValues': {
+        const values = this.regs && fiabValues(this.regs, m.registers);
+        if (!values) break;   // noch von der vorigen Einrichtung
+        for (const [key, v] of values) this.inputs.set(key, v);
+        this.answered('regValues');
         break;
       }
       case 'sensorValues': {
@@ -459,7 +489,7 @@ export class Monitor implements Hardware, DeviceLink {
   private get watchKey() { return `mp.watch.${this.board?.id ?? 'esp32s3'}`; }
   private get vref() { return this.board?.id === 'mega2560' ? 5 : 3.3; }
   /** Darf der IO-Monitor das Gerät einrichten? Nicht, solange ein Modell oder eine Aufzeichnung es braucht */
-  private get busy() { return !!(this.pins.length || this.sensors.length || this.model || this.capturing); }
+  private get busy() { return !!(this.pins.length || this.sensors.length || this.regs || this.model || this.capturing); }
 
   /** IO-Monitor starten (oder mit geänderter Liste neu einrichten) */
   async startWatch() {
@@ -612,6 +642,12 @@ export class Monitor implements Hardware, DeviceLink {
     this.panel.querySelector('.watch')?.remove();
     if (!this.dev || !this.io) return;
     const io = this.io, name = this.board?.pinName ?? ((p: number) => String(p));
+    if (this.board?.id === 'fcu') {
+      const p = Object.assign(document.createElement('div'), { className: 'watch' });
+      p.innerHTML = '<h3>Factory in a Box</h3><p class="hint">Sensoren und Aktuatoren gibt es als Blöcke der Gruppe „Factory in a Box“ in einem Modell; „Echtzeit“ verbindet sie mit der Anlage.</p>';
+      this.panel.appendChild(p);
+      return;
+    }
     const box = document.createElement('div');
     box.className = 'watch';
     const head = document.createElement('h3');
@@ -706,7 +742,7 @@ export class Monitor implements Hardware, DeviceLink {
   /** Pins des verbundenen Boards nach Fähigkeiten (aus IO_LIST), damit man sieht, was das Gerät kann */
   private renderPins() {
     this.panel.querySelector('.pins')?.remove();
-    if (!this.dev || !this.io) return;
+    if (!this.dev || !this.io?.pins.length) return;
     const name = this.board?.pinName ?? ((p: number) => String(p));
     // PWM je Timer: Pins eines Timers teilen sich die Frequenz
     const pwm = this.board ? pinChoices(this.board, Cap.PWM, this.io).filter(g => g.group.startsWith('Timer')) : [];

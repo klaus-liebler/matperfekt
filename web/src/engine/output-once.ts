@@ -2,6 +2,7 @@
 // würden sich gegenseitig überschreiben. Geprüft wird bei jeder Änderung (Einfügen, Duplizieren, Parameter) und beim Öffnen,
 // auch über Submodelle und Masken hinweg.
 import { numericParams, type Values } from './expressions';
+import { fiabRegisters } from './fiab';
 import { ioPins, isIo } from './io';
 import type { Model } from './model';
 import { allBlocks, flatten } from './submodel';
@@ -14,11 +15,13 @@ export function outputsOf(m: Model, values: Values = new Map()): OutputUse[] {
   let flat: Model;
   try { flat = flatten(m); } catch { return []; }   // doppelte Namen: meldet die Simulation
   const path = new Map(allBlocks(m).map(p => [p.key, p.path]));
-  return flat.blocks.filter(b => isIo(b.type)).flatMap(b => {
+  return flat.blocks.flatMap(b => {
+    const use = (output: string): OutputUse => ({ output, key: b.id, path: path.get(b.id) ?? [] });
+    if (!isIo(b.type)) return fiabRegisters(b.type).map(r => use(`FiaB-Register ${r}`));
     const params = numericParams(b, values);
     if (Object.keys(b.params).some(k => /^Pin/.test(k) && !(k in params))) return [];
     const pins = new Set(ioPins([{ ...b, params }]).filter(p => p.output).map(p => p.pin));
-    return [...pins].map(pin => ({ output: `Pin ${pin}`, key: b.id, path: path.get(b.id) ?? [] }));
+    return [...pins].map(pin => use(`Pin ${pin}`));
   });
 }
 

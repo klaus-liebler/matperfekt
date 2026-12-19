@@ -4,6 +4,7 @@ import type { Diagram, Mask } from '../engine/model';
 import { inputsOf, outputsOf, resolve, type BlockType, type ParamValue } from '../engine/block';
 import { obdPidOf, rootsPoly } from '../engine/library';
 import { i2cChip } from '../engine/sensors';
+import { fiabActuator, fiabSensor } from '../engine/fiab';
 import { signalPolyline } from '../engine/signal-editor';
 import { onCircle, sumAngles, sumPorts, sumSigns } from '../engine/sum-round';
 
@@ -313,8 +314,18 @@ function draw(bt: BlockType, p: (name: string) => ParamValue, h: number): { w: n
     case 'CanopenSdoRead': return { w: 100, art: text(50, 17, 'CANopen SDO', 'small') + text(50, 32, `${shown(p('Knoten'))}: ${cut(shown(p('Objekt')), 9)}`) };
     case 'ObdPidRead': return { w: 100, art: text(50, 17, `OBD-PID ${cut(shown(p('PID')), 4)}`, 'small') + text(50, 32, cut(obdPidOf(p('PID'))?.name ?? '?', 15), 'small') };
     case 'CanReceive': case 'CanSend': return { w: 100, art: text(50, 17, `CAN ${bt.type === 'CanSend' ? 'senden' : 'empfangen'}${shown(p('Kanal')) ? ` (${cut(shown(p('Kanal')), 10)})` : ''}`, 'small') + text(50, 32, cut(shown(p('Botschaft')) || '(erste)', 14)) };
-    default: return label(bt.label ?? bt.type);
+    default: return fiab(bt, h) ?? label(bt.label ?? bt.type);
   }
+}
+/** Factory in a Box: Name des Geräts, darunter klein „FiaB“; mehrere Ein- oder Ausgänge sind beschriftet */
+function fiab(bt: BlockType, h: number): { w: number; art: string } | undefined {
+  const s = fiabSensor(bt.type), a = fiabActuator(bt.type);
+  if (!s && !a) return undefined;
+  const ports = s ? s.values.map(v => v.name) : a!.inputs, off = 4 - (h - 40) / 2, names = ports.length > 1 ? ports : [];
+  const title = (bt.label ?? bt.type).replace(/^FiaB /, '').replace(/ Istwerte$/, ''), tw = title.length * 5.4, pw = Math.max(0, ...names.map(n => n.length)) * 5.4;
+  const w = Math.max(80, Math.ceil((tw + pw + 24) / 20) * 20), x = a ? pw + (w - pw) / 2 : (w - pw) / 2;
+  const at = (y: number, n: string) => `<text class="small" x="${a ? 6 : w - 6}" y="${y}" text-anchor="${a ? 'start' : 'end'}">${esc(n)}</text>`;
+  return { w, art: text(x, 18, title, 'small') + text(x, 31, 'FiaB', 'small') + names.map((n, i) => at(portY(names.length, i, h) + off, n)).join('') };
 }
 
 /** Pin auf dem Block (gesetzt von look für das Board des Modells) */

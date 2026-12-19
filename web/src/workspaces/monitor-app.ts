@@ -41,7 +41,7 @@ export const deviceConnection = {
   state: () => connState,
   onChange: (cb: () => void) => { listeners.add(cb); },
   get name() { return connectedDevice()?.deviceName; },
-  get title() { return this.name ? `Über ${connectedDevice()?.transport === 'serial' ? 'Web Serial' : 'WebUSB'} verbunden mit ${this.name}. Klick öffnet den Gerätemonitor.` : 'Kein Gerät verbunden. Klick verbindet ein Gerät (ESP32-S3 und STM32G431 über WebUSB, Arduino über Web Serial).'; },
+  get title() { return this.name ? `Über ${connectedDevice()?.transport === 'serial' ? 'Web Serial' : 'WebUSB'} verbunden mit ${this.name}. Klick öffnet den Gerätemonitor.` : 'Kein Gerät verbunden. Klick verbindet ein Gerät (ESP32-S3, STM32G431 und Factory in a Box über WebUSB, Arduino über Web Serial).'; },
 };
 
 @customElement('monitor-app')

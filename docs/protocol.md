@@ -43,6 +43,8 @@ USB sichert die Pakete bereits per CRC ab, daher hat der Rahmen keine eigene Pr�
 | `0x10` | DAQ_START | u8 Schalter (Bit 0: Ausgabe aus der Kurventabelle) |
 | `0x11` | DAQ_STOP | – |
 | `0x12` | SENSOR_CONFIG | u8 Anzahl (höchstens 6), dann je: u8 Chip, u8 Bus (I2C 1 oder 2; DS18B20: Pin), u8 Adresse (7 Bit, 0: Standard des Chips), u8 Nummer (s. „Sensoren“) |
+| `0x13` | REG_CONFIG | Nur Factory in a Box, s. „Registermodell“: u16 Periode in ms (ab 10), u16 Zeitlimit in ms (ab 100), u8 Bereiche (höchstens 32), dann je: u8 Tabelle (0 Input, 1 Holding), u16 erste Adresse, u8 Anzahl; u8 Ausgänge (höchstens 32), dann je: u16 Adresse, u8 Register (1 oder 2), u8 Schalter (Bit 0: hat einen sicheren Wert, Bit 1: Auftrag), je Register u16 sicherer Wert |
+| `0x14` | REG_WRITE | u16 je Register der Ausgänge, in der Reihenfolge von REG_CONFIG |
 
 ## Gerät → Host
 
@@ -59,6 +61,7 @@ USB sichert die Pakete bereits per CRC ab, daher hat der Rahmen keine eigene Pr�
 | `0x8A` | MODEL_STATE | u8 läuft (0/1), u32 Takt, u32 längste Rechenzeit eines Schritts in µs seit der letzten Meldung, str Meldung |
 | `0x8B` | DAQ_STATE | u8 Zustand (0 aus, 1 bereit, 2 läuft, 3 Überlauf), f32 Rate in Hz, i32 Abweichung des Gerätetakts in ppm, u32 Wertepaare, u16 höchster Füllstand des Sendepuffers seit der letzten Meldung in Promille |
 | `0x8C` | SENSOR_VALUES | u32 Takt, u8 Anzahl Sensoren, dann je: u8 Zustand (0 gut, 1 wartet auf die erste Messung, 2 antwortet nicht, 3 anderer Chip, 4 Busfehler, 5 Prüfsumme falsch), u8 Anzahl Werte k, k × f32 (letzte gute Messung) |
+| `0x8D` | REG_VALUES | u32 Zeit in ms, u8 Anzahl Register (höchstens 200), dann je u16 Wert, in der Reihenfolge der Bereiche |
 | `0xEE` | ERROR | u8 Fehlercode, str Meldung |
 
 Antworten: HELLO → INFO. LIST → SIGNALS, dann PARAMS. SET_PARAM → PARAM_VALUE.
@@ -187,6 +190,21 @@ niederwertigen Bit an). Sie brauchen VDD an 3,3 V (keine parasitäre Speisung). 
 0x29 und passen nur an verschiedene Busse. Werte im Browser: Blöcke „I2C-Sensor“ und „DS18B20“ (Bibliothek Hardware);
 ohne Gerät liefern sie ihre Testwerte. Geprüft mit nachgebildeten Chips in `firmware/test/sensor_harness.c`
 (`web/test/sensors.test.ts`).
+
+## Registermodell (Factory in a Box)
+
+Die Factory Control Unit (Board „fcu“) hat keine Pins, Signale oder Modelle: Sie kennt nur HELLO, STOP, REG_CONFIG und
+REG_WRITE, auf alles andere antwortet sie mit ERROR 1. Die Register sind die ihrer Modbus-Tabellen; 32-Bit-Werte stehen in
+zwei Registern, das hohe Wort zuerst. Blöcke dazu: [fiab.md](fiab.md). Geräteseite: `src/usb_registers.hpp` in factory_in_a_box
+(dort `docs/webusb.md`).
+
+REG_CONFIG ersetzt die bisherige Einrichtung, Antwort REG_VALUES oder ERROR; danach kommt REG_VALUES jede Periode.
+REG_WRITE hat keine Antwort, außer das SPS-Programm der FCU hat die Ausgänge (ERROR 5, einmal).
+
+- Geschrieben wird ein Register nur, wenn sich sein Wert in REG_WRITE ändert; das erste REG_WRITE schreibt alle.
+- Bleibt REG_WRITE länger als das Zeitlimit aus, kommt STOP oder ein neues REG_CONFIG, oder fällt USB weg, dann bekommt jeder
+  schon geschriebene Ausgang seinen sicheren Wert. Nach dem Zeitlimit schreibt das nächste REG_WRITE wieder alles.
+- Ein Auftrag (Referenzfahrt, Mission) wird nur geschrieben, wenn sein Wert auf etwas anderes als 0 wechselt.
 
 ## Modelle auf dem Gerät
 

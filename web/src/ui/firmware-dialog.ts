@@ -10,6 +10,7 @@ import { LitElement, html, nothing } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { EspLoader, firmwareState, loadFirmware, serialTransport, webSerial, type FirmwareManifest } from '../hw/esp-flasher';
 import { FIRMWARE, FIRMWARE_MANIFEST, FIRMWARES } from '../hw/firmware-dir';
+import { FCU_FIRMWARE } from '../hw/firmware-check';
 import { parseHex, Stk500 } from '../hw/stk500';
 import { SERIAL_FILTERS } from '../hw/webserial';
 import type { Transport } from '../hw/link';
@@ -51,6 +52,7 @@ export class FirmwareDialog extends LitElement {
   pick(board: BoardId) {
     this.board = board;
     const fw = BOARDS[board].firmware;
+    if (fw === 'fcu') { this.manifestUrl = this.shipped = ''; return; }   // Anleitung statt Bild
     this.manifestUrl = fw === 'esp32s3' ? FIRMWARE_MANIFEST : FIRMWARES[fw].manifest;
     this.shipped = fw === 'esp32s3' ? FIRMWARE : FIRMWARES[fw].firmware;
   }
@@ -194,6 +196,10 @@ export class FirmwareDialog extends LitElement {
     const state = same ? firmwareState(this.device!.firmware, this.shipped) : undefined;
     const boards = html`<p class="fw-boards">Board: ${(Object.keys(BOARDS) as BoardId[]).map(b => html`<label><input type="radio" name="fw-board" .checked=${this.board === b}
       @change=${() => this.pick(b)}> ${BOARDS[b].name}</label> `)}</p>`;
+    if (BOARDS[this.board].flasher === 'none') return html`${boards}
+      <p>Die Firmware der Factory Control Unit liegt der App nicht bei: Jedes Bild enthält Zertifikate und Schlüssel seines Geräts. MatPerfekt braucht die Fassung <b>${FCU_FIRMWARE}</b> oder neuer.</p>
+      <p>Bauen und flashen im Ordner <code>firmware_factory_control_unit</code> des Repos factory_in_a_box, mit ST-LINK (<code>FlashFirmware</code>) oder über USB (<code>FlashFirmwareDfu</code>). Schritte: docs/fiab.md, Abschnitt „Firmware“.</p>
+      <div class="fw-buttons"><button @click=${() => this.close()}>Schließen</button></div>`;
     if (BOARDS[this.board].flasher === 'dfu') return this.renderDfu(boards, state);
     if (this.board === 'mega2560') return html`${boards}
       <p>Mitgeliefert: MatPerfekt-Firmware <b>${this.shipped || '–'}</b> für den Arduino Mega 2560.</p>

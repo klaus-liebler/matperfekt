@@ -53,6 +53,7 @@ Test: `web/test/e2e-start-window.mjs`.
 | CAN in C#-Skripten: senden, empfangen, CANopen, OBD-2, ISOBUS | [docs/can-skripte.md](docs/can-skripte.md) |
 | USB-Leistungsmesser ALIENTEK C2 (App mit Filtern, Grenz-, Warn- und Alarmlinien, Block, Protokoll) | [docs/alientek-c2.md](docs/alientek-c2.md) |
 | Nordic Power Profiler Kit II (PPK2): Strom mit 100 kS/s, Energie je Ereignis an D0…D7, Filter und Alarmlinien (HW-Test ausstehend) | [docs/ppk2.md](docs/ppk2.md) |
+| Factory in a Box: Sensoren und Aktuatoren der Anlage als Blöcke, über WebUSB (HW-Test ausstehend) | [docs/fiab.md](docs/fiab.md) |
 | `.m`-Import (MATLAB → C#) | [docs/m-import.md](docs/m-import.md) |
 | Tutorials (Regelungstechnik-Labor) und Animation | [docs/tutorial.md](docs/tutorial.md), [docs/animation.md](docs/animation.md) |
 | Modelle und eigene C#-Blöcke auf dem Gerät | [docs/codeerzeugung.md](docs/codeerzeugung.md) |
@@ -246,7 +247,8 @@ ungespeichert, Strg+S speichert. Nach dem Neuladen sind die Tabs wieder da, soba
   alle flasht die App (Hardware ▸ Firmware installieren; STM32G431 per WebDFU, unter Windows einmal WinUSB für den
   Bootloader, [firmware/README.md](firmware/README.md)). Anschlussplan Schwebekörper: [docs/arduino-mega.md](docs/arduino-mega.md).
   Passt ein Pin oder eine Frequenz nicht zum Gerät, ist der Block rot umrandet. Der ESP32-S3 kann vier verschiedene PWM-Frequenzen gleichzeitig.
-- **Jeder Ausgang nur einmal:** Ein zweiter Block für denselben Pin (digitaler Ausgang, PWM, Servo, RGB-LED, auch in Submodellen) wird beim Einfügen, Duplizieren und Ändern des Pins abgelehnt: „Modell enthält bereits eine Instanz dieses Ausgangs!“, gegebenenfalls mit dem Submodell. Für einen zweiten Ausgang also erst den Pin des ersten einstellen. Ein geöffnetes Modell mit doppeltem Ausgang wird gemeldet und bleibt zum Reparieren offen.
+- **Factory in a Box:** 36 Blöcke für die einzelnen Sensoren und Aktuatoren der Anlage (Ventile, Förderband, Stepper, Roboter, Umrichter, Waage …), über WebUSB auf dem Registermodell der FCU: [docs/fiab.md](docs/fiab.md).
+- **Jeder Ausgang nur einmal:** Ein zweiter Block für denselben Pin (digitaler Ausgang, PWM, Servo, RGB-LED, auch in Submodellen) oder denselben Aktuator der Factory in a Box wird beim Einfügen, Duplizieren und Ändern des Pins abgelehnt: „Modell enthält bereits eine Instanz dieses Ausgangs!“, gegebenenfalls mit dem Submodell. Für einen zweiten Ausgang also erst den Pin des ersten einstellen. Ein geöffnetes Modell mit doppeltem Ausgang wird gemeldet und bleibt zum Reparieren offen.
 - **Echtzeit** (Reiter „Hardware“) rechnet das Modell im Takt der Uhr und verbindet die Hardware-Blöcke mit dem Gerät.
   Der Regler läuft im Browser, alle 10 ms oder seltener: nur für langsame Strecken. Beim Stopp gehen die Ausgänge aus,
   ebenso 0,5 s nach einem Absturz oder abgezogenem Kabel. Wird MatPerfekt unsichtbar, endet der Lauf.

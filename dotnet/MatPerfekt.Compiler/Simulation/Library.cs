@@ -25,6 +25,16 @@ public static class Library
         ["Mux"] = () => new Mux(), ["Demux"] = () => new Demux(),
         ["Submodel"] = () => new Submodel(), ["SubIn"] = () => new PassThrough(), ["SubOut"] = () => new PassThrough(),
         ["DigitalIn"] = () => new DigitalIn(), ["DigitalOut"] = () => new Recorder(), ["AnalogIn"] = () => new AnalogIn(), ["EncoderIn"] = () => new EncoderIn(), ["PulseIn"] = () => new PulseIn(), ["PwmOut"] = () => new Recorder(), ["Servo"] = () => new Recorder(), ["RgbLed"] = () => new RgbLed(), ["I2cSensor"] = () => new SensorBlock(), ["Ds18b20"] = () => new SensorBlock(), ["PowerMeter"] = () => new PowerMeterBlock(), ["CharacteristicSweep"] = () => new CharacteristicSweep(),
+        // Factory in a Box: Nummer des Sensors und Zahl seiner Werte wie FIAB_SENSORS in web/src/engine/fiab.ts (Test: fiab.test.ts)
+        ["FiabLichtschranke1"] = () => new FiabInput(0, 1), ["FiabLichtschranke2"] = () => new FiabInput(1, 1), ["FiabEingang1"] = () => new FiabInput(2, 1), ["FiabEingang2"] = () => new FiabInput(3, 1),
+        ["FiabDruck"] = () => new FiabInput(4, 1), ["FiabWaage"] = () => new FiabInput(5, 2), ["FiabStepper1Ist"] = () => new FiabInput(6, 5), ["FiabStepper2Ist"] = () => new FiabInput(7, 5),
+        ["FiabVersorgung"] = () => new FiabInput(8, 3), ["FiabTemperatur"] = () => new FiabInput(9, 1), ["FiabBlock"] = () => new FiabInput(10, 2), ["FiabRoArmIst"] = () => new FiabInput(11, 3),
+        ["FiabRoArmGelenke"] = () => new FiabInput(12, 6), ["FiabMalibottiIst"] = () => new FiabInput(13, 4), ["FiabFuBandIst"] = () => new FiabInput(14, 6), ["FiabFuKompressorIst"] = () => new FiabInput(15, 6),
+        ["FiabWaegetransmitter"] = () => new FiabInput(16, 3), ["FiabIoLink"] = () => new FiabInput(17, 4),
+        ["FiabVentil1"] = () => new Recorder(), ["FiabVentil2"] = () => new Recorder(), ["FiabVentil3"] = () => new Recorder(), ["FiabVakuumventil"] = () => new Recorder(), ["FiabVakuumpumpe"] = () => new Recorder(),
+        ["FiabBand"] = () => new Recorder(), ["FiabKompressor"] = () => new Recorder(), ["FiabStepperFreigabe"] = () => new Recorder(), ["FiabStepper1Ziel"] = () => new Recorder(), ["FiabStepper2Ziel"] = () => new Recorder(),
+        ["FiabStepper1Referenz"] = () => new Recorder(), ["FiabStepper2Referenz"] = () => new Recorder(), ["FiabLichtstreifen"] = () => new Recorder(), ["FiabEinzelLed"] = () => new Recorder(),
+        ["FiabRoArm"] = () => new Recorder(), ["FiabMalibotti"] = () => new Recorder(), ["FiabFuBand"] = () => new FiabDrive(), ["FiabFuKompressor"] = () => new FiabDrive(),
         ["TriggerStart"] = () => new TriggerStart(), ["TriggerStop"] = () => new TriggerStop(), ["StopSimulation"] = () => new StopSimulation(),
         ["RepeatingSequence"] = () => new RepeatingSequence(), ["SignalEditor"] = () => new SignalEditor(), ["PwmGenerator"] = () => new PwmGenerator(), ["MinMax"] = () => new MinMax(), ["Divide"] = () => new Divide(),
         ["RelationalOperator"] = () => new Relational(false), ["CompareToConstant"] = () => new Relational(true), ["LogicalOperator"] = () => new Logical(),
@@ -1114,6 +1124,36 @@ internal sealed class PowerMeterBlock : Source
         c.Y[2] = Read(c, 2) ?? u * i;
     }
     private static double? Read(Ctx c, int k) => c.Hw?.Read(SensorBlock.Key(Chip, 0, 0, 0, k), c.T);
+}
+
+/// <summary>Sensor der Factory in a Box (web/src/engine/fiab.ts): In Echtzeit liefert die Factory Control Unit die Werte unter
+/// den Schlüsseln von fiabKey (Chip 30, den es bei den Sensoren nicht gibt), sonst gelten die Testwerte.</summary>
+internal sealed class FiabInput(int sensor, int values) : Source
+{
+    private double[] test = [];
+    public override int Outputs(Resolved r) => values;
+    public override void Init(Ctx c)
+    {
+        if (values == 1) return;   // ein Wert: einstellbarer Parameter Testwert
+        test = c.V("Testwerte");
+        if (test.Length == 0) test = new double[values];
+        if (test.Length != values) throw new Exception($"Testwerte: {values} Werte (einer je Ausgang) oder leer");
+    }
+    public override void Output(Ctx c)
+    {
+        for (var k = 0; k < values; k++) c.Y[k] = c.Hw?.Read((1 << 30) + (30 << 22) + sensor * 16 + k, c.T) ?? (values == 1 ? c.P("Testwert") : test[k]);
+    }
+}
+/// <summary>Umrichter der Factory in a Box: zeichnet den Sollwert in % auf (-100 … 100), eingeschaltet um 1000 verschoben
+/// (DRIVE_ON in web/src/engine/fiab.ts)</summary>
+internal sealed class FiabDrive : SimBlock
+{
+    public override int Inputs(Resolved r) => 2;
+    public override int Outputs(Resolved r) => 0;
+    public override bool Record => true;
+    public override bool ScalarOnly => true;
+    public override void Output(Ctx c) { }
+    public override double Recorded(double[] u, double t) => double.IsNaN(u[0]) ? double.NaN : Math.Clamp(u[1], -100, 100) + (u[0] >= 0.5 ? 1000 : 0);
 }
 
 // ---- Weitere Quellen, Mathematik, Logik, Unstetigkeiten, Signalführung (wie in mp_model.c) ---------------------

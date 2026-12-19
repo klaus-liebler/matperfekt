@@ -12,6 +12,7 @@ import { setAppRibbon } from '@klaus-liebler/ui-shell/shell/ribbon.ts';
 import { library, byType, onLibraryChange, MB_COLORS } from '../engine/library';
 import { expressionsOf, numericParams, problemOf, withValues, workspaceSignals, type Values } from '../engine/expressions';
 import { BUFFER_S, SOLVERS, type BlockInstance, type Diagram, type Line, type Shape, type ShapeType, type Solver } from '../engine/model';
+import { fiabSetup, isFiab } from '../engine/fiab';
 import { Cap, ioCap, ioPins, ioProblems, isIo, SERVO_PIN, type Recording } from '../engine/io';
 import { isSensor, sensorList } from '../engine/sensors';
 import { BOARDS, boardOf, DEFAULT_BOARD, pinChoices, type Board, type BoardId } from '../engine/boards';
@@ -615,9 +616,18 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   /** Läuft gerade (oder rechnet) ohne Ende: Lauf mit Hardware bis Stopp oder Stoppzeit inf. Scopes rollen dann mit (Zeitfenster 10 s) */
   private endless() { return model.stopTime === Infinity || (!!this.live && this.hwStop() === Infinity); }
   /** Board, für das die Hardware-Blöcke gelten: das verbundene Gerät, sonst das im Modell eingestellte */
-  private board(): Board { return connectedDevice()?.board ?? boardOf(model.board); }
+  private board(): Board { return connectedDevice()?.board ?? boardOf(this.boardId()); }
+  /** Zielhardware des Modells; ohne Einstellung die Factory in a Box, wenn es deren Blöcke hat */
+  boardId(): BoardId { return model.board ? boardOf(model.board).id : this.flat().blocks.some(b => isFiab(b.type)) ? 'fcu' : DEFAULT_BOARD; }
   /** Pins und PWM-Frequenzen, die nicht zum Gerät passen. Ohne Gerät gilt das Board des Modells. */
-  private ioProblems() { return ioProblems(this.flat().blocks.map(b => ({ ...b, params: numericParams(b, this.values) })), connectedDevice()?.io ?? this.board().caps, this.board().pinName); }
+  private ioProblems() {
+    const blocks = this.flat().blocks, board = this.board();
+    // Factory in a Box: Register statt Pins; ihre Blöcke und die für Pins schließen sich aus
+    if (board.id === 'fcu') return new Map(blocks.filter(b => isIo(b.type) || isSensor(b.type)).map(b => [b.id, 'Die Factory in a Box hat keine frei belegbaren Pins: Blöcke der Gruppe „Factory in a Box“ nehmen']));
+    const problems = ioProblems(blocks.map(b => ({ ...b, params: numericParams(b, this.values) })), connectedDevice()?.io ?? board.caps, board.pinName);
+    for (const b of blocks) if (isFiab(b.type)) problems.set(b.id, `Dieser Block braucht die Factory in a Box, ${connectedDevice() ? 'verbunden' : 'eingestellt'} ist ${board.name}`);
+    return problems;
+  }
 
   private starting = false;
   private async startLive() {
@@ -626,7 +636,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     this.knobs.clear(); // der Lauf beginnt mit den Startwerten
     this.recording = undefined;
     // Mit Hardware-Blöcken und ohne Verbindung: gleich verbinden; abgebrochen läuft das Modell ohne Gerät mit den Testwerten
-    const hasHw = this.flat().blocks.some(b => isIo(b.type) || isSensor(b.type)), hw = hasHw ? connectedDevice() ?? await this.connectFirst() : undefined;
+    const hasHw = this.flat().blocks.some(b => isIo(b.type) || isSensor(b.type) || isFiab(b.type)), hw = hasHw ? connectedDevice() ?? await this.connectFirst() : undefined;
     const where = !hasHw ? '' : hw ? `, verbunden mit ${hw.deviceName ?? 'Gerät'}` : ', ohne Gerät (Hardware ▸ Verbinden)';
     let live: Realtime;
     try {
@@ -634,7 +644,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
       if (hw) {
         if (problem) throw new Error(`${problem[0]}: ${problem[1]}`);
         this.starting = true;
-        try { await hw.configure(ioPins(m.blocks, hw.io ?? this.board().caps), sensorList(m.blocks)); } finally { this.starting = false; }
+        try { await hw.configure(ioPins(m.blocks, hw.io ?? this.board().caps), sensorList(m.blocks), fiabSetup(m.blocks)); } finally { this.starting = false; }
         if (doc !== this.doc || document.hidden) { hw.release(); return; }
       }
       live = new Realtime(m, hw, () => performance.now(), where, this.blocksSource(m));
@@ -647,7 +657,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     if (this.starting) return;
     const doc = this.doc, hw = connectedDevice() ?? await this.connectFirst();
     if (!hw) return;
-    if (!this.board().models) { this.fail(new Error(`${this.board().name}: Modelle laufen nicht auf dem Gerät (8 KB RAM). Bitte „Echtzeit“ nehmen: Das Modell rechnet im Browser, das Board liefert die Ein- und Ausgänge`)); return; }
+    if (!this.board().models) { this.fail(new Error(`${this.board().name}: Modelle laufen nicht auf dem Gerät${this.board().id === 'mega2560' ? ' (8 KB RAM)' : ''}. Bitte „Echtzeit“ nehmen: Das Modell rechnet im Browser, das Board liefert die Ein- und Ausgänge`)); return; }
     let run: DeviceRun | undefined;
     this.at = undefined;
     this.knobs.clear();
@@ -756,7 +766,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   /** Auf Gerät/Aufzeichnen ohne Verbindung: gleich verbinden (Auswahl des Browsers), danach geht es weiter */
   private async connectFirst() {
     this.result = { text: 'Gerät verbinden …', kind: 'busy' };
-    const hw = await ensureDevice(boardOf(model.board).transport);
+    const hw = await ensureDevice(boardOf(this.boardId()).transport);
     if (hw && hw.board && model.board !== undefined && hw.board.id !== boardOf(model.board).id)
       log('Hardware', `Das Modell ist für ${boardOf(model.board).name} eingestellt, verbunden ist ${hw.board.name}: Pins werden für ${hw.board.name} geprüft`, 'warn');
     this.result = hw ? { text: `Verbunden mit ${hw.deviceName ?? 'Gerät'}`, kind: 'ok' } : { text: 'Kein Gerät verbunden: Auswahl abgebrochen. Gerät per USB anschließen und noch einmal starten', kind: 'warning' };
@@ -869,7 +879,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   }
 
   private finish(res: SimResult, ms: number, render: boolean) {
-    const hardware = this.recording ? ', mit der Aufzeichnung vom Gerät' : this.flat().blocks.some(b => isIo(b.type)) ? ', Hardware-Blöcke mit Testwerten (für das Gerät: Echtzeit)' : '';
+    const hardware = this.recording ? ', mit der Aufzeichnung vom Gerät' : this.flat().blocks.some(b => isIo(b.type) || isFiab(b.type)) ? ', Hardware-Blöcke mit Testwerten (für das Gerät: Echtzeit)' : '';
     const open = this.warnOpenInputs(), note = open ? `, ${open} ${open === 1 ? 'Eingang' : 'Eingänge'} offen` : '';
     // Trigger Start: nur der Vorlauf vor der Flanke (beim schrittweisen Simulieren bleibt alles, die Schritte zählen ab 0)
     const tr = this.at === undefined ? applyTriggers(this.runnable(), res) : { armed: false } as TriggerState;
@@ -1229,7 +1239,7 @@ export class ModelApp extends LitElement implements WorkspaceApp {
     if (!bt) return html`${this.renderHead(nothing, name, b.type)}<div class="ma-props-scroll"><p class="hint">Blocktyp fehlt. C#-Code neu kompilieren.</p></div>`;
     const g = look(bt, b.params, numericParams(b, this.values), b.sub, b.ports, b.mask, this.editor.pinTag);
     const icon = html`<svg class="ma-icon blk ${b.type.startsWith(CS_PREFIX) ? 'cs' : ''}" viewBox="-1 -1 ${g.w + 2} ${g.h + 2}" aria-hidden="true">${unsafeSVG(g.svg)}</svg>`;
-    const pin = isIo(b.type) || isSensor(b.type) ? this.ioProblems().get(this.key(b)) : undefined, note = isIo(b.type) && !pin ? this.board().pinNote(Number(numericParams(b, this.values).Pin ?? (b.type === 'RgbLed' ? 48 : b.type === 'Servo' ? SERVO_PIN : 1)), ioCap(b.type)) : undefined;
+    const pin = isIo(b.type) || isSensor(b.type) || isFiab(b.type) ? this.ioProblems().get(this.key(b)) : undefined, note = isIo(b.type) && !pin ? this.board().pinNote(Number(numericParams(b, this.values).Pin ?? (b.type === 'RgbLed' ? 48 : b.type === 'Servo' ? SERVO_PIN : 1)), ioCap(b.type)) : undefined;
     const shown = bt.params.filter(p => !p.when || p.when(resolve(bt, numericParams(b, this.values)).p));
     const rows = (list: ParamDef[]) => list.map(p => this.row(p.name, p.tunable ? this.tunableInput(b, bt, p) : this.paramInput(b, p), p.help, p.tunable && !b.ports?.includes(p.name), unitOf(p)));
     const fixed = shown.filter(p => !p.tunable), tunable = shown.filter(p => p.tunable);
@@ -1400,8 +1410,8 @@ export class ModelApp extends LitElement implements WorkspaceApp {
   /** Gruppe „Hardware“: Zielhardware (danach richten sich die Pins und der Weg der Verbindung), Ende der Läufe, Speicher */
   private renderBoard() {
     const endless = this.hwStop() === Infinity || model.stopTime === Infinity;
-    return html`<label title="Board für die Hardware-Blöcke: Danach richten sich die erlaubten Pins und der Weg der Verbindung (ESP32-S3 und STM32G431: WebUSB, Arduino: Web Serial). Ein verbundenes Gerät meldet sein Board selbst"><span>Zielhardware</span>
-      <select ?disabled=${!this.doc} .value=${live(model.board ?? DEFAULT_BOARD)} @change=${(e: Event) => { const v = (e.target as HTMLSelectElement).value as BoardId; model.board = v === DEFAULT_BOARD ? undefined : v; this.commit(); }}>
+    return html`<label title="Board für die Hardware-Blöcke: Danach richten sich die erlaubten Pins und der Weg der Verbindung (ESP32-S3, STM32G431 und Factory in a Box: WebUSB, Arduino: Web Serial). Ein verbundenes Gerät meldet sein Board selbst"><span>Zielhardware</span>
+      <select ?disabled=${!this.doc} .value=${live(this.boardId())} @change=${(e: Event) => { const v = (e.target as HTMLSelectElement).value as BoardId; model.board = v === DEFAULT_BOARD ? undefined : v; this.commit(); }}>
       ${Object.values(BOARDS).map(x => html`<option value=${x.id}>${x.name}</option>`)}</select></label>
       <label class="ma-check" title="Echtzeit, Auf Gerät und Aufzeichnen laufen, bis Stopp gedrückt wird oder ein Block „Trigger Stop“ bzw. „Simulation beenden“ auslöst. Aus: Sie enden nach der Stoppzeit. Die Simulation im Browser rechnet immer bis zur Stoppzeit">
         <input type="checkbox" ?disabled=${!this.doc} .checked=${live(model.untilStop !== false)} @change=${(e: Event) => { if ((e.target as HTMLInputElement).checked) delete model.untilStop; else model.untilStop = false; this.commit(); }}>Endzeit unbestimmt (bis Stopp)</label>
