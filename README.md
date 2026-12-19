@@ -51,6 +51,7 @@ Test: `web/test/e2e-start-window.mjs`.
 | ISOBUS: Teilnehmer, Fehler, Task Controller, Virtual Terminal | [docs/can-isobus.md](docs/can-isobus.md) |
 | CAN: Sendeliste, Signale, Graphen, Buslast | [docs/can-signale.md](docs/can-signale.md) |
 | CAN in C#-Skripten: senden, empfangen, CANopen, OBD-2, ISOBUS | [docs/can-skripte.md](docs/can-skripte.md) |
+| USB-Leistungsmesser ALIENTEK C2 (App, Block, Protokoll; HW-Test ausstehend) | [docs/alientek-c2.md](docs/alientek-c2.md) |
 | `.m`-Import (MATLAB → C#) | [docs/m-import.md](docs/m-import.md) |
 | Tutorials (Regelungstechnik-Labor) und Animation | [docs/tutorial.md](docs/tutorial.md), [docs/animation.md](docs/animation.md) |
 | Modelle und eigene C#-Blöcke auf dem Gerät | [docs/codeerzeugung.md](docs/codeerzeugung.md) |
@@ -237,7 +238,7 @@ ungespeichert, Strg+S speichert. Nach dem Neuladen sind die Tabs wieder da, soba
 - **Integrator (begrenzt)** hält an Min und Max an, z. B. für einen Füllstand zwischen leer und voll.
 - **Variable Value** (Quellen): Slider und Eingabefeld im Block, auf Wunsch mit Tasten für Auf und Ab. Wirkt sofort, auch in Echtzeit.
 - **Hardware-Blöcke:** digitaler Ein- und Ausgang, analoger Eingang (0 bis 4095), PWM-Ausgang (0 bis 4095, Frequenz einstellbar), „On Board RGB LED“ (WS2812 auf der Platine, GPIO 48 oder 38 beim ESP32-S3 DevKit, beim Einschalten blitzt sie rot an 48 bzw. grün an 38, „LED testen“ prüft den Pin; Eingänge R, G, B je 0 bis 255, Farbfolge GRB/RGB und größte Helligkeit einstellbar, ohne Board zeigt der Block die Farbe), Modellbau-Servo (Winkel 0 bis 180° → Pulsbreite 1,0 bis 2,0 ms, einstellbar 0,4 bis 2,6 ms, 50 Hz), Inkrementalgeber (nur ESP32-S3),
-  „Drehzahl (Pulszähler)“ (nur Arduino Mega), „CAN empfangen“ und „CAN senden“ (im Browser, mit CANable-Adapter, [docs/can.md](docs/can.md)), „CANopen PDO empfangen/senden“ und „CANopen SDO lesen“ ([docs/canopen.md](docs/canopen.md)), „OBD-PID lesen“ ([docs/can-obd.md](docs/can-obd.md)).
+  „Drehzahl (Pulszähler)“ (nur Arduino Mega), „CAN empfangen“ und „CAN senden“ (im Browser, mit CANable-Adapter, [docs/can.md](docs/can.md)), „CANopen PDO empfangen/senden“ und „CANopen SDO lesen“ ([docs/canopen.md](docs/canopen.md)), „OBD-PID lesen“ ([docs/can-obd.md](docs/can-obd.md)), „USB-Leistungsmesser“ (ALIENTEK C2 am Rechner, [docs/alientek-c2.md](docs/alientek-c2.md)).
 - **Boards:** ESP32-S3 (WebUSB, Modelle auch auf dem Gerät), STM32G431 auf HSOS_MiniG431 und WeAct G431 Core (WebUSB,
   Modelle auch auf dem Gerät) und Arduino Mega 2560 (Web Serial, Ein- und Ausgänge für Echtzeit, Aufzeichnen). Das Board
   steht im Reiter „Hardware“ unter „Zielhardware“; ein verbundenes Gerät meldet seins selbst. Firmware für

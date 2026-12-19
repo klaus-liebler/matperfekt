@@ -14,6 +14,9 @@ import { canAdapter, FD_DATA_BITRATES, setCanAdapter, SLCAN_BITRATES, type CanAd
 import { hub } from '../hw/can-hub';
 import { serialApi } from '../hw/webserial';
 import { withIcon } from './ribbon-icons';
+import { C2Device, C2_NONE_HINT } from '../hw/alientek-c2';
+import { powerMeter } from '../hw/power-meter';
+import './power-view';
 
 const listeners = new Set<() => void>();
 let connState: ConnectionState = 'closed';
@@ -49,6 +52,8 @@ export class MonitorApp extends LitElement implements WorkspaceApp {
   /** CAN-Adapter als erster Kanal des CAN-Hubs (hw/can-hub.ts); Trace, Senden und Mitschnitt in der App „CAN-Analyse“ */
   private bitrate = Number(localStorage.getItem('mp.can.bitrate')) || 500000;
   private listenOnly = false;
+  /** Ansicht des USB-Leistungsmessers; bleibt nach dem Trennen stehen, damit die Messung noch gespeichert werden kann */
+  @state() private power = false;
   /** Datenbitrate für CAN FD, 0: klassisches CAN */
   private dataBitrate = Number(localStorage.getItem('mp.can.dbitrate')) || 0;
 
@@ -57,6 +62,8 @@ export class MonitorApp extends LitElement implements WorkspaceApp {
   protected firstUpdated() {
     this.monitor = new Monitor(this.canvas, this.panel, (s, level = 'info') => log('Hardware', s, level), () => this.visible);
     device = this.monitor;
+    powerMeter.onLog = (s, level = 'info') => log('Leistungsmesser', s, level);
+    powerMeter.onChange(() => this.tick++);
     // Alle Boards gleich: ohne aktuelle Firmware gleich der Dialog „Firmware aktualisieren“ mit dem Flash-Weg des Boards
     this.monitor.onOutdated = reason => void this.installFirmware(this.monitor?.board?.id, reason);
     this.monitor.onChange = () => {
@@ -105,6 +112,21 @@ export class MonitorApp extends LitElement implements WorkspaceApp {
     }
     this.canChanged();
   }
+  /** Ansicht öffnen und den ALIENTEK C2 verbinden. Aus dem Klick-Handler aufrufen. */
+  async openPower() {
+    this.power = true;
+    if (powerMeter.connected) return;
+    if (!C2Device.supported()) { log('Leistungsmesser', 'Dieser Browser kann kein WebUSB (Chrome oder Edge nehmen)', 'error'); return; }
+    try {
+      await powerMeter.connect(await C2Device.request());
+      log('Leistungsmesser', 'ALIENTEK C2 verbunden');
+    } catch (e) {
+      if ((e as Error).name === 'NotFoundError') log('Leistungsmesser', C2_NONE_HINT); // Auswahl abgebrochen
+      else log('Leistungsmesser', (e as Error).message, 'error');
+    }
+  }
+  private async closePower() { await powerMeter.disconnect(); this.power = false; }
+
   async disconnectCan() { await canAdapter()?.close(); setCanAdapter(undefined); this.canChanged(); }
   private canChanged() { this.tick++; }
   private async restartCan() {
@@ -136,9 +158,11 @@ export class MonitorApp extends LitElement implements WorkspaceApp {
   protected willUpdate() {
     const m = this.monitor;
     const on = !!m?.connected;
+    // Ohne Board gehört der ganze Platz dem Leistungsmesser
+    this.classList.toggle('mon-power-only', this.power && !on);
     setAppStatus(this, {
-      text: on ? `Verbunden: ${m!.deviceName ?? 'Gerät'}` : 'Kein Gerät verbunden',
-      kind: on ? 'ok' : 'idle',
+      text: on ? `Verbunden: ${m!.deviceName ?? 'Gerät'}` : powerMeter.connected ? `Verbunden: ${powerMeter.name}` : 'Kein Gerät verbunden',
+      kind: on || powerMeter.connected ? 'ok' : 'idle',
       extra: on ? html`<span class="sb-chip">${m!.rateHz.toFixed(0)} Hz</span>${m!.lost ? html`<span class="sb-warn">${m!.lost} Rahmen verloren</span>` : ''}` : null,
     });
     setAppRibbon(this, [
@@ -149,12 +173,16 @@ export class MonitorApp extends LitElement implements WorkspaceApp {
           { id: 'can-slcan', label: 'CANable (slcan)', icon: 'can', size: 'small', disabled: !!canAdapter(), title: 'CAN-Adapter mit slcan-Firmware über Web Serial verbinden: CANable, WeAct USB2CANFD (auch CAN FD) (Chrome/Edge)', run: () => void this.connectCan('slcan') },
           withIcon({ id: 'can-off', label: 'CAN trennen', icon: 'stop', size: 'small', disabled: !canAdapter(), title: 'CAN-Adapter freigeben', run: () => void this.disconnectCan() }),
         ] },
+        { label: 'Leistungsmesser', commands: [
+          { id: 'c2', label: 'ALIENTEK C2', icon: 'watch', disabled: powerMeter.connected, title: 'USB-Leistungsmesser ALIENTEK C2 / C2 Pro über WebUSB verbinden (Chrome/Edge): Spannung, Strom, Leistung, Energie', run: () => void this.openPower() },
+          withIcon({ id: 'c2-off', label: 'C2 trennen', icon: 'stop', size: 'small', disabled: !powerMeter.connected, title: 'C2 freigeben; die Messung bleibt stehen', run: () => void powerMeter.disconnect() }),
+        ] },
       ] },
     ]);
   }
 
   render() {
     void this.tick;
-    return html`<div class="mon-live"><canvas id="live"></canvas></div><aside class="mon-params"></aside>${this.canView()}`;
+    return html`<div class="mon-live"><canvas id="live"></canvas></div><aside class="mon-params"></aside>${this.canView()}${this.power ? html`<power-view .close=${() => void this.closePower()}></power-view>` : ''}`;
   }
 }

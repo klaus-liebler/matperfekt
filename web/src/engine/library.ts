@@ -613,6 +613,11 @@ export const library: BlockType[] = [
     params: [{ name: 'Pin', default: ONE_WIRE_PIN, help: 'Datenleitung (DQ) mit Pull-up 4,7 kΩ nach 3,3 V (am MiniG431 an PB10 auf der Platine). VDD an 3,3 V, keine parasitäre Speisung. Nur STM32G431' },
       { name: 'Nummer', default: 0, help: 'Mehrere Fühler am selben Pin: 0 ist der erste in der Reihenfolge der ROM-Suche (nach Seriennummer)' },
       { ...TEST, default: 21, help: 'Temperatur in °C, wenn kein Gerät mitläuft' }] },
+  // USB-Leistungsmesser ALIENTEK C2 am Rechner (hw/power-meter.ts, docs/alientek-c2.md). Läuft im Browser, nicht auf dem Gerät.
+  { type: 'PowerMeter', category: 'Hardware', label: 'USB-Leistungsmesser', inputs: 0, outputs: 3, directFeedthrough: false,
+    range: 'Ausgang 1: Spannung in V, Ausgang 2: Strom in A (negativ bei umgekehrter Richtung), Ausgang 3: Leistung in W. Neuester von 50 Messwerten je Sekunde',
+    params: [{ name: 'Testspannung', default: 5, help: 'Spannung in V, wenn kein Leistungsmesser verbunden ist (Apps ▸ USB-Leistungsmesser) und in der Simulation' },
+      { name: 'Teststrom', default: 0, help: 'Strom in A, ebenso' }] },
   // Eingänge R, G, B je 0 bis 255. Der Block zeigt die Farbe auch ohne Gerät.
   { type: 'RgbLed', category: 'Hardware', label: 'On Board RGB LED', inputs: 3, outputs: 0, directFeedthrough: true, record: true,
     range: 'Eingänge R, G, B je 0 … 255 (8 Bit); gerundet, außerhalb begrenzt. Helligkeit 0 … 100 %',

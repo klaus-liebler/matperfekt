@@ -298,6 +298,7 @@ function draw(bt: BlockType, p: (name: string) => ParamValue, h: number): { w: n
         + c.values.map((v, i) => text(78, portY(n, i, h) + off, v.name, 'small')).join('') };
     }
     case 'Ds18b20': return { w: 80, art: '<path d="M18 8V24"/><circle cx="18" cy="28" r="5"/>' + text(50, 18, 'DS18B20', 'small') + text(50, 32, pinText(p('Pin')), 'small') };
+    case 'PowerMeter': return { w: 90, art: text(34, 18, 'USB', 'small') + text(34, 30, 'C2', 'small') + ['U', 'I', 'P'].map((n, i) => text(78, portY(3, i, h) + 4 - (h - 40) / 2, n, 'small')).join('') };
     case 'PulseIn': return { w: 80, art: '<circle cx="22" cy="20" r="11"/><path d="M22 20L29 13"/>' + text(57, 24, '1/min', 'small') };
     case 'EncoderIn': return { w: 80, art: '<circle cx="22" cy="20" r="11"/><path d="M22 9V13M33 20H29M22 31V27M11 20H15M22 20L28 14"/>' + text(57, 24, 'ENC', 'small') };
     case 'DigitalIn': case 'AnalogIn': return { w: 80, art: '<path d="M8 20H22M17 15L22 20L17 25M28 10H34V30H28"/>' + text(57, 24, `${bt.type === 'AnalogIn' ? 'AI' : 'DI'} ${pinText(p('Pin'))}`) };

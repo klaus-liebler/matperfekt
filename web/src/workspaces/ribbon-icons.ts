@@ -41,7 +41,7 @@ export const RIBBON_ICONS: Record<string, string> = {
   'Diagramme': `<rect x="3" y="4" width="12" height="11" fill="#fff" stroke="${SD}"/><path d="M4 13l3-4 3 2 4-5" fill="none" stroke="${B}" stroke-width="1.8"/><rect x="17" y="4" width="12" height="11" fill="#fff" stroke="${SD}"/><path d="M18 13c3-8 6-8 10-2" fill="none" stroke="${O}" stroke-width="1.8"/><rect x="3" y="17" width="26" height="11" fill="#fff" stroke="${SD}"/><path d="M4 26l6-6 5 3 6-4 7 2" fill="none" stroke="${G}" stroke-width="1.8"/>`,
   'Favorit entfernen': `<path d="M16 3l3.5 7.5 8 .8-6 5.4 1.8 8-7.3-4.3-7.3 4.3 1.8-8-6-5.4 8-.8z" fill="${Y}" stroke="${OD}" stroke-linejoin="round"/><circle cx="24" cy="24" r="6" fill="${R}" stroke="${RD}"/><path d="M21 24h6" stroke="#fff" stroke-width="2.2"/>`,
 };
-RIBBON_ICONS['CAN trennen'] = RIBBON_ICONS['Trennen'];
+RIBBON_ICONS['CAN trennen'] = RIBBON_ICONS['C2 trennen'] = RIBBON_ICONS['Trennen'];
 RIBBON_ICONS['Startseite'] = `<path d="M4 15L16 5l12 10" fill="none" stroke="${SD}" stroke-width="2.2" stroke-linejoin="round"/><path d="M7 13v15h18V13" fill="${B}" stroke="${BD}" stroke-width="1.5"/><rect x="13" y="19" width="6" height="9" fill="#fff" stroke="${BD}"/>`;
 
 // Schaltplan: die Schaltzeichen selbst als Symbole der Bauteilbefehle

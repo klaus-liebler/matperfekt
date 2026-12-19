@@ -24,7 +24,7 @@ public static class Library
         ["VariableValue"] = () => new VariableValue(), ["Toggle"] = () => new Toggle(),
         ["Mux"] = () => new Mux(), ["Demux"] = () => new Demux(),
         ["Submodel"] = () => new Submodel(), ["SubIn"] = () => new PassThrough(), ["SubOut"] = () => new PassThrough(),
-        ["DigitalIn"] = () => new DigitalIn(), ["DigitalOut"] = () => new Recorder(), ["AnalogIn"] = () => new AnalogIn(), ["EncoderIn"] = () => new EncoderIn(), ["PulseIn"] = () => new PulseIn(), ["PwmOut"] = () => new Recorder(), ["Servo"] = () => new Recorder(), ["RgbLed"] = () => new RgbLed(), ["I2cSensor"] = () => new SensorBlock(), ["Ds18b20"] = () => new SensorBlock(), ["CharacteristicSweep"] = () => new CharacteristicSweep(),
+        ["DigitalIn"] = () => new DigitalIn(), ["DigitalOut"] = () => new Recorder(), ["AnalogIn"] = () => new AnalogIn(), ["EncoderIn"] = () => new EncoderIn(), ["PulseIn"] = () => new PulseIn(), ["PwmOut"] = () => new Recorder(), ["Servo"] = () => new Recorder(), ["RgbLed"] = () => new RgbLed(), ["I2cSensor"] = () => new SensorBlock(), ["Ds18b20"] = () => new SensorBlock(), ["PowerMeter"] = () => new PowerMeterBlock(), ["CharacteristicSweep"] = () => new CharacteristicSweep(),
         ["TriggerStart"] = () => new TriggerStart(), ["TriggerStop"] = () => new TriggerStop(), ["StopSimulation"] = () => new StopSimulation(),
         ["RepeatingSequence"] = () => new RepeatingSequence(), ["SignalEditor"] = () => new SignalEditor(), ["PwmGenerator"] = () => new PwmGenerator(), ["MinMax"] = () => new MinMax(), ["Divide"] = () => new Divide(),
         ["RelationalOperator"] = () => new Relational(false), ["CompareToConstant"] = () => new Relational(true), ["LogicalOperator"] = () => new Logical(),
@@ -1098,6 +1098,22 @@ internal sealed class SensorBlock : Source
     {
         for (var k = 0; k < c.Y.Length; k++) c.Y[k] = c.Hw?.Read(Key(chip, bus, addr, index, k), c.T) ?? test[k];
     }
+}
+
+/// <summary>USB-Leistungsmesser am Rechner (web/src/hw/power-meter.ts): Spannung, Strom, Leistung. In Echtzeit kommen die
+/// neuesten Messwerte unter den Schlüsseln von powerKey (Chip 31, den es bei den Sensoren nicht gibt), sonst gelten die Testwerte.</summary>
+internal sealed class PowerMeterBlock : Source
+{
+    private const int Chip = 31;
+    public override int Outputs(Resolved r) => 3;
+    public override void Output(Ctx c)
+    {
+        double u = c.P("Testspannung"), i = c.P("Teststrom");
+        c.Y[0] = Read(c, 0) ?? u;
+        c.Y[1] = Read(c, 1) ?? i;
+        c.Y[2] = Read(c, 2) ?? u * i;
+    }
+    private static double? Read(Ctx c, int k) => c.Hw?.Read(SensorBlock.Key(Chip, 0, 0, 0, k), c.T);
 }
 
 // ---- Weitere Quellen, Mathematik, Logik, Unstetigkeiten, Signalführung (wie in mp_model.c) ---------------------

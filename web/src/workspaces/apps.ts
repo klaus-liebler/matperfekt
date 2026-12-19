@@ -5,7 +5,7 @@
 // verdeckt eine Stilregel (appIconStyles) dessen Platzhalter je App über den Anfang des Tooltips.
 import type { RibbonCommand, RibbonTab } from '@klaus-liebler/ui-shell/shell/ribbon.ts';
 import { listDialog, messageDialog, type ListDialogItem } from '@klaus-liebler/ui-shell/shell/dialogs.ts';
-import { documents } from '../project/documents';
+import { DeviceDoc, documents } from '../project/documents';
 import { model } from '../model-store';
 import { scripts } from '../script/engine';
 import { output } from './output-panel';
@@ -15,6 +15,7 @@ import type { DiagramEditor } from '../ui/diagram';
 import { iconStyles, ribbonIconStyles } from './ribbon-icons';
 import { latexApp } from '../paper/latex-start';
 import { learnApp } from '../learn/learn-app';
+import type { MonitorApp } from './monitor-app';
 
 export interface MatApp {
   id: string;
@@ -214,6 +215,15 @@ export const APPS: MatApp[] = [
     description: 'Statische Kennlinie einer realen Strecke messen: Stellwert stufenweise erhöhen, je Stufe den Beharrungswert messen (Block „Kennlinie messen“ im offenen Modell)',
     icon: `${axes}<path d="M7 25h5v-5h5v-5h5v-3h5" fill="none" stroke="${SD}" stroke-width="1.2" stroke-dasharray="2 1.5"/><path d="M7 25C14 17 19 13 28 11" fill="none" stroke="${B}" stroke-width="2.5"/><g fill="${O}" stroke="${OD}"><circle cx="12" cy="20" r="2"/><circle cx="17" cy="15.5" r="2"/><circle cx="22" cy="12.8" r="2"/></g>`,
     start: characteristicApp,
+  },
+  {
+    id: 'leistungsmesser', title: 'USB-Leistungsmesser', group: 'Messen', available: true,
+    description: 'Spannung, Strom, Leistung und Energie mit dem ALIENTEK C2 / C2 Pro messen und aufzeichnen (WebUSB, nur Chrome oder Edge)',
+    icon: `<rect x="4" y="6" width="24" height="17" rx="2.5" fill="#fff" stroke="${SD}" stroke-width="1.5"/><path d="M7 19c3 0 3-9 6-9s3 6 6 6 3-3 6-3" fill="none" stroke="${B}" stroke-width="2"/><path d="M17 3l-5 12h4l-2 10 8-13h-5l3-9z" fill="${O}" stroke="${OD}" stroke-linejoin="round"/><path d="M1 14h3M28 14h3" stroke="${SD}" stroke-width="3"/>`,
+    start: () => {
+      documents.activate(documents.active('device') ?? new DeviceDoc());
+      return document.querySelector<MonitorApp>('monitor-app')!.openPower();
+    },
   },
   {
     id: 'lernen', title: 'Lernen', group: 'Lernen', available: true,

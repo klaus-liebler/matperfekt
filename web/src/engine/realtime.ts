@@ -8,6 +8,7 @@ import { coreModel, request, unpack } from './sim-core';
 import { BUFFER_S, keptSteps, type Model } from './model';
 import { packFrames, unpackFrames, type CanFrame } from '../hw/can';
 import { hub } from '../hw/can-hub';
+import { powerMeter } from '../hw/power-meter';
 
 /** Verbundenes Gerät. Die Pins sind schon eingerichtet. */
 export interface Hardware {
@@ -76,6 +77,8 @@ export class Realtime implements LiveRun {
   private canOff?: () => void;
   /** Kanalnamen zu den Kanalnummern im Kern (canChannels) */
   private canNames: string[];
+  /** Block „USB-Leistungsmesser“ im Modell; beim Start kamen Messwerte: Dann darf der Lauf nicht still auf Testwerte wechseln */
+  private metered: boolean;
   trigger: TriggerState = { armed: false };
   /** Fertig, wenn die letzte Anfrage beantwortet ist (für die Tests) */
   settled: Promise<void> = Promise.resolve();
@@ -87,6 +90,9 @@ export class Realtime implements LiveRun {
     // dazu die Werte der Sensoren an I2C und 1-Wire, unter ihren Schlüsseln (engine/sensors.ts)
     this.inputs = [...pins.filter(p => !p.output).map(p => p.pin), ...sensorKeys(model.blocks)];
     this.key = structure(model);
+    const hasMeter = model.blocks.some(b => b.type === 'PowerMeter');
+    this.metered = hasMeter && powerMeter.live;
+    if (hasMeter && !this.metered) this.where += ', USB-Leistungsmesser nicht verbunden (Testwerte)';
     this.last = Math.round(model.stopTime / model.step);
     this.start = now();
     this.canNames = canChannels(model);
@@ -110,6 +116,7 @@ export class Realtime implements LiveRun {
   tick() {
     if (this.error) throw this.error;
     if (this.hw && !this.hw.connected) throw new SimulationError('Verbindung zum Gerät verloren');
+    if (this.metered && !this.done && !powerMeter.live) throw new SimulationError('Der USB-Leistungsmesser liefert keine Messwerte mehr');
     if (this.pending || this.done) return;
     const h = this.model.step, late = (this.now() - this.start) / 1000 - this.next * h;
     // Nach einer Pause nicht mit veralteten Messwerten nachrechnen, sondern weiterlaufen
@@ -119,6 +126,7 @@ export class Realtime implements LiveRun {
     while (this.next + steps <= this.last && (this.next + steps) * h <= until) steps++;
     if (!steps) return;
     const pins = this.hw ? this.inputs.flatMap(p => { const v = this.hw!.read(p); return v === undefined ? [] : [p, v]; }) : [];
+    if (this.metered) pins.push(...powerMeter.read());
     const can = packFrames(this.routed(this.canIn), f => Number(f.ch));
     this.canIn = [];
     this.pending = true;
