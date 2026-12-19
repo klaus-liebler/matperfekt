@@ -2,6 +2,8 @@
 // Format und Einheit (Zahl), Formel (Tf, Ss, Matrix als Formel) oder Label und Unterschrift (Tabelle); daraus wird ein
 // gewöhnlicher Befehl (Paper.Value/Paper.Table), der im Command Window läuft – sichtbar und zum Nachmachen im Skript.
 // Danach (wenn der Befehl durchging) setzt der LaTeX-Editor \Name{} bzw. \input{tabellen/label} an der Schreibmarke ein (paperBridge).
+import { messageDialog } from '@klaus-liebler/ui-shell/shell/dialogs.ts';
+import { scripts } from '../script/engine';
 import type { Variable } from '../script/host';
 
 export type InsKind = 'number' | 'formula' | 'table';
@@ -66,7 +68,6 @@ export function insCommand(varName: string, c: InsChoice): { command: string; te
 
 /** Ablauf „Ins Paper…“: Dialog, Befehl im Command Window, danach an der Schreibmarke einsetzen */
 export async function insertIntoPaper(v: Variable): Promise<void> {
-  const { messageDialog } = await import('@klaus-liebler/ui-shell/shell/dialogs.ts');
   const kinds = insKinds(v);
   if (!kinds.length) { await messageDialog({ title: 'Ins Paper', message: `${v.name} (${v.type}) lässt sich nicht ins Paper übernehmen: geht für Zahlen, Matrizen, Tabellen, Tf und Ss.` }); return; }
   if (!paperBridge.available?.()) { await messageDialog({ title: 'Ins Paper', message: ['Kein Paper offen.', 'Erst ein LaTeX-Paper öffnen (Dateiliste oder Start ▸ Neu ▸ LaTeX-Paper), dann noch einmal.'] }); return; }
@@ -87,7 +88,6 @@ export async function insertIntoPaper(v: Variable): Promise<void> {
   });
   if (!r) return;
   const c = choiceOf(r, kinds[0]), { command, tex } = insCommand(v.name, c);
-  const { scripts } = await import('../script/engine');
   await scripts.command(command);
   // Nur einsetzen, wenn der Befehl durchging (Wert steht danach in werte.tex)
   if (paperBridge.has?.(c.kind, c.name)) paperBridge.insert?.(tex);

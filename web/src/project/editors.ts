@@ -17,6 +17,7 @@ import { DeviceDoc, ModelDoc, SchematicDoc, TextDoc, documents, type Doc, type F
 import { EXT, fileName, kindOf, nameProblem, stem, withExt, type FileKind } from './files';
 import { project } from './project';
 import { dropSession } from './session';
+import { watcher } from './watch';
 import { loadWorkspaceFile } from '../script/workspace-dialogs';
 import { PaperDoc } from '../paper/paper-doc';
 
@@ -120,7 +121,6 @@ export async function save(d: FileDoc): Promise<boolean> {
 export async function reloadFromDisk(d: FileDoc): Promise<void> {
   if (!d.file) return;
   if (d.dirty && !(await confirmDialog({ title: 'Neu laden', message: `„${d.title}“ hat ungespeicherte Änderungen. Verwerfen und die Datei neu lesen?`, confirm: 'Neu laden', danger: true }))) return;
-  const { watcher } = await import('./watch');
   await watcher.reloadNow(d);
 }
 

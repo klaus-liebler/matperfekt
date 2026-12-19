@@ -2,6 +2,7 @@
 // arbeiten in benannten Arbeitsordnern im Browser-Speicher (browser-folders.ts), mit Import vom Rechner und Export als ZIP.
 // Benutzte Ordner stehen als Handle in IndexedDB; nach einem Neustart braucht der Zugriff meist eine neue
 // Erlaubnis, und die gibt es nur nach einem Klick (recent, reopen).
+import { choiceDialog, listDialog, promptDialog } from '@klaus-liebler/ui-shell/shell/dialogs.ts';
 import * as fs from './files';
 import * as bf from './browser-folders';
 import { zipStore } from './zip';
@@ -129,7 +130,6 @@ class Project {
     for (const [path] of EXAMPLE_FILES) if (await fs.fileExists(h, path)) there.push(path);
     let keep = false;
     if (there.length) {
-      const { choiceDialog } = await import('@klaus-liebler/ui-shell/shell/dialogs.ts');
       const a = await choiceDialog({ title: 'Dateien gibt es schon', message: `${there.length} der ${EXAMPLE_FILES.length} Beispieldateien liegen schon im Ordner „${h.name}“ (z. B. ${there.slice(0, 3).join(', ')}).`,
         choices: [{ id: 'keep', label: 'Vorhandene behalten', primary: true }, { id: 'over', label: 'Überschreiben', danger: true }] });
       if (a !== 'keep' && a !== 'over') return false;
@@ -155,7 +155,7 @@ class Project {
 
   /** Auswahl: vorhandener Arbeitsordner (auch löschen), neuer oder vom Rechner importierter */
   async chooseWorkFolder(): Promise<void> {
-    const root = await bf.opfs(), { listDialog } = await import('@klaus-liebler/ui-shell/shell/dialogs.ts');
+    const root = await bf.opfs();
     this.workFolders = await bf.listWorkFolders(root);
     const id = await listDialog({
       title: 'Arbeitsordner öffnen',
@@ -171,7 +171,7 @@ class Project {
   }
 
   async newWorkFolder(): Promise<void> {
-    const root = await bf.opfs(), names = await bf.listWorkFolders(root), { promptDialog } = await import('@klaus-liebler/ui-shell/shell/dialogs.ts');
+    const root = await bf.opfs(), names = await bf.listWorkFolders(root);
     const name = await promptDialog({ title: 'Neuer Arbeitsordner', message: 'Im Browser-Speicher', label: 'Name', validate: v => bf.folderNameProblem(v, names) });
     if (name === null) return;
     await bf.workFolder(root, name.trim(), true);
@@ -302,7 +302,6 @@ async function writeAll(dir: FileSystemDirectoryHandle, entries: (readonly [stri
   for (const [p] of entries) if (await fs.fileExists(dir, p)) there.push(p);
   let keep = false;
   if (there.length) {
-    const { choiceDialog } = await import('@klaus-liebler/ui-shell/shell/dialogs.ts');
     const a = await choiceDialog({ title: 'Dateien gibt es schon', message: `${there.length} von ${entries.length} Dateien liegen schon in „${where}“ (z. B. ${there.slice(0, 3).join(', ')}).`,
       choices: [{ id: 'keep', label: 'Vorhandene behalten', primary: true }, { id: 'over', label: 'Überschreiben', danger: true }] });
     if (a !== 'keep' && a !== 'over') return 0;
