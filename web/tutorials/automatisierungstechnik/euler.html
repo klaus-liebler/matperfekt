@@ -1,0 +1,11 @@
+<p>Eine SPS rechnet nicht kontinuierlich, sondern einmal je Zyklus. Um eine Strecke oder ein Filter zu simulieren, ersetzt sie die Ableitung durch einen Differenzenquotienten. Das ist das <b>Euler-Verfahren</b>:</p>
+<div class="formel"><i>x</i><sub>neu</sub> = <i>x</i> + (<i>T</i><sub>Z</sub>/<i>T</i>)·(<i>K</i>·<i>u</i> − <i>x</i>)</div>
+<p>In Structured Text ist das eine einzige Zeile:</p>
+<div class="formel"><code>x := x + TZ / T * (K * u - x);</code></div>
+<p>Die SPS tut so, als bliebe die Steigung einen ganzen Zyklus lang gleich. Solange die Zykluszeit <i>T</i><sub>Z</sub> klein gegen die Zeitkonstante <i>T</i> ist, fällt das nicht auf. Wird sie zu groß, schießt die Rechnung über das Ziel hinaus, bei <i>T</i><sub>Z</sub> &gt; 2<i>T</i> wird sie sogar instabil.</p>
+<ol class="aufgaben">
+  <li>Starten Sie mit <i>T</i><sub>Z</sub> = 0,5 s. Wie groß ist der Fehler?</li>
+  <li>Verdoppeln Sie die Zykluszeit mehrmals. Wie wächst der Fehler?</li>
+  <li>Was passiert genau bei <i>T</i><sub>Z</sub> = <i>T</i>, was zwischen <i>T</i> und 2<i>T</i>?</li>
+  <li>Ab welcher Zykluszeit explodiert die Rechnung? Faustregel für die Praxis: <i>T</i><sub>Z</sub> ≤ <i>T</i>/10.</li>
+</ol>

@@ -1,0 +1,10 @@
+<p>Ein Antrieb läuft nicht, weil jemand Start gedrückt hat. Er läuft, weil jemand Start gedrückt hat <i>und</i> nichts dagegen spricht. Dieses Muster kommt in fast jeder Anlage vor:</p>
+<div class="formel">Freigabe := NotHalt_ok ∧ Tuer_zu ∧ Stop<br>S := Start ∧ ¬Stoerung<br>R1 := ¬Freigabe</div>
+<p>Alle drei Freigabesignale sind Öffner: 1 heißt „in Ordnung“. Fällt eines weg, setzt R1 den Speicher zurück. Weil Rücksetzen Vorrang hat, hilft auch kein festgeklemmter Start-Taster.</p>
+<p>Zur Einordnung: In einer echten Maschine schaltet der Not-Halt zusätzlich über ein Sicherheitsrelais oder eine Sicherheits-SPS ab. Das normale Programm bekommt ihn nur gemeldet.</p>
+<ol class="aufgaben">
+  <li>Starten Sie das Band und öffnen Sie die Tür. Was geschieht beim Schließen?</li>
+  <li>Halten Sie Start gedrückt und öffnen Sie die Tür. Läuft das Band nach dem Schließen an? Wie verhindern Sie das?</li>
+  <li>Melden Sie eine Störung, während das Band läuft. Warum läuft es weiter?</li>
+  <li>Wo müssten Sie die Störung einbauen, damit sie das Band auch anhält?</li>
+</ol>

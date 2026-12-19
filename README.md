@@ -9,7 +9,7 @@ Ausrollen auf einen eigenen Server: [deploy/server/README.md](deploy/server/READ
 
 ## Startfenster
 
-Beim Start zeigt die App ein Startfenster mit fünf Knöpfen: **RT-Labor öffnen** (Tutorial in neuem Tab), **Lernprogramme**
+Beim Start zeigt die App ein Startfenster mit sechs Knöpfen: **RT-Labor öffnen** und **AT-Labor öffnen** (Tutorials in neuem Tab), **Lernprogramme**
 (Kursübersicht), **Direkt zur Oberfläche** (Esc), **Beispielordner öffnen** (die Beispiele aus `examples/` schreibgeschützt;
 Speichern kopiert sie erst in einen Arbeitsordner) und **Beispiele zum Bearbeiten** (alle Beispiele in einen Ordner deiner
 Wahl kopieren, vorhandene Dateien nur nach Rückfrage überschreiben, dann den Ordner öffnen). Ohne Häkchen „Beim nächsten
@@ -54,7 +54,7 @@ Test: `web/test/e2e-start-window.mjs`.
 | USB-Leistungsmesser ALIENTEK C2 (App mit Filtern, Grenz-, Warn- und Alarmlinien, Block, Protokoll) | [docs/alientek-c2.md](docs/alientek-c2.md) |
 | Nordic Power Profiler Kit II (PPK2): Strom mit 100 kS/s, Energie je Ereignis an D0…D7 (HW-Test ausstehend) | [docs/ppk2.md](docs/ppk2.md) |
 | `.m`-Import (MATLAB → C#) | [docs/m-import.md](docs/m-import.md) |
-| Tutorials (Regelungstechnik-Labor) und Animation | [docs/tutorial.md](docs/tutorial.md), [docs/animation.md](docs/animation.md) |
+| Tutorials (Regelungstechnik- und Automatisierungstechnik-Labor) und Animation | [docs/tutorial.md](docs/tutorial.md), [docs/animation.md](docs/animation.md) |
 | Modelle und eigene C#-Blöcke auf dem Gerät | [docs/codeerzeugung.md](docs/codeerzeugung.md) |
 | Arduino Mega 2560 (Pins, Anschlusspläne) | [docs/arduino-mega.md](docs/arduino-mega.md) |
 
@@ -193,7 +193,7 @@ ungespeichert, Strg+S speichert. Nach dem Neuladen sind die Tabs wieder da, soba
   Modelle aus Messdaten ([docs/systemidentifikation.md](docs/systemidentifikation.md)); „MPC Designer“ stellt einen
   modellprädiktiven Regler ein ([docs/mpc.md](docs/mpc.md)); „Kennlinie erstellen“ misst eine statische Kennlinie am Gerät
   ([docs/kennlinie.md](docs/kennlinie.md)); „Signal Editor“ wählt oder fügt einen Block „Signalverlauf“ ein.
-  „Lernen“ bündelt Kurse, Lernpanel, Fortschritt und das „Regelungstechnik-Labor“ (öffnet das Tutorial in einem neuen
+  „Lernen“ bündelt Kurse, Lernpanel, Fortschritt, das „Regelungstechnik-Labor“ und das „Automatisierungstechnik-Labor“ (öffnen das Tutorial in einem neuen
   Tab); „LaTeX“ bearbeitet Paper ([docs/latex-editor.md](docs/latex-editor.md)); „.m-Import“ steht unter
   Start ▸ Importieren. Neue Apps sind ein Eintrag in `web/src/workspaces/apps.ts`. Aufteilung aller Reiter:
   [docs/ribbon-vorschlag.md](docs/ribbon-vorschlag.md).
@@ -231,6 +231,9 @@ ungespeichert, Strg+S speichert. Nach dem Neuladen sind die Tabs wieder da, soba
   Hand/Automatik stoßfrei, Anti-Windup, D-Anteil am Istwert, Wirkungssinn); in der Logik RS-, D- und JK-Flip-Flop (Ausgänge Q, Q̄),
   Monoflop, Zähler und Wahrheitstabelle; gesteuertes Abtast-/Halteglied, Statistik (Mittelwert, Effektivwert, σ, σ²) und Extremwert
   (Maximum, Minimum, Spitze-Spitze), beide rücksetzbar. Eine Fahrkurve ist der Block „Signalverlauf“.
+- **SPS-Bausteine nach IEC 61131-3** (Logik, nur Simulation): Zeitglieder TON, TOF und TP (Eingang IN, Ausgänge Q und ET, Zeit PT in s),
+  Flankenerkennung (R_TRIG, F_TRIG oder beide, genau einen Grundschritt lang 1) und Zähler CTU, CTD, CTUD (Vorgabe PV, Zählerstand CV).
+  Ein Grundschritt entspricht einem SPS-Zyklus. Im Skript: `var t = m.Add("TON", new { PT = 3 });`, Q ist `t.Out(0)`, ET ist `t.Out(1)`.
 - **Anzeigen** (Senken): Anzeige (Zahl mit Einheit), Bargraph und Lampe (LED). Sie zeigen den Endwert, beim schrittweisen Simulieren den
   Wert des Schritts und in Echtzeit oder auf dem Gerät laufend den aktuellen Wert.
 - **Trigger Start / Trigger Stop** (Senken): reagieren auf eine Flanke am Eingang (steigend, fallend oder beide; Schwelle und Hysterese wie beim Schmitt-Trigger). Trigger Start lässt den Lauf „scharf“ warten und behält nur den Vorlauf vor der Flanke, Trigger Stop beendet den Lauf nach dem Nachlauf. Das geht offline (dann auch mit Stoppzeit inf), in Echtzeit, beim Aufzeichnen und mit dem Modell auf dem Gerät.

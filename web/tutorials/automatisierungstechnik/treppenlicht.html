@@ -1,0 +1,15 @@
+<p><b>Übung.</b> Auf jedem der drei Stockwerke hängt ein Taster. Das Licht soll nach dem letzten Druck noch 3 Minuten brennen. Dazu kommen zwei Wünsche der Hausverwaltung:</p>
+<p><b>Ausschaltvorwarnung:</b> 10 s vor dem Ende flackert das Licht zweimal, damit niemand im Dunkeln steht.<br><b>Klemmender Taster:</b> Ist ein Taster länger als 60 s gedrückt, kommt eine Meldung.</p>
+<p>Ein möglicher Anfang in ST:</p>
+<pre>Taste := S1 OR S2 OR S3;
+Licht_TOF(IN := Taste,
+          PT := T#3m);
+Klemmt_TON(IN := Taste,
+           PT := T#60s);</pre>
+<p>In den letzten 12 Sekunden drosselt der Versuch den Zeitraffer, damit Sie das Flackern sehen.</p>
+<ol class="aufgaben">
+  <li>Drücken Sie S1 und nach etwa zwei Minuten S3. Vergleichen Sie TOF und TP. Welcher erfüllt die Anforderung?</li>
+  <li>Schreiben Sie die Vorwarnung in ST. Der Ausgang ET des Zeitglieds hilft Ihnen.</li>
+  <li>Lassen Sie S2 klemmen. Wie verhalten sich TOF und TP, und was sieht die Person auf der Treppe?</li>
+  <li>Wie ändern Sie das Programm, damit ein klemmender Taster das Licht nicht dauerhaft einschaltet und die anderen Taster weiter wirken?</li>
+</ol>

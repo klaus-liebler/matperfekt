@@ -1,0 +1,10 @@
+<p>Ein digitaler Eingang sieht eine Spannung und muss sich entscheiden: 0 oder 1? Die Norm IEC 61131-2 legt die Grenzen für 24-V-Eingänge fest:</p>
+<table class="tabelle"><tr><th></th><th>sicher 0</th><th>undefiniert</th><th>sicher 1</th></tr><tr><td>Typ 1</td><td>bis 5 V</td><td>5 bis 15 V</td><td>15 bis 30 V</td></tr><tr><td>Typ 3</td><td>bis 5 V</td><td>5 bis 11 V</td><td>11 bis 30 V</td></tr></table>
+<p>Im undefinierten Bereich darf der Eingang machen, was er will. Hier behält er den letzten Wert.</p>
+<p>Dazu kommt das <b>Prellen</b>: Ein mechanischer Kontakt schließt nicht einmal, sondern springt ein paar Millisekunden lang auf und zu. Der <b>Eingangsfilter</b> (üblich sind 3 ms) übernimmt einen neuen Pegel erst, wenn er so lange stabil war.</p>
+<ol class="aufgaben">
+  <li>Stellen Sie das Filter auf 0 ms. Wie viele Betätigungen zählt die SPS bei einem einzigen Tastendruck?</li>
+  <li>Ab welcher Filterzeit stimmt die Zahl? Was bezahlen Sie dafür?</li>
+  <li>Der Schalter hat einen Spannungsabfall, am Eingang kommen nur 13 V an. Was erkennen Typ 1 und Typ 3?</li>
+  <li>Ein schneller Zähler bekommt Impulse von 2 ms Länge. Warum ist das Filter jetzt ein Problem?</li>
+</ol>

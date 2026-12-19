@@ -2,12 +2,20 @@
 
 Ein Tutorial ist eine einzelne JSON-Datei mit Kapiteln und Versuchen, die zusammen mit MatPerfekt ausgeliefert wird.
 Jeder Versuch hat einen Erklärtext, eine Liste „Ausprobieren“ und ein C#-Skript, das Diagramme, Animation und
-Bedienelemente erzeugt. Erstes Tutorial: das **Regelungstechnik-Labor** (16 Kapitel, 35 Versuche), das rt_labor ersetzt.
+Bedienelemente erzeugt. Mitgeliefert werden zwei Tutorials:
+
+| Tutorial | Inhalt | Quelle |
+|---|---|---|
+| **Regelungstechnik-Labor** | 16 Kapitel, 35 Versuche; ersetzt rt_labor | `web/tutorials/regelungstechnik` |
+| **Automatisierungstechnik-Labor** | 6 Kapitel, 47 Versuche zur Vorlesung Automatisierungstechnik: Steuern und Regeln, Modellbildung, Identifikation, Reglereinstellung, digitale Logik, Zeitglieder, Zähler und Schaltwerke mit den SPS-Bausteinen nach IEC 61131-3 | `web/tutorials/automatisierungstechnik` |
+
+Beide öffnet das Startfenster oder die App **Lernen** in einem neuen Tab (`web/src/workspaces/apps.ts`).
 
 ## Aufruf
 
 ```
 index.html?openAndShow=tutorials/regelungstechnik.json#boot
+index.html?openAndShow=tutorials/automatisierungstechnik.json#ton
 ```
 
 `openAndShow` zeigt nur das Tutorial, ohne Ribbon und Projekt (`web/src/main.ts`, `web/src/tutorial/standalone.ts`).
@@ -48,6 +56,7 @@ Gebündelt wird mit
 ```
 cd web
 node scripts/tutorial.mjs tutorials/regelungstechnik public/tutorials/regelungstechnik.json
+node scripts/tutorial.mjs tutorials/automatisierungstechnik public/tutorials/automatisierungstechnik.json
 ```
 
 Ergebnis: `{ format: "matperfekt-tutorial", version: 1, title, description, api, chapters: [{ title, experiments: [{ id,

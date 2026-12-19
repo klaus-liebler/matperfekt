@@ -1,0 +1,10 @@
+<p>Drei Schutzhauben haben je einen Öffner-Kontakt. Das Signal ist 1, solange die Haube <i>zu</i> ist. Die Meldung „Haube offen“ lässt sich auf zwei Arten programmieren:</p>
+<div class="formel">M = ¬(B1 ∧ B2 ∧ B3) &nbsp; oder &nbsp; M = ¬B1 ∨ ¬B2 ∨ ¬B3</div>
+<p>Beides ist dasselbe. Das sagen die <b>Regeln von De Morgan</b>: Beim Auflösen einer Negation über der Klammer wird aus AND ein OR, aus OR ein AND, und jeder Eingang wird einzeln negiert.</p>
+<p>„Nicht alle Hauben sind zu“ ist dasselbe wie „mindestens eine ist offen“. Der häufigste Fehler ist, nur die Eingänge zu negieren und das AND stehen zu lassen.</p>
+<ol class="aufgaben">
+  <li>Öffnen Sie eine Haube. Welche der drei Varianten meldet richtig?</li>
+  <li>Wann liegt die falsche Variante zufällig richtig?</li>
+  <li>Formen Sie um: ¬(Start ∨ Tippen). Wie lautet das ohne Klammer?</li>
+  <li>Bei einem Drahtbruch wird das Signal 0. Was meldet die Schaltung dann, und ist das gut?</li>
+</ol>

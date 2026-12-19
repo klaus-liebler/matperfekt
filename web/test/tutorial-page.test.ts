@@ -33,8 +33,8 @@ describe('Tutorial-Seite mit Aufgaben', () => {
     const t = parseTutorial(JSON.stringify({ format: 'matperfekt-tutorial', version: 1, title: 'T', chapters: [{ title: 'K', experiments: [{ id: 'x', title: 'X', text: '<p/>', script: '' }] }] }));
     expect(t.chapters[0].experiments[0].tasks).toEqual([]);
   });
-  it('jede Seite des Regelungstechnik-Labors hat genau eine Aufgabenliste, das Manifest keine tasks mehr', () => {
-    const dir = resolve(import.meta.dirname, '../tutorials/regelungstechnik');
+  it.each(['regelungstechnik', 'automatisierungstechnik'])('%s: jede Seite hat genau eine Aufgabenliste, das Manifest keine tasks mehr', name => {
+    const dir = resolve(import.meta.dirname, '../tutorials', name);
     for (const f of readdirSync(dir).filter(f => f.endsWith('.html'))) expect(countAufgaben(readFileSync(join(dir, f), 'utf8')), f).toBe(1);
     const toc = JSON.parse(readFileSync(join(dir, 'tutorial.json'), 'utf8'));
     for (const c of toc.chapters) for (const x of c.experiments) expect(x.tasks, x.id).toBeUndefined();

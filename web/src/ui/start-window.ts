@@ -1,4 +1,4 @@
-// Startfenster beim Start der App (Klaus, 9.12.2026): fünf große Knöpfe und „Beim nächsten Start wieder anzeigen“.
+// Startfenster beim Start der App (Klaus, 9.12.2026): sechs große Knöpfe und „Beim nächsten Start wieder anzeigen“.
 // Abgewählt merkt es der Browser (localStorage). Wieder aufrufbar über Ansicht ▸ Startseite.
 // Bedienung per Tastatur: Pfeile wechseln den Knopf, Enter wählt, Esc = „Direkt zur Oberfläche“.
 
@@ -9,6 +9,7 @@ const remember = (show: boolean) => { try { if (show) localStorage.removeItem(KE
 
 export interface StartActions {
   labor: () => void;
+  atLabor: () => void;
   learn: () => void;
   examples: () => void | Promise<void>;
   copyExamples: () => void | Promise<void>;
@@ -18,6 +19,8 @@ const S = 'stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="ro
 const TILES: { id: keyof StartActions | 'ui'; title: string; text: string; icon: string }[] = [
   { id: 'labor', title: 'RT-Labor öffnen', text: 'Regelungstechnik-Labor: 35 interaktive Versuche (neuer Tab)',
     icon: `<path d="M5 8c5-3 10-3 15 1v24c-5-4-10-4-15-1z M35 8c-5-3-10-3-15 1v24c5-4 10-4 15-1z" ${S}/><path d="M8 26c3-5 4-10 9-10" ${S}/>` },
+  { id: 'atLabor', title: 'AT-Labor öffnen', text: 'Automatisierungstechnik-Labor: 47 interaktive Versuche (neuer Tab)',
+    icon: `<path d="M5 8c5-3 10-3 15 1v24c-5-4-10-4-15-1z M35 8c-5-3-10-3-15 1v24c5-4 10-4 15-1z" ${S}/><path d="M8 25h3v-9h4v9h2" ${S}/>` },
   { id: 'learn', title: 'Lernprogramme', text: 'Kurse Schritt für Schritt, mit Fortschritt',
     icon: `<path d="M4 15l16-8 16 8-16 8z M10 18v8c6 4 14 4 20 0v-8 M36 15v10" ${S}/>` },
   { id: 'ui', title: 'Direkt zur Oberfläche', text: 'Ohne Umweg zu Modellen, Skripten und Gerät (Esc)',

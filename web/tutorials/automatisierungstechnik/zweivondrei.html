@@ -1,0 +1,10 @@
+<p>Drei Drucksensoren B1, B2, B3 überwachen denselben Behälter. Fällt einer aus, soll die Anlage weder blind werden noch grundlos abschalten. Deshalb entscheidet die Mehrheit: <b>2-von-3-Auswahl</b>.</p>
+<p>So wird aus einer Wahrheitstabelle ein Programm: Jede Zeile mit dem Ergebnis 1 ergibt eine AND-Verknüpfung aller Eingänge, negiert, wo eine 0 steht. Alle diese Zeilen werden mit OR verbunden. Das ist die <b>disjunktive Normalform (DNF)</b>.</p>
+<p>Sie funktioniert immer, ist aber oft länger als nötig. Hier genügt:</p>
+<div class="formel">Q = (B1 ∧ B2) ∨ (B1 ∧ B3) ∨ (B2 ∧ B3)</div>
+<ol class="aufgaben">
+  <li>Klicken Sie die Sensoren durch. Stimmt die kurze Formel in allen acht Fällen mit der Tabelle überein?</li>
+  <li>B1 ist defekt und meldet immer 1. Was passiert, wenn ein zweiter Sensor Überdruck meldet?</li>
+  <li>Klicken Sie in die Spalte Q und bauen Sie eine 1-von-3-Auswahl. Wie lang wird die DNF?</li>
+  <li>Bauen Sie „genau einer von dreien“. Lässt sich diese DNF noch kürzen?</li>
+</ol>

@@ -1,0 +1,10 @@
+<p>Bei 55 °C soll die Kühlung einschalten. Der Vergleich <i>T</i> &gt; 55 ist schnell programmiert, aber jede Messung rauscht. In der Nähe der Grenze kippt das Ergebnis ständig hin und her, und das Schütz klappert sich kaputt.</p>
+<p>Abhilfe schafft die <b>Hysterese</b>, also zwei Grenzen statt einer: ein bei 55 °C, aus erst bei 51 °C. Dazwischen bleibt der alte Zustand. Das ist nichts anderes als ein RS-Speicher:</p>
+<div class="formel">S := T &gt; 55; &nbsp; R1 := T &lt; 51</div>
+<p>Die Breite der Hysterese muss größer sein als das Rauschen von Spitze zu Spitze.</p>
+<ol class="aufgaben">
+  <li>Vergleichen Sie die Zahl der Schaltspiele. Was bedeutet das für ein Schütz, das eine Million Schaltspiele hält?</li>
+  <li>Stellen Sie das Rauschen auf 0. Ist die Hysterese dann überflüssig?</li>
+  <li>Machen Sie die Hysterese schmaler. Wann beginnt das Klappern wieder?</li>
+  <li>Auch ein TON könnte das Klappern verhindern. Was wäre der Nachteil?</li>
+</ol>

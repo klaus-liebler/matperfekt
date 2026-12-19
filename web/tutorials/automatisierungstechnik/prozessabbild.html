@@ -1,0 +1,9 @@
+<p>Eine SPS schaut nicht ständig auf ihre Eingänge. Sie arbeitet in einem <b>Zyklus</b>, immer wieder dieselben drei Schritte:</p>
+<p><b>1. Eingänge lesen:</b> Alle Eingänge werden auf einmal in das Prozessabbild der Eingänge (PAE) kopiert.<br><b>2. Programm rechnen:</b> Es arbeitet nur mit dieser Kopie.<br><b>3. Ausgänge schreiben:</b> Die Ergebnisse gehen gemeinsam an die Klemmen.</p>
+<p>Der Vorteil: Während des Rechnens ändert sich kein Eingang, das Ergebnis ist in sich stimmig. Der Preis: Eine Änderung mitten im Zyklus bemerkt die SPS erst beim nächsten Lesen. Im ungünstigsten Fall vergehen bis zur Reaktion fast <b>zwei Zykluszeiten</b>.</p>
+<ol class="aufgaben">
+  <li>Verschieben Sie die Signaländerung durch den Zyklus. Wann ist die Reaktion am schnellsten, wann am langsamsten?</li>
+  <li>Machen Sie das Signal kürzer als einen Zyklus. Geht es immer verloren?</li>
+  <li>Ein Band fährt mit 0,5 m/s. Wie weit bewegt es sich bei 20 ms Zykluszeit, bis die SPS es spätestens abschaltet?</li>
+  <li>Wie kommt ein 1-ms-Impuls trotzdem sicher in das Programm?</li>
+</ol>

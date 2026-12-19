@@ -165,6 +165,16 @@ try {
   const [popup] = await Promise.all([context.waitForEvent('page'), page.locator('dialog.ui-dialog[open] .ui-dialog-list-item', { hasText: 'Regelungstechnik-Labor' }).dblclick()]);
   await popup.waitForLoadState();
   check(new URL(popup.url()).searchParams.get('openAndShow') === 'tutorials/regelungstechnik.json', `Labor öffnet ${popup.url()}`);
+  await cmd('Lernen').click();
+  const [at] = await Promise.all([context.waitForEvent('page'), page.locator('dialog.ui-dialog[open] .ui-dialog-list-item', { hasText: 'Automatisierungstechnik-Labor' }).dblclick()]);
+  await at.waitForLoadState();
+  check(new URL(at.url()).searchParams.get('openAndShow') === 'tutorials/automatisierungstechnik.json', `AT-Labor öffnet ${at.url()}`);
+  // Die Übung „Förderband“ ruft Start(modell) erst in Live auf: Das Modell muss in den nächsten Takten gültig bleiben
+  await at.goto(at.url().split('#')[0] + '#foerderband');
+  await at.reload();
+  await at.waitForFunction(() => document.querySelector('.tut-message.error') || /von 6/.test(document.querySelector('.tut-stage')?.textContent ?? ''), null, { timeout: 60000 });
+  await at.waitForTimeout(500);
+  check(await at.locator('.tut-message.error').count() === 0, 'Versuch „Förderband“ läuft ohne Fehler');
 } catch (e) {
   check(false, e.message);
 } finally {

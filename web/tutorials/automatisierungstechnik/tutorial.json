@@ -1,0 +1,224 @@
+{
+  "title": "Automatisierungstechnik-Labor",
+  "description": "Interaktive Versuche zur Vorlesung Automatisierungstechnik: vom Regelkreis bis zum Schaltwerk mit Zeiten und Zählern. 6 Kapitel, 47 Versuche.",
+  "chapters": [
+    {
+      "title": "Steuern und Regeln",
+      "experiments": [
+        {
+          "id": "steuernregeln",
+          "title": "Füllstand steuern oder regeln?"
+        },
+        {
+          "id": "regelkreis",
+          "title": "Der Regelkreis und seine fünf Größen"
+        },
+        {
+          "id": "guete",
+          "title": "Gütemaße der Sprungantwort"
+        }
+      ]
+    },
+    {
+      "title": "Übertragungsglieder und Modellbildung",
+      "experiments": [
+        {
+          "id": "linearisieren",
+          "title": "Linearisieren am Arbeitspunkt"
+        },
+        {
+          "id": "lzi",
+          "title": "Linear und zeitinvariant"
+        },
+        {
+          "id": "fuellstandsstrecke",
+          "title": "Vom Behälter zum Modell"
+        },
+        {
+          "id": "euler",
+          "title": "Rechnen in Schritten: Euler"
+        },
+        {
+          "id": "uebungbehaelter",
+          "title": "Übung: Behälter mit Ablauf"
+        }
+      ]
+    },
+    {
+      "title": "Regelstrecken identifizieren",
+      "experiments": [
+        {
+          "id": "sechstypen",
+          "title": "Sechs Streckentypen"
+        },
+        {
+          "id": "pt1kennwerte",
+          "title": "P-T1: Kennwerte ablesen"
+        },
+        {
+          "id": "ptnfamilie",
+          "title": "Die Familie der P-Tn-Strecken"
+        },
+        {
+          "id": "wendetangente",
+          "title": "Die Wendetangente"
+        },
+        {
+          "id": "ersatzmodell",
+          "title": "Ersatzmodell mit Totzeit"
+        },
+        {
+          "id": "totzeit",
+          "title": "Totzeit"
+        },
+        {
+          "id": "ohneausgleich",
+          "title": "Strecken ohne Ausgleich"
+        },
+        {
+          "id": "regelbarkeit",
+          "title": "Wie gut ist die Strecke regelbar?"
+        },
+        {
+          "id": "druckstrecke",
+          "title": "Übung: Druckstrecke auswerten"
+        }
+      ]
+    },
+    {
+      "title": "Regler und Reglereinstellung",
+      "experiments": [
+        {
+          "id": "pregler",
+          "title": "Der P-Regler"
+        },
+        {
+          "id": "piregler",
+          "title": "Der PI-Regler"
+        },
+        {
+          "id": "pidregler",
+          "title": "Der PID-Regler"
+        },
+        {
+          "id": "vierregler",
+          "title": "Vier Regler im Vergleich"
+        },
+        {
+          "id": "chr",
+          "title": "Einstellen nach Chien, Hrones und Reswick"
+        },
+        {
+          "id": "zieglernichols",
+          "title": "Einstellen nach Ziegler und Nichols"
+        },
+        {
+          "id": "antiwindup",
+          "title": "Integrator-Windup und Anti-Windup"
+        }
+      ]
+    },
+    {
+      "title": "Digitale Logik I: Verknüpfen und Speichern",
+      "experiments": [
+        {
+          "id": "signalarten",
+          "title": "Analog, digital, binär"
+        },
+        {
+          "id": "eingangspegel",
+          "title": "Was die SPS als 0 und 1 erkennt"
+        },
+        {
+          "id": "drahtbruch",
+          "title": "Schließer, Öffner und Drahtbruch"
+        },
+        {
+          "id": "grundverknuepfungen",
+          "title": "Die vier Grundverknüpfungen"
+        },
+        {
+          "id": "kontakte",
+          "title": "Logik aus Kontakten"
+        },
+        {
+          "id": "zweivondrei",
+          "title": "Wahrheitstabelle und 2-von-3-Auswahl"
+        },
+        {
+          "id": "demorgan",
+          "title": "De Morgan an der Öffner-Kette"
+        },
+        {
+          "id": "speicher",
+          "title": "Speichern: SR und RS"
+        },
+        {
+          "id": "selbsthaltung",
+          "title": "Selbsthaltung und Wiederanlauf"
+        },
+        {
+          "id": "flanken",
+          "title": "Flanken: ein Teil, ein Zählimpuls"
+        },
+        {
+          "id": "freigabe",
+          "title": "Freigabe, Start und Störung"
+        },
+        {
+          "id": "foerderband",
+          "title": "Übung: Förderband mit Teilezählung"
+        }
+      ]
+    },
+    {
+      "title": "Digitale Logik II: Zeiten, Zähler, Schaltwerke",
+      "experiments": [
+        {
+          "id": "prozessabbild",
+          "title": "Zyklus und Prozessabbild"
+        },
+        {
+          "id": "ton",
+          "title": "TON: Einschalten verzögern"
+        },
+        {
+          "id": "tof",
+          "title": "TOF: Ausschalten verzögern"
+        },
+        {
+          "id": "tptof",
+          "title": "TP, TOF oder Monoflop?"
+        },
+        {
+          "id": "zaehlen",
+          "title": "CTU: Kiste voll"
+        },
+        {
+          "id": "puffer",
+          "title": "CTUD: Puffer zwischen zwei Maschinen"
+        },
+        {
+          "id": "skalieren",
+          "title": "Rohwerte skalieren"
+        },
+        {
+          "id": "hysterese",
+          "title": "Grenzwerte mit Hysterese"
+        },
+        {
+          "id": "selmuxlimit",
+          "title": "SEL, MUX und LIMIT"
+        },
+        {
+          "id": "gepaeckband",
+          "title": "Schaltwerk entwerfen: Gepäckband"
+        },
+        {
+          "id": "treppenlicht",
+          "title": "Übung: Treppenlicht"
+        }
+      ]
+    }
+  ]
+}
