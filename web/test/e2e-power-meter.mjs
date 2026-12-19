@@ -104,6 +104,47 @@ try {
   if (shots) await page.screenshot({ path: `${shots}/c2-roh.png` });
   const [file] = await Promise.all([page.waitForEvent('download'), page.click('power-view button:text-is("CSV speichern")')]);
   check(/^leistung-.*\.csv$/.test(file.suggestedFilename()), `CSV ohne Projekt als Download: ${file.suggestedFilename()}`);
+  // Momentanwerte schließen und wieder öffnen
+  await page.click('power-view .pw-values-off');
+  check(await page.locator('power-view .pw-values').count() === 0 && await page.evaluate(() => localStorage.getItem('mp.c2.values')) === '0', 'Momentanwerte geschlossen, gemerkt');
+  await page.uncheck('power-view .pw-raw-on');
+  // Stoppen: ganzer Verlauf, Gesamtstatistik, kein Alarm mehr
+  await page.evaluate(() => { window.c2.load = 0.8; });
+  await page.waitForSelector('.pw-plot.pw-alarm', { timeout: 3000 });
+  await page.waitForTimeout(1500);
+  await page.click('power-view .pw-stop');
+  await page.waitForSelector('.pw-ranges');
+  const axis = () => page.evaluate(() => { const v = document.querySelector('power-view'); return { lim: v.board.axes[0].plotted.xlim, end: v.board.h.end(), n: v.board.axes[0].curves[0].x.length }; });
+  const full = await axis();
+  check(full.lim[0] < 0.1 && Math.abs(full.lim[1] - full.end) < 1e-6 && !/pw-alarm/.test(await cls()), `gestoppt: Verlauf von ${full.lim[0].toFixed(2)} bis ${full.end.toFixed(2)} s, Hintergrund neutral`);
+  await page.waitForTimeout(500);
+  check((await axis()).end === full.end && /Aufzeichnung gestoppt/.test(await page.textContent('power-view .can-bar')), 'es kommt nichts mehr dazu');
+  // zwei Bereiche: ruhiger Anfang, Ende mit 0,8 A
+  const span = async (from, to) => {
+    const [x0, x1, y] = await page.evaluate(([from, to]) => { const v = document.querySelector('power-view'), p = v.board.axes[1].plotted, b = v.querySelector('canvas').getBoundingClientRect(); return [b.x + p.px(from), b.x + p.px(to), b.y + p.area.y + p.area.h * 0.93]; }, [from, to]);
+    await page.click('.pw-range-add'); await page.mouse.move(x0, y); await page.mouse.down(); await page.mouse.move(x1, y, { steps: 5 }); await page.mouse.up();
+  };
+  await span(0.5, 2); await span(full.end - 1, full.end - 0.2);
+  const part = (await page.locator('.pw-limits tr.pw-part').allTextContents()).map(x => x.replace(/\s+/g, ' ').trim());
+  check(await page.locator('.pw-ranges tbody tr').count() === 3 && part.length === 6 && /Bereich 1.*\(0,0 %\)/.test(part[4]) && /Bereich 2.*\(100,0 %\)/.test(part[5]), `Bereiche getrennt: ${part[4]} | ${part[5]}`);
+  await page.fill('.pw-ranges tbody tr:nth-child(2) .pw-name', 'Ruhe'); await page.press('.pw-ranges tbody tr:nth-child(2) .pw-name', 'Enter');
+  const from = page.locator('.pw-ranges tbody tr').nth(1).locator('input[type=number]').first();
+  await from.fill('1'); await from.press('Enter');
+  check(/Ruhe/.test(await page.textContent('.pw-limits')) && await page.evaluate(() => document.querySelector('power-view').board.ranges[0].a === 1), 'Name und Beginn in der Tabelle geändert');
+  check(!/ on\b/.test(await page.getAttribute('.pw-range-add', 'class')), 'Werkzeug nach dem Ziehen wieder aus');
+  if (shots) await page.screenshot({ path: `${shots}/c2-bereiche.png` });
+  const plot = await page.locator('power-view canvas').boundingBox();
+  await page.mouse.move(plot.x + plot.width / 2, plot.y + 40); await page.mouse.wheel(0, -300); await page.mouse.wheel(0, -300); await page.waitForTimeout(300);
+  const near = await axis();
+  await page.click('power-view button:text-is("Alles zeigen")'); await page.waitForTimeout(300);
+  check(near.lim[1] - near.lim[0] < full.end * 0.8 && Math.abs((await axis()).lim[1] - full.end) < 1e-6, 'Mausrad vergrößert, „Alles zeigen“ zurück');
+  await page.locator('.pw-ranges tbody tr').nth(1).locator('button').click();
+  check(await page.locator('.pw-ranges tbody tr').count() === 2, 'Bereich gelöscht');
+  await page.click('power-view .pw-new');
+  await page.waitForTimeout(500);
+  check(await page.locator('.pw-ranges').count() === 0 && (await axis()).end < 3, 'neue Aufzeichnung ohne Bereiche');
+  await page.check('power-view .pw-values-on');
+  check(await page.isVisible('power-view .pw-values'), 'Momentanwerte wieder offen');
   await page.evaluate(() => window.c2.unplug());
   await logged('Verbindung zum C2 verloren');
   await has('nicht verbunden');

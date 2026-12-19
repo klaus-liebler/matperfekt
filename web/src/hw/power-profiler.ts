@@ -1,8 +1,8 @@
 // Steuerung des PPK2: Verbindung, Betriebsart, Spannung, Ausgang, Messung. Nur Logik; Ansicht in workspaces/ppk2-view.ts.
 import { MV_MAX, MV_MIN, Ppk2Decoder, ppk2Cmd, SAMPLE_RATE, type Ppk2Device, type Ppk2Mode } from './ppk2';
-import { PowerRecording } from './power-recording';
+import { BLOCK, charge, PowerRecording } from './power-recording';
 import { createFilter, type FilterSettings, type SignalFilter } from './signal-filter';
-import { LimitMonitor, LimitStats, type LimitLine } from './limits';
+import { LimitMonitor, LimitStats, type LimitLine, type RangeStats } from './limits';
 
 type Log = (text: string, level?: 'info' | 'warn' | 'error') => void;
 const SILENT_S = 2;
@@ -26,8 +26,10 @@ export class PowerProfiler {
   onLog: Log = () => {};
   /** Grenz-, Warn- und Alarmlinien über dem Strom in A */
   readonly limits = new LimitMonitor();
-  /** Beginn der Linienstatistik in s: Nach einer Änderung zählen nur noch die Einzelwerte, die es gibt */
-  limitsFrom = 0;
+  /** Bis hier (s) ist die Linienstatistik aus 10-ms-Abschnitten geschätzt: nach einer Änderung, wenn Einzelwerte schon fehlen */
+  limitsCoarse = 0;
+  /** Zählt weiter, wenn Kennzahlen von Zeitbereichen neu zu rechnen sind */
+  revision = 0;
   limitsRaw = false;
   filter: FilterSettings = { kind: 'none', tau: 0.02, k: 4 };
   filtered?: FilteredCurrent;
@@ -46,6 +48,8 @@ export class PowerProfiler {
   constructor(private now: () => number = () => performance.now() / 1000) {}
 
   get connected() { return !!this.dev; }
+  /** Aufzeichnung da und beendet */
+  get stopped() { return !this.measuring && this.rec.n > 0; }
   get lost() { return this.decoder?.lost ?? 0; }
   /** Nummer der Messwerte zählt nicht: Lücken blieben unbemerkt */
   get unchecked() { return this.measuring && this.rec.n > 1000 && !this.decoder?.counted; }
@@ -110,7 +114,7 @@ export class PowerProfiler {
     this.changed();
     await this.dev?.send(ppk2Cmd.stop());
   }
-  private halt() { clearInterval(this.watchdog); this.measuring = false; this.limits.idle(); }
+  private halt() { clearInterval(this.watchdog); this.measuring = false; this.revision++; this.limits.idle(); }
 
   setFilter(f: FilterSettings) { this.filter = f; this.refilter(); this.changed(); }
   /** raw: trotz Filter jeden Einzelwert prüfen */
@@ -143,17 +147,48 @@ export class PowerProfiler {
     this.relimit();
   }
   private relimit() {
-    const r = this.rec, f = this.limitsRaw ? undefined : this.filtered, from = r.rawFrom, start = f && Math.round((f.t[0] ?? 0) * SAMPLE_RATE);
+    const r = this.rec;
     this.limits.set(this.lines);
-    this.limitsFrom = from / SAMPLE_RATE;
-    if (this.lines.length) for (let n = from; n + STEP <= r.n; n += STEP) {
-      const y = f?.y[(n - start!) / STEP];
-      if (f && y === undefined) continue;
-      const s = r.slice(n, n + STEP);
-      for (const l of this.limits.stats) this.check(l, n, s, y);
-    }
+    this.limitsCoarse = this.lines.length ? r.rawFrom / SAMPLE_RATE : 0;
+    for (const l of this.limits.stats) this.scan(l, 0, Math.floor(r.n / STEP) * STEP);
     this.limits.recalculated(this.measuring ? r.seconds : undefined);
     if (!this.measuring) this.limits.idle();
+    this.revision++;
+  }
+  /** Messwerte a ≤ n < b gegen eine Linie: 10-ms-Blöcke auf einer Seite in einem Schritt, sonst Einzelwerte, ohne diese geschätzt */
+  private scan(l: LimitStats, a: number, b: number) {
+    const r = this.rec, f = this.limitsRaw ? undefined : this.filtered, y = l.line.y, dt = 1 / SAMPLE_RATE, from = r.rawFrom;
+    if (f) {
+      const first = f.t.length ? Math.round(f.t[0] * SAMPLE_RATE) : Infinity;
+      for (let n = Math.ceil(a / STEP) * STEP; n < b;) {
+        // vor den gefilterten Werten: Mittel je Block
+        if (n < first) {
+          const k = Math.floor(n / BLOCK), m = r.block(k);
+          if (!m) break;
+          l.push(n * dt, m.mean); n = Math.min(first, (k + 1) * BLOCK);
+          continue;
+        }
+        const v = f.y[(n - first) / STEP];
+        if (v === undefined) break;
+        l.push(n * dt, v); n += STEP;
+      }
+      return;
+    }
+    for (let n = a; n < b;) {
+      const m = n % BLOCK === 0 && n + BLOCK <= b ? r.block(n / BLOCK) : undefined;
+      if (m && (m.lo > y || m.hi < y)) { l.span(n * dt, dt, BLOCK, m.lo, m.hi, () => m.mean); n += BLOCK; }
+      else if (n >= from) { l.push(n * dt, r.at(n)); n++; }
+      else { if (m) l.coarse(n * dt, BLOCK * dt, m.lo, m.hi, m.mean); n += BLOCK; }
+    }
+  }
+  /** Linienstatistik und Kennzahlen nur für den Bereich a … b in s, unabhängig von der laufenden Statistik */
+  rangeLimits(a: number, b: number): LimitStats[] {
+    const [n, m] = this.rec.clip(a * SAMPLE_RATE, b * SAMPLE_RATE);
+    return this.lines.map(line => { const l = new LimitStats(line); this.scan(l, n, m); l.end(m / SAMPLE_RATE); return l; });
+  }
+  rangeStats(a: number, b: number): RangeStats | undefined {
+    const s = this.rec.stats(a * SAMPLE_RATE, b * SAMPLE_RATE);
+    return s && { values: [s], charge: charge(s.q), energy: this.rec.energy(s.q) };
   }
 
   private data(bytes: Uint8Array) {

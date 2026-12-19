@@ -216,6 +216,34 @@ describe('PPK2: Filter und Linien', () => {
     expect(p.limits.stats[0].above).toBeCloseTo(0.50004, 5);
     await p.disconnect();
   });
+  it('Statistikbereich: eigene Zählung und Kennzahlen, die Gesamtstatistik bleibt', async () => {
+    const { p } = await measured(p => p.setLimits([line('alarm')]));
+    expect([p.stopped, p.rangeLimits(0, 1)[0].hits]).toEqual([false, 2]);
+    await p.stop();
+    const [l] = p.rangeLimits(0.1, 0.3), s = p.rangeStats(0.1, 0.3)!, late = p.rangeLimits(0.6, 0.8)[0];
+    expect([p.stopped, l.hits, p.limits.stats[0].hits]).toEqual([true, 1, 2]);
+    expect(l.above).toBeCloseTo(5e-5, 9); expect(l.total).toBeCloseTo(0.2, 9); expect(l.longest).toBeCloseTo(5e-5, 9);
+    expect([late.hits, late.below]).toEqual([1, 0]); expect(late.longest).toBeCloseTo(0.2, 9);
+    expect(s.values[0].max).toBeCloseTo(amps(1000), 8); expect(s.charge).toBeCloseTo(amps(100) * 0.2 + (amps(1000) - amps(100)) * 5e-5, 8);
+    expect(s.energy).toBeCloseTo(s.charge * 3.3, 12);
+    p.setLimits([line('warn')]); // Linie nach dem Stoppen geändert: kein Alarm, gleiche Zahlen
+    expect([p.limits.level, p.limits.stats[0].hits]).toEqual([0, 2]);
+    await p.disconnect();
+  });
+  it('ohne Einzelwerte aus 10-ms-Blöcken geschätzt', () => {
+    const p = new PowerProfiler(), r = p.rec = new PowerRecording(3.3);
+    // alle 50 ms 5 ms lang 20 mA, 302 s: die ersten 2 s gibt es nicht mehr einzeln
+    for (let k = 0; k < 302 * SAMPLE_RATE; k++) r.add(k % 5000 >= 4500 ? 0.02 : 1e-5, 0);
+    p.setLimits([{ channel: 0, y: 0.01, role: 'limit' }]);
+    expect(p.limitsCoarse).toBe(2);
+    expect(p.limits.stats[0].hits).toBe(302 * 20);
+    expect(p.limits.stats[0].above).toBeCloseTo(30.2, 2);
+    const [l] = p.rangeLimits(0, 1);
+    expect(l.hits).toBe(20); expect(l.above).toBeCloseTo(0.1, 4); expect(l.worst).toBeCloseTo(0.02, 6);
+    // gefiltert: 300 000 Werte bleiben, davor Mittel je Block (11 mA)
+    p.setFilter({ kind: 'median', tau: 0.005, k: 4 });
+    expect(p.rangeLimits(0, 1)[0].total).toBeCloseTo(1, 9);
+  }, 30_000);
   it('Min/Max-Band enthält die kurze Spitze', async () => {
     const { p } = await measured(p => p.setFilter({ kind: 'envelope', tau: 0.005, k: 4 }));
     const f = p.filtered!;

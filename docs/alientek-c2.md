@@ -45,7 +45,10 @@ SUBSYSTEM=="usb", ATTRS{idVendor}=="2e88", ATTRS{idProduct}=="c2c2", MODE="0666"
 |---|---|
 | Werte | Spannung, Strom, Leistung (U · I, in der App gerechnet), D+, D−, CC1, CC2; 50 Messwerte je Sekunde |
 | Energie, Ladung | Trapezregel seit „Neu beginnen“; Lücken über 1 s zählen nicht |
-| Anhalten | hält nur die Anzeige an, gemessen wird weiter |
+| Aufzeichnung stoppen | zeigt den ganzen Verlauf mit [Statistik](#statistik-nach-dem-stoppen); der C2 misst weiter, Momentanwerte und Block laufen weiter |
+| Neu beginnen, Neue Aufzeichnung | alles auf null, die bisherige Aufzeichnung geht verloren |
+| Mausrad im Verlauf | dehnt die Zeitachse, mit Umschalt verschiebt es; zurück mit „Mitlaufen“ bzw. „Alles zeigen“ |
+| Momentanwerte | Feld mit × schließen, mit dem Häkchen wieder öffnen (bleibt gemerkt) |
 | CSV speichern | ins offene Projekt, ohne Projekt als Download; im Skript `var T = Readtable("leistung-….csv");`, dann `T["U_V"]`, `T["I_A"]`, `T["P_W"]` über `T["t_s"]` |
 | In den Workspace | Zeitreihen `usb_U`, `usb_I`, `usb_P` |
 | Rohdaten | letztes Messpaket Byte für Byte mit den ausgewerteten Stellen, darunter alle Pakete als Hex |
@@ -87,10 +90,19 @@ liegt (Tabelle: über/unter). Die Statistik zählt seit „Neu beginnen“, auch
 darunter, Zahl der Verletzungen, längste, Extremwert. Nach einer Änderung an Linien oder Filter wird sie aus den
 gespeicherten Werten neu gerechnet.
 
-Farbe und Meldung bleiben nach einer Verletzung noch 1 s stehen. Geprüft wird bei jedem Messwert, auch wenn ein anderer Tab
+Hintergrundfarbe und Ton gibt es nur während der laufenden Aufzeichnung. Farbe und Meldung bleiben nach einer Verletzung noch 1 s stehen. Geprüft wird bei jedem Messwert, auch wenn ein anderer Tab
 der App offen ist; der Ton braucht eine Bedienung der Seite, das Öffnen der Ansicht genügt. **Linien prüfen Rohwerte**
 löst auch bei kurzen Spitzen aus, die der Filter entfernt. Grenzlinien und Filter bleiben im Browser gemerkt.
 Das ist eine Anzeige, keine Schutzeinrichtung: Sie schaltet nichts ab.
+
+## Statistik nach dem Stoppen
+
+Nach dem Stoppen (auch nach dem Abziehen) zeigt der Verlauf die ganze Aufzeichnung, darunter steht die Zeile **Gesamt**: Mittel,
+Minimum und Maximum je Größe, Ladung, Energie. Für einzelne Zeitabschnitte **Statistikbereich** wählen und im Diagramm
+aufziehen, beliebig oft. Jeder Bereich bekommt eine eigene Zeile und bei jeder Grenz-, Warn- und Alarmlinie eigene Zeiten,
+Verletzungen und Extremwerte. Eine Verletzung, die am Anfang des Bereichs schon läuft, zählt dort mit.
+
+Kanten lassen sich im Diagramm ziehen, Beginn, Ende und Name in der Tabelle ändern. Eine neue Aufzeichnung verwirft die Bereiche.
 
 ## Block „USB-Leistungsmesser“
 

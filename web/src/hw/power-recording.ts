@@ -98,11 +98,14 @@ export class PowerRecording {
     }
     return { from: a, to: b, mean: q / (b - a), min, max, q };
   }
-  private clip(a: number, b: number): [number, number] {
+  /** Grenzen a, b, außerhalb der Einzelwerte auf ganze Blöcke gerundet */
+  clip(a: number, b: number): [number, number] {
     const f = (n: number) => { n = Math.max(0, Math.min(this.n, Math.round(n))); return n < this.rawFrom ? Math.round(n / BLOCK) * BLOCK : n; };
     return [f(a), f(b)];
   }
 
+  /** Block k (BLOCK Messwerte), sobald er voll ist */
+  block(k: number) { return k < this.sum.length ? { lo: this.lo[k], hi: this.hi[k], mean: this.sum[k] / BLOCK } : undefined; }
   /** Einzelwert n (n ≥ rawFrom) */
   at(n: number) { return this.i[Math.floor(n / CHUNK)]![n % CHUNK]; }
   /** Mittel, Minimum, Maximum der Einzelwerte a ≤ n < b, die in einem CHUNK liegen */

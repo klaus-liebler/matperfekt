@@ -52,6 +52,7 @@ export class Ppk2View extends LitElement {
     source: profiler, title: 'Power Profiler', key: 'mp.ppk2', file: 'ppk2', channels: [{ label: 'Strom', unit: 'mA', scale: MA }], taus: TAUS,
     // Vorgabe Rohwerte: Die Hüllkurve zeigt jede Spitze, und die Linien prüfen jeden Messwert
     filter: { kind: 'none', tau: 0.02, k: 4 },
+    show: { value: (_, v) => si(v, 'A'), charge: v => si(v, 'As'), energy: v => si(v, 'J') }, selection: () => this.selection,
     canvas: () => this.canvas, end: () => profiler.rec.seconds, paint: (g, w, h, cursors) => this.paint(g, w, h, cursors), update: () => this.requestUpdate(),
   });
   private get plot(): Plotted | undefined { return this.board.axes[0]?.plotted; }
@@ -69,12 +70,13 @@ export class Ppk2View extends LitElement {
   }
   disconnectedCallback() { super.disconnectedCallback(); clearInterval(this.timer); this.off?.(); this.ro.disconnect(); }
   protected firstUpdated() { this.canvas!.addEventListener('wheel', e => this.wheel(e), { passive: false }); }
+  protected willUpdate() { if (this.board.sync()) this.live(); }
   protected updated() { this.board.draw(); }
 
   /** Gezeigter Ausschnitt in s */
   private range(): [number, number] {
     const end = profiler.rec.seconds;
-    return this.view ?? (this.span ? [Math.max(0, end - this.span), Math.max(end, this.span)] : [0, Math.max(end, 0.001)]);
+    return this.view ?? (this.span && !profiler.stopped ? [Math.max(0, end - this.span), Math.max(end, this.span)] : [0, Math.max(end, 0.001)]);
   }
   /** Ausschnitt für Kennzahlen und Export: die Auswahl, sonst das ganze Bild */
   private portion(): [number, number] { const [a, b] = this.selection ?? this.range(); return [a * SAMPLE_RATE, b * SAMPLE_RATE]; }
@@ -118,18 +120,7 @@ export class Ppk2View extends LitElement {
   }
   private lanes() { return [0, 1, 2, 3, 4, 5, 6, 7].filter(c => profiler.rec.moved >> c & 1); }
 
-  private wheel(e: WheelEvent) {
-    if (!this.plot) return;
-    e.preventDefault();
-    const [a, b] = this.range(), end = Math.max(profiler.rec.seconds, 1e-3);
-    const delta = e.deltaY || e.deltaX; // mit Umschalt rollen manche Browser waagrecht
-    if (e.shiftKey) { const d = (b - a) * 0.15 * Math.sign(delta); this.view = [a + d, b + d]; return; }
-    const at = this.plot.x(e.offsetX), f = delta > 0 ? 1.25 : 0.8;
-    const len = Math.max(20 / SAMPLE_RATE, (b - a) * f);
-    if (len >= end && delta > 0) { this.view = [0, end]; return; }
-    const from = at - (at - a) / (b - a) * len;
-    this.view = [from, from + len];
-  }
+  private wheel(e: WheelEvent) { e.preventDefault(); this.view = this.board.wheel(e, this.range(), 20 / SAMPLE_RATE) ?? (profiler.stopped ? undefined : [0, Math.max(profiler.rec.seconds, 1e-3)]); }
   /** Maus im Diagramm: Zeichnungen und Messlinien zuerst, sonst einen Ausschnitt aufziehen */
   private drag(e: MouseEvent) {
     if (this.board.down(e, 6) || !this.plot || e.button) return;
@@ -227,27 +218,28 @@ export class Ppk2View extends LitElement {
         <label title=${source ? 'Ausgangsspannung 0,8 … 5 V; umstellen nur bei ausgeschaltetem Ausgang und ohne Messung' : 'Spannung der fremden Versorgung; das PPK2 misst sie nicht, die Energie wird damit gerechnet'}>${source ? 'Spannung' : 'Versorgung'}
           <input type="number" class="ppk-volt" min="0.8" max="5" step="0.1" ?disabled=${p.locked} .value=${String(p.mV / 1000)} @change=${(e: Event) => { const i = e.target as HTMLInputElement; void this.run(() => p.configure({ mV: i.valueAsNumber * 1000 })).then(() => { i.value = String(p.mV / 1000); }); }}> V</label>
         <button class="ui-btn ppk-power ${p.power ? 'ppk-hot' : ''}" ?disabled=${!p.connected} @click=${() => void this.togglePower()}>${p.power ? 'Ausgang aus' : source ? `Ausgang ein (${(p.mV / 1000).toLocaleString('de-DE')} V)` : 'Ausgang ein'}</button>
-        <button class="ui-btn ppk-run" ?disabled=${!p.connected} title=${p.measuring ? 'Messung anhalten; der Ausgang bleibt, wie er ist' : 'Neue Aufzeichnung beginnen; die bisherige geht verloren'} @click=${() => void this.startStop()}>${p.measuring ? 'Messung anhalten' : 'Messen'}</button>
-        <select title="Zeitfenster der mitlaufenden Anzeige" @change=${(e: Event) => { this.span = +(e.target as HTMLSelectElement).value; this.live(); }}>${SPANS.map(w => html`<option value=${w} ?selected=${w === this.span}>${w ? `${w.toLocaleString('de-DE')} s` : 'alles'}</option>`)}</select>
-        <button class="ui-btn" title="Auswahl aufheben, Anzeige läuft wieder mit" ?disabled=${!this.view && !this.selection} @click=${() => this.live()}>Mitlaufen</button>
+        <button class="ui-btn ppk-run" ?disabled=${!p.connected} title=${p.measuring ? 'Aufzeichnung beenden: zeigt den ganzen Verlauf mit Statistik; der Ausgang bleibt, wie er ist' : 'Neue Aufzeichnung beginnen; die bisherige geht verloren'} @click=${() => void this.startStop()}>${p.measuring ? 'Messung stoppen' : 'Messen'}</button>
+        <select title="Zeitfenster der mitlaufenden Anzeige" ?disabled=${p.stopped} @change=${(e: Event) => { this.span = +(e.target as HTMLSelectElement).value; this.live(); }}>${SPANS.map(w => html`<option value=${w} ?selected=${w === this.span}>${w ? `${w.toLocaleString('de-DE')} s` : 'alles'}</option>`)}</select>
+        <button class="ui-btn" title=${p.stopped ? 'Auswahl aufheben, ganze Aufzeichnung zeigen' : 'Auswahl aufheben, Anzeige läuft wieder mit'} ?disabled=${!this.view && !this.selection} @click=${() => this.live()}>${p.stopped ? 'Alles zeigen' : 'Mitlaufen'}</button>
         <button class="ui-btn" title="Auswahl bildfüllend" ?disabled=${!this.selection} @click=${() => { this.view = this.selection; }}>Auswahl vergrößern</button>
         <button class="ui-btn" title="Auswahl oder Bild als CSV, höchstens 500 000 Zeilen" @click=${() => void this.save('strom')}>Strom als CSV</button>
         <button class="ui-btn" title="Alle Ereignisse an D0…D7 mit Dauer, Ladung, Energie" @click=${() => void this.save('ereignisse')}>Ereignisse als CSV</button>
         <button class="ui-btn" title="Auswahl oder Bild als Zeitreihen ppk_I, ppk_P, ppk_D0 …" @click=${() => this.toWorkspace()}>In den Workspace</button>
+        ${this.board.valuesToggle()}
         <span class="can-count">${rec.seconds.toLocaleString('de-DE', { maximumFractionDigits: 1 })} s${p.lost ? html`, <span class="sb-warn">${p.lost} Werte aufgefüllt</span>` : ''}${p.unchecked ? ', Lücken nicht erkennbar' : ''}${p.calibrated ? '' : ', nicht kalibriert'}</span>
         <button class="ui-btn" title="Ausgang aus, trennen und Ansicht schließen" @click=${() => this.close()}>Schließen</button>
       </div>
       ${this.board.filterBar(p.filtered && this.range()[1] - this.range()[0] < RAW_BELOW_S ? html`<span class="ppk-note">Ausschnitt unter 0,2 s: Einzelwerte</span>` : nothing)}
       ${this.board.toolBar()}
-      <div class="pw-values ${p.measuring ? '' : 'pw-stale'}">
-        ${box('Strom (0,1 s)', si(now?.mean, 'A'))}${box('Ladung gesamt', `${si(rec.n ? charge(rec.q) / 3600 : undefined, 'Ah')}`)}${box('Energie gesamt', si(rec.n ? rec.energy(rec.q) : undefined, 'J'))}${box('Spitze gesamt', si(rec.max, 'A'))}
+      ${this.board.valuesOpen ? html`<div class="pw-values ${p.measuring ? '' : 'pw-stale'}">
+        ${box('Strom (0,1 s)', si(now?.mean, 'A'))}${box('Ladung gesamt', `${si(rec.n ? charge(rec.q) / 3600 : undefined, 'Ah')}`)}${box('Energie gesamt', si(rec.n ? rec.energy(rec.q) : undefined, 'J'))}${box('Spitze gesamt', si(rec.max, 'A'))}${this.board.valuesClose()}
       </div>
       <div class="pw-values ppk-part">
         ${box(this.selection ? 'Auswahl' : 'Bild', si(s && (s.to - s.from) / SAMPLE_RATE, 's'), true)}${box('Mittel', si(s?.mean, 'A'), true)}${box('Minimum', si(s?.min, 'A'), true)}${box('Maximum', si(s?.max, 'A'), true)}${box('Ladung', si(s && charge(s.q), 'As'), true)}${box('Energie', si(s && rec.energy(s.q), 'J'), true)}
-      </div>
+      </div>` : nothing}
       <div class="pw-plot ${this.board.signal}"><canvas tabindex="0" title=${PLOT_HINT} @mousedown=${(e: MouseEvent) => this.drag(e)} @dblclick=${(e: MouseEvent) => this.board.dblclick(e)}
         @mousemove=${(e: MouseEvent) => { this.canvas!.title = this.board.hint(e) || PLOT_HINT; }} @keydown=${(e: KeyboardEvent) => this.board.key(e)}></canvas></div>
-      <div class="ppk-events">${this.measureView()}${this.board.limitTable()}${p.limitsFrom > 0 && p.limits.stats.length ? html`<p class="ppk-hint">Linienstatistik ab ${duration(p.limitsFrom)}: Beim Ändern von Linien oder Filter zählen nur die noch vorhandenen Einzelwerte (5 Minuten).</p>` : nothing}${this.events()}</div>`;
+      <div class="ppk-events">${this.measureView()}${this.board.rangeTable()}${this.board.limitTable()}${p.limits.stats.length && (p.limitsCoarse > 0 || this.board.ranges.some(r => r.a * SAMPLE_RATE < rec.rawFrom)) ? html`<p class="ppk-hint">Vor ${duration(Math.max(p.limitsCoarse, rec.rawFrom / SAMPLE_RATE))} gibt es nur noch 10-ms-Abschnitte (Einzelwerte bleiben 5 Minuten): Zeit darüber, Anzahl und Dauer der Verletzungen sind dort geschätzt.</p>` : nothing}${this.events()}</div>`;
   }
 }
 

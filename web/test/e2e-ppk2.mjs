@@ -102,6 +102,21 @@ try {
   await page.selectOption('ppk2-view .pw-filter', 'none');
   check(await page.evaluate(() => JSON.parse(localStorage.getItem('mp.ppk2.lines'))[0].map(l => `${l.role} ${l.y}`).join()) === 'limit 5,alarm 15', 'Linien gemerkt, getrennt vom C2');
   await page.click('.ppk-run');
+  await page.waitForSelector('ppk2-view .pw-ranges');
+  const lim = await page.evaluate(() => { const v = document.querySelector('ppk2-view'); return [...v.board.axes[0].plotted.xlim, v.board.h.end()]; });
+  check(lim[0] === 0 && lim[1] === lim[2] && !/pw-alarm/.test(await signal()), `gestoppt: ganze Aufzeichnung (${lim[2].toFixed(2)} s), Hintergrund neutral`);
+  // ein Bereich aus der Auswahl, einer gezogen
+  const area = await page.evaluate(() => { const v = document.querySelector('ppk2-view'), a = v.board.axes[0].plotted.area, b = v.querySelector('canvas').getBoundingClientRect(); return [b.x + a.x, b.y + a.y + a.h * 0.85, a.w]; });
+  const pull = async (a, b) => { await page.mouse.move(area[0] + area[2] * a, area[1]); await page.mouse.down(); await page.mouse.move(area[0] + area[2] * b, area[1], { steps: 4 }); await page.mouse.up(); };
+  await pull(0.2, 0.4); await page.click('ppk2-view .pw-range-add');
+  await page.click('ppk2-view button:text-is("Alles zeigen")');
+  await page.click('ppk2-view .pw-range-add'); await pull(0.5, 0.9);
+  const ranges = (await page.locator('ppk2-view .pw-ranges tbody tr').allTextContents()).map(x => x.replace(/\s+/g, ' ').trim()), parts = await page.locator('ppk2-view tr.pw-part').allTextContents();
+  check(ranges.length === 3 && parts.length === 4 && parts.every(x => /\((9|10|11),\d %\)/.test(x)), `zwei Statistikbereiche: ${ranges[2]}`);
+  if (shots) await page.screenshot({ path: `${shots}/ppk2-bereiche.png` });
+  await page.click('ppk2-view .pw-values-off');
+  check(await page.locator('ppk2-view .pw-values').count() === 0, 'Momentanwerte geschlossen');
+  await page.check('ppk2-view .pw-values-on');
   for (const [label, name, line] of [['Strom als CSV', /^ppk2-strom-.*csv$/, /^t_s;I_A;D0/], ['Ereignisse als CSV', /^ppk2-ereignisse-.*csv$/, /^Eingang;Name/]]) {
     const [file] = await Promise.all([page.waitForEvent('download'), page.click(`ppk2-view button:text-is("${label}")`)]);
     const text = readFileSync(await file.path(), 'utf8');

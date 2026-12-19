@@ -33,7 +33,14 @@ monitor-app.mon-power-only > :is(power-view, ppk2-view) { grid-row: 2; grid-colu
 .pw-tools i { width: 8px; }
 .pw-measure { flex: none; padding: 2px 8px; }
 .pw-limits { flex: none; max-height: 30%; overflow: auto; border-top: 1px solid var(--ui-color-border); }
-.pw-limits input { width: 6em; }
+.pw-limits input, .pw-ranges input { width: 6em; }
+.pw-bottom { flex: 0 1 auto; max-height: 40%; overflow: auto; }
+.pw-bottom .pw-limits { max-height: none; }
+.pw-ranges { border-top: 1px solid var(--ui-color-border); font-variant-numeric: tabular-nums; }
+.pw-ranges td, .pw-part td { white-space: nowrap; }
+.pw-ranges .pw-name { width: 8em; }
+.pw-dot { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; }
+.pw-values-off { align-self: flex-start; margin-left: auto; padding: 0 6px; border: 0; background: none; color: var(--ui-color-text-muted); font-size: 18px; cursor: pointer; }
 .pw-row-limit td { background: #ccfbf1; } .pw-row-warn td { background: #fef08a; } .pw-row-alarm td { background: #fecaca; }
 .pw-plot canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .pw-raw { flex: 1; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--ui-color-border); overflow: auto; font-size: 12px; }
@@ -50,12 +57,12 @@ monitor-app.mon-power-only > :is(power-view, ppk2-view) { grid-row: 2; grid-colu
 .ppk-volt { width: 5em; }
 .ppk-hot, .ppk-hot:hover { background: var(--ui-color-warn-text, #92400e) !important; color: #fff !important; }
 ppk2-view .pw-plot canvas { cursor: crosshair; }
-.ppk-events { flex: 0 1 auto; max-height: 30%; overflow: auto; border-top: 1px solid var(--ui-color-border); }
+.ppk-events { flex: 0 1 auto; max-height: 35%; overflow: auto; border-top: 1px solid var(--ui-color-border); }
 .ppk-events tbody tr { cursor: pointer; font-variant-numeric: tabular-nums; }
 .ppk-events .ppk-on { background: var(--ui-color-accent-soft); }
 .ppk-events .ppk-stats input { width: 9em; }
 .ppk-events .pw-limits { max-height: none; border-top: 0; }
-.ppk-events :is(.pw-limits, .pw-measure) tbody tr { cursor: default; }
+.ppk-events :is(.pw-limits, .pw-ranges, .pw-measure) tbody tr { cursor: default; }
 .ppk-note { color: var(--ui-color-text-muted); }
 .ppk-hint { margin: 0; padding: 8px; font-size: 13px; color: var(--ui-color-text-muted); }
 /* CAN-Trace unter dem Live-Bild (ui/can-trace.ts) */

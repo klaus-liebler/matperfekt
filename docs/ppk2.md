@@ -64,7 +64,8 @@ Bedienung, Filter und Statistik wie beim [ALIENTEK C2](alientek-c2.md#filter). U
 | Ausschnitt unter 0,2 s | zeigt immer Einzelwerte, auch mit Filter |
 | Einheit | Verlauf und Linien in mA (10 µA: 0,01) |
 | Messen | zwei Messlinien mit Strom, Differenz, Minimum, Maximum, Mittel, Ladung und Energie dazwischen, immer aus Rohwerten |
-| Statistik | ab Beginn der Messung. Wer bei Messungen über 5 Minuten eine Linie oder den Filter ändert, bekommt sie ab den noch vorhandenen Einzelwerten; die Ansicht nennt den Beginn |
+| Statistik | über die ganze Aufzeichnung. Wo es keine Einzelwerte mehr gibt (älter als 5 Minuten), schätzt die App nach einer Änderung an Linien oder Filter und in Statistikbereichen aus 10-ms-Abschnitten; die Ansicht sagt es dazu |
+| Statistikbereich | wie beim [C2](alientek-c2.md#statistik-nach-dem-stoppen), nach „Messung stoppen“. Ist schon ein Ausschnitt ausgewählt, wird er sofort zum Bereich |
 
 Kennzahlen, Ereignisse, CSV und Workspace bleiben Rohwerte. Einstellungen und Linien sind getrennt vom C2 gemerkt.
 

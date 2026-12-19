@@ -14,6 +14,9 @@ const MAX_GAP_S = 1;
 /** Abstand der Töne */
 const REPEAT_S = { 1: 3, 2: 0.7 } as const;
 
+/** Kennzahlen eines Zeitbereichs; je Messgröße Mittel, Minimum, Maximum, dazu Ladung in As und Energie in J */
+export interface RangeStats { values: { mean: number; min: number; max: number }[]; charge: number; energy: number }
+
 export class LimitStats {
   /** Sekunden über und unter der Linie */
   above = 0; below = 0;
@@ -48,6 +51,19 @@ export class LimitStats {
     if (lo > y || hi < y) { const v = this.line.under ? lo : hi; begins = this.push(t, v); this.push(t + (count - 1) * dt, v); }
     else for (let k = 0; k < count; k++) if (this.push(t + k * dt, at(k))) begins = true;
     return begins;
+  }
+  /** Abschnitt ab t mit Länge len, von dem nur Minimum, Maximum und Mittel bekannt sind und der die Linie kreuzt: Zeit
+   *  darüber aus der Lage des Mittels geschätzt, höchstens ein Wechsel */
+  coarse(t: number, len: number, lo: number, hi: number, mean: number) {
+    const above = hi > lo ? len * Math.min(1, Math.max(0, (mean - lo) / (hi - lo))) : 0;
+    if (this.high) { this.push(t, hi); this.push(t + above, lo); } else { this.push(t, lo); this.push(t + len - above, hi); }
+  }
+  /** Bereich endet bei t: Der letzte Wert gilt bis dorthin */
+  end(t: number) {
+    const dt = t - this.t;
+    if (!(dt > 0 && dt <= MAX_GAP_S)) return;
+    if (this.high) this.above += dt; else this.below += dt;
+    if (this.violated) this.longest = Math.max(this.longest, t - this.start);
   }
 }
 

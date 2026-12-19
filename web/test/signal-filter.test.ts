@@ -106,4 +106,24 @@ describe('Leistungsmesser mit Filter und Linien', () => {
     expect([m.shown.values[1] === m.data.i, m.energy]).toEqual([true, energy]);
     expect(m.csv().split('\n')[0]).not.toContain('gefiltert');
   });
+
+  it('nach dem Stoppen nur noch Momentanwerte; Bereiche zählen für sich', () => {
+    let now = 0;
+    const m = new PowerMeter(() => now), feed = (n: number, i: number) => { for (let k = 0; k < n; k++) { now += DT; m.packet(packet(i)); } };
+    m.setLimits([{ channel: 1, y: 0.1, role: 'alarm' }]);
+    feed(50, 0.05); feed(50, 0.2); feed(50, 0.05); feed(50, 0.2);
+    expect([m.limits.level, m.stopped]).toEqual([2, false]);
+    m.stop();
+    feed(50, 0.3);
+    expect([m.limits.level, m.stopped, m.data.t.length, m.count, m.last!.i]).toEqual([0, true, 200, 200, 0.3]);
+    m.setLimits([{ channel: 1, y: 0.12, role: 'alarm' }]);
+    expect([m.limits.level, m.limits.stats[0].hits]).toEqual([0, 2]);
+    const [a] = m.rangeLimits(0.5, 1.5), s = m.rangeStats(0.5, 1.5)!;
+    expect(a.hits).toBe(1); expect(a.above).toBeCloseTo(0.48, 6); expect(a.total).toBeCloseTo(1, 6);
+    expect(s.values[1]).toMatchObject({ min: 0.05, max: 0.2 }); expect(s.charge).toBeCloseTo(0.1235, 2);
+    const all = m.rangeStats(0, 4)!;
+    expect(all.energy / 3600).toBeCloseTo(m.energy, 9); expect(all.charge / 3600).toBeCloseTo(m.charge, 9);
+    m.reset(); feed(5, 0.05);
+    expect([m.stopped, m.data.t.length]).toEqual([false, 5]);
+  });
 });

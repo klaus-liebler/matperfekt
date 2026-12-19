@@ -2,7 +2,7 @@
 // Nur Logik; die Ansicht workspaces/power-view.ts zeichnet, der Block „USB-Leistungsmesser“ liest über read().
 import { sensorKey } from '../engine/sensors';
 import { createFilter, type FilterSettings, type SignalFilter } from './signal-filter';
-import { LimitMonitor, type LimitLine } from './limits';
+import { LimitMonitor, LimitStats, type LimitLine, type RangeStats } from './limits';
 import { C2Device, hexByte, hexText, infoTexts, C2Cmd, parseFrame, parseMeasurement, type C2Values } from './alientek-c2';
 
 export interface PowerLog { t: number[]; u: number[]; i: number[]; p: number[]; dp: number[]; dm: number[]; cc1: number[]; cc2: number[] }
@@ -50,6 +50,10 @@ export class PowerMeter {
   filter: FilterSettings = { kind: 'none', tau: 0.5, k: 4 };
   /** Linien prüfen Rohwerte statt der gefilterten */
   limitsRaw = false;
+  /** Messwerte werden aufgezeichnet; sonst gelten sie nur als Momentanwerte (und für den Block) */
+  recording = true;
+  /** Zählt weiter, wenn Kennzahlen von Zeitbereichen neu zu rechnen sind */
+  revision = 0;
   private lines: LimitLine[] = [];
   private filters: SignalFilter[] = [];
   private filtered?: Shown;
@@ -64,6 +68,8 @@ export class PowerMeter {
   constructor(private now: () => number = () => performance.now() / 1000) {}
 
   get connected() { return !!this.dev; }
+  /** Aufzeichnung da und beendet */
+  get stopped() { return !this.recording && this.data.t.length > 0; }
   /** Verbunden, und es kommen Messwerte */
   get live() { return this.connected && !!this.last && this.now() - this.tLast < STALE_S; }
   get name() { return this.info.find(s => /C2/.test(s)) ?? 'ALIENTEK C2'; }
@@ -91,7 +97,7 @@ export class PowerMeter {
   private closed(reason?: string) {
     clearInterval(this.watchdog);
     this.dev = undefined;
-    this.limits.idle();
+    this.halt();
     this.onLog(reason ? `Verbindung zum C2 verloren: ${reason}` : 'C2 getrennt', reason ? 'error' : 'info');
     this.changed();
   }
@@ -102,8 +108,12 @@ export class PowerMeter {
     this.silent = quiet;
   }
 
-  /** Messung neu beginnen: Verläufe, Energie und Ladung auf null */
+  /** Aufzeichnung beenden; der C2 misst weiter, Verläufe und Statistik bleiben stehen */
+  stop() { this.halt(); this.changed(); }
+  private halt() { this.recording = false; this.revision++; this.limits.idle(); }
+  /** Neue Aufzeichnung: Verläufe, Energie und Ladung auf null */
   reset() {
+    this.recording = true;
     this.data = empty(); this.energy = this.charge = 0; this.count = this.errors = this.unknown = 0;
     this.t0 = this.now(); this.tLast = -Infinity;
     this.refilter();
@@ -129,11 +139,40 @@ export class PowerMeter {
     if (!f) return v;
     return this.filters.map((s, c) => { const y = s.push(t, v[c]); f.values[c].push(y); f.lo?.[c].push(s.lo!); f.hi?.[c].push(s.hi!); return y; });
   }
-  private relimit() { const d = this.data; this.limits.set(this.lines, d.t, this.limitsRaw ? [d.u, d.i, d.p] : this.shown.values); }
+  private relimit() {
+    this.limits.set(this.lines, this.data.t, this.checked);
+    if (!this.recording) this.limits.idle();
+    this.revision++;
+  }
+  /** Werte, die die Linien prüfen */
+  private get checked() { const d = this.data; return this.limitsRaw ? [d.u, d.i, d.p] : this.shown.values; }
+  /** Nummern der Messwerte im Bereich a … b in s */
+  private within(a: number, b: number): [number, number] {
+    const t = this.data.t, find = (v: number) => { let i = 0, j = t.length; while (i < j) { const m = i + j >> 1; if (t[m] < v) i = m + 1; else j = m; } return i; };
+    return [find(a), find(b + 1e-9)];
+  }
+  /** Linienstatistik und Kennzahlen (aus Rohwerten) nur für den Bereich a … b in s, unabhängig von der laufenden Statistik */
+  rangeLimits(a: number, b: number): LimitStats[] {
+    const [i, j] = this.within(a, b), t = this.data.t, v = this.checked;
+    return this.lines.map(line => { const s = new LimitStats(line); for (let k = i; k < j; k++) s.push(t[k], v[line.channel][k]); s.end(b); return s; });
+  }
+  rangeStats(a: number, b: number): RangeStats | undefined {
+    const [i, j] = this.within(a, b), d = this.data;
+    if (j <= i) return undefined;
+    const values = [d.u, d.i, d.p].map(y => {
+      let q = 0, min = Infinity, max = -Infinity;
+      for (let k = i; k < j; k++) { const v = y[k]; q += v; if (v < min) min = v; if (v > max) max = v; }
+      return { mean: q / (j - i), min, max };
+    });
+    let charge = 0, energy = 0;
+    for (let k = i + 1; k < j; k++) { const dt = d.t[k] - d.t[k - 1]; if (dt <= MAX_GAP_S) { charge += (d.i[k - 1] + d.i[k]) / 2 * dt; energy += (d.p[k - 1] + d.p[k]) / 2 * dt; } }
+    return { values, charge, energy };
+  }
 
   /** Nimmt jedes Paket an. Was nicht passt, steht im Log und zählt, bricht aber nichts ab. */
   packet(bytes: Uint8Array, out = false) {
     const now = this.now(), t = now - this.t0;
+    if (!this.recording) { this.unrecorded(now, bytes, out); return; }
     if (out) { this.keep({ t, out, bytes: bytes.slice(), note: 'Befehl', odd: false }); return; }
     let note: string, odd = true;
     try {
@@ -151,6 +190,11 @@ export class PowerMeter {
       this.report('ungültiges Paket', bytes, note);
     }
     this.keep({ t, out, bytes: bytes.slice(), note, odd });
+  }
+  /** Ohne Aufzeichnung: nur der Momentanwert */
+  private unrecorded(now: number, bytes: Uint8Array, out: boolean) {
+    if (out) return;
+    try { const v = parseMeasurement(parseFrame(bytes)); if (v) { this.last = v; this.tLast = now; } } catch { /* ungültige Pakete zählen nur in der Aufzeichnung */ }
   }
   /** Je Art nur einmal in die Ausgabe, sonst füllen 50 Pakete je Sekunde das Protokoll */
   private report(kind: string, bytes: Uint8Array, text = kind) {

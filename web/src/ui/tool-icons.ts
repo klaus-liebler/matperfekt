@@ -18,6 +18,7 @@ const P: Record<string, SVGTemplateResult> = {
   SVG: svg`<path d="M3 13C5 5 11 11 13 3"/><rect x="1" y="11.5" width="3" height="3" class="f"/><rect x="12" y="1.5" width="3" height="3" class="f"/>`,
   Autoskalieren: svg`<path d="M6 2H2v4M10 2h4v4M6 14H2v-4M10 14h4v-4"/><path d="M4 11l3-4 2 2 3-4" class="t"/>`,
   Achsen: svg`<path d="M3 1v12h12"/><path d="M1 3l2-2 2 2M13 11l2 2-2 2"/>`,
+  Statistikbereich: svg`<path d="M3 2v12M13 2v12"/><path d="M6 12V8M8 12V5m2 7V9"/>`,
   Messen: svg`<path d="M5 1v14M11 1v14" stroke-dasharray="2 1.5"/><path d="M5 8h6m-4-2-2 2 2 2m2-4 2 2-2 2"/>`,
   Abdocken: svg`<rect x="1.5" y="5.5" width="9" height="9" rx="1"/><path d="M8 2h6v6M14 2L8 8"/>`,
   Dunkel: svg`<path d="M13 10A6 6 0 0 1 6 3a6 6 0 1 0 7 7z"/>`,
