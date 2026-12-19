@@ -10,7 +10,7 @@ import { createServer, preview } from 'vite';
 const dir = process.env.FCU_DIR ?? 'C:/repos/factory_in_a_box/paper_aale2027/vollbeitrag';
 if (!existsSync(`${dir}/AALE2027_FCU.tex`) || !existsSync(`${dir}/aale.sty`)) { console.log(`– übersprungen: ${dir}/AALE2027_FCU.tex fehlt`); process.exit(0); }
 if (!existsSync(fileURLToPath(new URL('../public/tex', import.meta.url)))) { console.log('– übersprungen: TeX-Laufzeit fehlt (npm run fetch:tex)'); process.exit(0); }
-const files = readdirSync(dir).filter(f => statSync(`${dir}/${f}`).isFile() && !/\.(pdf|zip|md|html)$/i.test(f)).map(f => [f, readFileSync(`${dir}/${f}`).toString('base64')]);
+const files = readdirSync(dir, { recursive: true }).map(f => f.replaceAll('\\', '/')).filter(f => statSync(`${dir}/${f}`).isFile() && !/\.(pdf|zip|md|html)$/i.test(f)).map(f => [f, readFileSync(`${dir}/${f}`).toString('base64')]);
 const dev = process.argv.includes('--dev'), port = 4186;
 const server = dev ? await createServer({ server: { port, strictPort: true }, logLevel: 'error' }) : await preview({ preview: { port, strictPort: true } });
 if (dev) await server.listen();
@@ -28,7 +28,7 @@ try {
   await page.goto(`http://localhost:${port}/`);
   await page.evaluate(async fs => {
     const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('FCU-Test', { create: true });
-    for (const [name, b64] of fs) { const w = await (await root.getFileHandle(name, { create: true })).createWritable(); await w.write(Uint8Array.from(atob(b64), c => c.charCodeAt(0))); await w.close(); }
+    for (const [path, b64] of fs) { const parts = path.split('/'), name = parts.pop(); let d = root; for (const x of parts) d = await d.getDirectoryHandle(x, { create: true }); const w = await (await d.getFileHandle(name, { create: true })).createWritable(); await w.write(Uint8Array.from(atob(b64), c => c.charCodeAt(0))); await w.close(); }
   }, files);
   await page.click('start-page .sp-main');
   await page.waitForSelector('project-explorer [data-file="AALE2027_FCU.tex"]', { timeout: 15_000 });
@@ -43,6 +43,15 @@ try {
   check(!/noto-serif\.sty' not found/.test(s.log), 'noto-serif.sty gefunden');
   if (s.pdf <= 10_000 && process.env.FCU_LOG) console.log(s.log.slice(-3000));
   check(s.pdf > 10_000 && !s.errors.length, `FCU-Paper übersetzt: ${s.pages} Seiten, ${Math.round(s.pdf / 1024)} KB ${s.errors.slice(0, 3).join('; ')}`);
+  // Statusleiste: „PDF fertig“ (grün) statt „Übersetzt“, das wie ein laufender Vorgang klang; ein zweiter Lauf wartet nicht auf TeX Live
+  const mode = () => page.evaluate(() => { const m = document.querySelector('.shell-status .sb-mode'); return { text: m?.textContent ?? '', ok: !!m?.classList.contains('sb-mode-ok') }; });
+  const done = await mode();
+  check(done.text === 'PDF fertig' && done.ok, `Statusleiste nach dem Übersetzen: „${done.text}“`);
+  await cmd('Übersetzen').click();
+  const seen = new Set();
+  for (const end = Date.now() + 120_000; Date.now() < end;) { const m = await mode(); seen.add(m.text); if (seen.size > 1 && m.ok) break; await page.waitForTimeout(50); }
+  const texts = [...seen];
+  check(texts.some(x => x.startsWith('Übersetze …')) && !texts.some(x => x.includes('wartet')) && (await mode()).text === 'PDF fertig', `zweiter Lauf: ${texts.join(' | ')}`);
 } catch (e) {
   check(false, e.message);
 } finally {

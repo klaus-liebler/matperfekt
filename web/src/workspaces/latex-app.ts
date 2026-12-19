@@ -78,6 +78,8 @@ export class LatexApp extends LitElement implements WorkspaceApp {
   @state() private sourceFile: 'tex' | 'bib' = 'tex';
   @state() private busy = false;
   @state() private progress = '';
+  /** TeX Live fehlte beim Start des Laufs noch. War es schon da, meldet es beim Nachladen im Lauf auch „loading“; gewartet wird dann nicht */
+  private texMissing = false;
   /** TeX Live: nicht geladen / lädt / bereit / Fehler (tex-engine.ts) */
   @state() private tex: TexStatus = texStatus();
   @state() private panel: 'closed' | 'problems' | 'log' | 'values' = 'closed';
@@ -344,6 +346,7 @@ export class LatexApp extends LitElement implements WorkspaceApp {
     this.flush();
     const text = d.text;
     this.busy = true;
+    this.texMissing = this.tex.state !== 'ready';
     this.progress = '';
     try {
       const ok = await compilePaper(d, text);
@@ -1088,8 +1091,8 @@ export class LatexApp extends LitElement implements WorkspaceApp {
     const errors = d?.problems.filter(p => p.severity === 'error').length ?? 0, warnings = (d?.problems.length ?? 0) - errors + this.checks.length;
     const pages = d?.pages ? html`<span class=${limit && d.pages > limit ? 'la-over' : ''} title="Seitenzahl des letzten PDF${limit ? `, erlaubt ${limit}` : ''}">${d.pages}${limit ? ` / ${limit}` : ''} Seiten</span>` : nothing;
     setAppStatus(this, {
-      text: !d ? 'Kein Dokument' : this.busy && this.tex.state === 'loading' ? 'Übersetzen wartet auf TeX Live' : this.busy ? `Übersetze …${this.progress ? ' ' + this.progress : ''}` : errors ? `${errors} Fehler` : d.pdf ? 'Übersetzt' : 'Noch nicht übersetzt',
-      kind: this.busy ? 'busy' : errors ? 'error' : 'idle',
+      text: !d ? 'Kein Dokument' : this.busy && this.texMissing && this.tex.state === 'loading' ? 'Übersetzen wartet auf TeX Live' : this.busy ? `Übersetze …${this.progress ? ' ' + this.progress : ''}` : errors ? `${errors} Fehler` : d.pdf ? 'PDF fertig' : 'Noch nicht übersetzt',
+      kind: this.busy ? 'busy' : errors ? 'error' : d?.pdf ? 'ok' : 'idle',
       extra: html`<span class="la-tex-status la-tex-${this.tex.state}" title=${this.texLine()}>${this.tex.state === 'loading' ? html`<progress max=${this.tex.total || 1} value=${this.tex.loaded}></progress> ` : nothing}${this.tex.state === 'loading' ? this.texLine() : this.tex.state === 'ready' ? 'TeX Live bereit' : this.tex.state === 'error' ? html`TeX Live: Fehler <button @click=${() => void retryTex()}>Erneut versuchen</button>` : nothing}</span>${pages}${estimate}${words}<span>${warnings} Hinweise</span><span>${d?.profile?.title ?? ''}</span>`,
     });
     setAppRibbon(this, this.ribbon());
