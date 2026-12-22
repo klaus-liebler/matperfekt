@@ -127,7 +127,7 @@ export class LogicView extends LitElement {
     for (let k = Math.ceil((from - zero) / cap.rate / step); ; k++) {
       const x = (k * step * cap.rate + zero - from) / spp;
       if (x > w) break;
-      g.fillText(time(k * step), x + 3, top + 9);
+      g.fillText(time(k * step || 0), x + 3, top + 9);
     }
   }
   private step() { const raw = this.window().spp / analyzer.capture!.rate * 110, p10 = 10 ** Math.floor(Math.log10(raw)); return [1, 2, 5, 10].map(m => m * p10).find(s => s >= raw)!; }
