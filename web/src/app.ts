@@ -1,5 +1,6 @@
 // Einstieg: Anwendungsfenster aus @klaus-liebler/ui-shell (Ribbon, Statusleiste) mit einer einzigen
 // Oberfläche (workspaces/studio-app.ts). Welche Menüs es gibt, bestimmt die geöffnete Datei.
+import { analyzer } from './logic/analyzer';
 import type { PaperDoc } from './paper/paper-doc';
 import '@klaus-liebler/ui-shell/ui/base.css';
 import '@klaus-liebler/ui-shell/ui/components.css';
@@ -162,6 +163,8 @@ void shell.updateComplete.then(async () => {
     scope: () => modelApp.scope,
     /** Größe des Binärbilds für das Gerät oder die Fehlermeldung */
     device: () => { try { return deviceModel(model).image.length; } catch (e) { return (e as Error).message; } },
+    /** Logikanalysator (test/e2e-logic.mjs) */
+    logic: analyzer,
     /** Verbundenes Gerät (Tests: Pins einrichten, Firmware-Prüfung) */
     hw: () => connectedDevice(),
     /** Eingebautes Beispiel als neue Datei anlegen (fragt den Namen; früher Ribbon „Beispiele“, jetzt Startseite ohne Datei) */

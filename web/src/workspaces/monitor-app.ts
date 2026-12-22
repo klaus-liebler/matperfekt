@@ -20,6 +20,8 @@ import { Ppk2Device } from '../hw/ppk2';
 import { profiler } from '../hw/power-profiler';
 import './power-view';
 import './ppk2-view';
+import { analyzer } from '../logic/analyzer';
+import './logic-view';
 
 const listeners = new Set<() => void>();
 let connState: ConnectionState = 'closed';
@@ -56,7 +58,7 @@ export class MonitorApp extends LitElement implements WorkspaceApp {
   private bitrate = Number(localStorage.getItem('mp.can.bitrate')) || 500000;
   private listenOnly = false;
   /** Ansicht eines Leistungsmessers; bleibt nach dem Trennen stehen, damit die Messung noch gespeichert werden kann */
-  @state() private power?: 'c2' | 'ppk2';
+  @state() private power?: 'c2' | 'ppk2' | 'logic';
   /** Datenbitrate für CAN FD, 0: klassisches CAN */
   private dataBitrate = Number(localStorage.getItem('mp.can.dbitrate')) || 0;
 
@@ -69,6 +71,7 @@ export class MonitorApp extends LitElement implements WorkspaceApp {
     powerMeter.onChange(() => this.tick++);
     profiler.onLog = (s, level = 'info') => log('Power Profiler', s, level);
     profiler.onChange(() => this.tick++);
+    analyzer.onLog = (s, level = 'info') => log('Logikanalysator', s, level);
     // Alle Boards gleich: ohne aktuelle Firmware gleich der Dialog „Firmware aktualisieren“ mit dem Flash-Weg des Boards
     this.monitor.onOutdated = reason => void this.installFirmware(this.monitor?.board?.id, reason);
     this.monitor.onChange = () => {
@@ -130,7 +133,12 @@ export class MonitorApp extends LitElement implements WorkspaceApp {
       else log('Leistungsmesser', (e as Error).message, 'error');
     }
   }
-  private async closePower() { await powerMeter.disconnect(); this.power = profiler.connected ? 'ppk2' : undefined; }
+  private async closePower() { await powerMeter.disconnect(); this.power = this.others(); }
+  /** Ansicht eines anderen Messgeräts, das noch verbunden ist */
+  private others() { return powerMeter.connected ? 'c2' : profiler.connected ? 'ppk2' : analyzer.source ? 'logic' : undefined; }
+  /** Ansicht des Logikanalysators; verbunden wird dort (Gerät, Demo oder Datei) */
+  openLogic() { this.power = 'logic'; }
+  private async closeLogic() { await analyzer.disconnect(); this.power = this.others(); }
   /** Ansicht öffnen und das PPK2 verbinden. Aus dem Klick-Handler aufrufen. */
   async openProfiler() {
     this.power = 'ppk2';
@@ -144,7 +152,7 @@ export class MonitorApp extends LitElement implements WorkspaceApp {
       else log('Power Profiler', (e as Error).message, 'error');
     }
   }
-  private async closeProfiler() { await profiler.disconnect(); this.power = powerMeter.connected ? 'c2' : undefined; }
+  private async closeProfiler() { await profiler.disconnect(); this.power = this.others(); }
 
   async disconnectCan() { await canAdapter()?.close(); setCanAdapter(undefined); this.canChanged(); }
   private canChanged() { this.tick++; }
@@ -198,12 +206,15 @@ export class MonitorApp extends LitElement implements WorkspaceApp {
           { id: 'ppk2', label: 'Nordic PPK2', icon: 'watch', title: 'Power Profiler Kit II über Web Serial verbinden (Chrome/Edge): Strom mit 100 000 Werten/s, Energie je Ereignis an D0…D7', run: () => void this.openProfiler() },
           withIcon({ id: 'ppk2-off', label: 'PPK2 trennen', icon: 'stop', size: 'small', disabled: !profiler.connected, title: 'Ausgang aus, PPK2 freigeben; die Messung bleibt stehen', run: () => void profiler.disconnect() }),
         ] },
+        { label: 'Logik', commands: [
+          { id: 'logic', label: 'Logikanalysator', icon: 'watch', title: 'Saleae-Nachbau (FX2LP) über WebUSB (Chrome/Edge): 8 Kanäle bis 24 MHz, Trigger, Protokoll-Decoder', run: () => this.openLogic() },
+        ] },
       ] },
     ]);
   }
 
   render() {
     void this.tick;
-    return html`<div class="mon-live"><canvas id="live"></canvas></div><aside class="mon-params"></aside>${this.canView()}${this.power === 'c2' ? html`<power-view .close=${() => void this.closePower()}></power-view>` : this.power === 'ppk2' ? html`<ppk2-view .close=${() => void this.closeProfiler()}></ppk2-view>` : ''}`;
+    return html`<div class="mon-live"><canvas id="live"></canvas></div><aside class="mon-params"></aside>${this.canView()}${this.power === 'c2' ? html`<power-view .close=${() => void this.closePower()}></power-view>` : this.power === 'ppk2' ? html`<ppk2-view .close=${() => void this.closeProfiler()}></ppk2-view>` : this.power === 'logic' ? html`<logic-view .close=${() => void this.closeLogic()}></logic-view>` : ''}`;
   }
 }

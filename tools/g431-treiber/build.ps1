@@ -12,6 +12,8 @@
 #   - embedder.h verlangt nicht mehr WDK_DIR, LIBUSB0_DIR, LIBUSBK_DIR oder USER_DIR
 param(
   [string]$Libwdi = 'C:\repos\libwdi-1.5.1\libwdi-1.5.1',
+  # g431: STM32-Bootloader, la: Logikanalysator (Saleae-Nachbau)
+  [ValidateSet('g431', 'la')][string]$Ziel = 'g431',
   [string]$Out = (Join-Path $PSScriptRoot '..\..\web\public\tools')
 )
 $ErrorActionPreference = 'Stop'
@@ -39,6 +41,8 @@ $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
 if (-not $vs) { throw 'Visual Studio mit C++ nicht gefunden' }
 $vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvars64.bat'
 
+$name = "matperfekt-$Ziel-treiber.exe"
+$define = if ($Ziel -eq 'la') { '/DLOGIC_ANALYZER' } else { '' }
 $flags = '/nologo /O1 /MT /W3 /D_CRT_SECURE_NO_WARNINGS /D_WIN32 /D_WIN64 /DNDEBUG /I. /utf-8'
 $libs = 'setupapi.lib newdev.lib ole32.lib shell32.lib advapi32.lib crypt32.lib wintrust.lib user32.lib comctl32.lib'
 $cmd = @"
@@ -54,14 +58,14 @@ cl $flags embedder.c /Feembedder.exe || exit /b 1
 .\embedder.exe embedded.h || exit /b 1
 rem 3. libwdi und der Treiberhelfer
 cl $flags /DLIBWDI_STATIC /c libwdi.c libwdi_dlg.c logging.c pki.c tokenizer.c vid_data.c || exit /b 1
-cl $flags /DLIBWDI_STATIC "$here\main.c" libwdi.obj libwdi_dlg.obj logging.obj pki.obj tokenizer.obj vid_data.obj /Fe..\matperfekt-g431-treiber.exe /link /MANIFEST:EMBED /MANIFESTUAC:"level='requireAdministrator' uiAccess='false'" $libs || exit /b 1
+cl $flags /DLIBWDI_STATIC $define "$here\main.c" libwdi.obj libwdi_dlg.obj logging.obj pki.obj tokenizer.obj vid_data.obj /Fe..\$name /link /MANIFEST:EMBED /MANIFESTUAC:"level='requireAdministrator' uiAccess='false'" $libs || exit /b 1
 "@
 $bat = Join-Path $build 'build.cmd'
 Set-Content -Path $bat -Value $cmd -Encoding oem
 cmd /c "`"$bat`""
 if ($LASTEXITCODE -ne 0) { throw "Bauen fehlgeschlagen ($LASTEXITCODE)" }
 
-$exe = Join-Path $build 'matperfekt-g431-treiber.exe'
+$exe = Join-Path $build $name
 New-Item -ItemType Directory $Out -Force | Out-Null
 Copy-Item $exe $Out -Force
 $hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()

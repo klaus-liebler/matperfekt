@@ -48,7 +48,7 @@ rto5s holt beim Konfigurieren auch wolfSSL (GPLv3 oder kommerziell). Die MatPerf
 
 | Bibliothek | Wofür | Lizenz |
 |---|---|---|
-| [libwdi](https://github.com/pbatard/libwdi) 1.5.1, Copyright Pete Batard und andere | G431-Treiberhelfer (`tools/g431-treiber`, `web/public/tools/matperfekt-g431-treiber.exe`): WinUSB für den Bootloader 0483:DF11 | LGPL-3.0-or-later |
+| [libwdi](https://github.com/pbatard/libwdi) 1.5.1, Copyright Pete Batard und andere | G431-Treiberhelfer (`tools/g431-treiber`, `web/public/tools/matperfekt-g431-treiber.exe`): WinUSB für den Bootloader 0483:DF11; ebenso der Helfer für den Logikanalysator 0925:3881 (`matperfekt-la-treiber.exe`) | LGPL-3.0-or-later |
 
 libwdi ist statisch in den Treiberhelfer gelinkt und leicht geändert (WinUSB ohne WDK und ohne Microsoft-Coinstaller,
 `tools/g431-treiber/patch.ps1`, `winusb.inf.in`). Der Treiberhelfer selbst steht ebenfalls unter LGPL-3.0-or-later; der

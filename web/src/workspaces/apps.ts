@@ -235,6 +235,15 @@ export const APPS: MatApp[] = [
     },
   },
   {
+    id: 'logikanalysator', title: 'Logikanalysator', group: 'Messen', available: true,
+    description: 'Digitale Signale mit einem Saleae-Nachbau (FX2LP) aufnehmen: 8 Kanäle bis 24 MHz, Trigger, Cursor, Protokoll-Decoder, sigrok-Dateien (WebUSB, nur Chrome oder Edge). Demo ohne Gerät',
+    icon: `<rect x="3" y="4" width="26" height="24" rx="2.5" fill="#fff" stroke="${SD}" stroke-width="1.5"/><path d="M6 12h3V7h5v5h4V7h3v5h5" fill="none" stroke="${B}" stroke-width="2"/><path d="M6 19h6v-4h8v4h6" fill="none" stroke="${G}" stroke-width="2"/><rect x="6" y="22" width="9" height="4" rx="1" fill="${O}" stroke="${OD}"/><rect x="17" y="22" width="9" height="4" rx="1" fill="${O}" stroke="${OD}"/>`,
+    start: () => {
+      documents.activate(documents.active('device') ?? new DeviceDoc());
+      return document.querySelector<MonitorApp>('monitor-app')!.openLogic();
+    },
+  },
+  {
     id: 'lernen', title: 'Lernen', group: 'Lernen', available: true,
     description: 'Alle Lerninhalte: Kursübersicht, Kurse mit Fortschritt, Regelungstechnik-Labor, Lernpanel, Fortschritt exportieren/importieren',
     icon: `<path d="M3 12l13-6 13 6-13 6z" fill="${B}" stroke="${BD}" stroke-width="1.5" stroke-linejoin="round"/><path d="M9 15v6c4 3 10 3 14 0v-6" fill="#fff" stroke="${SD}" stroke-width="1.5"/><path d="M27 13v8" stroke="${O}" stroke-width="2"/><circle cx="27" cy="22" r="1.8" fill="${O}"/>`,

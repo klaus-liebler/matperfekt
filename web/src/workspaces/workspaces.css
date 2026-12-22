@@ -11,11 +11,11 @@ monitor-app:not([hidden]) { display: grid !important; }
 monitor-app { grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: minmax(0, 1fr) auto; }
 monitor-app .mon-params { grid-row: 1 / span 2; grid-column: 2; }
 /* Leistungsmesser (power-view.ts, ppk2-view.ts): unter dem Live-Bild, ohne Board allein */
-:is(power-view, ppk2-view) { grid-row: 3; grid-column: 1; height: 55vh; display: flex; flex-direction: column; min-height: 0; min-width: 0; border-top: 1px solid var(--ui-color-border); background: var(--ui-color-bg-surface); }
+:is(power-view, ppk2-view, logic-view) { grid-row: 3; grid-column: 1; height: 55vh; display: flex; flex-direction: column; min-height: 0; min-width: 0; border-top: 1px solid var(--ui-color-border); background: var(--ui-color-bg-surface); }
 monitor-app.mon-power-only { grid-template-rows: auto minmax(0, 1fr); }
 monitor-app.mon-power-only > :is(.mon-live, .mon-params) { display: none; }
 monitor-app.mon-power-only > .can-trace { grid-row: 1; grid-column: 1 / -1; }
-monitor-app.mon-power-only > :is(power-view, ppk2-view) { grid-row: 2; grid-column: 1 / -1; height: auto; }
+monitor-app.mon-power-only > :is(power-view, ppk2-view, logic-view) { grid-row: 2; grid-column: 1 / -1; height: auto; }
 .pw-values { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 8px; }
 .pw-value { min-width: 7em; padding: 4px 10px; border: 1px solid var(--ui-color-border); border-radius: 6px; font-size: 12px; color: var(--ui-color-text-muted); }
 .pw-value b { display: block; font-size: 20px; color: var(--ui-color-text-primary); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -55,6 +55,29 @@ ppk2-view .pw-plot canvas { cursor: crosshair; touch-action: none; }
 .ppk-events .ppk-on { background: var(--ui-color-accent-soft); }
 .ppk-events input { width: 9em; }
 .ppk-hint { margin: 0; padding: 8px; font-size: 13px; color: var(--ui-color-text-muted); }
+/* Logikanalysator (logic-view.ts) */
+.la-info { display: flex; gap: 6px; flex-wrap: wrap; min-height: 1.5em; padding: 2px 8px; font-size: 13px; font-variant-numeric: tabular-nums; border-bottom: 1px solid var(--ui-color-border); }
+.la-info span { margin-left: auto; color: var(--ui-color-text-muted); }
+.la-main { flex: 1; min-height: 100px; overflow-y: auto; display: grid; grid-template-columns: 230px minmax(0, 1fr); align-content: start; }
+.la-left { border-right: 1px solid var(--ui-color-border); font-size: 12px; }
+.la-left * { box-sizing: border-box; }
+.la-head { position: sticky; top: 0; z-index: 1; background: var(--ui-color-bg-surface); display: flex; justify-content: space-between; align-items: center; padding: 0 32px 0 8px; color: var(--ui-color-text-muted); }
+.la-ch { display: flex; align-items: center; gap: 4px; padding: 0 4px; border-bottom: 1px solid var(--ui-color-border); }
+.la-ch i { flex: none; width: 18px; line-height: 18px; border-radius: 3px; color: #fff; font-style: normal; font-weight: 700; text-align: center; }
+.la-ch input { flex: 1; min-width: 0; }
+.la-ch .la-trigger { width: 56px; }
+.la-ch button { border: 0; background: none; color: var(--ui-color-text-muted); cursor: pointer; }
+.la-dec { display: flex; justify-content: space-between; padding: 0 6px 0 8px; border-bottom: 1px solid var(--ui-color-border); cursor: pointer; overflow: hidden; }
+.la-dec.on { background: var(--ui-color-accent-soft); }
+.la-dec small { display: block; line-height: 20px; text-align: right; color: var(--ui-color-text-muted); }
+.la-plot { min-width: 0; }
+.la-plot canvas { display: block; width: 100%; cursor: grab; touch-action: none; }
+.la-panel { flex: 0 1 auto; max-height: 45%; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--ui-color-border); }
+.la-list { overflow: auto; }
+.la-list tbody tr { cursor: pointer; font-variant-numeric: tabular-nums; }
+.la-error td { color: #dc2626; }
+.la-num { width: 6em; }
+.la-note { margin: 0; padding: 4px 8px; font-size: 13px; color: var(--ui-color-warn-text, #92400e); }
 /* CAN-Trace unter dem Live-Bild (ui/can-trace.ts) */
 .can-trace { grid-row: 2; grid-column: 1; max-height: 40vh; display: flex; flex-direction: column; border-top: 1px solid var(--ui-color-border); background: var(--ui-color-bg-subtle); min-height: 0; }
 .can-bar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 4px 8px; font-size: 13px; }
