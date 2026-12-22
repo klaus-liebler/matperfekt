@@ -54,6 +54,7 @@ Test: `web/test/e2e-start-window.mjs`.
 | USB-Leistungsmesser ALIENTEK C2 (App mit Filtern, Grenz-, Warn- und Alarmlinien, Block, Protokoll) | [docs/alientek-c2.md](docs/alientek-c2.md) |
 | Nordic Power Profiler Kit II (PPK2): Strom mit 100 kS/s, Energie je Ereignis an D0…D7 (HW-Test ausstehend) | [docs/ppk2.md](docs/ppk2.md) |
 | Logikanalysator (Saleae-Nachbau FX2LP): 8 Kanäle bis 24 MHz, Trigger, Protokoll-Decoder, sigrok-Dateien (HW-Test im Browser ausstehend) | [docs/logikanalysator.md](docs/logikanalysator.md) |
+| Oszilloskop: zwei Kanäle, Trigger, Messwerte, 3D-Spektrum (bisher nur nachgebildete Signale, noch ohne Gerät) | [docs/oszilloskop.md](docs/oszilloskop.md) |
 | `.m`-Import (MATLAB → C#) | [docs/m-import.md](docs/m-import.md) |
 | Tutorials (Regelungstechnik-Labor) und Animation | [docs/tutorial.md](docs/tutorial.md), [docs/animation.md](docs/animation.md) |
 | Modelle und eigene C#-Blöcke auf dem Gerät | [docs/codeerzeugung.md](docs/codeerzeugung.md) |

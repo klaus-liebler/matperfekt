@@ -22,6 +22,8 @@ import './power-view';
 import './ppk2-view';
 import { analyzer } from '../logic/analyzer';
 import './logic-view';
+import { oscilloscope } from '../osc/oscilloscope';
+import './osc-view';
 
 const listeners = new Set<() => void>();
 let connState: ConnectionState = 'closed';
@@ -58,7 +60,7 @@ export class MonitorApp extends LitElement implements WorkspaceApp {
   private bitrate = Number(localStorage.getItem('mp.can.bitrate')) || 500000;
   private listenOnly = false;
   /** Ansicht eines Leistungsmessers; bleibt nach dem Trennen stehen, damit die Messung noch gespeichert werden kann */
-  @state() private power?: 'c2' | 'ppk2' | 'logic';
+  @state() private power?: 'c2' | 'ppk2' | 'logic' | 'osc';
   /** Datenbitrate für CAN FD, 0: klassisches CAN */
   private dataBitrate = Number(localStorage.getItem('mp.can.dbitrate')) || 0;
 
@@ -72,6 +74,7 @@ export class MonitorApp extends LitElement implements WorkspaceApp {
     profiler.onLog = (s, level = 'info') => log('Power Profiler', s, level);
     profiler.onChange(() => this.tick++);
     analyzer.onLog = (s, level = 'info') => log('Logikanalysator', s, level);
+    oscilloscope.onLog = (s, level = 'info') => log('Oszilloskop', s, level);
     // Alle Boards gleich: ohne aktuelle Firmware gleich der Dialog „Firmware aktualisieren“ mit dem Flash-Weg des Boards
     this.monitor.onOutdated = reason => void this.installFirmware(this.monitor?.board?.id, reason);
     this.monitor.onChange = () => {
@@ -135,9 +138,12 @@ export class MonitorApp extends LitElement implements WorkspaceApp {
   }
   private async closePower() { await powerMeter.disconnect(); this.power = this.others(); }
   /** Ansicht eines anderen Messgeräts, das noch verbunden ist */
-  private others() { return powerMeter.connected ? 'c2' : profiler.connected ? 'ppk2' : analyzer.source ? 'logic' : undefined; }
+  private others() { return powerMeter.connected ? 'c2' : profiler.connected ? 'ppk2' : analyzer.source ? 'logic' : oscilloscope.source ? 'osc' : undefined; }
   /** Ansicht des Logikanalysators; verbunden wird dort (Gerät, Demo oder Datei) */
   openLogic() { this.power = 'logic'; }
+  /** Ansicht des Oszilloskops (bisher nur nachgebildetes Signal) */
+  openScope() { this.power = 'osc'; }
+  private async closeScope() { await oscilloscope.disconnect(); this.power = this.others(); }
   private async closeLogic() { await analyzer.disconnect(); this.power = this.others(); }
   /** Ansicht öffnen und das PPK2 verbinden. Aus dem Klick-Handler aufrufen. */
   async openProfiler() {
@@ -209,12 +215,15 @@ export class MonitorApp extends LitElement implements WorkspaceApp {
         { label: 'Logik', commands: [
           { id: 'logic', label: 'Logikanalysator', icon: 'watch', title: 'Saleae-Nachbau (FX2LP) über WebUSB (Chrome/Edge): 8 Kanäle bis 24 MHz, Trigger, Protokoll-Decoder', run: () => this.openLogic() },
         ] },
+        { label: 'Oszilloskop', commands: [
+          { id: 'osc', label: 'Oszilloskop', icon: 'watch', title: 'Zwei Kanäle mit Trigger, Messwerten und 3D-Spektrum; bisher nur nachgebildete Signale', run: () => this.openScope() },
+        ] },
       ] },
     ]);
   }
 
   render() {
     void this.tick;
-    return html`<div class="mon-live"><canvas id="live"></canvas></div><aside class="mon-params"></aside>${this.canView()}${this.power === 'c2' ? html`<power-view .close=${() => void this.closePower()}></power-view>` : this.power === 'ppk2' ? html`<ppk2-view .close=${() => void this.closeProfiler()}></ppk2-view>` : this.power === 'logic' ? html`<logic-view .close=${() => void this.closeLogic()}></logic-view>` : ''}`;
+    return html`<div class="mon-live"><canvas id="live"></canvas></div><aside class="mon-params"></aside>${this.canView()}${this.power === 'c2' ? html`<power-view .close=${() => void this.closePower()}></power-view>` : this.power === 'ppk2' ? html`<ppk2-view .close=${() => void this.closeProfiler()}></ppk2-view>` : this.power === 'logic' ? html`<logic-view .close=${() => void this.closeLogic()}></logic-view>` : this.power === 'osc' ? html`<osc-view .close=${() => void this.closeScope()}></osc-view>` : ''}`;
   }
 }

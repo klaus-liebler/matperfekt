@@ -244,6 +244,15 @@ export const APPS: MatApp[] = [
     },
   },
   {
+    id: 'oszilloskop', title: 'Oszilloskop', group: 'Messen', available: true,
+    description: 'Zwei Kanäle mit Trigger und Messwerten, dazu das Spektrum als 3D-Verlauf über der Zeit. Bisher nur mit nachgebildeten Signalen, noch ohne Gerät',
+    icon: `<rect x="3" y="4" width="26" height="24" rx="2.5" fill="#fff" stroke="${SD}" stroke-width="1.5"/><rect x="6" y="7" width="20" height="13" rx="1" fill="${SD}"/><path d="M7 13.5c1.6-6 3.2-6 4.8 0s3.2 6 4.8 0 3.2-6 4.8 0 2.6 5 3.6 3" fill="none" stroke="${O}" stroke-width="1.8"/><circle cx="9" cy="24" r="1.7" fill="${B}"/><circle cx="15" cy="24" r="1.7" fill="${G}"/><path d="M20 24h6" stroke="${S}" stroke-width="2"/>`,
+    start: () => {
+      documents.activate(documents.active('device') ?? new DeviceDoc());
+      return document.querySelector<MonitorApp>('monitor-app')!.openScope();
+    },
+  },
+  {
     id: 'lernen', title: 'Lernen', group: 'Lernen', available: true,
     description: 'Alle Lerninhalte: Kursübersicht, Kurse mit Fortschritt, Regelungstechnik-Labor, Lernpanel, Fortschritt exportieren/importieren',
     icon: `<path d="M3 12l13-6 13 6-13 6z" fill="${B}" stroke="${BD}" stroke-width="1.5" stroke-linejoin="round"/><path d="M9 15v6c4 3 10 3 14 0v-6" fill="#fff" stroke="${SD}" stroke-width="1.5"/><path d="M27 13v8" stroke="${O}" stroke-width="2"/><circle cx="27" cy="22" r="1.8" fill="${O}"/>`,
