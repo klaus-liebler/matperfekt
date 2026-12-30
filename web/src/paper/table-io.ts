@@ -2,6 +2,7 @@
 // Unterstützt: Spaltentypen l, c, r, p/m/b{Breite} (auch |, @{…}, !{…}, >{…}, <{…} bleiben im Spaltenformat erhalten),
 // Linien \toprule, \midrule, \bottomrule, \hline, \cmidrule…, \addlinespace…, optionaler Abstand nach \\ ([2pt]),
 // Auszeichnungen, Formeln, Zitate und ~ in den Zellen, Unterschrift und Label vor oder nach der Tabelle, \centering.
+// Text unter der tabular (Legende, etwa \vspace{2pt}\raggedright\footnotesize\textsuperscript{a}…) mit den Satzbefehlen davor.
 // Was darüber hinausgeht (\multicolumn, \multirow, verschachtelte Tabellen, weiterer Inhalt in der Umgebung), bleibt LaTeX-Block.
 import { groupEnd, parseInline, serializeInline } from './latex-io';
 import type { PmNode } from './schema';
@@ -115,6 +116,29 @@ function parseRows(body: string, ncols: number): { rows: PmNode[]; bottom: strin
 const SIZE = /^\\(tiny|scriptsize|footnotesize|small|normalsize|large|Large|LARGE|huge|Huge)(?![A-Za-z])/;
 export const TABLE_SIZES = ['tiny', 'scriptsize', 'footnotesize', 'small', 'normalsize', 'large', 'Large', 'LARGE', 'huge', 'Huge'];
 
+/** Satzbefehle vor der Legende: Abstand, Ausrichtung, Schriftgröße, Absatz */
+const NOTE_PRE = /^(?:\s+|\\(?:par|smallskip|medskip|bigskip|noindent|raggedright|raggedleft|centering|justifying|tiny|scriptsize|footnotesize|small|normalsize|itshape|strut)(?![A-Za-z])|\\vspace\*?\{[^{}]*\}|\\\\(?:\[[^\]]*\])?)*/;
+
+/** Legende am Anfang von s (Text hinter der tabular bis \caption, \label oder zum Ende) → Text, Satzbefehle davor und danach, Rest */
+export function takeNote(s: string): { note: string; pre: string; post: string; rest: string } | null {
+  let end = s.length;
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] === '\\') { if (/^\\(caption|label)\s*[[{]/.test(s.slice(i, i + 12))) { end = i; break; } i++; continue; }
+    if (s[i] === '{') { const e = groupEnd(s, i); if (e < 0) return null; i = e - 1; }
+  }
+  const part = s.slice(0, end), text = part.trimEnd();
+  let pre = NOTE_PRE.exec(text)![0], note = text.slice(pre.length), post = /\n\s*\n/.test(part.slice(text.length)) && end < s.length ? '\n' : '';
+  // {\footnotesize …}: die Klammern gehören zum Satz
+  if (note[0] === '{' && groupEnd(note, 0) === note.length) {
+    const inner = NOTE_PRE.exec(note.slice(1))![0];
+    pre += '{' + inner; note = note.slice(1 + inner.length, -1); post = '}' + post;
+  }
+  if (!note.trim() || /\\(begin|end|input|includegraphics|item)\b/.test(note) || !parseInline(note)) return null;
+  // Leerraum davor: nur ob dort ein Absatz endet
+  const ws = /^\s*/.exec(pre)![0];
+  return { note, pre: (/\n\s*\n/.test(ws) ? '\n' : '') + pre.slice(ws.length), post, rest: s.slice(end) };
+}
+
 /** \begin{table}…\end{table} → Knoten „table“ oder null (dann LaTeX-Block) */
 export function parseTable(src: string, star: boolean): PmNode | null {
   problem = '';
@@ -136,10 +160,11 @@ export function parseTable(src: string, star: boolean): PmNode | null {
   if (!parsed) return null;
   // Rest um die tabular: \centering, Schriftgröße, \caption{…}, \label{…}; sonst nichts
   let before = body.slice(0, tb), after = body.slice(te + '\\end{tabular}'.length);
-  const attrs: Record<string, any> = { placement, star, spec, caption: null, label: '', captionTop: true, centering: false, bottom: parsed.bottom };
+  const attrs: Record<string, any> = { placement, star, spec, caption: null, label: '', captionTop: true, centering: false, bottom: parsed.bottom, note: null, notePre: '', notePost: '', noteFirst: false };
   const take = (part: 'before' | 'after') => {
     let s = part === 'before' ? before : after;
     for (;;) {
+      const lead = s;
       s = s.trimStart();
       if (s.startsWith('\\centering')) { attrs.centering = true; s = s.slice(10); continue; }
       const size = SIZE.exec(s);
@@ -151,6 +176,8 @@ export function parseTable(src: string, star: boolean): PmNode | null {
       }
       const l = /^\\label\{([^{}]*)\}/.exec(s);
       if (l) { attrs.label = l[1]; s = s.slice(l[0].length); continue; }
+      const n = part === 'after' && s && attrs.note === null ? takeNote(lead) : null;
+      if (n) { Object.assign(attrs, { note: n.note, notePre: n.pre, notePost: n.post, noteFirst: attrs.caption === null && !attrs.label }); s = n.rest; continue; }
       break;
     }
     if (part === 'before') before = s; else after = s;
@@ -177,7 +204,9 @@ export function tableCanonical(n: PmNode): string {
   }
   for (const rule of a.bottom ?? []) lines.push(`    ${rule}`);
   lines.push('  \\end{tabular}');
-  const out = a.captionTop ? [...head, ...cap, ...label, ...lines] : [...head, ...lines, ...cap, ...label];
+  // Leerzeile davor (Absatzende) steht als \n am Anfang von notePre
+  const pre: string = a.notePre ?? '', note = a.note?.trim() ? [`${pre.startsWith('\n') ? '\n' : ''}  ${pre.replace(/^\n/, '')}${a.note}${a.notePost ?? ''}`] : [];
+  const out = a.captionTop ? [...head, ...cap, ...label, ...lines, ...note] : a.noteFirst ? [...head, ...lines, ...note, ...cap, ...label] : [...head, ...lines, ...cap, ...label, ...note];
   return [...out, `\\end{${env}}`].join('\n');
 }
 

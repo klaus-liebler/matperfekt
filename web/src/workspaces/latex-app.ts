@@ -16,7 +16,8 @@ import { download } from '../project/browser-folders';
 import { zipStore } from '../project/zip';
 import { log } from '../log';
 import { PaperDoc, SideText } from '../paper/paper-doc';
-import { PaperEditor } from '../paper/editor-view';
+import { PaperEditor, type InputPreview } from '../paper/editor-view';
+import { inputPath, previewFile, readInputFigure } from '../paper/input-figure';
 import { compilePaper, preloadPaper } from '../paper/compile';
 import { onTexProgress, onTexStatus, retryTex, texStatus, type TexStatus } from '../paper/tex-engine';
 import { mb } from '../paper/tex-download';
@@ -130,6 +131,7 @@ export class LatexApp extends LitElement implements WorkspaceApp {
       changed: () => this.edited(),
       selection: () => { this.tick++; },
       image: f => this.image(f),
+      input: f => this.inputFigure(f),
       importImages: files => this.importImages(files),
       bibLabel: k => { const e = this.bibEntries().find(x => x.key === k); return e && bibLabel(e); },
       get titleCommands() { return app.doc?.profile?.titleCommands ?? ['title', 'subtitle', 'runningtitle', 'author', 'affil']; },
@@ -432,6 +434,7 @@ export class LatexApp extends LitElement implements WorkspaceApp {
     const d = this.doc;
     if (!d?.file || !path.startsWith(d.folder)) return;
     if (path === d.folder + VALUES_FILE) { await d.readValues(); this.editor?.setValues(d.values); }
+    this.images.clear();
     this.editor?.refreshImages();
     this.externalCompile();
   }
@@ -477,7 +480,7 @@ export class LatexApp extends LitElement implements WorkspaceApp {
   }
 
   // ── Bilder ──
-  private image(file: string): Promise<string | undefined> {
+  private image(file: string, pdfWidth = 600): Promise<string | undefined> {
     const d = this.doc;
     if (!d || !file) return Promise.resolve(undefined);
     let p = this.images.get(file);
@@ -488,7 +491,7 @@ export class LatexApp extends LitElement implements WorkspaceApp {
           const path = d.folder + c;
           if (!project.files.includes(path)) continue;
           const f = await project.readFile(path);
-          if (/\.pdf$/i.test(c)) return pdfThumbnail(new Uint8Array(await f.arrayBuffer()), 600);
+          if (/\.pdf$/i.test(c)) return pdfThumbnail(new Uint8Array(await f.arrayBuffer()), pdfWidth);
           return URL.createObjectURL(f);
         }
         return undefined;
@@ -496,6 +499,18 @@ export class LatexApp extends LitElement implements WorkspaceApp {
       this.images.set(file, p);
     }
     return p;
+  }
+
+  /** Mit \input eingebundenes Bild (TikZ-Datei): Angaben aus der Datei und Vorschaubild; undefined, wenn sie kein Bild enthält */
+  private async inputFigure(name: string): Promise<InputPreview | undefined> {
+    const d = this.doc;
+    if (!d) return undefined;
+    const files = project.files.filter(f => f.startsWith(d.folder)).map(f => f.slice(d.folder.length)), path = inputPath(name, files);
+    if (!path) return undefined;
+    const fig = readInputFigure(await project.read(d.folder + path));
+    if (!fig) return undefined;
+    const image = fig.image || previewFile(path, files);
+    return { ...fig, file: path, url: image ? await this.image(image, 1400) : undefined };
   }
 
   private async importImages(files: File[]): Promise<string[]> {

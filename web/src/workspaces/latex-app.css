@@ -199,6 +199,24 @@ latex-app:not([hidden]) { display: flex !important; }
 .pp-table table.pp-size-large { font-size: 1.2em; } .pp-table table.pp-size-Large { font-size: 1.44em; }
 .pp-table table.pp-size-LARGE { font-size: 1.73em; } .pp-table table.pp-size-huge, .pp-table table.pp-size-Huge { font-size: 2.07em; }
 .pp-raw[title] { cursor: help; }
+/* Legende unter der tabular: gesetzt, beim Klick als LaTeX-Text */
+.pp-table-note { max-width: 92%; margin: 4px auto; font-size: .75em; text-align: left; }
+.pp-table-note > div { cursor: text; }
+.pp-table-note > .pp-code, .pp-table-note.pp-editing > div { display: none; }
+.pp-table-note.pp-editing > .pp-code { display: block; border: 1px solid #3b82f6; border-radius: 3px; }
+/* Mit \input eingebundene Bilder (paper/input-figure.ts): Vorschaubild über dem Quelltext */
+.pp-raw.pp-has-inputs { background: transparent; }
+.pp-raw.pp-has-inputs::before { content: none; }
+.pp-raw.pp-has-inputs:not(.pp-code-closed) > .pp-code { border-top: 1px dashed #cbd5e1; }
+.pp-inputs { padding: 8px 6px 4px; text-align: center; }
+.pp-inputs > button { font: 12px var(--ui-font-sans, sans-serif); padding: 2px 8px; border: 1px solid #cbd5e1; border-radius: 3px; background: #fff; color: #334155; cursor: pointer; }
+.pp-input { margin-bottom: 1em; cursor: default; }
+.pp-input img { max-width: 100%; }
+.pp-input-none { padding: 1.2em; background: #f1f5f9; color: #64748b; font: 12px var(--ui-font-sans, sans-serif); }
+.pp-input-caption { counter-increment: fig; font-size: .85em; margin: 4px 0 8px; }
+.pp-input-caption::before { content: 'Bild ' counter(fig) ': '; font-weight: 700; }
+/* \glqq, \grqq: Zeichen wie im Text */
+.pp-chip.pp-glyph { font-family: inherit; font-size: inherit; color: inherit; background: none; padding: 0; }
 
 /* Kommentare (todonotes, paper/comment-rail.ts): Marke im Text, Sprechblasen rechts neben dem Blatt */
 .la-sheet.pp-has-rail { width: min(820px, calc(100% * var(--la-zoom, 1) - 308px)); margin-left: max(18px, calc(50% - 410px - 140px)); margin-right: 290px; }

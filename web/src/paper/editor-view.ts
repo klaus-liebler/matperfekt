@@ -14,7 +14,9 @@ import { liftListItem, sinkListItem, splitListItem, wrapInList } from 'prosemirr
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
 import { promptDialog } from '@klaus-liebler/ui-shell/shell/dialogs.ts';
-import { groupEnd, parse, serialize } from './latex-io';
+import { glyphOf } from './glyphs';
+import { captionOf, inputsOf, onlyInputs, type InputFigure } from './input-figure';
+import { groupEnd, parse, parseInline, serialize } from './latex-io';
 import { newTable, specColumns, specInsert, specRemove, widthShare } from './table-io';
 import { schema } from './schema';
 import { CommentRail, todosOf } from './comment-rail';
@@ -24,6 +26,9 @@ import { PhotoPanel, widthShareOf } from './photo-marks-view';
 
 const N = schema.nodes, M = schema.marks;
 
+/** Mit \input eingebundenes Bild: Angaben aus der Datei und Vorschaubild (ohne url: keins gefunden) */
+export interface InputPreview extends InputFigure { file: string; url?: string }
+
 /** Was die Ansicht von außen braucht */
 export interface EditorContext {
   /** Dokument geändert (Text danach mit text() holen) */
@@ -32,6 +37,8 @@ export interface EditorContext {
   selection(): void;
   /** Bild des Papers laden (Pfad relativ zum Paper-Ordner, ohne Endung möglich): Bild-URL oder undefined */
   image(file: string): Promise<string | undefined>;
+  /** Mit \input{name} eingebundenes Bild; undefined: Datei fehlt oder enthält kein Bild */
+  input(name: string): Promise<InputPreview | undefined>;
   /** Bilddateien (Ablegen, Einfügen aus der Zwischenablage) ins Paper übernehmen: Pfade relativ zum Paper-Ordner */
   importImages(files: File[]): Promise<string[]>;
   /** Literaturliste: Schlüssel → Kurzbeschreibung (Tooltip der Zitate) */
@@ -56,6 +63,26 @@ function renderMath(el: HTMLElement, tex: string, display: boolean, env = 'equat
   const src = multi ? `\\begin{${env.startsWith('gather') ? 'gathered' : 'aligned'}}${body}\\end{${env.startsWith('gather') ? 'gathered' : 'aligned'}}` : body;
   try { katex.render(src, el, { displayMode: display, throwOnError: true, strict: 'ignore', macros: { ...mathMacros } }); el.classList.remove('pp-math-error'); }
   catch (e) { el.textContent = tex || ' '; el.classList.add('pp-math-error'); el.title = (e as Error).message; }
+}
+
+/** Kurzen LaTeX-Text (Unterschrift, Legende) nur zum Lesen darstellen */
+function renderTex(el: HTMLElement, tex: string) {
+  const nodes = parseInline(tex);
+  if (!nodes) { el.textContent = tex; return; }
+  const TAG: Record<string, string> = { bold: 'strong', italic: 'em', underline: 'u', code: 'code', sup: 'sup', sub: 'sub' };
+  el.replaceChildren(...nodes.map(n => {
+    const a = n.attrs ?? {};
+    let e: Node;
+    if (n.type === 'math_inline') { const s = document.createElement('span'); renderMath(s, a.tex, false); e = s; }
+    else if (n.type === 'hard_break') e = document.createElement('br');
+    else e = document.createTextNode(n.type === 'text' ? n.text! : n.type === 'cite' ? `[${a.keys}]` : n.type === 'ref' ? `→ ${a.key}` : n.type === 'url' ? a.url : n.type === 'raw_inline' ? glyphOf(a.tex) ?? a.tex : '');
+    for (const m of [...n.marks ?? []].reverse()) {
+      const w = document.createElement(TAG[m.type] ?? 'span');
+      if (m.type === 'smallcaps') w.className = 'pp-sc';
+      w.append(e); e = w;
+    }
+    return e;
+  }));
 }
 
 /** Auswahl hinter/vor einen Block legen (Pfeiltasten aus einem Quelltextfeld heraus) */
@@ -115,6 +142,9 @@ abstract class Block implements NodeView {
 class RawView extends Block {
   private ta: HTMLTextAreaElement & { resize(): void };
   private photo?: PhotoPanel;
+  /** Vorschau der mit \input eingebundenen Bilder */
+  private inputs = document.createElement('div');
+  private shownInputs = '';
   constructor(node: PNode, view: EditorView, getPos: () => number | undefined, private ctx: EditorContext) {
     super(node, view, getPos, 'pp-raw');
     this.dom.dataset.title = node.attrs.why ? 'LaTeX ⓘ' : 'LaTeX';
@@ -124,7 +154,60 @@ class RawView extends Block {
     this.dom.append(this.ta);
     this.showPhoto();
     if (this.photo) this.dom.classList.add('pp-code-closed');
+    this.inputs.className = 'pp-inputs';
+    this.showInputs();
     imageViews.add(this);
+  }
+  /** Bilder aus \input{…}: Vorschaubild und Unterschrift über dem Quelltext; besteht der Block nur daraus, ist er zugeklappt */
+  private showInputs(force = false) {
+    const text: string = this.node.attrs.text, names = this.photo ? [] : inputsOf(text), key = names.length ? text : '';
+    if (key === this.shownInputs && !force) return;
+    this.shownInputs = key;
+    void Promise.all(names.map(n => this.ctx.input(n).catch(() => undefined))).then(found => {
+      if (this.shownInputs !== key) return;
+      const figs = found.filter(f => f !== undefined), own = captionOf(text);
+      const had = this.dom.classList.contains('pp-has-inputs');
+      this.inputs.replaceChildren(...figs.map(f => this.inputDom(own.caption ? { ...f, caption: '' } : f)));
+      if (figs.length && own.caption) this.inputs.append(this.captionDom(own.caption, own.label));
+      if (figs.length) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.textContent = 'LaTeX'; b.title = 'Quelltext des Blocks zeigen oder verbergen';
+        b.addEventListener('click', () => { if (!this.dom.classList.toggle('pp-code-closed')) { this.ta.resize(); this.ta.focus(); } });
+        this.inputs.append(b);
+        if (!this.inputs.isConnected || this.inputs.parentElement !== this.dom) this.dom.prepend(this.inputs);
+      } else this.inputs.remove();
+      this.dom.classList.toggle('pp-has-inputs', figs.length > 0);
+      // Zuklappen nur beim ersten Zeigen, nicht während jemand im Quelltext schreibt; ohne Bilder muss er erreichbar bleiben
+      if (!this.photo && !figs.length) this.dom.classList.remove('pp-code-closed');
+      else if (!had && figs.length === names.length && figs.every(f => f.url) && onlyInputs(text) && document.activeElement !== this.ta) this.dom.classList.add('pp-code-closed');
+    });
+  }
+  private captionDom(caption: string, label: string) {
+    const c = document.createElement('div'), t = document.createElement('span');
+    c.className = 'pp-input-caption';
+    renderTex(t, caption);
+    c.append(t);
+    if (label) c.title = `Label ${label}`;
+    return c;
+  }
+  private inputDom(f: InputPreview) {
+    const d = document.createElement('div');
+    d.className = 'pp-input';
+    if (f.url) {
+      const img = document.createElement('img');
+      img.src = f.url; img.alt = f.file; img.draggable = false;
+      const share = widthShareOf(f.width);
+      if (share) img.style.width = `${share * 100}%`;
+      d.append(img);
+    } else {
+      const m = document.createElement('div');
+      m.className = 'pp-input-none';
+      m.textContent = `${f.file}: kein Vorschaubild. Ein PDF oder PNG gleichen Namens im Ordner des Papers erscheint hier.`;
+      d.append(m);
+    }
+    d.title = `Eingebunden aus ${f.file}; Bild und Unterschrift stehen dort`;
+    if (f.caption) d.append(this.captionDom(f.caption, f.label));
+    return d;
   }
   private showPhoto() {
     if (!this.photo) {
@@ -146,9 +229,10 @@ class RawView extends Block {
   refresh() {
     if (this.ta.value !== this.node.attrs.text) { this.ta.value = this.node.attrs.text; this.ta.resize(); }
     this.showPhoto();
+    this.showInputs();
   }
   /** Bild neu laden (Datei geändert) */
-  reload() { if (this.dom.classList.contains('pp-has-photo')) this.photo?.reload(); }
+  reload() { this.showInputs(true); if (this.dom.classList.contains('pp-has-photo')) this.photo?.reload(); }
   destroy() { imageViews.delete(this); }
   stopEvent(e: Event) {
     if (super.stopEvent(e)) return true;
@@ -234,14 +318,16 @@ class FigureView extends Block {
   refresh() {
     const a = this.node.attrs;
     for (const k of ['caption', 'file', 'width', 'label'] as const) if (this.fields[k].value !== a[k] && document.activeElement !== this.fields[k]) this.fields[k].value = a[k];
-    this.img.style.width = `${(widthShareOf(a.width) ?? 0.6) * 100}%`;
+    // \input{…} (TikZ): eigene Größe statt width
+    this.fields.width.parentElement!.hidden = a.input;
+    this.img.style.width = a.input ? '' : `${(widthShareOf(a.width) ?? 0.6) * 100}%`;
     if (a.file !== this.shown) {
       this.shown = a.file;
       this.img.removeAttribute('src');
       this.img.alt = a.file ? `${a.file} (wird geladen …)` : 'keine Datei';
-      void this.ctx.image(a.file).then(url => {
+      void (a.input ? this.ctx.input(a.file).then(f => f?.url) : this.ctx.image(a.file)).then(url => {
         if (this.shown !== a.file) return;
-        if (url) this.img.src = url; else this.img.alt = `${a.file} nicht gefunden`;
+        if (url) this.img.src = url; else this.img.alt = a.input ? `${a.file}: kein Vorschaubild (PDF oder PNG gleichen Namens)` : `${a.file} nicht gefunden`;
       });
     }
   }
@@ -346,6 +432,8 @@ class InlineView implements NodeView {
         // Wert aus werte.tex (\Kp{} oder \Kp): Marke mit dem aktuellen Wert
         const m = /^\\([A-Za-z]+)(\{\})?$/.exec(String(a.tex).trim()), v = m && this.ctx.value?.(m[1]);
         if (v) { d.textContent = valueDisplay(v.tex); d.classList.add('pp-value'); d.title = `\\${m![1]} = ${valueDisplay(v.tex)}${v.script ? ` (aus ${v.script}; Reiter Formatierung ▸ Aktualisieren)` : ''}`; return; }
+        const g = glyphOf(String(a.tex));
+        if (g) { d.textContent = g; d.classList.add('pp-glyph'); d.title = `${String(a.tex).trim()} (Doppelklick: bearbeiten)`; return; }
         d.textContent = a.tex; d.title = 'LaTeX im Text (Doppelklick: bearbeiten)';
       }
     }
@@ -398,6 +486,10 @@ class TableView implements NodeView {
   private cap = document.createElement('div');
   private capInput = document.createElement('input');
   private foot = document.createElement('div');
+  /** Legende unter der tabular: gesetzt; Klick zeigt ihren LaTeX-Text */
+  private note = document.createElement('div');
+  private noteOut = document.createElement('div');
+  private noteIn: HTMLTextAreaElement & { resize(): void };
   private fields: Record<'label' | 'spec', HTMLInputElement> = { label: document.createElement('input'), spec: document.createElement('input') };
   constructor(private node: PNode, private view: EditorView, private getPos: () => number | undefined) {
     this.dom.className = 'pp-table';
@@ -407,6 +499,13 @@ class TableView implements NodeView {
     this.capInput.title = 'Tabellenunterschrift (LaTeX)';
     this.capInput.addEventListener('input', () => this.set({ caption: this.capInput.value }));
     this.cap.append(name, this.capInput);
+    this.note.className = 'pp-table-note';
+    this.noteOut.title = 'Legende unter der Tabelle (Klick: bearbeiten)';
+    this.noteIn = codeArea(node.attrs.note ?? '', v => this.set({ note: v }), dir => { const p = this.getPos(); if (p !== undefined) leave(this.view, p, this.node.nodeSize, dir); }) as HTMLTextAreaElement & { resize(): void };
+    this.noteIn.title = 'Legende (LaTeX)';
+    this.noteOut.addEventListener('mousedown', e => { e.preventDefault(); this.note.classList.add('pp-editing'); this.noteIn.resize(); this.noteIn.focus(); });
+    this.noteIn.addEventListener('blur', () => this.note.classList.remove('pp-editing'));
+    this.note.append(this.noteOut, this.noteIn);
     this.contentDOM = document.createElement('tbody');
     this.table.append(this.cols, this.contentDOM);
     this.foot.className = 'pp-figure-row';
@@ -427,8 +526,13 @@ class TableView implements NodeView {
     const a = this.node.attrs, cols = specColumns(a.spec);
     if (document.activeElement !== this.capInput) this.capInput.value = a.caption ?? '';
     for (const k of ['label', 'spec'] as const) if (document.activeElement !== this.fields[k]) this.fields[k].value = a[k];
+    const note = a.note != null ? [this.note] : [];
+    if (a.note != null) {
+      renderTex(this.noteOut, a.note.trim() || '(Legende leer)');
+      if (this.noteIn.value !== a.note) { this.noteIn.value = a.note; this.noteIn.resize(); }
+    }
     // Reihenfolge nur bei Bedarf neu: jedes Umhängen der Tabelle würde ProseMirrors Zellen kurz aus dem Dokument nehmen
-    const order = [...(a.caption != null && a.captionTop ? [this.cap] : []), this.table, ...(a.caption != null && !a.captionTop ? [this.cap] : []), this.foot];
+    const order = [...(a.caption != null && a.captionTop ? [this.cap] : []), this.table, ...(a.noteFirst ? note : []), ...(a.caption != null && !a.captionTop ? [this.cap] : []), ...(a.noteFirst ? [] : note), this.foot];
     if (order.length !== this.dom.children.length || order.some((e, k) => this.dom.children[k] !== e)) this.dom.replaceChildren(...order);
     this.table.className = [...(a.bottom as string[]).map(r => 'pp-b-' + r.replace(/^\\/, '').replace(/[^a-z].*$/, '')), ...(a.size ? [`pp-size-${a.size}`] : [])].join(' ');
     // Spaltenbreiten nach p{x\linewidth}, Ausrichtung nach l/c/r
@@ -441,7 +545,7 @@ class TableView implements NodeView {
     // Ausrichtung je Zelle: Dekorationen (alignCells), nicht hier – geänderte Zellattribute läse ProseMirror als Eingabe
   }
   update(node: PNode) { if (node.type !== this.node.type) return false; this.node = node; this.refresh(); return true; }
-  stopEvent(e: Event) { return (e.target as HTMLElement).closest?.('input') != null; }
+  stopEvent(e: Event) { return (e.target as HTMLElement).closest?.('input, .pp-table-note') != null; }
   ignoreMutation(m: MutationRecord | { type: 'selection'; target: Node }) { return m.type === 'attributes' || !this.contentDOM.contains(m.target); }
 }
 
@@ -750,6 +854,7 @@ export class PaperEditor {
     this.view.state.doc.descendants(n => {
       if (n.type === N.heading && n.attrs.label) out.push({ key: n.attrs.label, what: `Abschnitt „${n.textContent}“` });
       else if (n.type === N.figure && n.attrs.label) out.push({ key: n.attrs.label, what: `Bild ${n.attrs.file}` });
+      else if (n.type === N.table && n.attrs.label) out.push({ key: n.attrs.label, what: 'Tabelle' });
       else if (n.type === N.math) scan(n.attrs.body, 'Formel');
       else if (n.type === N.raw) scan(n.attrs.text, 'LaTeX-Block');
       return n.type !== N.raw;

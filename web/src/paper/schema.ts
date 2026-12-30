@@ -21,11 +21,14 @@ const nodes: Record<string, NodeSpec> = {
     toDOM: n => ['li', { 'data-label': n.attrs.label, class: n.attrs.label != null ? 'pp-labeled' : null }, 0] },
   /** Abgesetzte Formel: Umgebung und Inhalt als LaTeX */
   math: { group: 'block', atom: true, attrs: { env: { default: 'equation' }, body: { default: '' }, ...keep } },
-  figure: { group: 'block', atom: true, attrs: { file: { default: '' }, width: { default: '' }, caption: { default: '' }, label: { default: '' }, placement: { default: 'htbp' }, star: { default: false }, ...keep } },
+  figure: { group: 'block', atom: true, attrs: { file: { default: '' }, width: { default: '' }, caption: { default: '' }, label: { default: '' }, placement: { default: 'htbp' }, star: { default: false },
+    /** \input{file} (TikZ-Datei) statt \includegraphics */ input: { default: false }, ...keep } },
   /** Tabelle (table mit tabular, table-io.ts): Zeilen und Zellen editierbar, Spaltenformat, Linien und Unterschrift als Attribute */
   table: { group: 'block', content: 'table_row+', isolating: true,
     attrs: { spec: { default: 'l' }, caption: { default: null }, label: { default: '' }, captionTop: { default: true }, centering: { default: true },
-      placement: { default: 'htbp' }, star: { default: false }, bottom: { default: [] }, size: { default: null }, ...keep } },
+      placement: { default: 'htbp' }, star: { default: false }, bottom: { default: [] }, size: { default: null },
+      /** Legende unter der tabular: Text, Satzbefehle davor/danach, steht vor der Unterschrift */
+      note: { default: null }, notePre: { default: '' }, notePost: { default: '' }, noteFirst: { default: false }, ...keep } },
   /** rules: Linien vor der Zeile (\toprule, \midrule, \hline …); space: Abstand nach \\ ([2pt]); br: Zeile endet mit \\ */
   table_row: { content: 'table_cell+', attrs: { rules: { default: [] }, space: { default: null }, br: { default: true } },
     toDOM: n => ['tr', { class: (n.attrs.rules as string[]).map(r => 'pp-r-' + r.replace(/^\\/, '').replace(/[^a-z].*$/, '')).join(' ') || null }, 0] },
