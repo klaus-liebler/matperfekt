@@ -41,9 +41,13 @@ Umschalten im Reiter **Dokument ▸ Ansicht**:
   (booktabs) und `\hline`; Abstände wie `\\[2pt]` bleiben erhalten. Eine Schriftgröße in der Umgebung (`\small`,
   `\footnotesize` …) gilt auch in der Darstellung; `>{\raggedright\arraybackslash}p{…}` ist linksbündig, `p{…}` sonst
   Blocksatz. Befehle in Zellen, die der Editor nicht kennt (`\textsuperscript{2}`, `\-` …), stehen dort als kleine
-  LaTeX-Marke. Tabellen mit `\multicolumn`, `\multirow`, Kommentaren, `tabularx` oder weiterem Inhalt in der Umgebung
+  LaTeX-Marke. Eine **Legende unter der `tabular`** (etwa `\vspace{2pt}\raggedright\footnotesize\textsuperscript{a} …`)
+  steht gesetzt unter der Tabelle; ein Klick öffnet ihren LaTeX-Text, die Satzbefehle davor bleiben erhalten.
+  Tabellen mit `\multicolumn`, `\multirow`, Kommentaren, `tabularx` oder weiterem Inhalt in der Umgebung
   bleiben LaTeX-Block; der Grund steht im Tooltip des Blocks („LaTeX ⓘ“). Alle Tabellen der AALE-Paper in
   factory_in_a_box erscheinen als Tabelle (Testfälle: `web/test/fixtures/aale-tabellen/`).
+- **Anführungszeichen** `\glqq … \grqq{}` (ebenso `\glq`, `\grq`, `\flqq`, `\frqq`, `\flq`, `\frq`) erscheinen als Zeichen „…“;
+  im Quelltext bleibt der Befehl. Wie im PDF verschluckt ein Befehl ohne `{}` das Leerzeichen dahinter.
 - **Quelltext**: `paper.tex` und `literatur.bib` im Code-Editor (Hervorhebung für LaTeX und BibTeX). Autovervollständigung
   (Strg+Leertaste oder von selbst): Labels nach `\ref{`/`\eqref{`, Literatur nach `\cite{` (Schlüssel und Titel, auch
   nach Komma), Bilder nach `\includegraphics{`, `.tex`-Dateien nach `\input{`, Umgebungen nach `\begin{`, häufige Befehle
@@ -207,6 +211,18 @@ als PDF speichern. Die Vorlage nennt Abbildungen „Bild“.
 
 Dateien nur ablegen, ohne sie einzufügen: in der Dateiliste auf einen Ordner ziehen (z. B. `bilder`) – sie landen dort;
 auf eine Datei gezogen in deren Ordner, sonst im gezeigten Ordner. Danach bietet `\includegraphics{` sie im Quelltext an.
+
+### Eingebundene Bilder (`\input`, TikZ)
+
+Bindet das Dokument eine Datei mit einem Bild ein (`\input{fig_aufbau}`, darin `tikzpicture`, `\includegraphics` oder eine
+ganze `figure`), zeigt „Bearbeiten“ ein Vorschaubild mit der Unterschrift aus der Datei; **LaTeX** klappt den Quelltext des
+Blocks auf. Auch `\input` in einer `figure` geht, dann sind Unterschrift und Label wie bei jedem Bild Felder.
+
+MatPerfekt zeichnet TikZ in „Bearbeiten“ nicht selbst. Es nimmt das Bild, das die Datei einbindet, sonst ein PDF, PNG oder JPG
+**gleichen Namens** (`fig_aufbau.pdf`): zuerst neben der Datei, dann in `bilder/`, dann in den übrigen Ordnern des Papers. Fehlt
+es, steht dort ein Hinweis. Nach Änderungen am TikZ muss das Vorschaubild neu erzeugt werden; das PDF des Papers stimmt immer.
+`\input` auf Dateien ohne Bild (Werte, Tabellen) bleibt LaTeX-Block. „Prüfen“ kennt die Labels aus eingebundenen Dateien.
+Code: `web/src/paper/input-figure.ts`, Test: `node test/e2e-paper-input.mjs --dev`.
 
 ### Ziffern über einem Foto (TikZ)
 

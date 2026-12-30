@@ -1,6 +1,7 @@
 // Prüfungen eines LaTeX-Dokuments vor dem Einreichen (Konzept B6) und Übernahme von Bildern (B5).
 import { project } from '../project/project';
 import { parseBib } from './bibtex';
+import { inputPath, inputsOf } from './input-figure';
 import type { PaperDoc } from './paper-doc';
 import type { TexProblem } from './tex-log';
 import { findTodos } from './todo';
@@ -106,6 +107,10 @@ export async function checkPaper(d: PaperDoc): Promise<TexProblem[]> {
   if (usesBib && !cited.has('*')) for (const e of bib) if (!cited.has(e.key)) warn(`Literatur „${e.key}“ wird nirgends zitiert (erscheint nicht im Verzeichnis)`);
   // Querverweise
   const labels = new Set([...text.matchAll(/\\label\{([^}]+)\}/g)].map(m => m[1]));
+  // Labels in eingebundenen Dateien (\input{fig_…} mit eigener figure-Umgebung)
+  const own = project.files.filter(f => f.startsWith(d.folder)).map(f => f.slice(d.folder.length));
+  for (const f of new Set(inputsOf(text).map(n => inputPath(n, own)).filter(x => x !== undefined)))
+    for (const m of uncomment(await project.read(d.folder + f)).matchAll(/\\label\{([^}]+)\}/g)) labels.add(m[1]);
   for (const m of text.matchAll(/\\(?:ref|eqref|autoref|pageref|cref|Cref)\{([^}]+)\}/g)) if (!labels.has(m[1])) warn(`Verweis auf „${m[1]}“: dieses Label gibt es nicht`, m.index);
   // Abbildungen
   for (const m of text.matchAll(/\\begin\{figure\*?\}([\s\S]*?)\\end\{figure\*?\}/g)) {

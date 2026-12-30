@@ -4,6 +4,7 @@
 // Verlustfrei: Jeder Block merkt sich Originaltext (src) und kanonische Form (canon); ist sein Inhalt unverändert, schreibt
 // serialize() den Originaltext zurück, sonst die kanonische Form. Damit gilt serialize(parse(tex)) === tex für jede Eingabe.
 import { CMD_MARK, MARK_CMD, type PmNode } from './schema';
+import { GLYPHS } from './glyphs';
 import { parseTable, tableCanonical, tableProblem } from './table-io';
 
 type Marks = NonNullable<PmNode['marks']>;
@@ -142,6 +143,12 @@ export function parseInline(s: string, marks: Marks = []): PmNode[] | null {
       if (s[j] === '{') { const e = groupEnd(s, j); if (e < 0) return null; j = e; continue; }
       break;
     }
+    // \glqq o: TeX verschluckt den Leerraum hinter dem Befehl, er gehört darum zum Zeichen und nicht zum Text
+    if (name in GLYPHS && s[j - 1] !== '}' && /\s/.test(s[j] ?? '')) {
+      raw(s.slice(i, j) + ' ');
+      while (j < s.length && /\s/.test(s[j])) j++;
+      i = j; continue;
+    }
     raw(s.slice(i, j)); i = j;
   }
   flush();
@@ -200,7 +207,7 @@ export function serializeInline(nodes: PmNode[] = []): string {
 const SECTIONS: Record<string, number> = { section: 1, subsection: 2, subsubsection: 3 };
 const MATH_ENVS = new Set(['equation', 'equation*', 'align', 'align*', 'gather', 'gather*', 'multline', 'multline*']);
 /** Befehle, die im Fließtext stehen (eine Zeile, die damit anfängt, ist Text) */
-const INLINE_CMDS = new Set([...Object.keys(CMD_MARK), ...CITE, ...REF, 'url', 'footnote', 'verb', 'LaTeX', 'TeX', 'href', 'todo', 'textbackslash', 'mbox', 'enquote', 'glqq', 'grqq', 'dots', 'ldots', 'S', 'ss', 'textcopyright']);
+const INLINE_CMDS = new Set([...Object.keys(CMD_MARK), ...CITE, ...REF, 'url', 'footnote', 'verb', 'LaTeX', 'TeX', 'href', 'todo', 'textbackslash', 'mbox', 'enquote', ...Object.keys(GLYPHS), 'dots', 'ldots', 'S', 'ss', 'textcopyright']);
 const LINE_ONLY = /^\\([a-zA-Z@]+\*?)((\s*(\[[^\]\n]*\]|\{[^{}\n]*(\{[^{}\n]*\}[^{}\n]*)*\}))*)\s*(%.*)?$/;
 
 /** Zeile ist ein Befehl für sich (\medskip, \newpage, \setcounter{…}{…}, \maketitle …) oder ein Kommentar */
@@ -280,20 +287,22 @@ function parseList(src: string, kind: string): PmNode | null {
   return { type: 'list', attrs: { kind }, content: items };
 }
 
-/** figure-Umgebung mit \centering, \includegraphics, \caption, \label; sonst null */
+/** figure-Umgebung mit \centering, \includegraphics oder \input (TikZ-Datei), \caption, \label; sonst null */
 function parseFigure(src: string, star: boolean): PmNode | null {
   const env = star ? 'figure*' : 'figure';
   let body = src.slice(`\\begin{${env}}`.length, src.length - `\\end{${env}}`.length), placement = '';
   const opt = /^\[([^\]]*)\]/.exec(body);
   if (opt) { placement = opt[1]; body = body.slice(opt[0].length); }
-  const attrs: Record<string, any> = { placement, star, file: '', width: '', caption: '', label: '' };
+  const attrs: Record<string, any> = { placement, star, file: '', width: '', caption: '', label: '', input: false };
   let rest = body;
   const take = (re: RegExp) => { const m = re.exec(rest); if (m) rest = rest.replace(m[0], ''); return m; };
   take(/\\centering\b/);
   const g = take(/\\includegraphics(?:\[([^\]]*)\])?\{([^{}]*)\}/);
-  if (!g) return null;
-  attrs.file = g[2];
-  if (g[1]) { const w = /^width=(.+)$/.exec(g[1].trim()); if (!w) return null; attrs.width = w[1]; }
+  const inp = g ? null : take(/\\input\{([^{}]*)\}/);
+  if (!g && !inp) return null;
+  attrs.file = g ? g[2] : inp![1];
+  attrs.input = !!inp;
+  if (g?.[1]) { const w = /^width=(.+)$/.exec(g[1].trim()); if (!w) return null; attrs.width = w[1]; }
   const ci = rest.indexOf('\\caption{');
   if (ci >= 0) { const e = groupEnd(rest, ci + 8); if (e < 0) return null; attrs.caption = rest.slice(ci + 9, e - 1); rest = rest.slice(0, ci) + rest.slice(e); }
   const l = take(/\\label\{([^{}]*)\}/);
@@ -334,7 +343,7 @@ export function canonical(n: PmNode, depth = 0): string {
     case 'math': return `\\begin{${a.env}}${a.body}\\end{${a.env}}`;
     case 'figure': {
       const env = a.star ? 'figure*' : 'figure';
-      return [`\\begin{${env}}${a.placement ? `[${a.placement}]` : ''}`, '  \\centering', `  \\includegraphics${a.width ? `[width=${a.width}]` : ''}{${a.file}}`,
+      return [`\\begin{${env}}${a.placement ? `[${a.placement}]` : ''}`, '  \\centering', a.input ? `  \\input{${a.file}}` : `  \\includegraphics${a.width ? `[width=${a.width}]` : ''}{${a.file}}`,
         ...(a.caption ? [`  \\caption{${a.caption}}`] : []), ...(a.label ? [`  \\label{${a.label}}`] : []), `\\end{${env}}`].join('\n');
     }
     case 'table': return tableCanonical(n);

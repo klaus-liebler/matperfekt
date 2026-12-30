@@ -1,6 +1,7 @@
 // Textstatistik und Gliederung eines LaTeX-Dokuments (Klaus, 17.12.2026; Vorbild: „Word Count“ und „File outline“ in
 // Overleaf, nur die Bedienung, kein Code). Gezählt wird ohne Befehle, Kommentare, Formeln, Zitate und Verweise, getrennt
 // nach Haupttext, Überschriften und Unterschriften. Die Seitenzahl kommt aus dem letzten PDF, sonst ist sie geschätzt.
+import { glyphOf } from './glyphs';
 import { parse, serialize } from './latex-io';
 import type { PmNode } from './schema';
 
@@ -40,6 +41,7 @@ function inlineText(nodes: PmNode[] | undefined, foot: string[]): string {
   for (const n of nodes ?? []) {
     if (n.type === 'text') s += n.text ?? '';
     else if (n.type === 'footnote') { foot.push(plainOfTex(n.attrs?.tex ?? '')); s += ' '; }
+    else if (n.type === 'raw_inline' && glyphOf(n.attrs?.tex ?? '')) s += glyphOf(n.attrs!.tex);
     else if (n.type === 'raw_inline') s += ' ' + plainOfTex(n.attrs?.tex ?? '') + ' ';
     else s += ' ';
   }
@@ -96,6 +98,7 @@ export function textStats(tex: string, pdfPages?: number): TextStats {
         st.tables++;
         if (n.attrs?.caption) add(st.captions, countPlain(plainOfTex(n.attrs.caption)));
         for (const r of n.content ?? []) for (const c of r.content ?? []) add(st.main, countPlain(inl(c.content)));
+        if (n.attrs?.note) add(st.main, countPlain(plainOfTex(n.attrs.note)));
         break;
       }
       case 'raw': {

@@ -14,7 +14,7 @@ const tables = readdirSync(dir).filter(f => f.endsWith('.tex')).map(f => [f, rea
 const doc = (t: string) => `\\documentclass{article}\n\\usepackage{booktabs}\n\\begin{document}\n\nText davor.\n\n${t}\n\nText danach.\n\n\\end{document}\n`;
 
 describe('AALE-Tabellen', () => {
-  it('alle sechs gefunden', () => expect(tables.map(([f]) => f)).toEqual(['fcu-1.tex', 'fcu-2.tex', 'fcu-3.tex', 'fcu-4.tex', 'fcu-5.tex', 'volltext-1.tex']));
+  it('alle sieben gefunden', () => expect(tables.map(([f]) => f)).toEqual(['fcu-1.tex', 'fcu-2.tex', 'fcu-3.tex', 'fcu-4.tex', 'fcu-5.tex', 'fcu-6.tex', 'volltext-1.tex']));
   for (const [f, t] of tables) {
     it(`${f}: echte Tabelle, Rundlauf byte-genau`, () => {
       const n = parseTable(t, false);

@@ -24,7 +24,7 @@ beforeAll(() => {
 });
 
 const ctx: EditorContext = {
-  changed() {}, selection() {}, image: async () => undefined, importImages: async () => [], bibLabel: () => undefined, titleCommands: ['title', 'author', 'affil'],
+  changed() {}, selection() {}, image: async () => undefined, input: async () => undefined, importImages: async () => [], bibLabel: () => undefined, titleCommands: ['title', 'author', 'affil'],
 };
 function editor(tex: string): PaperEditor {
   const sheet = document.createElement('div'), host = document.createElement('div');

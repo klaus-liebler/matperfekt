@@ -1,0 +1,32 @@
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{rto5s im Vergleich (NUCLEO-H743ZI, 400\,MHz, Caches an; Takte: Mittel aus 1000 Läufen; rto5s ohne Contracts und Laufzeitstatistik, also mit dem Funktionsumfang der FreeRTOS-Konfiguration).}
+  \label{tab:kennzahlen}
+  \begin{tabular}{>{\raggedright\arraybackslash}p{0.31\linewidth}>{\raggedright\arraybackslash}p{0.12\linewidth}>{\raggedright\arraybackslash}p{0.21\linewidth}>{\raggedright\arraybackslash}p{0.26\linewidth}}
+    \toprule
+    \textbf{Kenngröße} & \textbf{Einheit}\textsuperscript{a} & \textbf{rto5s} & \textbf{Vergleichskandidat} \\
+    \midrule
+    Thread durch Task-Notification geweckt & Takte $\downarrow$ & 467 & FreeRTOS 360 \\[2pt]
+    Semaphore freigeben, wartender Thread läuft & Takte $\downarrow$ & 408 & FreeRTOS 429 \\[2pt]
+    Interrupt bis benachrichtigter Thread läuft & Takte $\downarrow$ & 521 & FreeRTOS 383 \\[2pt]
+    Queue-Rundlauf über zweiten Thread & Takte $\downarrow$ & 987 & FreeRTOS 1580 \\[2pt]
+    Block-Pool belegen und freigeben & Takte $\downarrow$ & 174 & FreeRTOS heap\_4: 269 \\[2pt]
+    Thread-Metric: Synchronisation / Speicher (30\,s) & Mio. $\uparrow$ & 99,1 / 64,1 & FreeRTOS 77,4 / 43,9 \\[2pt]
+    Thread-Metric: Interrupt-Verarbeitung (30\,s) & Mio. $\uparrow$ & 66,3 & FreeRTOS 69,4 \\[2pt]
+    Thread-Metric: kooperatives Scheduling (30\,s) & Mio. $\uparrow$ & 47,8 & FreeRTOS 65,7 \\[2pt]
+    Kernel und CPU-Port, Code & KiB $\downarrow$ & 3,9 & FreeRTOS 5,2 \\[2pt]
+    OPC-UA-Server, Flash (rto5s inkl. Basic256Sha256-Anbindung) & KiB $\downarrow$ & 62 mit Basis-Namespace~0; 287 mit vollem Namespace~0 & open62541 132--193; mit vollem Namespace~0: 2.396 (passt nicht in 2\,MiB Flash) \\[2pt]
+    OPC-UA-Server, RAM mit 2 Clients & KiB $\downarrow$ & 67 (statisch, unabhängig vom Namespace) & open62541 38--81 Heap-Spitze; mit vollem Namespace~0: 1.836 \\[2pt]
+    IP-Stack (ARP, IPv4, ICMP, UDP, TCP, DHCP, DNS, mDNS, SNTP), Flash & KiB $\downarrow$ & 18,1 & lwIP 35--38 \\[2pt]
+    TCP senden / empfangen (Fenster 16 Segmente) & Mbit/s $\uparrow$ & 94,5 / 77,2 & lwIP 94,8 / 62,0 \\[2pt]
+    USB-Device mit CDC-ACM und Treiber, Flash & KiB $\downarrow$ & 5,1 & TinyUSB 9,0 \\[2pt]
+    WLAN-Gerät ESP32-S3 (IP-Stack, WPA2), Flash / RAM & KiB $\downarrow$ & 111 / 97 & ESP-IDF-Bibliotheken 332 / 206 \\[2pt]
+    Codezeilen Kernel / OPC UA / IP / USB & Tsd. $\downarrow$ & 1,7 / 4,9 / 3,6 / 1,6 & 11,9 / 48,4 / 24,8 / 11,5 \\[2pt]
+    Testfälle (Host) & Anzahl $\uparrow$ & 1.272, davon 309 aus open62541 & open62541 4.503, TinyUSB 743, lwIP ca.~120 \\[2pt]
+    Abdeckung Zeilen / Funktionen / Zweige & \% $\uparrow$ & 87,1 / 92,9 / 67,3 & \\[2pt]
+    \bottomrule
+  \end{tabular}
+
+  \vspace{2pt}\raggedright\footnotesize\textsuperscript{a}\,$\downarrow$: kleiner ist besser; $\uparrow$: größer ist besser.
+\end{table}

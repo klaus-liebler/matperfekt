@@ -7,6 +7,7 @@
 // text/plain: LaTeX-Quelltext des Ausschnitts (Serialisierer); beim Einfügen von Text, der wie LaTeX aussieht, der Parser.
 import { DOMParser, DOMSerializer, Fragment, Slice, type DOMOutputSpec, type Mark, type Node as PNode, type ParseRule, type ResolvedPos } from 'prosemirror-model';
 import { schema } from './schema';
+import { glyphOf } from './glyphs';
 import { parse, serialize, serializeInline } from './latex-io';
 
 const N = schema.nodes, M = schema.marks;
@@ -28,7 +29,7 @@ function atomText(n: PNode): string {
     case 'ref': return `(${a.key})`;
     case 'footnote': return ` (Fußnote: ${a.tex})`;
     case 'url': return a.url;
-    case 'raw_inline': return a.tex;
+    case 'raw_inline': return glyphOf(a.tex) ?? a.tex;
     case 'todo': return ` [Kommentar: ${a.text}]`;
     case 'math': return a.body;
     case 'figure': return `Abbildung ${a.file}: ${a.caption}`;
