@@ -44,7 +44,7 @@ Gerät, und gelten für alle Geräte an diesem Browser: nach einem Gerätewechse
 | Mausrad im Zeitbild | Zeit/div, mit Umschalt V/div des Triggerkanals |
 | Ziehen | Trigger im Bild verschieben; am linken Rand die Nulllinie, am rechten den Triggerpegel |
 | Trigger | Kanal, Flanke, Pegel; Auto, Normal, Einzeln |
-| Messwerte | Vss, Mittel, Effektivwert, Frequenz, Tastgrad über den ganzen Block; „übersteuert“, wenn der Wandler am Anschlag ist |
+| Messwerte | Vss, Mittel, Effektivwert, Frequenz, Tastgrad über den ganzen Block; „übersteuert“, wenn der Wandler am Anschlag ist. Feste Stellenzahl, Komma immer an derselben Stelle; die Einheit wechselt ab 1000 nach oben und erst unter 0,8 zurück (`readout.ts`) |
 | Cursor | Zeit (A, B), Spannung (1, 2) oder beide; im Bild ziehen. Abgelesen werden Δt, 1/Δt, die Spannung beider Kanäle bei A und B sowie ΔU am gewählten Kanal |
 | 3D-Spektrum | Kanal, höchste Frequenz, Verlauf (5–60 s), Dynamik. Mit der Maus drehen und zoomen, oder Schräg, Vorn, Oben |
 | Speichern | CSV: ganzer letzter Block mit `t_s;CH1_V;CH2_V`, Punkt als Dezimalzeichen, t = 0 am Trigger; PNG: Zeitbild; Workspace: `osz_CH1`, `osz_CH2` |

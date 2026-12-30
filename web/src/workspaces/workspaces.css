@@ -92,11 +92,11 @@ ppk2-view .pw-plot canvas { cursor: crosshair; }
 .osc-channels { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--ui-color-border); }
 .osc-ch { flex: 1 1 520px; display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; padding: 4px 8px; font-size: 13px; font-variant-numeric: tabular-nums; border-top: 3px solid var(--ch); }
 .osc-ch span { color: var(--ui-color-text-muted); white-space: nowrap; }
-.osc-ch b { display: inline-block; min-width: 4.1em; color: var(--ui-color-text-primary); }
+:is(.osc-ch, .osc-cursors, .osc-level, .osc-peak) b { display: inline-block; min-width: 5.9em; color: var(--ui-color-text-primary); white-space: pre; }
 .osc-ch em { color: #dc2626; font-style: normal; font-weight: 600; }
 .osc-name { display: flex; align-items: center; gap: 5px; font-weight: 600; }
 .osc-name i { width: 18px; line-height: 18px; border-radius: 3px; background: var(--ch); color: #0b1220; font-style: normal; text-align: center; }
-.osc-level { min-width: 7em; font-variant-numeric: tabular-nums; }
+.osc-level { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .osc-layout { display: inline-flex; gap: 2px; }
 .osc-layout [aria-pressed=true] { background: var(--ui-color-accent-soft); }
 .osc-cursors { font-variant-numeric: tabular-nums; font-size: 13px; }

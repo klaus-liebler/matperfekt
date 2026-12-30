@@ -3,6 +3,7 @@ import { LitElement, html, nothing } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { COLS, oscilloscope as osc, ROWS, SPANS, TDIVS, VDIVS, XDIV, YDIV, type Channel } from '../osc/oscilloscope';
 import { writeCsv } from '../osc/files';
+import { fixed, Readout } from '../osc/readout';
 import { Hantek, HANTEK_NONE_HINT } from '../osc/hantek';
 import { DEMOS, RANGES } from '../osc/source';
 import type { Slope } from '../osc/analysis';
@@ -31,6 +32,8 @@ export class OscView extends LitElement {
   @query('.osc-time canvas') private canvas!: HTMLCanvasElement;
   @query('.osc-3d') private host!: HTMLElement;
   private spec3d?: Spectrum3D;
+  /** Laufende Messwerte: feste Stellen, Einheit mit Hysterese */
+  private live = new Readout();
   private off?: () => void;
   private ro = new ResizeObserver(() => this.draw());
 
@@ -107,13 +110,13 @@ export class OscView extends LitElement {
   }
   private hover(e: PointerEvent) { if (!e.buttons) { const c = this.cursorAt(e.offsetX, e.offsetY); this.canvas.style.cursor = c && e.offsetX >= GRAB && e.offsetX <= this.size.w - GRAB ? (c.across ? 'ew-resize' : 'ns-resize') : ''; } }
   private readout() {
-    const c = osc.cursors, val = (t: string, v: string) => html`<span>${t} <b>${v}</b></span>`, u = (k: number, t: number) => { const v = osc.valueAt(k, t); return v === undefined ? '–' : volt(v); };
+    const c = osc.cursors, val = (t: string, v: string) => html`<span>${t} <b>${v}</b></span>`, u = (k: number, t: number) => { const v = osc.valueAt(k, t); return v === undefined ? '–' : V(`${k}${t === c.t[0] ? 'A' : 'B'}`, v); }, V = (key: string, v: number) => this.live.show(`cursor${key}`, v, 'V', { signed: true });
     if (!c.time && !c.volt) return nothing;
-    const dt = c.t[1] - c.t[0], sec = (t: number) => si(Math.abs(t) < 1e-12 ? 0 : t, 's');
+    const dt = c.t[1] - c.t[0], sec = (key: string, t: number) => this.live.show(`cursor${key}`, t, 's', { digits: 3, signed: true });
     return html`<div class="can-bar osc-cursors">
-      ${c.time ? html`${val('A', sec(c.t[0]))}${val('B', sec(c.t[1]))}${val('Δt', sec(dt))}${val('1/Δt', Math.abs(dt) < 1e-12 ? '–' : si(1 / Math.abs(dt), 'Hz'))}
+      ${c.time ? html`${val('A', sec('A', c.t[0]))}${val('B', sec('B', c.t[1]))}${val('Δt', sec('Δt', dt))}${val('1/Δt', Math.abs(dt) < 1e-12 ? '–' : this.live.show('1/Δt', 1 / Math.abs(dt), 'Hz', { digits: 3 }))}
         ${osc.channels.map((ch, k) => (ch.on ? html`<span style="border-bottom:2px solid ${COLORS[k]}">CH${k + 1} bei A <b>${u(k, c.t[0])}</b> bei B <b>${u(k, c.t[1])}</b></span>` : nothing))}` : nothing}
-      ${c.volt ? html`${val('U1', volt(c.v[0]))}${val('U2', volt(c.v[1]))}${val('ΔU', volt(c.v[1] - c.v[0]))}` : nothing}</div>`;
+      ${c.volt ? html`${val('U1', V('U1', c.v[0]))}${val('U2', V('U2', c.v[1]))}${val('ΔU', V('ΔU', c.v[1] - c.v[0]))}` : nothing}</div>`;
   }
   private trace(g: CanvasRenderingContext2D, d: Float32Array, c: Channel, color: string, w: number, h: number) {
     const f = osc.frame!, per = osc.tdiv * XDIV * f.rate / w, from = f.at - (0.5 + osc.hpos / XDIV) * w * per;
@@ -215,11 +218,11 @@ export class OscView extends LitElement {
     return html`<label title=${title}>${label} <select class=${cls} @change=${(e: Event) => { set(list[(e.target as HTMLSelectElement).selectedIndex][0]); osc.changed(); }}>${list.map(([v, t]) => html`<option ?selected=${v === value}>${t}</option>`)}</select></label>`;
   }
   private channel(c: Channel, k: number) {
-    const m = c.on ? osc.frame?.measures[k] : undefined, val = (t: string, v: string) => html`<span>${t} <b>${v}</b></span>`;
+    const m = c.on ? osc.frame?.measures[k] : undefined, val = (t: string, v: string) => html`<span>${t} <b>${v}</b></span>`, V = (key: string, v: number, signed = false) => this.live.show(key + k, v, 'V', { signed });
     return html`<div class="osc-ch" style="--ch:${COLORS[k]}"><label class="osc-name"><input type="checkbox" .checked=${c.on} @change=${(e: Event) => { c.on = (e.target as HTMLInputElement).checked; osc.changed(); }}><i>${k + 1}</i>${c.name}</label>
       ${this.select(`osc-vdiv${k + 1}`, '', VDIVS.map(v => [v, `${volt(v)}/div`] as const), c.vdiv, v => { c.vdiv = v; }, 'Empfindlichkeit')}
       ${this.select('', '', [[1, '1:1'], [10, '10:1']] as const, c.probe, v => { c.probe = v; }, 'Teiler des Tastkopfs')}
-      ${m ? html`${val('Vss', volt(m.vpp))}${val('Mittel', volt(m.mean))}${val('eff', volt(m.rms))}${val('f', m.freq ? si(m.freq, 'Hz') : '–')}${val('Tastgrad', m.duty !== undefined ? `${num(100 * m.duty, 3)} %` : '–')}${m.clipped ? html`<em title="Signal größer als der Eingangsbereich: V/div erhöhen oder Tastkopf 10:1">übersteuert</em>` : nothing}` : nothing}</div>`;
+      ${m ? html`${val('Vss', V('Vss', m.vpp))}${val('Mittel', V('Mittel', m.mean, true))}${val('eff', V('eff', m.rms))}${val('f', m.freq ? this.live.show(`f${k}`, m.freq, 'Hz', { digits: 3 }) : '–')}${val('Tastgrad', m.duty !== undefined ? `${fixed(100 * m.duty, 1)} %` : '–')}${m.clipped ? html`<em title="Signal größer als der Eingangsbereich: V/div erhöhen oder Tastkopf 10:1">übersteuert</em>` : nothing}` : nothing}</div>`;
   }
 
   render() {
@@ -234,7 +237,7 @@ export class OscView extends LitElement {
         ${this.select('osc-tch', 'Trigger', chans, t.ch, v => { t.ch = v; })}
         ${this.select<Slope>('osc-slope', '', [['r', '↑'], ['f', '↓']], t.slope, v => { t.slope = v; }, 'Flanke')}
         ${this.select('osc-mode', '', [['auto', 'Auto'], ['normal', 'Normal'], ['single', 'Einzeln']] as const, t.mode, v => { t.mode = v; }, 'Auto: Bild auch ohne Trigger. Normal: Bild nur mit Trigger. Einzeln: nach dem ersten Trigger anhalten')}
-        <span class="osc-level">Pegel ${volt(t.level)}</span>
+        <span class="osc-level">Pegel <b>${this.live.show('Pegel', t.level, 'V', { signed: true })}</b></span>
         ${this.select('osc-cur', 'Cursor', [['', 'aus'], ['t', 'Zeit'], ['v', 'Spannung'], ['tv', 'beide']] as const, `${osc.cursors.time ? 't' : ''}${osc.cursors.volt ? 'v' : ''}` as '' | 't' | 'v' | 'tv', v => { osc.showCursors(v.includes('t'), v.includes('v')); }, 'Messlinien, im Bild ziehen')}
         ${osc.cursors.volt ? this.select('osc-curch', 'an', chans, osc.cursors.ch, v => { osc.showCursors(osc.cursors.time, true, v); }, 'Kanal der Spannungslinien') : nothing}
         <select class="osc-save" ?disabled=${!osc.frame} title="Letzter Block: Bild mit etwas Rand" @change=${(e: Event) => { const s = e.target as HTMLSelectElement, v = s.value; s.value = ''; this.save(v); }}><option value="">Speichern …</option><option value="csv">CSV (alle Werte)</option><option value="png">Bild (PNG)</option><option value="ws">In den Workspace</option></select>
@@ -252,7 +255,7 @@ export class OscView extends LitElement {
           ${this.select('', 'Verlauf', [5, 10, 20, 60].map(v => [v, `${v} s`] as const), s.seconds, v => spec({ seconds: v }))}
           ${this.select('', 'Dynamik', [40, 60, 80].map(v => [v, `${v} dB`] as const), s.dynamic, v => spec({ dynamic: v }))}
           <span class="osc-layout">${([['schraeg', 'Schräg'], ['vorn', 'Vorn'], ['oben', 'Oben']] as [View3D, string][]).map(([v, n]) => html`<button class="ui-btn" title="Blickrichtung; frei drehen mit der Maus" @click=${() => this.spec3d?.view(v)}>${n}</button>`)}</span>
-          <span class="osc-peak">${osc.peak ? html`Spitze <b>${si(osc.peak.f, 'Hz')}</b> ${num(osc.peak.db, 3)} dBV` : nothing}</span></div>
+          <span class="osc-peak">${osc.peak ? html`Spitze <b>${this.live.show('Spitze', osc.peak.f, 'Hz', { digits: 3 })}</b> <b>${fixed(osc.peak.db, 1, 3, true)} dBV</b>` : nothing}</span></div>
           <div class="osc-3d">${this.no3d ? html`<p>${this.no3d}</p>` : nothing}</div></div>
       </div>`;
   }
