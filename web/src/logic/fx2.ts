@@ -13,6 +13,8 @@ export const FX2_NONE_HINT = 'Kein Logikanalysator ausgewählt. Fehlt er in der 
 
 export const RATES = [20e3, 25e3, 50e3, 100e3, 200e3, 250e3, 500e3, 1e6, 2e6, 3e6, 4e6, 6e6, 8e6, 12e6, 16e6, 24e6];
 export const PACKET = 512;
+/** So viele Bytes am Anfang jeder Aufnahme verwerfen: Volle Pakete der vorigen überleben FIFORESET, am Gerät gemessen (30.12.2026). Vier passen in den FIFO. */
+export const LEFTOVER = 4 * PACKET;
 const EP = 6;
 const CPUCS = 0xe600, STATUS = 0xe000;
 /** Merker der Firmware in STATUS */
@@ -173,7 +175,7 @@ export class Fx2Device extends Fx2Usb implements LogicSource {
     // Je Übertragung etwa 10 ms, zusammen etwa 0,4 s Vorrat: So lange darf die Seite beschäftigt sein
     const size = Math.max(1, Math.ceil(rate / 100 / PACKET)) * PACKET, count = Math.max(4, Math.min(64, Math.ceil(0.4 * rate / size)));
     const quiet = Math.max(1000, 4000 * size / rate);
-    let last = performance.now(), ended = false;
+    let last = performance.now(), ended = false, skip = LEFTOVER;
     const end = async (reason: string) => { if (ended || id !== this.run) return; ended = true; await this.stop(); onEnd(reason); };
     const read = () => this.transfer(size);
     await this.reset(false);
@@ -186,7 +188,9 @@ export class Fx2Device extends Fx2Usb implements LogicSource {
           if (r.status !== 'ok') throw new Error(`USB meldet „${r.status}“`);
           last = performance.now();
           queue.push(read());
-          if (r.data?.byteLength) onData(new Uint8Array(r.data.buffer, r.data.byteOffset, r.data.byteLength));
+          const n = r.data?.byteLength ?? 0, drop = Math.min(skip, n);
+          skip -= drop;
+          if (n > drop) onData(new Uint8Array(r.data!.buffer, r.data!.byteOffset + drop, n - drop));
         }
       } catch (e) { await end(`Verbindung zum Logikanalysator verloren: ${(e as Error).message}`); }
     })();

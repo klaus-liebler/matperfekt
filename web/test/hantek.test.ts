@@ -54,10 +54,12 @@ class FakeScope {
   async transferIn(_: number, size: number) {
     const epoch = this.epoch;
     if (!this.opened) throw new Error('zu');
+    const before = this.sent;
     if ((this.sent += size) > this.stallAfter) { this.full = true; return new Promise(() => { /* kommt nie */ }); }
     const n = size / this.cfg.width, t0 = this.t, d = new Uint8Array(size);
     this.t += n / this.cfg.rate;
     for (let i = 0; i < n; i++) for (let k = 0; k < this.cfg.width; k++) d[i * this.cfg.width + k] = Math.max(0, Math.min(255, Math.round(128 + this.zero[k] + this.gain[k] * this.signal(k, t0 + i / this.cfg.rate) / this.cfg.step[k])));
+    d.fill(255, 0, Math.max(0, 2048 - before)); // Reste der vorigen Aufnahme, wie am echten Gerät
     await new Promise(r => setTimeout(r, 0));
     if (epoch !== this.epoch) throw new Error('abgebrochen');
     return { status: 'ok', data: new DataView(d.buffer) };
@@ -119,6 +121,10 @@ describe('Aufnahme', () => {
       let worst = 0; for (let i = 1; i < n - 1; i++) worst = Math.max(worst, Math.abs(s[i + 1] + s[i - 1] - w * s[i]));
       expect(worst).toBeLessThan(0.04); expect(Math.max(...s)).toBeCloseTo(2, 1);
     }
+    expect(f.log.filter(x => x === 'reset0').length).toBe(2);
+    // nur CH1 (Spektrum): aus derselben laufenden Aufnahme, ohne Neustart
+    const only = (await d.read(rate, n, [on(2.5), { ...on(0.5), on: false }])).ch;
+    expect(Math.max(...only[0]!)).toBeCloseTo(2, 1); expect(only[1]).toBeUndefined();
     expect(f.log.filter(x => x === 'reset0').length).toBe(2);
     await d.read(12e6, 1000, inputs);
     expect(f.log).not.toContain('zu');

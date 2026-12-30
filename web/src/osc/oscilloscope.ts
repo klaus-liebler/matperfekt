@@ -59,7 +59,7 @@ export class Oscilloscope {
   async startDevice(s: ScopeSource) {
     await this.connect(s);
     this.tdiv = 200e-6; this.hpos = 0; this.frame = this.peak = undefined;
-    this.channels = [0, 1].map(k => ({ name: `CH${k + 1}`, on: true, vdiv: 1, offset: k ? -2 : 2, probe: 1 }));
+    this.channels = [0, 1].map(k => ({ name: `CH${k + 1}`, on: true, vdiv: 1, offset: k ? -3 : 0, probe: 1 }));
     this.trigger = { ch: 0, level: 0.5, slope: 'r', mode: 'auto' };
     this.spec = { ...this.spec, ch: 0, span: 20e3 };
     this.start();

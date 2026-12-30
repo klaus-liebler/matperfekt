@@ -50,7 +50,7 @@ describe('FX2LP', () => {
     expect(log.slice(0, 5)).toEqual(['alt1', 'reset1', 'code', 'reset0', 'in']);
     resolve.shift()!(0);
     await new Promise(r => setTimeout(r, 0));
-    expect(got).toBe(10240);
+    expect(got).toBe(10240 - 2048); // ohne die Reste der vorigen Aufnahme
     state = 3;
     await new Promise(r => setTimeout(r, 1700));
     expect(reason).toContain('USB kam nicht nach');

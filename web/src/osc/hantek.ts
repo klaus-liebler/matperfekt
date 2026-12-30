@@ -3,7 +3,7 @@
 // Belegung nach sigrok.org/wiki/Hantek_6022BE, nur als Beschreibung benutzt:
 //   Port B: Wandler A (CH1), Port D: Wandler B (CH2), beide mit Versatz 0x80; CTL2: Takt des Wandlers
 //   PC2…4 und PC5…7: Verstärkung CH1 und CH2; PC0, PC1: Leuchtdiode (PC0 allein: grün); PA7: Ausgang zum Abgleich der Tastköpfe
-import { firmware, Fx2State, Fx2Usb, PACKET } from '../logic/fx2';
+import { firmware, Fx2State, Fx2Usb, LEFTOVER, PACKET } from '../logic/fx2';
 import { RANGES, type Block, type Input, type ScopeSource } from './source';
 
 export const HANTEK_FILTERS: USBDeviceFilter[] = [{ vendorId: 0x04b4, productId: 0x6022 }, { vendorId: 0x04b5, productId: 0x6022 }];
@@ -100,7 +100,9 @@ export class Hantek extends Fx2Usb implements ScopeSource {
 
   private async acquire(rate: number, n: number, inputs: Input[], cal: Calibration, fresh = false): Promise<Block> {
     if (this.closed) throw new Error('Das Oszilloskop ist getrennt');
-    const hw = hardwareRate(rate), width = inputs[1].on ? 2 : 1, c: Config = { rate: hw.rate, width, ranges: inputs.map(i => i.range) };
+    const hw = hardwareRate(rate), ranges = inputs.map(i => i.range), both: Config = { rate: hw.rate, width: 2, ranges };
+    // Das Spektrum braucht nur einen Kanal; läuft schon eine Aufnahme mit beiden, kommt es daraus, sonst begänne sie jedes Mal neu
+    const width = inputs[1].on || !fresh && this.stream?.key === JSON.stringify(both) ? 2 : 1, c: Config = { ...both, width };
     // Langsame Zeitablenkung: durchgehend aufnehmen, sonst dauerte jedes Bild so lange wie sein Inhalt. Wechselt sie sich mit schnellen
     // Aufnahmen ab (Bild schnell, Spektrum langsam), einzeln, denn ein Neustart kostet die ganze Vorgeschichte.
     const slow = hw.rate === SLOWEST, continuous = slow && this.slowBefore && !fresh;
@@ -109,7 +111,7 @@ export class Hantek extends Fx2Usb implements ScopeSource {
       try {
         await this.open();
         const need = n * hw.mean * width;
-        if (!continuous) { await this.endStream(); return toBlock(await this.burst(c, SETTLE * width + need), SETTLE * width, n, hw.mean, rate, width, inputs, cal); }
+        if (!continuous) { await this.endStream(); const skip = LEFTOVER + SETTLE * width; return toBlock(await this.burst(c, skip + need), skip, n, hw.mean, rate, width, inputs, cal); }
         return toBlock(await this.latest(c, need), 0, n, hw.mean, rate, width, inputs, cal);
       } catch (e) {
         // Lücke: neu ansetzen; geschlossen, damit keine alten Übertragungen übrig sind
@@ -134,10 +136,12 @@ export class Hantek extends Fx2Usb implements ScopeSource {
 
   /** Genau so viele Bytes am Stück */
   private async burst(c: Config, bytes: number): Promise<Uint8Array> {
-    const total = Math.ceil(bytes / PACKET) * PACKET, out = new Uint8Array(total), CHUNK = 64 * 1024;
-    const pending: Promise<USBInTransferResult>[] = [], patience = 1000 + 2000 * CHUNK / c.width / c.rate;
+    // Möglichst eine einzige Übertragung: Zwischen zweien vergeht unter Windows manchmal mehr Zeit, als der Puffer im Gerät überbrückt
+    // (2 KB, bei 24 MB/s 85 µs). Am Gerät gemessen: 64-KB-Stücke brechen ab 12 MB/s ab, 1 MB am Stück läuft auch mit 24 MB/s.
+    const total = Math.ceil(bytes / PACKET) * PACKET, out = new Uint8Array(total), CHUNK = Math.min(total, 4 << 20);
+    const pending: Promise<USBInTransferResult>[] = [], patience = 300 + 2000 * CHUNK / c.width / c.rate;
     let asked = 0, got = 0;
-    const ask = () => { while (asked < total && pending.length < 32) { const size = Math.min(CHUNK, total - asked); pending.push(this.transfer(size)); asked += size; } };
+    const ask = () => { while (asked < total && pending.length < 4) { const size = Math.min(CHUNK, total - asked); pending.push(this.transfer(size)); asked += size; } };
     await this.arm(c);
     ask();
     while (got < total) {
@@ -157,7 +161,7 @@ export class Hantek extends Fx2Usb implements ScopeSource {
 
   /** Die letzten Bytes der durchgehenden Aufnahme; startet sie bei Bedarf */
   private async latest(c: Config, bytes: number): Promise<Uint8Array> {
-    const key = JSON.stringify(c), skip = SETTLE * c.width;
+    const key = JSON.stringify(c), skip = LEFTOVER + SETTLE * c.width;
     if (this.stream && (this.stream.key !== key || this.stream.ring.length < bytes)) await this.endStream();
     if (!this.stream) {
       const s: Stream = { key, ring: new Uint8Array(Math.max(1 << 20, 2 ** Math.ceil(Math.log2(bytes)))), count: 0, last: performance.now(), stopping: false, pending: 0 };

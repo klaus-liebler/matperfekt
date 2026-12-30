@@ -102,7 +102,7 @@ try {
   await page.evaluate(() => { window.fx2.full = 480256; });
   await page.click('.la-run');
   await logged('USB kam nicht nach');
-  check(/480\.256 Werte/.test(await info()), `Puffer voll: Meldung, Aufnahme bis dahin bleibt (${(await info()).trim()})`);
+  check(/478\.208 Werte/.test(await info()), `Puffer voll: Meldung, 2048 Werte Rest verworfen, Aufnahme bis dahin bleibt (${(await info()).trim()})`);
   await page.click('logic-view button:text-is("Schließen")');
   await page.waitForSelector('logic-view', { state: 'detached' });
   check(await page.evaluate(() => window.mp.log().every(e => e.level !== 'error' || /USB kam nicht nach/.test(e.text))), 'keine unerwarteten Fehler');

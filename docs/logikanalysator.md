@@ -68,6 +68,7 @@ Der Chip hat keine eigene; der Browser schreibt sie bei jeder Aufnahme ins RAM. 
 Technical Reference Manual“ (Infineon 001-13670). Die Quellen von sigrok (`fx2lafw`, GPL) dienten nur als Beschreibung,
 Code ist nicht übernommen. Anders als dort meldet sich das Gerät nicht neu an: eine Freigabe im Browser, ein Treiber.
 Das GPIF tastet Port B ab und hält an, wenn der FIFO voll ist; die Firmware merkt sich das, daher ist jede Lücke bekannt.
+Die ersten 2048 Byte verwirft die App: Es sind Reste der vorigen Aufnahme (am 30.12.2026 mit einem anderen FX2LP-Gerät gemessen).
 
 ## Am echten Gerät prüfen
 

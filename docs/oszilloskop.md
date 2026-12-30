@@ -3,8 +3,8 @@
 Zwei Kanäle mit Trigger, Messwerten und Messlinien, dazu das Spektrum als 3D-Verlauf über der Zeit. Gerät: USB-Oszilloskop
 Hantek 6022BE über WebUSB. Ohne Gerät gibt es nachgebildete Signale (**Demo**).
 
-> **Noch nicht am echten Gerät geprüft** (Stand 30.12.2026). Firmware, Übertragung und Abgleich laufen bisher nur gegen ein nachgebildetes
-> USB-Gerät in den Tests. Was am Gerät zu prüfen ist, steht in der [Prüfliste](#am-echten-gerät-prüfen).
+> **Am echten Gerät geprüft** (protzklotz, 30.12.2026, `04B4:6022`, Chromium): Verbinden, 1 kHz an CH1, 1 µs/div bis 100 ms/div, bis 24 MS/s.
+> **Noch offen:** Signal an CH2, Abgleich, schnelle Signale, Abziehen im Betrieb, siehe [Prüfliste](#am-echten-gerät-prüfen).
 
 - Code: `web/src/osc/` (`source.ts` Signale und Wandler, `hantek.ts` Gerät und Abgleich, `files.ts` CSV, `analysis.ts` Trigger, Messwerte, FFT, `oscilloscope.ts` Steuerung), `web/src/workspaces/osc-view.ts` (Ansicht), `web/src/ui/spectrum3d.ts` (three.js, wird erst mit der App geladen)
 - Firmware: gemeinsam mit dem Logikanalysator in `web/src/logic/fx2.ts`
@@ -13,7 +13,7 @@ Hantek 6022BE über WebUSB. Ohne Gerät gibt es nachgebildete Signale (**Demo**)
 ## Anschließen
 
 1. Chrome oder Edge nehmen (WebUSB). Hantek-Software und OpenHantek schließen.
-2. Windows: einmalig WinUSB als Treiber eintragen, mit [Zadig](https://zadig.akeo.ie/): *Options ▸ List All Devices*, das Gerät mit der
+2. Windows: WinUSB als Treiber. Mit dem Treiber von OpenHantek ist nichts zu tun, er trägt WinUSB schon ein. Sonst einmalig mit [Zadig](https://zadig.akeo.ie/): *Options ▸ List All Devices*, das Gerät mit der
    USB-ID `04B4 6022` (oder `04B5 6022`) wählen, als Ziel **WinUSB**, *Replace Driver*. Die ID genau prüfen: Zadig ersetzt den Treiber jedes
    gewählten Geräts. Die Hantek-Software findet das Gerät danach womöglich nicht mehr; zurück geht es im Geräte-Manager.
    Linux braucht eine udev-Regel. Einen eigenen Treiberhelfer wie beim Logikanalysator gibt es nicht.
@@ -83,14 +83,17 @@ eigener: nach dem „EZ-USB Technical Reference Manual“ (Infineon 001-13670). 
 
 - Höchstens 24 MS/s mit einem Kanal, 12 MS/s mit beiden. Der Wandler braucht mindestens 1 MS/s; kleinere Raten entstehen durch Mitteln.
 - Bei langsamer Zeitablenkung läuft die Aufnahme durch, sonst wird jedes Bild einzeln aufgenommen.
+- Jede Einzelaufnahme ist eine einzige USB-Übertragung. Zwischen zwei Übertragungen lief der Puffer des Geräts (2 KB) ab 12 MB/s über.
+- Die ersten 2048 Byte jeder Aufnahme werden verworfen: Es sind Pakete der vorigen, die das Zurücksetzen des FIFO überleben.
 - Eine Lücke in der Übertragung wird erkannt und die Aufnahme bis zu dreimal neu angesetzt, nie stillschweigend zusammengesetzt.
 
 ## Am echten Gerät prüfen
 
-1. Verbinden: Erscheint das Bild ohne Meldung, leuchtet die Leuchtdiode grün?
-2. Kanäle: Signal nur an CH1, dann nur an CH2. Erscheint es am richtigen Kanal?
-3. Ausgang für den Tastkopfabgleich: Zeigt er 1 kHz mit 50 % Tastgrad?
-4. Nullpunkt und Verstärkung in allen vier Bereichen abgleichen. Vorher die Faktoren ansehen: weit weg von 1 heißt, die Belegung der Verstärkung stimmt nicht.
-5. 24 MS/s mit CH1 und ein bekanntes Signal ab 1 MHz: saubere Kurve ohne Sprünge? Der genaue Abtastzeitpunkt gegenüber dem Wandlertakt ist aus dem Handbuch nicht sicher ablesbar.
-6. Langsame Zeitablenkung (ab 50 ms/div) einige Minuten laufen lassen: keine Meldung über Lücken?
-7. Kabel im Betrieb ziehen und neu verbinden.
+Erledigt am 30.12.2026 mit 1 kHz an CH1 und offenem CH2: Frequenz 1000 Hz, Tastgrad 50 %, etwa 2 V; alle vier Bereiche liefern
+passende Werte; rund 20 bis 25 Bilder/s bei jeder geprüften Zeitablenkung; 90 s ohne Meldung und ohne Ausreißer auf CH2 (4072 Blöcke).
+
+1. Signal nur an CH2: Erscheint es am richtigen Kanal, in allen vier Bereichen?
+2. Leuchtdiode grün? 1 kHz am Ausgang für den Tastkopfabgleich?
+3. Nullpunkt und Verstärkung abgleichen. Vorher die Werte ansehen: Faktoren weit weg von 1 heißen, dass die Belegung der Verstärkung nicht stimmt.
+4. 24 MS/s mit CH1 und ein bekanntes Signal ab 1 MHz: saubere Kurve ohne Sprünge? Der genaue Abtastzeitpunkt gegenüber dem Wandlertakt ist aus dem Handbuch nicht sicher ablesbar.
+5. Kabel im Betrieb ziehen und neu verbinden.
