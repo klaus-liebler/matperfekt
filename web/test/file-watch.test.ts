@@ -87,6 +87,29 @@ describe('Änderungen von außen', () => {
     expect(d.dirty).toBe(false);
   });
 
+  it('Vergleich: Ergebnis übernehmen bleibt ungespeichert, außer es gleicht der Datei', async () => {
+    for (const [text, dirty] of [['zusammen', true], ['Datei', false]] as const) {
+      const d = open(`${text}.cs`, 'alt') as TextDoc;
+      await w.check();
+      d.text = 'meins';
+      disk.put(`${text}.cs`, 'Datei');
+      await w.check();
+      w.merge(`${text}.cs`, text);
+      expect([d.text, d.dirty, d.synced, w.conflicts.size]).toEqual([text, dirty, 'Datei', 0]);
+    }
+  });
+
+  it('Vergleich: unlesbares Modell wirft, der Konflikt bleibt', async () => {
+    const text = serialize({ name: 'm', model: exampleModel(), csharp: '' }), d = open('m.mpm.json', text) as ModelDoc;
+    await w.check();
+    d.history.push(modelText({ ...d.model, stopTime: 77 }));
+    disk.put('m.mpm.json', text.replace(/"stopTime": [0-9.]+/, '"stopTime": 55'));
+    await w.check();
+    expect(w.conflicts.size).toBe(1);
+    expect(() => w.merge('m.mpm.json', '{ kaputt')).toThrow();
+    expect([w.conflicts.size, d.model.stopTime]).toEqual([1, 77]);
+  });
+
   it('Modell: neu laden als ein Schritt im Verlauf (Rückgängig holt den alten Stand)', async () => {
     const d = open('m.mpm.json', serialize({ name: 'm', model: { ...exampleModel(), blocks: [], lines: [] }, csharp: '' })) as ModelDoc;
     await w.check();

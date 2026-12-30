@@ -20,16 +20,32 @@ der Dateiliste.
 |---|---|
 | Datei geändert, im Tab nichts ungespeichert | Neu geladen, Hinweis „Von außen geändert – neu geladen“. Texte (Monaco) als ein Schritt zum Rückgängigmachen, Schreibmarke und Bildlage bleiben; Modelle und Schaltpläne als ein Schritt im Verlauf. Beim LaTeX-Paper bleibt die Bildlage in „Bearbeiten“, und das PDF wird neu übersetzt. |
 | Simulation, Echtzeit-/Hardwarelauf oder CAN-Messung mit dem Dokument läuft | Nicht abbrechen: Hinweis „neu laden nach Ende des Laufs“, danach neu geladen. |
-| Im Tab gibt es ungespeicherte Änderungen | Leiste unten rechts: **Neu laden** (Datei übernehmen), **Meine Fassung behalten** (Speichern überschreibt dann ohne Rückfrage), **Vergleichen** (Monaco-Diff: links die Datei, rechts die eigene Fassung). |
+| Im Tab gibt es ungespeicherte Änderungen | Leiste unten rechts: **Neu laden** (Datei übernehmen), **Meine Fassung behalten** (Speichern überschreibt dann ohne Rückfrage), **Vergleichen** (im ganzen Arbeitsbereich, siehe unten). |
 | Neue oder gelöschte Datei | Die Dateiliste zieht nach (z. B. ein neues Bild). Ist eine offene Datei gelöscht, bleibt der Tab offen; Speichern legt sie neu an. |
 | Bild, `werte.tex` oder andere Datei im Ordner eines offenen Papers geändert | Bilder und Werte in „Bearbeiten“ neu, PDF neu übersetzt. |
+
+## Vergleichen
+
+Links steht die Datei, rechts die eigene Fassung; die rechte Seite ist zugleich das Ergebnis und lässt sich bearbeiten.
+Unterschiede sind hervorgehoben, gleiche Zeilen stehen auf gleicher Höhe, beide Seiten rollen gemeinsam. Zwischen den
+Hälften stehen je Unterschied drei Knöpfe, dieselben für den gewählten Unterschied in der Leiste oben:
+
+- **→ Von links übernehmen**: die Fassung aus der Datei
+- **← Von rechts übernehmen**: die eigene Fassung bleibt
+- **⇄ Beides übernehmen und anpassen**: erst links, dann rechts, danach rechts markiert zum Bearbeiten
+
+Übernommenes verschwindet aus der Liste der Unterschiede. **Rückgängig** (Strg+Z) nimmt Übernahmen und Eingaben zurück.
+**Ergebnis übernehmen** legt die rechte Seite in den Tab, auch wenn noch Unterschiede offen sind; Strg+S übernimmt und
+speichert. **Abbrechen** ändert nichts. Der Vergleich gehört zum Tab und wartet, solange ein anderer vorn ist. Ändert sich die
+Datei währenddessen erneut, steht links der neue Stand, die rechte Seite bleibt.
 
 Von Hand: **Neu laden** im Reiter Start oder ⟳ an der offenen Datei in der Dateiliste liest die Datei neu (fragt bei
 ungespeicherten Änderungen).
 
 ## Umsetzung und Tests
 
-`web/src/project/watch.ts` (Wächter), `web/src/project/external-bar.ts` (Leiste, Vergleich), Anbindung in `web/src/app.ts`
-und den Apps (`reloaded`, `busyWith`). Tests: `web/test/file-watch.test.ts` (Vitest), `web/test/e2e-reload.mjs` (Skript,
+`web/src/project/watch.ts` (Wächter), `web/src/project/external-bar.ts` (Leiste),
+`web/src/project/compare-view.ts` und `compare-text.ts` (Vergleich), Anbindung in `web/src/app.ts`
+und den Apps (`reloaded`, `busyWith`). Tests: `web/test/file-watch.test.ts` und `compare-text.test.ts` (Vitest), `web/test/e2e-reload.mjs` (Skript,
 Modell, Schaltplan, Dateiliste mit echten Dateiänderungen) und die letzten Schritte in `web/test/e2e-paper.mjs`
 (`paper.tex`, `literatur.bib`, neues Bild).

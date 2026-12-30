@@ -2,7 +2,8 @@
 // anderes Programm täte (direkt über das Dateisystem, nicht über MatPerfekt), und prüfen:
 // - neue Dateien erscheinen in der Dateiliste, gelöschte verschwinden
 // - Skript ohne ungespeicherte Änderungen: neu geladen (Hinweis), Rückgängig holt den alten Text in einem Schritt
-// - mit ungespeicherten Änderungen: Leiste „Neu laden · Meine Fassung behalten · Vergleichen“, Vergleichen zeigt den Monaco-Diff
+// - mit ungespeicherten Änderungen: Leiste „Neu laden · Meine Fassung behalten · Vergleichen“
+// - Vergleichen im Arbeitsbereich: Hervorhebung, angeglichene Zeilen, von links/rechts/beides übernehmen, Rückgängig, Ergebnis
 // - Meine Fassung behalten: Speichern überschreibt ohne Rückfrage; eigenes Speichern löst keine Leiste aus
 // - Modell und Schaltplan: neu geladen als ein Schritt im Verlauf
 // - Befehl „Neu laden“ (Reiter Start)
@@ -83,14 +84,58 @@ try {
   await bar().waitFor({ timeout: 8000 });
   check((await bar().textContent()).includes('skript.cs') && (await front()).text.startsWith('// meins'), 'ungespeicherte Änderungen: Leiste statt Neuladen, eigener Text bleibt');
   await page.click('external-bar button:text-is("Vergleichen")');
-  await page.waitForSelector('dialog.mp-diff-dialog .monaco-diff-editor');
+  const count = t => page.locator('compare-view .cv-count', { hasText: t }).waitFor({ timeout: 8000 });
+  await count('Unterschied 1 von 2');
   await page.waitForTimeout(300);
-  const diffText = await page.locator('dialog.mp-diff-dialog').textContent();
-  check(diffText.includes('Disp(C)') && diffText.includes('meins'), 'Vergleichen zeigt Datei und eigene Fassung im Diff');
-  await page.click('dialog.mp-diff-dialog button[data-a="reload"]');
-  await until(() => window.mp.documents.front?.text?.includes('Disp(C)'));
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  const seen = await page.evaluate(() => {
+    const box = s => document.querySelector(s).getBoundingClientRect(), line = (side, t) => [...document.querySelectorAll(`compare-view .editor.${side} .view-line`)].find(l => l.textContent.includes(t))?.getBoundingClientRect().top;
+    const v = box('compare-view'), tabs = box('doc-tabs'), ex = box('project-explorer'), status = box('.shell-status');
+    const arrows = [...document.querySelectorAll('compare-view .cv-take')].map(e => e.getBoundingClientRect().top);
+    return { left: v.left - ex.right, top: v.top - tabs.bottom, bottom: status.top - v.bottom, marks: document.querySelectorAll('compare-view .line-insert, compare-view .line-delete').length,
+      same: line('original', 'Disp(7)') - line('modified', 'Disp(7)'), at: [arrows[0] - line('modified', 'meins'), arrows[1] - line('modified', 'Disp(B)')] };
+  });
+  check([seen.left, seen.top, seen.bottom].every(x => Math.abs(x) < 3), `Vergleich nimmt den ganzen Arbeitsbereich ein ${JSON.stringify(seen)}`);
+  check(seen.marks > 0 && Math.abs(seen.same) < 1, 'Unterschiede hervorgehoben, gleiche Zeilen auf gleicher Höhe');
+  check(seen.at.every(x => Math.abs(x) < 3), 'Pfeile stehen neben ihren Unterschieden');
+  check(await bar().count() === 0, 'Leiste während des Vergleichs ausgeblendet');
+  const arrow = (i, take) => page.click(`compare-view .cv-take[data-i="${i}"] button[data-take="${take}"]`);
+  await arrow(0, 'right');
+  await count('Unterschied 1 von 1');
+  await page.click('compare-view [data-a="undo"]');
+  await count('von 2');
+  await arrow(0, 'right');
+  await count('Unterschied 1 von 1');
+  await arrow(0, 'both');
+  await count('Keine Unterschiede mehr');
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT.replace('.png', '-2.png') });
+  await page.keyboard.press('End');
+  await page.keyboard.type(' // angepasst');
+  await count('Unterschied 1 von 1');
+  // Anderer Tab und zurück: der Vergleich wartet mit seinem Stand
+  await page.dblclick('project-explorer [data-file="teiler.mpsch"]');
+  await until(() => window.mp.documents.front?.kind === 'schematic');
+  check(!(await page.locator('compare-view').isVisible()), 'anderer Tab: Vergleich verdeckt ihn nicht');
+  await page.click('doc-tabs .dt:has-text("skript.cs")');
+  await count('von 1');
+  // Datei während des Vergleichs erneut geändert: links neu, rechts bleibt
+  await external([['skript.cs', script('C') + '// spät\n']]);
+  await page.locator('compare-view .cv-note').waitFor({ timeout: 8000 });
+  await page.click('compare-view [data-a="apply"]');
+  await page.waitForSelector('compare-view', { state: 'hidden' });
   f = await front();
-  check(!f.dirty && !f.text.includes('meins') && await bar().count() === 0, 'Neu laden aus dem Vergleich: Datei übernommen, Leiste weg');
+  check(f.dirty && f.text === '// meins\n' + script('B').replace('Disp(B);', 'Disp(C);\nDisp(B); // angepasst') && await bar().count() === 0, `Ergebnis übernommen, ungespeichert, Leiste weg ${JSON.stringify(f.text)}`);
+  check(await disk('skript.cs') === script('C') + '// spät\n', 'Datei auf der Platte bis zum Speichern unverändert');
+
+  // Von links übernehmen bis nichts mehr abweicht: gilt als gespeichert
+  await external([['skript.cs', script('C')]]);
+  await bar().waitFor({ timeout: 8000 });
+  await page.click('external-bar button:text-is("Vergleichen")');
+  await count('Unterschied 1 von');
+  for (let i = 0; i < 5 && !(await page.locator('compare-view .cv-count').textContent()).includes('Keine'); i++) { await arrow(0, 'left'); await page.waitForTimeout(400); }
+  await page.click('compare-view [data-a="apply"]');
+  await until(() => !window.mp.documents.front.dirty);
+  check((await front()).text === script('C'), 'alles von links übernommen: gleicht der Datei, gilt als gespeichert');
 
   // Meine Fassung behalten: Speichern überschreibt ohne Rückfrage
   await page.evaluate(() => { const m = window.mp.documents.front.loadedModel; m.pushEditOperations([], [{ range: { startLineNumber: 1, startColumn: 1, endLineNumber: 1, endColumn: 1 }, text: '// meins 2\n' }], () => null); });

@@ -13,6 +13,8 @@ import { favorites } from '../script/favorites';
 import { KIND_ICON, explorerShown, toggleExplorer } from '../project/project-explorer';
 import '../project/doc-tabs';
 import '../project/start-page';
+import '../project/compare-view';
+import type { CompareView } from '../project/compare-view';
 import './output-panel';
 import type { ModelApp } from './model-app';
 import './model-app';
@@ -54,7 +56,10 @@ export class StudioApp extends LitElement implements WorkspaceApp {
   @query('circuit-app') circuitView!: CircuitApp;
   @query('schematic-app') schematicView!: SchematicApp;
   @query('latex-app') latexView!: LatexApp;
+  @query('compare-view') compareView!: CompareView;
   @state() private kind?: DocKind;
+  /** Im vorderen Tab läuft ein Vergleich mit der Datei (project/compare-view.ts) */
+  @state() private comparing = false;
   private view?: HTMLElement & WorkspaceApp;
   private front?: Doc;
   /** Zuletzt veröffentlichter Stand: ohne Änderung wird nichts neu gezeichnet. */
@@ -83,12 +88,14 @@ export class StudioApp extends LitElement implements WorkspaceApp {
   private sync() {
     const d = documents.front;
     this.kind = d?.kind;
-    if (d !== this.front) {
+    const compared = this.comparing;
+    this.comparing = !!this.compareView?.active;
+    if (d !== this.front || (compared && !this.comparing)) {
       this.front = d;
       // Zum Dokument gehört sein Reiter. Eingeklappt bleibt das Ribbon zu.
       // Der Editor kann seine Reiter später liefern (LaTeX lädt als eigener Chunk): bis dahin kurz warten
       const pick = (tries: number) => {
-        if (documents.front !== d || document.querySelector('.shell-ribbon-collapsed')) return;
+        if (documents.front !== d || this.comparing || document.querySelector('.shell-ribbon-collapsed')) return;
         // Dokumentreiter können rechts stehen (LaTeX: Dokument hinter Ansicht): den ersten über seine Beschriftung suchen
         const first = this.ribbon?.find(t => t.id !== 'model-hw' && t.id !== 'device-hw')?.label, tabs = [...document.querySelectorAll<HTMLElement>('.rb-tab')];
         const tab = tabs.find(t => first && t.textContent?.trim() === first);
@@ -107,8 +114,8 @@ export class StudioApp extends LitElement implements WorkspaceApp {
 
   protected updated() {
     if (this.kind === 'paper' && !customElements.get('latex-app')) { void this.latexReady().then(() => this.requestUpdate()); return; }
-    const next = this.kind && { model: this.model, script: this.script, blocks: this.code, device: this.monitor, plotstyle: this.styleView, can: this.canView, circuit: this.circuitView, schematic: this.schematicView, paper: this.latexView }[this.kind];
-    if (next === this.view) return;
+    const next = this.comparing ? this.compareView : this.kind && { model: this.model, script: this.script, blocks: this.code, device: this.monitor, plotstyle: this.styleView, can: this.canView, circuit: this.circuitView, schematic: this.schematicView, paper: this.latexView }[this.kind];
+    if (next === this.view) { if (this.comparing) this.compareView.onShow(); return; }
     this.view?.onHide();
     this.view = next;
     next?.onShow();
@@ -224,17 +231,19 @@ export class StudioApp extends LitElement implements WorkspaceApp {
     const d = documents.front;
     if (!d || d instanceof DeviceDoc) return;
     if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur(); // Eingabe übernehmen
-    void guarded('Speichern', () => save(d));
+    // Im Vergleich: erst dessen Ergebnis in den Tab, dann speichern
+    void guarded('Speichern', async () => { if (await this.compareView.apply()) await save(d); });
   }
 
   render() {
-    const k = this.kind;
+    const k = this.comparing ? 'compare' : this.kind;
     return html`<project-explorer></project-explorer><doc-tabs></doc-tabs><start-page ?hidden=${!!k}></start-page>
       <model-app ?hidden=${k !== 'model'}></model-app><script-app ?hidden=${k !== 'script'}></script-app>
       <code-app ?hidden=${k !== 'blocks'}></code-app><monitor-app ?hidden=${k !== 'device'}></monitor-app>
       <style-app ?hidden=${k !== 'plotstyle'}></style-app><can-app ?hidden=${k !== 'can'}></can-app>
       <circuit-app ?hidden=${k !== 'circuit'}></circuit-app><schematic-app ?hidden=${k !== 'schematic'}></schematic-app>
       <latex-app ?hidden=${k !== 'paper'}></latex-app>
+      <compare-view ?hidden=${!this.comparing}></compare-view>
       <output-panel></output-panel><learn-panel></learn-panel>`;
   }
 }

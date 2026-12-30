@@ -64,3 +64,22 @@ project-explorer.pe-drop { outline: 2px dashed var(--accent, #3b82f6); outline-o
 .pe-outline-list .pe-ol-3 { padding-left: 30px; }
 .pe-outline-list .pe-ol-4 { padding-left: 42px; }
 project-explorer .pe-drop-here > summary { background: color-mix(in srgb, var(--accent, #3b82f6) 18%, transparent); border-radius: 3px; }
+/* Vergleich bei Änderungen von außen (compare-view.ts): über Dokument und Ausgabe, also der ganze Arbeitsbereich */
+studio-app > compare-view { grid-row: view / out; grid-column: view; z-index: 3; display: flex; flex-direction: column; background: var(--ui-color-bg-surface); font-size: 13px; }
+.cv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 10px; border-bottom: 1px solid var(--ui-color-border); background: var(--ui-color-bg-subtle); }
+.cv-bar button { font: inherit; padding: 3px 9px; border: 1px solid var(--ui-color-border-input); border-radius: var(--ui-radius-sm); background: var(--ui-color-bg-surface); color: inherit; cursor: pointer; }
+.cv-bar button:hover:not(:disabled) { background: var(--ui-color-accent-soft); }
+.cv-bar button:disabled, .cv-take button:disabled { opacity: .45; cursor: default; }
+.cv-bar .cv-primary, .cv-bar .cv-primary:hover:not(:disabled) { background: var(--ui-color-accent); border-color: var(--ui-color-accent); color: #fff; }
+.cv-count { min-width: 11em; color: var(--ui-color-text-muted); font-variant-numeric: tabular-nums; }
+.cv-gap { flex: 1; }
+.cv-note { padding: 4px 10px; background: var(--ui-color-warn-soft); color: var(--ui-color-warn-text); }
+.cv-heads { display: grid; grid-template-columns: 1fr 1fr; padding: 3px 0; border-bottom: 1px solid var(--ui-color-border-soft); color: var(--ui-color-text-muted); }
+.cv-heads span { padding: 0 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cv-main { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.cv-host { position: absolute; inset: 0; }
+.cv-arrows { position: absolute; top: 0; bottom: 0; width: 80px; overflow: hidden; pointer-events: none; }
+.cv-take { position: absolute; left: 4px; display: flex; gap: 2px; pointer-events: auto; }
+.cv-take button { width: 22px; height: 18px; min-height: 0; padding: 0; font: 13px/16px system-ui, sans-serif; border: 1px solid var(--ui-color-border-input); border-radius: 3px; background: var(--ui-color-bg-surface); color: inherit; cursor: pointer; }
+.cv-take.on button { border-color: var(--ui-color-accent); }
+.cv-take button:hover:not(:disabled) { background: var(--ui-color-accent); color: #fff; }

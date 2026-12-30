@@ -69,12 +69,13 @@ void shell.updateComplete.then(async () => {
 
   // Dateien, die andere Programme ändern: erkennen und neu laden (project/watch.ts, Leiste project/external-bar.ts)
   const bar = document.createElement('external-bar') as ExternalBar;
+  bar.compareView = studio.compareView;
   document.body.append(bar);
   project.subscribe(() => bar.refresh());
   watcher.busy = d => modelApp.busyWith(d) ?? canView.busyWith(d);
   watcher.on(e => {
     if (e.type === 'files') void project.refresh();
-    if (e.type === 'reloaded') {
+    if (e.type === 'reloaded' || e.type === 'merged') {
       modelApp.reloaded(e.doc); schematicView.reloaded(e.doc); void canView.reloaded(e.doc);
       if (e.doc.kind === 'paper') void studio.latexReady().then(v => v.reloaded(e.doc as PaperDoc, e.path));
       project.changed();

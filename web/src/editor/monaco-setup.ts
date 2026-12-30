@@ -1,7 +1,8 @@
 // Monaco mit C#-, SPICE- und LaTeX/BibTeX-Hervorhebung, Editor-Worker und IntelliSense; JSON mit Schema-Prüfung für Plot-Stile (*.mpstyle.json). Nur über editor/monaco.ts nachladen (eigener Chunk, ≈ 3 MB).
 import * as monaco from 'monaco-editor/editor/editor.api';
 import 'monaco-editor/languages/definitions/csharp/register';
-import EditorWorker from 'monaco-editor/editor/editor.worker.start?worker';
+// editor.worker, nicht editor.worker.start: das eine startet den Worker, das andere stellt nur die Startfunktion bereit (dann rechnet kein Vergleich)
+import EditorWorker from 'monaco-editor/editor/editor.worker?worker';
 import { jsonDefaults } from 'monaco-editor/languages/features/json/register';
 import JsonWorker from 'monaco-editor/languages/features/json/json.worker?worker';
 import '../script/intellisense';

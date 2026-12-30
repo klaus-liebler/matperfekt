@@ -30,7 +30,7 @@ export interface WatchIO {
 export interface Conflict { doc: FileDoc; path: string; disk: string; mine: () => string; side?: SideText }
 
 export type WatchEvent =
-  | { type: 'reloaded'; doc: FileDoc; path: string }
+  | { type: 'reloaded' | 'merged'; doc: FileDoc; path: string }
   | { type: 'conflict' | 'resolved'; doc: FileDoc }
   | { type: 'deferred'; doc: FileDoc; why: string }
   | { type: 'files'; added: string[]; removed: string[] }
@@ -202,6 +202,24 @@ export class FileWatcher {
       else this.reload(c.doc, path, c.disk);
     } else if (c.side) c.side.adopt(c.disk);
     else c.doc.synced = c.disk;
+    this.emit({ type: 'resolved', doc: c.doc });
+  }
+
+  /** Konflikt lösen mit einem zusammengeführten Text (compare-view.ts): ein Schritt im Verlauf, bleibt ungespeichert, solange er nicht dem der Datei gleicht. Wirft bei unlesbarem Text, dann ändert sich nichts. */
+  merge(path: string, text: string) {
+    const c = this.conflicts.get(path);
+    if (!c) return;
+    if (c.side) {
+      if (text === c.disk) c.side.reload(text);
+      else { c.side.text = text; c.side.adopt(c.disk); }
+    } else {
+      applyText(c.doc, text);
+      c.doc.synced = c.disk;
+      if (text !== c.disk) c.doc.mark(false);
+    }
+    this.conflicts.delete(path);
+    log('Projekt', `„${path}“: Ergebnis des Vergleichs übernommen${text === c.disk ? '' : ', noch nicht gespeichert'}.`);
+    this.emit({ type: 'merged', doc: c.doc, path });
     this.emit({ type: 'resolved', doc: c.doc });
   }
 
