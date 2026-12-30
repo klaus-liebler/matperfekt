@@ -38,8 +38,9 @@ import type { ExternalBar } from './project/external-bar';
 
 const shell = document.querySelector('app-shell') as AppShell;
 const studio = document.createElement('studio-app') as StudioApp;
-shell.RegisterApp('/', 'Simulation im Browser', 'simulator', studio, { group: 'MatPerfekt', description: 'Modelle, Skripte und C#-Blöcke' });
-shell.Start({ productName: 'MatPerfekt', logoSvg, connection: deviceConnection, statusInfo: 'MatPerfekt 0.2' });
+// Der Seitentitel ist „Arbeitsbereich – productName“. Es gibt nur einen Arbeitsbereich, daher bleibt productName leer.
+shell.RegisterApp('/', 'MatPerfekt', 'simulator', studio, { group: 'MatPerfekt', description: 'Modelle, Skripte und C#-Blöcke' });
+shell.Start({ productName: '', logoSvg, connection: deviceConnection, statusInfo: 'MatPerfekt 0.2' });
 // Verbindungsanzeige in der Statusleiste: mit Gerätename, Klick verbindet oder zeigt das Gerät
 deviceConnection.onChange(() => shell.style.setProperty('--device', JSON.stringify(deviceConnection.name ? `mit ${deviceConnection.name}` : '')));
 shell.addEventListener('click', e => { if ((e.target as Element).closest('.shell-status .sb-ws')) { if (deviceConnection.name) studio.openDevice(); else studio.connectDevice(); } });
