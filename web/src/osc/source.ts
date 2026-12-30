@@ -1,18 +1,22 @@
-// Signalquellen des Oszilloskops. Bisher nur die Nachbildung (DemoScope): Sie rechnet Signale und schickt sie durch das, was ein
-// Hantek 6022BE daraus machen würde: feste Eingangsbereiche, 8 Bit, Rauschen, feste Abtastraten. Ein echtes Gerät liefert später dieselben Blöcke.
-export interface Block { rate: number; /** Spannung an der Tastspitze in V je Kanal; undefined: Kanal aus */ ch: (Float32Array | undefined)[] }
+// Signalquellen des Oszilloskops. Die Nachbildung (DemoScope) rechnet Signale und schickt sie durch das, was ein Hantek 6022BE daraus
+// macht: feste Eingangsbereiche, 8 Bit, Rauschen, feste Abtastraten. Das echte Gerät (hantek.ts) liefert dieselben Blöcke.
+export interface Block { rate: number; /** Spannung an der Tastspitze in V je Kanal; undefined: Kanal aus */ ch: (Float32Array | undefined)[]; /** Wandler am Anschlag; fehlt es, entscheidet der Eingangsbereich */ clipped?: boolean[] }
 /** Einstellung je Kanal: Eingangsbereich ±range V am Gerät, Teilerfaktor des Tastkopfs */
 export interface Input { on: boolean; range: number; probe: number }
 export interface ScopeSource {
   readonly name: string;
+  /** Echtes Gerät, keine Nachbildung */
+  readonly device?: boolean;
   /** Die letzten n Abtastwerte */
   read(rate: number, n: number, inputs: Input[]): Promise<Block>;
   close(): Promise<void>;
 }
 
-/** Eingangsbereiche ±V und Abtastraten nach der Beschreibung des 6022BE; am Gerät noch nicht geprüft */
+/** Eingangsbereiche ±V nach der Beschreibung des 6022BE; Abtastraten: Teiler von 48 MHz, unter 1 MHz gemittelt */
 export const RANGES = [0.5, 1, 2.5, 5];
 export const RATES = [20e3, 50e3, 100e3, 200e3, 500e3, 1e6, 2e6, 4e6, 8e6, 12e6, 24e6];
+/** Bytes je Abtastwert: Nur CH1 geht allein über USB, CH2 bringt CH1 immer mit */
+export const widthOf = (inputs: Input[]) => (inputs[1].on ? 2 : 1);
 /** Beide Kanäle teilen sich den USB-Durchsatz */
 export const maxRate = (channels: number) => (channels > 1 ? 12e6 : 24e6);
 /** Höchste Rate, bei der seconds in höchstens n Werte passen */

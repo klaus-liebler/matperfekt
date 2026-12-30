@@ -1,17 +1,43 @@
 # Oszilloskop
 
-Zwei Kanäle mit Trigger und Messwerten, dazu das Spektrum als 3D-Verlauf über der Zeit. Vorbild für die Grenzen ist das
-USB-Oszilloskop Hantek 6022BE.
+Zwei Kanäle mit Trigger, Messwerten und Messlinien, dazu das Spektrum als 3D-Verlauf über der Zeit. Gerät: USB-Oszilloskop
+Hantek 6022BE über WebUSB. Ohne Gerät gibt es nachgebildete Signale (**Demo**).
 
-> **Nur nachgebildet:** Die App rechnet ihre Signale selbst, ein Gerät lässt sich noch nicht verbinden. Eingangsbereiche und
-> Abtastraten folgen der Beschreibung des 6022BE ([sigrok-Wiki](https://sigrok.org/wiki/Hantek_6022BE)) und sind am Gerät nicht geprüft.
+> **Noch nicht am echten Gerät geprüft** (Stand 30.12.2026). Firmware, Übertragung und Abgleich laufen bisher nur gegen ein nachgebildetes
+> USB-Gerät in den Tests. Was am Gerät zu prüfen ist, steht in der [Prüfliste](#am-echten-gerät-prüfen).
 
-- Code: `web/src/osc/` (`source.ts` Signale und Wandler, `analysis.ts` Trigger, Messwerte, FFT, `oscilloscope.ts` Steuerung), `web/src/workspaces/osc-view.ts` (Ansicht), `web/src/ui/spectrum3d.ts` (three.js, wird erst mit der App geladen)
-- Tests: `web/test/oscilloscope.test.ts`, `web/test/e2e-osc.mjs` (`SHOTS=<Ordner> SCALE=2` speichert Bilder)
+- Code: `web/src/osc/` (`source.ts` Signale und Wandler, `hantek.ts` Gerät und Abgleich, `files.ts` CSV, `analysis.ts` Trigger, Messwerte, FFT, `oscilloscope.ts` Steuerung), `web/src/workspaces/osc-view.ts` (Ansicht), `web/src/ui/spectrum3d.ts` (three.js, wird erst mit der App geladen)
+- Firmware: gemeinsam mit dem Logikanalysator in `web/src/logic/fx2.ts`
+- Tests: `web/test/oscilloscope.test.ts`, `web/test/hantek.test.ts` (führt den Startcode der Firmware in einem kleinen 8051-Interpreter aus), `web/test/e2e-osc.mjs` (`SHOTS=<Ordner> SCALE=2` speichert Bilder)
+
+## Anschließen
+
+1. Chrome oder Edge nehmen (WebUSB). Hantek-Software und OpenHantek schließen.
+2. Windows: einmalig WinUSB als Treiber eintragen, mit [Zadig](https://zadig.akeo.ie/): *Options ▸ List All Devices*, das Gerät mit der
+   USB-ID `04B4 6022` (oder `04B5 6022`) wählen, als Ziel **WinUSB**, *Replace Driver*. Die ID genau prüfen: Zadig ersetzt den Treiber jedes
+   gewählten Geräts. Die Hantek-Software findet das Gerät danach womöglich nicht mehr; zurück geht es im Geräte-Manager.
+   Linux braucht eine udev-Regel. Einen eigenen Treiberhelfer wie beim Logikanalysator gibt es nicht.
+3. Direkt am Rechner anstecken, nicht am Hub.
+4. **Apps ▸ Oszilloskop ▸ Verbinden**, Gerät auswählen.
+
+**Vorsicht:** Die Masse der Tastköpfe ist mit der Masse des Rechners verbunden. Nicht an Netzspannung und nicht an Schaltungen, deren
+Bezugspunkt nicht auf Masse liegen darf. Größter Messbereich ist ±5 V an der Buchse, mit Tastkopf 10:1 ±50 V.
+Das Gerät koppelt nur DC; die Bandbreite ist mit 20 MHz angegeben.
+
+## Abgleichen
+
+**Abgleich** öffnet die Zeile dazu. Beide Tastköpfe stehen auf 1:1.
+
+1. Beide Tastköpfe an ihre Masseklemme klemmen, **Nullpunkt messen**. Das gilt für beide Kanäle und alle Bereiche.
+2. Eine Gleichspannung anlegen, mit dem Multimeter messen, den Wert eintragen, Kanal wählen, **Verstärkung messen**. Nacheinander etwa 0,4, 0,8,
+   2 und 4 V decken alle vier Bereiche ab; jede Spannung gilt für die Bereiche, die sie zu 40 bis 95 % aussteuert. Je Kanal wiederholen.
+
+Unruhige Signale, falsch angeschlossene Kanäle und Abweichungen über 20 % werden abgelehnt. Die Werte liegen im Browser (`mp.osc.hantek`), nicht im
+Gerät, und gelten für alle Geräte an diesem Browser: nach einem Gerätewechsel neu abgleichen. **Zurücksetzen** löscht sie.
 
 ## Bedienen
 
-**Apps ▸ Oszilloskop ▸ Demo starten.**
+**Apps ▸ Oszilloskop**, dann **Verbinden** oder **Demo starten**.
 
 | | |
 |---|---|
@@ -19,8 +45,9 @@ USB-Oszilloskop Hantek 6022BE.
 | Ziehen | Trigger im Bild verschieben; am linken Rand die Nulllinie, am rechten den Triggerpegel |
 | Trigger | Kanal, Flanke, Pegel; Auto, Normal, Einzeln |
 | Messwerte | Vss, Mittel, Effektivwert, Frequenz, Tastgrad über den ganzen Block; „übersteuert“, wenn der Wandler am Anschlag ist |
+| Cursor | Zeit (A, B), Spannung (1, 2) oder beide; im Bild ziehen. Abgelesen werden Δt, 1/Δt, die Spannung beider Kanäle bei A und B sowie ΔU am gewählten Kanal |
 | 3D-Spektrum | Kanal, höchste Frequenz, Verlauf (5–60 s), Dynamik. Mit der Maus drehen und zoomen, oder Schräg, Vorn, Oben |
-| In den Workspace | letzter Block als `osz_CH1`, `osz_CH2` |
+| Speichern | CSV: ganzer letzter Block mit `t_s;CH1_V;CH2_V`, Punkt als Dezimalzeichen, t = 0 am Trigger; PNG: Zeitbild; Workspace: `osz_CH1`, `osz_CH2` |
 
 ## Nachgebildete Signale
 
@@ -39,7 +66,31 @@ Hann-Fenster, höchstens 32 768 Werte, Pegel in dBV (Effektivwert), ohne Gleicha
 damit Zeit/div und Frequenzbereich unabhängig sind. Einen Tiefpass vor dem Abtasten gibt es nicht: Anteile über der halben
 Abtastrate erscheinen gespiegelt.
 
-## Offen
+## Gerät und Firmware
 
-- Gerät über WebUSB: eine Klasse mit `ScopeSource` (`source.ts`) und eigener Firmware für den FX2LP; danach Abgleich von Nullpunkt und Verstärkung
-- Zeit- und Spannungscursor, Speichern als Datei
+Der Browser schreibt die Firmware ins RAM des FX2LP. **Der EEPROM bleibt unberührt**; nach dem Abziehen ist das Gerät wie vorher. Der Code ist
+eigener: nach dem „EZ-USB Technical Reference Manual“ (Infineon 001-13670). Belegung und Bereiche stammen aus dem
+[sigrok-Wiki](https://sigrok.org/wiki/Hantek_6022BE) und der Dokumentation von
+[Hantek6022API](https://github.com/Ho-Ro/Hantek6022API) (GPL, nur als Beschreibung benutzt, kein Code übernommen).
+
+| Anschluss des FX2LP | Aufgabe |
+|---|---|
+| Port B, Port D | Wandler AD9288: CH1, CH2, 8 Bit mit Versatz 0x80 |
+| CTL2 | Takt des Wandlers |
+| PC2–PC4, PC5–PC7 | Verstärkung CH1, CH2: 4, 8, 20, 40 mV je Stufe |
+| PC0, PC1 | Leuchtdiode |
+| PA7 | Rechteck 1 kHz am Ausgang für den Tastkopfabgleich |
+
+- Höchstens 24 MS/s mit einem Kanal, 12 MS/s mit beiden. Der Wandler braucht mindestens 1 MS/s; kleinere Raten entstehen durch Mitteln.
+- Bei langsamer Zeitablenkung läuft die Aufnahme durch, sonst wird jedes Bild einzeln aufgenommen.
+- Eine Lücke in der Übertragung wird erkannt und die Aufnahme bis zu dreimal neu angesetzt, nie stillschweigend zusammengesetzt.
+
+## Am echten Gerät prüfen
+
+1. Verbinden: Erscheint das Bild ohne Meldung, leuchtet die Leuchtdiode grün?
+2. Kanäle: Signal nur an CH1, dann nur an CH2. Erscheint es am richtigen Kanal?
+3. Ausgang für den Tastkopfabgleich: Zeigt er 1 kHz mit 50 % Tastgrad?
+4. Nullpunkt und Verstärkung in allen vier Bereichen abgleichen. Vorher die Faktoren ansehen: weit weg von 1 heißt, die Belegung der Verstärkung stimmt nicht.
+5. 24 MS/s mit CH1 und ein bekanntes Signal ab 1 MHz: saubere Kurve ohne Sprünge? Der genaue Abtastzeitpunkt gegenüber dem Wandlertakt ist aus dem Handbuch nicht sicher ablesbar.
+6. Langsame Zeitablenkung (ab 50 ms/div) einige Minuten laufen lassen: keine Meldung über Lücken?
+7. Kabel im Betrieb ziehen und neu verbinden.

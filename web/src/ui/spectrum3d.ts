@@ -8,7 +8,7 @@ import { colormapColor } from './plot3d';
 const W = 12, H = 3.2, D = 9;
 /** Farbtabelle; ganz unten abgedunkelt, damit der Boden hinter dem Signal zurücktritt */
 const LUT = Array.from({ length: 256 }, (_, i) => { const [r, g, b] = colormapColor('turbo', i, -14, 255).match(/\d+/g)!.map(v => +v / 255 * (0.35 + 0.65 * Math.min(1, i / 40))); return new Color().setRGB(r, g, b, SRGBColorSpace); });
-const VIEWS = { schraeg: [-7, 7.5, 12.5], vorn: [0, 1.6, 15.5], oben: [0, 16, 0.01] } as const;
+const VIEWS = { schraeg: [-7, 7.5, 12.5], vorn: [0, 1.6, 15.5], oben: [0, 20, 0.01] } as const;
 export type View3D = keyof typeof VIEWS;
 export interface Axes3D { span: number; bottom: number; top: number; seconds: number; label: string }
 
@@ -24,6 +24,8 @@ export class Spectrum3D {
   private geo = new BufferGeometry();
   private front = new BufferGeometry();
   private frame = new Group();
+  /** Beschriftung der Pegelachse; von oben läge sie übereinander */
+  private levels: Sprite[] = [];
   /** Pegel, Zeile 0 ist die neueste */
   private db: Float32Array;
   private axes?: Axes3D;
@@ -81,7 +83,7 @@ export class Spectrum3D {
     this.camera.updateProjectionMatrix(); this.controls.update();
     this.request();
   }
-  private request() { if (!this.pending) this.pending = requestAnimationFrame(() => { this.pending = 0; this.renderer.render(this.scene, this.camera); }); }
+  private request() { if (!this.pending) this.pending = requestAnimationFrame(() => { this.pending = 0; for (const s of this.levels) s.visible = this.controls.getPolarAngle() > 0.35; this.renderer.render(this.scene, this.camera); }); }
 
   clear() { this.db.fill(-Infinity); this.build(); }
   push(row: Float32Array) { this.db.copyWithin(this.cols, 0, this.cols * (this.rows - 1)); this.db.set(row, 0); this.build(); }
@@ -124,7 +126,7 @@ export class Spectrum3D {
   }
   /** Gitter auf Boden, Rückwand und linker Wand, Beschriftung */
   private box() {
-    this.clearFrame();
+    this.clearFrame(); this.levels = [];
     const a = this.axes!, p: number[] = [], x0 = -W / 2, x1 = W / 2, z0 = -D / 2, z1 = D / 2;
     const seg = (...v: number[]) => { p.push(...v); };
     for (let k = 0; k <= 5; k++) {
@@ -142,14 +144,14 @@ export class Spectrum3D {
     for (let v = a.bottom; v <= a.top; v += step) {
       const y = (v - a.bottom) / (a.top - a.bottom) * H;
       seg(x0, y, z0, x1, y, z0, x0, y, z0, x0, y, z1);
-      if (v > a.bottom) this.label(String(v).replace('-', '−'), x0 - 0.45, y, z1);
+      if (v > a.bottom) this.levels.push(this.label(String(v).replace('-', '−'), x0 - 0.45, y, z1));
     }
-    this.label('dBV', x0 - 0.45, H + 0.5, z1);
+    this.levels.push(this.label('dBV', x0 - 0.45, H + 0.5, z1));
     const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3));
     this.frame.add(new LineSegments(g, new LineBasicMaterial({ color: 0x64748b, transparent: true, opacity: 0.45 })));
     this.request();
   }
-  private label(text: string, x: number, y: number, z: number) {
+  private label(text: string, x: number, y: number, z: number): Sprite {
     const c = document.createElement('canvas'), g = c.getContext('2d')!, font = '600 44px system-ui, sans-serif';
     g.font = font;
     c.width = Math.ceil(g.measureText(text).width) + 12; c.height = 60;
@@ -158,5 +160,6 @@ export class Spectrum3D {
     const s = new Sprite(new SpriteMaterial({ map, transparent: true, depthTest: false }));
     s.position.copy(new Vector3(x, y, z)); s.scale.set(c.width / 60 * 0.42, 0.42, 1);
     this.frame.add(s);
+    return s;
   }
 }

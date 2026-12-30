@@ -99,6 +99,10 @@ ppk2-view .pw-plot canvas { cursor: crosshair; }
 .osc-level { min-width: 7em; font-variant-numeric: tabular-nums; }
 .osc-layout { display: inline-flex; gap: 2px; }
 .osc-layout [aria-pressed=true] { background: var(--ui-color-accent-soft); }
+.osc-cursors { font-variant-numeric: tabular-nums; font-size: 13px; }
+.osc-cal { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 6px 8px; font-size: 13px; border-bottom: 1px solid var(--ui-color-border); background: var(--ui-color-accent-soft); }
+.osc-cal small { flex-basis: 100%; }
+.osc-volt { width: 5em; }
 .osc-main { flex: 1; min-height: 160px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
 .osc-main:is(.zeit, .spektrum) { grid-template-columns: minmax(0, 1fr); }
 .osc-main.zeit > .osc-spec, .osc-main.spektrum > .osc-time { display: none; }

@@ -60,7 +60,8 @@ describe('Ablauf', () => {
       o.onRow = r => { rows++; expect(r.length).toBe(COLS); };
       await o.startDemo(d);
       await expect.poll(() => o.frame?.triggered && rows > 0).toBe(true);
-      expect(o.frame!.measures[d.trigger.ch]!.freq, d.id).toBeGreaterThan(30); expect(o.frame!.measures.some(m => m!.clipped), d.id).toBe(false);
+      // Der Hochlauf beginnt bei 40 Hz: Je nach Uhrzeit passen anfangs keine zwei Perioden ins Bild
+      await expect.poll(() => o.frame!.measures[d.trigger.ch]!.freq ?? 0, { message: d.id, timeout: 5000 }).toBeGreaterThan(30); expect(o.frame!.measures.some(m => m!.clipped), d.id).toBe(false);
       o.stop(); o.trigger = { ...o.trigger, mode: 'single' }; o.start();
       await expect.poll(() => o.running).toBe(false);
       o.trigger = { ...o.trigger, mode: 'normal', level: 100 }; o.frame = undefined; o.start();

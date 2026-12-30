@@ -1,5 +1,6 @@
 // Oszilloskop im echten Browser: nachgebildete Signale, Bedienung, 3D-Spektrum (docs/oszilloskop.md).
 // Voraussetzung: npm run build. SHOTS=<Ordner> speichert Bilder (SCALE=2 für doppelte Auflösung).
+import { readFileSync } from 'node:fs';
 import { launch } from './browser.mjs';
 import { preview } from 'vite';
 
@@ -70,14 +71,55 @@ try {
     check(share > 0.01, `Demo ${name}: Spitze ${(await page.textContent('.osc-peak')).trim()}`);
     await shot(`oszilloskop-${name}`);
   }
+  // Messlinien am Rechteck 1 kHz: Zeit verschieben, Spannung ablesen
+  await page.selectOption('.osc-cur', { label: 'beide' });
+  const cur = () => page.evaluate(() => window.mp.osc.cursors), start = await cur(), tdiv2 = await o(() => window.mp.osc.tdiv);
+  check(Math.abs(start.t[1] - start.t[0] - 4 * tdiv2) < 1e-12, 'Messlinien stehen vier Teilungen auseinander');
+  await page.waitForSelector('.osc-cursors');
+  const area = await page.locator('.osc-time canvas').boundingBox(); // die Ablesezeile hat die Fläche verschoben
+  const cx = await o(() => window.mp.osc.cursors.t[1] / window.mp.osc.tdiv + window.mp.osc.hpos), hbefore = await o(() => window.mp.osc.hpos);
+  await drag(area.x + area.width * (0.5 + cx / 10), area.y + 60, area.width / 10, 0);
+  const moved = await cur();
+  check(Math.abs(moved.t[1] - start.t[1] - tdiv2) < 0.05 * tdiv2 && moved.t[0] === start.t[0] && await o(() => window.mp.osc.hpos) === hbefore, 'Messlinie B eine Teilung gezogen, der Trigger bleibt');
+  const cy = await o(() => { const c = window.mp.osc.cursors, k = window.mp.osc.channels[c.ch]; return c.v[0] / k.vdiv + k.offset; });
+  await drag(area.x + 60, area.y + area.height * (0.5 - cy / 8), 0, area.height / 8);
+  check(Math.abs((await cur()).v[0] - start.v[0] + await o(() => window.mp.osc.channels[0].vdiv)) < 0.05, 'Spannungslinie eine Teilung gezogen');
+  check(/Δt.*1\/Δt.*bei A.*ΔU/s.test(await page.textContent('.osc-cursors')), `Ablesung: ${(await page.textContent('.osc-cursors')).replace(/\s+/g, ' ').trim()}`);
+  await shot('oszilloskop-cursor');
+  for (const [kind, re] of [['csv', /^oszi-.*\.csv$/], ['png', /^oszi-.*\.png$/]]) {
+    const [d] = await Promise.all([page.waitForEvent('download'), page.selectOption('.osc-save', kind)]), data = readFileSync(await d.path());
+    const lines = kind === 'csv' ? data.toString().trim().split('\n') : [];
+    check(re.test(d.suggestedFilename()) && (kind === 'png' ? data.readUInt32BE(0) === 0x89504e47 : lines[0] === 't_s;CH1_V;CH2_V' && lines.length > 1000 && lines[5].split(';').every(v => Number.isFinite(+v))), `Gespeichert: ${d.suggestedFilename()} (${data.length} Byte)`);
+  }
   await page.selectOption('.osc-mode', { label: 'Einzeln' });
   await page.waitForFunction(() => !window.mp.osc.running);
   check(true, 'Einzelaufnahme hält an');
-  await page.click('button:text-is("In den Workspace")');
+  await page.selectOption('.osc-save', 'ws');
   await page.waitForFunction(() => window.mp.log().some(e => /osz_CH1, osz_CH2/.test(e.text)));
+  // Gerät: nachgebildetes USB-Gerät, beide Eingänge an Masse mit 3 Stufen Versatz (Einzelheiten in hantek.test.ts)
+  await page.click('.osc-off');
+  await page.evaluate(() => {
+    const ok = { status: 'ok' }, alternates = [{ alternateSetting: 1, endpoints: [{ endpointNumber: 6, direction: 'in', type: 'bulk' }] }];
+    const dev = { vendorId: 0x04b4, productId: 0x6022, opened: false, configuration: { interfaces: [{ claimed: false, alternates }] },
+      open: async () => { dev.opened = true; }, close: async () => { dev.opened = false; }, claimInterface: async () => {}, selectAlternateInterface: async () => {},
+      controlTransferOut: async () => ok, controlTransferIn: async () => ({ ...ok, data: new DataView(new Uint8Array([2, 0]).buffer) }),
+      transferIn: async (_, n) => { await new Promise(r => setTimeout(r, 4)); return { ...ok, data: new DataView(new Uint8Array(n).fill(131).buffer) }; } };
+    Object.defineProperty(navigator, 'usb', { configurable: true, value: { getDevices: async () => [dev], requestDevice: async () => dev, addEventListener() {}, removeEventListener() {} } });
+  });
+  await page.click('.osc-connect');
+  await page.waitForFunction(() => window.mp.osc.source?.device && Math.abs(window.mp.osc.frame?.measures[0]?.mean - 0.12) < 1e-6);
+  check(await page.locator('.osc-demo').count() === 0, 'Gerät verbunden, Versatz von 3 Stufen als 120 mV zu sehen');
+  await page.click('.osc-adjust');
+  await page.click('.osc-zero');
+  await page.waitForFunction(() => Math.abs(window.mp.osc.frame?.measures[0]?.mean) < 1e-6);
+  check(/Nullpunkt abgeglichen/.test(await page.textContent('.osc-cal')), 'Nullpunkt abgeglichen');
+  await shot('oszilloskop-abgleich');
+  await page.click('.osc-gain');
+  await page.waitForFunction(() => window.mp.log().some(e => e.level === 'error' && /CH1/.test(e.text)));
+  check(true, 'Falsche Spannung beim Abgleich: Meldung statt falscher Faktoren');
   await page.click('osc-view button:text-is("Schließen")');
   await page.waitForSelector('osc-view', { state: 'detached' });
-  check(await page.evaluate(() => !window.mp.osc.running && window.mp.log().every(e => e.level !== 'error')), 'geschlossen, keine Fehler');
+  check(await page.evaluate(() => !window.mp.osc.running && window.mp.log().filter(e => e.level === 'error').length === 1), 'geschlossen, keine weiteren Fehler');
 } catch (e) {
   check(false, 'Ausnahme: ' + e.message);
   await shot('fehler');
