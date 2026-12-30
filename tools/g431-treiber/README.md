@@ -10,6 +10,11 @@ drücken, BOOT0 loslassen). Das Programm wartet bis 60 s auf 0483:DF11. Hat das 
 STM32CubeProgrammer), tut es nichts. Sonst erzeugt es eine inf, signiert sie mit einem selbst erzeugten Zertifikat (wie
 Zadig) und installiert sie, nur für dieses Gerät. `--quiet`: ohne „Taste drücken“ am Ende.
 
+## Zweites Ziel: Logikanalysator
+
+`matperfekt-la-treiber.exe` ist dasselbe Programm für 0925:3881 (Saleae-Nachbau, [docs/logikanalysator.md](../../docs/logikanalysator.md)):
+`.\build.ps1 -Ziel la`. Installiert und geprüft auf HonorKL am 22.12.2026. Beide Ziele nutzen denselben Ordner `build/`.
+
 ## Bauen
 
 Visual Studio mit C++ und die Quellen von libwdi 1.5.1 (GitHub-Release v1.5.1, z. B. nach `C:\repos\libwdi-1.5.1`):
