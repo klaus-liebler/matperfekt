@@ -7,6 +7,7 @@ import { createServer, preview } from 'vite';
 const table = readFileSync(new URL('./fixtures/aale-tabellen/fcu-6.tex', import.meta.url), 'utf8');
 const TEX = String.raw`\documentclass{article}
 \usepackage{graphicx,tikz,booktabs}
+\title{Regler mit 400\,MHz}
 \begin{document}
 Die \glqq o\grqq{} im Namen, siehe Bild~\ref{fig:a}.
 
@@ -18,11 +19,22 @@ Die \glqq o\grqq{} im Namen, siehe Bild~\ref{fig:a}.
 \begin{figure}[htbp]
   \centering
   \input{fig_b}
-  \caption{Eigene Unterschrift.}
+  \caption{Eigene Unterschrift bei 5\,V.}
   \label{fig:c}
 \end{figure}
 
 ${table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vergleich (NUCLEO-H743ZI, 400\,MHz, Caches an; Takte: Mittel aus 1000 Läufen; alle Programme mit derselben Optimierung übersetzt und auf derselben Platine gemessen)}
+  \label{tab:mhz}
+  \begin{tabular}{ll}
+    \toprule
+    a & b \\
+    \bottomrule
+  \end{tabular}
+\end{table}
 
 Text danach.
 \end{document}
@@ -92,6 +104,28 @@ try {
     await page.waitForFunction(() => document.querySelectorAll('.pp-input').length === 1);
     check(await block.locator('textarea').isVisible(), 'Beim Schreiben bleibt der Quelltext offen');
     await block.locator('textarea').fill('\\input{fig_a}\n\\input{fig_b}');
+    // Kurze LaTeX-Texte (tex-field.ts): \\, als schmales Leerzeichen, mit Umbruch; Klick zeigt den LaTeX-Text
+    const cap = page.locator('.pp-table-caption .pp-tex').last(), out = cap.locator('.pp-tex-out');
+    check((await out.textContent()).includes('400\u202fMHz') && !(await out.textContent()).includes('\\'), `Tabellenunterschrift gesetzt: ${await out.textContent()}`);
+    check(await out.evaluate(e => e.scrollWidth <= e.clientWidth && e.clientHeight > 2 * parseFloat(getComputedStyle(e).fontSize)), 'Lange Unterschrift bricht um und ist ganz zu sehen');
+    check((await page.locator('.pp-figure-caption .pp-tex-out').first().textContent()).includes('5\u202fV'), 'Bildunterschrift gesetzt');
+    check((await page.locator('.pp-front-title .pp-tex-out').textContent()) === 'Regler mit 400\u202fMHz', 'Titel gesetzt');
+    await snap(page.locator('.pp-table').last(), 'unterschrift');
+    await snap(page.locator('.pp-figure').first(), 'bild');
+    await snap(page.locator('.pp-front').first(), 'titelei');
+    await out.click();
+    check((await cap.locator('textarea').inputValue()).includes('400\\,MHz') && await cap.locator('textarea').isVisible(), 'Klick zeigt den LaTeX-Text');
+    await page.keyboard.press('Control+End');
+    await page.keyboard.type(' mit 3\\,V');
+    await snap(page.locator('.pp-table').last(), 'unterschrift-bearbeiten');
+    await page.keyboard.press('Enter');
+    check((await out.textContent()).endsWith('mit 3\u202fV') && await out.isVisible(), 'Enter schließt, Text wieder gesetzt');
+    check((await text()).includes('400\\,MHz, Caches') && (await text()).includes('gemessen) mit 3\\,V}') && !(await text()).includes('\u202f'), 'Quelltext behält \\,');
+    await page.locator('.pp-front-title .pp-tex-out').click();
+    await page.keyboard.press('Control+End');
+    await page.keyboard.type(' neu');
+    await page.keyboard.press('Escape');
+    check((await text()).includes('\\title{Regler mit 400\\,MHz neu}'), 'Titel bearbeitet, \\, bleibt');
     const note = page.locator('.pp-table-note');
     await note.locator('> div').click();
     await note.locator('textarea').press('End');

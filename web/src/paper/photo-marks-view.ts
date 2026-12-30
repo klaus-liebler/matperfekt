@@ -1,6 +1,7 @@
 // Grafischer Editor für Ziffern über einem Foto (photo-marks.ts): Foto mit Ziffern und Pfeilen wie im PDF, Ziffer und Pfeilspitze
 // mit der Maus oder den Pfeiltasten versetzen. Jede Änderung ist ein neuer Text des LaTeX-Blocks (ein Rückgängig-Schritt je Zug).
 import { addMark, coords, markMacro, movePart, parsePhoto, removeMark, setField, setNote, setNumber, type PhotoField, type PhotoFigure, type Point } from './photo-marks';
+import { TexField } from './tex-field';
 
 /** Textbreite in mm (aale.sty): bestimmt nur, wie groß Ziffern und Pfeile in der Voransicht gegen das Foto sind */
 const TEXT_WIDTH = 170;
@@ -41,7 +42,7 @@ export class PhotoPanel {
   private where = document.createElement('span');
   private info = document.createElement('div');
   private buttons: Record<'add' | 'arrow' | 'remove' | 'code', HTMLButtonElement>;
-  private fields = {} as Record<PhotoField, HTMLInputElement>;
+  private fields = {} as Record<PhotoField, HTMLInputElement | TexField>;
   private fig: PhotoFigure | null = null;
   private shown: string | undefined;
   private selected = -1;
@@ -86,17 +87,20 @@ export class PhotoPanel {
 
     const row = document.createElement('div');
     row.className = 'pp-figure-row';
-    const field = (k: PhotoField, label: string, hint: string) => {
+    const field = (k: Exclude<PhotoField, 'caption'>, label: string, hint: string) => {
       const l = document.createElement('label'), s = document.createElement('span'), i = document.createElement('input');
-      s.textContent = label; i.title = hint; i.spellcheck = k === 'caption';
+      s.textContent = label; i.title = hint; i.spellcheck = false;
       i.addEventListener('input', () => this.host.change(setField(this.host.text(), k, i.value)));
       l.className = `pp-f-${k}`;
       l.append(s, i);
       this.fields[k] = i;
       return l;
     };
-    const cap = field('caption', 'Bild …:', 'Bildunterschrift (LaTeX: $x$ für Formeln, \\cite{…} für Quellen)');
-    cap.classList.add('pp-figure-caption');
+    const cap = document.createElement('div'), capField = new TexField('Bildunterschrift (LaTeX: $x$ für Formeln, \\cite{…} für Quellen)', '(ohne Unterschrift)',
+      v => this.host.change(setField(this.host.text(), 'caption', v)));
+    this.fields.caption = capField;
+    cap.className = 'pp-figure-caption';
+    cap.append(document.createElement('span'), capField.dom);
     row.append(field('file', 'Datei', 'Pfad relativ zum Ordner des Dokuments'), field('width', 'Breite', 'z. B. 0.8\\textwidth oder 6cm'), field('label', 'Label', 'Name für Querverweise'));
     this.dom.append(this.stage, this.bar, this.info, cap, row);
   }
@@ -106,7 +110,7 @@ export class PhotoPanel {
     this.fig = parsePhoto(this.host.text());
     if (!this.fig) { this.drag = null; return false; }
     if (this.selected >= this.fig.marks.length) this.selected = -1;
-    for (const [k, i] of Object.entries(this.fields) as [PhotoField, HTMLInputElement][]) {
+    for (const [k, i] of Object.entries(this.fields) as [PhotoField, HTMLInputElement | TexField][]) {
       const f = this.fig.fields[k];
       i.disabled = !f;
       if (document.activeElement !== i) i.value = f?.value ?? '';

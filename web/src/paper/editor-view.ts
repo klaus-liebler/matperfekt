@@ -11,12 +11,12 @@ import { history, undo, redo } from 'prosemirror-history';
 import { keymap } from 'prosemirror-keymap';
 import { baseKeymap, setBlockType, toggleMark } from 'prosemirror-commands';
 import { liftListItem, sinkListItem, splitListItem, wrapInList } from 'prosemirror-schema-list';
-import katex from 'katex';
 import 'katex/dist/katex.min.css';
 import { promptDialog } from '@klaus-liebler/ui-shell/shell/dialogs.ts';
 import { glyphOf } from './glyphs';
 import { captionOf, inputsOf, onlyInputs, type InputFigure } from './input-figure';
-import { groupEnd, parse, parseInline, serialize } from './latex-io';
+import { groupEnd, parse, serialize } from './latex-io';
+import { redrawTexFields, renderMath, renderTex, setMathMacros, TexField } from './tex-field';
 import { newTable, specColumns, specInsert, specRemove, widthShare } from './table-io';
 import { schema } from './schema';
 import { CommentRail, todosOf } from './comment-rail';
@@ -51,38 +51,6 @@ export interface EditorContext {
   comment?(): void;
   /** Stelle im PDF zeigen (Strg+Umschalt+F) */
   showInPdf?(): void;
-}
-
-// ── Formeln ───────────────────────────────────────────────────────────────────────────────────────────────
-/** Werte aus werte.tex als KaTeX-Makros (\Kp in Formeln zeigt den Wert); setzt PaperEditor.setValues */
-let mathMacros: Record<string, string> = {};
-
-function renderMath(el: HTMLElement, tex: string, display: boolean, env = 'equation') {
-  const body = tex.replace(/\\label\{[^}]*\}/g, '').replace(/\\(nonumber|notag)\b/g, '');
-  const multi = /^(align|gather|multline|eqnarray|flalign)/.test(env);
-  const src = multi ? `\\begin{${env.startsWith('gather') ? 'gathered' : 'aligned'}}${body}\\end{${env.startsWith('gather') ? 'gathered' : 'aligned'}}` : body;
-  try { katex.render(src, el, { displayMode: display, throwOnError: true, strict: 'ignore', macros: { ...mathMacros } }); el.classList.remove('pp-math-error'); }
-  catch (e) { el.textContent = tex || ' '; el.classList.add('pp-math-error'); el.title = (e as Error).message; }
-}
-
-/** Kurzen LaTeX-Text (Unterschrift, Legende) nur zum Lesen darstellen */
-function renderTex(el: HTMLElement, tex: string) {
-  const nodes = parseInline(tex);
-  if (!nodes) { el.textContent = tex; return; }
-  const TAG: Record<string, string> = { bold: 'strong', italic: 'em', underline: 'u', code: 'code', sup: 'sup', sub: 'sub' };
-  el.replaceChildren(...nodes.map(n => {
-    const a = n.attrs ?? {};
-    let e: Node;
-    if (n.type === 'math_inline') { const s = document.createElement('span'); renderMath(s, a.tex, false); e = s; }
-    else if (n.type === 'hard_break') e = document.createElement('br');
-    else e = document.createTextNode(n.type === 'text' ? n.text! : n.type === 'cite' ? `[${a.keys}]` : n.type === 'ref' ? `→ ${a.key}` : n.type === 'url' ? a.url : n.type === 'raw_inline' ? glyphOf(a.tex) ?? a.tex : '');
-    for (const m of [...n.marks ?? []].reverse()) {
-      const w = document.createElement(TAG[m.type] ?? 'span');
-      if (m.type === 'smallcaps') w.className = 'pp-sc';
-      w.append(e); e = w;
-    }
-    return e;
-  }));
 }
 
 /** Auswahl hinter/vor einen Block legen (Pfeiltasten aus einem Quelltextfeld heraus) */
@@ -125,7 +93,7 @@ abstract class Block implements NodeView {
     this.view.dispatch(this.view.state.tr.setNodeMarkup(pos, undefined, { ...this.node.attrs, ...attrs }));
   }
   protected out = (dir: 1 | -1) => { const p = this.getPos(); if (p !== undefined) leave(this.view, p, this.node.nodeSize, dir); };
-  stopEvent(e: Event) { return (e.target as HTMLElement).closest?.('textarea, input, select, button') != null; }
+  stopEvent(e: Event) { return (e.target as HTMLElement).closest?.('textarea, input, select, button, .pp-tex') != null; }
   ignoreMutation() { return true; }
   selectNode() { this.dom.classList.add('pp-selected'); }
   deselectNode() { this.dom.classList.remove('pp-selected'); }
@@ -284,7 +252,8 @@ class MathView extends Block {
 /** Bild mit Unterschrift, Breite und Label */
 class FigureView extends Block {
   private img = document.createElement('img');
-  private fields: Record<'caption' | 'file' | 'width' | 'label', HTMLInputElement> = {} as never;
+  private fields: Record<'file' | 'width' | 'label', HTMLInputElement> = {} as never;
+  private caption = new TexField('Bildunterschrift (LaTeX: $x$ für Formeln, \\cite{…} für Quellen)', '(ohne Unterschrift)', v => this.set({ caption: v }));
   private shown = '';
   constructor(node: PNode, view: EditorView, getPos: () => number | undefined, private ctx: EditorContext) {
     super(node, view, getPos, 'pp-figure');
@@ -293,19 +262,20 @@ class FigureView extends Block {
     box.append(this.img);
     const row = document.createElement('div');
     row.className = 'pp-figure-row';
-    const field = (k: 'caption' | 'file' | 'width' | 'label', label: string, hint: string) => {
+    const field = (k: 'file' | 'width' | 'label', label: string, hint: string) => {
       const l = document.createElement('label'), s = document.createElement('span'), i = document.createElement('input');
       s.textContent = label;
       i.title = hint;
-      i.spellcheck = k === 'caption';
+      i.spellcheck = false;
       i.addEventListener('input', () => this.set({ [k]: i.value }));
       l.append(s, i);
       l.className = `pp-f-${k}`;
       this.fields[k] = i;
       return l;
     };
-    const cap = field('caption', 'Bild …:', 'Bildunterschrift (LaTeX: $x$ für Formeln, \\cite{…} für Quellen)');
-    cap.classList.add('pp-figure-caption');
+    const cap = document.createElement('div');
+    cap.className = 'pp-figure-caption';
+    cap.append(document.createElement('span'), this.caption.dom);
     row.append(field('file', 'Datei', 'Pfad relativ zum Ordner des Dokuments, z. B. bilder/aufbau.pdf'),
       field('width', 'Breite', 'z. B. 0.8\\textwidth oder 6cm'), field('label', 'Label', 'Name für Querverweise, z. B. fig:aufbau'));
     this.dom.append(box, cap, row);
@@ -317,7 +287,8 @@ class FigureView extends Block {
   reload() { this.shown = ''; this.refresh(); }
   refresh() {
     const a = this.node.attrs;
-    for (const k of ['caption', 'file', 'width', 'label'] as const) if (this.fields[k].value !== a[k] && document.activeElement !== this.fields[k]) this.fields[k].value = a[k];
+    this.caption.value = a.caption;
+    for (const k of ['file', 'width', 'label'] as const) if (this.fields[k].value !== a[k] && document.activeElement !== this.fields[k]) this.fields[k].value = a[k];
     // \input{…} (TikZ): eigene Größe statt width
     this.fields.width.parentElement!.hidden = a.input;
     this.img.style.width = a.input ? '' : `${(widthShareOf(a.width) ?? 0.6) * 100}%`;
@@ -364,6 +335,7 @@ class FrontView extends Block {
   private form = document.createElement('div');
   private ta: HTMLTextAreaElement & { resize(): void };
   private details = document.createElement('details');
+  private shown: { key: string; field: TexField }[] = [];
   constructor(node: PNode, view: EditorView, getPos: () => number | undefined, private ctx: EditorContext) {
     super(node, view, getPos, 'pp-front');
     this.form.className = 'pp-front-form';
@@ -377,27 +349,28 @@ class FrontView extends Block {
   }
   private fields() { return frontFields(this.node.attrs.src, this.ctx.titleCommands.filter(c => c in TITLE_LABEL)); }
   private build() {
-    this.form.replaceChildren(...this.fields().map(f => {
-      const l = document.createElement('label'), s = document.createElement('span'), i = document.createElement('input');
-      s.textContent = f.label;
-      i.value = f.value;
-      i.dataset.key = `${f.cmd}#${f.n}`;
-      i.className = `pp-front-${f.cmd}`;
-      i.addEventListener('input', () => {
+    this.shown = [];
+    this.form.replaceChildren(...this.fields().flatMap(f => {
+      const name = document.createElement('span');
+      name.textContent = f.label;
+      const field = new TexField(`${f.label} (LaTeX)`, '(leer)', v => {
         const cur = this.fields().find(x => x.cmd === f.cmd && x.n === f.n);
         if (!cur) return;
         const src: string = this.node.attrs.src;
-        this.set({ src: src.slice(0, cur.start) + i.value + src.slice(cur.end) });
+        this.set({ src: src.slice(0, cur.start) + v + src.slice(cur.end) });
       });
-      l.append(s, i);
-      return l;
+      field.value = f.value;
+      field.area.setAttribute('aria-label', f.label);
+      field.dom.classList.add(`pp-front-${f.cmd}`);
+      this.shown.push({ key: `${f.cmd}#${f.n}`, field });
+      return [name, field.dom];
     }));
   }
   refresh() {
     if (this.ta.value !== this.node.attrs.src) { this.ta.value = this.node.attrs.src; this.ta.resize(); }
-    const fs = this.fields(), inputs = [...this.form.querySelectorAll('input')];
-    if (fs.length !== inputs.length || fs.some((f, k) => inputs[k].dataset.key !== `${f.cmd}#${f.n}`)) { this.build(); return; }
-    fs.forEach((f, k) => { if (document.activeElement !== inputs[k] && inputs[k].value !== f.value) inputs[k].value = f.value; });
+    const fs = this.fields();
+    if (fs.length !== this.shown.length || fs.some((f, k) => this.shown[k].key !== `${f.cmd}#${f.n}`)) { this.build(); return; }
+    fs.forEach((f, k) => { this.shown[k].field.value = f.value; });
   }
 }
 
@@ -484,7 +457,7 @@ class TableView implements NodeView {
   private table = document.createElement('table');
   private cols = document.createElement('colgroup');
   private cap = document.createElement('div');
-  private capInput = document.createElement('input');
+  private capField = new TexField('Tabellenunterschrift (LaTeX)', '(ohne Unterschrift)', v => this.set({ caption: v }));
   private foot = document.createElement('div');
   /** Legende unter der tabular: gesetzt; Klick zeigt ihren LaTeX-Text */
   private note = document.createElement('div');
@@ -496,9 +469,7 @@ class TableView implements NodeView {
     this.cap.className = 'pp-table-caption';
     const name = document.createElement('span');
     name.className = 'pp-table-name';
-    this.capInput.title = 'Tabellenunterschrift (LaTeX)';
-    this.capInput.addEventListener('input', () => this.set({ caption: this.capInput.value }));
-    this.cap.append(name, this.capInput);
+    this.cap.append(name, this.capField.dom);
     this.note.className = 'pp-table-note';
     this.noteOut.title = 'Legende unter der Tabelle (Klick: bearbeiten)';
     this.noteIn = codeArea(node.attrs.note ?? '', v => this.set({ note: v }), dir => { const p = this.getPos(); if (p !== undefined) leave(this.view, p, this.node.nodeSize, dir); }) as HTMLTextAreaElement & { resize(): void };
@@ -524,7 +495,7 @@ class TableView implements NodeView {
   }
   private refresh() {
     const a = this.node.attrs, cols = specColumns(a.spec);
-    if (document.activeElement !== this.capInput) this.capInput.value = a.caption ?? '';
+    this.capField.value = a.caption ?? '';
     for (const k of ['label', 'spec'] as const) if (document.activeElement !== this.fields[k]) this.fields[k].value = a[k];
     const note = a.note != null ? [this.note] : [];
     if (a.note != null) {
@@ -545,7 +516,7 @@ class TableView implements NodeView {
     // Ausrichtung je Zelle: Dekorationen (alignCells), nicht hier – geänderte Zellattribute läse ProseMirror als Eingabe
   }
   update(node: PNode) { if (node.type !== this.node.type) return false; this.node = node; this.refresh(); return true; }
-  stopEvent(e: Event) { return (e.target as HTMLElement).closest?.('input, .pp-table-note') != null; }
+  stopEvent(e: Event) { return (e.target as HTMLElement).closest?.('input, .pp-tex, .pp-table-note') != null; }
   ignoreMutation(m: MutationRecord | { type: 'selection'; target: Node }) { return m.type === 'attributes' || !this.contentDOM.contains(m.target); }
 }
 
@@ -885,7 +856,8 @@ export class PaperEditor {
   get isEmpty() { return this.view.state.doc.textContent.trim() === ''; }
   /** Werte aus werte.tex geändert: Marken und Formeln neu zeichnen */
   setValues(values: Map<string, { tex: string }>) {
-    mathMacros = { '\\ensuremath': '#1', ...Object.fromEntries([...values].map(([k, v]) => [`\\${k}`, v.tex])) };
+    setMathMacros({ '\\ensuremath': '#1', ...Object.fromEntries([...values].map(([k, v]) => [`\\${k}`, v.tex])) });
+    redrawTexFields(this.view.dom);
     for (const v of valueViews) if (this.view.dom.contains(v.dom)) v.redraw();
   }
   /** Vorschaubilder neu laden (geänderte Dateien) */

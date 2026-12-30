@@ -42,9 +42,10 @@ latex-app:not([hidden]) { display: flex !important; }
 /* Präambel: Titelei als Formular */
 .pp-front { padding: 10px 12px; border-style: solid; background: #fdfdfd; font-family: var(--ui-font-sans, sans-serif); font-size: 13px; }
 .pp-front-form { display: grid; grid-template-columns: max-content 1fr; gap: 4px 10px; align-items: center; }
-.pp-front-form label { display: contents; }
-.pp-front-form span { color: #64748b; }
-.pp-front-form input { font: inherit; padding: 3px 6px; border: 1px solid #cbd5e1; border-radius: 3px; }
+.pp-front-form > span { color: #64748b; }
+.pp-front-form .pp-tex { padding: 3px 6px; border: 1px solid #cbd5e1; border-radius: 3px; background: #fff; }
+.pp-front-form .pp-tex.pp-editing { border-color: #3b82f6; }
+.pp-front-form .pp-tex > * { border-bottom: 0; }
 .pp-front-form .pp-front-title { font: 700 16px 'Noto Serif', Georgia, serif; }
 .pp-front details { margin-top: 8px; }
 .pp-front summary { cursor: pointer; color: #64748b; }
@@ -64,10 +65,17 @@ latex-app:not([hidden]) { display: flex !important; }
 .pp-figure.pp-selected, .pp-figure:focus-within { box-shadow: 0 0 0 2px #3b82f6; }
 .pp-figure-img img { max-width: 100%; min-height: 40px; display: inline-block; background: #f1f5f9; }
 .pp-figure-caption { display: flex; gap: 6px; justify-content: center; align-items: baseline; font-size: .85em; margin-top: 4px; }
-.pp-figure-caption span::before { content: 'Bild ' counter(fig); }
-.pp-figure-caption span { font-size: 0; }
-.pp-figure-caption span::before { font-size: 13px; font-weight: 700; }
-.pp-figure-caption input { flex: 1; max-width: 80%; font: inherit; border: 0; border-bottom: 1px dotted #cbd5e1; text-align: left; }
+.pp-figure-caption > span { flex: none; }
+.pp-figure-caption > span::before { content: 'Bild ' counter(fig) ':'; font-size: 13px; font-weight: 700; }
+/* Kurzer LaTeX-Text (paper/tex-field.ts): gesetzt mit Umbruch, beim Klick als LaTeX-Text */
+.pp-tex { min-width: 0; text-align: left; }
+.pp-tex-out { cursor: text; border-bottom: 1px dotted #cbd5e1; overflow-wrap: anywhere; }
+.pp-tex-empty { color: #94a3b8; }
+.pp-tex > textarea { display: none; box-sizing: border-box; width: 100%; margin: 0; padding: 0; font: inherit; color: inherit; background: transparent; border: 0; border-bottom: 1px solid #3b82f6; outline: none; resize: none; overflow: hidden; }
+.pp-tex.pp-editing > .pp-tex-out { display: none; }
+.pp-tex.pp-editing > textarea { display: block; }
+.pp-figure-caption > .pp-tex, .pp-table-caption > .pp-tex { max-width: 80%; }
+.pp-figure-caption > .pp-tex.pp-editing, .pp-table-caption > .pp-tex.pp-editing { flex: 1; }
 .pp-figure-row { display: flex; gap: 12px; justify-content: center; font: 11px var(--ui-font-sans, sans-serif); color: #64748b; margin-top: 4px; }
 .pp-figure-row input { font: 11px var(--ui-font-mono, monospace); width: 12em; border: 1px solid #e2e8f0; border-radius: 3px; margin-left: 4px; }
 
@@ -168,8 +176,8 @@ latex-app:not([hidden]) { display: flex !important; }
 .pp-table table.pp-b-bottomrule tr:last-child td { border-bottom: 1.6px solid #111; }
 .pp-table table.pp-b-hline tr:last-child td { border-bottom: 1px solid #111; }
 .pp-table-caption { display: flex; gap: 6px; justify-content: center; align-items: baseline; font-size: .85em; margin: 4px 0; }
+.pp-table-name { flex: none; }
 .pp-table-name::before { content: 'Tabelle ' counter(tab) ':'; font-weight: 700; font-size: 13px; }
-.pp-table-caption input { flex: 1; max-width: 80%; font: inherit; border: 0; border-bottom: 1px dotted #cbd5e1; }
 .pp-doc { counter-reset: h1 fig eq tab; }
 
 /* Spaltenausrichtung je Zelle (editor-view.ts: cellAlignDecorations), l ohne Klasse */

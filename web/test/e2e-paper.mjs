@@ -62,7 +62,7 @@ try {
   const activeTab = await page.evaluate(() => document.querySelector('.rb-tab[aria-selected="true"], .rb-tab.active, .rb-tab.on')?.textContent?.trim());
   check(tabs.join(' | ') === 'Start | Apps | Ansicht | Dokument | Formatierung' && activeTab === 'Dokument', `Reiter: ${tabs.join(' | ')}, gewählt: ${activeTab}`);
   check(await page.locator('.pp-raw').count() > 0 && await page.locator('.pp-math').count() > 0 && await page.locator('.pp-figure').count() > 0, 'WYSIWYG: LaTeX-Blöcke, Formeln und Bilder');
-  const title = await page.inputValue('.pp-front-title');
+  const title = await page.inputValue('.pp-front-title textarea');
   check(title.length > 3, `Titelei als Formular (Titel „${title}“)`);
   if (shots) await page.screenshot({ path: `${shots}/latex-wysiwyg.png` });
 
@@ -223,7 +223,7 @@ try {
   await page.evaluate(t => { const d = document.querySelector('latex-app').doc; d.text = d.text.replace('\\usepackage{aale}', '\\usepackage{aale}\n\\usepackage{booktabs}').replace('\\section{Literatur}', t + '\n\n\\section{Literatur}'); }, table);
   await cmd('Bearbeiten').click();
   await page.waitForSelector('.pp-table tr');
-  const shape = await page.$$eval('.pp-table', ts => ts.map(t => ({ rows: t.querySelectorAll('tr').length, cols: [...t.querySelectorAll('col')].map(c => c.style.width), caption: t.querySelector('.pp-table-caption input').value })));
+  const shape = await page.$$eval('.pp-table', ts => ts.map(t => ({ rows: t.querySelectorAll('tr').length, cols: [...t.querySelectorAll('col')].map(c => c.style.width), caption: t.querySelector('.pp-table-caption textarea').value })));
   check(shape.length === 1 && shape[0].rows === 4 && shape[0].cols.join() === '21%,22%,51%', `Tabelle als echte Tabelle: ${JSON.stringify(shape)}`);
   await page.click('.pp-table tr:nth-child(3) td:nth-child(2)');
   await page.keyboard.press('End');
@@ -261,7 +261,7 @@ try {
   await page.evaluate(ts => { const d = document.querySelector('latex-app').doc; d.text = d.text.replace('\\section{Literatur}', ts.join('\n\n') + '\n\n\\section{Literatur}'); }, [...aale, multi]);
   await cmd('Bearbeiten').click();
   await page.waitForFunction(n => document.querySelectorAll('.pp-table').length === n, tablesBefore + 2, { timeout: 5000 }).catch(() => {});
-  const caps = await page.$$eval('.pp-table', ts => ts.map(t => ({ cap: t.querySelector('.pp-table-caption input').value, small: t.querySelector('table').classList.contains('pp-size-small'), rows: t.querySelectorAll('tr').length })));
+  const caps = await page.$$eval('.pp-table', ts => ts.map(t => ({ cap: t.querySelector('.pp-table-caption textarea').value, small: t.querySelector('table').classList.contains('pp-size-small'), rows: t.querySelectorAll('tr').length })));
   check(caps.some(c => c.cap.startsWith('Tests von rto5s') && c.small && c.rows === 10) && caps.some(c => c.cap.startsWith('rto5s im Vergleich') && c.rows === 18), `AALE-Tabellen (\\small, raggedright) als echte Tabellen: ${JSON.stringify(caps.map(c => [c.cap.slice(0, 20), c.small, c.rows]))}`);
   const why = await page.evaluate(() => [...document.querySelectorAll('.pp-raw')].find(b => b.querySelector('textarea')?.value.includes('multicolumn'))?.title ?? null);
   check(why === 'Als LaTeX-Block, weil: \\multicolumn wird nicht unterstützt', `LaTeX-Block nennt den Grund: ${why}`);
