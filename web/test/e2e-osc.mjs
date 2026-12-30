@@ -30,8 +30,14 @@ try {
   await page.click('.osc-start');
   await page.waitForFunction(() => window.mp.osc.frame?.triggered && window.mp.osc.peak);
   check(true, `Motorhochlauf: ${(await page.textContent('.osc-ch')).replace(/\s+/g, ' ').trim().slice(-90)}`);
-  // Bild, sobald der Hochlauf gerade die höchste Drehzahl erreicht hat und die ganze Zeitachse gefüllt ist
-  await page.waitForTimeout(shots ? 11000 : 2500);
+  // Verlauf 5 s und warten, bis er gefüllt ist: Die farbige Fläche hängt davon ab, wie viele Zeilen da sind (von oben sind die
+  // Grate schmal), und auf langsamen Rechnern kommen die Zeilen seltener. Für die Bilder 10 s und der Hochlauf am oberen Ende.
+  await page.evaluate(short => {
+    const o = window.mp.osc, f = o.onRow;
+    if (short) { o.spec = { ...o.spec, seconds: 5 }; o.changed(); }
+    window.rows = 0; o.onRow = r => { window.rows++; f(r); };
+  }, !shots);
+  await page.waitForFunction(() => window.rows >= 160, null, { timeout: 60_000 });
   if (shots) await page.waitForFunction(() => { const c = performance.now() / 1000 % 14; return c > 9.7 && c < 10; }, null, { timeout: 20000, polling: 50 });
   const share = await colored();
   check(share > 0.05, `3D-Spektrum gezeichnet (${(100 * share).toFixed(0)} % der Fläche farbig)`);
@@ -41,7 +47,7 @@ try {
   await page.click('.osc-layout button:text-is("3D-Spektrum")');
   await page.waitForTimeout(400);
   await shot('oszilloskop-3d', '.osc-3d');
-  for (const v of ['Vorn', 'Oben', 'Schräg']) { await page.click(`.osc-spec button:text-is("${v}")`); await page.waitForTimeout(200); await shot(`oszilloskop-${v.toLowerCase()}`); check(await colored() > 0.03, `Ansicht ${v}`); }
+  for (const v of ['Vorn', 'Oben', 'Schräg']) { await page.click(`.osc-spec button:text-is("${v}")`); await page.waitForTimeout(200); await shot(`oszilloskop-${v.toLowerCase()}`); const c = await colored(); check(c > 0.03, `Ansicht ${v} (${(100 * c).toFixed(1)} % farbig)`); }
   await page.click('.osc-layout button:text-is("Beide")');
   await page.click('.osc-run');
   // Bedienung in der Zeitdarstellung
